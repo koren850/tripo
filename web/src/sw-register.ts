@@ -36,14 +36,23 @@ export function registerSW() {
       if (navigator.serviceWorker.controller || reg.active) precache(); // (a hard reload has no controller, but a worker)
       else navigator.serviceWorker.addEventListener("controllerchange", precache, { once: true });
       // Look for a new version whenever the app comes back to the front.
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+      let shownAt = performance.now(), touched = false;
+      addEventListener("pointerdown", () => { touched = true; }, { once: true, capture: true });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") return;
+        shownAt = performance.now(); touched = false;
+        addEventListener("pointerdown", () => { touched = true; }, { once: true, capture: true });
+        reg.update().catch(() => {});
+      });
       // A new version took over: reload quietly the next time the app is in the background (never mid-use).
       // Not on a phone's first visit (offline mode just switched on: the page is already the newest).
       let refreshing = !navigator.serviceWorker.controller && !reg.active;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (refreshing) { refreshing = false; return; }
         const go = () => { if (refreshing) return; refreshing = true; location.reload(); };
-        if (document.visibilityState === "hidden") go();
+        // Found while the app is just opening (nothing touched yet): switch now, so the phone shows the new version
+        // on this opening, not the one after.
+        if (document.visibilityState === "hidden" || (performance.now() - shownAt < 15_000 && !touched)) go();
         else document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && go(), { once: true });
       });
     } catch (e) { console.warn("sw", e); }

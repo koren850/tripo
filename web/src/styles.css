@@ -294,3 +294,7 @@ html[data-script="other"]{--f-display:Inter,ui-sans-serif,system-ui,sans-serif}
 .galthumb{position:relative;width:64px;height:64px}
 .galthumb img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
 .galthumb button{position:absolute;top:-6px;inset-inline-end:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:11px;cursor:pointer}
+
+/* the one-liner: what you see / eat / do there */
+.card .short{font-size:13.5px;color:var(--ink);opacity:.85;margin:1px 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dshort{margin:-4px 0 8px;font-size:15px;color:var(--muted)}

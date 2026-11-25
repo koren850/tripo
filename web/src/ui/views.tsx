@@ -205,6 +205,7 @@ const Card = memo(function Card({ id, p, q, bookMode }: { id: string; p: Place; 
       <Photo p={p} cls="thumb" small />
       <div style={{ minWidth: 0 }}>
         <h3>{field(p, "name")}</h3>
+        {p.short && <div className="short">{field(p, "short")}</div>}
         <div className="meta"><CatDot c={p.cat} />{p.sub && <span className="subl">{subName(p.cat, p.sub)}</span>}{w && <span>{w}</span>}</div>
         <div className="meta" style={{ marginTop: 3 }}>
           <Stars p={p} /><CrowdDot p={p} />
@@ -216,7 +217,7 @@ const Card = memo(function Card({ id, p, q, bookMode }: { id: string; p: Place; 
           <BookBadge p={p} /><ClaudeBadge p={p} />
           {matchedTags(p, q).map((tg) => <span key={tg} className="tagm">{tg}</span>)}
         </div>
-        <div className="line2">{bookMode && p.bookHow && !p.booked ? field(p, "bookHow") : field(p, "about")}</div>
+        {bookMode && p.bookHow && !p.booked ? <div className="line2">{field(p, "bookHow")}</div> : !p.short && <div className="line2">{field(p, "about")}</div>}
       </div>
     </button>
   );
@@ -351,6 +352,7 @@ export function DetailBody() {
     <>
       <Gallery p={p} />
       <h2 className="dtitle">{field(p, "name")}</h2>
+      {p.short && <p className="dshort">{field(p, "short")}</p>}
       <div className="meta"><CatDot c={p.cat} />{p.sub && <span className="subl">{subName(p.cat, p.sub)}</span>}{w && <span>{t("{walk} from {stay}", { walk: w, stay: homeName })}</span>}</div>
       <div className="meta" style={{ marginTop: 6 }}>
         <VegBadge p={p} />{forWho(p).length > 0 && <span className="badge b-for">{t("Good for {names}", { names: names(forWho(p)) })}</span>}
