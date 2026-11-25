@@ -14,3 +14,4 @@ wrangler.toml
 .tokens-*
 .mcp_token-*
 trips/*.toml
+.DS_Store
