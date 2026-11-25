@@ -38,6 +38,12 @@ Each person's distances and home button use their own stay.
 **Trip info → People**: add someone (name, "Can edit" or "Can only view", language) → **Make their link** → Share.
 Also: new link (cancels the old one), sign out one device or all, change role or language, remove. Details:
 [OPERATIONS.md](OPERATIONS.md#people-links-and-devices). The connector can't manage people, on purpose.
+From a script, with the owner's signed-in cookie (`signIn` in `scripts/lib/connector.mjs`): `POST /api/people
+{name, role: "editor"|"viewer", lang}` returns `{link}` (shown once); `POST /api/people/<id> {action: "link"|"signout"|
+"revoke"|"role"|"lang", …}` (see `functions/api/people/[id].js`).
+
+**Each person's language:** the owner sets it when adding them; anyone changes their own in **Trip info** (the
+briefcase button) → **Language**. All their devices follow.
 
 ## Trip settings
 `get_trip_config`, then `update_trip_config` with only what changes (others stay; `null` removes one):
@@ -74,7 +80,8 @@ In the app: **Trip info**. By connector: `get_trip_brief`, then `update_trip_bri
 Changing the English text without `tr` drops its old translations.
 
 ## Languages
-- **Add a language:** `get_ui_strings {lang: "he", missing: true}` → translate → `set_ui_strings {lang: "he", name: "עברית", strings: {…}}`
+- **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (about 400
+  the first time); translate them (Claude does it) → `set_ui_strings {lang: "he", name: "עברית", strings: {…}}`
   (the name in that language). It appears in every phone's language picker at once; no deploy. Ready-made packs:
   `translations/<code>.json` (send it as is: `set_ui_strings {lang, name, strings}`).
 - **The trip's name in it:** `update_trip_config {local: {…, he: {title, city}}}`.
@@ -98,6 +105,10 @@ Changing the English text without `tr` drops its old translations.
 
 Every code change: `npm run typecheck`, `test/local.sh`, `scripts/deploy.sh <trip>` (a preview on the test copy) and the smoke
 test, then push `main` (the hook deploys every trip in `trips/`).
+
+## The test copy (previews)
+`node scripts/copy-to-preview.mjs <trip>` makes the test copy match the live trip (settings, languages, brief, places,
+history, photos, tiles), keeping the test copy's own people and links.
 
 ## Backups and undo
 - One change: **Activity** → Restore (or `restore_version`).

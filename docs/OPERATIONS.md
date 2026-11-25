@@ -7,7 +7,7 @@ Everything is in the app: **Trip info → People** (owner only can change anythi
 - **New link:** cancels the old link (devices already signed in stay signed in).
 - **Sign out** a single device, or **Sign out all** of someone's devices; **Remove** takes away all access at once.
 - **Stays at:** choose where each person sleeps; their distances and home button use it. Add a new stay with +, category "Stay".
-- **Language:** each person's language (set when adding them, changeable later); everyone can change their own in Trip info.
+- **Language:** each person's language (set when adding them, changeable later); everyone can change their own in Trip info (the briefcase button) → Language.
 - Every one of these actions is in Activity.
 
 A new trip's first owner (and Claude) are created by `scripts/new-trip.mjs`; their links go to `.links-<trip>` (hashes only in the database).

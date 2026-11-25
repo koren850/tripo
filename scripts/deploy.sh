@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 TRIP=${1:?usage: scripts/deploy.sh <trip> [branch]}; BRANCH=${2:-v2}
 CFG="trips/$TRIP.toml"; [ -f "$CFG" ] || { echo "no $CFG"; exit 1; }
 cp "$CFG" wrangler.toml
-PROJECT=$(sed -n 's/^name = "\(.*\)"/\1/p' "$CFG" | head -1)
+PROJECT=$(sed -n 's/^name = "\([^"]*\)".*/\1/p' "$CFG" | head -1)
 # The live-updates worker all trips share: deploy it once per Cloudflare account (the push hook redeploys it when live/ changes).
 if ! npx wrangler deployments list --name trip-map-live >/dev/null 2>&1; then
   echo "deploying the shared live-updates worker (trip-map-live) for this account"

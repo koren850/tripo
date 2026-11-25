@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 FILE=${1:?usage: scripts/migrate.sh <file.sql> [--live]}; LIVE=$2
 for CFG in trips/*.toml; do
   cp "$CFG" wrangler.toml
-  set -- $(sed -n 's/^database_name = "\(.*\)"/\1/p' "$CFG")   # $1 live database, $2 test copy
+  set -- $(sed -n 's/^database_name = "\([^"]*\)".*/\1/p' "$CFG")   # $1 live database, $2 test copy
   echo "$(basename "$CFG" .toml): test copy $2"
   npx wrangler d1 execute "$2" --env preview --remote --yes --file "$FILE" | grep -E "Executed|ERROR"
   if [ "$LIVE" = "--live" ]; then

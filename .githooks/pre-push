@@ -24,7 +24,7 @@ while read -r lref lsha rref rsha; do
   fi
   # Each trip needs its own live room, or two trips would see each other's changes.
   ls "$ROOT"/trips/*.toml >/dev/null 2>&1 || { echo "pre-push: no trips in trips/ on this computer, nothing deployed"; continue; }
-  DUP=$(cat "$ROOT"/trips/*.toml | sed -n 's/^ROOM = "\(.*\)"/\1/p' | sort | uniq -d)
+  DUP=$(cat "$ROOT"/trips/*.toml | sed -n 's/^ROOM = "\([^"]*\)".*/\1/p' | sort | uniq -d)
   [ -z "$DUP" ] || { echo "pre-push: two trips share the live room \"$DUP\" (ROOM in trips/*.toml), push stopped"; exit 1; }
   if echo "$CHANGED" | grep -q '^migrations/'; then
     echo "pre-push: a migration changed. Apply it to every trip first: scripts/migrate.sh migrations/<file>.sql"
@@ -32,8 +32,8 @@ while read -r lref lsha rref rsha; do
   # Every trip in trips/ runs the same code: deploy each one (its own project, database and address).
   for CFG in "$ROOT"/trips/*.toml; do
     TRIP=$(basename "$CFG" .toml)
-    PROJECT=$(sed -n 's/^name = "\(.*\)"/\1/p' "$CFG" | head -1)
-    URL=$(sed -n 's/^SITE_URL = "\(.*\)"/\1/p' "$CFG" | head -1)
+    PROJECT=$(sed -n 's/^name = "\([^"]*\)".*/\1/p' "$CFG" | head -1)
+    URL=$(sed -n 's/^SITE_URL = "\([^"]*\)".*/\1/p' "$CFG" | head -1)
     cp "$CFG" "$TMP/wrangler.toml"
     (cd "$TMP" && "$W" pages deploy --project-name "$PROJECT" --branch main --commit-hash "$lsha" --commit-message "$MSG" 2>&1 | grep -E "Uploaded|Deployment complete|ERROR|✘") \
       || { echo "pre-push: deploy of $TRIP FAILED, push stopped"; exit 1; }

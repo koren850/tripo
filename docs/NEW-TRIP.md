@@ -16,7 +16,7 @@ and databases belong to a trip.
 ## 1. Once per computer
 ```sh
 git clone https://github.com/<owner>/trip-map.git && cd trip-map
-npm install
+npm install                             # a warning about workerd's install script is harmless
 git config core.hooksPath .githooks     # pushing main then deploys every trip (README → Deploying)
 npx wrangler login                      # opens the browser to sign in to Cloudflare
 npx wrangler whoami                     # check it's the right account; with several, add account_id to the trip file
@@ -40,7 +40,10 @@ The address (`https://<name>.pages.dev`, sometimes with a few extra letters) is 
 again any time with `npx wrangler pages project list`. If `d1 create` doesn't print an id: `npx wrangler d1 list`.
 
 ## 3. Describe the trip to the deploy tools
-Copy [trip-template.toml](trip-template.toml) to `trips/lisbon.toml` and fill in the project name, the address
+```sh
+mkdir -p trips && cp docs/trip-template.toml trips/lisbon.toml
+```
+Fill in the project name, the address
 (`SITE_URL`), both database names and ids, and a `ROOM` name no other trip uses (e.g. `lisbon`, and `lisbon-preview`
 for previews). Pushing refuses two trips with the same room. The folder is git-ignored, so the file stays on your computer.
 
@@ -57,6 +60,7 @@ links are saved, never printed, in files this repo never commits:
 ```sh
 scripts/deploy.sh lisbon main          # the live site
 scripts/deploy.sh lisbon               # a preview on its test copy (https://v2.<address>)
+# a brand-new v2. address can refuse connections (SSL error) for a minute or two: wait and retry
 # from now on, every push of main deploys it too (it's in your trips/ folder)
 ```
 
@@ -84,7 +88,19 @@ Paste something like this into a chat with the connector on (edit the details):
 >    ready-made Russian, Ukrainian and Slovak are in the repo's translations/ folder),
 >    and add the Portuguese names of the trip (local).
 > 3. Write the trip brief: flights, stay, to-dos, our taste (<what you like>).
-> 4. Add our stay (cat "stay", guests ["Anna","Ben"]), then research and add 30 places we'd love, with photos and translations.
+> 4. Add our stay (cat "stay", guests ["Anna","Ben"]), then research and add 30 places we'd love, with photos
+>    (set_place_photo with an https image, e.g. a Wikimedia Commons ~1280px thumbnail) and translations.
+
+**Then fill the test copy too** (previews use it; otherwise it stays empty):
+```sh
+node scripts/copy-to-preview.mjs lisbon   # settings, languages, brief, places, history, photos and tiles: live → test copy
+```
+Run it again whenever you want the preview to match the live trip. The test copy keeps its own people and links.
+
+No claude.ai? Everything Claude does here works from the command line too, through the same connector:
+`node scripts/mcp.mjs https://<address> .mcp_token-lisbon <tool> '<json>'` (tools and arguments: [HOW-TO.md](HOW-TO.md)).
+For the app's texts, `get_ui_strings {lang, missing:true}` returns the English texts; you (or Claude) write the
+translations and send them with `set_ui_strings {lang, name, strings: {"<English>": "<translation>"}}`.
 
 **The map** needs no setup: tiles come from Esri World Street Map the first time they are looked at inside `bounds`,
 and are then kept in the trip's database. How it works, how to pick the box on openstreetmap.org, and the terms:
