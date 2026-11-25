@@ -119,8 +119,9 @@ export async function onRequest(ctx) {
   const res = await next();
   if (res.status === 101) return res;
   const p = url.pathname;
-  // HTML, service worker and manifest must always be revalidated so updates show up; hashed assets are immutable.
-  const extra = p === "/" || p.endsWith(".html") || p === "/sw.js" || p === "/precache.json" || p.endsWith(".webmanifest")
+  // The page and manifest must always be revalidated so updates show up. (sw.js, precache.json and the hashed assets
+  // are served without a Function: static/_routes.json, their headers in static/_headers.)
+  const extra = p === "/" || p.endsWith(".html") || p.endsWith(".webmanifest")
     ? { "Cache-Control": "no-cache" }
     : p.startsWith("/assets/") ? { "Cache-Control": "public, max-age=31536000, immutable" } : {};
   const out = withHeaders(res, extra);

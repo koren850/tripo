@@ -2,6 +2,16 @@
 // metered/data-saver connections), and switches to a new app version quietly the next time the app is in the background.
 import { t, tn } from "./i18n";
 import { useApp } from "./data/store";
+import { TRIP } from "./lib/trip";
+import { mediaUrls } from "../../lib/tiles.js";
+
+/** What to keep offline, from the app's own copy of the trip (so the service worker needs no request for the list). */
+const offlineMedia = () => mediaUrls(TRIP.offline, [...useApp.getState().places.values()].map((p) => p.img));
+/** Once the trip is loaded (from this phone's copy or the network). */
+const whenLoaded = (go: () => void) => {
+  if (useApp.getState().loaded) return go();
+  const off = useApp.subscribe((s) => { if (s.loaded) { off(); go(); } });
+};
 
 export function registerSW() {
   if (!("serviceWorker" in navigator)) return;
@@ -12,7 +22,7 @@ export function registerSW() {
       const precache = () => {
         const c = (navigator as any).connection;
         if (c?.saveData || c?.type === "cellular" && localStorage.getItem("pt.offline") !== "1" && !confirmCellular()) return;
-        const go = () => (reg.active || navigator.serviceWorker.controller)?.postMessage({ type: "sync-media" });
+        const go = () => whenLoaded(() => (reg.active || navigator.serviceWorker.controller)?.postMessage({ type: "sync-media", media: offlineMedia() }));
         "requestIdleCallback" in window ? (window as any).requestIdleCallback(go, { timeout: 5000 }) : setTimeout(go, 3000);
       };
       navigator.serviceWorker.addEventListener("message", (e) => {
@@ -28,9 +38,10 @@ export function registerSW() {
       // Look for a new version whenever the app comes back to the front.
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
       // A new version took over: reload quietly the next time the app is in the background (never mid-use).
-      let refreshing = false;
+      // Not on a phone's first visit (offline mode just switched on: the page is already the newest).
+      let refreshing = !navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (refreshing) return;
+        if (refreshing) { refreshing = false; return; }
         const go = () => { if (refreshing) return; refreshing = true; location.reload(); };
         if (document.visibilityState === "hidden") go();
         else document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && go(), { once: true });

@@ -91,4 +91,4 @@ answers. If a step fails the push stops. A database change for every trip: `scri
 | `live/` | The live-updates worker |
 | `scripts/` | `new-trip.mjs`, `deploy.sh`, `migrate.sh`, `mcp.mjs` (call a connector), `copy-to-preview.mjs` (live → test copy), `import-media.mjs` |
 | `translations/` | Ready-made interface translations (Russian, Ukrainian, Slovak) a trip can load with `set_ui_strings` |
-| `test/` | `local.sh` and the Playwright tests |
+| `test/` | `local.sh` and the Playwright tests (`requests.mjs`: the request budget per phone) |

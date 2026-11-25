@@ -16,6 +16,13 @@ export class Room extends DurableObject {
       for (const ws of this.ctx.getWebSockets()) { try { ws.send(msg); } catch {} }
       return new Response("ok");
     }
+    if (url.pathname === "/hello" && request.method === "POST") {
+      // A device just connected: the trip's latest change number and who the device is (sent once its socket is in the room, so nothing falls between).
+      const { sid, ...hello } = await request.json();
+      const msg = JSON.stringify({ type: "hello", ...hello });
+      for (const ws of this.ctx.getWebSockets()) if (ws.deserializeAttachment()?.sid === sid) { try { ws.send(msg); } catch {} }
+      return new Response("ok");
+    }
     if (url.pathname === "/kick" && request.method === "POST") {
       // Signed-out devices: tell them, close their sockets, and refuse them for a minute (login caches expire meanwhile).
       const { sids = [] } = await request.json();

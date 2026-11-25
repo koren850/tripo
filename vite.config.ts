@@ -23,7 +23,7 @@ function offlineManifest(): Plugin {
       const version = createHash("sha256").update(JSON.stringify(shell.map((u) => u === "/" ? hash(join(dist, "index.html")) : u))).digest("hex").slice(0, 12);
       writeFileSync(join(dist, "precache.json"), JSON.stringify({ version, shell }));
       const tpl = readFileSync(join(import.meta.dirname, "web/sw.template.js"), "utf8");
-      writeFileSync(join(dist, "sw.js"), tpl.replace("__VERSION__", version));
+      writeFileSync(join(dist, "sw.js"), tpl.replaceAll("__VERSION__", version));
       if (!existsSync(join(dist, "index.html"))) throw new Error("index.html missing");
       console.log(`offline manifest: ${shell.length} shell files, version ${version}`);
     },

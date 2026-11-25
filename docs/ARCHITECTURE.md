@@ -37,11 +37,15 @@ The response goes back right away; the broadcast to every open app (through the 
 so restoring is itself recorded and can be undone.
 
 ## Sync (web/src/data/sync.ts)
-- **Start:** show the IndexedDB copy immediately, then `GET /api/docs?since=<seq>` returns only what changed since.
+- **Start:** show the IndexedDB copy immediately and open the live socket. Once the socket is in the room, the server sends a
+  `hello` with the trip's latest `seq` and who the device is (role, language); the phone pulls `GET /api/docs?since=<seq>` (only
+  what changed) just when it is behind. A phone with no copy yet pulls first. So an app start with nothing new costs one request.
 - **Live:** a WebSocket to `/api/live`. Each message carries the doc and its `seq`. `seq` only advances on a message that directly
   follows the last one or after a completed pull; any gap triggers a catch-up pull, so nothing can be skipped. Pings are answered by
-  the runtime (the object stays hibernated); no pong within 10 s means a dead socket, which is replaced. Reconnects back off up to 30 s,
-  the app always catches up when it returns to the foreground, and polls every 20 s while the socket is down.
+  the runtime (the object stays hibernated, and they cost no requests); no pong within 10 s means a dead socket, which is replaced.
+  Reconnects back off up to 30 s. Back in the foreground the app pings: a live socket missed nothing (no request), a dead one is
+  replaced and its `hello` decides whether to catch up. While the socket is down it polls once a minute. A pull gives up after
+  20 s (60 s for a full one) so a request stuck on bad mobile internet never blocks later ones.
 - **Edits** are applied on screen at once, queued in an IndexedDB outbox, and sent as field-level PATCHes. Offline edits wait in
   the outbox (a badge says "Offline: will sync"); failed sends retry with backoff. An edit to a place someone else deleted meanwhile
   is dropped with a message instead of bringing the place back empty.
@@ -51,13 +55,23 @@ so restoring is itself recorded and can be undone.
 ## Offline and caching (web/sw.template.js)
 - **App shell** (HTML, hashed JS/CSS, fonts, icons): saved at install, served cache-first, so start-up needs no network. Each build
   changes the service worker's version string, so phones pick up a new version in the background and switch on the next open.
-- **Tiles and photos**: `/api/media` lists the trip's offline map area (from `trip/config.offline`) and every place photo.
-  The worker downloads what it doesn't have in the background; a removed file is deleted. Ids never change, so nothing gets stuck.
+- **Tiles and photos**: the app lists the trip's offline map area (`trip/config.offline`) and every place photo from its own
+  copy (`mediaUrls` in `lib/tiles.js`; `/api/media` gives the same list to scripts) and hands it to the worker, which downloads
+  what it doesn't have in the background, in packs (`POST /api/pack`: up to 40 files or ~1 MB per request, two at a time), so a
+  new phone saves a whole trip in about a hundred requests. A file the trip hasn't stored yet (a tile never drawn) is fetched on
+  its own; one the server doesn't have is retried a day later. A removed file is deleted. Ids never change, so nothing gets stuck.
+- **Free files:** the hashed code, icons, `sw.js` and `precache.json` hold no trip data and are served without a Function
+  (`static/_routes.json`, headers in `static/_headers`), so checking for a new version costs nothing. `test/requests.mjs` checks
+  the request budget of a new phone, of coming back to the app and of reopening it.
 - **Uploaded photos** get a new random id on every upload, so caching them forever is safe.
 - **Text** (descriptions, tips, wishlist…) is data, never cached by the service worker: it comes through the sync above.
 
 ## Performance on phones
 - All pins are drawn on one canvas (sprites rasterised once); only the selected pin is a DOM marker. Pinch-zoom moves one element.
+- Pinch-zoom stops where the fingers leave it (`zoomSnap: 0`), so the spot under them doesn't slide; map fits use whole
+  zoom levels. Only one ring of tiles is kept around the screen (each 1024 px tile is ~4 MB decoded) and tiles decode off
+  the main thread. A screen-size change keeps the map where it is. `test/pinch.mjs` measures frame times, long tasks and
+  jumps during pinch and drag on a 4x slower CPU.
 - The list uses small thumbnails (`/_blob/<id>-s`, about 192 px), a small fraction of the full photos' size.
 - Cards use `content-visibility: auto`, so off-screen cards cost nothing to lay out.
 - The form and activity screens are separate chunks, loaded on first use. Fonts are self-hosted (latin subset only).

@@ -7,3 +7,12 @@
 /icon-*
   X-Content-Type-Options: nosniff
   X-Robots-Tag: noindex, nofollow
+/sw.js
+  Cache-Control: no-cache
+  Content-Security-Policy: default-src 'self'; connect-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex, nofollow
+/precache.json
+  Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex, nofollow

@@ -72,12 +72,26 @@ export default function MapView() {
     const tr = useApp.getState().trip;
     const map = L.map(el.current!, {
       zoomControl: false, attributionControl: false, minZoom: minZoomFor(tr), maxZoom: 19,
-      maxBounds: tr.bounds, maxBoundsViscosity: 0.8,
+      // A pinch stops exactly where the fingers leave it: snapping to a whole zoom level afterwards zooms around the
+      // screen centre, so the spot you pinched slid away ("jumps"). Buttons, double-tap and the wheel still step by 1.
+      zoomSnap: 0, zoomDelta: 1, wheelPxPerZoomLevel: 120,
+      // The edge of the trip's area is a firm wall: a softer one let the map be dragged past it, then sprang back.
+      maxBounds: tr.bounds, maxBoundsViscosity: 1,
     }).setView([HOME.lat, HOME.lng], startZoom(tr));
     mapRef.current = map;
-    L.tileLayer("/tiles/{z}/{x}/{y}.jpg", {
+    // Tiles are 1024 px pictures (4 MB each once decoded): keep only one ring of them around the screen, so a phone's
+    // memory isn't filled with dozens of off-screen tiles (that made pinching and dragging sluggish), and decode them
+    // off the main thread.
+    const Tiles = (L.TileLayer as any).extend({
+      createTile(this: any, coords: L.Coords, done: L.DoneCallback) {
+        const img = (L.TileLayer.prototype as any).createTile.call(this, coords, done) as HTMLImageElement;
+        img.decoding = "async";
+        return img;
+      },
+    });
+    new Tiles("/tiles/{z}/{x}/{y}.jpg", {
       tileSize: 512, zoomOffset: -1, minZoom: 2, maxZoom: 19, minNativeZoom: 2, maxNativeZoom: 17,
-      updateWhenZooming: false, keepBuffer: 3, errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+      updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
     }).addTo(map);
 
 
@@ -133,6 +147,7 @@ export default function MapView() {
       }
       return null;
     };
+    (window as any).__map = map; // for the tests (test/pinch.mjs)
     (window as any).__pinPts = () => {
       const R = map.getContainer().getBoundingClientRect(), s = smallPins() ? 22 : 30;
       return pins.current.map((it) => { const q = map.latLngToContainerPoint(it.ll); return { id: it.id, x: R.left + q.x, y: R.top + q.y - s / 2 }; });
@@ -144,7 +159,10 @@ export default function MapView() {
       if (h) return st.openDetail(h);
       if (st.snap > 0 && !isWide()) st.setSnap(0);
     });
-    const onResize = () => map.invalidateSize();
+    // The screen changed size (rotation, keyboard, the browser's bars): keep what's on screen where it is (the default
+    // keeps the centre, which moved the map by half the change), once per frame.
+    let resizeRaf = 0;
+    const onResize = () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(() => map.invalidateSize({ pan: false })); };
     addEventListener("resize", onResize);
     return () => { removeEventListener("resize", onResize); mq.removeEventListener?.("change", onTheme); map.remove(); };
   }, []);
@@ -211,7 +229,12 @@ export default function MapView() {
     pts.push([HOME.lat, HOME.lng]);
     const pad = isWide() ? { paddingTopLeft: [440, 120] as [number, number], paddingBottomRight: [40, 40] as [number, number] }
       : { paddingTopLeft: [30, 120] as [number, number], paddingBottomRight: [30, sheetVisible() + 20] as [number, number] };
-    map.fitBounds(pts, { ...pad, maxZoom: 16 });
+    // A whole zoom level (sharpest tiles, and the ones the phone already keeps), like fitBounds with zoom snapping.
+    const bb = L.latLngBounds(pts), tl = L.point(pad.paddingTopLeft), br = L.point(pad.paddingBottomRight);
+    const z = Math.max(map.getMinZoom(), Math.min(16, Math.floor(map.getBoundsZoom(bb, false, tl.add(br)))));
+    if (!Number.isFinite(z)) return;
+    const mid = map.project(bb.getSouthWest(), z).add(map.project(bb.getNorthEast(), z)).divideBy(2).add(br.subtract(tl).divideBy(2));
+    map.setView(map.unproject(mid, z), z);
   };
   const firstFit = useRef(false);
   useEffect(() => { if (fitTick) fit(); }, [fitTick]);

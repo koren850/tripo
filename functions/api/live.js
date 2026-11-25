@@ -1,4 +1,5 @@
 // GET /api/live (WebSocket) → this trip's live room. Login and origin are checked in _middleware.
+// Then a "hello" with the latest change number (see below).
 import { liveRoom } from "../../lib/store.js";
 export async function onRequestGet(ctx) {
   const { request, env, data } = ctx;
@@ -10,5 +11,14 @@ export async function onRequestGet(ctx) {
   const headers = new Headers(request.headers);
   headers.set("x-user", data.user);
   headers.set("x-session", data.sessionId || "");
-  return stub.fetch(new Request("https://live/ws", { headers }));
+  const res = await stub.fetch(new Request("https://live/ws", { headers }));
+  // Once the socket is in the room (so it hears every later change), tell the phone the trip's latest change number:
+  // it catches up over HTTP only if it is behind (most reconnects then cost this one request). Also who it is (role and
+  // language may have changed on another device).
+  if (res.status === 101 && data.sessionId) waitUntil((async () => {
+    const top = await env.DB.prepare("SELECT max(seq) s FROM docs").first();
+    const hello = { sid: data.sessionId, seq: top?.s || 0, me: data.user, role: data.role, device: data.sessionId, lang: data.lang };
+    await stub.fetch("https://live/hello", { method: "POST", body: JSON.stringify(hello) });
+  })().catch(() => {}));
+  return res;
 }

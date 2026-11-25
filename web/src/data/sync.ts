@@ -43,7 +43,7 @@ let seq = 0;
 let outbox: Op[] = [];
 let ws: WebSocket | null = null;
 let wsBackoff = 1000;
-let pingT: number | undefined, reconnectT: number | undefined, connectT: number | undefined, pongT: number | undefined;
+let helloT: number | undefined, pingT: number | undefined, reconnectT: number | undefined, connectT: number | undefined, pongT: number | undefined;
 let signedOutNow = false;
 const pathOf = (col: string, id: string) => `${col}/${id}`;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
@@ -165,6 +165,20 @@ async function signedOut() {
   try { await caches.delete("pt-media-v2"); } catch {}
 }
 
+/* ---------- who this device is: from a catch-up or the live connection's hello ---------- */
+/** Name, role and language of the signed-in person. Returns true when their language changed on another device (this
+ *  one then switches and fetches the texts in it). */
+function whoAmI(j: { me?: string; role?: string; device?: string | null; lang?: string }): boolean {
+  if (!j.me) return false;
+  const meChanged = useApp.getState().me !== j.me;
+  useApp.setState({ me: j.me, role: (j.role as any) || "editor", mySession: j.device || null });
+  set(ME_KEY, { me: j.me, role: j.role }, idb).catch(() => {});
+  if (meChanged) publish();
+  // The person's language follows them across devices.
+  if (isLang(j.lang) && j.lang !== lang() && !langLocal) { setLang(j.lang).then(() => pull(true)).catch(() => {}); return true; }
+  return false;
+}
+
 /* ---------- catch-up over HTTP ---------- */
 let pulling: Promise<void> | null = null, pullAgain = false;
 let fullAgain = false;
@@ -174,20 +188,14 @@ export function pull(full = false): Promise<void> {
   if (pulling) { pullAgain = true; fullAgain ||= full; return pulling; } // a pull already running: go again after it
   pulling = (async () => {
     const since = full ? 0 : seq;
-    const r = await fetch(`/api/docs?since=${since}&lang=${lang()}`, { credentials: "same-origin", cache: "no-store" });
+    // A request stuck on bad mobile internet mustn't block every later catch-up: give up and try again later.
+    const r = await fetch(`/api/docs?since=${since}&lang=${lang()}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(since ? 20_000 : 60_000) });
     if (r.status === 401) { await signedOut(); return; }
     if (!r.ok) throw new Error("unavailable");
     const j = await r.json();
-    if (j.me) {
-      const meChanged = useApp.getState().me !== j.me;
-      useApp.setState({ me: j.me, role: j.role || "editor", mySession: j.device || null });
-      set(ME_KEY, { me: j.me, role: j.role }, idb).catch(() => {});
-      if (meChanged) publish();
-    }
     let changed = false;
     for (const d of j.docs as Doc[]) changed = apply(d, full) || changed;
-    // The person's language follows them across devices (its dictionary just arrived with these docs).
-    if (j.me && isLang(j.lang) && j.lang !== lang() && !langLocal) setLang(j.lang).then(() => pull(true)).catch(() => {});
+    whoAmI(j); // after the docs: a new language's dictionary may have just arrived with them
     if (full) set(LANG_KEY, lang(), idb).catch(() => {});
     if (j.seq > seq) seq = j.seq;
     useApp.setState({ loaded: true, error: null, lastSync: Date.now() });
@@ -259,6 +267,13 @@ export const db = {
 };
 
 /* ---------- live socket ---------- */
+/** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */
+function checkAlive(s: WebSocket) {
+  if (s.readyState !== WebSocket.OPEN) return;
+  try { s.send("ping"); } catch { s.close(); return; }
+  clearTimeout(pongT);
+  pongT = window.setTimeout(() => s.close(), 10000);
+}
 function connect() {
   clearTimeout(reconnectT);
   if (signedOutNow || !navigator.onLine) return;
@@ -271,20 +286,25 @@ function connect() {
     clearTimeout(connectT);
     wsBackoff = 1000;
     useApp.setState({ live: true });
-    pull().catch(() => {}); // fill any gap while we were disconnected
+    // Fill any gap while we were disconnected: the server's "hello" says whether there is one. (No hello: an older
+    // live service, or a device without a session: catch up anyway.)
+    clearTimeout(helloT);
+    helloT = window.setTimeout(() => pull().catch(() => {}), 4000);
     flush();
     clearInterval(pingT);
     // Half-open sockets (Wi-Fi → mobile data) look alive forever: ping, and drop the socket if no pong comes back.
-    pingT = window.setInterval(() => {
-      if (s.readyState !== 1) return;
-      s.send("ping");
-      clearTimeout(pongT);
-      pongT = window.setTimeout(() => s.close(), 10000);
-    }, 25000);
+    // (Pings are answered by Cloudflare without running anything, so they cost no requests.)
+    pingT = window.setInterval(() => checkAlive(s), 25000);
   };
   s.onmessage = (e) => {
     if (e.data === "pong") { clearTimeout(pongT); return; }
     let m: any; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === "hello") {
+      clearTimeout(helloT);
+      const behind = () => { if (!whoAmI(m) && m.seq > seq) pull().catch(() => {}); };
+      if (pulling) pulling.then(behind, behind); else behind(); // a catch-up already under way may bring us level
+      return;
+    }
     if (m.type === "presence") { useApp.setState({ online: m.online, onlineDevices: m.devices || [] }); return; }
     if (m.type === "signedout") { signedOut(); return; }
     if (m.type === "people") { useApp.setState((st) => ({ peopleTick: st.peopleTick + 1 })); return; }
@@ -299,7 +319,7 @@ function connect() {
     }
   };
   s.onclose = () => {
-    clearInterval(pingT); clearTimeout(pongT); clearTimeout(connectT);
+    clearTimeout(helloT); clearInterval(pingT); clearTimeout(pongT); clearTimeout(connectT);
     if (ws === s) ws = null;
     useApp.setState({ live: false, online: [] });
     if (signedOutNow) return;
@@ -323,23 +343,37 @@ export async function start() {
     if (docs.size) { publish(); useApp.setState({ loaded: true }); }
   } catch { /* private mode etc.: run from the network only */ }
 
-  try { await pull(needFull); } catch {
-    if (!docs.size) useApp.setState({ error: navigator.onLine ? t("Can’t reach the map right now. Retrying…") : t("You’re offline and this phone has no saved copy yet.") });
+  if (docs.size && !needFull && seq > 0) {
+    // A saved copy is on screen already: open the live connection, whose "hello" says whether anything changed
+    // (most starts then cost that one request). If it can't connect, catch up over HTTP.
+    connect();
+    window.setTimeout(() => { if (!useApp.getState().live && !pulling && navigator.onLine) pull().catch(() => {}); }, 8000);
+  } else {
+    try { await pull(needFull); } catch {
+      if (!docs.size) useApp.setState({ error: navigator.onLine ? t("Can’t reach the map right now. Retrying…") : t("You’re offline and this phone has no saved copy yet.") });
+    }
+    connect();
   }
-  connect();
   flush();
 
-  const wake = () => {
+  // Back in the app. Every request counts toward the free daily limit, so: one check however many events fire
+  // (focus and visibilitychange come together), and no catch-up when the live socket is still alive (nothing was
+  // missed). A socket that died in the background is replaced, and the new one catches up when it opens.
+  let wakeT: number | undefined;
+  const wake = () => { clearTimeout(wakeT); wakeT = window.setTimeout(wakeNow, 300); };
+  const wakeNow = () => {
     if (document.visibilityState !== "visible" || signedOutNow) return;
-    connect(); flush();
-    // Sockets on phones can die silently in the background: always catch up on return.
-    pull().catch(() => {});
+    flush();
+    if (ws?.readyState === WebSocket.OPEN) { checkAlive(ws); return; }
+    connect();
+    // The live service unreachable (or the phone offline): catch up over HTTP instead.
+    window.setTimeout(() => { if (!useApp.getState().live && navigator.onLine) pull().catch(() => {}); }, 8000);
   };
   document.addEventListener("visibilitychange", wake);
   addEventListener("online", () => { wsBackoff = 1000; flushRetry = 1000; wake(); });
   addEventListener("focus", wake);
-  // Safety net if the socket is down: poll slowly.
-  setInterval(() => { if (!useApp.getState().live && document.visibilityState === "visible") pull().catch(() => {}); }, 20000);
+  // Safety net if the live socket stays down: catch up slowly while the app is on screen.
+  setInterval(() => { if (!useApp.getState().live && navigator.onLine && document.visibilityState === "visible") pull().catch(() => {}); }, 60_000);
 }
 
 /* ---------- photos ---------- */

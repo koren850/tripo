@@ -44,8 +44,9 @@ computer: `node scripts/import-media.mjs <site> <owner-link-file> <connector-tok
 ## Free-plan limits
 Per Cloudflare **account** (all trips and their previews together):
 - **Workers / Pages Functions: 100,000 requests a day.** Every page load, photo, tile and API call of every trip counts
-  (the app's code files don't: `static/_routes.json`). A phone's first offline download is about one request per photo and
-  tile (a few hundred to 1500). Over the limit, sites pause until 00:00 UTC; nothing is ever charged on the free plan.
+  (the app's code files and the update check don't: `static/_routes.json`). A new phone saves the whole trip for offline use
+  in packs (about 100 requests for ~90 MB); after that, opening the app costs about one request, and coming back to it while
+  the live connection is up costs none. Over the limit, sites pause until 00:00 UTC; nothing is ever charged on the free plan.
   Heavy testing is what reaches it: prefer `test/local.sh`, and the preview tests block the offline download.
 - **D1: 5 GB in total, 5 million reads a day.** A trip with ~250 places, their photos and ~400 tiles is about 70 MB.
 - **Durable Objects: 100,000 requests a day** (live updates). **Pages: 500 deploys a month** (each push deploys every trip).
