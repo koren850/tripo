@@ -38,7 +38,9 @@ ok("bad tile address → 404", (await p.evaluate(() => fetch("/tiles/99/1/1.jpg"
 ok("no place still points at a bundled photo file", await p.evaluate(() => ![...document.querySelectorAll("#scroll .card img")].some((i) => /\/(photos|sm|thumbs)\//.test(i.src))));
 const shown = await p.evaluate(() => [...document.querySelectorAll(".leaflet-tile")].filter((i) => i.complete && i.naturalWidth > 0).length);
 ok("the map draws its tiles", shown > 3, `${shown}`);
-const out = await p.evaluate(async () => { await fetch("/api/me", { method: "DELETE" }); return (await fetch("/api/docs?since=999999999")).status; });
+// signed-in devices are checked again every 10 s on each server, so the refusal can take that long to reach all of them
+const out = await p.evaluate(async () => { await fetch("/api/me", { method: "DELETE" }); let s = 0;
+  for (let i = 0; i < 6 && s !== 401; i++) { if (i) await new Promise((r) => setTimeout(r, 2500)); s = (await fetch("/api/docs?since=999999999")).status; } return s; });
 ok("the test signs its device out again", out === 401, String(out)); // leaves no device behind on a real trip
 await b.close();
 console.log(`(${used} Cloudflare requests)`);
