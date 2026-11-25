@@ -16,6 +16,9 @@ let r = await api(Ty.p, "/api/people", { name: "Sneaky", role: "editor" });
 ok("only the owner can add people", r.status === 403);
 r = await api(Ty.p, "/api/people");
 ok("others don't see devices", Array.isArray(r.j) && r.j.every((p) => !("devices" in p)));
+r = await api(K.p, "/api/people", { name: "Quiet" + Date.now().toString(36).slice(-4) });
+ok("someone added without a role can only view", r.j?.person?.role === "viewer", r.j?.person?.role);
+if (r.j?.person?.id) await api(K.p, `/api/people/${r.j.person.id}`, { action: "revoke" });
 
 // owner adds Mom (view-only) through the screen
 await K.p.evaluate(() => document.querySelector("#tripBtn2").click());

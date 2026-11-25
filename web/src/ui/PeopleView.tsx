@@ -70,7 +70,7 @@ export default function PeopleBody() {
   const [list, setList] = useState<Person[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [link, setLink] = useState<{ who: string; link: string } | null>(null);
-  const [name, setName] = useState(""), [newRole, setNewRole] = useState("editor"), [newLang, setNewLang] = useState<string>(cur), [newStay, setNewStay] = useState("");
+  const [name, setName] = useState(""), [newRole, setNewRole] = useState("viewer"), [newLang, setNewLang] = useState<string>(cur), [newStay, setNewStay] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
   const toast = useApp.getState().toast;
   const stays = [...places].filter(([, p]) => isStay(p)).map(([id, p]) => [id, stayLabel(p, null)] as [string, string]);
@@ -100,7 +100,7 @@ export default function PeopleBody() {
         }}>
           <label>{t("Add someone")}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t("Name, e.g. Mom")} /></label>
           <div className="row">
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value)} aria-label={t("What they can do")}><option value="editor">{t("Can edit")}</option><option value="viewer">{t("Can only view")}</option></select>
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value)} aria-label={t("What they can do")}><option value="viewer">{t("Can only view")}</option><option value="editor">{t("Can edit")}</option></select>
             <select value={newLang} onChange={(e) => setNewLang(e.target.value)} aria-label={t("Language")}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
             {stays.length > 0 && <select value={newStay} onChange={(e) => setNewStay(e.target.value)} aria-label={t("Stays at")}><option value="">{t("Stays at…")}</option>{stays.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>}
           </div>
