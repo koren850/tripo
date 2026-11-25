@@ -4,6 +4,7 @@
   everything about a trip (places, photos, tiles, people, languages, translations, settings) lives in its database, never in the code.
   The trips this computer deploys are the files in `trips/` (git-ignored). Read README.md and docs/ before changing anything.
   A new trip: follow docs/NEW-TRIP.md (template: docs/trip-template.toml; setup: scripts/new-trip.mjs).
+  Adding or changing anything in a trip: docs/HOW-TO.md.
 - **Data changes** (places, the brief, trip settings, translations): use that trip's Claude connector (MCP) so every change is
   logged as Claude, or `scripts/mcp.mjs <site> <token-file> …`. Raw `wrangler d1 execute` only for maintenance.
 - Follow the place schema and research protocol from the connector's `get_instructions` tool.

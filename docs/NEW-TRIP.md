@@ -86,6 +86,10 @@ Paste something like this into a chat with the connector on (edit the details):
 > 3. Write the trip brief: flights, stay, to-dos, our taste (<what you like>).
 > 4. Add our stay (cat "stay", guests ["Anna","Ben"]), then research and add 30 places we'd love, with photos and translations.
 
+**The map** needs no setup: tiles come from Esri World Street Map the first time they are looked at inside `bounds`,
+and are then kept in the trip's database. How it works, how to pick the box on openstreetmap.org, and the terms:
+[HOW-TO.md → The map](HOW-TO.md#the-map).
+
 **Choosing the areas** (Claude does this, but check its choice):
 - `bounds` is a box `[[south, west], [north, east]]` (latitude, longitude): how far the map pans. Make it generous:
   the city plus day trips. "Where am I" and new map tiles only work inside it.
@@ -103,6 +107,9 @@ language and script (e.g. Japanese in Tokyo); that can't be changed per person.
 for every trip; they are general on purpose. Filters such as "Christmas" only appear when some place has that tag, and
 sub-categories only when they have places. To change the list for everyone, edit `CATEGORIES` in `lib/shared.js`
 (names are translated per trip like any other text).
+
+After setup, every "how do I add or change X" (places, photos, stays, people, settings, languages, the brief, categories)
+is in [HOW-TO.md](HOW-TO.md).
 
 Claude follows the research and quality rules in its instructions (sources, opening hours for your dates, confidence,
 no invented ratings) and logs every change under its name. Ask for more any time: "add me X, Y, Z", "translate the new

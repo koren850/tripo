@@ -35,6 +35,7 @@ trip up: dates, map area, languages, your stay and the places you'd love.
 | Read | For |
 |---|---|
 | [docs/NEW-TRIP.md](docs/NEW-TRIP.md) | Starting a trip step by step: Cloudflare, setup, Claude, inviting people, before, during and after the trip, troubleshooting |
+| [docs/HOW-TO.md](docs/HOW-TO.md) | Adding and changing anything: places, photos, stays, people, settings, the map, languages, the brief, categories, code |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running a trip: people and links, the Claude connector, history and backups, translations, free-plan limits |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works: data, writes and history, live sync, offline, stays, languages |
 | [docs/SECURITY.md](docs/SECURITY.md) | Who can get in, and the protections |
