@@ -1,9 +1,12 @@
 # Security
 
 ## Who can get in
-- **People are managed in the app** (Trip info → People), and only the trip's **owner** can add people, make or cancel links,
-  change what someone may do, sign devices out, or remove someone. Roles: owner, editor, viewer (read-only; the server refuses
-  their changes), and claude (the connector).
+- **People are managed in the app** (Admin, the gear button), and only the trip's **owner** can add people, make or cancel links,
+  change what someone may do, sign devices out, remove someone, delete places or change trip settings. Roles: owner (one;
+  nobody can be made owner in the app), editor, viewer (read-only, the default for new people; the server refuses their
+  changes), and claude (the connector).
+- **Old links** are remembered by hash (table `retired_links`), so opening one says "expired, ask <owner>" instead of
+  "private"; a made-up link still gets the plain private page.
 - **Personal links.** Each person has a link `/join/<token>` (24 random bytes). Only its SHA-256 hash is stored (table `people`),
   so a database copy reveals no working link. Making a new link cancels the old one.
 - **Devices.** Opening a link creates a device session (table `sessions`): the device gets its own random token in an

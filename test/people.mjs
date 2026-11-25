@@ -40,7 +40,7 @@ ok("view-only: the server refuses changes", w === 403, String(w));
 
 // owner sees Mom's device online, then signs it out
 await K.p.evaluate(() => document.querySelector("#back").click()); await K.p.waitForTimeout(300);
-await K.p.evaluate(() => document.querySelector("#peopleBtn").click());
+await K.p.evaluate(() => document.querySelector("#adminBtn").click()); // the owner's People live in Admin
 await until(K.p, (n) => [...document.querySelectorAll(".prow")].some((x) => x.textContent.includes(n) && x.querySelector(".dot.on")), name);
 const row = await K.p.evaluate((n) => [...document.querySelectorAll(".prow")].find((x) => x.textContent.includes(n))?.textContent, name);
 ok("owner sees Mom's device, online, with its type", /iPhone/.test(row || "") && /online/.test(row || ""), (row || "").slice(0, 90));
@@ -58,7 +58,7 @@ r = await api(K.p, `/api/people/${mom.id}`, { action: "revoke" });
 ok("owner removes Mom", r.status === 200);
 ok("her device is cut off", await until(again.p, () => !!document.querySelector(".signedout"), undefined, 8000));
 const gone = await open(link.replace(BASE, ""));
-ok("her link no longer works", (await gone.p.content()).includes("private"));
+ok("her link no longer works: it says expired and who to ask", /expired/i.test(await gone.p.content()) && (await gone.p.content()).includes("Anna"));
 r = await api(K.p, "/api/activity?limit=5");
 ok("access changes are in the history", r.j.some((e) => e.action === "revoke" && e.name === name) && r.j.some((e) => e.action === "signout"));
 // owner can't remove themselves

@@ -16,6 +16,8 @@ const ActivityHead = lazy(() => import("./ui/ActivityView").then((m) => ({ defau
 const ActivityBody = lazy(() => import("./ui/ActivityView"));
 const PeopleHead = lazy(() => import("./ui/PeopleView").then((m) => ({ default: m.PeopleHead })));
 const PeopleBody = lazy(() => import("./ui/PeopleView"));
+const AdminHead = lazy(() => import("./ui/AdminView").then((m) => ({ default: m.AdminHead })));
+const AdminBody = lazy(() => import("./ui/AdminView"));
 
 /** If a screen fails to load (e.g. a new version was deployed and an old file is gone), offer a reload instead of a blank app. */
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -70,6 +72,7 @@ export default function App() {
   const t = useT();
   const view = useApp((s) => s.view), sel = useApp((s) => s.sel), picking = useApp((s) => !!s.picking), toast = useApp((s) => s.toastMsg);
   const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut);
+  const adminTab = useApp((s) => s.adminTab), owner = useApp((s) => s.owner);
   const visible = useComputeVisible();
   useBackButton(view);
 
@@ -79,6 +82,7 @@ export default function App() {
   else if (view === "trip") { head = <TripHead />; body = <TripBody />; key = "trip"; }
   else if (view === "activity") { head = <ActivityHead />; body = <ActivityBody key={actDoc || "all"} />; key = "a:" + (actDoc || ""); }
   else if (view === "people") { head = <PeopleHead />; body = <PeopleBody />; key = "people"; }
+  else if (view === "admin") { head = <AdminHead />; body = <AdminBody />; key = "admin:" + adminTab; }
   else { head = <ListHead />; body = <ListBody />; key = "list"; }
 
   return (
@@ -92,7 +96,7 @@ export default function App() {
         </Sheet>
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
-        {signedOut && <div className="signedout" role="alert"><h2>{t("You’re signed out")}</h2><p>{t("Open your personal link again to sign in.")}</p></div>}
+        {signedOut && <div className="signedout" role="alert"><h2>{t("You’re signed out")}</h2><p>{t("Open your personal link again to sign in.")}</p>{owner && <p>{t("If it no longer works, ask {owner} for a new one.", { owner })}</p>}</div>}
       </div>
     </VisibleContext.Provider>
   );

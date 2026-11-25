@@ -11,7 +11,7 @@ import { BackBtn } from "./views";
 
 export const PeopleHead = () => { const t = useT(); return <><BackBtn label={t("Trip info")} /><h2 style={{ textAlign: "right" }}>{t("People")}</h2></>; };
 
-const ago = (ms?: number | null) => {
+export const ago = (ms?: number | null) => {
   if (!ms) return tt("never");
   const m = Math.round((Date.now() - ms) / 60000);
   return m < 2 ? tt("just now") : m < 60 ? tn(m, "{n} min ago", "{n} min ago") : m < 1440 ? tn(Math.round(m / 60), "{n} h ago", "{n} h ago")
@@ -72,6 +72,7 @@ export default function PeopleBody() {
   const [link, setLink] = useState<{ who: string; link: string } | null>(null);
   const [name, setName] = useState(""), [newRole, setNewRole] = useState("viewer"), [newLang, setNewLang] = useState<string>(cur), [newStay, setNewStay] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [roll, setRoll] = useState<string | null>(null), [rollOut, setRollOut] = useState(false); // "new link" asks first
   const toast = useApp.getState().toast;
   const stays = [...places].filter(([, p]) => isStay(p)).map(([id, p]) => [id, stayLabel(p, null)] as [string, string]);
   const stayOf = (n: string) => stays.find(([id]) => places.get(id)?.guests?.includes(n))?.[0] || "";
@@ -130,7 +131,7 @@ export default function PeopleBody() {
             )}
             {owner && (
               <div className="row pact">
-                <button className="btn small-btn" onClick={() => act(() => people.newLink(p.id), p.name)}>{t("New link")}</button>
+                <button className="btn small-btn" aria-expanded={roll === p.id} onClick={() => p.role === "claude" ? act(() => people.newLink(p.id), p.name) : (setRoll(roll === p.id ? null : p.id), setRollOut(false))}>{t("New link")}</button>
                 {p.role !== "claude" && p.name !== me && (
                   <select className="btn small-btn" value={p.lang || "en"} aria-label={t("Language")} onChange={(e) => act(() => people.setLang(p.id, e.target.value), t("Saved"))}>
                     {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
@@ -143,6 +144,16 @@ export default function PeopleBody() {
                 {p.role !== "owner" && (confirm === p.id
                   ? <><button className="btn small-btn danger" onClick={() => act(() => people.revoke(p.id), t("{name} removed", { name: p.name }))}>{t("Remove {name}?", { name: p.name })}</button><button className="btn small-btn" onClick={() => setConfirm(null)}>{t("Keep")}</button></>
                   : <button className="btn small-btn danger" onClick={() => setConfirm(p.id)}>{t("Remove")}</button>)}
+              </div>
+            )}
+            {owner && roll === p.id && (
+              <div className="rollbox">
+                <p className="small">{t("{name}’s current link will stop working. Opening it will say it has expired and to ask you for a new one.", { name: p.name })}</p>
+                {p.name !== me && <label className="small"><input type="checkbox" checked={rollOut} onChange={(e) => setRollOut(e.target.checked)} /> {t("Also sign out their devices (they’ll need the new link)")}</label>}
+                <div className="row">
+                  <button className="btn small-btn primary" onClick={() => { const out = rollOut && p.name !== me; setRoll(null); act(() => people.newLink(p.id, out), p.name); }}>{t("Make the new link")}</button>
+                  <button className="btn small-btn" onClick={() => setRoll(null)}>{t("Cancel")}</button>
+                </div>
               </div>
             )}
           </article>

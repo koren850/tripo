@@ -11,7 +11,8 @@ import { t } from "../i18n";
 export type Fx = { who: string; [quick: string]: string | boolean };
 export const NO_FX: Fx = { who: "" };
 export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
-export type View = "list" | "detail" | "form" | "trip" | "activity" | "people";
+export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin";
+export type AdminTab = "people" | "online" | "history" | "trip";
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
@@ -24,6 +25,7 @@ type State = {
   trip: TripCfg;           // trip settings (doc trip/config)
   me: string | null;
   role: string;            // owner | editor | viewer
+  owner: string | null;    // the owner's name ("ask … for a new link")
   onlineDevices: string[]; // session ids connected right now
   mySession: string | null;
   lang: string;            // UI and content language ("en" or one of the trip's languages)
@@ -56,6 +58,7 @@ type State = {
   picking: ((ll: { lat: number; lng: number }) => void) | null;
   fitTick: number;         // bump to make the map fit the visible places
   actDoc: string | null;   // activity view filtered to one place
+  adminTab: AdminTab;      // the owner's admin screen: which tab
   toastMsg: string | null;
   // actions
   toast: (t: string) => void;
@@ -63,6 +66,7 @@ type State = {
   openForm: (id: string | null) => void;
   setView: (v: View) => void;
   openHistory: (id: string) => void;
+  openAdmin: (tab?: AdminTab) => void;
   back: () => void;
   setCat: (c: string) => void;
   setSub: (s: string) => void;
@@ -75,16 +79,17 @@ type State = {
 
 let toastT: number | undefined;
 export const useApp = create<State>((set, get) => ({
-  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, live: false, online: [], lastSync: 0,
+  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", owner: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: ls.get("sort") === "rating" ? "rating" : "near", q: "", searching: false,
   hideDone: false, hideClaude: ls.get("hideClaude") === "1", hintOff: ls.get("hint1") === "1",
-  snap: 1, picking: null, fitTick: 0, actDoc: null, toastMsg: null,
+  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", toastMsg: null,
 
   toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
   openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, 1) }); },
   openForm: (id) => set({ view: "form", formId: id, sel: id, snap: 2 }),
   openHistory: (id) => set({ view: "activity", actDoc: id, snap: 2 }),
-  setView: (view) => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" ? { snap: 2, sel: null } : {}) }),
+  openAdmin: (tab) => set((s) => ({ view: "admin", adminTab: tab || s.adminTab, actDoc: null, sel: null, snap: 2 })),
+  setView: (view) => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" || view === "admin" ? { snap: 2, sel: null } : {}) }),
   back: () => {
     const { view, formId } = get();
     if (view === "form" && formId) set({ view: "detail", sel: formId, picking: null });

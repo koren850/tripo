@@ -1,6 +1,6 @@
 // The main screens: top bar (search, categories, sub-categories, filter pills), the list with filters and sort, place
 // cards, and a place's detail view.
-import { Fragment, memo, useMemo } from "react";
+import { Fragment, memo, useMemo, useState } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp, prefs, fxCount, NO_FX, type Fx } from "../data/store";
 import { db } from "../data/sync";
@@ -150,7 +150,7 @@ function FilterPanel() {
 
 export function Fab() {
   const t = useT();
-  const canEdit = useApp((s) => s.role !== "viewer"), homeId = useApp((s) => s.homeId);
+  const canEdit = useApp((s) => s.role !== "viewer"), homeId = useApp((s) => s.homeId), owner = useApp((s) => s.role === "owner");
   const loc = useLoc((s) => s.mode);
   return (
     <div className="fab">
@@ -162,6 +162,7 @@ export function Fab() {
       }}><Icon n="home" /></button>
       <button className="iconbtn" id="tripBtn2" aria-label={t("Trip info: flights, stays, to-dos")} onClick={() => useApp.getState().setView("trip")}><Icon n="bag" /></button>
       <button className="iconbtn" id="actBtn" aria-label={t("Activity: who changed what")} onClick={() => useApp.getState().setView("activity")}><Icon n="clock" /></button>
+      {owner && <button className="iconbtn" id="adminBtn" aria-label={t("Admin: people, devices, history, settings")} onClick={() => useApp.getState().openAdmin()}><Icon n="gear" /></button>}
       {canEdit && <button className="iconbtn add" id="addBtn" aria-label={t("Add a place")} onClick={() => useApp.getState().openForm(null)}><Icon n="plus" sw={2.4} /></button>}
     </div>
   );
@@ -294,11 +295,22 @@ function Address({ p }: { p: Place }) {
 }
 function EditRow({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
   const t = useT();
+  const owner = useApp((s) => s.role === "owner");
+  const [sure, setSure] = useState(false);
+  const del = () => {
+    const name = field(p, "name");
+    db.deletePlace(id);
+    useApp.setState({ view: "list", sel: null });
+    useApp.getState().toast(t("Deleted {name}. Bring it back from Activity.", { name }));
+  };
   return (
     <>
       <div className="row" style={{ marginTop: 16 }}>
         {canEdit && <button className="btn" id="edit" onClick={() => useApp.getState().openForm(id)}><Icon n="edit" size={16} /> {t("Edit")}</button>}
         <button className="btn" id="hist" onClick={() => useApp.getState().openHistory(id)}><Icon n="clock" size={16} /> {t("History")}</button>
+        {owner && (sure
+          ? <><button className="btn danger" id="delYes" onClick={del}>{t("Delete {name}?", { name: field(p, "name") })}</button><button className="btn" onClick={() => setSure(false)}>{t("Keep")}</button></>
+          : <button className="btn danger" id="del" aria-label={t("Delete")} onClick={() => setSure(true)}><Icon n="trash" size={16} /></button>)}
       </div>
       {p.updatedAt && <p className="small">{p.updatedBy && !String(p.updatedBy).startsWith("u_")
         ? t("Last edited {when} by {who}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }), who: String(p.updatedBy) })

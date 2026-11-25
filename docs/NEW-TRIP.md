@@ -132,7 +132,7 @@ no invented ratings) and logs every change under its name. Ask for more any time
 places", "what's open on Monday?".
 
 ## 9. Invite people
-In the app: **Trip info → People** → type a name, choose "Can edit" or "Can only view" and their language →
+In the app: **Admin (gear button) → People** → type a name, choose "Can edit" or "Can only view" and their language →
 **Make their link** → **Share…** (WhatsApp) or **Copy**. Each person opens their link once on each phone. Set where each
 person sleeps (**Stays at**), so their distances and home button are right. See [OPERATIONS.md](OPERATIONS.md#people-links-and-devices).
 

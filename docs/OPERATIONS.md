@@ -1,10 +1,14 @@
 # Operations
 
 ## People, links and devices
-Everything is in the app: **Trip info → People** (owner only can change anything).
-- **Add someone:** type a name, choose "Can edit" or "Can only view", tap **Make their link**, then **Share…** (WhatsApp) or **Copy**.
+Everything is in the app, in **Admin** (the gear button, only the owner sees it): tabs **People**, **Devices** (every
+signed-in device, who is online now), **History** (every change, anything can be brought back) and **Trip settings**
+(name, city, dates, time zone, walk/drive, km/mi, and all settings as checked JSON).
+- **Add someone:** type a name, choose "Can only view" (the default) or "Can edit", tap **Make their link**, then **Share…** (WhatsApp) or **Copy**.
   The link is shown once; you can always make a new one.
-- **New link:** cancels the old link (devices already signed in stay signed in).
+- **New link:** the old link stops working; opening it says "This link has expired, ask <owner> for a new link".
+  Devices already signed in stay signed in, unless you tick **Also sign out their devices** (a signed-out phone says who to ask).
+- **Delete a place** (owner only): the bin button on its page. Bring it back from History.
 - **Sign out** a single device, or **Sign out all** of someone's devices; **Remove** takes away all access at once.
 - **Stays at:** choose where each person sleeps; their distances and home button use it. Add a new stay with +, category "Stay".
 - **Language:** each person's language (set when adding them, changeable later); everyone can change their own in Trip info (the briefcase button) → Language.

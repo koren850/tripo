@@ -42,8 +42,9 @@ By connector: `create_place {id: "our-flat", place: {name, cat: "stay", stayType
 Each person's distances and home button use their own stay.
 
 ## People and access (owner only, in the app)
-**Trip info → People**: add someone (name, "Can edit" or "Can only view", language) → **Make their link** → Share.
-Also: new link (cancels the old one), sign out one device or all, change role or language, remove. Details:
+**Admin (gear button) → People**: add someone (name, "Can only view" (default) or "Can edit", language) → **Make their link** → Share.
+Also: new link (the old one then says "expired, ask <owner>"; optionally signs their devices out), sign out one device or all,
+change role or language, remove. Devices, history and trip settings are the other Admin tabs. Details:
 [OPERATIONS.md](OPERATIONS.md#people-links-and-devices). The connector can't manage people, on purpose.
 From a script, with the owner's signed-in cookie (`signIn` in `scripts/lib/connector.mjs`): `POST /api/people
 {name, role: "editor"|"viewer", lang}` returns `{link}` (shown once); `POST /api/people/<id> {action: "link"|"signout"|

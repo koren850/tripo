@@ -74,7 +74,7 @@ export function TripBody() {
       <div className="row" style={{ marginTop: 10 }}>
         {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing(text)}>{t("Edit")}</button>}
         <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>{t("History")}</button>
-        <button className="btn" id="peopleBtn" onClick={() => useApp.getState().setView("people")}>{t("People")}</button>
+        <button className="btn" id="peopleBtn" onClick={() => { const s = useApp.getState(); if (s.role === "owner") s.openAdmin("people"); else s.setView("people"); }}>{t("People")}</button>
       </div>
     </>
   );

@@ -2,7 +2,7 @@
 // People (table `people`, managed in the app by the owner) open their personal link /join/<token> once per device:
 // that creates a device session, and the device keeps the session's own token in an HttpOnly cookie (1 year).
 // Claude connector: /mcp/<token> of a person with role "claude". Only hashes are stored (lib/people.js).
-import { personForLink, personForSession, createSession, touch } from "../lib/people.js";
+import { personForLink, personForSession, createSession, touch, linkRetired, ownerName } from "../lib/people.js";
 import { tripLangs, serverStrings, SERVER_KEYS } from "../lib/langs.js";
 import { acceptedLangs, bestLang } from "../lib/shared.js";
 const COOKIE = "pt";
@@ -46,21 +46,25 @@ function readCookie(req) {
 }
 
 // The locked page speaks the visitor's language when the trip has it (dictionaries live in the trip's database).
-const LOCKED = SERVER_KEYS;
-const locked = async (req, env) => {
+// kind: "private" (no or unknown link), "expired" (a link that was replaced or whose person was removed),
+// "signedout" (this device had a session that was signed out). The last two name the owner to ask for a new link.
+const LOCKED = { private: SERVER_KEYS.slice(0, 2), expired: SERVER_KEYS.slice(2, 4), signedout: SERVER_KEYS.slice(4, 6) };
+const locked = async (req, env, kind = "private") => {
   const al = req?.headers.get("Accept-Language") || "";
   // Only look up the trip's languages when the visitor reads something other than English.
   const wantsOther = acceptedLangs(al).some((x) => !x.startsWith("en"));
   const langs = env && wantsOther ? await tripLangs(env, { fresh: false }).catch(() => ["en"]) : ["en"];
   const l = bestLang(al, langs);
-  const [h, p] = env ? await serverStrings(env, l, LOCKED) : LOCKED;
+  const keys = LOCKED[kind] || LOCKED.private;
+  let [h, p] = env ? await serverStrings(env, l, keys) : keys;
+  if (kind !== "private") { const o = (env && (await ownerName(env))) || "the trip owner"; p = p.replace("{owner}", o); }
   const esc = (x) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   return `<!doctype html><html lang="${l}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trip map</title><body style="font:16px system-ui;padding:40px 20px;text-align:center;color:#14202b;background:#f4f6f8">
 <h1 style="font-size:22px">${esc(h)}</h1><p>${esc(p)}</p></body></html>`;
 };
 
-const deny = async (isApi, req, env) => withHeaders(new Response(isApi ? JSON.stringify({ error: "unauthorized" }) : await locked(req, env), {
+const deny = async (isApi, req, env, kind) => withHeaders(new Response(isApi ? JSON.stringify({ error: "unauthorized" }) : await locked(req, env, kind), {
   status: 401, headers: { "content-type": isApi ? "application/json" : "text/html; charset=utf-8", "Cache-Control": "no-store" },
 }));
 
@@ -70,7 +74,10 @@ export async function onRequest(ctx) {
   const join = url.pathname.match(/^\/join\/([A-Za-z0-9_-]{16,})\/?$/);
   if (join) {
     const p = await personForLink(env, join[1]);
-    if (!p || p.role === "claude") return withHeaders(new Response(await locked(request, env), { status: 403, headers: { "content-type": "text/html; charset=utf-8" } }));
+    if (!p || p.role === "claude") {
+      const kind = !p && (await linkRetired(env, join[1])) ? "expired" : "private";
+      return withHeaders(new Response(await locked(request, env, kind), { status: kind === "expired" ? 410 : 403, headers: { "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }));
+    }
     // Already signed in on this device as the same person: keep that session (no duplicate device entries).
     const existing = await personForSession(env, readCookie(request));
     if (existing && existing.id === p.id) return withHeaders(new Response(null, { status: 302, headers: { Location: "/", "Cache-Control": "no-store" } }));
@@ -102,7 +109,8 @@ export async function onRequest(ctx) {
   }
   const who = person && person.role !== "claude" ? person.name : null;
   const isApi = url.pathname.startsWith("/api/");
-  if (!who) return deny(isApi, request, env);
+  // A device whose cookie no longer works was signed out (or its person removed): say so, and who to ask.
+  if (!who) return deny(isApi, request, env, raw ? "signedout" : "private");
 
   // Cross-site protection: anything that changes data (and the live socket) must come from this site.
   const changes = !["GET", "HEAD", "OPTIONS"].includes(request.method) || request.headers.get("Upgrade") === "websocket";

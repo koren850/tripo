@@ -181,10 +181,10 @@ async function signedOut() {
 /* ---------- who this device is: from a catch-up or the live connection's hello ---------- */
 /** Name, role and language of the signed-in person. Returns true when their language changed on another device (this
  *  one then switches and fetches the texts in it). */
-function whoAmI(j: { me?: string; role?: string; device?: string | null; lang?: string }): boolean {
+function whoAmI(j: { me?: string; role?: string; owner?: string | null; device?: string | null; lang?: string }): boolean {
   if (!j.me) return false;
   const meChanged = useApp.getState().me !== j.me;
-  useApp.setState({ me: j.me, role: (j.role as any) || "editor", mySession: j.device || null });
+  useApp.setState({ me: j.me, role: (j.role as any) || "editor", mySession: j.device || null, ...(j.owner !== undefined ? { owner: j.owner } : {}) });
   set(ME_KEY, { me: j.me, role: j.role }, idb).catch(() => {});
   if (meChanged) publish();
   // The person's language follows them across devices.
@@ -465,6 +465,19 @@ export async function chooseLang(l: string) {
   api("/api/me", { lang: l }).catch(() => {}); // saved to the person, so their other devices follow
 }
 
+/* ---------- trip settings (owner) ---------- */
+/** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
+export const rawTripConfig = (): Data => ({ ...((docs.get(pathOf("trip", "config"))?.data as Data | null) || {}) });
+/** Save trip settings (online only): patch = merge (null removes a setting), replace = the whole settings. The server
+ *  checks them; a problem comes back as an error whose message says what's wrong. */
+export async function saveTripConfig(body: Data, replace = false) {
+  const r = await fetch("/api/doc/trip/config", { method: replace ? "PUT" : "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw Object.assign(new Error(j.message || j.error || "failed"), { code: j.error, detail: j.message || null });
+  await pull().catch(() => {});
+  return j;
+}
+
 /* ---------- people ---------- */
 export type Device = { id: string; person_id: string; created_at: number; last_seen: number | null; device: string | null; place: string | null };
 export type Person = { id: string; name: string; role: string; lang?: string; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
@@ -478,7 +491,7 @@ export const people = {
   list: () => api("/api/people") as Promise<Person[]>,
   add: (name: string, role: string, lang: string) => api("/api/people", { name, role, lang }) as Promise<{ person: Person; link: string }>,
   setLang: (id: string, lang: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "lang", lang }),
-  newLink: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "link" }) as Promise<{ link: string }>,
+  newLink: (id: string, signout = false) => api(`/api/people/${encodeURIComponent(id)}`, { action: "link", signout }) as Promise<{ link: string }>,
   revoke: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "revoke" }),
   signOutAll: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "signout" }),
   signOutDevice: (id: string, device: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "signout-device", device }),

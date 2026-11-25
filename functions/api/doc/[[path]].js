@@ -17,6 +17,8 @@ async function handle(ctx, mode) {
   if (data.role === "viewer") return Response.json({ error: "read_only" }, { status: 403 });
   // Trip settings change the map for everyone: only the owner (or Claude, through its own tools).
   if (t.col === "trip" && t.id === "config" && data.role !== "owner") return Response.json({ error: "owner_only" }, { status: 403 });
+  // Deleting is the owner's (editors change and add; anything deleted can be brought back from the history).
+  if (mode === "delete" && data.role !== "owner") return Response.json({ error: "owner_only" }, { status: 403 });
   if (mode !== "delete") {
     if (Number(request.headers.get("content-length") || 0) > 250_000) return Response.json({ error: "too_large" }, { status: 413 });
     body = await request.json().catch(() => null);
