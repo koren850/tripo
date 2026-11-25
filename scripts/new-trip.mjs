@@ -41,7 +41,7 @@ try {
     d1(db, ["--file", "schema.sql"]);
     const o = token(), c = token(), now = Date.now();
     const sql = [[owner, "owner", o], ["Claude", "claude", c]].map(([n, r, t]) =>
-      `INSERT INTO people (id, name, role, token_hash, created_at, created_by, lang) VALUES (${q(randomUUID())}, ${q(n)}, ${q(r)}, ${q(hash(t))}, ${now}, 'setup', ${q(lang)});`).join("\n");
+      `INSERT INTO people (id, name, role, token_hash, created_at, created_by, lang, max_devices) VALUES (${q(randomUUID())}, ${q(n)}, ${q(r)}, ${q(hash(t))}, ${now}, 'setup', ${q(lang)}, ${r === "owner" ? 3 : 2});`).join("\n");
     const f = join(tmp, "people.sql"); writeFileSync(f, sql);
     d1(db, ["--file", f]);
     const base = i === 0 ? (local ? "http://localhost:8788" : site) : preview;

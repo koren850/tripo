@@ -2,7 +2,8 @@
 // People (table `people`, managed in the app by the owner) open their personal link /join/<token> once per device:
 // that creates a device session, and the device keeps the session's own token in an HttpOnly cookie (1 year).
 // Claude connector: /mcp/<token> of a person with role "claude". Only hashes are stored (lib/people.js).
-import { personForLink, personForSession, createSession, touch, linkRetired, ownerName } from "../lib/people.js";
+import { personForLink, personForSession, createSession, touch, linkRetired, ownerName, devicesInUse, deviceName } from "../lib/people.js";
+import { logStmt, broadcast } from "../lib/store.js";
 import { tripLangs, serverStrings, SERVER_KEYS } from "../lib/langs.js";
 import { acceptedLangs, bestLang } from "../lib/shared.js";
 const COOKIE = "pt";
@@ -47,8 +48,9 @@ function readCookie(req) {
 
 // The locked page speaks the visitor's language when the trip has it (dictionaries live in the trip's database).
 // kind: "private" (no or unknown link), "expired" (a link that was replaced or whose person was removed),
-// "signedout" (this device had a session that was signed out). The last two name the owner to ask for a new link.
-const LOCKED = { private: SERVER_KEYS.slice(0, 2), expired: SERVER_KEYS.slice(2, 4), signedout: SERVER_KEYS.slice(4, 6) };
+// "signedout" (this device had a session that was signed out), "full" (the link is already signed in on as many devices
+// as it may be). All but "private" name the owner to ask.
+const LOCKED = { private: SERVER_KEYS.slice(0, 2), expired: SERVER_KEYS.slice(2, 4), signedout: SERVER_KEYS.slice(4, 6), full: SERVER_KEYS.slice(6, 8) };
 const locked = async (req, env, kind = "private") => {
   const al = req?.headers.get("Accept-Language") || "";
   // Only look up the trip's languages when the visitor reads something other than English.
@@ -81,6 +83,15 @@ export async function onRequest(ctx) {
     // Already signed in on this device as the same person: keep that session (no duplicate device entries).
     const existing = await personForSession(env, readCookie(request));
     if (existing && existing.id === p.id) return withHeaders(new Response(null, { status: 302, headers: { Location: "/", "Cache-Control": "no-store" } }));
+    // Each link works on a limited number of devices (set per person by the owner): a leaked link can't add more. The
+    // attempt is logged, so the owner sees it in Activity.
+    if ((await devicesInUse(env, p.id)) >= (p.maxDevices ?? 2)) {
+      const cf = request.cf || {}, where = [cf.city, cf.country].filter(Boolean).join(", ");
+      const dev = deviceName(request.headers.get("User-Agent") || "");
+      ctx.waitUntil(logStmt(env, Date.now(), "🔒", "blocked", "people", p.id, p.name, { device: [dev + (where ? ` · ${where}` : ""), null] }).run()
+        .then(() => broadcast(env, { type: "people" })).catch(() => {}));
+      return withHeaders(new Response(await locked(request, env, "full"), { status: 403, headers: { "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }));
+    }
     const token = await createSession(env, p, request);
     return withHeaders(new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": cookie(token), "Cache-Control": "no-store" } }));
   }

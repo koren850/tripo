@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS people (
   created_by TEXT,
   revoked_at INTEGER,
   last_seen INTEGER,
-  lang TEXT NOT NULL DEFAULT 'en' -- "en" or one of the trip's languages
+  lang TEXT NOT NULL DEFAULT 'en', -- "en" or one of the trip's languages
+  max_devices INTEGER NOT NULL DEFAULT 2 -- v6: devices the link may be signed in on at once (1–5)
 );
 CREATE INDEX IF NOT EXISTS people_token ON people (token_hash);
 CREATE TABLE IF NOT EXISTS sessions (

@@ -43,10 +43,24 @@ const txt = await op.textContent("body");
 ok("the old link says it has expired and who to ask", res.status() === 410 && /expired/i.test(txt) && txt.includes(owner), `${res.status()} ${txt.trim().slice(0, 80)}`);
 const unknown = await op.goto(BASE + "/join/" + "x".repeat(32));
 ok("a made-up link still just says private", unknown.status() === 403 && /private/i.test(await op.textContent("body")));
-const G2 = await open(r.j.link.replace(BASE, "")); ok("the new link works", await cards(G2.p));
+const r2link = r.j.link.replace(BASE, "");
+const G2 = await open(r2link); ok("the new link works", await cards(G2.p));
 await G.p.waitForTimeout(11000); // login caches expire
 const back = await G.p.goto(BASE + "/");
 ok("the signed-out phone, reloaded, says signed out and who to ask", back.status() === 401 && (await G.p.textContent("body")).includes(owner));
+// device limit: new people may use 2 devices; at the limit a new device is refused (and it's in Activity)
+ok("new people may use 2 devices by default", (await api(A.p, "/api/people")).j.find((p) => p.id === guest.id)?.max_devices === 2);
+r = await api(A.p, `/api/people/${guest.id}`, { action: "devices", max: 1 });
+ok("owner sets someone's limit (1–5)", r.status === 200 && (await api(A.p, `/api/people/${guest.id}`, { action: "devices", max: 9 })).status === 400);
+r = await api(B.p, `/api/people/${guest.id}`, { action: "devices", max: 5 });
+ok("only the owner can change the limit", r.status === 403);
+const third = await b.newContext(); const tp = await third.newPage(); const tr = await tp.goto(BASE + r2link);
+const ttxt = await tp.textContent("body");
+ok("at the limit, another device is refused and told who to ask", tr.status() === 403 && /limited number of devices/.test(ttxt) && ttxt.includes(owner), `${tr.status()} ${ttxt.trim().slice(0, 60)}`);
+ok("the refused attempt is in Activity", await until(A.p, () => fetch("/api/activity?limit=10").then((r) => r.json()).then((l) => l.some((e) => e.action === "blocked"))));
+const again2 = await G2.p.goto(BASE + r2link);
+ok("the device already signed in can still open the link", again2.ok() && await cards(G2.p));
+await third.close();
 r = await api(A.p, `/api/people/${guest.id}`, { action: "revoke" });
 
 // deleting: owner only, and it can be brought back

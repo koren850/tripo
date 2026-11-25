@@ -10,7 +10,7 @@ import { Icon } from "./icons";
 import { field, locale, useT, t as tt, tk } from "../i18n";
 
 const LABEL: Record<string, string> = { device: tk("device"), role: tk("access"), must: tk("★ wishlist"), done: tk("✓ done"), fav: tk("♥ favourite"), booked: tk("booked"), img: tk("photo"), text: tk("text"), restoredFrom: tk("restored from"),
-  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language") };
+  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language"), max_devices: tk("devices allowed") };
 const fmt = (v: unknown) => {
   if (v === null || v === undefined || v === "") return <i>{tt("empty")}</i>;
   if (v === true) return tt("yes");
@@ -21,7 +21,7 @@ const fmt = (v: unknown) => {
 const ACCESS: Record<string, string> = { editor: tk("can edit"), viewer: tk("can only view") };
 const when = (ms: number) => new Intl.DateTimeFormat(locale(), { timeZone: TRIP.tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 const VERB: Record<string, string> = { create: tk("added"), delete: tk("deleted"), upload: tk("uploaded a photo"), restore: tk("restored"), import: tk("original version of"),
-  invite: tk("gave access to"), revoke: tk("removed access for"), "new-link": tk("made a new link for"), signout: tk("signed out"), role: tk("changed access for"), update: tk("changed") };
+  invite: tk("gave access to"), revoke: tk("removed access for"), "new-link": tk("made a new link for"), signout: tk("signed out"), blocked: tk("blocked a new device for"), role: tk("changed access for"), update: tk("changed") };
 
 export function ActivityHead() {
   const t = useT();
@@ -89,7 +89,7 @@ export default function ActivityBody() {
             {e.action === "restore" && typeof e.changes.restoredFrom?.[1] === "number" && (
               <p className="small" style={{ margin: "4px 0 0" }}>{t(e.changes.undeleted ? tk("Brought back as it was on {when}") : tk("Back to the version from {when}"), { when: when(e.changes.restoredFrom[1] as number) })}</p>
             )}
-            {e.col === "people" && (e.changes.device || e.changes.role) && (
+            {e.col === "people" && (e.changes.device || e.changes.role) && e.action !== "update" && (
               <p className="small" style={{ margin: "4px 0 0" }}>{e.changes.device ? t("Device: {d}", { d: String(e.changes.device[0]) }) : t("Now: {r}", { r: t(ACCESS[String(e.changes.role![1])] || String(e.changes.role![1])) })}</p>
             )}
             {(e.action === "update" || e.action === "restore") && ch.length > 0 && (

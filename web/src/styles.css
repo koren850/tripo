@@ -305,3 +305,4 @@ html[data-script="other"]{--f-display:Inter,ui-sans-serif,system-ui,sans-serif}
 .admin .warn{color:var(--warn);background:var(--warn-bg);padding:8px 10px;border-radius:8px}
 .admin .advanced{margin-top:16px}.admin .advanced textarea{width:100%;box-sizing:border-box}
 .admin .devs .achip{margin-right:4px}
+.pon.over{color:var(--warn)}

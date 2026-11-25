@@ -6,7 +6,8 @@
 //   revoke          → remove the person: link and every device stop working at once (history keeps their name).
 //   role {role}     → editor / viewer.
 //   lang {lang}     → their language (en, or one of the trip's languages).
-import { newToken, sha256, forgetCache, retireStmt } from "../../../lib/people.js";
+//   devices {max}   → how many devices their link may be signed in on at once (1–5). Devices already signed in stay.
+import { newToken, sha256, forgetCache, retireStmt, MAX_DEVICES } from "../../../lib/people.js";
 import { tripLangs } from "../../../lib/langs.js";
 import { logStmt, broadcast, kick } from "../../../lib/store.js";
 
@@ -52,6 +53,14 @@ export async function onRequestPost(ctx) {
       if (!(await tripLangs(env)).includes(b.lang)) return Response.json({ error: "invalid_argument" }, { status: 400 });
       stmts.push(env.DB.prepare("UPDATE people SET lang = ?1 WHERE id = ?2").bind(b.lang, p.id));
       break;
+    case "devices": {
+      const n = b.max;
+      if (!Number.isInteger(n) || n < MAX_DEVICES.min || n > MAX_DEVICES.max || p.role === "claude") return Response.json({ error: "invalid_argument" }, { status: 400 });
+      const cur = await env.DB.prepare("SELECT max_devices m FROM people WHERE id = ?1").bind(p.id).first();
+      stmts.push(env.DB.prepare("UPDATE people SET max_devices = ?1 WHERE id = ?2").bind(n, p.id));
+      stmts.push(logStmt(env, now, data.user, "update", "people", p.id, p.name, { max_devices: [cur?.m ?? MAX_DEVICES.default, n] }));
+      break;
+    }
     case "role":
       if (!["editor", "viewer"].includes(b.role) || !["editor", "viewer"].includes(p.role)) return Response.json({ error: "invalid_argument" }, { status: 400 });
       stmts.push(env.DB.prepare("UPDATE people SET role = ?1 WHERE id = ?2").bind(b.role, p.id));

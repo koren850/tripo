@@ -70,7 +70,7 @@ export default function PeopleBody() {
   const [list, setList] = useState<Person[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [link, setLink] = useState<{ who: string; link: string } | null>(null);
-  const [name, setName] = useState(""), [newRole, setNewRole] = useState("viewer"), [newLang, setNewLang] = useState<string>(cur), [newStay, setNewStay] = useState("");
+  const [name, setName] = useState(""), [newRole, setNewRole] = useState("viewer"), [newLang, setNewLang] = useState<string>(cur), [newStay, setNewStay] = useState(""), [newMax, setNewMax] = useState(2);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [roll, setRoll] = useState<string | null>(null), [rollOut, setRollOut] = useState(false); // "new link" asks first
   const toast = useApp.getState().toast;
@@ -96,13 +96,14 @@ export default function PeopleBody() {
       {owner && !link && (
         <form className="form addperson" onSubmit={(e) => {
           e.preventDefault(); const n = name.trim(); if (!n) return;
-          act(async () => { const r = await people.add(n, newRole, newLang); if (newStay) { const g = places.get(newStay)?.guests || []; db.patchPlace(newStay, { guests: [...g, n] }); } return r; }, n);
-          setName(""); setNewStay("");
+          act(async () => { const r = await people.add(n, newRole, newLang, newMax); if (newStay) { const g = places.get(newStay)?.guests || []; db.patchPlace(newStay, { guests: [...g, n] }); } return r; }, n);
+          setName(""); setNewStay(""); setNewMax(2);
         }}>
           <label>{t("Add someone")}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t("Name, e.g. Mom")} /></label>
           <div className="row">
             <select value={newRole} onChange={(e) => setNewRole(e.target.value)} aria-label={t("What they can do")}><option value="viewer">{t("Can only view")}</option><option value="editor">{t("Can edit")}</option></select>
             <select value={newLang} onChange={(e) => setNewLang(e.target.value)} aria-label={t("Language")}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
+            <select value={newMax} onChange={(e) => setNewMax(Number(e.target.value))} aria-label={t("Devices allowed")}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{tn(n, "{n} device", "{n} devices")}</option>)}</select>
             {stays.length > 0 && <select value={newStay} onChange={(e) => setNewStay(e.target.value)} aria-label={t("Stays at")}><option value="">{t("Stays at…")}</option>{stays.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>}
           </div>
           <button className="btn primary" disabled={!name.trim()}>{t("Make their link")}</button>
@@ -115,7 +116,7 @@ export default function PeopleBody() {
             <div className="ptop">
               <span className="achip" style={{ background: personColor(p.name) || undefined }}>{p.name}</span>
               <span className="small">{t(ROLE[p.role] || p.role)}{p.name === me ? " · " + t("you") : ""}{p.lang && p.role !== "claude" ? " · " + (LANGS.find((l) => l.code === p.lang)?.name || p.lang) : ""}</span>
-              {owner && p.role !== "claude" && <span className={`pon${on ? " on" : ""}`}>{on ? `● ${tn(on, "{n} online", "{n} online")}` : tn(devs.length, "{n} device", "{n} devices")}</span>}
+              {owner && p.role !== "claude" && <span className={`pon${on ? " on" : ""}${devs.length > (p.max_devices ?? 2) ? " over" : ""}`}>{on ? `● ${tn(on, "{n} online", "{n} online")} · ` : ""}{t("{n} of {max} devices", { n: String(devs.length), max: String(p.max_devices ?? 2) })}</span>}
             </div>
             {owner && p.role !== "claude" && stays.length > 0 && <StayPicker name={p.name} stays={stays} current={stayOf(p.name)} />}
             {owner && devs.length > 0 && (
@@ -135,6 +136,11 @@ export default function PeopleBody() {
                 {p.role !== "claude" && p.name !== me && (
                   <select className="btn small-btn" value={p.lang || "en"} aria-label={t("Language")} onChange={(e) => act(() => people.setLang(p.id, e.target.value), t("Saved"))}>
                     {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+                  </select>
+                )}
+                {p.role !== "claude" && (
+                  <select className="btn small-btn" value={p.max_devices ?? 2} aria-label={t("Devices allowed")} onChange={(e) => act(() => people.setMaxDevices(p.id, Number(e.target.value)), t("Saved"))}>
+                    {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{t("max {n}", { n: String(n) })}</option>)}
                   </select>
                 )}
                 {p.role !== "claude" && devs.length > 0 && p.name !== me && <button className="btn small-btn" onClick={() => act(() => people.signOutAll(p.id), t("Signed out all of {name}’s devices", { name: p.name }))}>{t("Sign out all")}</button>}

@@ -480,7 +480,7 @@ export async function saveTripConfig(body: Data, replace = false) {
 
 /* ---------- people ---------- */
 export type Device = { id: string; person_id: string; created_at: number; last_seen: number | null; device: string | null; place: string | null };
-export type Person = { id: string; name: string; role: string; lang?: string; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
+export type Person = { id: string; name: string; role: string; lang?: string; max_devices?: number; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
 async function api(path: string, body?: unknown) {
   const r = await fetch(path, { method: body ? "POST" : "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
@@ -489,7 +489,8 @@ async function api(path: string, body?: unknown) {
 }
 export const people = {
   list: () => api("/api/people") as Promise<Person[]>,
-  add: (name: string, role: string, lang: string) => api("/api/people", { name, role, lang }) as Promise<{ person: Person; link: string }>,
+  add: (name: string, role: string, lang: string, max_devices = 2) => api("/api/people", { name, role, lang, max_devices }) as Promise<{ person: Person; link: string }>,
+  setMaxDevices: (id: string, max: number) => api(`/api/people/${encodeURIComponent(id)}`, { action: "devices", max }),
   setLang: (id: string, lang: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "lang", lang }),
   newLink: (id: string, signout = false) => api(`/api/people/${encodeURIComponent(id)}`, { action: "link", signout }) as Promise<{ link: string }>,
   revoke: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "revoke" }),

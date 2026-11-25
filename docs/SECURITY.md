@@ -5,6 +5,8 @@
   change what someone may do, sign devices out, remove someone, delete places or change trip settings. Roles: owner (one;
   nobody can be made owner in the app), editor, viewer (read-only, the default for new people; the server refuses their
   changes), and claude (the connector).
+- **Device limit.** Each link may be signed in on 1–5 devices at once (default 2; `people.max_devices`). A leaked link
+  can't add a device beyond that, and refused attempts are logged (History, 🔒) with device type and city.
 - **Old links** are remembered by hash (table `retired_links`), so opening one says "expired, ask <owner>" instead of
   "private"; a made-up link still gets the plain private page.
 - **Personal links.** Each person has a link `/join/<token>` (24 random bytes). Only its SHA-256 hash is stored (table `people`),

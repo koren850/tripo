@@ -21,6 +21,9 @@ start() {   # a fresh, empty trip: owner $1
     i=$((i+1)); [ $i -gt 60 ] && { echo "local server didn't start"; cat "$LOG/pages.log"; exit 1; }; sleep 1
   done
 }
+# The tests open each test person's link in many fresh browsers: lift the device limit (default 2) for the people that
+# exist now (test/admin.mjs checks the limit itself on a person it adds).
+unlimit() { npx wrangler d1 execute local-test-trip --local --yes --command "UPDATE people SET max_devices = 99" >/dev/null 2>&1 || { echo "couldn't lift the device limit"; exit 1; }; }
 trap 'stop; rm -rf "$LOG"' EXIT
 FAILED=""
 run() { echo "── $1"; node "test/$1.mjs" || FAILED="$FAILED $1"; }
@@ -28,6 +31,7 @@ run() { echo "── $1"; node "test/$1.mjs" || FAILED="$FAILED $1"; }
 npx vite build --logLevel error
 if [ $# -eq 0 ]; then
   start Dana
+  unlimit
   run new-trip
   run upgrade-phone
   BASE=$BASE TOKENS_FILE=.tokens-new-trip.json run trip-config
@@ -37,6 +41,7 @@ start Anna
 node -e 'const s=require("fs").readFileSync(".links-new-trip-local","utf8").split("Test copy")[0]; const fs=require("fs");
   fs.writeFileSync(process.argv[1], /\/join\/([\w-]+)/.exec(s)[1]); fs.writeFileSync(process.argv[2], /\/mcp\/([\w-]+)/.exec(s)[1]);' "$LOG/owner" "$LOG/mcp"
 node test/fixtures/seed-sample.mjs $BASE "$LOG/owner" "$LOG/mcp"
+unlimit
 export BASE TOKENS_FILE=.tokens-sample.json
 for t in ${*:-e2e requests pinch drawer categories ratings action-cat locate stays-lang people admin photo-blob}; do run "$t"; done
 
