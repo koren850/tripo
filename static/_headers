@@ -5,6 +5,11 @@
   Cross-Origin-Resource-Policy: same-origin
   X-Robots-Tag: noindex, nofollow
 /icon-*
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex, nofollow
+/favicon*
+  Cache-Control: public, max-age=86400
   X-Content-Type-Options: nosniff
   X-Robots-Tag: noindex, nofollow
 /sw.js

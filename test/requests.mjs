@@ -10,7 +10,7 @@ const until = async (page, fn, timeout) => { const end = Date.now() + timeout; w
 let fails = 0; const ok = (n, c, i = "") => { console.log(`${c ? "  ✓" : "  ✗"} ${n}${i ? " — " + i : ""}`); if (!c) fails++; };
 
 // Served without a Function (static/_routes.json): free.
-const STATIC = /^\/(assets\/|icon-\d+\.png$|sw\.js$|precache\.json$)/;
+const STATIC = /^\/(assets\/|icon-[\w-]+\.png$|favicon[\w.-]*$|sw\.js$|precache\.json$)/;
 const b = await chromium.launch();
 const ctx = await b.newContext({ ...devices["Pixel 7"] });
 let calls = [];

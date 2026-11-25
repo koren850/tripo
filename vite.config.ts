@@ -18,7 +18,7 @@ function offlineManifest(): Plugin {
     closeBundle() {
       const dist = join(import.meta.dirname, "dist");
       const files = walk(dist).map((f) => "/" + relative(dist, f).split("\\").join("/"));
-      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff")) || /^\/icon-\d+\.png$/.test(u))];
+      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff")) || /^\/(icon-[\w-]+\.png|favicon[\w.-]*)$/.test(u))];
       // (Photos and map tiles belong to the trip, not the code: the service worker gets their list from /api/media.)
       const version = createHash("sha256").update(JSON.stringify(shell.map((u) => u === "/" ? hash(join(dist, "index.html")) : u))).digest("hex").slice(0, 12);
       writeFileSync(join(dist, "precache.json"), JSON.stringify({ version, shell }));

@@ -1,6 +1,14 @@
 {
   "version": 1,
   "description": "The app's code files (and the service worker with its file list, which phones check each time the app comes back) are the same for every trip and hold no trip data: serve them without running a Function (each Function run counts toward Cloudflare's free daily limit). Tiles, photos, data and the page itself stay private behind _middleware.js.",
-  "include": ["/*"],
-  "exclude": ["/assets/*", "/icon-192.png", "/icon-512.png", "/sw.js", "/precache.json"]
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/assets/*",
+    "/icon-*",
+    "/favicon*",
+    "/sw.js",
+    "/precache.json"
+  ]
 }

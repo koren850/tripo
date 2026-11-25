@@ -124,6 +124,7 @@ Changing the English text without `tr` drops its old translations.
 |---|---|---|
 | A new interface text | write it in English as `t("…")` (or `tk("…")` when shown later through a variable) | the build lists it; ask Claude per trip to translate what's missing |
 | Default categories / sub-categories | `CATEGORIES` in `lib/shared.js`; icons `ICONS` (`web/src/lib/places.ts`, names in `ICON_NAMES`); colour `--c-<key>` in `web/src/styles.css` | for one trip only, use its settings instead (above); don't rename a key in use |
+| Logo / app icon (browser tab, home screen) | `design/logo.mjs` (SVG), then `node design/logo.mjs` writes every size to `static/` | the same for every trip; phones that already added the app keep the old icon until it's added again |
 | Built-in quick filters | `BUILT_IN` in `web/src/lib/places.ts` | a trip's own: its `filters` setting |
 | A database table or column | `schema.sql` + `migrations/migrations-v<N>-<what>.sql` | `scripts/migrate.sh <file>` (test copies), then `--live` |
 | Claude's rules | `lib/instructions.js` | |

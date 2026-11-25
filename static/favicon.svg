@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16a085"/><stop offset="1" stop-color="#0b4f43"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <g transform="translate(256 256) scale(1.08) translate(-256 -262)">
+  <g transform="rotate(-8 256 270)">
+    <path d="M96 168 L192 136 L320 176 L416 144 L416 368 L320 400 L192 360 L96 392 Z" fill="#000" opacity=".18" transform="translate(0 14)"/>
+    <path d="M96 168 L192 136 L192 360 L96 392 Z" fill="#fbf6ea"/>
+    <path d="M192 136 L320 176 L320 400 L192 360 Z" fill="#ece3cc"/>
+    <path d="M320 176 L416 144 L416 368 L320 400 Z" fill="#fbf6ea"/>
+    <path d="M124 344 C 160 300, 214 330, 236 286 S 300 238, 334 262" fill="none" stroke="#0f6e5c" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 24"/>
+    <circle cx="124" cy="344" r="11" fill="#0f6e5c"/>
+  </g>
+  <g transform="translate(348 206)">
+    <ellipse cx="0" cy="98" rx="30" ry="9" fill="#000" opacity=".22"/>
+    <path d="M0 96 C -10 70 -58 34 -58 -8 A 58 58 0 1 1 58 -8 C 58 34 10 70 0 96 Z" fill="#ff6b3d" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+    <circle cx="0" cy="-8" r="21" fill="#fff"/>
+  </g></g></svg>
