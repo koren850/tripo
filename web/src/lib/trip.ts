@@ -2,6 +2,8 @@
 // so the same code serves any trip. Claude edits it with the connector (update_trip_config); the owner can also write it
 // through /api/doc/trip/config. The server checks every change (checkTripConfig in lib/shared.js).
 import { lang } from "../i18n";
+import { isLangCode } from "../../../lib/shared.js";
+const okTz = (tz: string) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };
 export type Bounds = [[number, number], [number, number]]; // [[south, west], [north, east]]
 export type TripCfg = {
   title: string;                 // app title, e.g. "Lisbon trip"
@@ -12,6 +14,9 @@ export type TripCfg = {
   start?: string; end?: string;  // YYYY-MM-DD
   local?: Record<string, { title?: string; city?: string }>; // title/city per language, e.g. { pt: { city: "Lisboa" } }
   tz?: string;                   // the trip's time zone, e.g. "Europe/Lisbon" (times in the activity log)
+  travel?: "walk" | "drive";     // distances as walking times (default) or driving
+  units?: "km" | "mi";
+  categories?: unknown; filters?: unknown; // the trip's own categories and quick filters (lib/shared.js tripCategories)
 };
 /** A trip with no settings yet: the whole world. */
 export const DEFAULT_CFG: TripCfg = { title: "Trip map", city: "", center: { lat: 20, lng: 0 }, bounds: [[-85, -180], [85, 180]] };
@@ -27,8 +32,10 @@ export function readCfg(d: unknown): TripCfg {
     title: typeof o.title === "string" && o.title.trim() ? o.title.trim().slice(0, 60) : DEFAULT_CFG.title,
     city: typeof o.city === "string" ? o.city.trim().slice(0, 60) : "",
     center, bounds: okB(o.bounds) ? o.bounds : DEFAULT_CFG.bounds, offline: off,
-    local: o.local && typeof o.local === "object" ? Object.fromEntries(Object.entries(o.local).filter(([l, v]) => /^[a-z]{2}$/.test(l) && v && typeof v === "object").map(([l, v]: [string, any]) => [l, { title: typeof v.title === "string" ? v.title.slice(0, 60) : undefined, city: typeof v.city === "string" ? v.city.slice(0, 60) : undefined }])) : undefined,
-    tz: typeof o.tz === "string" && /^[A-Za-z_]+\/[A-Za-z_\/+-]+$/.test(o.tz) ? o.tz : undefined,
+    local: o.local && typeof o.local === "object" ? Object.fromEntries(Object.entries(o.local).filter(([l, v]) => isLangCode(l) && v && typeof v === "object").map(([l, v]: [string, any]) => [l, { title: typeof v.title === "string" ? v.title.slice(0, 60) : undefined, city: typeof v.city === "string" ? v.city.slice(0, 60) : undefined }])) : undefined,
+    tz: typeof o.tz === "string" && okTz(o.tz) ? o.tz : undefined,
+    travel: o.travel === "drive" ? "drive" : undefined, units: o.units === "mi" ? "mi" : undefined,
+    categories: o.categories && typeof o.categories === "object" ? o.categories : undefined, filters: Array.isArray(o.filters) ? o.filters : undefined,
     start: typeof o.start === "string" ? o.start : undefined, end: typeof o.end === "string" ? o.end : undefined,
   };
 }

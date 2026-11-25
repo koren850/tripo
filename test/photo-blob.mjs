@@ -16,4 +16,16 @@ const r = await p.evaluate(async (b64) => {
 ok("an uploaded photo is served as an image", /^image\//.test(r.full.t) && r.full.w > 0, JSON.stringify(r.full));
 ok("its small version falls back to the photo", /^image\//.test(r.small.t) && r.small.w > 0, JSON.stringify(r.small));
 ok("photos stored with the trip load (the sample trip's first photo)", /^image\//.test(r.stat.t) && r.stat.w > 0, JSON.stringify(r.stat));
+// A gallery: the main photo plus more, swiped sideways on the place page; the form lists them.
+const id = await p.evaluate(() => document.querySelector("#scroll .card").dataset.id);
+const a = `asset:${r.id}`, st = `asset:${"1".padStart(32, "a")}`;
+const g = await p.evaluate(async ([id, a, st]) => (await fetch(`/api/doc/places/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ img: st, imgs: [a, st, a] }) })).status, [id, a, st]);
+await p.evaluate((id) => document.querySelector(`[data-id="${id}"]`).click(), id);
+await p.waitForFunction(() => document.querySelectorAll(".gstrip img").length > 0, null, { timeout: 10000 }).catch(() => {});
+const shown = await p.evaluate(() => ({ n: document.querySelectorAll(".gstrip img").length, dots: document.querySelectorAll(".gdots button").length }));
+ok("a place with a gallery shows its photos to swipe, with dots (main first, no repeats)", g === 200 && shown.n === 2 && shown.dots === 2, JSON.stringify({ g, ...shown }));
+await p.evaluate(() => document.querySelector("#edit")?.click());
+await p.waitForFunction(() => !!document.querySelector("#f-gallery"), null, { timeout: 5000 }).catch(() => {});
+ok("the edit form lists the gallery photos", (await p.evaluate(() => document.querySelectorAll("#f-gallery .galthumb").length)) === 3);
+await p.evaluate(async (id) => fetch(`/api/doc/places/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ imgs: null }) }), id);
 await b.close(); console.log(fails ? `\n${fails} failed` : "\nall passed"); process.exit(fails ? 1 : 0);

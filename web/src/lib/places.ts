@@ -6,7 +6,7 @@ export type Place = {
   confidence?: string; sources?: { title?: string; url?: string }[];
   book?: boolean; bookPri?: number; bookHow?: string; bookUrl?: string; booked?: boolean;
   by?: string; why?: string; whyFrom?: string; must?: boolean; done?: boolean; fav?: boolean;
-  reels?: string[]; img?: string; gmaps?: string; verified?: string; order?: number;
+  reels?: string[]; img?: string; imgs?: string[]; gmaps?: string; verified?: string; order?: number;
   tags?: string[]; short?: string; updatedAt?: number; updatedBy?: string;
   guests?: string[]; stayType?: string;
   sub?: string;            // sub-category key (SUBS[cat])
@@ -18,16 +18,18 @@ export type Place = {
   [k: string]: unknown;
 };
 
-import { t, tk, names } from "../i18n";
+import { t, tk, names, lang, locale } from "../i18n";
 import { TRIP } from "./trip";
-import { CATEGORIES } from "../../../lib/shared.js";
+import { CATEGORIES, STAY_TYPES, tripCategories, tripFilters } from "../../../lib/shared.js";
 
 /* ---------- stays: where each person sleeps (cat "stay"; "trip" is the old name) ---------- */
 export const isStay = (p?: Place | null) => !!p && (p.cat === "stay" || p.cat === "trip");
-export const STAY_TYPES = ["airbnb", "apartment", "hotel", "house"] as const;
-const stayKind = (p: Place) => {
-  const k = p.stayType || "";
-  return k === "airbnb" ? "Airbnb" : k === "hotel" ? t("hotel") : k === "house" ? t("house") : k === "apartment" ? t("apartment") : t("stay");
+export { STAY_TYPES };
+const KINDS: Record<string, string> = { apartment: tk("apartment"), hotel: tk("hotel"), house: tk("house"), hostel: tk("hostel"), camping: tk("campsite") };
+/** The kind of stay in words ("Airbnb" is a name, not translated). */
+export const stayKind = (p: Place | string) => {
+  const k = typeof p === "string" ? p : p.stayType || "";
+  return k === "airbnb" ? "Airbnb" : KINDS[k] ? t(KINDS[k]) : t("stay");
 };
 /** The stay of a person: the one listing them as a guest; otherwise the first stay (by order). */
 export function homeOf(places: Map<string, Place>, me: string | null): string | null {
@@ -40,12 +42,13 @@ export function homeOf(places: Map<string, Place>, me: string | null): string | 
   }
   return first ? first[0] : null;
 }
-/** "Our Airbnb" for the people staying there, "Anna and Ben’s Airbnb" for everyone else. */
-export function stayLabel(p: Place, me: string | null): string {
+/** "Our Airbnb" for the people staying there, "Anna and Ben’s Airbnb" for everyone else. mid: inside a sentence
+ *  ("5 min walk from our Airbnb"; languages without capitals translate both the same). */
+export function stayLabel(p: Place, me: string | null, mid = false): string {
   const g = Array.isArray(p.guests) ? p.guests.filter((x) => typeof x === "string") : [];
   const kind = stayKind(p);
   if (!g.length) return p.name;
-  if (me && g.includes(me)) return g.length > 1 ? t("Our {kind}", { kind }) : t("My {kind}", { kind });
+  if (me && g.includes(me)) return mid ? (g.length > 1 ? t("our {kind}", { kind }) : t("my {kind}", { kind })) : g.length > 1 ? t("Our {kind}", { kind }) : t("My {kind}", { kind });
   return t("{names}’s {kind}", { names: names(g), kind });
 }
 
@@ -54,7 +57,7 @@ export function stayLabel(p: Place, me: string | null): string {
 export const HOME = { lat: TRIP.center.lat, lng: TRIP.center.lng, id: null as string | null };
 export const setHome = (p: Place | undefined, id: string | null) => { if (p?.lat != null && p.lng != null) { HOME.lat = p.lat; HOME.lng = p.lng; HOME.id = id; } };
 
-/** Category icons (SVG paths). Names and sub-categories are shared with the server: CATEGORIES in lib/shared.js. */
+/** Category icons (SVG paths), by the names in ICON_NAMES (lib/shared.js). */
 const ICONS: Record<string, string> = {
   food: '<path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/>',
   sweets: '<path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/>',
@@ -67,43 +70,85 @@ const ICONS: Record<string, string> = {
   market: '<path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/>',
   shopping: '<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
   stay: '<path d="M3 11l9-7 9 7v9H3z"/>',
+  beach: '<path d="M3 20c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M12 4a8 8 0 0 1 8 8H4a8 8 0 0 1 8-8zM12 12l-3 7"/>',
+  hike: '<path d="M3 20l6-10 4 6 3-4 5 8z"/>',
+  car: '<path d="M5 16V11l2-5h10l2 5v5zM3 16h18M7 19v-3M17 19v-3M5 11h14"/>',
+  ski: '<path d="M4 18l16-6M14 5a2 2 0 1 0 0 .1M9 11l3-3 3 4-4 2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  tent: '<path d="M3 20L12 4l9 16zM12 4v16M9 20l3-6 3 6"/>',
+  boat: '<path d="M3 16h18l-3 4H6zM12 3v13M12 4l6 9h-6"/>',
+  heart: '<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',
+  star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
 };
-export const CATS: Record<string, { n: string; i: string }> = Object.fromEntries(Object.entries(CATEGORIES).map(([k, c]) => [k, { n: c.name, i: ICONS[k] || ICONS.sight }]));
+type Cat = { n: string; i: string; color?: string; indoor: boolean; tr?: Record<string, { name?: string; subs?: Record<string, string> }> };
+/** This trip's categories (defaults plus trip/config.categories), rebuilt by setCategories when the settings change. */
+export const CATS: Record<string, Cat> = {};
 /** Sub-categories: a second row of chips when a category is open. Keys are stored in place.sub. */
-export const SUBS: Record<string, [string, string][]> = Object.fromEntries(Object.entries(CATEGORIES).filter(([, c]) => c.subs.length).map(([k, c]) => [k, c.subs]));
-export const subName = (c?: string, s?: string) => { const x = SUBS[catOf(c)]?.find(([k]) => k === s); return x ? t(x[1]) : ""; };
+export const SUBS: Record<string, [string, string][]> = {};
+const SUB_IO: Record<string, Record<string, "in" | "out" | undefined>> = {};
+/** The trip's own quick filters (trip/config.filters). */
+let OWN_FILTERS: TripFilter[] = [];
+export type TripFilter = { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; tr?: Record<string, string> };
+export function setCategories(cfg: unknown) {
+  const c = tripCategories(cfg);
+  for (const o of [CATS, SUBS, SUB_IO]) for (const k of Object.keys(o)) delete (o as Record<string, unknown>)[k];
+  for (const [k, v] of Object.entries(c)) {
+    CATS[k] = { n: v.name, i: ICONS[v.icon] || ICONS.star, color: v.color, indoor: v.indoor, tr: v.tr };
+    if (v.subs.length) SUBS[k] = v.subs.map(([s, n]) => [s, n]);
+    SUB_IO[k] = Object.fromEntries(v.subs.map(([s, , io]) => [s, io]));
+  }
+  OWN_FILTERS = tripFilters(cfg) as TripFilter[];
+  QUICK = [...BUILT_IN, ...OWN_FILTERS.map(ownFilter)];
+}
+const local = (c: string) => CATS[catOf(c)]?.tr?.[lang()];
+export const subName = (c?: string, s?: string) => {
+  const k = catOf(c), x = SUBS[k]?.find(([key]) => key === s);
+  return x ? local(k)?.subs?.[x[0]] || t(x[1]) : "";
+};
 
 /* Quick filters that work across categories (derived from tags, so old places work too). */
 const has = (p: Place, ...w: string[]) => (p.tags || []).some((x) => w.includes(String(x).toLowerCase()));
-const INDOOR_CATS = new Set(["food", "sweets", "drinks", "museum", "action"]);
-const OUTDOOR_SUBS = new Set(["xmas", "food", "flea", "streets", "statues", "gardens", "views", "nature", "winter", "landmarks"]);
-export const isIndoor = (p: Place) => has(p, "indoor", "rainy day") || (!has(p, "outdoor") && (INDOOR_CATS.has(catOf(p.cat)) || ((p.cat === "shopping" || p.cat === "sight" || p.cat === "activity") && !OUTDOOR_SUBS.has(p.sub || ""))) && p.sub !== "views");
+/** Indoors: tagged so, or the sub-category says so, or else the category's default. */
+export const isIndoor = (p: Place) => {
+  if (has(p, "indoor", "rainy day")) return true;
+  if (has(p, "outdoor")) return false;
+  const k = catOf(p.cat), io = SUB_IO[k]?.[p.sub || ""];
+  return io ? io === "in" : !!CATS[k]?.indoor;
+};
 export const isFree = (p: Place) => has(p, "free");
-export const isXmas = (p: Place) => has(p, "christmas", "advent", "xmas", "christmas market") || p.sub === "xmas";
 export const vegOk = (p: Place) => p.veg === "great" || p.veg === "ok" || has(p, "vegetarian", "vegan");
 export const notCrowded = (p: Place) => p.crowd === "quiet" || p.crowd === "moderate";
-/** The "Only" quick filters, in the order shown. A filter only appears when some place of the trip passes it
- *  (a summer trip never shows "Christmas"). Keys are the on/off switches in the store (Fx). */
-export const QUICK = [
+export type Quick = { k: string; emoji: string; label: string; test: (p: Place) => boolean; own?: TripFilter };
+const BUILT_IN: Quick[] = [
   { k: "veg", emoji: "🌱", label: tk("Vegetarian"), test: vegOk },
   { k: "indoor", emoji: "☔", label: tk("Indoor"), test: isIndoor },
   { k: "free", emoji: "🆓", label: tk("Free"), test: isFree },
-  { k: "xmas", emoji: "🎄", label: tk("Christmas"), test: isXmas },
   { k: "calm", emoji: "🤫", label: tk("Not crowded"), test: notCrowded },
-] as const;
-export type QuickKey = (typeof QUICK)[number]["k"];
+];
+const ownFilter = (f: TripFilter): Quick => {
+  const tags = (f.tags || []).map((x) => x.toLowerCase()), subs = new Set(f.subs || []);
+  return { k: `f_${f.key}`, emoji: f.emoji, label: f.label, own: f, test: (p) => has(p, ...tags) || subs.has(p.sub || "") };
+};
+/** The "Only" quick filters, in the order shown: the built-in ones, then the trip's own (e.g. 🎄 Christmas on a December
+ *  trip). A filter only appears when some place of the trip passes it. Keys are the on/off switches in the store (Fx). */
+export let QUICK: Quick[] = [...BUILT_IN];
+export const quickLabel = (q: Quick) => q.own?.tr?.[lang()] || t(q.label);
 export const CROWD: Record<string, [string, string]> = { quiet: [tk("Quiet"), "#2f9e44"], moderate: [tk("Moderate"), "#f08c00"], busy: [tk("Busy"), "#e8590c"], packed: [tk("Packed"), "#e03131"] };
 /** A stable pastel colour per person (Claude is always purple). */
 const PASTELS = ["#cfe3ff", "#ffd6e5", "#d3f9d8", "#fff3bf", "#ffe8cc", "#d0ebff", "#f3d9fa", "#c5f6fa"];
 export const personColor = (n: string) => n === "Claude" ? "#eadcff" : n === "Import" ? "" : PASTELS[[...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
 export const forWho = (p: Place) => (Array.isArray(p.for) ? p.for : []);
 
-export const catOf = (c?: string) => (c === "trip" ? "stay" : c && Object.hasOwn(CATS, c) ? c : "sight");
-export const catName = (c?: string) => t(CATS[catOf(c)].n);
-export const col = (c?: string) => `var(--c-${catOf(c)})`;
+/** A place's category key (an unknown or hidden one shows as the first category). */
+export const catOf = (c?: string) => (c === "trip" ? "stay" : c && Object.hasOwn(CATS, c) ? c : Object.keys(CATS)[0] || "stay");
+export const catName = (c?: string) => { const k = catOf(c); return local(k)?.name || t(CATS[k]?.n || k); };
+/** The category colour: the trip's own, or the app's (styles.css --c-<key>; a new category without one is grey). */
+export const col = (c?: string) => { const k = catOf(c); return CATS[k]?.color || (Object.hasOwn(CATEGORIES, k) ? `var(--c-${k})` : "#6b7785"); };
 export const catSvg = (c?: string, stroke = "currentColor") =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(c)].i}</svg>`;
+  `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(c)]?.i || ICONS.star}</svg>`;
 
+/** Straight-line distance from the viewer's stay ×1.3 (streets aren't straight), in metres. */
 export const walk = (p: Place) => {
   if (p.lat == null || p.lng == null) return null;
   const R = 6371000, r = (x: number) => (x * Math.PI) / 180;
@@ -111,15 +156,31 @@ export const walk = (p: Place) => {
   const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(HOME.lat)) * Math.cos(r(p.lat)) * Math.sin(dLo / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a)) * 1.3;
 };
-export const walkTxt = (m: number | null) => m == null ? "" : m < 120 ? t("next door") : m < 2800 ? t("{n} min walk", { n: Math.round(m / 80) }) : t("{km} km · public transport", { km: (m / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) });
-export const far = (p: Place) => (walk(p) ?? 0) > 2800;
+const dist = (m: number) => {
+  const mi = TRIP.units === "mi", v = mi ? m / 1609.344 : m / 1000;
+  const n = v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 });
+  return mi ? t("{n} mi", { n }) : t("{km} km", { km: n });
+};
+/** How far, the trip's way: walking minutes (and transport beyond ~35 min), or by car. */
+export const walkTxt = (m: number | null) => {
+  if (m == null) return "";
+  if (TRIP.travel === "drive") return m < 500 ? t("next door") : t("{dist} · {n} min drive", { dist: dist(m), n: Math.max(1, Math.round(m / 600)) });
+  return m < 120 ? t("next door") : m < 2800 ? t("{n} min walk", { n: Math.round(m / 80) }) : t("{dist} · public transport", { dist: dist(m) });
+};
+export const far = (p: Place) => TRIP.travel !== "drive" && (walk(p) ?? 0) > 2800;
 
 /** Only http(s) links ever reach an href (data comes from people and from Claude). */
 export const safeUrl = (u?: string) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
-export const dirUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${far(p) ? "transit" : "walking"}`;
+export const dirUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : far(p) ? "transit" : "walking"}`;
 export const gmapsUrl = (p: Place) => safeUrl(p.gmaps) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p.name || "") + ", " + (p.address || TRIP.city))}`;
 export const reelUrl = (c: string) => `https://www.instagram.com/p/${encodeURIComponent(c)}/`;
 
+/** A photo's address ("asset:<id>" → /_blob/<id>, or its small version). */
+export const blobUrl = (a: string, small = false) => `/_blob/${a.slice(6)}${small ? "-s" : ""}`;
+const isAsset = (a: unknown): a is string => typeof a === "string" && /^asset:[0-9a-f]{32}$/.test(a);
+/** The gallery: up to MAX_GALLERY more photos besides the main one (place.imgs). */
+export const MAX_GALLERY = 6;
+export const galleryOf = (p: Place) => (Array.isArray(p.imgs) ? p.imgs.filter(isAsset).slice(0, MAX_GALLERY) : []);
 /** Full-size and small image URLs. Uploaded photos (asset:<id>) have unique ids, so they never get stuck in a cache. */
 export function imgSrc(p: Place, small = false): string {
   const i = p.img;
@@ -131,6 +192,8 @@ export function imgSrc(p: Place, small = false): string {
 export const niceDate = (d?: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || "");
   if (!m) return d || "";
-  return new Intl.DateTimeFormat(document.documentElement.lang === "en" ? "en-GB" : document.documentElement.lang, { day: "numeric", month: "long" }).format(new Date(+m[1], +m[2] - 1, +m[3]));
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long" }).format(new Date(+m[1], +m[2] - 1, +m[3]));
 };
 export const tagsOf = (p: Place) => (Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === "string") : []);
+
+setCategories(null); // the defaults, until the trip's settings arrive

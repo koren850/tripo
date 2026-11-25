@@ -58,6 +58,9 @@ Trip settings (`trip/config`, set through Claude or the connector; checked by `c
 | `bounds` | how far the map pans; "where am I" and new map tiles only work inside | `[[38.65, -9.25], [38.80, -9.05]]` |
 | `offline` | map area saved on phones (aim for ≤ 1000 tiles ≈ 90 MB) | `{ "bounds": …, "minZoom": 12, "maxZoom": 16 }` |
 | `local` | title and city in other languages | `{ "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } }` |
+| `travel`, `units` | distances as walking times or driving, in km or miles | `"drive"`, `"mi"` |
+| `categories` | the trip's changes to the default categories: rename, hide, new sub-categories, new categories with an icon and colour | `{ "surf": { "name": "Surfing", "icon": "beach", "subs": [["lessons", "Lessons"]] } }` |
+| `filters` | the trip's own quick filters (by tag or sub-category) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]` |
 
 ## Development
 React 19, TypeScript, Vite, Zustand and Leaflet, with IndexedDB for the offline copy and a hand-written service worker.
@@ -89,6 +92,6 @@ answers. If a step fails the push stops. A database change for every trip: `scri
 | `functions/` | Sign-in and security headers (`_middleware.js`), `/api/*`, photos, map tiles, manifest, Claude connector (`mcp/`) |
 | `lib/` | Shared by app and server: `shared.js` (languages, categories, settings check), `store.js` (the only write path: change, history, broadcast), `instructions.js` (Claude's guide) |
 | `live/` | The live-updates worker |
-| `scripts/` | `new-trip.mjs`, `deploy.sh`, `migrate.sh`, `mcp.mjs` (call a connector), `copy-to-preview.mjs` (live → test copy), `import-media.mjs` |
+| `scripts/` | `new-trip.mjs`, `deploy.sh`, `migrate.sh`, `mcp.mjs` (call a connector), `copy-to-preview.mjs` (live → test copy), `import-media.mjs`, `optimize-media.mjs` (photos → phone-sized WebP) |
 | `translations/` | Ready-made interface translations (Russian, Ukrainian, Slovak) a trip can load with `set_ui_strings` |
 | `test/` | `local.sh` and the Playwright tests (`requests.mjs`: the request budget per phone) |

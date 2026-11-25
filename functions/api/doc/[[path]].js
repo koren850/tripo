@@ -6,6 +6,7 @@ const ID = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
 function target(params) {
   const p = params.path || [];
   if (p.length !== 2 || !ALLOWED.has(p[0]) || !ID.test(p[1])) return null;
+  if (p[0] === "trip" && !["brief", "config"].includes(p[1])) return null; // the trip's only docs
   return { col: p[0], id: p[1] };
 }
 async function handle(ctx, mode) {

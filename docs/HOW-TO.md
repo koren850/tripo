@@ -19,7 +19,8 @@ Raw SQL (`npx wrangler d1 execute`) is only for maintenance: it skips the histor
 | Add a place | **+** → fill in → Save (tap the map or paste a Google Maps link for the pin) | `create_place {id, place: {name, cat, lat, lng, …}}` |
 | Change fields | open it → **Edit** | `update_place {id, fields: {about: "…", hours: "…"}}` (`null` removes a field) |
 | Wishlist / done / booked | the buttons on the place | `update_place {id, fields: {must: true}}` / `{done: true}` / `{booked: true}` |
-| Photo | Edit → **Upload photo** | `set_place_photo {id, url: "https://…jpg"}` (the server downloads and stores it; ≤ 1.8 MB) |
+| Photo | Edit → **Upload photo** (resized on the phone to 1600 px WebP) | `set_place_photo {id, url: "https://…jpg"}` (the server downloads and stores it as it is; ≤ 1.8 MB) |
+| Gallery (up to 6 more photos: inside, a dish, the view) | Edit → **More photos** → Add photos | `set_place_photo {id, url, add: true}` (one per photo); reorder or remove: `update_place {id, fields: {imgs: [...]}}` |
 | Delete | Edit → Delete | `delete_place {id}` |
 | Undo anything | **Activity** or the place's **History** → Restore | `get_history {id}` → `restore_version {entry}` |
 | Find | search | `list_places`, `search_places {query}`, `get_place {id}` |
@@ -28,8 +29,14 @@ The place fields (category, sub-category, tags, confidence, booking, vegetarian,
 are in Claude's guide, `lib/instructions.js` (what `get_instructions` returns). The categories and sub-categories are the
 keys in `CATEGORIES`, `lib/shared.js`.
 
+## Photos: phone-sized
+Photos Claude adds come as they are on the web (often large JPEGs). `node scripts/optimize-media.mjs <trip>` (add
+`--preview` for the test copy, `--dry` to only see the saving) turns every photo larger than needed into a 1600 px WebP
+(quality 82: no visible difference on a phone, usually a third of the size) and adds the small version the list uses
+where one is missing. Ids stay the same, so nothing else changes. Run it after Claude has added photos.
+
 ## Stays and who sleeps where
-A stay is a place with `cat: "stay"`, `stayType` (airbnb, apartment, hotel, house) and `guests` (names of the people
+A stay is a place with `cat: "stay"`, `stayType` (apartment, hotel, house, airbnb, hostel, camping) and `guests` (names of the people
 sleeping there). In the app: **Trip info → People → Stays at** for each person, or add a place with category "Stay".
 By connector: `create_place {id: "our-flat", place: {name, cat: "stay", stayType: "apartment", guests: ["Anna","Ben"], lat, lng, address}}`.
 Each person's distances and home button use their own stay.
@@ -53,15 +60,33 @@ briefcase button) → **Language**. All their devices follow.
   "offline": { "bounds": [[38.700, -9.160], [38.725, -9.125]], "minZoom": 12, "maxZoom": 16 },
   "local": { "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } } }
 ```
-The server checks every value (`checkTripConfig`, `lib/shared.js`) and the reply says how many offline tiles and MB the
-offline area means. Note: `local` is replaced as a whole, so send every language's names.
+Also `travel` (`"walk"`, the default, or `"drive"` for road trips: distances and directions by car), `units`
+(`"km"` or `"mi"`), `categories` and `filters` (below). The server checks every value (`checkTripConfig`, `lib/shared.js`) and the reply says how many offline tiles and MB the
+offline area means. Note: `local`, `categories` and `filters` are replaced as a whole, so send all of each.
+
+### Categories and quick filters, per trip
+The default categories (`CATEGORIES` in `lib/shared.js`) suit most trips. A trip changes them in its settings:
+```json
+{ "categories": {
+    "market": { "subs": [["xmas", "Christmas markets", "out"]] },
+    "action": { "hidden": true },
+    "surf": { "name": "Surfing", "icon": "beach", "color": "#1c7ed6", "indoor": false,
+              "subs": [["lessons", "Lessons"], ["spots", "Spots", "out"]], "tr": { "pt": { "name": "Surf", "subs": { "spots": "Praias" } } } } },
+  "filters": [{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"], "subs": ["xmas"], "tr": { "pt": "Natal" } }] }
+```
+- On a default category: `name`, `about` (a hint for Claude), `icon`, `color`, `indoor`, `subs` (added, or replacing one
+  with the same key), `hideSubs`, `hidden`. A new key is a new category (it needs `name`). Icons: `ICON_NAMES` in `lib/shared.js`.
+- A sub's third value says whether its places are indoors (`"in"`) or outdoors (`"out"`), for the ☔ Indoor filter.
+- Names in other languages: `tr`, or translate the English name with `set_ui_strings` like any interface text.
+- `filters` add quick filters after the built-in ones (vegetarian, indoor, free, not crowded); a place matches by tag or
+  sub-category. A filter only shows when some place matches. Claude's guide lists the trip's categories, subs and tags.
 
 ## The map
 - **Where it comes from:** [Esri World Street Map](https://www.arcgis.com/home/item.html?id=3b93337983e9436f8db950e38a8629af)
   (data from Esri, HERE, Garmin, OpenStreetMap). Nothing to download or set up: the first time anyone looks at a tile
   inside the trip's `bounds`, the server asks Esri to draw it (1024 px, sharp on phones), stores it in the trip's
   database (table `tiles`) and serves it from there forever after (`functions/tiles/[z]/[x]/[y].js`). Outside `bounds`
-  only far-out zooms (≤ 8) are drawn, so nobody can fill the database with the rest of the world.
+  only far-out zooms (≤ 5) are drawn, so nobody can fill the database with the rest of the world.
 - **The area** is `bounds` in the trip settings: `[[south, west], [north, east]]` in degrees. To find it, open
   [openstreetmap.org](https://www.openstreetmap.org), frame the city plus day trips, then **Export** shows the four edges
   (left = west, bottom = south, right = east, top = north). Or ask Claude for "a box around <city> and <day trips>".
@@ -98,8 +123,8 @@ Changing the English text without `tr` drops its old translations.
 | Change | Where | Then |
 |---|---|---|
 | A new interface text | write it in English as `t("…")` (or `tk("…")` when shown later through a variable) | the build lists it; ask Claude per trip to translate what's missing |
-| Categories / sub-categories | `CATEGORIES` and `FILTER_TAGS` in `lib/shared.js`; icon in `ICONS` (`web/src/lib/places.ts`); colour `--c-<key>` in `web/src/styles.css` | existing places keep their keys; don't rename a key in use (or rename it in every trip's data) |
-| Quick filters | `QUICK` in `web/src/lib/places.ts` | each filter shows only when some place matches |
+| Default categories / sub-categories | `CATEGORIES` in `lib/shared.js`; icons `ICONS` (`web/src/lib/places.ts`, names in `ICON_NAMES`); colour `--c-<key>` in `web/src/styles.css` | for one trip only, use its settings instead (above); don't rename a key in use |
+| Built-in quick filters | `BUILT_IN` in `web/src/lib/places.ts` | a trip's own: its `filters` setting |
 | A database table or column | `schema.sql` + `migrations/migrations-v<N>-<what>.sql` | `scripts/migrate.sh <file>` (test copies), then `--live` |
 | Claude's rules | `lib/instructions.js` | |
 

@@ -2,7 +2,8 @@
 //   { kind: "blob", id: "<32 hex>[-s]", type: "image/jpeg", data: "<base64>" }   a photo (keeps its id)
 //   { kind: "tile", z, x, y, data: "<base64>" }                                 a map tile
 //   { kind: "have" }   → { blobs: [ids], tiles: ["z/x/y"] }: what is already there, so a re-run sends only what's missing
-// Existing items are left as they are.
+// Existing items are left as they are; a blob with replace: true takes the new bytes (scripts/optimize-media.mjs: the same
+// picture, smaller. Phones that saved the old file keep it, which is fine: it shows the same).
 const MAX = 1_900_000;
 export async function onRequestPost({ request, env, data }) {
   if (data.role !== "owner") return Response.json({ error: "forbidden" }, { status: 403 });
@@ -17,7 +18,9 @@ export async function onRequestPost({ request, env, data }) {
   if (!bytes.length || bytes.length > MAX) return Response.json({ error: "too_large" }, { status: 413 });
   if (b.kind === "blob") {
     if (!/^[0-9a-f]{32}(-s)?$/.test(String(b.id)) || !/^image\/(jpeg|png|webp)$/.test(String(b.type))) return Response.json({ error: "invalid_argument" }, { status: 400 });
-    const r = await env.DB.prepare("INSERT OR IGNORE INTO blobs (id, type, data, created_at) VALUES (?1, ?2, ?3, ?4)").bind(b.id, b.type, bytes, Date.now()).run();
+    const r = await env.DB.prepare(b.replace === true
+      ? "INSERT INTO blobs (id, type, data, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO UPDATE SET type = excluded.type, data = excluded.data"
+      : "INSERT OR IGNORE INTO blobs (id, type, data, created_at) VALUES (?1, ?2, ?3, ?4)").bind(b.id, b.type, bytes, Date.now()).run();
     return Response.json({ ok: true, added: r.meta.changes });
   }
   if (b.kind === "tile") {

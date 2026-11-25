@@ -6,12 +6,12 @@ import { useApp, prefs, fxCount, NO_FX, type Fx } from "../data/store";
 import { db } from "../data/sync";
 import { useVisible, passFx, type Row } from "../lib/visible";
 import { matchedTags, parseQuery, score, type Query } from "../lib/search";
-import { CROWD, QUICK, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
+import { CROWD, QUICK, quickLabel, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
 import { field, names, tk, tn, useT, locale, useLangKey } from "../i18n";
 import { Icon } from "./icons";
 import { goBack } from "../lib/nav";
 import { locateTap, useLoc } from "../lib/locate";
-import { BookBadge, CatDot, ClaudeBadge, Photo } from "./bits";
+import { BookBadge, CatDot, ClaudeBadge, Gallery, Photo } from "./bits";
 
 export const listTitle = (t: (s: string, v?: Record<string, string>) => string, q: string, cat: string, sub = "") =>
   q ? t("Results for “{q}”", { q }) : sub && SUBS[cat] ? `${catName(cat)} · ${subName(cat, sub)}` : cat === "all" ? t("All places") : cat === "must" ? t("Our wishlist") : cat === "book" ? t("Book ahead")
@@ -83,15 +83,15 @@ export function TopBar() {
 }
 
 /** Labels for the quick filters that are on (shown as removable pills over the map). */
-function activePills(t: (s: string, v?: Record<string, string>) => string, f: Fx, me: string | null): [string, string, Partial<Fx>][] {
-  const out: [string, string, Partial<Fx>][] = [];
+function activePills(t: (s: string, v?: Record<string, string>) => string, f: Fx, me: string | null): [string, string, Record<string, string | boolean>][] {
+  const out: [string, string, Record<string, string | boolean>][] = [];
   if (f.who) out.push(["who", f.who === me ? t("For me") : t("For {name}", { name: f.who }), { who: "" }]);
-  for (const q of QUICK) if (f[q.k]) out.push([q.k, `${q.emoji} ${t(q.label)}`, { [q.k]: false }]);
+  for (const q of QUICK) if (f[q.k]) out.push([q.k, `${q.emoji} ${quickLabel(q)}`, { [q.k]: false }]);
   return out;
 }
 
 /* Ideas while the search box is empty (only those that find something in this trip); jump-to-category chips while typing. */
-const IDEAS: [string, string][] = [["☕", tk("coffee")], ["🍫", tk("hot chocolate")], ["🌇", tk("view")], ["🍺", tk("beer")], ["🥟", tk("local food")], ["🌱", tk("vegetarian")], ["🎄", tk("Christmas")], ["☔", tk("rainy day")], ["🆓", tk("free")], ["📸", tk("photo")], ["🦆", tk("duck")], ["🍜", tk("ramen")]];
+const IDEAS: [string, string][] = [["☕", tk("coffee")], ["🍫", tk("hot chocolate")], ["🌇", tk("view")], ["🍺", tk("beer")], ["🥟", tk("local food")], ["🌱", tk("vegetarian")], ["☔", tk("rainy day")], ["🆓", tk("free")], ["📸", tk("photo")], ["🦆", tk("duck")], ["🍜", tk("ramen")]];
 function SearchHelp({ q }: { q: string }) {
   const t = useT();
   const nq = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -131,15 +131,15 @@ function FilterPanel() {
   const fx = useApp((s) => s.fx), places = useApp((s) => s.places), me = useApp((s) => s.me), hideDone = useApp((s) => s.hideDone), hideClaude = useApp((s) => s.hideClaude), cat = useApp((s) => s.cat);
   const people = useMemo(() => { const s = new Set<string>(); for (const p of places.values()) forWho(p).forEach((n) => s.add(n)); const l = [...s].sort(); return me && l.includes(me) ? [me, ...l.filter((n) => n !== me)] : l; }, [places, me]);
   const set = useApp.getState().setFx;
-  const tog = (k: keyof Fx, label: string) => <button className="chip sm" aria-pressed={!!fx[k]} onClick={() => set({ [k]: !fx[k] } as Partial<Fx>)}>{label}</button>;
+  const tog = (k: string, label: string) => <button className="chip sm" aria-pressed={!!fx[k]} onClick={() => set({ [k]: !fx[k] } )}>{label}</button>;
   return (
     <div className="fpanel" id="fpanel">
       {people.length > 0 && <div className="fgroup"><span className="flabel">{t("Good for")}</span>
         {people.map((n) => <button key={n} className="chip sm" aria-pressed={fx.who === n} onClick={() => set({ who: fx.who === n ? "" : n })}>{n === me ? t("Me") : n}</button>)}</div>}
       <div className="fgroup"><span className="flabel">{t("Only")}</span>
-        {useQuick().map((q) => <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${t(q.label)}`)}</Fragment>)}</div>
+        {useQuick().map((q) => <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${quickLabel(q)}`)}</Fragment>)}</div>
       <div className="fgroup"><span className="flabel">{t("Hide")}</span>
-        <button className="chip sm" id="hideDone" aria-pressed={hideDone} onClick={() => useApp.setState({ hideDone: !hideDone })}>✓ {t("Done")}</button>
+        <button className="chip sm" id="hideDone" aria-pressed={hideDone} onClick={() => useApp.setState({ hideDone: !hideDone })}>✓ {t("Hide done")}</button>
         {cat !== "claude" && <button className="chip sm" id="hideClaude" aria-pressed={hideClaude} onClick={() => prefs.hideClaude(!hideClaude)}>✨ {t("Claude picks")}</button>}
         {fxCount(fx) > 0 && <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>{t("Clear filters")}</button>}
       </div>
@@ -241,7 +241,7 @@ export function ListBody() {
   const { rows, query } = useVisible();
   const q = useApp((s) => s.q), cat = useApp((s) => s.cat), filtersOpen = useApp((s) => s.filtersOpen);
   const nOn = useApp((s) => fxCount(s.fx) + +s.hideDone + +s.hideClaude), sortBy = useApp((s) => s.sort);
-  const quick = useQuick(), quickSummary = [t("who it’s for"), ...quick.map((q) => t(q.label).toLowerCase())].join(", ");
+  const quick = useQuick(), quickSummary = [t("who it’s for"), ...quick.map((q) => quickLabel(q).toLowerCase())].join(", ");
   const hintOff = useApp((s) => s.hintOff), loaded = useApp((s) => s.loaded), error = useApp((s) => s.error), lang = useLangKey(), home = useApp((s) => s.homeId);
   return (
     <>
@@ -299,8 +299,8 @@ function EditRow({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
         <button className="btn" id="hist" onClick={() => useApp.getState().openHistory(id)}><Icon n="clock" size={16} /> {t("History")}</button>
       </div>
       {p.updatedAt && <p className="small">{p.updatedBy && !String(p.updatedBy).startsWith("u_")
-        ? t("Last edited {when} by {who}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), who: String(p.updatedBy) })
-        : t("Last edited {when}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}</p>}
+        ? t("Last edited {when} by {who}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }), who: String(p.updatedBy) })
+        : t("Last edited {when}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }) })}</p>}
     </>
   );
 }
@@ -315,7 +315,7 @@ function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }
     <>
       <Photo p={p} cls="hero" />
       <h2 className="dtitle">{stayLabel(p, me)}</h2>
-      <div className="meta"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span>{t("{walk} from {stay}", { walk: w, stay: homeId && places.get(homeId) ? stayLabel(places.get(homeId)!, me) : t("your stay") })}</span>}</div>
+      <div className="meta"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span>{t("{walk} from {stay}", { walk: w, stay: homeId && places.get(homeId) ? stayLabel(places.get(homeId)!, me, true) : t("your stay") })}</span>}</div>
       <div className="staybox">
         {field(p, "name") !== stayLabel(p, me) && <p><b>{field(p, "name")}</b></p>}
         <p>{guests.length ? t("Staying here: {names}", { names: names(guests) }) : t("No one is linked to this stay yet.")}</p>
@@ -337,9 +337,9 @@ function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }
 export function DetailBody() {
   const t = useT();
   const id = useApp((s) => s.sel)!, p = useApp((s) => s.places.get(s.sel || "")), canEdit = useApp((s) => s.role !== "viewer");
-  // Distances are from the viewer's own stay, and the line names it ("5 min walk from Our Airbnb").
+  // Distances are from the viewer's own stay, and the line names it ("5 min walk from our Airbnb").
   const me = useApp((s) => s.me), home = useApp((s) => (s.homeId ? s.places.get(s.homeId) : undefined));
-  const homeName = home ? stayLabel(home, me).replace(/^(Our|My) /, (m) => m.toLowerCase()) : t("your stay");
+  const homeName = home ? stayLabel(home, me, true) : t("your stay");
   if (!p) return <div className="empty">{t("This place was removed.")}</div>;
   if (isStay(p)) return <StayBody id={id} p={p} canEdit={canEdit} />;
   const w = walkTxt(walk(p));
@@ -349,7 +349,7 @@ export function DetailBody() {
   const conf = p.confidence === "high" ? t("High confidence") : p.confidence === "low" ? t("Low confidence") : t("Medium confidence");
   return (
     <>
-      <Photo p={p} cls="hero" />
+      <Gallery p={p} />
       <h2 className="dtitle">{field(p, "name")}</h2>
       <div className="meta"><CatDot c={p.cat} />{p.sub && <span className="subl">{subName(p.cat, p.sub)}</span>}{w && <span>{t("{walk} from {stay}", { walk: w, stay: homeName })}</span>}</div>
       <div className="meta" style={{ marginTop: 6 }}>

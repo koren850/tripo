@@ -21,7 +21,11 @@ const TOOLS = [
     inputSchema: { type: "object", properties: {} } },
   { name: "update_trip_config", description: "This trip map only. Change some trip settings (others stay; null removes one). Only when the user asks (e.g. setting up a new trip).",
     inputSchema: { type: "object", properties: { title: { type: "string" }, city: { type: "string" }, start: { type: "string" }, end: { type: "string" }, tz: { type: "string" },
-      center: { type: "object" }, bounds: { type: "array" }, offline: { type: "object" }, local: { type: "object", description: "title and city per language code: {<code>: {title, city}}, e.g. {ja: {title: \"東京旅行\", city: \"東京\"}}" } } } },
+      center: { type: "object" }, bounds: { type: "array" }, offline: { type: "object" },
+      travel: { type: "string", description: "\"walk\" (default: distances as walking times) or \"drive\" (road trips)" }, units: { type: "string", description: "\"km\" (default) or \"mi\"" },
+      categories: { type: "object", description: "the trip's changes to the default categories, replaced as a whole: {<key>: {name, about, icon, color \"#rrggbb\", indoor, subs [[key, name, \"in\"|\"out\"]], hideSubs [keys], hidden, tr {<lang>: {name, subs {<key>: name}}}}}; a new key adds a category (needs name). icon: food, sweets, drinks, activity, action, sight, museum, hidden, market, shopping, stay, beach, hike, car, ski, camera, music, tent, boat, heart, star" },
+      filters: { type: "array", description: "the trip's own quick filters (up to 6), e.g. [{key: \"xmas\", emoji: \"🎄\", label: \"Christmas\", tags: [\"christmas\"], subs: [\"xmas\"], tr: {he: \"חג המולד\"}}]: a place matches by tag or sub-category" },
+      local: { type: "object", description: "title and city per language code: {<code>: {title, city}}, e.g. {ja: {title: \"東京旅行\", city: \"東京\"}}" } } } },
   { name: "list_languages", description: "This trip map only. The languages this trip's app offers (English is built in), with how much of the app's text each has translated.",
     inputSchema: { type: "object", properties: {} } },
   { name: "get_ui_strings", description: "This trip map only. The app's interface texts for one language: English text → translation. missing:true returns only the English texts not translated yet (translate those, then set_ui_strings). Plural texts are \"one|other\" in English; translate them as the language's plural forms joined by | in Intl.PluralRules order one|few|many|other. Keep {placeholders} exactly.",
@@ -30,7 +34,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { lang: { type: "string" }, name: { type: "string" }, strings: { type: "object" } }, required: ["lang"] } },
   { name: "list_places", description: "This trip map only. List every place with its key fields (id, name, cat, address, must=wishlist, done, fav, book, booked, status, confidence, by, tags, lat, lng). Optional filters.",
     inputSchema: { type: "object", properties: {
-      cat: { type: "string", description: "food|sweets|drinks|activity|action|sight|museum|hidden|market|shopping|stay" },
+      cat: { type: "string", description: "a category key (get_instructions lists this trip's)" },
       untranslated: { type: "string", description: "a language code of this trip (see list_languages): only places missing a translation in that language (for any translated text field)" },
       must: { type: "boolean", description: "Only wishlisted (true) or not (false)" },
       done: { type: "boolean" } } } },
@@ -44,8 +48,8 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { id: { type: "string" }, fields: { type: "object" } }, required: ["id", "fields"] } },
   { name: "delete_place", description: "This trip map only. Delete a place. Only when one of the travellers asked for it.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
-  { name: "set_place_photo", description: "This trip map only. Give a place a photo: the server downloads the https image (JPEG/PNG/WebP, ≤1.8 MB; prefer freely licensed, e.g. Wikimedia Commons ~1280px) and stores it on the site.",
-    inputSchema: { type: "object", properties: { id: { type: "string" }, url: { type: "string" } }, required: ["id", "url"] } },
+  { name: "set_place_photo", description: `This trip map only. Give a place a photo: the server downloads the https image (JPEG/PNG/WebP, ≤1.8 MB; prefer freely licensed, e.g. Wikimedia Commons, ~1600px wide or less) and stores it on the site. Without add it becomes the main photo; add:true adds it to the place's gallery (up to 6 photos that show what the place offers: the inside, a dish, the view; one call per photo).`,
+    inputSchema: { type: "object", properties: { id: { type: "string" }, url: { type: "string" }, add: { type: "boolean", description: "add to the gallery instead of replacing the main photo" } }, required: ["id", "url"] } },
   { name: "get_history", description: "This trip map only. Every saved version of one place (or the brief: id \"brief\"), newest first, with who changed what. Use the entry number with restore_version.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
   { name: "restore_version", description: "This trip map only. Put a place (or the brief) back exactly as it was in a history entry (from get_history / get_activity). For a delete entry this undoes the delete. Only when one of the travellers asks.",
@@ -65,6 +69,10 @@ const pick = (p) => Object.fromEntries([["id", p.id], ...LIST_FIELDS.filter((k) 
 const plain = (o) => o && typeof o === "object" && !Array.isArray(o);
 // Photos must live on this site (privacy: an outside image URL would ping that server from both phones).
 const IMG_OK = (v) => v === undefined || v === null || v === "" || (typeof v === "string" && /^asset:[0-9a-f]{32}$/.test(v));
+/** A place's gallery: up to MAX_GALLERY more photos besides img. */
+const MAX_GALLERY = 6;
+const IMGS_OK = (v) => v === undefined || v === null || (Array.isArray(v) && v.length <= MAX_GALLERY && v.every((x) => typeof x === "string" && /^asset:[0-9a-f]{32}$/.test(x)));
+const IMG_MSG = `img must be empty or asset:<id>, imgs a list of up to ${MAX_GALLERY} asset:<id>. To add a photo from the web use set_place_photo.`;
 
 /** Download an https image (≤ 8 MB), keep it as an uploaded photo, return its asset id. */
 async function fetchPhoto(env, url, who) {
@@ -73,6 +81,8 @@ async function fetchPhoto(env, url, who) {
   if (!r.ok) throw new Error(`download failed (${r.status})`);
   const type = (r.headers.get("content-type") || "").split(";")[0];
   if (!["image/jpeg", "image/png", "image/webp"].includes(type)) throw new Error(`not a JPEG/PNG/WebP image (${type || "unknown"})`);
+  const used = await env.DB.prepare("SELECT COALESCE(SUM(length(data)), 0) n FROM blobs").first();
+  if (used.n >= 380 * 1024 * 1024) throw new Error("the trip's photo space is full (380 MB)");
   const buf = await r.arrayBuffer();
   if (buf.byteLength > 1_800_000) throw new Error("image is larger than 1.8 MB; find a smaller version (≤1600 px)");
   const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -117,6 +127,7 @@ async function call(env, name, a = {}, X) {
       if (!isLangCode(a.lang) || a.lang === "en") return fail("lang must be a language code other than en, e.g. de or pt-BR");
       const cur = (await readDoc(env, "i18n", a.lang))?.data;
       if (!cur && !(typeof a.name === "string" && a.name.trim())) return fail("a new language needs its name (in that language)");
+      if (a.strings !== undefined && (typeof a.strings !== "object" || a.strings === null || Array.isArray(a.strings))) return fail("strings: an object {English text: translation}");
       const strings = { ...(cur?.strings || {}) };
       for (const [k, v] of Object.entries(a.strings || {})) {
         if (typeof k !== "string" || k.length > 400 || typeof v !== "string" || v.length > 600) continue;
@@ -167,7 +178,7 @@ async function call(env, name, a = {}, X) {
       if (!p.name || !p.cat || typeof p.lat !== "number" || typeof p.lng !== "number") return fail("place needs name, cat, lat (number), lng (number)");
       if (await readDoc(env, "places", a.id)) return fail(`"${a.id}" already exists; use update_place`);
       const { results } = await env.DB.prepare("SELECT MAX(CAST(json_extract(data,'$.order') AS REAL)) m FROM docs WHERE col='places'").all();
-      if (!IMG_OK(p.img)) return fail("img must be empty or asset:<id>. To add a photo from the web use set_place_photo.");
+      if (!IMG_OK(p.img) || !IMGS_OK(p.imgs)) return fail(IMG_MSG);
       const body = { must: false, done: false, fav: false, by: "claude", order: (results[0]?.m || 0) + 1, ...p };
       delete body.updatedBy; delete body.updatedAt;
       return text(await writeDoc(env, X.who, "places", a.id, body, "set", {}, X));
@@ -176,7 +187,7 @@ async function call(env, name, a = {}, X) {
       if (!plain(a.fields)) return fail("fields must be an object");
       if (!(await readDoc(env, "places", String(a.id)))) return fail(`No place with id "${a.id}"`);
       const f = { ...a.fields }; delete f.updatedBy; delete f.updatedAt;
-      if ("img" in f && !IMG_OK(f.img)) return fail("img must be empty or asset:<id>. To add a photo from the web use set_place_photo.");
+      if (("img" in f && !IMG_OK(f.img)) || ("imgs" in f && !IMGS_OK(f.imgs))) return fail(IMG_MSG);
       return text(await writeDoc(env, X.who, "places", String(a.id), f, "patch", {}, X));
     }
     case "delete_place": {
@@ -184,10 +195,14 @@ async function call(env, name, a = {}, X) {
       return text(await writeDoc(env, X.who, "places", String(a.id), null, "delete", {}, X));
     }
     case "set_place_photo": {
-      if (!(await readDoc(env, "places", String(a.id)))) return fail(`No place with id "${a.id}"`);
+      const cur = (await readDoc(env, "places", String(a.id)))?.data;
+      if (!cur) return fail(`No place with id "${a.id}"`);
+      const gallery = Array.isArray(cur.imgs) ? cur.imgs : [];
+      const add = a.add === true && !!cur.img; // (a place without a main photo gets this one as its main photo)
+      if (add && gallery.length >= MAX_GALLERY) return fail(`The gallery is full (${MAX_GALLERY} photos besides the main one). Remove one first: update_place {fields: {imgs: [...]}}.`);
       try {
         const pid = await fetchPhoto(env, String(a.url || ""), X.who);
-        return text(await writeDoc(env, X.who, "places", String(a.id), { img: "asset:" + pid }, "patch", {}, X));
+        return text(await writeDoc(env, X.who, "places", String(a.id), add ? { imgs: [...gallery, "asset:" + pid] } : { img: "asset:" + pid }, "patch", {}, X));
       } catch (e) { return fail(`Couldn't add the photo: ${e.message}`); }
     }
     case "get_history": {
@@ -215,7 +230,7 @@ async function serverNote(env) {
 
 async function rpc(env, m, X) {
   const reply = (result) => ({ jsonrpc: "2.0", id: m.id, result });
-  const error = (code, message) => ({ jsonrpc: "2.0", id: m.id ?? null, error: { code, message } });
+  const error = (code, message) => ({ jsonrpc: "2.0", id: m?.id ?? null, error: { code, message } });
   if (!m || m.jsonrpc !== "2.0" || typeof m.method !== "string") return error(-32600, "Invalid request");
   if (m.id === undefined) return null; // notification
   switch (m.method) {

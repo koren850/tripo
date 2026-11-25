@@ -6,6 +6,6 @@ export async function onRequestPost(ctx) {
   if (data.role === "viewer") return Response.json({ error: "read_only" }, { status: 403 });
   const b = await request.json().catch(() => null);
   if (!b || !Number.isInteger(b.entry)) return Response.json({ error: "invalid_argument" }, { status: 400 });
-  const r = await restore(env, data.user, b.entry, { defer: waitUntil });
+  const r = await restore(env, data.user, b.entry, { defer: waitUntil, role: data.role });
   return Response.json(r, { status: r.status || 200 });
 }

@@ -16,6 +16,7 @@ const fixtures = [
   ["t-duck", { name: "Test Duck House", cat: "food", sub: "local", lat: 38.785, lng: -9.121, tags: ["duck"], for: ["Mia"], veg: "no" }],
   ["t-veg", { name: "Test Veggie", cat: "food", sub: "veggie", lat: 38.786, lng: -9.119, tags: ["vegetarian"], for: ["Ben"], veg: "great" }],
   ["t-market", { name: "Test Xmas Market", cat: "market", sub: "xmas", lat: 38.787, lng: -9.12, tags: ["christmas", "free", "outdoor"], for: ["Ben", "Anna"] }],
+  ["t-surf", { name: "Test Surf School", cat: "surf", sub: "lessons", lat: 38.789, lng: -9.117, tags: ["surf"], for: ["Ben"] }],
   ["t-museum", { name: "Test Museum", cat: "museum", sub: "galleries", lat: 38.788, lng: -9.118, tags: ["art"], for: ["Ben"] }],
 ];
 for (const [id, d] of fixtures) await api(`/api/doc/places/${id}`, { ...d, by: "claude" }, "PUT");
@@ -23,6 +24,13 @@ await until(() => !!document.querySelector('[data-id="t-museum"]'));
 // categories row
 const cats = await chipText("#chips .chip");
 ok("new category “Museums & art” has a chip", cats.some((x) => /Museums & art/.test(x)), cats.filter((x) => /Mus/.test(x)).join());
+ok("the trip's own category (Surfing, from its settings) has a chip", cats.some((x) => /Surfing/.test(x)), cats.join(" | "));
+await p.evaluate(() => [...document.querySelectorAll("#chips .chip")].find((x) => /^Surfing/.test(x.textContent)).click()); await p.waitForTimeout(400);
+ok("…with its own sub-categories and colour", (await chipText("#subchips .chip")).some((x) => /Lessons/.test(x))
+  && (await p.evaluate(() => getComputedStyle(document.querySelector('[data-id="t-surf"] .cat i') || document.body).backgroundColor)) === "rgb(28, 126, 214)");
+await p.evaluate(() => [...document.querySelectorAll("#chips .chip")].find((x) => /^All/.test(x.textContent)).click()); await p.waitForTimeout(300);
+const bad = await api("/api/doc/trip/config", { categories: { surf: { icon: "rocket" } } }, "PATCH");
+ok("a bad category setting is refused", bad === 400 || bad?.error === "invalid_config", JSON.stringify(bad).slice(0, 120));
 ok("Activities is now “Experiences”", cats.some((x) => /Experiences/.test(x)) || !cats.some((x) => /Activities/.test(x)));
 await p.evaluate(() => [...document.querySelectorAll("#chips .chip")].find((x) => /^Food/.test(x.textContent)).click()); await p.waitForTimeout(400);
 const subs = await chipText("#subchips .chip");

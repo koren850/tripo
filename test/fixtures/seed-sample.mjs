@@ -22,6 +22,9 @@ await call("update_trip_config", {
   title: "Sample trip", city: "Lisbon", start: "2027-04-10", end: "2027-04-15", tz: "Europe/Lisbon",
   center: { lat: 38.7110, lng: -9.1390 }, bounds: [[38.65, -9.25], [38.80, -9.05]],
   offline: { bounds: [[38.705, -9.148], [38.716, -9.130]], minZoom: 13, maxZoom: 15 },
+  // The trip's own categories and filters: a sub for Christmas markets, a new "Surfing" category, a 🎄 filter.
+  categories: { market: { subs: [["xmas", "Christmas markets", "out"]] }, surf: { name: "Surfing", icon: "beach", color: "#1c7ed6", indoor: false, subs: [["lessons", "Lessons"], ["spots", "Spots"]], tr: { ru: { name: "Сёрфинг" } } } },
+  filters: [{ key: "xmas", emoji: "🎄", label: "Christmas", tags: ["christmas"], subs: ["xmas"], tr: { ru: "Рождество" } }],
   local: { ru: { title: "Пробная поездка", city: "Лиссабон" }, uk: { title: "Пробна подорож", city: "Лісабон" }, sk: { title: "Skúšobný výlet", city: "Lisabon" } },
 });
 for (const l of ["ru", "uk", "sk"]) await call("set_ui_strings", { lang: l, ...JSON.parse(readFileSync(new URL(`../../translations/${l}.json`, import.meta.url), "utf8")) });

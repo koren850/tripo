@@ -41,19 +41,28 @@ function sprite(cat: string, sm: boolean, must: boolean, color: string, gold: st
   return created;
 }
 
+const DONE_GREY = "#98a1ab";
 let pal: { gold: string; cols: Record<string, string> } | null = null;
 function palette() {
   if (pal) return pal;
   const cs = getComputedStyle(document.documentElement), cols: Record<string, string> = {};
-  for (const c of Object.keys(CATS)) cols[c] = cs.getPropertyValue("--c-" + c).trim();
+  for (const c of Object.keys(CATS)) cols[c] = CATS[c].color || cs.getPropertyValue("--c-" + c).trim() || "#6b7785";
   return (pal = { gold: cs.getPropertyValue("--gold").trim(), cols });
 }
 
 /** How far out you can zoom: a city trip stays at city level; with no trip area yet, the whole world. */
 const isWorld = (t: TripCfg) => t.bounds[1][0] - t.bounds[0][0] > 20;
 /** Where the map starts before it zooms to the places: street level in the trip's city, the whole world without one. */
-const startZoom = (t: TripCfg) => (isWorld(t) ? 2 : 15);
-const minZoomFor = (t: TripCfg) => (isWorld(t) ? 2 : (t.offline?.minZoom ?? 12) + 1);
+const startZoom = (t: TripCfg) => (isWorld(t) ? 2 : Math.max(minZoomFor(t), Math.min(15, fitZoom(t) + 2)));
+/** The zoom at which the whole trip area fits on this screen (a road trip spans far more than a city). */
+const fitZoom = (t: TripCfg) => {
+  const [[s, w], [n, e]] = t.bounds, my = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  const zx = Math.log2((innerWidth * 360) / (256 * (e - w))), zy = Math.log2((innerHeight * 2 * Math.PI) / (256 * (my(n) - my(s))));
+  return Math.max(2, Math.floor(Math.min(zx, zy)));
+};
+/** With an offline map: its widest zoom (map zoom z shows tiles of z - 1, 1024 px), so zooming out never shows missing
+ *  tiles offline (a road trip sets a low offline minZoom). Without one: far enough out to see the whole trip area. */
+const minZoomFor = (t: TripCfg) => (isWorld(t) ? 2 : t.offline ? t.offline.minZoom + 1 : Math.min(13, fitZoom(t)));
 
 export default function MapView() {
   const el = useRef<HTMLDivElement>(null);
@@ -120,11 +129,11 @@ export default function MapView() {
         for (const it of pins.current) {
           const pt = map.latLngToLayerPoint(it.ll);
           if (pt.x < b.min.x - 30 || pt.x > b.max.x + 30 || pt.y < b.min.y - 10 || pt.y > b.max.y + 50) continue;
-          const c = catOf(it.p.cat);
-          const color = cols[c];
-          const sp = sprite(c, sm, !!it.p.must, color, gold, () => this.paintSoon());
+          // Done: still there, but small, grey and underneath, so what's left to do stands out.
+          const c = catOf(it.p.cat), done = !!it.p.done;
+          const sp = sprite(c, sm || done, !!it.p.must && !done, done ? DONE_GREY : cols[c], gold, () => this.paintSoon());
           if (!sp.ok) continue;
-          ctx.globalAlpha = it.p.done ? 0.45 : 1;
+          ctx.globalAlpha = done ? 0.8 : 1;
           ctx.drawImage(sp.img, pt.x - sp.D / 2, pt.y - sp.s / 2 - sp.D / 2, sp.D, sp.D);
         }
         ctx.globalAlpha = 1;
@@ -171,7 +180,7 @@ export default function MapView() {
   useEffect(() => {
     const map = mapRef.current!;
     pins.current = rows.filter(([id, p]) => p.lat != null && p.lng != null && id !== sel)
-      .sort(([, a], [, b]) => (+!!a.must - +!!b.must) || ((b.lat as number) - (a.lat as number)))
+      .sort(([, a], [, b]) => (+!!b.done - +!!a.done) || (+!!a.must - +!!b.must) || ((b.lat as number) - (a.lat as number)))
       .map(([id, p]) => ({ id, p, ll: L.latLng(p.lat as number, p.lng as number) }));
     layerRef.current?.paint();
 
@@ -241,7 +250,7 @@ export default function MapView() {
   useEffect(() => { if (loaded && !firstFit.current && rows.length) { firstFit.current = true; fit(); } }, [loaded, rows.length]);
   useEffect(() => { if (!q) return; const t = setTimeout(fit, 450); return () => clearTimeout(t); }, [q]);
 
-  /* recentre on the Airbnb */
+  /* recentre on the viewer's stay */
   useEffect(() => {
     const h = () => {
       const map = mapRef.current!, z = 16;

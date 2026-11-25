@@ -72,7 +72,11 @@ so restoring is itself recorded and can be undone.
   zoom levels. Only one ring of tiles is kept around the screen (each 1024 px tile is ~4 MB decoded) and tiles decode off
   the main thread. A screen-size change keeps the map where it is. `test/pinch.mjs` measures frame times, long tasks and
   jumps during pinch and drag on a 4x slower CPU.
-- The list uses small thumbnails (`/_blob/<id>-s`, about 192 px), a small fraction of the full photos' size.
+- The list uses small thumbnails (`/_blob/<id>-s`, 256 px WebP), a small fraction of the full photos' size.
+- Photos are WebP, at most 1600 px: the app resizes uploads on the phone; `scripts/optimize-media.mjs` converts what
+  Claude added from the web.
+- A place's gallery (`imgs`): phones keep the small versions offline, and each full photo once someone has looked at it
+  (all of them up front would be ~100 MB more per phone).
 - Cards use `content-visibility: auto`, so off-screen cards cost nothing to lay out.
 - The form and activity screens are separate chunks, loaded on first use. Fonts are self-hosted (latin subset only).
 - Measured with a 4× slower CPU and slow 4G (`test/perf.mjs`): warm start about 0.35 s with nothing downloaded, and no

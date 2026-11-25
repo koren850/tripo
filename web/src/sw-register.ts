@@ -6,11 +6,11 @@ import { TRIP } from "./lib/trip";
 import { mediaUrls } from "../../lib/tiles.js";
 
 /** What to keep offline, from the app's own copy of the trip (so the service worker needs no request for the list). */
-const offlineMedia = () => mediaUrls(TRIP.offline, [...useApp.getState().places.values()].map((p) => p.img));
+const offlineMedia = () => { const ps = [...useApp.getState().places.values()]; return mediaUrls(TRIP.offline, ps.map((p) => p.img), ps.map((p) => p.imgs)); };
 /** Once the trip is loaded (from this phone's copy or the network). */
 const whenLoaded = (go: () => void) => {
   if (useApp.getState().loaded) return go();
-  const off = useApp.subscribe((s) => { if (s.loaded) { off(); go(); } });
+  const off = useApp.subscribe((s) => { if (s.loaded) { off(); setTimeout(go, 0); } });
 };
 
 export function registerSW() {
@@ -33,13 +33,13 @@ export function registerSW() {
           useApp.getState().toast(first ? t("Saved for offline: map and photos ✓") : tn(d.fetched, "Updated {n} photo", "Updated {n} photos"));
         }
       });
-      if (navigator.serviceWorker.controller) precache();
+      if (navigator.serviceWorker.controller || reg.active) precache(); // (a hard reload has no controller, but a worker)
       else navigator.serviceWorker.addEventListener("controllerchange", precache, { once: true });
       // Look for a new version whenever the app comes back to the front.
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
       // A new version took over: reload quietly the next time the app is in the background (never mid-use).
       // Not on a phone's first visit (offline mode just switched on: the page is already the newest).
-      let refreshing = !navigator.serviceWorker.controller;
+      let refreshing = !navigator.serviceWorker.controller && !reg.active;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (refreshing) { refreshing = false; return; }
         const go = () => { if (refreshing) return; refreshing = true; location.reload(); };

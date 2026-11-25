@@ -1,5 +1,6 @@
 // People (owner): who can open the map, their role, language and stay, their signed-in devices, and their personal
 // links (shown once). Other people see the list of names only.
+import { TRIP } from "../lib/trip";
 import { useCallback, useEffect, useState } from "react";
 import { tripTitle } from "../lib/trip";
 import { useApp } from "../data/store";
@@ -14,7 +15,7 @@ const ago = (ms?: number | null) => {
   if (!ms) return tt("never");
   const m = Math.round((Date.now() - ms) / 60000);
   return m < 2 ? tt("just now") : m < 60 ? tn(m, "{n} min ago", "{n} min ago") : m < 1440 ? tn(Math.round(m / 60), "{n} h ago", "{n} h ago")
-    : new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" }).format(new Date(ms));
+    : new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: TRIP.tz }).format(new Date(ms));
 };
 const ROLE: Record<string, string> = { owner: tk("Owner"), editor: tk("Can edit"), viewer: tk("Can only view"), claude: tk("Claude connector") };
 

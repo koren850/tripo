@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp } from "../data/store";
 import { db, uploadPhoto, people } from "../data/sync";
-import { CATS, SUBS, STAY_TYPES, catName, tagsOf, forWho, type Place } from "../lib/places";
+import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, forWho, type Place } from "../lib/places";
 import { field, lang, useT } from "../i18n";
 import { BackBtn } from "./views";
 
@@ -33,7 +33,7 @@ export default function FormBody() {
   const [f, setF] = useState(() => ({
     name: field(start, "name"), cat: start.cat === "trip" ? "stay" : start.cat, address: start.address || "", about: field(start, "about"), tags: tagsOf(start).join(", "),
     hours: field(start, "hours"), tips: field(start, "tips"), notes: field(start, "notes"), bookHow: field(start, "bookHow"), bookUrl: start.bookUrl || "",
-    must: !!start.must, book: !!start.book, booked: !!start.booked, done: !!start.done, stayType: start.stayType || "airbnb",
+    must: !!start.must, book: !!start.book, booked: !!start.booked, done: !!start.done, stayType: start.stayType || "apartment",
     sub: start.sub || (id ? "" : useApp.getState().sub), veg: start.veg || "", crowd: start.crowd || "",
   }));
   const [guests, setGuests] = useState<string[]>(Array.isArray(start.guests) ? start.guests : []);
@@ -43,7 +43,10 @@ export default function FormBody() {
   const [img, setImg] = useState(start.img || "");
   const [photoMsg, setPhotoMsg] = useState(start.img ? t("Has a photo") : t("No photo"));
   const [confirmDel, setConfirmDel] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null);
+  // The gallery: more photos besides the main one (what the place offers), up to MAX_GALLERY.
+  const [imgs, setImgs] = useState<string[]>(galleryOf(start));
+  const [galMsg, setGalMsg] = useState("");
   const stay = f.cat === "stay";
   useEffect(() => { people.list().then((l) => setEveryone(l.filter((p) => !p.revoked_at && p.role !== "claude").map((p) => p.name))).catch(() => {}); }, []);
   const up = (k: keyof typeof f) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
@@ -65,6 +68,17 @@ export default function FormBody() {
     catch (e: any) { setPhotoMsg(e?.code === "too_large" ? t("That photo is too large") : e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); }
   };
 
+  const onGallery = async () => {
+    const files = [...(galRef.current?.files || [])].slice(0, MAX_GALLERY - imgs.length);
+    if (galRef.current) galRef.current.value = "";
+    for (const [i, file] of files.entries()) {
+      setGalMsg(t("Uploading {n} of {total}…", { n: String(i + 1), total: String(files.length) }));
+      try { const pid = await uploadPhoto(file); setImgs((l) => [...l, "asset:" + pid].slice(0, MAX_GALLERY)); }
+      catch (e: any) { setGalMsg(e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); return; }
+    }
+    setGalMsg("");
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     useApp.setState({ picking: null });
@@ -76,7 +90,7 @@ export default function FormBody() {
       cat: f.cat, address: f.address.trim(),
       tags: [...new Set(f.tags.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))].slice(0, 40),
       must: stay ? false : f.must, book: stay ? false : f.book, booked: stay ? false : f.booked, done: stay ? false : f.done,
-      bookUrl: /^https?:\/\//i.test(url) ? url : "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img,
+      bookUrl: /^https?:\/\//i.test(url) ? url : "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img, imgs: imgs.length ? imgs : null,
       ...(stay ? { guests, stayType: f.stayType } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, for: forList, veg: f.veg || null, crowd: f.crowd || null }),
     };
     if (inBase) Object.assign(body, text);
@@ -130,7 +144,7 @@ export default function FormBody() {
       {stay && (
         <>
           <label>{t("Type")}<select id="f-staytype" value={f.stayType} onChange={up("stayType")}>
-            {STAY_TYPES.map((k) => <option key={k} value={k}>{k === "airbnb" ? "Airbnb" : t(k)}</option>)}
+            {STAY_TYPES.map((k) => <option key={k} value={k}>{stayKind(k)}</option>)}
           </select></label>
           <div className="lbl">{t("Who stays here")}
             <div className="guests" id="f-guests">
@@ -168,6 +182,16 @@ export default function FormBody() {
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
         </div>
       </label>
+      {!stay && <div className="field" id="f-gallery">
+        <span>{t("More photos")} <span className="small">{t("(what it offers: inside, a dish, the view)")}</span></span>
+        <div className="galedit">
+          {imgs.map((a, i) => <span key={a} className="galthumb"><img src={blobUrl(a, true)} alt="" loading="lazy" />
+            <button type="button" aria-label={t("Remove")} onClick={() => setImgs((l) => l.filter((_, j) => j !== i))}>✕</button></span>)}
+          {imgs.length < MAX_GALLERY && <button type="button" className="btn" id="f-gal-add" onClick={() => galRef.current?.click()}>+ {t("Add photos")}</button>}
+        </div>
+        {galMsg && <span className="small">{galMsg}</span>}
+        <input ref={galRef} type="file" accept="image/*" multiple hidden onChange={onGallery} />
+      </div>}
       {!stay && (
         <div className="checks">
           <label><input type="checkbox" id="f-must" checked={f.must} onChange={up("must")} /> ★ {t("Wishlist")}</label>

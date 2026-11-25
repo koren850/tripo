@@ -7,5 +7,12 @@ export const TR_FIELDS: readonly ["name", "about", "tips", "hours", "bookHow", "
 export function acceptedLangs(header: string | null | undefined): string[];
 export function bestLang(header: string | null | undefined, have: string[]): string;
 export function checkTripConfig(c: unknown): string | null;
-export const CATEGORIES: Record<string, { name: string; about?: string; subs: [string, string][] }>;
+export type Sub = [string, string] | [string, string, "in" | "out"];
+export const CATEGORIES: Record<string, { name: string; about?: string; indoor: boolean; subs: Sub[] }>;
+export const ICON_NAMES: string[];
+export const STAY_TYPES: string[];
 export const FILTER_TAGS: string[];
+export type TripCategory = { name: string; about?: string; icon: string; color?: string; indoor: boolean; subs: Sub[]; tr?: Record<string, { name?: string; subs?: Record<string, string> }> };
+export function tripCategories(cfg: unknown): Record<string, TripCategory>;
+export function tripFilters(cfg: unknown): { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; tr?: Record<string, string> }[];
+export function tripTags(cfg: unknown): string[];

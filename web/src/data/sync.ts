@@ -8,7 +8,7 @@
 import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
 import { get, set, del, createStore } from "idb-keyval";
 import { useApp } from "./store";
-import { homeOf, setHome, type Place, HOME } from "../lib/places";
+import { setCategories, homeOf, setHome, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
 
 type Data = Record<string, unknown>;
@@ -100,7 +100,7 @@ function publish() {
 function tripState(cfg: Data | null, cur: TripCfg) {
   const next = readCfg(cfg);
   if (same(next, cur)) { document.title = tripTitle(); return {}; } // (the language may have changed)
-  setTrip(next); document.title = tripTitle();
+  setTrip(next); setCategories(next); document.title = tripTitle();
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", (next.city || next.title).slice(0, 12));
   if (!HOME.id) { HOME.lat = next.center.lat; HOME.lng = next.center.lng; }
   return { trip: next };
@@ -114,6 +114,16 @@ const applyPatch = (o: Data, p: Data) => {
   }
   return n;
 };
+/** Two waiting patches' translations as one patch: later values win, and a removal (null or "") stays a removal for the
+ *  server to apply (mergeTr below would drop it). */
+function joinTrPatches(a: Data, b: Data) {
+  const out: Record<string, Data | null> = { ...(a as Record<string, Data | null>) };
+  for (const [l, v] of Object.entries(b)) {
+    if (UNSAFE.has(l)) continue;
+    out[l] = v === null || out[l] === null || typeof out[l] !== "object" ? (v as Data | null) : { ...(out[l] as Data), ...(v as Data) };
+  }
+  return out;
+}
 function mergeTr(old: unknown, inc: Data) {
   const tr: Record<string, Data> = {};
   for (const [l, v] of Object.entries((old as Record<string, Data>) || {})) tr[l] = { ...v };
@@ -175,7 +185,12 @@ function whoAmI(j: { me?: string; role?: string; device?: string | null; lang?: 
   set(ME_KEY, { me: j.me, role: j.role }, idb).catch(() => {});
   if (meChanged) publish();
   // The person's language follows them across devices.
-  if (isLang(j.lang) && j.lang !== lang() && !langLocal) { setLang(j.lang).then(() => pull(true)).catch(() => {}); return true; }
+  if (isLang(j.lang) && j.lang !== lang() && !langLocal) {
+    // If fetching the texts in the new language fails, try again (the live socket won't ask for it).
+    const texts = (wait: number): Promise<void> => pull(true).catch(() => new Promise<void>((r) => setTimeout(r, wait)).then(() => texts(Math.min(wait * 2, 60_000))));
+    setLang(j.lang).then(() => texts(5000)).catch(() => {});
+    return true;
+  }
   return false;
 }
 
@@ -187,7 +202,7 @@ export function pull(full = false): Promise<void> {
   if (signedOutNow) return Promise.resolve();
   if (pulling) { pullAgain = true; fullAgain ||= full; return pulling; } // a pull already running: go again after it
   pulling = (async () => {
-    const since = full ? 0 : seq;
+    const since = full ? 0 : seq, asked = lang(); // the language these texts come in
     // A request stuck on bad mobile internet mustn't block every later catch-up: give up and try again later.
     const r = await fetch(`/api/docs?since=${since}&lang=${lang()}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(since ? 20_000 : 60_000) });
     if (r.status === 401) { await signedOut(); return; }
@@ -196,10 +211,10 @@ export function pull(full = false): Promise<void> {
     let changed = false;
     for (const d of j.docs as Doc[]) changed = apply(d, full) || changed;
     whoAmI(j); // after the docs: a new language's dictionary may have just arrived with them
-    if (full) set(LANG_KEY, lang(), idb).catch(() => {});
+    if (full) set(LANG_KEY, asked, idb).catch(() => {});
     if (j.seq > seq) seq = j.seq;
-    useApp.setState({ loaded: true, error: null, lastSync: Date.now() });
     if (changed) { persist(); publish(); } else persist();
+    useApp.setState({ loaded: true, error: null, lastSync: Date.now() }); // after publish: "loaded" means the places are there
   })().finally(() => {
     pulling = null;
     if (pullAgain) { const f = fullAgain; pullAgain = fullAgain = false; pull(f).catch(() => {}); }
@@ -226,9 +241,10 @@ async function flush() {
         });
       } catch { retry = true; break; } // offline or flaky: keep it queued
       if (r.status === 401) { await signedOut(); return; }
-      if (r.status >= 500 || r.status === 429) { retry = true; break; }
-      const res = r.ok ? await r.json().catch(() => null) : null;
-      if (r.ok && !res?.ok) { retry = true; break; } // a 200 that isn't our API (captive portal, proxy): try again later
+      if (r.status >= 500 || r.status === 429 || r.status === 408 || r.status === 425) { retry = true; break; }
+      const res = await r.json().catch(() => null);
+      // An answer that isn't our API's (captive portal, proxy, firewall page): keep the edit and try again later.
+      if (r.ok ? !res?.ok : !res?.error) { retry = true; break; }
       outbox.shift(); saveOutbox();
       if (res?.seq && res.data !== undefined) { apply({ col: op.col, id: op.id, seq: res.seq, deleted: !res.data, data: res.data }); persist(); }
       if (!r.ok) {
@@ -252,7 +268,7 @@ function queue(op: Omit<Op, "key" | "at">) {
   // Coalesce repeated patches to the same doc while they wait (never into op 0, which may be in flight).
   const last = outbox[outbox.length - 1];
   if (last && outbox.length > 1 && op.kind === "patch" && last.kind === "patch" && last.col === op.col && last.id === op.id) {
-    last.body = { ...last.body, ...op.body, ...(last.body?.tr && op.body?.tr ? { tr: mergeTr(last.body.tr, op.body.tr as Data) } : {}) };
+    last.body = { ...last.body, ...op.body, ...(last.body?.tr && op.body?.tr ? { tr: joinTrPatches(last.body.tr as Data, op.body.tr as Data) } : {}) };
   } else outbox.push({ ...op, key: uid(), at: Date.now() });
   saveOutbox(); publish(); flush();
 }
@@ -319,8 +335,9 @@ function connect() {
     }
   };
   s.onclose = () => {
+    if (ws !== s) return; // an old socket, already replaced: the timers and state now belong to the new one
+    ws = null;
     clearTimeout(helloT); clearInterval(pingT); clearTimeout(pongT); clearTimeout(connectT);
-    if (ws === s) ws = null;
     useApp.setState({ live: false, online: [] });
     if (signedOutNow) return;
     reconnectT = window.setTimeout(connect, wsBackoff);
@@ -387,22 +404,30 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
     return img;
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
+/** Resized to fit `max` px, as WebP (much smaller than JPEG at the same look); browsers that can't write WebP give JPEG. */
 function encode(src: ImageBitmap | HTMLImageElement, max: number, q: number): Promise<Blob> {
   const w = "naturalWidth" in src ? src.naturalWidth : src.width, h = "naturalHeight" in src ? src.naturalHeight : src.height;
   const s = Math.min(1, max / Math.max(w, h));
   const c = document.createElement("canvas");
   c.width = Math.round(w * s); c.height = Math.round(h * s);
   c.getContext("2d")!.drawImage(src, 0, 0, c.width, c.height);
-  return new Promise((res, rej) => c.toBlob((b) => { c.width = c.height = 0; b ? res(b) : rej(new Error("encode")); }, "image/jpeg", q));
+  const as = (type: string) => new Promise<Blob | null>((res) => c.toBlob(res, type, q));
+  return (async () => {
+    let b = await as("image/webp");
+    if (!b || b.type !== "image/webp") b = await as("image/jpeg"); // (asked for WebP, got PNG: no WebP encoder)
+    c.width = c.height = 0;
+    if (!b) throw new Error("encode");
+    return b;
+  })();
 }
 export async function uploadPhoto(file: File): Promise<string> {
   if (!navigator.onLine) throw Object.assign(new Error("offline"), { code: "offline" });
   const img = await decode(file); // decoded once, drawn twice (less memory on iPhones)
-  const full = await encode(img, 1600, 0.85), small = await encode(img, 192, 0.72);
+  const full = await encode(img, 1600, 0.82), small = await encode(img, 256, 0.75);
   if ("close" in img) img.close();
   const fd = new FormData();
-  fd.append("full", new File([full], "full.jpg", { type: "image/jpeg" }));
-  fd.append("small", new File([small], "small.jpg", { type: "image/jpeg" }));
+  fd.append("full", new File([full], "full", { type: full.type }));
+  fd.append("small", new File([small], "small", { type: small.type }));
   const r = await fetch("/api/upload", { method: "POST", body: fd, credentials: "same-origin" });
   if (r.status === 413) throw Object.assign(new Error("too_large"), { code: "too_large" });
   if (!r.ok) throw new Error("upload failed");

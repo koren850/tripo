@@ -86,6 +86,8 @@ let syncing = null;
 async function syncMedia(given) {
   const want = given && typeof given === "object" ? given : await mediaList().catch(() => null); // { url: version }
   if (!want) return { fetched: 0 };
+  // An empty list (a copy of the trip not loaded yet) never means "delete everything this phone saved".
+  if (!Object.keys(want).length) return { fetched: 0 };
   const c = await caches.open(MEDIA);
   const idxRes = await c.match(INDEX);
   let idx = {};
@@ -128,6 +130,7 @@ async function syncMedia(given) {
           o += f.n;
           await saved(f.u);
         }
+        if (!got.size) { offline = true; continue; } // an answer about none of them (not our server): stop, try next time
         todo.unshift(...urls.filter((u) => !got.has(u))); // didn't fit in this answer: next pack
       } catch { offline = true; } // offline or the connection dropped: try next time
     }

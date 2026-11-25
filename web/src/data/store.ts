@@ -1,14 +1,15 @@
 // The app's state (Zustand): the trip's data as the sync engine publishes it (places, brief, settings, languages), who is
 // signed in, the open screen, search, filters and per-phone preferences. Components read it with useApp(selector).
 import { create } from "zustand";
-import { QUICK, type Place, type QuickKey } from "../lib/places";
+import { QUICK, type Place } from "../lib/places";
 import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
 import { EN, tk, type LangInfo } from "../i18n";
 import { t } from "../i18n";
 
 /** Filters: who a place suits, plus the on/off quick filters (QUICK in lib/places.ts). */
-export type Fx = { who: string } & Record<QuickKey, boolean>;
-export const NO_FX: Fx = { who: "", veg: false, indoor: false, free: false, xmas: false, calm: false };
+/** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
+export type Fx = { who: string; [quick: string]: string | boolean };
+export const NO_FX: Fx = { who: "" };
 export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people";
 const ls = {
@@ -65,7 +66,7 @@ type State = {
   back: () => void;
   setCat: (c: string) => void;
   setSub: (s: string) => void;
-  setFx: (f: Partial<Fx>) => void;
+  setFx: (f: Record<string, string | boolean>) => void;
   setQ: (q: string) => void;
   setSnap: (n: number) => void;
   expand: (n: number) => void;

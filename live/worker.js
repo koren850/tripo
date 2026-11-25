@@ -37,7 +37,8 @@ export class Room extends DurableObject {
     if (request.headers.get("Upgrade") === "websocket") {
       const sidIn = request.headers.get("x-session") || "";
       if (this.kicked?.get(sidIn) > Date.now()) return new Response("signed out", { status: 403 });
-      const who = request.headers.get("x-user") || "?", sid = request.headers.get("x-session") || "";
+      const raw = request.headers.get("x-user") || "?", sid = request.headers.get("x-session") || "";
+      let who = raw; try { who = decodeURIComponent(raw); } catch { /* an older app server: the name as it came */ }
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1], [who]);
       pair[1].serializeAttachment({ who, sid, since: Date.now() });
@@ -46,7 +47,8 @@ export class Room extends DurableObject {
     }
     return new Response("not found", { status: 404 });
   }
-  async webSocketMessage() { /* clients only send pings (auto-answered) */ }
+  // Clients only send "ping", which the runtime answers without waking this object. Anything else is not ours: close it.
+  async webSocketMessage(ws) { try { ws.close(1008, "unexpected message"); } catch {} }
   async webSocketClose(ws, code) { try { ws.close(code, "bye"); } catch {} this.presence(); }
   async webSocketError() { this.presence(); }
   presence() {
