@@ -109,6 +109,8 @@ const de = await api(A.p, "/api/admin/strings?lang=de");
 ok("the owner adds a language and translates a text", r.status === 200 && de.j.strings.Places === "Orte" && de.j.keys.length > 100);
 ok("editors can't change translations", (await api(B.p, "/api/admin/strings", { lang: "de", strings: { Places: "x" } })).status === 403);
 await click(A.p, "#adminBtn"); await until(A.p, () => !!document.querySelector("#at-langs")); await click(A.p, "#at-langs");
+await until(A.p, () => [...(document.querySelector(".langs select")?.options || [])].some((o) => o.value === "de"));
+await A.p.selectOption(".langs select", "de");
 ok("the Languages tab lists texts to translate", await until(A.p, () => document.querySelectorAll(".langs .srow").length > 10));
 await click(A.p, "#at-stats"); ok("the Stats tab shows numbers", await until(A.p, () => document.querySelectorAll(".stats .cards div").length >= 5));
 
