@@ -55,7 +55,7 @@ export function stayLabel(p: Place, me: string | null, mid = false): string {
 /** The viewer's stay: distances are measured from here (sync sets it when places or the person change).
  *  Until a stay is known: the trip centre. */
 export const HOME = { lat: TRIP.center.lat, lng: TRIP.center.lng, id: null as string | null };
-export const setHome = (p: Place | undefined, id: string | null) => { if (p?.lat != null && p.lng != null) { HOME.lat = p.lat; HOME.lng = p.lng; HOME.id = id; } };
+export const setHome = (p: Place | undefined, id: string | null) => { if (hasPos(p)) { HOME.lat = p.lat; HOME.lng = p.lng; HOME.id = id; } };
 
 /** Category icons (SVG paths), by the names in ICON_NAMES (lib/shared.js). */
 const ICONS: Record<string, string> = {
@@ -148,9 +148,11 @@ export const col = (c?: string) => { const k = catOf(c); return CATS[k]?.color |
 export const catSvg = (c?: string, stroke = "currentColor") =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(c)]?.i || ICONS.star}</svg>`;
 
+/** The place has a real position (a bad value from an import must not break the map). */
+export const hasPos = (p?: Place | null): p is Place & { lat: number; lng: number } => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
 /** Straight-line distance from the viewer's stay ×1.3 (streets aren't straight), in metres. */
 export const walk = (p: Place) => {
-  if (p.lat == null || p.lng == null) return null;
+  if (!hasPos(p)) return null;
   const R = 6371000, r = (x: number) => (x * Math.PI) / 180;
   const dLa = r(p.lat - HOME.lat), dLo = r(p.lng - HOME.lng);
   const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(HOME.lat)) * Math.cos(r(p.lat)) * Math.sin(dLo / 2) ** 2;
@@ -164,7 +166,11 @@ const dist = (m: number) => {
 /** How far, the trip's way: walking minutes (and transport beyond ~35 min), or by car. */
 export const walkTxt = (m: number | null) => {
   if (m == null) return "";
-  if (TRIP.travel === "drive") return m < 500 ? t("next door") : t("{dist} · {n} min drive", { dist: dist(m), n: Math.max(1, Math.round(m / 600)) });
+  if (TRIP.travel === "drive") {
+    if (m < 500) return t("next door");
+    const min = Math.max(1, Math.round(m < 15_000 ? m / 500 : 30 + (m - 15_000) / 1100)); // ~30 km/h in town, ~65 km/h beyond
+    return min < 60 ? t("{dist} · {n} min drive", { dist: dist(m), n: String(min) }) : t("{dist} · {h} h {n} min drive", { dist: dist(m), h: String(Math.floor(min / 60)), n: String(min % 60) });
+  }
   return m < 120 ? t("next door") : m < 2800 ? t("{n} min walk", { n: Math.round(m / 80) }) : t("{dist} · public transport", { dist: dist(m) });
 };
 export const far = (p: Place) => TRIP.travel !== "drive" && (walk(p) ?? 0) > 2800;

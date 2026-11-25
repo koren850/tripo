@@ -393,6 +393,7 @@
   "you": "ви",
   "your stay": "вашого житла",
   "{dist} · public transport": "{dist} · громадський транспорт",
+  "{dist} · {h} h {n} min drive": "{dist} · {h} год {n} хв автом",
   "{dist} · {n} min drive": "{dist} · {n} хв автом",
   "{km} km": "{km} км",
   "{km} km · public transport": "{km} км · громадський транспорт",

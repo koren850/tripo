@@ -5,11 +5,15 @@
 # The trips deployed are the files in this computer's trips/ folder (not in git: each copy of the repo has its own).
 ROOT=$(git rev-parse --show-toplevel)
 ZERO=0000000000000000000000000000000000000000
+# Run a command, show only its key lines, and keep ITS exit status (a pipe into grep would hide a failure).
+run() { out=$("$@" 2>&1); rc=$?; printf '%s\n' "$out" | grep -E "Uploaded|Deployment complete|ERROR|✘"; return $rc; }
 APP='^(web/|static/|functions/|lib/|live/|schema\.sql|migrations/|vite\.config\.ts|tsconfig\.json|package(-lock)?\.json)'
 while read -r lref lsha rref rsha; do
   [ "$rref" = "refs/heads/main" ] || continue
   [ "$lsha" = "$ZERO" ] && continue
-  CHANGED=$( [ "$rsha" = "$ZERO" ] && git ls-tree -r --name-only "$lsha" || git diff --name-only "$rsha" "$lsha")
+  # A new branch, or a remote commit this computer doesn't have: treat every file as changed (deploy).
+  if [ "$rsha" = "$ZERO" ] || ! git cat-file -e "$rsha^{commit}" 2>/dev/null; then CHANGED=$(git ls-tree -r --name-only "$lsha")
+  else CHANGED=$(git diff --name-only "$rsha" "$lsha"); fi
   if ! echo "$CHANGED" | grep -qE "$APP"; then echo "pre-push: no app changes, not deploying"; continue; fi
   MSG=$(git log -1 --pretty=%s "$lsha")
   TMP=$(mktemp -d) || exit 1
@@ -20,14 +24,18 @@ while read -r lref lsha rref rsha; do
   W="$ROOT/node_modules/.bin/wrangler"
   (cd "$TMP" && npx tsc -p . && npx vite build --logLevel warn) || { echo "pre-push: build/type-check FAILED, push stopped"; exit 1; }
   if echo "$CHANGED" | grep -q '^live/'; then
-    (cd "$TMP/live" && "$W" deploy 2>&1 | grep -E "Uploaded|ERROR|✘") || { echo "pre-push: live worker deploy FAILED, push stopped"; exit 1; }
+    (cd "$TMP/live" && run "$W" deploy) || { echo "pre-push: live worker deploy FAILED, push stopped"; exit 1; }
   fi
   # Each trip needs its own live room, or two trips would see each other's changes.
   ls "$ROOT"/trips/*.toml >/dev/null 2>&1 || { echo "pre-push: no trips in trips/ on this computer, nothing deployed"; continue; }
   DUP=$(cat "$ROOT"/trips/*.toml | sed -n 's/^ROOM = "\([^"]*\)".*/\1/p' | sort | uniq -d)
   [ -z "$DUP" ] || { echo "pre-push: two trips share the live room \"$DUP\" (ROOM in trips/*.toml), push stopped"; exit 1; }
-  if echo "$CHANGED" | grep -q '^migrations/'; then
-    echo "pre-push: a migration changed. Apply it to every trip first: scripts/migrate.sh migrations/<file>.sql"
+  # …and its own Pages project and databases (two trips on one would overwrite each other).
+  DUP=$(for f in "$ROOT"/trips/*.toml; do sed -n -e '1,/^\[/s/^name = "\([^"]*\)".*/project \1/p' -e 's/^database_name = "\([^"]*\)".*/database \1/p' "$f" | sort -u; done | sort | uniq -d)
+  [ -z "$DUP" ] || { echo "pre-push: two trips share: $DUP (trips/*.toml), push stopped"; exit 1; }
+  if echo "$CHANGED" | grep -q '^migrations/' && [ "$MIGRATED" != "1" ]; then
+    echo "pre-push: a migration changed. Apply it to every trip first (scripts/migrate.sh migrations/<file>.sql, then --live),"
+    echo "          then push again with MIGRATED=1 git push. Push stopped."; exit 1
   fi
   # Every trip in trips/ runs the same code: deploy each one (its own project, database and address).
   for CFG in "$ROOT"/trips/*.toml; do
@@ -35,7 +43,7 @@ while read -r lref lsha rref rsha; do
     PROJECT=$(sed -n 's/^name = "\([^"]*\)".*/\1/p' "$CFG" | head -1)
     URL=$(sed -n 's/^SITE_URL = "\([^"]*\)".*/\1/p' "$CFG" | head -1)
     cp "$CFG" "$TMP/wrangler.toml"
-    (cd "$TMP" && "$W" pages deploy --project-name "$PROJECT" --branch main --commit-hash "$lsha" --commit-message "$MSG" 2>&1 | grep -E "Uploaded|Deployment complete|ERROR|✘") \
+    (cd "$TMP" && run "$W" pages deploy --project-name "$PROJECT" --branch main --commit-hash "$lsha" --commit-message "$MSG") \
       || { echo "pre-push: deploy of $TRIP FAILED, push stopped"; exit 1; }
     code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/")
     [ "$code" = "401" ] || { echo "pre-push: $TRIP site check failed (status $code), push stopped"; exit 1; }

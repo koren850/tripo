@@ -5,6 +5,7 @@
 // Only signed-in people get here (_middleware.js).
 import { HEX, fromHex } from "../../../../lib/bytes.js";
 const ESRI = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/export";
+const MAX_TILES = 2500;
 const HEADERS = { "content-type": "image/jpeg", "Cache-Control": "private, max-age=2592000" };
 const notFound = () => new Response("not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 
@@ -40,7 +41,10 @@ export async function onRequestGet({ params, env }) {
   if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return new Response("tile unavailable", { status: 502, headers: { "Cache-Control": "no-store" } });
   const buf = await r.arrayBuffer();
   // Keep only a real map picture (Esri answers some errors with a tiny image).
-  const keep = buf.byteLength > 30_000 && buf.byteLength < 1_900_000;
+  // Kept: real map pictures (Esri's "no data" image is a few KB; open sea is ~10 KB), while the trip's database has room
+  // (a D1 database holds 500 MB: about 2,500 tiles ≈ 220 MB, the rest for photos and data).
+  let keep = buf.byteLength > 6_000 && buf.byteLength < 1_900_000;
+  if (keep) keep = ((await env.DB.prepare("SELECT count(*) n FROM tiles").first().catch(() => null))?.n ?? MAX_TILES) < MAX_TILES;
   if (keep) await env.DB.prepare("INSERT OR IGNORE INTO tiles (z, x, y, data, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(z, x, y, buf, Date.now()).run().catch(() => {});
   // A picture we didn't keep (maybe an error image) must not stay in phones for a month either.
   return new Response(buf, { headers: keep ? HEADERS : { "content-type": "image/jpeg", "Cache-Control": "no-store" } });

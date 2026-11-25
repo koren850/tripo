@@ -1,5 +1,5 @@
 // Copy photos and map tiles from a folder into a trip's database (owner only), and point places at their photos.
-//   node scripts/import-media.mjs <base-url> <owner-link-file> <connector-token-file> <media-dir>
+//   node scripts/import-media.mjs <base-url> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <media-dir>
 // media-dir layout (what the old file-based version kept in static/):
 //   blobs/<32-hex id>.jpg (+ <id>-s.jpg)   photos that already have ids (places say img: "asset:<id>")
 //   photos/<name>.jpg, sm/photos/<name>.jpg photos named by file (places say img: "photos/<name>.jpg") → given ids

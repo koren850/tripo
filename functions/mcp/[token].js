@@ -60,10 +60,12 @@ const TOOLS = [
 
 const text = (v) => ({ content: [{ type: "text", text: typeof v === "string" ? v : JSON.stringify(v, null, 1) }] });
 const fail = (msg) => ({ content: [{ type: "text", text: msg }], isError: true });
+/** A write's result: an error is reported as one, so Claude sees it failed. */
+const done = (r) => (r?.error ? fail(`${r.error}${r.message ? `: ${r.message}` : ""}`) : text(r));
 
 async function allPlaces(env) {
   const { results } = await env.DB.prepare("SELECT id, data FROM docs WHERE col='places' AND deleted=0").all();
-  return results.map((r) => ({ id: r.id, ...JSON.parse(r.data) }));
+  return results.flatMap((r) => { try { return [{ ...JSON.parse(r.data), id: r.id }]; } catch { return []; } });
 }
 const pick = (p) => Object.fromEntries([["id", p.id], ...LIST_FIELDS.filter((k) => p[k] !== undefined).map((k) => [k, p[k]])]);
 const plain = (o) => o && typeof o === "object" && !Array.isArray(o);
@@ -81,8 +83,9 @@ async function fetchPhoto(env, url, who) {
   if (!r.ok) throw new Error(`download failed (${r.status})`);
   const type = (r.headers.get("content-type") || "").split(";")[0];
   if (!["image/jpeg", "image/png", "image/webp"].includes(type)) throw new Error(`not a JPEG/PNG/WebP image (${type || "unknown"})`);
+  if (Number(r.headers.get("content-length") || 0) > 1_800_000) throw new Error("image is larger than 1.8 MB; find a smaller version (≤1600 px)");
   const used = await env.DB.prepare("SELECT COALESCE(SUM(length(data)), 0) n FROM blobs").first();
-  if (used.n >= 380 * 1024 * 1024) throw new Error("the trip's photo space is full (380 MB)");
+  if (used.n >= 240 * 1024 * 1024) throw new Error("the trip's photo space is full (240 MB)");
   const buf = await r.arrayBuffer();
   if (buf.byteLength > 1_800_000) throw new Error("image is larger than 1.8 MB; find a smaller version (≤1600 px)");
   const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -134,7 +137,7 @@ async function call(env, name, a = {}, X) {
         if (v === "") delete strings[k]; else strings[k] = v;
       }
       const r = await writeDoc(env, X.who, "i18n", a.lang, { name: (typeof a.name === "string" && a.name.trim()) || cur.name, strings }, "set", {}, X);
-      return text(r.error ? r : { ok: true, lang: a.lang, translated: Object.keys(strings).length });
+      return r.error ? done(r) : text({ ok: true, lang: a.lang, translated: Object.keys(strings).length });
     }
     case "get_trip_config": { const d = await readDoc(env, "trip", "config"); return text(d?.data || {}); }
     case "update_trip_config": {
@@ -151,7 +154,7 @@ async function call(env, name, a = {}, X) {
     case "update_trip_brief":
       if (a.text !== undefined && (typeof a.text !== "string" || !a.text.trim())) return fail("text can't be empty");
       if (a.text === undefined && !a.tr) return fail("send text and/or tr");
-      return text(await writeDoc(env, X.who, "trip", "brief", { ...(typeof a.text === "string" ? { text: a.text } : {}), ...(a.tr ? { tr: a.tr } : {}) }, "patch", {}, X));
+      return done(await writeDoc(env, X.who, "trip", "brief", { ...(typeof a.text === "string" ? { text: a.text } : {}), ...(a.tr ? { tr: a.tr } : {}) }, "patch", {}, X));
     case "list_places": {
       let ps = await allPlaces(env);
       if (a.cat) ps = ps.filter((p) => p.cat === a.cat || (a.cat === "stay" && p.cat === "trip"));
@@ -165,7 +168,7 @@ async function call(env, name, a = {}, X) {
       const words = String(a.query || "").toLowerCase().split(/\s+/).filter(Boolean);
       if (!words.length) return fail("query is required");
       const ps = (await allPlaces(env)).filter((p) => {
-        const hay = [p.id, p.name, (p.tags || []).join(" "), p.about, p.tips, p.address, p.note].join(" ").toLowerCase();
+        const hay = [p.id, p.name, (Array.isArray(p.tags) ? p.tags : []).join(" "), p.about, p.tips, p.address, p.note].join(" ").toLowerCase();
         return words.every((w) => hay.includes(w));
       });
       return text({ count: ps.length, places: ps.map(pick) });
@@ -181,18 +184,18 @@ async function call(env, name, a = {}, X) {
       if (!IMG_OK(p.img) || !IMGS_OK(p.imgs)) return fail(IMG_MSG);
       const body = { must: false, done: false, fav: false, by: "claude", order: (results[0]?.m || 0) + 1, ...p };
       delete body.updatedBy; delete body.updatedAt;
-      return text(await writeDoc(env, X.who, "places", a.id, body, "set", {}, X));
+      return done(await writeDoc(env, X.who, "places", a.id, body, "set", {}, X));
     }
     case "update_place": {
       if (!plain(a.fields)) return fail("fields must be an object");
       if (!(await readDoc(env, "places", String(a.id)))) return fail(`No place with id "${a.id}"`);
       const f = { ...a.fields }; delete f.updatedBy; delete f.updatedAt;
       if (("img" in f && !IMG_OK(f.img)) || ("imgs" in f && !IMGS_OK(f.imgs))) return fail(IMG_MSG);
-      return text(await writeDoc(env, X.who, "places", String(a.id), f, "patch", {}, X));
+      return done(await writeDoc(env, X.who, "places", String(a.id), f, "patch", {}, X));
     }
     case "delete_place": {
       if (!(await readDoc(env, "places", String(a.id)))) return fail(`No place with id "${a.id}"`);
-      return text(await writeDoc(env, X.who, "places", String(a.id), null, "delete", {}, X));
+      return done(await writeDoc(env, X.who, "places", String(a.id), null, "delete", {}, X));
     }
     case "set_place_photo": {
       const cur = (await readDoc(env, "places", String(a.id)))?.data;
@@ -202,7 +205,14 @@ async function call(env, name, a = {}, X) {
       if (add && gallery.length >= MAX_GALLERY) return fail(`The gallery is full (${MAX_GALLERY} photos besides the main one). Remove one first: update_place {fields: {imgs: [...]}}.`);
       try {
         const pid = await fetchPhoto(env, String(a.url || ""), X.who);
-        return text(await writeDoc(env, X.who, "places", String(a.id), add ? { imgs: [...gallery, "asset:" + pid] } : { img: "asset:" + pid }, "patch", {}, X));
+        // Added to the gallery in one SQL step, so several photos sent at once all land.
+        const r = add ? await writeDoc(env, X.who, "places", String(a.id), {}, "patch", {}, { ...X, append: { field: "imgs", value: "asset:" + pid, max: MAX_GALLERY } })
+          : await writeDoc(env, X.who, "places", String(a.id), { img: "asset:" + pid }, "patch", {}, X);
+        if (r.error) {
+          await env.DB.prepare("DELETE FROM blobs WHERE id = ?1").bind(pid).run().catch(() => {}); // not used: don't keep it
+          return fail(r.error === "list_full" ? `The gallery is full (${MAX_GALLERY} photos besides the main one).` : `Couldn't add the photo: ${r.message || r.error}`);
+        }
+        return text(r);
       } catch (e) { return fail(`Couldn't add the photo: ${e.message}`); }
     }
     case "get_history": {

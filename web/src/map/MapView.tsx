@@ -5,7 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useApp } from "../data/store";
 import { useVisible } from "../lib/visible";
-import { CATS, HOME, catOf, catSvg, col, isStay, stayLabel, type Place } from "../lib/places";
+import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, stayLabel, type Place } from "../lib/places";
 import { field, t, useLangKey } from "../i18n";
 import { isWide, sheetVisible } from "../lib/layout";
 import { resumeLocating, useLoc } from "../lib/locate";
@@ -179,7 +179,7 @@ export default function MapView() {
   /* pins */
   useEffect(() => {
     const map = mapRef.current!;
-    pins.current = rows.filter(([id, p]) => p.lat != null && p.lng != null && id !== sel)
+    pins.current = rows.filter(([id, p]) => hasPos(p) && id !== sel)
       .sort(([, a], [, b]) => (+!!b.done - +!!a.done) || (+!!a.must - +!!b.must) || ((b.lat as number) - (a.lat as number)))
       .map(([id, p]) => ({ id, p, ll: L.latLng(p.lat as number, p.lng as number) }));
     layerRef.current?.paint();
@@ -187,7 +187,7 @@ export default function MapView() {
     // selected place: a DOM marker on top
     selMarker.current?.remove(); selMarker.current = null;
     const p = sel ? places.get(sel) : null;
-    if (p && p.lat != null && p.lng != null && !isStay(p)) {
+    if (hasPos(p) && !isStay(p)) {
       const cls = ["pin", p.must ? "must" : "", p.done ? "done" : "", "sel"].join(" ");
       const icon = L.divIcon({ className: "", html: `<div class="${cls}" style="--c:${col(p.cat)}">${catSvg(p.cat)}</div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
       selMarker.current = L.marker([p.lat, p.lng], { icon, zIndexOffset: 900, title: field(p, "name") }).addTo(map);
@@ -196,7 +196,7 @@ export default function MapView() {
     // Stays: the viewer's own stay is the big house; other people's stays are smaller, labelled with who sleeps there.
     const seen = new Set<string>();
     for (const [id, sp] of places) {
-      if (!isStay(sp) || sp.lat == null || sp.lng == null) continue;
+      if (!isStay(sp) || !hasPos(sp)) continue;
       seen.add(id);
       const mine = id === homeId, label = stayLabel(sp, me);
       const key = `${mine}|${label}`;
@@ -221,7 +221,7 @@ export default function MapView() {
   useEffect(() => {
     if (view !== "detail" || !sel) return;
     const p = useApp.getState().places.get(sel);
-    if (!p || p.lat == null || p.lng == null) return;
+    if (!hasPos(p)) return;
     const map = mapRef.current!;
     requestAnimationFrame(() => {
       const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
@@ -233,7 +233,7 @@ export default function MapView() {
   /* fit visible places after a filter change, a search pause, or first load */
   const fit = () => {
     const map = mapRef.current!;
-    const pts = rows.filter(([, p]) => p.lat != null).map(([, p]) => [p.lat, p.lng] as [number, number]);
+    const pts = rows.filter(([, p]) => hasPos(p)).map(([, p]) => [p.lat, p.lng] as [number, number]);
     if (!pts.length) return;
     pts.push([HOME.lat, HOME.lng]);
     const pad = isWide() ? { paddingTopLeft: [440, 120] as [number, number], paddingBottomRight: [40, 40] as [number, number] }
@@ -269,6 +269,7 @@ export default function MapView() {
   const firstTrip = useRef(tripKey);
   useEffect(() => {
     const map = mapRef.current!;
+    pal = null; layerRef.current?.paint(); // the trip's own category colours came with its settings
     map.setMinZoom(minZoomFor(trip)); map.setMaxBounds(trip.bounds);
     if (tripKey !== firstTrip.current) { firstTrip.current = tripKey; if (!useApp.getState().places.size) map.setView([trip.center.lat, trip.center.lng], startZoom(trip)); }
     // eslint-disable-next-line react-hooks/exhaustive-deps

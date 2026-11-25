@@ -6,7 +6,7 @@ import { useApp, prefs, fxCount, NO_FX, type Fx } from "../data/store";
 import { db } from "../data/sync";
 import { useVisible, passFx, type Row } from "../lib/visible";
 import { matchedTags, parseQuery, score, type Query } from "../lib/search";
-import { CROWD, QUICK, quickLabel, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
+import { CROWD, QUICK, quickLabel, catOf, hasPos, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
 import { field, names, tk, tn, useT, locale, useLangKey } from "../i18n";
 import { Icon } from "./icons";
 import { goBack } from "../lib/nav";
@@ -21,7 +21,7 @@ export const listTitle = (t: (s: string, v?: Record<string, string>) => string, 
 export function TopBar() {
   const t = useT();
   const places = useApp((s) => s.places), cat = useApp((s) => s.cat), searching = useApp((s) => s.searching), q = useApp((s) => s.q), lang = useLangKey();
-  const sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), hideDone = useApp((s) => s.hideDone), me = useApp((s) => s.me);
+  const sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), hideDone = useApp((s) => s.hideDone), me = useApp((s) => s.me), trip = useApp((s) => s.trip);
   const chips = useMemo(() => {
     const all = [...places.values()].filter((p) => !isStay(p));
     const n = (f: (p: Place) => boolean) => all.filter(f).length;
@@ -29,14 +29,14 @@ export function TopBar() {
       ["all", t("All"), all.length, null, "var(--accent)"], ["must", "★ " + t("Wishlist"), n((p) => !!p.must), null, "#b7791f"],
       ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "#d9480f"], ["claude", "✨ " + t("Claude picks"), n((p) => p.by === "claude"), null, "#7a49c2"],
     ];
-    const cats = Object.keys(CATS).filter((c) => c !== "stay" && n((p) => p.cat === c)).map((c) => [c, catName(c), n((p) => p.cat === c), col(c), col(c)] as [string, string, number, string, string]);
+    const cats = Object.keys(CATS).filter((c) => c !== "stay" && n((p) => catOf(p.cat) === c)).map((c) => [c, catName(c), n((p) => catOf(p.cat) === c), col(c), col(c)] as [string, string, number, string, string]);
     return { special, cats };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, lang]);
+  }, [places, lang, trip]);
   // sub-category chips for the open category, counted with the quick filters on
   const subs = useMemo(() => {
     if (!SUBS[cat]) return null;
-    const inCat = [...places.values()].filter((p) => p.cat === cat && passFx(p, fx) && !(hideDone && p.done));
+    const inCat = [...places.values()].filter((p) => catOf(p.cat) === cat && passFx(p, fx) && !(hideDone && p.done));
     return { all: inCat.length, list: SUBS[cat].map(([k, n]) => [k, t(n), inCat.filter((p) => p.sub === k).length] as [string, string, number]).filter(([, , c]) => c) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, cat, fx, hideDone, lang]);
@@ -121,8 +121,9 @@ function SearchHelp({ q }: { q: string }) {
 
 /** The quick filters this trip has places for (an active one always stays, so it can be turned off). */
 function useQuick() {
-  const places = useApp((s) => s.places), fx = useApp((s) => s.fx);
-  return useMemo(() => QUICK.filter((q) => fx[q.k] || [...places.values()].some((p) => q.test(p))), [places, fx]);
+  const places = useApp((s) => s.places), fx = useApp((s) => s.fx), trip = useApp((s) => s.trip);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => QUICK.filter((q) => fx[q.k] || [...places.values()].some((p) => q.test(p))), [places, fx, trip]);
 }
 
 /** The filter panel at the top of the list. */
@@ -323,7 +324,7 @@ function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }
         {p.hours && <p>{field(p, "hours")}</p>}
       </div>
       <div className="actions">
-        {p.lat != null && <a className="act primary" href={dirUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="nav" />{t("Directions")}</a>}
+        {hasPos(p) && <a className="act primary" href={dirUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="nav" />{t("Directions")}</a>}
         <a className="act" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="map" />Google Maps</a>
       </div>
       {p.about && <div className="block"><p>{field(p, "about")}</p></div>}
@@ -350,7 +351,7 @@ export function DetailBody() {
   const conf = p.confidence === "high" ? t("High confidence") : p.confidence === "low" ? t("Low confidence") : t("Medium confidence");
   return (
     <>
-      <Gallery p={p} />
+      <Gallery key={id} p={p} />
       <h2 className="dtitle">{field(p, "name")}</h2>
       {p.short && <p className="dshort">{field(p, "short")}</p>}
       <div className="meta"><CatDot c={p.cat} />{p.sub && <span className="subl">{subName(p.cat, p.sub)}</span>}{w && <span>{t("{walk} from {stay}", { walk: w, stay: homeName })}</span>}</div>
@@ -363,7 +364,7 @@ export function DetailBody() {
         : p.verified ? <div className="okline">✓ {t("Address and hours checked {date}", { date: niceDate(p.verified) })}{p.note ? ` · ${field(p, "note")}` : ""}</div> : null}
       <RatingCrowd p={p} />
       <div className="actions">
-        {p.lat != null && <a className="act primary" href={dirUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="nav" />{far(p) ? t("Directions") : t("Walk here")}</a>}
+        {hasPos(p) && <a className="act primary" href={dirUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="nav" />{far(p) || TRIP.travel === "drive" ? t("Directions") : t("Walk here")}</a>}
         <a className="act" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="map" />Google Maps</a>
         {canEdit && <button className={`act${p.done ? " on" : ""}`} id="tDone" onClick={() => set({ done: !p.done })}><Icon n="check" />{p.done ? t("Done") : t("Mark done")}</button>}
         {canEdit && <button className={`act${p.must ? " on" : ""}`} id="tMust" onClick={() => set({ must: !p.must })}><Icon n="star" />{p.must ? t("On wishlist") : t("Wishlist")}</button>}

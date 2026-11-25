@@ -32,7 +32,11 @@ const name = trip.replace(/^.*\//, "").replace(/\.toml$/, "");
 const lines = [`# ${name}: private links. Never share or commit this file.`];
 try {
   for (const [i, db] of dbs.entries()) {
-    const count = (() => { try { return JSON.parse(d1(db, ["--json", "--command", "SELECT COUNT(*) n FROM people"]))[0].results[0].n; } catch { return 0; } })();
+    // Only a database without the people table is new; any other error (login, network) must stop, not add a second owner.
+    const count = (() => {
+      try { return JSON.parse(d1(db, ["--json", "--command", "SELECT COUNT(*) n FROM people"]))[0].results[0].n; }
+      catch (e) { if (/no such table/i.test(String(e.stderr || e.stdout || e.message))) return 0; throw e; }
+    })();
     if (count > 0) { console.log(`${db}: already has people, left as it is`); continue; }
     d1(db, ["--file", "schema.sql"]);
     const o = token(), c = token(), now = Date.now();

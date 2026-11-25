@@ -7,6 +7,10 @@ set -e
 cd "$(dirname "$0")/.."
 TRIP=${1:?usage: scripts/deploy.sh <trip> [branch]}; BRANCH=${2:-v2}
 CFG="trips/$TRIP.toml"; [ -f "$CFG" ] || { echo "no $CFG"; exit 1; }
+# Each trip needs its own live room (ROOM), or two trips would see each other's changes.
+ROOMS=$(sed -n 's/^ROOM = "\([^"]*\)".*/\1/p' "$CFG")
+echo "$ROOMS" | grep -q '[<>]' && { echo "$CFG: set ROOM to a name of its own (it still says <room name>)"; exit 1; }
+[ -n "$ROOMS" ] || { echo "$CFG: no ROOM set"; exit 1; }
 cp "$CFG" wrangler.toml
 PROJECT=$(sed -n 's/^name = "\([^"]*\)".*/\1/p' "$CFG" | head -1)
 # The live-updates worker all trips share: deploy it once per Cloudflare account (the push hook redeploys it when live/ changes).

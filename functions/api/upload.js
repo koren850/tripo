@@ -5,8 +5,8 @@ import { logStmt } from "../../lib/store.js";
 const TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX = 1_800_000, MAX_S = 200_000;
 
-// A D1 database on the free plan holds 500 MB; photos may use up to 380 MB of it (map tiles and the rest need the others).
-const MAX_PHOTO_BYTES = 380 * 1024 * 1024;
+// A D1 database on the free plan holds 500 MB: photos may use 240 MB of it (map tiles up to ~220 MB, the rest data).
+const MAX_PHOTO_BYTES = 240 * 1024 * 1024;
 
 export async function onRequestPost({ request, env, data }) {
   if (data.role === "viewer") return Response.json({ error: "read_only" }, { status: 403 });

@@ -5,8 +5,9 @@
 //   node scripts/optimize-media.mjs <trip> [--preview] [--dry]
 // <trip>: trips/<trip>.toml or a path to one. Signs in with the owner's link from .tokens-<trip>[-preview].json
 // (override: TOKENS=<file> OWNER=<name>). Costs about two site requests per photo it changes, and signs out at the end.
-// Run it after Claude has added photos (set_place_photo stores pictures as they come from the web).
-import { readFileSync } from "node:fs";
+// Run it after Claude has added photos (set_place_photo stores pictures as they come from the web). Each original it
+// replaces is saved first in backups/<trip>-photos/<id>.<ext> (put one back: scripts/import-media.mjs, or the import API).
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import sharp from "sharp";
 import { pool, signOut } from "./lib/connector.mjs";
 
@@ -18,6 +19,7 @@ const name = arg.replace(/^.*\//, "").replace(/\.toml$/, "");
 const site0 = /SITE_URL = "([^"]+)"/.exec(readFileSync(cfgFile, "utf8"))[1].replace(/\/$/, "");
 const site = preview ? site0.replace("https://", "https://v2.") : site0;
 
+const BACKUP = `backups/${name}${preview ? "-preview" : ""}-photos`;
 const FULL = { px: 1600, q: 82 }, SMALL = { px: 256, q: 75 };
 const webp = (buf, { px, q }) => sharp(buf).rotate().resize({ width: px, height: px, fit: "inside", withoutEnlargement: true }).webp({ quality: q, effort: 5 }).toBuffer();
 
@@ -47,7 +49,10 @@ try {
       before += orig.length;
       const big = Math.max(meta.width || 0, meta.height || 0) > FULL.px, out = await webp(orig, FULL);
       // Replace only when it saves at least 10% (a photo already small and WebP stays as it is).
-      if ((big || meta.format !== "webp") && out.length < orig.length * 0.9) { if (await put(id, out, true)) { replaced++; after += out.length; } else { failed++; after += orig.length; } }
+      if ((big || meta.format !== "webp") && out.length < orig.length * 0.9) {
+        // The original is kept on this computer first (backups/, not in git), so a replaced photo can be put back.
+        if (!dry) { mkdirSync(BACKUP, { recursive: true }); writeFileSync(`${BACKUP}/${id}.${(meta.format || "img").replace("jpeg", "jpg")}`, orig); }
+        if (await put(id, out, true)) { replaced++; after += out.length; } else { failed++; after += orig.length; } }
       else after += orig.length;
       if (!ids.has(`${id}-s`)) { if (await put(`${id}-s`, await webp(orig, SMALL), false)) smalls++; else failed++; }
     } catch (e) { failed++; console.log(`  ${id}: ${e.message}`); }

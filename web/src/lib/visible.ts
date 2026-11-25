@@ -4,7 +4,7 @@ import { useLangKey } from "../i18n";
 import { createContext, useContext, useMemo } from "react";
 import { useApp } from "../data/store";
 import { parseQuery, score } from "./search";
-import { walk, type Place, isStay, forWho, QUICK } from "./places";
+import { walk, type Place, isStay, forWho, QUICK, catOf } from "./places";
 import type { Fx } from "../data/store";
 
 /** Filters (who it suits + the quick filters): apply to the list, the map and search alike. */
@@ -34,7 +34,7 @@ export function useComputeVisible(): Visible {
       if (cat === "must" && !p.must) continue;
       if (cat === "book" && !p.book) continue;
       if (cat === "claude" && p.by !== "claude") continue;
-      if (!["all", "must", "book", "claude"].includes(cat) && p.cat !== cat) continue;
+      if (!["all", "must", "book", "claude"].includes(cat) && catOf(p.cat) !== cat) continue; // (a hidden category's places show under the first)
       if (sub && p.sub !== sub) continue;
       rows.push([id, p]);
     }

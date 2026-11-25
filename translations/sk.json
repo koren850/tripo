@@ -393,6 +393,7 @@
   "you": "vy",
   "your stay": "vášho ubytovania",
   "{dist} · public transport": "{dist} · verejná doprava",
+  "{dist} · {h} h {n} min drive": "{dist} · {h} h {n} min autom",
   "{dist} · {n} min drive": "{dist} · {n} min autom",
   "{km} km": "{km} km",
   "{km} km · public transport": "{km} km · verejná doprava",

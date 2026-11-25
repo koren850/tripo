@@ -33,7 +33,7 @@ D1 also keeps 30 days of point-in-time recovery: `npx wrangler d1 time-travel in
 Photos: Claude sets them with `set_place_photo` (it downloads the picture into the trip), people upload them in the app;
 both are stored in the trip's database (table `blobs`, at most 3000 per trip). Map tiles (table `tiles`) are drawn by Esri
 World Street Map the first time they are looked at inside the trip's area, then kept. Photos and tiles from files on this
-computer: `node scripts/import-media.mjs <site> <owner-link-file> <connector-token-file> <folder>`.
+computer: `node scripts/import-media.mjs <site> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <folder>`.
 
 ## Changing the database
 1. Add the change to `schema.sql` (what a new trip gets) and as `migrations/migrations-v<N>-<what>.sql` (for existing trips),
@@ -67,7 +67,7 @@ the city and map area in the code). To move such a trip:
 1. Put its files in an upgrade folder outside git (see `scripts/upgrade-trip.mjs` for the layout: `config.json`,
    `i18n/<code>.json`, `media/`, optional `renames.json` and `brief-append.md`).
 2. Apply `migrations/migrations-v5-media.sql` to its databases, and deploy the new version (push main).
-3. Right away: `node scripts/upgrade-trip.mjs <site> <owner-link-file> <connector-token-file> <folder>`. It is safe to run again.
+3. Right away: `node scripts/upgrade-trip.mjs <site> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <folder>`. It is safe to run again.
 4. Sign out the device the script used (People screen). Phones pick up the new version by themselves and keep their offline
    copy and unsent edits (`moveOldCopy` in `web/src/data/sync.ts`).
 

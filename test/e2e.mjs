@@ -39,7 +39,7 @@ const csrfRes = await K.ctx.request.patch(`${BASE}/api/doc/places/pastelaria`, {
 const csrf = csrfRes.status();
 const wsRes = await K.ctx.request.get(`${BASE}/api/live`, { headers: { Origin: "https://evil.example", Upgrade: "websocket", Connection: "Upgrade", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" } });
 ok("cross-site live socket blocked", wsRes.status() === 403, String(wsRes.status()));
-ok("cross-site write blocked", csrf !== 200, String(csrf));
+ok("cross-site write blocked (403, by the origin check)", csrf === 403, String(csrf));
 
 // --- live: Anna changes, Ben sees it without any refresh ---
 await K.p.waitForSelector(".livedot.on", { timeout: 15000 }); await T.p.waitForSelector(".livedot.on", { timeout: 15000 });

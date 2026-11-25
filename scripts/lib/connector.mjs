@@ -17,12 +17,20 @@ export function connector(base, tokenFile) {
   };
 }
 
-/** Sign in with a personal link → headers for API calls as that person. Sign the device out afterwards (People screen). */
+/** The sign-in token in a file: .tokens-<trip>.json ({token: name}; OWNER=<name> picks one), a .links-<trip> file or a
+ *  link (…/join/<token>), or a bare token. */
+export function tokenFrom(file) {
+  const txt = read(file);
+  try { const o = JSON.parse(txt); if (o && typeof o === "object") return Object.keys(o).find((k) => !process.env.OWNER || o[k] === process.env.OWNER); } catch {}
+  const m = txt.match(/\/join\/([A-Za-z0-9_-]+)/);
+  return m ? m[1] : txt;
+}
+/** Sign in with a personal link → headers for API calls as that person. Sign the device out afterwards (signOut). */
 export async function signIn(base, linkFile) {
-  const r = await fetch(`${base.replace(/\/$/, "")}/join/${read(linkFile)}`, { redirect: "manual" });
+  const r = await fetch(`${base.replace(/\/$/, "")}/join/${tokenFrom(linkFile)}`, { redirect: "manual" });
   const cookie = (r.headers.get("set-cookie") || "").split(";")[0];
   if (!cookie.startsWith("pt=")) throw new Error("couldn't sign in with that link");
-  return { cookie, "content-type": "application/json" };
+  return { cookie, "content-type": "application/json", origin: base.replace(/\/$/, "") };
 }
 
 /** Sign out the device signIn() made (call when the script is done). */

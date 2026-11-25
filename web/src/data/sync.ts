@@ -8,7 +8,7 @@
 import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
 import { get, set, del, createStore } from "idb-keyval";
 import { useApp } from "./store";
-import { setCategories, homeOf, setHome, type Place, HOME } from "../lib/places";
+import { CATS, setCategories, homeOf, setHome, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
 
 type Data = Record<string, unknown>;
@@ -103,7 +103,10 @@ function tripState(cfg: Data | null, cur: TripCfg) {
   setTrip(next); setCategories(next); document.title = tripTitle();
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", (next.city || next.title).slice(0, 12));
   if (!HOME.id) { HOME.lat = next.center.lat; HOME.lng = next.center.lng; }
-  return { trip: next };
+  // The open category may have been hidden by the new settings: back to all places.
+  const { cat } = useApp.getState();
+  const gone = !["all", "must", "book", "claude"].includes(cat) && !Object.hasOwn(CATS, cat);
+  return gone ? { trip: next, cat: "all", sub: "" } : { trip: next };
 }
 const applyPatch = (o: Data, p: Data) => {
   const n = { ...o };
@@ -323,7 +326,8 @@ function connect() {
     }
     if (m.type === "presence") { useApp.setState({ online: m.online, onlineDevices: m.devices || [] }); return; }
     if (m.type === "signedout") { signedOut(); return; }
-    if (m.type === "people") { useApp.setState((st) => ({ peopleTick: st.peopleTick + 1 })); return; }
+    // Someone's role or language changed (maybe ours): the catch-up's "who am I" applies it at once.
+    if (m.type === "people") { useApp.setState((st) => ({ peopleTick: st.peopleTick + 1 })); pull().catch(() => {}); return; }
     if (m.type !== "doc") return;
     const fresh = apply({ col: m.col, id: m.id, seq: m.seq, deleted: m.deleted, data: m.data });
     if (m.seq === seq + 1) seq = m.seq;             // contiguous: safe to advance

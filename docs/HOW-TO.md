@@ -96,7 +96,7 @@ The default categories (`CATEGORIES` in `lib/shared.js`) suit most trips. A trip
 - **Terms:** Esri's basemaps are meant to be used with attribution (the map shows it) under Esri's terms of use. For a
   private trip with a few people the use is tiny, but check [Esri's terms](https://www.esri.com/en-us/legal/terms/full-master-agreement)
   if you plan anything bigger. Another provider is a change to the `fetch` line in `functions/tiles/[z]/[x]/[y].js`.
-- **Preload tiles from files** (optional): `node scripts/import-media.mjs <site> <owner-link-file> <connector-token-file> <dir>`
+- **Preload tiles from files** (optional): `node scripts/import-media.mjs <site> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <dir>`
   with `<dir>/tiles/<z>/<x>/<y>.jpg`. It uploads only what the trip doesn't have.
 
 ## Trip brief (flights, stays, to-dos)

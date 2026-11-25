@@ -49,7 +49,13 @@ export function registerSW() {
       let refreshing = !navigator.serviceWorker.controller && !reg.active;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (refreshing) { refreshing = false; return; }
-        const go = () => { if (refreshing) return; refreshing = true; location.reload(); };
+        // Never in the middle of an edit (a place form or the brief): their typed text would be lost. Then: when the edit is done.
+        const editing = () => !!document.querySelector("#app form, #bt");
+        const go = () => {
+          if (refreshing) return;
+          if (editing()) { const off = useApp.subscribe(() => { if (!editing()) { off(); document.visibilityState === "hidden" ? go() : document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && go(), { once: true }); } }); return; }
+          refreshing = true; location.reload();
+        };
         // Found while the app is just opening (nothing touched yet): switch now, so the phone shows the new version
         // on this opening, not the one after.
         if (document.visibilityState === "hidden" || (performance.now() - shownAt < 15_000 && !touched)) go();

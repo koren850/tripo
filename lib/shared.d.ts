@@ -7,6 +7,8 @@ export const TR_FIELDS: readonly ["name", "about", "tips", "hours", "bookHow", "
 export function acceptedLangs(header: string | null | undefined): string[];
 export function bestLang(header: string | null | undefined, have: string[]): string;
 export function checkTripConfig(c: unknown): string | null;
+export function checkTripConfigWhole(c: unknown): string | null;
+export function checkPlace(p: unknown, cats?: string[]): string | null;
 export type Sub = [string, string] | [string, string, "in" | "out"];
 export const CATEGORIES: Record<string, { name: string; about?: string; indoor: boolean; subs: Sub[] }>;
 export const ICON_NAMES: string[];

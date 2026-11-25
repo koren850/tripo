@@ -1,5 +1,5 @@
 // Move a trip from the old file-based version (trip details in the code) into its database, in one go:
-//   node scripts/upgrade-trip.mjs <base-url> <owner-link-file> <connector-token-file> <upgrade-dir>
+//   node scripts/upgrade-trip.mjs <base-url> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <upgrade-dir>
 // upgrade-dir (kept outside git, e.g. backups/<trip>-upgrade/):
 //   config.json       trip settings → update_trip_config (title, city, dates, tz, center, bounds, offline, local)
 //   i18n/<code>.json  { "name": "Русский", "strings": { "<English>": "<translation>" } } → set_ui_strings
@@ -13,7 +13,7 @@ import { connector, signIn, signOut } from "./lib/connector.mjs";
 import { importMedia } from "./import-media.mjs";
 
 const [base, ownerFile, mcpFile, dir] = process.argv.slice(2);
-if (!dir) { console.error("usage: node scripts/upgrade-trip.mjs <base-url> <owner-link-file> <connector-token-file> <upgrade-dir>"); process.exit(1); }
+if (!dir) { console.error("usage: node scripts/upgrade-trip.mjs <base-url> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <upgrade-dir>"); process.exit(1); }
 const call = connector(base, mcpFile);
 const json = (f) => JSON.parse(readFileSync(join(dir, f), "utf8"));
 const step = (s) => console.log(`• ${s}`);

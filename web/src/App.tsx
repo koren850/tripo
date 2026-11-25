@@ -84,7 +84,7 @@ export default function App() {
   return (
     <VisibleContext.Provider value={visible}>
       <div id="app">
-        <MapView />
+        <Boundary><MapView /></Boundary>
         <TopBar />
         <Fab />
         <Sheet head={<Boundary><Suspense fallback={null}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>

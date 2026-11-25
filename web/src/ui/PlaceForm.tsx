@@ -14,7 +14,7 @@ export function FormHead() {
   return <><BackBtn label={t("Cancel")} /><h2 style={{ textAlign: "right" }}>{id ? t("Edit place") : t("New place")}</h2></>;
 }
 
-const blank = (cat: string): Place => ({ cat: Object.hasOwn(CATS, cat) && cat !== "stay" ? cat : "food", name: "", address: "", about: "", tips: "", hours: "", notes: "", must: false, book: false, booked: false, done: false });
+const blank = (cat: string): Place => ({ cat: Object.hasOwn(CATS, cat) && cat !== "stay" ? cat : Object.keys(CATS).find((k) => k !== "stay") || "stay", name: "", address: "", about: "", tips: "", hours: "", notes: "", must: false, book: false, booked: false, done: false });
 // The form's text fields (all in TR_FIELDS). Editing them in another language than the place was written in saves a translation.
 const TEXT = ["name", "about", "hours", "tips", "notes", "bookHow"] as const;
 
@@ -47,6 +47,7 @@ export default function FormBody() {
   // The gallery: more photos besides the main one (what the place offers), up to MAX_GALLERY.
   const [imgs, setImgs] = useState<string[]>(galleryOf(start));
   const [galMsg, setGalMsg] = useState("");
+  const [uploading, setUploading] = useState(0);
   const stay = f.cat === "stay";
   useEffect(() => { people.list().then((l) => setEveryone(l.filter((p) => !p.revoked_at && p.role !== "claude").map((p) => p.name))).catch(() => {}); }, []);
   const up = (k: keyof typeof f) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
@@ -63,23 +64,26 @@ export default function FormBody() {
   const onFile = async () => {
     const file = fileRef.current?.files?.[0];
     if (!file) return;
-    setPhotoMsg(t("Uploading…"));
+    setPhotoMsg(t("Uploading…")); setUploading((n) => n + 1);
     try { const pid = await uploadPhoto(file); setImg("asset:" + pid); setPhotoMsg(t("Photo uploaded ✓")); }
     catch (e: any) { setPhotoMsg(e?.code === "too_large" ? t("That photo is too large") : e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); }
+    finally { setUploading((n) => n - 1); }
   };
 
   const onGallery = async () => {
     const files = [...(galRef.current?.files || [])].slice(0, MAX_GALLERY - imgs.length);
     if (galRef.current) galRef.current.value = "";
-    for (const [i, file] of files.entries()) {
+    setUploading((n) => n + 1);
+    try { for (const [i, file] of files.entries()) {
       setGalMsg(t("Uploading {n} of {total}…", { n: String(i + 1), total: String(files.length) }));
       try { const pid = await uploadPhoto(file); setImgs((l) => [...l, "asset:" + pid].slice(0, MAX_GALLERY)); }
       catch (e: any) { setGalMsg(e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); return; }
     }
-    setGalMsg("");
+    setGalMsg(""); } finally { setUploading((n) => n - 1); }
   };
 
   const submit = (e: FormEvent) => {
+    if (uploading) { e.preventDefault(); return; } // a photo is still uploading: saving now would leave it out
     e.preventDefault();
     useApp.setState({ picking: null });
     const name = f.name.trim();
@@ -202,7 +206,7 @@ export default function FormBody() {
       )}
       <div className="row" style={{ justifyContent: "space-between", marginTop: 6 }}>
         {id ? <button type="button" className="btn danger" id="f-del" onClick={() => setConfirmDel(true)}>{t("Delete")}</button> : <span />}
-        <button className="btn primary" type="submit">{t("Save")}</button>
+        <button className="btn primary" type="submit" disabled={uploading > 0} title={uploading ? t("Uploading…") : undefined}>{t("Save")}</button>
       </div>
       {confirmDel && id && (
         <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from Activity.")}
