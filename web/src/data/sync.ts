@@ -184,7 +184,9 @@ async function signedOut() {
 function whoAmI(j: { me?: string; role?: string; owner?: string | null; device?: string | null; lang?: string }): boolean {
   if (!j.me) return false;
   const meChanged = useApp.getState().me !== j.me;
+  const wasOwner = useApp.getState().role === "owner";
   useApp.setState({ me: j.me, role: (j.role as any) || "editor", mySession: j.device || null, ...(j.owner !== undefined ? { owner: j.owner } : {}) });
+  if (j.role === "owner" && !wasOwner) checkSecurity();
   set(ME_KEY, { me: j.me, role: j.role }, idb).catch(() => {});
   if (meChanged) publish();
   // The person's language follows them across devices.
@@ -328,6 +330,11 @@ function connect() {
     if (m.type === "signedout") { signedOut(); return; }
     // Someone's role or language changed (maybe ours): the catch-up's "who am I" applies it at once.
     if (m.type === "people") { useApp.setState((st) => ({ peopleTick: st.peopleTick + 1 })); pull().catch(() => {}); return; }
+    if (m.type === "security") {
+      useApp.setState((st) => ({ peopleTick: st.peopleTick + 1 }));
+      if (useApp.getState().role === "owner") { checkSecurity(); useApp.getState().toast(t("🔒 A link was refused on a new device. See Admin → History.")); }
+      return;
+    }
     if (m.type !== "doc") return;
     const fresh = apply({ col: m.col, id: m.id, seq: m.seq, deleted: m.deleted, data: m.data });
     if (m.seq === seq + 1) seq = m.seq;             // contiguous: safe to advance
@@ -465,6 +472,26 @@ export async function chooseLang(l: string) {
   api("/api/me", { lang: l }).catch(() => {}); // saved to the person, so their other devices follow
 }
 
+/* ---------- security alerts (owner) ---------- */
+const SEC_KEY = "pt.secSeen";
+const secSeen = () => { try { return Number(localStorage.getItem(SEC_KEY)) || 0; } catch { return 0; } };
+let secTop = 0;
+/** Refused sign-ins since the owner last looked (the badge on the admin button). */
+export async function checkSecurity() {
+  try {
+    const r = await fetchActivity({ kind: "access", limit: 50 });
+    secTop = Math.max(secTop, r[0]?.id || 0);
+    const seen = secSeen();
+    useApp.setState({ secUnseen: seen ? r.filter((e) => e.action === "blocked" && e.id > seen).length : 0 });
+    if (!seen && secTop) try { localStorage.setItem(SEC_KEY, String(secTop)); } catch {} // first time: start from now
+  } catch {}
+}
+export function markSecuritySeen(top?: number) {
+  const v = Math.max(top || 0, secTop);
+  if (v) try { localStorage.setItem(SEC_KEY, String(v)); } catch {}
+  useApp.setState({ secUnseen: 0 });
+}
+
 /* ---------- trip settings (owner) ---------- */
 /** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
 export const rawTripConfig = (): Data => ({ ...((docs.get(pathOf("trip", "config"))?.data as Data | null) || {}) });
@@ -480,6 +507,14 @@ export async function saveTripConfig(body: Data, replace = false) {
 
 /* ---------- people ---------- */
 export type Device = { id: string; person_id: string; created_at: number; last_seen: number | null; device: string | null; place: string | null };
+export type Stats = {
+  people: { id: string; name: string; role: string; max_devices: number; devices: number; last_active: number | null }[];
+  edits: { who: string; changes: number; added: number; deleted: number; last: number }[];
+  places: { total: number; done: number; must: number; to_book: number; booked: number; claude: number; photos: number };
+  cats: { cat: string; n: number; done: number }[];
+  days: { day: string; changes: number; signins: number; blocked: number }[];
+  media: { photos: number; tiles: number }; dbBytes: number | null; dbLimit: number;
+};
 export type Person = { id: string; name: string; role: string; lang?: string; max_devices?: number; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
 async function api(path: string, body?: unknown) {
   const r = await fetch(path, { method: body ? "POST" : "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -490,6 +525,12 @@ async function api(path: string, body?: unknown) {
 export const people = {
   list: () => api("/api/people") as Promise<Person[]>,
   add: (name: string, role: string, lang: string, max_devices = 2) => api("/api/people", { name, role, lang, max_devices }) as Promise<{ person: Person; link: string }>,
+  rename: (id: string, name: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "rename", name }),
+  restore: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "restore" }) as Promise<{ link: string }>,
+  lockdown: (mine: boolean, claude: boolean) => api("/api/admin/lockdown", { mine, claude }) as Promise<{ links: { id: string; name: string; role: string; link: string }[]; signedOut: number }>,
+  stats: () => api("/api/admin/stats") as Promise<Stats>,
+  strings: (lang: string) => api(`/api/admin/strings?lang=${encodeURIComponent(lang)}`) as Promise<{ lang: string; name: string | null; strings: Record<string, string>; keys: string[] }>,
+  saveStrings: (lang: string, strings: Record<string, string>, name?: string) => api("/api/admin/strings", { lang, strings, ...(name ? { name } : {}) }).then((r) => { pull(true).catch(() => {}); return r; }),
   setMaxDevices: (id: string, max: number) => api(`/api/people/${encodeURIComponent(id)}`, { action: "devices", max }),
   setLang: (id: string, lang: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "lang", lang }),
   newLink: (id: string, signout = false) => api(`/api/people/${encodeURIComponent(id)}`, { action: "link", signout }) as Promise<{ link: string }>,

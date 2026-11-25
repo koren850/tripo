@@ -59,6 +59,7 @@ Trip settings (`trip/config`, set through Claude or the connector; checked by `c
 | `offline` | map area saved on phones (aim for ≤ 1000 tiles ≈ 90 MB) | `{ "bounds": …, "minZoom": 12, "maxZoom": 16 }` |
 | `local` | title and city in other languages | `{ "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } }` |
 | `travel`, `units` | distances as walking times or driving, in km or miles | `"drive"`, `"mi"` |
+| `idleDays` | devices unused this many days are signed out (default 30; 0 = never) | `14` |
 | `categories` | the trip's changes to the default categories: rename, hide, new sub-categories, new categories with an icon and colour | `{ "surf": { "name": "Surfing", "icon": "beach", "subs": [["lessons", "Lessons"]] } }` |
 | `filters` | the trip's own quick filters (by tag or sub-category) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]` |
 

@@ -17,7 +17,7 @@ export const ago = (ms?: number | null) => {
   return m < 2 ? tt("just now") : m < 60 ? tn(m, "{n} min ago", "{n} min ago") : m < 1440 ? tn(Math.round(m / 60), "{n} h ago", "{n} h ago")
     : new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: TRIP.tz }).format(new Date(ms));
 };
-const ROLE: Record<string, string> = { owner: tk("Owner"), editor: tk("Can edit"), viewer: tk("Can only view"), claude: tk("Claude connector") };
+const ROLE: Record<string, string> = { owner: tk("Admin"), editor: tk("Can edit"), viewer: tk("Can only view"), claude: tk("Claude connector") };
 
 /** A link shown once, with copy and share (WhatsApp etc.). */
 function LinkBox({ who, link, onDone }: { who: string; link: string; onDone: () => void }) {
@@ -73,6 +73,9 @@ export default function PeopleBody() {
   const [name, setName] = useState(""), [newRole, setNewRole] = useState("viewer"), [newLang, setNewLang] = useState<string>(cur), [newStay, setNewStay] = useState(""), [newMax, setNewMax] = useState(2);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [roll, setRoll] = useState<string | null>(null), [rollOut, setRollOut] = useState(false); // "new link" asks first
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [lock, setLock] = useState<null | { mine: boolean; claude: boolean }>(null);
+  const [newLinks, setNewLinks] = useState<{ name: string; link: string }[] | null>(null);
   const toast = useApp.getState().toast;
   const stays = [...places].filter(([, p]) => isStay(p)).map(([id, p]) => [id, stayLabel(p, null)] as [string, string]);
   const stayOf = (n: string) => stays.find(([id]) => places.get(id)?.guests?.includes(n))?.[0] || "";
@@ -82,7 +85,8 @@ export default function PeopleBody() {
 
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try { const r: any = await fn(); if (r?.link) setLink({ who: done, link: r.link }); else toast(done); setConfirm(null); load(); }
-    catch (e: any) { toast(e.code === "name_taken" ? t("Someone already has that name.") : e.code === "bad_name" ? t("Use letters, numbers and spaces (max 40).") : t("That didn’t work. Try again.")); }
+    catch (e: any) { toast(e.code === "name_taken" ? t("Someone already has that name.") : e.code === "bad_name" ? t("Use letters, numbers and spaces (max 40).")
+      : e.code === "last_owner" ? t("There must always be at least one admin.") : e.code === "first_owner" ? t("Only the trip’s creator can change their own access.") : t("That didn’t work. Try again.")); }
   };
 
   if (err) return <div className="status">{err}</div>;
@@ -144,13 +148,23 @@ export default function PeopleBody() {
                   </select>
                 )}
                 {p.role !== "claude" && devs.length > 0 && p.name !== me && <button className="btn small-btn" onClick={() => act(() => people.signOutAll(p.id), t("Signed out all of {name}’s devices", { name: p.name }))}>{t("Sign out all")}</button>}
-                {(p.role === "editor" || p.role === "viewer") && (
-                  <button className="btn small-btn" onClick={() => act(() => people.setRole(p.id, p.role === "editor" ? "viewer" : "editor"), p.role === "editor" ? t("{name} can now only view", { name: p.name }) : t("{name} can now edit", { name: p.name }))}>{p.role === "editor" ? t("Make view-only") : t("Allow editing")}</button>
+                {p.role !== "claude" && (
+                  <select className="btn small-btn" value={p.role} aria-label={t("What they can do")} onChange={(e) => act(() => people.setRole(p.id, e.target.value), t("Saved"))}>
+                    <option value="viewer">{t("Can only view")}</option><option value="editor">{t("Can edit")}</option><option value="owner">{t("Admin")}</option>
+                  </select>
                 )}
+                {p.role !== "claude" && <button className="btn small-btn" onClick={() => setRenaming({ id: p.id, name: p.name })}>{t("Rename")}</button>}
                 {p.role !== "owner" && (confirm === p.id
                   ? <><button className="btn small-btn danger" onClick={() => act(() => people.revoke(p.id), t("{name} removed", { name: p.name }))}>{t("Remove {name}?", { name: p.name })}</button><button className="btn small-btn" onClick={() => setConfirm(null)}>{t("Keep")}</button></>
                   : <button className="btn small-btn danger" onClick={() => setConfirm(p.id)}>{t("Remove")}</button>)}
               </div>
+            )}
+            {owner && renaming?.id === p.id && (
+              <form className="rollbox" onSubmit={(e) => { e.preventDefault(); const n = renaming.name.trim(); setRenaming(null); if (n && n !== p.name) act(() => people.rename(p.id, n), t("Saved")); }}>
+                <label className="small">{t("New name")}<input value={renaming.name} onChange={(e) => setRenaming({ id: p.id, name: e.target.value })} maxLength={40} autoFocus /></label>
+                <p className="small">{t("Where they stay and the places for them follow. The history keeps the old name.")}</p>
+                <div className="row"><button className="btn small-btn primary">{t("Save")}</button><button type="button" className="btn small-btn" onClick={() => setRenaming(null)}>{t("Cancel")}</button></div>
+              </form>
             )}
             {owner && roll === p.id && (
               <div className="rollbox">
@@ -166,7 +180,33 @@ export default function PeopleBody() {
         );
       })}
       {owner && list.some((p) => p.revoked_at) && (
-        <details className="srcs"><summary>{t("Removed people")}</summary>{list.filter((p) => p.revoked_at).map((p) => <p key={p.id} className="small">{t("{name} · removed {when}", { name: p.name, when: ago(p.revoked_at) })}</p>)}</details>
+        <details className="srcs"><summary>{t("Removed people")}</summary>{list.filter((p) => p.revoked_at).map((p) => (
+          <p key={p.id} className="small">{t("{name} · removed {when}", { name: p.name, when: ago(p.revoked_at) })}{" "}
+            <button className="btn small-btn" onClick={() => act(() => people.restore(p.id), p.name)}>{t("Bring back")}</button></p>))}</details>
+      )}
+      {owner && (
+        <section className="danger-zone">
+          <h4>{t("Lock everything")}</h4>
+          <p className="small">{t("If a link may have leaked: every device is signed out (except this one) and everyone gets a new link. Old links will say they have expired.")}</p>
+          {newLinks ? (
+            <>
+              <p className="small"><b>{t("Send each person their new link (shown only now):")}</b></p>
+              {newLinks.map((l) => <LinkBox key={l.link} who={l.name} link={l.link} onDone={() => setNewLinks((x) => (x && x.length > 1 ? x.filter((y) => y.link !== l.link) : null))} />)}
+            </>
+          ) : lock ? (
+            <div className="rollbox">
+              <label className="small"><input type="checkbox" checked={lock.mine} onChange={(e) => setLock({ ...lock, mine: e.target.checked })} /> {t("Also a new link for me")}</label>
+              <label className="small"><input type="checkbox" checked={lock.claude} onChange={(e) => setLock({ ...lock, claude: e.target.checked })} /> {t("Also a new Claude connector address")}</label>
+              <div className="row">
+                <button className="btn small-btn danger" id="lockYes" onClick={async () => {
+                  try { const r = await people.lockdown(lock.mine, lock.claude); setLock(null); setNewLinks(r.links.length ? r.links : null); toast(t("Locked: {n} devices signed out", { n: String(r.signedOut) })); load(); }
+                  catch { toast(t("That didn’t work. Try again.")); }
+                }}>{t("Lock everything now")}</button>
+                <button className="btn small-btn" onClick={() => setLock(null)}>{t("Cancel")}</button>
+              </div>
+            </div>
+          ) : <button className="btn danger" id="lockBtn" onClick={() => setLock({ mine: false, claude: false })}>{t("Lock everything…")}</button>}
+        </section>
       )}
     </div>
   );

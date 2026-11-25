@@ -12,7 +12,7 @@ export type Fx = { who: string; [quick: string]: string | boolean };
 export const NO_FX: Fx = { who: "" };
 export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin";
-export type AdminTab = "people" | "online" | "history" | "trip";
+export type AdminTab = "people" | "online" | "history" | "stats" | "langs" | "trip";
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
@@ -59,6 +59,8 @@ type State = {
   fitTick: number;         // bump to make the map fit the visible places
   actDoc: string | null;   // activity view filtered to one place
   adminTab: AdminTab;      // the owner's admin screen: which tab
+  actKind: string;         // History filter: "" (all) | access | deleted | places | settings
+  secUnseen: number;       // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
   // actions
   toast: (t: string) => void;
@@ -82,7 +84,7 @@ export const useApp = create<State>((set, get) => ({
   places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", owner: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: ls.get("sort") === "rating" ? "rating" : "near", q: "", searching: false,
   hideDone: false, hideClaude: ls.get("hideClaude") === "1", hintOff: ls.get("hint1") === "1",
-  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", toastMsg: null,
+  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null,
 
   toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
   openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, 1) }); },

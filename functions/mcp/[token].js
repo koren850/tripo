@@ -4,6 +4,7 @@
 import { readDoc, writeDoc, activity, restore } from "../../lib/store.js";
 import { instructions } from "../../lib/instructions.js";
 import { listPeople } from "../../lib/people.js";
+import { uiKeys, setUiStrings } from "../../lib/strings.js";
 import { TR_FIELDS, isLangCode, checkTripConfig } from "../../lib/shared.js";
 import { countTiles, MAX_OFFLINE_TILES } from "../../lib/tiles.js";
 
@@ -23,6 +24,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { title: { type: "string" }, city: { type: "string" }, start: { type: "string" }, end: { type: "string" }, tz: { type: "string" },
       center: { type: "object" }, bounds: { type: "array" }, offline: { type: "object" },
       travel: { type: "string", description: "\"walk\" (default: distances as walking times) or \"drive\" (road trips)" }, units: { type: "string", description: "\"km\" (default) or \"mi\"" },
+      idleDays: { type: "number", description: "devices unused this many days are signed out (default 30; 0 = never). Only when the owner asks." },
       categories: { type: "object", description: "the trip's changes to the default categories, replaced as a whole: {<key>: {name, about, icon, color \"#rrggbb\", indoor, subs [[key, name, \"in\"|\"out\"]], hideSubs [keys], hidden, tr {<lang>: {name, subs {<key>: name}}}}}; a new key adds a category (needs name). icon: food, sweets, drinks, activity, action, sight, museum, hidden, market, shopping, stay, beach, hike, car, ski, camera, music, tent, boat, heart, star" },
       filters: { type: "array", description: "the trip's own quick filters (up to 6), e.g. [{key: \"xmas\", emoji: \"🎄\", label: \"Christmas\", tags: [\"christmas\"], subs: [\"xmas\"], tr: {he: \"חג המולד\"}}]: a place matches by tag or sub-category" },
       local: { type: "object", description: "title and city per language code: {<code>: {title, city}}, e.g. {ja: {title: \"東京旅行\", city: \"東京\"}}" } } } },
@@ -96,17 +98,6 @@ async function fetchPhoto(env, url, who) {
   return id;
 }
 
-/** Every English interface text (built from the code: dist/i18n-keys.json), plus any a dictionary already has. */
-let keysCache = null;
-async function uiKeys(env) {
-  if (!keysCache) {
-    const r = await env.ASSETS.fetch(new Request("https://assets/i18n-keys.json")).catch(() => null);
-    const list = r && r.ok && (r.headers.get("content-type") || "").includes("json") ? await r.json().catch(() => null) : null;
-    if (!Array.isArray(list)) return []; // try again next time
-    keysCache = list;
-  }
-  return keysCache;
-}
 
 async function call(env, name, a = {}, X) {
   switch (name) {
@@ -127,17 +118,8 @@ async function call(env, name, a = {}, X) {
       return text({ lang: a.lang, missing: (await uiKeys(env)).filter((k) => !s[k]) });
     }
     case "set_ui_strings": {
-      if (!isLangCode(a.lang) || a.lang === "en") return fail("lang must be a language code other than en, e.g. de or pt-BR");
-      const cur = (await readDoc(env, "i18n", a.lang))?.data;
-      if (!cur && !(typeof a.name === "string" && a.name.trim())) return fail("a new language needs its name (in that language)");
-      if (a.strings !== undefined && (typeof a.strings !== "object" || a.strings === null || Array.isArray(a.strings))) return fail("strings: an object {English text: translation}");
-      const strings = { ...(cur?.strings || {}) };
-      for (const [k, v] of Object.entries(a.strings || {})) {
-        if (typeof k !== "string" || k.length > 400 || typeof v !== "string" || v.length > 600) continue;
-        if (v === "") delete strings[k]; else strings[k] = v;
-      }
-      const r = await writeDoc(env, X.who, "i18n", a.lang, { name: (typeof a.name === "string" && a.name.trim()) || cur.name, strings }, "set", {}, X);
-      return r.error ? done(r) : text({ ok: true, lang: a.lang, translated: Object.keys(strings).length });
+      const r = await setUiStrings(env, X.who, a, X);
+      return r.error ? fail(r.message || r.error) : text(r);
     }
     case "get_trip_config": { const d = await readDoc(env, "trip", "config"); return text(d?.data || {}); }
     case "update_trip_config": {

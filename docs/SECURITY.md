@@ -7,6 +7,10 @@
   changes), and claude (the connector).
 - **Device limit.** Each link may be signed in on 1–5 devices at once (default 2; `people.max_devices`). A leaked link
   can't add a device beyond that, and refused attempts are logged (History, 🔒) with device type and city.
+- **Sign-ins** are logged (who, device, city), refused ones raise an alert for admins. **Lock everything** replaces every
+  link and signs out every other device at once. Devices unused for `idleDays` (default 30) are signed out.
+- **Admins:** role owner; several are possible. The first owner (the trip's creator) can't be demoted, re-linked or signed
+  out by other admins, and the last admin can't be demoted.
 - **Old links** are remembered by hash (table `retired_links`), so opening one says "expired, ask <owner>" instead of
   "private"; a made-up link still gets the plain private page.
 - **Personal links.** Each person has a link `/join/<token>` (24 random bytes). Only its SHA-256 hash is stored (table `people`),

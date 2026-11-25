@@ -3,14 +3,15 @@
 // be brought back), and the trip's settings. The server checks the owner role on every one of these actions.
 import { useCallback, useEffect, useState } from "react";
 import { useApp, type AdminTab } from "../data/store";
-import { people, rawTripConfig, saveTripConfig, type Person } from "../data/sync";
+import { people, rawTripConfig, saveTripConfig, type Person, type Stats } from "../data/sync";
 import { BackBtn } from "./views";
 import PeopleBody, { ago } from "./PeopleView";
 import ActivityBody from "./ActivityView";
 import { personColor } from "../lib/places";
-import { tk, tn, useT, t as tt } from "../i18n";
+import { tk, tn, useT, t as tt, locale } from "../i18n";
+import { catName } from "../lib/places";
 
-const TABS: [AdminTab, string][] = [["people", tk("People")], ["online", tk("Devices")], ["history", tk("History")], ["trip", tk("Trip settings")]];
+const TABS: [AdminTab, string][] = [["people", tk("People")], ["online", tk("Devices")], ["history", tk("History")], ["stats", tk("Stats")], ["langs", tk("Languages")], ["trip", tk("Settings")]];
 
 export function AdminHead() {
   const t = useT();
@@ -29,6 +30,8 @@ export default function AdminBody() {
       {tab === "people" && <PeopleBody />}
       {tab === "online" && <Devices />}
       {tab === "history" && <ActivityBody />}
+      {tab === "stats" && <StatsBody />}
+      {tab === "langs" && <Languages />}
       {tab === "trip" && <TripSettings />}
     </div>
   );
@@ -75,7 +78,7 @@ function TripSettings() {
   const toast = useApp.getState().toast;
   const raw = rawTripConfig();
   const str = (v: unknown) => (typeof v === "string" ? v : "");
-  const [f, setF] = useState({ title: str(raw.title), city: str(raw.city), start: str(raw.start), end: str(raw.end), tz: str(raw.tz), travel: raw.travel === "drive" ? "drive" : "walk", units: raw.units === "mi" ? "mi" : "km" });
+  const [f, setF] = useState({ title: str(raw.title), city: str(raw.city), start: str(raw.start), end: str(raw.end), tz: str(raw.tz), travel: raw.travel === "drive" ? "drive" : "walk", units: raw.units === "mi" ? "mi" : "km", idleDays: Number.isInteger(raw.idleDays) ? String(raw.idleDays) : "30" });
   const [json, setJson] = useState(() => JSON.stringify(raw, null, 2));
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -90,7 +93,8 @@ function TripSettings() {
     <>
       <form className="form" id="tripSettings" onSubmit={(e) => {
         e.preventDefault();
-        save(() => saveTripConfig({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "drive" ? "drive" : null, units: f.units === "mi" ? "mi" : null }));
+        save(() => saveTripConfig({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "drive" ? "drive" : null, units: f.units === "mi" ? "mi" : null,
+          idleDays: f.idleDays.trim() === "" || Number(f.idleDays) === 30 ? null : Number(f.idleDays) }));
       }}>
         <label>{t("Trip name")}<input value={f.title} onChange={set("title")} maxLength={60} placeholder="Trip map" /></label>
         <label>{t("City")}<input value={f.city} onChange={set("city")} maxLength={60} /></label>
@@ -103,6 +107,7 @@ function TripSettings() {
           <label>{t("Distances")}<select value={f.travel} onChange={set("travel")}><option value="walk">{t("Walking")}</option><option value="drive">{t("Driving")}</option></select></label>
           <label>{t("Units")}<select value={f.units} onChange={set("units")}><option value="km">km</option><option value="mi">mi</option></select></label>
         </div>
+        <label>{t("Sign out devices unused for (days, 0 = never)")}<input type="number" inputMode="numeric" min={0} max={365} value={f.idleDays} onChange={set("idleDays")} /></label>
         <button className="btn primary" disabled={busy}>{t("Save")}</button>
       </form>
       {err && <p className="small warn" role="alert">{err}</p>}
@@ -121,5 +126,105 @@ function TripSettings() {
         </div>
       </details>
     </>
+  );
+}
+
+const fmtDate = (ms: number | null) => (ms ? new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)) : "–");
+
+/** Numbers about the trip: places, who is active and how much they changed, changes per day, storage. */
+function StatsBody() {
+  const t = useT();
+  const tick = useApp((s) => s.peopleTick), lastSync = useApp((s) => s.lastSync);
+  const [s, setS] = useState<Stats | null>(null), [err, setErr] = useState(false);
+  useEffect(() => { people.stats().then((x) => { setS(x); setErr(false); }).catch(() => setErr(true)); }, [tick, lastSync]);
+  if (err) return <div className="status">{navigator.onLine ? t("That didn’t work. Try again.") : t("People needs a connection.")}</div>;
+  if (!s) return <div className="status">{t("Loading…")}</div>;
+  const p = s.places, max = Math.max(1, ...s.days.map((d) => d.changes));
+  const edits = new Map(s.edits.map((e) => [e.who, e]));
+  const card = (n: number, l: string) => <div><b>{n ?? 0}</b><span>{l}</span></div>;
+  const mb = (b: number) => (b / 1048576).toFixed(1);
+  return (
+    <div className="stats">
+      <h4>{t("Places")}</h4>
+      <div className="cards">
+        {card(p.total, t("places"))}{card(p.done, t("✓ done"))}{card(p.must, t("★ wishlist"))}{card(p.to_book, t("to book"))}{card(p.booked, t("booked"))}{card(p.claude, t("✨ Claude picks"))}
+      </div>
+      <table><thead><tr><th>{t("Category")}</th><th className="n">{t("places")}</th><th className="n">{t("✓ done")}</th></tr></thead>
+        <tbody>{s.cats.map((c) => <tr key={c.cat}><td>{catName(c.cat)}</td><td className="n">{c.n}</td><td className="n">{c.done || 0}</td></tr>)}</tbody></table>
+      <h4>{t("People")}</h4>
+      <table><thead><tr><th>{t("Name")}</th><th className="n">{t("Devices")}</th><th>{t("Last active")}</th><th className="n">{t("Changes")}</th></tr></thead>
+        <tbody>{s.people.map((x) => { const e = edits.get(x.role === "claude" ? "Claude" : x.name); return (
+          <tr key={x.id}><td>{x.name}</td><td className="n">{x.role === "claude" ? "–" : `${x.devices}/${x.max_devices}`}</td><td>{x.role === "claude" ? fmtDate(e?.last ?? null) : fmtDate(x.last_active)}</td>
+            <td className="n">{e ? e.changes : 0}{e?.added ? ` (+${e.added})` : ""}</td></tr>); })}</tbody></table>
+      <h4>{t("Last 14 days")}</h4>
+      <div className="bars" aria-hidden="true">{s.days.map((d) => <i key={d.day} className={d.blocked ? "blk" : ""} style={{ height: `${(d.changes / max) * 100}%` }} title={`${d.day}: ${d.changes}`} />)}</div>
+      <p className="small">{t("{c} changes · {s} sign-ins · {b} refused devices", { c: String(s.days.reduce((a, d) => a + d.changes, 0)), s: String(s.days.reduce((a, d) => a + (d.signins || 0), 0)), b: String(s.days.reduce((a, d) => a + (d.blocked || 0), 0)) })}</p>
+      <h4>{t("Storage")}</h4>
+      {s.dbBytes != null && <><p className="small">{t("Database: {used} MB of {max} MB (free plan)", { used: mb(s.dbBytes), max: mb(s.dbLimit) })}</p>
+        <div className="meter"><i style={{ width: `${Math.min(100, (s.dbBytes / s.dbLimit) * 100)}%` }} /></div></>}
+      <p className="small">{t("{p} photos · {m} map tiles saved", { p: String(s.media.photos), m: String(s.media.tiles) })}</p>
+      <p className="small">{t("Daily requests (free plan: 100,000 a day) are shown in the Cloudflare dashboard, not here.")}</p>
+    </div>
+  );
+}
+
+/** The interface in other languages: translate missing texts, fix any, or add a language. */
+function Languages() {
+  const t = useT();
+  const LANGS = useApp((s) => s.langs).filter((l) => l.code !== "en");
+  const [lang, setLang] = useState(LANGS[0]?.code || ""), [adding, setAdding] = useState(LANGS.length === 0);
+  const [code, setCode] = useState(""), [name, setName] = useState("");
+  const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null);
+  const [edits, setEdits] = useState<Record<string, string>>({}), [onlyMissing, setOnlyMissing] = useState(true), [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const toast = useApp.getState().toast;
+  useEffect(() => { if (!lang || adding) return; setData(null); setEdits({}); people.strings(lang).then((d) => setData(d)).catch(() => setErr(t("That didn’t work. Try again."))); }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    setBusy(true); setErr(null);
+    try { await people.saveStrings(lang, edits); toast(t("Saved")); setData((d) => d && { ...d, strings: { ...d.strings, ...edits } }); setEdits({}); }
+    catch (e: any) { setErr(e.message || t("That didn’t work. Try again.")); } finally { setBusy(false); }
+  };
+  const add = async () => {
+    const c = code.trim(), n = name.trim(); if (!c || !n) return;
+    setBusy(true); setErr(null);
+    try { await people.saveStrings(c, {}, n); toast(t("Added {name}", { name: n })); setAdding(false); setLang(c); setCode(""); setName(""); }
+    catch { setErr(t("Use a language code like de or pt-BR, and its name in that language.")); } finally { setBusy(false); }
+  };
+  if (adding) return (
+    <form className="form langs" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <p className="small">{t("Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here, or ask Claude to.")}</p>
+      <div className="row"><label>{t("Code")}<input value={code} onChange={(e) => setCode(e.target.value)} placeholder="de" autoCapitalize="off" maxLength={10} /></label>
+        <label>{t("Name")}<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deutsch" maxLength={40} /></label></div>
+      {err && <p className="small warn">{err}</p>}
+      <div className="row"><button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>{t("Add language")}</button>{LANGS.length > 0 && <button type="button" className="btn" onClick={() => setAdding(false)}>{t("Cancel")}</button>}</div>
+    </form>
+  );
+  const nq = q.trim().toLowerCase();
+  const keys = data ? data.keys.filter((k) => (!onlyMissing || !data.strings[k] || k in edits) && (!nq || k.toLowerCase().includes(nq) || (data.strings[k] || "").toLowerCase().includes(nq))) : [];
+  const missing = data ? data.keys.filter((k) => !data.strings[k]).length : 0;
+  return (
+    <div className="langs">
+      <div className="row">
+        <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("Language")}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
+        <button className="btn small-btn" onClick={() => setAdding(true)}>{t("Add language")}</button>
+      </div>
+      {!data ? <div className="status">{err || t("Loading…")}</div> : <>
+        <p className="small">{missing ? tn(missing, "{n} text not translated yet", "{n} texts not translated yet") : t("Everything is translated.")} {t("Keep {placeholders} as they are.")}</p>
+        <div className="row">
+          <input type="search" className="asearch" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search texts…")} aria-label={t("Search texts…")} />
+          <label className="small"><input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> {t("Missing only")}</label>
+        </div>
+        {keys.slice(0, 200).map((k) => (
+          <div key={k} className={`srow${data.strings[k] ? "" : " miss"}`}>
+            <span className="en">{k}</span>
+            <input value={k in edits ? edits[k] : data.strings[k] || ""} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} lang={lang} />
+          </div>
+        ))}
+        {keys.length > 200 && <p className="small">{t("Showing 200 of {n}: search to find others.", { n: String(keys.length) })}</p>}
+        {err && <p className="small warn">{err}</p>}
+        <button className="btn primary" style={{ position: "sticky", bottom: 8, width: "100%", marginTop: 8 }} disabled={busy || !Object.keys(edits).length} onClick={save}>
+          {Object.keys(edits).length ? tn(Object.keys(edits).length, "Save {n} change", "Save {n} changes") : t("Save")}</button>
+      </>}
+    </div>
   );
 }

@@ -1,9 +1,18 @@
 # Operations
 
 ## People, links and devices
-Everything is in the app, in **Admin** (the gear button, only the owner sees it): tabs **People**, **Devices** (every
-signed-in device, who is online now), **History** (every change, anything can be brought back) and **Trip settings**
-(name, city, dates, time zone, walk/drive, km/mi, and all settings as checked JSON).
+Everything is in the app, in **Admin** (the gear button, only admins see it): tabs **People**, **Devices** (every
+signed-in device, who is online now), **History** (every change and sign-in; filter by kind (🔒 Access, Places, Deleted,
+Settings), search, export as CSV; anything can be brought back), **Stats** (places, who is active and how much they
+changed, the last 14 days, database size), **Languages** (translate the interface, add a language) and **Settings**
+(name, city, dates, time zone, walk/drive, km/mi, sign-out after N unused days, and all settings as checked JSON).
+- **Alerts:** a refused sign-in puts a red number on the gear (and a message if the app is open); it opens the Access history.
+- **Admins:** any person can be made an admin (role menu on their row). The trip's creator (first owner) can't be changed
+  by other admins, and there is always at least one admin. **Rename** someone (where they stay follows); **Bring back**
+  someone removed (Removed people), with a new link.
+- **Lock everything** (bottom of People): signs out every device but yours and gives everyone a new link (optionally yours
+  and the Claude connector's too); the new links are shown once to send.
+- **Unused devices** are signed out after 30 days by default (Settings; 0 = never).
 - **Add someone:** type a name, choose "Can only view" (the default) or "Can edit", tap **Make their link**, then **Share…** (WhatsApp) or **Copy**.
   The link is shown once; you can always make a new one.
 - **New link:** the old link stops working; opening it says "This link has expired, ask <owner> for a new link".

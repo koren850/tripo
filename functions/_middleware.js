@@ -89,10 +89,14 @@ export async function onRequest(ctx) {
       const cf = request.cf || {}, where = [cf.city, cf.country].filter(Boolean).join(", ");
       const dev = deviceName(request.headers.get("User-Agent") || "");
       ctx.waitUntil(logStmt(env, Date.now(), "🔒", "blocked", "people", p.id, p.name, { device: [dev + (where ? ` · ${where}` : ""), null] }).run()
-        .then(() => broadcast(env, { type: "people" })).catch(() => {}));
+        .then(() => broadcast(env, { type: "security" })).catch(() => {}));
       return withHeaders(new Response(await locked(request, env, "full"), { status: 403, headers: { "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }));
     }
     const token = await createSession(env, p, request);
+    // Every new sign-in is in the history (who, which device, where), and the owner's screens refresh.
+    const cf = request.cf || {}, where = [cf.city, cf.country].filter(Boolean).join(", ");
+    ctx.waitUntil(logStmt(env, Date.now(), p.name, "signin", "people", p.id, p.name, { device: [deviceName(request.headers.get("User-Agent") || "") + (where ? ` · ${where}` : ""), null] }).run()
+      .then(() => broadcast(env, { type: "people" })).catch(() => {}));
     return withHeaders(new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": cookie(token), "Cache-Control": "no-store" } }));
   }
 
