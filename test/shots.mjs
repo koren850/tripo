@@ -16,7 +16,7 @@ async function run(tag, opts) {
   await p.evaluate(() => document.querySelector("#back").click()); await p.evaluate(() => document.querySelector("#back").click()); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector("#tripBtn2").click()); await p.waitForTimeout(600); await shot("5-trip");
   await p.evaluate(() => document.querySelector("#back").click());
-  await p.evaluate(() => document.querySelector("#actBtn").click()); await p.waitForTimeout(1500); await shot("6-activity");
+  await p.evaluate(() => (document.querySelector("#actBtn") || document.querySelector("#adminBtn")).click()); await p.waitForTimeout(1500); await shot("6-activity");
   await p.evaluate(() => document.querySelector("#back").click()); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector("#sOpen").click()); await p.keyboard.type("hot chocolate"); await p.waitForTimeout(1200); await shot("7-search");
   await p.evaluate(() => document.querySelector("#tqx").click()); await p.waitForTimeout(300);

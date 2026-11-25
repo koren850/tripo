@@ -74,7 +74,10 @@ const original = hist.find((e) => e.action === "import" || e.action === "create"
 const rr = await K.p.evaluate(async (entry) => (await fetch("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ entry }) })).json(), original.id);
 const back = await K.p.evaluate(async () => { const j = await (await fetch("/api/docs?since=0")).json(); return j.docs.find((x) => x.id === "tasca").data; });
 ok("restore puts the original version back", rr.ok && back.notes !== "e2e-K" && back.hours !== "e2e-T");
-await K.p.evaluate(() => document.querySelector("#actBtn").click());
+ok("the owner has one button for admin and history (no separate activity button)", await K.p.evaluate(() => !document.querySelector("#actBtn") && !!document.querySelector("#adminBtn")));
+ok("others have the activity button", await T.p.evaluate(() => !!document.querySelector("#actBtn") && !document.querySelector("#adminBtn")));
+await K.p.evaluate(() => document.querySelector("#adminBtn").click());
+await K.p.waitForSelector("#at-history", { timeout: 10000 }); await K.p.evaluate(() => document.querySelector("#at-history").click());
 await K.p.waitForSelector(".arow", { timeout: 10000 });
 ok("activity screen lists changes with restore buttons", (await K.p.locator(".arow").count()) > 0 && (await K.p.locator("text=Restore this version").count()) > 0);
 
