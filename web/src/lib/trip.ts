@@ -1,0 +1,41 @@
+// Trip settings: everything that makes this map about one particular trip lives in the database (doc trip/config),
+// so the same code serves any trip. Claude edits it with the connector (update_trip_config); the owner can also write it
+// through /api/doc/trip/config. The server checks every change (checkTripConfig in lib/shared.js).
+import { lang } from "../i18n";
+export type Bounds = [[number, number], [number, number]]; // [[south, west], [north, east]]
+export type TripCfg = {
+  title: string;                 // app title, e.g. "Lisbon trip"
+  city: string;                  // where the trip is, e.g. "Lisbon"
+  center: { lat: number; lng: number };
+  bounds: Bounds;                // how far the map can pan; also "you are here" only shows inside
+  offline?: { bounds: Bounds; minZoom: number; maxZoom: number }; // map tiles kept on the phone for offline use
+  start?: string; end?: string;  // YYYY-MM-DD
+  local?: Record<string, { title?: string; city?: string }>; // title/city per language, e.g. { pt: { city: "Lisboa" } }
+  tz?: string;                   // the trip's time zone, e.g. "Europe/Lisbon" (times in the activity log)
+};
+/** A trip with no settings yet: the whole world. */
+export const DEFAULT_CFG: TripCfg = { title: "Trip map", city: "", center: { lat: 20, lng: 0 }, bounds: [[-85, -180], [85, 180]] };
+
+/** Validated config (bad or missing fields fall back to the defaults). */
+export function readCfg(d: unknown): TripCfg {
+  const o = (d && typeof d === "object" ? d : {}) as Record<string, any>;
+  const num = (v: unknown) => typeof v === "number" && isFinite(v);
+  const okB = (b: any): b is Bounds => Array.isArray(b) && b.length === 2 && b.every((p: any) => Array.isArray(p) && p.length === 2 && p.every(num)) && b[0][0] < b[1][0] && b[0][1] < b[1][1];
+  const center = o.center && num(o.center.lat) && num(o.center.lng) ? { lat: o.center.lat, lng: o.center.lng } : okB(o.bounds) ? { lat: (o.bounds[0][0] + o.bounds[1][0]) / 2, lng: (o.bounds[0][1] + o.bounds[1][1]) / 2 } : DEFAULT_CFG.center;
+  const off = o.offline && okB(o.offline.bounds) ? { bounds: o.offline.bounds, minZoom: Math.max(1, Math.min(18, Math.round(o.offline.minZoom ?? 12))), maxZoom: Math.max(1, Math.min(18, Math.round(o.offline.maxZoom ?? 16))) } : undefined;
+  return {
+    title: typeof o.title === "string" && o.title.trim() ? o.title.trim().slice(0, 60) : DEFAULT_CFG.title,
+    city: typeof o.city === "string" ? o.city.trim().slice(0, 60) : "",
+    center, bounds: okB(o.bounds) ? o.bounds : DEFAULT_CFG.bounds, offline: off,
+    local: o.local && typeof o.local === "object" ? Object.fromEntries(Object.entries(o.local).filter(([l, v]) => /^[a-z]{2}$/.test(l) && v && typeof v === "object").map(([l, v]: [string, any]) => [l, { title: typeof v.title === "string" ? v.title.slice(0, 60) : undefined, city: typeof v.city === "string" ? v.city.slice(0, 60) : undefined }])) : undefined,
+    tz: typeof o.tz === "string" && /^[A-Za-z_]+\/[A-Za-z_\/+-]+$/.test(o.tz) ? o.tz : undefined,
+    start: typeof o.start === "string" ? o.start : undefined, end: typeof o.end === "string" ? o.end : undefined,
+  };
+}
+/** The current trip (module-level, like HOME: read by code that isn't a component). */
+export const TRIP: TripCfg = { ...DEFAULT_CFG };
+export const setTrip = (c: TripCfg) => Object.assign(TRIP, c);
+export const inArea = (lat: number, lng: number, b: Bounds = TRIP.bounds) => lat > b[0][0] && lat < b[1][0] && lng > b[0][1] && lng < b[1][1];
+/** The trip's city and title in the reader's language. */
+export const tripCity = () => TRIP.local?.[lang()]?.city || TRIP.city;
+export const tripTitle = () => TRIP.local?.[lang()]?.title || TRIP.title;

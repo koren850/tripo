@@ -1,0 +1,81 @@
+// Trip info: the brief (flights, stays, to-dos: simple formatting, never raw HTML), the language picker, and links to
+// People and Activity.
+import { useState, type ReactNode } from "react";
+import { useApp } from "../data/store";
+import { db, chooseLang } from "../data/sync";
+import { BackBtn } from "./views";
+import { field, lang, useT } from "../i18n";
+
+export const TripHead = () => { const t = useT(); return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "right" }}>{t("Trip info")}</h2></>; };
+
+/** Language picker: saved to the person, so all their devices follow. */
+export function LangPicker() {
+  const cur = useApp((s) => s.lang), LANGS = useApp((s) => s.langs);
+  if (LANGS.length < 2) return null; // an English-only trip
+  return (
+    <nav className="langsel" aria-label="Language">
+      {LANGS.map((l) => <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>{l.name}</button>)}
+    </nav>
+  );
+}
+
+/** Tiny safe formatter for the brief: ## headings, - lists, **bold**, [text](https://…) and bare https links. Builds React nodes, never HTML. */
+function inline(s: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s<)]+)|\*\*([^*]+)\*\*/g;
+  let last = 0, m: RegExpExecArray | null, k = 0;
+  while ((m = re.exec(s))) {
+    if (m.index > last) out.push(s.slice(last, m.index));
+    if (m[1]) out.push(<a key={k++} href={m[2]} target="_blank" rel="noopener noreferrer">{m[1]}</a>);
+    else if (m[3]) out.push(<a key={k++} href={m[3]} target="_blank" rel="noopener noreferrer">↗</a>);
+    else out.push(<b key={k++}>{m[4]}</b>);
+    last = re.lastIndex;
+  }
+  if (last < s.length) out.push(s.slice(last));
+  return out;
+}
+function Brief({ text }: { text: string }) {
+  const blocks: ReactNode[] = [];
+  let ul: ReactNode[] = [];
+  const flush = () => { if (ul.length) { blocks.push(<ul key={blocks.length}>{ul}</ul>); ul = []; } };
+  for (const raw of text.split("\n")) {
+    const l = raw.trim();
+    const li = /^[-•]\s+/.test(l);
+    if (!li) flush();
+    if (!l) continue;
+    if (l.startsWith("## ")) blocks.push(<h3 key={blocks.length}>{inline(l.slice(3))}</h3>);
+    else if (li) ul.push(<li key={ul.length}>{inline(l.replace(/^[-•]\s+/, ""))}</li>);
+    else blocks.push(<p key={blocks.length}>{inline(l)}</p>);
+  }
+  flush();
+  return <>{blocks}</>;
+}
+
+export function TripBody() {
+  const t = useT();
+  const brief = useApp((s) => s.brief), loaded = useApp((s) => s.loaded), canEdit = useApp((s) => s.role !== "viewer");
+  const [editing, setEditing] = useState<string | null>(null);
+  const text = field(brief as Record<string, unknown> | null, "text");
+  const inBase = lang() === "en";
+  if (editing !== null)
+    return (
+      <form className="form" id="bf" onSubmit={(e) => { e.preventDefault(); if (editing !== text) db.setBrief(editing, inBase ? null : lang()); setEditing(null); useApp.getState().toast(t("Saved")); }}>
+        {!inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>}
+        <textarea id="bt" style={{ minHeight: "55vh" }} value={editing} onChange={(e) => setEditing(e.target.value)} />
+        <div className="row"><button className="btn primary">{t("Save")}</button><button type="button" className="btn" id="bc" onClick={() => setEditing(null)}>{t("Cancel")}</button></div>
+      </form>
+    );
+  return (
+    <>
+      <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
+      <LangPicker />
+      <p className="small">{t("Flights, stays, bookings and to-dos. Claude reads this too, so keep it up to date.")}</p>
+      <div className="brief" id="briefView">{text ? <Brief text={text} /> : loaded ? t("Nothing here yet.") : t("Loading…")}</div>
+      <div className="row" style={{ marginTop: 10 }}>
+        {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing(text)}>{t("Edit")}</button>}
+        <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>{t("History")}</button>
+        <button className="btn" id="peopleBtn" onClick={() => useApp.getState().setView("people")}>{t("People")}</button>
+      </div>
+    </>
+  );
+}

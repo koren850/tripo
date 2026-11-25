@@ -1,0 +1,116 @@
+// The app's state (Zustand): the trip's data as the sync engine publishes it (places, brief, settings, languages), who is
+// signed in, the open screen, search, filters and per-phone preferences. Components read it with useApp(selector).
+import { create } from "zustand";
+import { QUICK, type Place, type QuickKey } from "../lib/places";
+import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
+import { EN, tk, type LangInfo } from "../i18n";
+import { t } from "../i18n";
+
+/** Filters: who a place suits, plus the on/off quick filters (QUICK in lib/places.ts). */
+export type Fx = { who: string } & Record<QuickKey, boolean>;
+export const NO_FX: Fx = { who: "", veg: false, indoor: false, free: false, xmas: false, calm: false };
+export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
+export type View = "list" | "detail" | "form" | "trip" | "activity" | "people";
+const ls = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
+};
+
+type State = {
+  // data (written by sync.ts)
+  places: Map<string, Place>;
+  brief: { text?: string } | null;
+  trip: TripCfg;           // trip settings (doc trip/config)
+  me: string | null;
+  role: string;            // owner | editor | viewer
+  onlineDevices: string[]; // session ids connected right now
+  mySession: string | null;
+  lang: string;            // UI and content language ("en" or one of the trip's languages)
+  langs: LangInfo[];       // languages this trip offers (English + docs i18n/<code>)
+  dictTick: number;        // bumps when the current dictionary changes (re-render)
+  homeId: string | null;   // the viewer's own stay
+  peopleTick: number;      // bumps when people/devices change
+  loaded: boolean;
+  signedOut: boolean;
+  error: string | null;
+  pending: number;
+  live: boolean;
+  online: string[];
+  lastSync: number;
+  // ui
+  view: View;
+  sel: string | null;      // selected place
+  formId: string | null;   // place being edited (null = new)
+  cat: string;
+  sub: string;             // sub-category within cat ("" = all)
+  fx: Fx;                  // quick filters across categories
+  filtersOpen: boolean;
+  sort: "near" | "rating";
+  q: string;
+  searching: boolean;
+  hideDone: boolean;
+  hideClaude: boolean;
+  hintOff: boolean;
+  snap: number;            // drawer: 0 closed, 1 half, 2 full
+  picking: ((ll: { lat: number; lng: number }) => void) | null;
+  fitTick: number;         // bump to make the map fit the visible places
+  actDoc: string | null;   // activity view filtered to one place
+  toastMsg: string | null;
+  // actions
+  toast: (t: string) => void;
+  openDetail: (id: string) => void;
+  openForm: (id: string | null) => void;
+  setView: (v: View) => void;
+  openHistory: (id: string) => void;
+  back: () => void;
+  setCat: (c: string) => void;
+  setSub: (s: string) => void;
+  setFx: (f: Partial<Fx>) => void;
+  setQ: (q: string) => void;
+  setSnap: (n: number) => void;
+  expand: (n: number) => void;
+  onRemote: (m: { col: string; id: string; by: string; action: string; data: Place | null }) => void;
+};
+
+let toastT: number | undefined;
+export const useApp = create<State>((set, get) => ({
+  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, live: false, online: [], lastSync: 0,
+  view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: ls.get("sort") === "rating" ? "rating" : "near", q: "", searching: false,
+  hideDone: false, hideClaude: ls.get("hideClaude") === "1", hintOff: ls.get("hint1") === "1",
+  snap: 1, picking: null, fitTick: 0, actDoc: null, toastMsg: null,
+
+  toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
+  openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, 1) }); },
+  openForm: (id) => set({ view: "form", formId: id, sel: id, snap: 2 }),
+  openHistory: (id) => set({ view: "activity", actDoc: id, snap: 2 }),
+  setView: (view) => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" ? { snap: 2, sel: null } : {}) }),
+  back: () => {
+    const { view, formId } = get();
+    if (view === "form" && formId) set({ view: "detail", sel: formId, picking: null });
+    else if (view === "activity" && get().actDoc === "brief") set({ view: "trip", actDoc: null });
+    else if (view === "activity" && get().actDoc && get().places.has(get().actDoc!)) set({ view: "detail", sel: get().actDoc, actDoc: null });
+    else if (view === "people") set({ view: "trip" });
+    else set({ view: "list", sel: null, picking: null });
+  },
+  setCat: (c) => set((s) => ({ cat: s.cat === c && c !== "all" ? "all" : c, sub: "", view: "list", sel: null, fitTick: s.fitTick + 1 })),
+  setSub: (sub) => set((s) => ({ sub: s.sub === sub ? "" : sub, view: "list", sel: null, fitTick: s.fitTick + 1 })),
+  setFx: (f) => set((s) => ({ fx: { ...s.fx, ...f }, view: "list", sel: null, fitTick: s.fitTick + 1 })),
+  setQ: (q) => set((s) => ({ q, view: "list", sel: s.view === "list" ? s.sel : null, snap: Math.max(s.snap, 1) })),
+  setSnap: (snap) => set({ snap }),
+  expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, 2)) })),
+  onRemote: (m) => {
+    const me = get().me;
+    if (!m.by || m.by === me || m.col !== "places") return;
+    const d = m.data as Record<string, any> | null, l = get().lang;
+    const name = d?.tr?.[l]?.name || d?.name || t("a place");
+    const msg = m.action === "create" ? tk("{who} added {name}") : m.action === "delete" ? tk("{who} deleted {name}") : m.action === "restore" ? tk("{who} restored {name}") : tk("{who} updated {name}");
+    get().toast(t(msg, { who: m.by, name }));
+    if (m.action === "delete" && get().sel === m.id && get().view !== "form") set({ view: "list", sel: null });
+  },
+}));
+
+export const prefs = {
+  hideClaude: (v: boolean) => { ls.set("hideClaude", v ? "1" : "0"); useApp.setState({ hideClaude: v }); },
+  sort: (v: "near" | "rating") => { ls.set("sort", v); useApp.setState({ sort: v }); },
+  hintOff: () => { ls.set("hint1", "1"); useApp.setState({ hintOff: true }); },
+};

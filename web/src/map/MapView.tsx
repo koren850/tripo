@@ -1,0 +1,277 @@
+// The map (Leaflet): the trip's tiles (/tiles, Esri World Street Map style), place pins drawn on a canvas, stays as
+// houses, the "where am I" dot, and the limits and start view from the trip settings.
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { useApp } from "../data/store";
+import { useVisible } from "../lib/visible";
+import { CATS, HOME, catOf, catSvg, col, isStay, stayLabel, type Place } from "../lib/places";
+import { field, t, useLangKey } from "../i18n";
+import { isWide, sheetVisible } from "../lib/layout";
+import { resumeLocating, useLoc } from "../lib/locate";
+import { tripCity, type TripCfg } from "../lib/trip";
+
+/* All pins except the selected one are drawn on ONE canvas: pinch-zoom moves a single element instead of ~180 DOM markers.
+   Each pin look is an SVG rasterised once to an offscreen canvas ("sprite"). */
+type Pin = { id: string; p: Place; ll: L.LatLng };
+const pinPath = (o: number, w: number, rb: number) => {
+  const R = w / 2;
+  return `M${o + R} ${o}A${R} ${R} 0 0 1 ${o + w} ${o + R}A${R} ${R} 0 0 1 ${o + R} ${o + w}L${o + rb} ${o + w}A${rb} ${rb} 0 0 1 ${o} ${o + w - rb}L${o} ${o + R}A${R} ${R} 0 0 1 ${o + R} ${o}Z`;
+};
+type Sprite = { img: HTMLImageElement | HTMLCanvasElement; D: number; s: number; ok: boolean };
+const sprites = new Map<string, Sprite>();
+function sprite(cat: string, sm: boolean, must: boolean, color: string, gold: string, onReady: () => void): Sprite {
+  const k = [cat, sm, must, color, gold].join("|");
+  let sp = sprites.get(k);
+  if (sp) return sp;
+  const s = sm ? 22 : 30, bw = sm ? 1.5 : 2, is = sm ? 11 : 15, D = Math.ceil(s * 1.5) + 12, c = D / 2, r = Math.min(3, Math.ceil(devicePixelRatio || 1));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${D * r}" height="${D * r}" viewBox="0 0 ${D} ${D}"><defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity=".35"/></filter></defs>` +
+    `<g transform="translate(${c - s / 2} ${c - s / 2}) rotate(-45 ${s / 2} ${s / 2})">${must ? `<path d="${pinPath(-2, s + 4, 6)}" fill="${gold}" filter="url(#f)"/>` : `<path d="${pinPath(0, s, 4)}" fill="#fff" filter="url(#f)"/>`}<path d="${pinPath(bw, s - 2 * bw, Math.max(4 - bw, 1))}" fill="${color}"/></g>` +
+    `<svg x="${c - is / 2}" y="${c - is / 2}" width="${is}" height="${is}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(cat)].i}</svg></svg>`;
+  const img = new Image();
+  const created: Sprite = { img, D, s, ok: false };
+  img.onload = () => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = D * r;
+    cv.getContext("2d")!.drawImage(img, 0, 0);
+    created.img = cv; created.ok = true; onReady();
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  sprites.set(k, created);
+  return created;
+}
+
+let pal: { gold: string; cols: Record<string, string> } | null = null;
+function palette() {
+  if (pal) return pal;
+  const cs = getComputedStyle(document.documentElement), cols: Record<string, string> = {};
+  for (const c of Object.keys(CATS)) cols[c] = cs.getPropertyValue("--c-" + c).trim();
+  return (pal = { gold: cs.getPropertyValue("--gold").trim(), cols });
+}
+
+/** How far out you can zoom: a city trip stays at city level; with no trip area yet, the whole world. */
+const isWorld = (t: TripCfg) => t.bounds[1][0] - t.bounds[0][0] > 20;
+/** Where the map starts before it zooms to the places: street level in the trip's city, the whole world without one. */
+const startZoom = (t: TripCfg) => (isWorld(t) ? 2 : 15);
+const minZoomFor = (t: TripCfg) => (isWorld(t) ? 2 : (t.offline?.minZoom ?? 12) + 1);
+
+export default function MapView() {
+  const el = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const pins = useRef<Pin[]>([]);
+  const layerRef = useRef<any>(null);
+  const selMarker = useRef<L.Marker | null>(null);
+  const stays = useRef(new Map<string, L.Marker>());
+  const { rows } = useVisible();
+  const places = useApp((s) => s.places), sel = useApp((s) => s.sel), view = useApp((s) => s.view);
+  const fitTick = useApp((s) => s.fitTick), q = useApp((s) => s.q), loaded = useApp((s) => s.loaded);
+  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), lang = useLangKey();
+
+  /* create the map once */
+  useEffect(() => {
+    const tr = useApp.getState().trip;
+    const map = L.map(el.current!, {
+      zoomControl: false, attributionControl: false, minZoom: minZoomFor(tr), maxZoom: 19,
+      maxBounds: tr.bounds, maxBoundsViscosity: 0.8,
+    }).setView([HOME.lat, HOME.lng], startZoom(tr));
+    mapRef.current = map;
+    L.tileLayer("/tiles/{z}/{x}/{y}.jpg", {
+      tileSize: 512, zoomOffset: -1, minZoom: 2, maxZoom: 19, minNativeZoom: 2, maxNativeZoom: 17,
+      updateWhenZooming: false, keepBuffer: 3, errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+    }).addTo(map);
+
+
+    map.createPane("pins").style.zIndex = "590";
+    const smallPins = () => map.getZoom() < 15;
+    const PinLayer = (L.Canvas as any).extend({
+      options: { pane: "pins", padding: 0.15 },
+      onAdd(this: any) { (L.Canvas.prototype as any).onAdd.call(this); this._container.style.pointerEvents = "none"; },
+      _update(this: any) {
+        if (this._map._animatingZoom && this._bounds) return;
+        (L.Renderer.prototype as any)._update.call(this);
+        const b = this._bounds, z = b.getSize(), r = Math.min(2, devicePixelRatio || 1), c = this._container;
+        L.DomUtil.setPosition(c, b.min);
+        // Reallocating the canvas is expensive (≈20 MB at 3x): only when its size really changes. 2x is sharp enough for pins.
+        const w = Math.round(r * z.x), h = Math.round(r * z.y);
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.width = z.x + "px"; c.style.height = z.y + "px"; }
+        this._r = r; this.paint();
+      },
+      paint(this: any) {
+        const b = this._bounds, ctx = this._ctx;
+        if (!b || !ctx || !this._map) return;
+        const r = this._r || 1;
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, this._container.width, this._container.height);
+        ctx.setTransform(r, 0, 0, r, -b.min.x * r, -b.min.y * r);
+        const { gold, cols } = palette(), sm = smallPins();
+        for (const it of pins.current) {
+          const pt = map.latLngToLayerPoint(it.ll);
+          if (pt.x < b.min.x - 30 || pt.x > b.max.x + 30 || pt.y < b.min.y - 10 || pt.y > b.max.y + 50) continue;
+          const c = catOf(it.p.cat);
+          const color = cols[c];
+          const sp = sprite(c, sm, !!it.p.must, color, gold, () => this.paintSoon());
+          if (!sp.ok) continue;
+          ctx.globalAlpha = it.p.done ? 0.45 : 1;
+          ctx.drawImage(sp.img, pt.x - sp.D / 2, pt.y - sp.s / 2 - sp.D / 2, sp.D, sp.D);
+        }
+        ctx.globalAlpha = 1;
+      },
+      // Many sprites finish loading at start-up: one repaint per frame, not one per sprite.
+      paintSoon(this: any) { if (this._raf) return; this._raf = requestAnimationFrame(() => { this._raf = 0; this.paint(); }); },
+    });
+    const layer = new PinLayer().addTo(map);
+    layerRef.current = layer;
+    // Pin colours come from CSS variables: read them once, and again when the phone switches light/dark.
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const onTheme = () => { pal = null; layer.paint(); };
+    mq.addEventListener?.("change", onTheme);
+
+    const hitPin = (cp: L.Point) => {
+      const s = smallPins() ? 22 : 30, rad = Math.max(s / 2 + 5, 19);
+      for (let i = pins.current.length - 1; i >= 0; i--) {
+        const q = map.latLngToContainerPoint(pins.current[i].ll);
+        if (Math.hypot(cp.x - q.x, cp.y - (q.y - s / 2)) <= rad) return pins.current[i].id;
+      }
+      return null;
+    };
+    (window as any).__pinPts = () => {
+      const R = map.getContainer().getBoundingClientRect(), s = smallPins() ? 22 : 30;
+      return pins.current.map((it) => { const q = map.latLngToContainerPoint(it.ll); return { id: it.id, x: R.left + q.x, y: R.top + q.y - s / 2 }; });
+    };
+    map.on("click", (e: L.LeafletMouseEvent) => {
+      const st = useApp.getState();
+      if (st.picking) { st.picking(e.latlng); return; }
+      const h = hitPin(e.containerPoint);
+      if (h) return st.openDetail(h);
+      if (st.snap > 0 && !isWide()) st.setSnap(0);
+    });
+    const onResize = () => map.invalidateSize();
+    addEventListener("resize", onResize);
+    return () => { removeEventListener("resize", onResize); mq.removeEventListener?.("change", onTheme); map.remove(); };
+  }, []);
+
+  /* pins */
+  useEffect(() => {
+    const map = mapRef.current!;
+    pins.current = rows.filter(([id, p]) => p.lat != null && p.lng != null && id !== sel)
+      .sort(([, a], [, b]) => (+!!a.must - +!!b.must) || ((b.lat as number) - (a.lat as number)))
+      .map(([id, p]) => ({ id, p, ll: L.latLng(p.lat as number, p.lng as number) }));
+    layerRef.current?.paint();
+
+    // selected place: a DOM marker on top
+    selMarker.current?.remove(); selMarker.current = null;
+    const p = sel ? places.get(sel) : null;
+    if (p && p.lat != null && p.lng != null && !isStay(p)) {
+      const cls = ["pin", p.must ? "must" : "", p.done ? "done" : "", "sel"].join(" ");
+      const icon = L.divIcon({ className: "", html: `<div class="${cls}" style="--c:${col(p.cat)}">${catSvg(p.cat)}</div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
+      selMarker.current = L.marker([p.lat, p.lng], { icon, zIndexOffset: 900, title: field(p, "name") }).addTo(map);
+    }
+
+    // Stays: the viewer's own stay is the big house; other people's stays are smaller, labelled with who sleeps there.
+    const seen = new Set<string>();
+    for (const [id, sp] of places) {
+      if (!isStay(sp) || sp.lat == null || sp.lng == null) continue;
+      seen.add(id);
+      const mine = id === homeId, label = stayLabel(sp, me);
+      const key = `${mine}|${label}`;
+      let m = stays.current.get(id);
+      if (m && (m as any)._k !== key) { m.remove(); m = undefined; }
+      if (!m) {
+        const icon = mine
+          ? L.divIcon({ className: "", html: `<div class="home mine">${catSvg("stay")}</div>`, iconSize: [42, 42], iconAnchor: [21, 21] })
+          : L.divIcon({ className: "", html: `<div class="home fam" style="position:relative">${catSvg("stay")}<span class="stayl"></span></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+        m = L.marker([sp.lat, sp.lng], { icon, zIndexOffset: mine ? 1000 : 950, keyboard: true, title: label }).addTo(map);
+        (m as any)._k = key;
+        m.on("click", () => useApp.getState().openDetail(id));
+        stays.current.set(id, m);
+        const lab = m.getElement()?.querySelector(".stayl");
+        if (lab) lab.textContent = Array.isArray(sp.guests) && sp.guests.length ? sp.guests.join(" & ") : field(sp, "short") || t("Stay");
+      } else m.setLatLng([sp.lat, sp.lng]);
+    }
+    for (const [id, m] of stays.current) if (!seen.has(id)) { m.remove(); stays.current.delete(id); }
+  }, [rows, sel, places, me, homeId, lang]);
+
+  /* centre the selected place above the drawer */
+  useEffect(() => {
+    if (view !== "detail" || !sel) return;
+    const p = useApp.getState().places.get(sel);
+    if (!p || p.lat == null || p.lng == null) return;
+    const map = mapRef.current!;
+    requestAnimationFrame(() => {
+      const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
+      const z = Math.max(map.getZoom(), 16);
+      map.setView(map.unproject(map.project([p.lat as number, p.lng as number], z).add(off), z), z);
+    });
+  }, [sel, view]);
+
+  /* fit visible places after a filter change, a search pause, or first load */
+  const fit = () => {
+    const map = mapRef.current!;
+    const pts = rows.filter(([, p]) => p.lat != null).map(([, p]) => [p.lat, p.lng] as [number, number]);
+    if (!pts.length) return;
+    pts.push([HOME.lat, HOME.lng]);
+    const pad = isWide() ? { paddingTopLeft: [440, 120] as [number, number], paddingBottomRight: [40, 40] as [number, number] }
+      : { paddingTopLeft: [30, 120] as [number, number], paddingBottomRight: [30, sheetVisible() + 20] as [number, number] };
+    map.fitBounds(pts, { ...pad, maxZoom: 16 });
+  };
+  const firstFit = useRef(false);
+  useEffect(() => { if (fitTick) fit(); }, [fitTick]);
+  useEffect(() => { if (loaded && !firstFit.current && rows.length) { firstFit.current = true; fit(); } }, [loaded, rows.length]);
+  useEffect(() => { if (!q) return; const t = setTimeout(fit, 450); return () => clearTimeout(t); }, [q]);
+
+  /* recentre on the Airbnb */
+  useEffect(() => {
+    const h = () => {
+      const map = mapRef.current!, z = 16;
+      const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
+      map.setView(map.unproject(map.project([HOME.lat, HOME.lng], z).add(off), z), z);
+    };
+    addEventListener("pt:home", h);
+    const c = () => { const m = mapRef.current!.getCenter(); (window as any).__mapCenter = { lat: m.lat, lng: m.lng }; };
+    mapRef.current!.on("moveend", c); c();
+    return () => removeEventListener("pt:home", h);
+  }, []);
+
+  /* a different trip area (settings loaded or changed): new limits, and look at it */
+  const trip = useApp((s) => s.trip);
+  const tripKey = JSON.stringify([trip.bounds, trip.center]);
+  const firstTrip = useRef(tripKey);
+  useEffect(() => {
+    const map = mapRef.current!;
+    map.setMinZoom(minZoomFor(trip)); map.setMaxBounds(trip.bounds);
+    if (tripKey !== firstTrip.current) { firstTrip.current = tripKey; if (!useApp.getState().places.size) map.setView([trip.center.lat, trip.center.lng], startZoom(trip)); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripKey]);
+
+  /* my location: blue dot with an accuracy ring; centred (above the drawer) when asked */
+  const pos = useLoc((s) => s.pos), follow = useLoc((s) => s.follow);
+  const meDot = useRef<{ dot: L.Marker; ring: L.Circle } | null>(null);
+  const zooming = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current!;
+    map.on("dragstart zoomstart", () => { if (!zooming.current) useLoc.setState({ centred: false }); });
+    resumeLocating();
+  }, []);
+  useEffect(() => {
+    const map = mapRef.current!;
+    if (!pos) { if (meDot.current) { meDot.current.dot.remove(); meDot.current.ring.remove(); meDot.current = null; } return; }
+    const ll = L.latLng(pos.lat, pos.lng);
+    if (!meDot.current) {
+      const icon = L.divIcon({ className: "", html: '<div class="medot" id="meDot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
+      meDot.current = {
+        ring: L.circle(ll, { radius: pos.acc, interactive: false, className: "mering", weight: 1 }).addTo(map),
+        dot: L.marker(ll, { icon, zIndexOffset: 1100, interactive: false, keyboard: false }).addTo(map),
+      };
+    } else { meDot.current.dot.setLatLng(ll); meDot.current.ring.setLatLng(ll).setRadius(pos.acc); }
+  }, [pos]);
+  useEffect(() => {
+    const p = useLoc.getState().pos;
+    if (!follow || !p) return;
+    const map = mapRef.current!, z = Math.max(map.getZoom(), 16);
+    const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
+    zooming.current = true;
+    map.setView(map.unproject(map.project([p.lat, p.lng], z).add(off), z), z);
+    setTimeout(() => { zooming.current = false; useLoc.setState({ centred: true }); }, 400);
+  }, [follow]);
+
+  return <div id="map" ref={el} aria-label={trip.city ? t("Map of {city}", { city: tripCity() }) : t("Map")} />;
+}

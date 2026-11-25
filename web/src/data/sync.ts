@@ -1,0 +1,423 @@
+// Data layer: IndexedDB copy of every doc (instant start, works offline), live updates over a WebSocket,
+// catch-up by sequence number after any gap, and an offline outbox for edits. Field-level PATCHes, so two
+// people editing different fields of the same place never overwrite each other.
+//
+// Sequence numbers: every change on the server gets a global, increasing `seq`. `seq` here only advances when we are
+// sure we have everything up to it (a completed pull, or a live message that directly follows the last one). Any gap
+// triggers a catch-up pull, so a missed message can never be skipped for good.
+import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
+import { get, set, del, createStore } from "idb-keyval";
+import { useApp } from "./store";
+import { homeOf, setHome, type Place, HOME } from "../lib/places";
+import { t, tk, isLang, setLang, lang, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
+
+type Data = Record<string, unknown>;
+type Doc = { col: string; id: string; seq: number; deleted?: boolean; data: Data | null };
+type Op = { key: string; kind: "patch" | "set" | "delete"; col: string; id: string; body?: Data; at: number };
+
+// Each trip has its own web address, so the browser keeps each trip's copy apart by itself.
+const idb = createStore("trip-map", "kv");
+/** Phones that had the first version kept their copy under the first trip's name: move it over once (with any edits
+ *  still waiting to be sent), then delete the old database. */
+async function moveOldCopy() {
+  // The first version named its store after the trip ("<city>-trip"); this one always uses "trip-map".
+  if ((await get(DOCS_KEY, idb)) !== undefined) return;
+  const OLD = (await indexedDB.databases?.())?.map((d) => d.name).find((n) => n && n !== "trip-map" && /-trip$/.test(n));
+  if (!OLD) return;
+  const keys = [DOCS_KEY, SEQ_KEY, OUT_KEY, ME_KEY, LANG_KEY];
+  const db = await new Promise<IDBDatabase>((ok, fail) => { const r = indexedDB.open(OLD); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
+  try {
+    const vals = await new Promise<unknown[]>((ok, fail) => {
+      const st = db.transaction("kv").objectStore("kv"), out: unknown[] = [];
+      keys.forEach((k, i) => { const r = st.get(k); r.onsuccess = () => { out[i] = r.result; }; });
+      st.transaction.oncomplete = () => ok(out); st.transaction.onerror = () => fail(st.transaction.error);
+    });
+    for (const [i, v] of vals.entries()) if (v !== undefined) await set(keys[i], v, idb);
+  } finally { db.close(); } // closed first, or the delete below would wait forever
+  indexedDB.deleteDatabase(OLD);
+}
+const DOCS_KEY = "docs.v2", OUT_KEY = "outbox.v2", SEQ_KEY = "seq.v2", ME_KEY = "me.v2", LANG_KEY = "docslang.v2";
+
+const docs = new Map<string, Doc>(); // "col/id" → doc
+let seq = 0;
+let outbox: Op[] = [];
+let ws: WebSocket | null = null;
+let wsBackoff = 1000;
+let pingT: number | undefined, reconnectT: number | undefined, connectT: number | undefined, pongT: number | undefined;
+let signedOutNow = false;
+const pathOf = (col: string, id: string) => `${col}/${id}`;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
+const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
+
+/* ---------- publish to the UI (structurally shared: unchanged places keep their object, so nothing re-renders) ---------- */
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+let lastStrings: unknown = null;
+dictSource((l) => { const s = docs.get(pathOf("i18n", l))?.data?.strings; return s && typeof s === "object" ? s as Record<string, string> : null; });
+function publish() {
+  const prev = useApp.getState().places;
+  const next = new Map<string, Place>();
+  let brief: Data | null = null, cfg: Data | null = null;
+  const langs: LangInfo[] = [EN];
+  for (const d of docs.values()) {
+    if (d.deleted || !d.data) continue;
+    if (d.col === "places") next.set(d.id, d.data as Place);
+    else if (d.col === "trip" && d.id === "brief") brief = d.data;
+    else if (d.col === "trip" && d.id === "config") cfg = d.data;
+    else if (d.col === "i18n" && isLang(d.id) && d.id !== "en") langs.push({ code: d.id, name: typeof d.data.name === "string" ? d.data.name : d.id });
+  }
+  // Pending local edits are shown on top of server data until they are confirmed.
+  for (const op of outbox) {
+    if (op.col !== "places") { if (op.col === "trip" && op.id === "brief" && op.body) brief = applyPatch(brief || {}, op.body); continue; }
+    if (op.kind === "delete") next.delete(op.id);
+    else if (op.kind === "set") next.set(op.id, op.body as Place);
+    else { const cur = next.get(op.id); if (cur) next.set(op.id, applyPatch(cur, op.body!) as Place); }
+  }
+  let changed = next.size !== prev.size;
+  for (const [id, p] of next) {
+    const old = prev.get(id);
+    if (old && same(old, p)) next.set(id, old); else changed = true;
+  }
+  const st = useApp.getState();
+  const places = changed ? next : prev;
+  const homeId = homeOf(places, st.me);
+  const hp = homeId ? places.get(homeId) : undefined;
+  const homeMoved = homeId !== st.homeId || (hp && (hp.lat !== prevHome.lat || hp.lng !== prevHome.lng));
+  if (homeMoved) { setHome(hp, homeId); prevHome = { lat: hp?.lat, lng: hp?.lng }; }
+  const strings = lang() === "en" ? null : (docs.get(pathOf("i18n", lang()))?.data?.strings as Record<string, string> | undefined) || null;
+  if (strings && strings !== lastStrings) { lastStrings = strings; dictChanged(strings); }
+  const langsChanged = !same(st.langs, langs);
+  useApp.setState({
+    ...(changed ? { places: next } : {}),
+    ...(homeMoved ? { homeId, ...(changed ? {} : { places: new Map(places) }) } : {}), // distances changed: re-render the list
+    ...(same(st.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
+    ...tripState(cfg, st.trip),
+    ...(langsChanged ? { langs } : {}),
+    pending: outbox.length,
+  });
+  if (langsChanged) markPage();
+}
+/** Trip settings: only replaced (and the map told) when they really change. */
+function tripState(cfg: Data | null, cur: TripCfg) {
+  const next = readCfg(cfg);
+  if (same(next, cur)) { document.title = tripTitle(); return {}; } // (the language may have changed)
+  setTrip(next); document.title = tripTitle();
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", (next.city || next.title).slice(0, 12));
+  if (!HOME.id) { HOME.lat = next.center.lat; HOME.lng = next.center.lng; }
+  return { trip: next };
+}
+const applyPatch = (o: Data, p: Data) => {
+  const n = { ...o };
+  for (const [k, v] of Object.entries(p)) {
+    if (UNSAFE.has(k)) continue;
+    if (k === "tr" && v && typeof v === "object") { n.tr = mergeTr(o.tr, v as Data); continue; } // same merge as the server
+    v === null ? delete n[k] : (n[k] = v);
+  }
+  return n;
+};
+function mergeTr(old: unknown, inc: Data) {
+  const tr: Record<string, Data> = {};
+  for (const [l, v] of Object.entries((old as Record<string, Data>) || {})) tr[l] = { ...v };
+  for (const [l, v] of Object.entries(inc)) {
+    if (UNSAFE.has(l)) continue;
+    if (v === null) { delete tr[l]; continue; }
+    tr[l] = { ...(tr[l] || {}) };
+    for (const [k, x] of Object.entries(v as Data)) { if (UNSAFE.has(k)) continue; x === null || x === "" ? delete tr[l][k] : (tr[l][k] = x); }
+  }
+  return tr;
+}
+let prevHome: { lat?: number | null; lng?: number | null } = {};
+let publishT = 0;
+const publishSoon = () => { if (publishT) return; publishT = requestAnimationFrame(() => { publishT = 0; publish(); }); };
+
+let persistT: number | undefined;
+function persist() {
+  clearTimeout(persistT);
+  persistT = window.setTimeout(() => { set(DOCS_KEY, [...docs.values()], idb).catch(() => {}); set(SEQ_KEY, seq, idb).catch(() => {}); }, 1000);
+}
+const saveOutbox = () => set(OUT_KEY, outbox, idb).catch(() => {});
+
+// Only the viewer's language of each translation is kept (the server sends just that one; live messages carry all).
+function trimTr(data: Data | null) {
+  if (!data || !data.tr) return data;
+  const { tr, ...rest } = data as Data & { tr: Record<string, Data> };
+  const l = lang();
+  return tr && Object.hasOwn(tr, l) ? { ...rest, tr: { [l]: tr[l] } } : rest;
+}
+function apply(d: Doc, force = false) {
+  const k = pathOf(d.col, d.id), cur = docs.get(k);
+  // Already have this or newer. A forced (full) pull may replace the same version, never a newer one that arrived meanwhile.
+  if (cur && (force ? cur.seq > d.seq : cur.seq >= d.seq)) return false;
+  d = { ...d, data: trimTr(d.data) };
+  docs.set(k, d);
+  return true;
+}
+
+/* ---------- sign-out: the link was removed or replaced ---------- */
+async function signedOut() {
+  if (signedOutNow) return;
+  signedOutNow = true;
+  clearTimeout(reconnectT); clearInterval(pingT);
+  try { ws?.close(); } catch {}
+  docs.clear(); outbox = []; seq = 0;
+  useApp.setState({ signedOut: true, error: t("You’re signed out. Open your personal link again to sign in."), loaded: false, places: new Map(), brief: null, live: false });
+  // Don't leave the trip on a device that no longer has access.
+  await Promise.all([del(DOCS_KEY, idb), del(OUT_KEY, idb), del(SEQ_KEY, idb), del(ME_KEY, idb), del(LANG_KEY, idb)]).catch(() => {});
+  try { await caches.delete("pt-media-v2"); } catch {}
+}
+
+/* ---------- catch-up over HTTP ---------- */
+let pulling: Promise<void> | null = null, pullAgain = false;
+let fullAgain = false;
+/** full: fetch everything again (after a language change, to get that language's translations). */
+export function pull(full = false): Promise<void> {
+  if (signedOutNow) return Promise.resolve();
+  if (pulling) { pullAgain = true; fullAgain ||= full; return pulling; } // a pull already running: go again after it
+  pulling = (async () => {
+    const since = full ? 0 : seq;
+    const r = await fetch(`/api/docs?since=${since}&lang=${lang()}`, { credentials: "same-origin", cache: "no-store" });
+    if (r.status === 401) { await signedOut(); return; }
+    if (!r.ok) throw new Error("unavailable");
+    const j = await r.json();
+    if (j.me) {
+      const meChanged = useApp.getState().me !== j.me;
+      useApp.setState({ me: j.me, role: j.role || "editor", mySession: j.device || null });
+      set(ME_KEY, { me: j.me, role: j.role }, idb).catch(() => {});
+      if (meChanged) publish();
+    }
+    let changed = false;
+    for (const d of j.docs as Doc[]) changed = apply(d, full) || changed;
+    // The person's language follows them across devices (its dictionary just arrived with these docs).
+    if (j.me && isLang(j.lang) && j.lang !== lang() && !langLocal) setLang(j.lang).then(() => pull(true)).catch(() => {});
+    if (full) set(LANG_KEY, lang(), idb).catch(() => {});
+    if (j.seq > seq) seq = j.seq;
+    useApp.setState({ loaded: true, error: null, lastSync: Date.now() });
+    if (changed) { persist(); publish(); } else persist();
+  })().finally(() => {
+    pulling = null;
+    if (pullAgain) { const f = fullAgain; pullAgain = fullAgain = false; pull(f).catch(() => {}); }
+  });
+  return pulling;
+}
+
+/* ---------- outbox ---------- */
+let flushing = false, flushRetry = 1000, flushT: number | undefined;
+async function flush() {
+  if (flushing || signedOutNow || !navigator.onLine || !outbox.length) return;
+  flushing = true;
+  let retry = false;
+  try {
+    while (outbox.length) {
+      const op = outbox[0];
+      const method = op.kind === "set" ? "PUT" : op.kind === "patch" ? "PATCH" : "DELETE";
+      let r: Response;
+      try {
+        r = await fetch(`/api/doc/${op.col}/${encodeURIComponent(op.id)}`, {
+          method, credentials: "same-origin",
+          headers: op.body ? { "content-type": "application/json" } : undefined,
+          body: op.body ? JSON.stringify(op.body) : undefined,
+        });
+      } catch { retry = true; break; } // offline or flaky: keep it queued
+      if (r.status === 401) { await signedOut(); return; }
+      if (r.status >= 500 || r.status === 429) { retry = true; break; }
+      const res = r.ok ? await r.json().catch(() => null) : null;
+      if (r.ok && !res?.ok) { retry = true; break; } // a 200 that isn't our API (captive portal, proxy): try again later
+      outbox.shift(); saveOutbox();
+      if (res?.seq && res.data !== undefined) { apply({ col: op.col, id: op.id, seq: res.seq, deleted: !res.data, data: res.data }); persist(); }
+      if (!r.ok) {
+        const why = r.status === 404 ? tk("That place was deleted on another phone, so your change was dropped.")
+          : r.status === 403 ? tk("You can only view this map, so your change wasn’t saved.") : tk("A change couldn’t be saved and was dropped.");
+        useApp.getState().toast(t(why));
+      }
+      publishSoon();
+    }
+    flushRetry = 1000;
+  } finally {
+    flushing = false;
+    useApp.setState({ pending: outbox.length });
+    if (retry && outbox.length) { clearTimeout(flushT); flushT = window.setTimeout(flush, flushRetry); flushRetry = Math.min(flushRetry * 2, 30000); }
+  }
+}
+
+function queue(op: Omit<Op, "key" | "at">) {
+  if (useApp.getState().role === "viewer") { useApp.getState().toast(t("You can only view this map.")); return; }
+  if (op.body) for (const k of Object.keys(op.body)) if (UNSAFE.has(k)) delete op.body[k];
+  // Coalesce repeated patches to the same doc while they wait (never into op 0, which may be in flight).
+  const last = outbox[outbox.length - 1];
+  if (last && outbox.length > 1 && op.kind === "patch" && last.kind === "patch" && last.col === op.col && last.id === op.id) {
+    last.body = { ...last.body, ...op.body, ...(last.body?.tr && op.body?.tr ? { tr: mergeTr(last.body.tr, op.body.tr as Data) } : {}) };
+  } else outbox.push({ ...op, key: uid(), at: Date.now() });
+  saveOutbox(); publish(); flush();
+}
+
+export const db = {
+  patchPlace: (id: string, fields: Data) => queue({ kind: "patch", col: "places", id, body: fields }),
+  createPlace: (id: string, body: Data) => queue({ kind: "set", col: "places", id, body }),
+  deletePlace: (id: string) => queue({ kind: "delete", col: "places", id }),
+  // In another language than the original (English), the edit is saved as that language's translation.
+  setBrief: (text: string, l: string | null = null) =>
+    queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }),
+};
+
+/* ---------- live socket ---------- */
+function connect() {
+  clearTimeout(reconnectT);
+  if (signedOutNow || !navigator.onLine) return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`);
+  ws = s;
+  clearTimeout(connectT);
+  connectT = window.setTimeout(() => { if (s.readyState === WebSocket.CONNECTING) s.close(); }, 8000); // stuck connecting
+  s.onopen = () => {
+    clearTimeout(connectT);
+    wsBackoff = 1000;
+    useApp.setState({ live: true });
+    pull().catch(() => {}); // fill any gap while we were disconnected
+    flush();
+    clearInterval(pingT);
+    // Half-open sockets (Wi-Fi → mobile data) look alive forever: ping, and drop the socket if no pong comes back.
+    pingT = window.setInterval(() => {
+      if (s.readyState !== 1) return;
+      s.send("ping");
+      clearTimeout(pongT);
+      pongT = window.setTimeout(() => s.close(), 10000);
+    }, 25000);
+  };
+  s.onmessage = (e) => {
+    if (e.data === "pong") { clearTimeout(pongT); return; }
+    let m: any; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === "presence") { useApp.setState({ online: m.online, onlineDevices: m.devices || [] }); return; }
+    if (m.type === "signedout") { signedOut(); return; }
+    if (m.type === "people") { useApp.setState((st) => ({ peopleTick: st.peopleTick + 1 })); return; }
+    if (m.type !== "doc") return;
+    const fresh = apply({ col: m.col, id: m.id, seq: m.seq, deleted: m.deleted, data: m.data });
+    if (m.seq === seq + 1) seq = m.seq;             // contiguous: safe to advance
+    else if (m.seq > seq) pull().catch(() => {});    // gap: fetch what we missed (seq advances when that completes)
+    if (fresh) {
+      persist(); publishSoon();
+      useApp.setState({ lastSync: Date.now() });
+      useApp.getState().onRemote(m);
+    }
+  };
+  s.onclose = () => {
+    clearInterval(pingT); clearTimeout(pongT); clearTimeout(connectT);
+    if (ws === s) ws = null;
+    useApp.setState({ live: false, online: [] });
+    if (signedOutNow) return;
+    reconnectT = window.setTimeout(connect, wsBackoff);
+    wsBackoff = Math.min(wsBackoff * 2, 30000);
+  };
+  s.onerror = () => { try { s.close(); } catch {} };
+}
+
+/* ---------- start ---------- */
+let needFull = false;
+export async function start() {
+  try {
+    await moveOldCopy().catch(() => {});
+    const [d, s, o, me, dl] = await Promise.all([get(DOCS_KEY, idb), get(SEQ_KEY, idb), get(OUT_KEY, idb), get(ME_KEY, idb), get(LANG_KEY, idb)]);
+    if (dl !== lang()) needFull = true; // saved copy has another language's translations
+    if (Array.isArray(d)) for (const x of d as Doc[]) docs.set(pathOf(x.col, x.id), x);
+    if (typeof s === "number") seq = s;
+    if (Array.isArray(o)) outbox = o as Op[];
+    if (me && typeof me === "object") useApp.setState({ me: (me as any).me, role: (me as any).role || "editor" });
+    if (docs.size) { publish(); useApp.setState({ loaded: true }); }
+  } catch { /* private mode etc.: run from the network only */ }
+
+  try { await pull(needFull); } catch {
+    if (!docs.size) useApp.setState({ error: navigator.onLine ? t("Can’t reach the map right now. Retrying…") : t("You’re offline and this phone has no saved copy yet.") });
+  }
+  connect();
+  flush();
+
+  const wake = () => {
+    if (document.visibilityState !== "visible" || signedOutNow) return;
+    connect(); flush();
+    // Sockets on phones can die silently in the background: always catch up on return.
+    pull().catch(() => {});
+  };
+  document.addEventListener("visibilitychange", wake);
+  addEventListener("online", () => { wsBackoff = 1000; flushRetry = 1000; wake(); });
+  addEventListener("focus", wake);
+  // Safety net if the socket is down: poll slowly.
+  setInterval(() => { if (!useApp.getState().live && document.visibilityState === "visible") pull().catch(() => {}); }, 20000);
+}
+
+/* ---------- photos ---------- */
+async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
+  try { return await createImageBitmap(file); } catch { /* older Safari: fall back to an <img> */ }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+function encode(src: ImageBitmap | HTMLImageElement, max: number, q: number): Promise<Blob> {
+  const w = "naturalWidth" in src ? src.naturalWidth : src.width, h = "naturalHeight" in src ? src.naturalHeight : src.height;
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.getContext("2d")!.drawImage(src, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob((b) => { c.width = c.height = 0; b ? res(b) : rej(new Error("encode")); }, "image/jpeg", q));
+}
+export async function uploadPhoto(file: File): Promise<string> {
+  if (!navigator.onLine) throw Object.assign(new Error("offline"), { code: "offline" });
+  const img = await decode(file); // decoded once, drawn twice (less memory on iPhones)
+  const full = await encode(img, 1600, 0.85), small = await encode(img, 192, 0.72);
+  if ("close" in img) img.close();
+  const fd = new FormData();
+  fd.append("full", new File([full], "full.jpg", { type: "image/jpeg" }));
+  fd.append("small", new File([small], "small.jpg", { type: "image/jpeg" }));
+  const r = await fetch("/api/upload", { method: "POST", body: fd, credentials: "same-origin" });
+  if (r.status === 413) throw Object.assign(new Error("too_large"), { code: "too_large" });
+  if (!r.ok) throw new Error("upload failed");
+  return (await r.json()).id as string;
+}
+
+/* ---------- history ---------- */
+export type Entry = { id: number; at: number; who: string; action: string; col: string; doc_id: string; name: string; version: number; restorable: boolean; changes: Record<string, [unknown, unknown]> };
+export async function fetchActivity(params: Record<string, string | number | undefined>): Promise<Entry[]> {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+  const r = await fetch(`/api/activity?${q}`, { credentials: "same-origin", cache: "no-store" });
+  if (!r.ok) throw new Error("unavailable");
+  return r.json();
+}
+export async function restoreEntry(entry: number) {
+  const r = await fetch("/api/restore", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ entry }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "failed");
+  pull().catch(() => {});
+  return j;
+}
+
+/* ---------- language ---------- */
+let langLocal = false; // chosen on this device during this session: don't let a stale server value override it
+export async function chooseLang(l: string) {
+  if (!isLang(l)) return;
+  langLocal = true;
+  await setLang(l);
+  lastStrings = null; publish();
+  pull(true).catch(() => {}); // this language's translations (and its dictionary)
+  api("/api/me", { lang: l }).catch(() => {}); // saved to the person, so their other devices follow
+}
+
+/* ---------- people ---------- */
+export type Device = { id: string; person_id: string; created_at: number; last_seen: number | null; device: string | null; place: string | null };
+export type Person = { id: string; name: string; role: string; lang?: string; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
+async function api(path: string, body?: unknown) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", credentials: "same-origin", headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || "failed"), { code: j.error });
+  return j;
+}
+export const people = {
+  list: () => api("/api/people") as Promise<Person[]>,
+  add: (name: string, role: string, lang: string) => api("/api/people", { name, role, lang }) as Promise<{ person: Person; link: string }>,
+  setLang: (id: string, lang: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "lang", lang }),
+  newLink: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "link" }) as Promise<{ link: string }>,
+  revoke: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "revoke" }),
+  signOutAll: (id: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "signout" }),
+  signOutDevice: (id: string, device: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "signout-device", device }),
+  setRole: (id: string, role: string) => api(`/api/people/${encodeURIComponent(id)}`, { action: "role", role }),
+};

@@ -1,0 +1,15 @@
+// Call a trip's Claude connector from the command line, so maintenance edits are logged as Claude like any other.
+//   node scripts/mcp.mjs <base-url> <token-file> <tool> ['<json args>']
+//   node scripts/mcp.mjs <base-url> <token-file> --batch <file.json>    (file: [{tool, args}, …]; runs in order)
+import { readFileSync } from "node:fs";
+import { connector } from "./lib/connector.mjs";
+
+const [base, tokFile, tool, arg] = process.argv.slice(2);
+const call = connector(base, tokFile);
+const show = (v) => (typeof v === "string" ? v : JSON.stringify(v, null, 1));
+if (tool === "--batch") {
+  let ok = 0, fail = 0;
+  for (const j of JSON.parse(readFileSync(arg, "utf8"))) { try { await call(j.tool, j.args); ok++; } catch (e) { fail++; console.error(e.message); } }
+  console.log(`${ok} ok, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+} else console.log(show(await call(tool, JSON.parse(arg || "{}"))));

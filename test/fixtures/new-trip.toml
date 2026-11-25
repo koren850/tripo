@@ -1,0 +1,32 @@
+# A brand-new, empty trip that runs only on this computer (wrangler pages dev), to check the app works for any trip.
+# Not in trips/, so it is never deployed. See test/new-trip.mjs.
+name = "trip-map-local-test"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[vars]
+SITE_URL = "http://localhost:8788"
+ROOM = "local-test"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "local-test-trip"
+database_id = "00000000-0000-4000-8000-000000000001"
+
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "Room"
+script_name = "trip-map-live"
+
+[env.preview.vars]
+ROOM = "local-test-preview"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "local-test-trip-dev"
+database_id = "00000000-0000-4000-8000-000000000002"
+
+[[env.preview.durable_objects.bindings]]
+name = "LIVE"
+class_name = "Room"
+script_name = "trip-map-live"

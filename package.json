@@ -1,0 +1,37 @@
+{
+  "name": "trip-map",
+  "version": "1.0.0",
+  "description": "A private, shared trip map: live sync, offline, history, any language, Claude connector. Cloudflare Pages + D1, free plan.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p .",
+    "deploy:live": "cd live && wrangler deploy",
+    "test:local": "test/local.sh",
+    "new-trip": "node scripts/new-trip.mjs"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/leaflet": "^1.9.22",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "wrangler": "^4.167.0"
+  },
+  "dependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "idb-keyval": "^6.3.0",
+    "leaflet": "^1.9.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true
+}

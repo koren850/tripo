@@ -1,0 +1,43 @@
+// GET /tiles/<z>/<x>/<y>.jpg — a map tile of this trip (1024 px "retina" JPEG; the map shows it at 512 px, one zoom up).
+// Tiles are stored in the trip's database. One we don't have yet is drawn once by Esri World Street Map (the same style
+// as every tile), saved, and served from here from then on (phones also keep them). New tiles are only drawn inside the
+// trip's map area (trip/config.bounds), so nobody can fill the database with the rest of the world.
+// Only signed-in people get here (_middleware.js).
+const ESRI = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/export";
+const HEADERS = { "content-type": "image/jpeg", "Cache-Control": "private, max-age=2592000" };
+const notFound = () => new Response("not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+
+const WORLD = 2 * Math.PI * 6378137; // Web Mercator width in metres
+/** The tile's box in Web Mercator metres: [west, south, east, north]. */
+function mercatorBox(z, x, y) {
+  const w = WORLD / 2 ** z, west = -WORLD / 2 + x * w, north = WORLD / 2 - y * w;
+  return [west, north - w, west + w, north];
+}
+/** The tile's box in degrees: [[south, west], [north, east]]. */
+function degreeBox(z, x, y) {
+  const lng = (x) => (x / 2 ** z) * 360 - 180;
+  const lat = (y) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI;
+  return [[lat(y + 1), lng(x)], [lat(y), lng(x + 1)]];
+}
+const overlaps = (a, b) => a[0][0] < b[1][0] && a[1][0] > b[0][0] && a[0][1] < b[1][1] && a[1][1] > b[0][1];
+
+export async function onRequestGet({ params, env }) {
+  const z = Number(params.z), x = Number(params.x), y = Number(String(params.y).replace(/\.jpg$/, ""));
+  if (![z, x, y].every(Number.isInteger) || z < 1 || z > 16 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) return notFound();
+  const row = await env.DB.prepare("SELECT data FROM tiles WHERE z = ?1 AND x = ?2 AND y = ?3").bind(z, x, y).first();
+  if (row) return new Response(new Uint8Array(row.data), { headers: HEADERS }); // D1 returns BLOBs as number arrays
+
+  // Not stored yet: only inside the trip's area (far-out zooms, which cover the whole area in a few tiles, are always fine).
+  const cfg = await env.DB.prepare("SELECT json_extract(data, '$.bounds') b FROM docs WHERE col = 'trip' AND id = 'config' AND deleted = 0").first();
+  let bounds = null;
+  try { bounds = JSON.parse(cfg?.b || "null"); } catch {}
+  if (z > 8 && !(Array.isArray(bounds) && overlaps(degreeBox(z, x, y), bounds))) return notFound();
+
+  const r = await fetch(`${ESRI}?bbox=${mercatorBox(z, x, y).join(",")}&bboxSR=3857&imageSR=3857&size=1024,1024&format=jpg&dpi=192&f=image`, { cf: { cacheTtl: 86400 } });
+  if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return new Response("tile unavailable", { status: 502, headers: { "Cache-Control": "no-store" } });
+  const buf = await r.arrayBuffer();
+  // Keep only a real map picture (Esri answers some errors with a tiny image).
+  if (buf.byteLength > 30_000 && buf.byteLength < 1_900_000)
+    await env.DB.prepare("INSERT OR IGNORE INTO tiles (z, x, y, data, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(z, x, y, buf, Date.now()).run().catch(() => {});
+  return new Response(buf, { headers: HEADERS });
+}

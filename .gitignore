@@ -1,0 +1,16 @@
+.wrangler/
+node_modules/
+.dev.vars
+.tokens.json
+.links
+.mcp_token
+.tokens.preview.json
+.mcp_token.preview
+dist/
+backups/
+test/shots/
+wrangler.toml
+.links-*
+.tokens-*
+.mcp_token-*
+trips/*.toml

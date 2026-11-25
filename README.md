@@ -1,0 +1,93 @@
+# Trip map
+
+A private map for planning a trip together with the people you travel with. Everyone gets the same map on their phone:
+the places you want to see, eat at and visit, where each person is staying, and what's done. It updates live, keeps
+working with no signal, and runs entirely on Cloudflare's free plan.
+
+One copy of this code can host any number of trips. Each trip has its own web address and database, and
+**everything about a trip lives in its database**: places, photos, map tiles, people, languages, the trip's name, dates
+and map area. The code itself is the same for every trip.
+
+## What it does
+- **Shared and live.** When someone adds a place, wishlists it, marks it done or edits it, every other phone updates within about a second.
+- **Works offline.** The app, the trip's map and every photo are saved on each phone. Edits made offline are sent when the phone is back online.
+- **Nothing gets lost.** Every change is stored with who made it and when, and any version can be restored from the Activity screen.
+- **Everyone's own stay.** Each person's home (flat, hotel…) is their base for walking distances and the home button.
+- **Any languages.** A trip picks its languages; the interface and place texts are translated in its database, and each person chooses theirs. Right-to-left languages work too.
+- **Private.** Only people with a personal link can open a trip. The trip's owner adds people, cancels links and signs devices out.
+- **Works with Claude.** Each trip has a connector (MCP) so Claude can research places, add them with photos, translate, and answer questions about the trip.
+- **Free.** Cloudflare Pages, D1 and Durable Objects on the free plan, no card needed. A limit can pause a site until the next day; nothing is ever charged.
+
+## Start a trip
+The full guide is [docs/NEW-TRIP.md](docs/NEW-TRIP.md) (about 20 minutes of commands). In short:
+```sh
+npm install && git config core.hooksPath .githooks && npx wrangler login
+npx wrangler d1 create lisbon && npx wrangler d1 create lisbon-dev           # the trip's database and its test copy
+npx wrangler pages project create lisbon-trip --production-branch main       # its web address
+cp docs/trip-template.toml trips/lisbon.toml                                 # fill in the names, ids and address
+node scripts/new-trip.mjs lisbon --owner "Anna"                              # tables, you as owner, Claude
+scripts/deploy.sh lisbon main
+```
+Then open your link (in `.links-lisbon`) on your phone, add the trip's connector in claude.ai, and ask Claude to set the
+trip up: dates, map area, languages, your stay and the places you'd love.
+
+## Documentation
+| Read | For |
+|---|---|
+| [docs/NEW-TRIP.md](docs/NEW-TRIP.md) | Starting a trip step by step: Cloudflare, setup, Claude, inviting people, before, during and after the trip, troubleshooting |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running a trip: people and links, the Claude connector, history and backups, translations, free-plan limits |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works: data, writes and history, live sync, offline, stays, languages |
+| [docs/SECURITY.md](docs/SECURITY.md) | Who can get in, and the protections |
+| [CLAUDE.md](CLAUDE.md) | Rules for Claude Code sessions working on this repo |
+
+## How it fits together
+| Per trip | Shared by every trip |
+|---|---|
+| `trips/<trip>.toml` on your computer (not in git): its Cloudflare Pages project, database ids, address and live room | The app, the server functions and the Claude connector (this repo) |
+| Its D1 database: settings (`trip/config`), the brief, places, photos, map tiles, people and devices, languages, history | One live-updates worker per Cloudflare account (`live/`), with a separate room per trip |
+
+Trip settings (`trip/config`, set through Claude or the connector; checked by `checkTripConfig` in `lib/shared.js`):
+
+| Setting | What | Example |
+|---|---|---|
+| `title`, `city` | names in the app, page title and home-screen icon | `"Lisbon trip"`, `"Lisbon"` |
+| `start`, `end` | trip dates | `"2027-04-10"` |
+| `tz` | time zone | `"Europe/Lisbon"` |
+| `center` | where the map starts | `{ "lat": 38.711, "lng": -9.139 }` |
+| `bounds` | how far the map pans; "where am I" and new map tiles only work inside | `[[38.65, -9.25], [38.80, -9.05]]` |
+| `offline` | map area saved on phones (aim for ≤ 1000 tiles ≈ 90 MB) | `{ "bounds": …, "minZoom": 12, "maxZoom": 16 }` |
+| `local` | title and city in other languages | `{ "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } }` |
+
+## Development
+React 19, TypeScript, Vite, Zustand and Leaflet, with IndexedDB for the offline copy and a hand-written service worker.
+Server: Cloudflare Pages Functions, D1 (SQLite) and a Durable Object for live updates. Node.js 22 or newer.
+
+```sh
+npm run typecheck
+test/local.sh                     # every test, on this computer (free: no Cloudflare requests)
+test/local.sh e2e drawer          # just some of them
+scripts/deploy.sh <trip>          # a preview on the trip's test database (https://v2.<address>)
+git push                          # on main: builds the pushed commit and deploys every trip in trips/
+```
+
+**Tests.** `test/local.sh` runs the app with `wrangler pages dev` and checks it in two stages: a brand-new empty trip that
+Claude sets up from scratch, then a fictional "Sample trip" (`test/fixtures/seed-sample.mjs`: Lisbon, Anna and Ben, about
+120 made-up places) for everything else: two phones editing live, offline, history and restore, filters and search,
+languages, people and devices, location. Needs `npx playwright install chromium` once. For a deployed trip there is a
+light smoke test: `BASE=https://v2.<address> TOKENS_FILE=.tokens-<trip>-preview.json node test/trip-config.mjs`.
+
+**Deploying.** Pushing `main` runs `.githooks/pre-push`: it type-checks and builds the exact commit being pushed,
+deploys the live-updates worker if `live/` changed, then deploys every trip in your `trips/` folder and checks each one
+answers. If a step fails the push stops. A database change for every trip: `scripts/migrate.sh` (see
+[docs/OPERATIONS.md](docs/OPERATIONS.md#changing-the-database)).
+
+| Path | What |
+|---|---|
+| `web/src/` | The app: `data/sync.ts` (sync engine), `data/store.ts` (state), `lib/trip.ts` (trip settings), `map/`, `ui/`, `i18n/` |
+| `web/sw.template.js` | Service worker (what to keep offline comes from `/api/media`) |
+| `functions/` | Sign-in and security headers (`_middleware.js`), `/api/*`, photos, map tiles, manifest, Claude connector (`mcp/`) |
+| `lib/` | Shared by app and server: `shared.js` (languages, categories, settings check), `store.js` (the only write path: change, history, broadcast), `instructions.js` (Claude's guide) |
+| `live/` | The live-updates worker |
+| `scripts/` | `new-trip.mjs`, `deploy.sh`, `migrate.sh`, `mcp.mjs` (call a connector), `import-media.mjs` |
+| `translations/` | Ready-made interface translations (Russian, Ukrainian, Slovak) a trip can load with `set_ui_strings` |
+| `test/` | `local.sh` and the Playwright tests |

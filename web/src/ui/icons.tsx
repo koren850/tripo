@@ -1,0 +1,19 @@
+// The app's icons (inline SVG).
+import { catSvg } from "../lib/places";
+// Fixed, app-defined SVG markup only (never data from the database).
+const P = {
+  filter: '<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>',
+  locate: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/>',
+  nav: '<path d="M3 11l18-8-8 18-2-8z"/>', map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',
+  check: '<path d="M5 12l5 5 9-10"/>', star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>', back: '<path d="M15 5l-7 7 7 7"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>', plane: '<path d="M2.5 19h19M3 13l7 2 9-7a2 2 0 0 1 2.5 3L12 18H5z"/>',
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', bag: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+};
+export type IconName = keyof typeof P;
+export const Icon = ({ n, size, sw = 2 }: { n: IconName; size?: number; sw?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: P[n] }} />
+);
+export const CatIcon = ({ c }: { c?: string }) => <span className="ci" aria-hidden="true" dangerouslySetInnerHTML={{ __html: catSvg(c) }} />;
