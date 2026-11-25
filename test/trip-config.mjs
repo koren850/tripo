@@ -25,7 +25,7 @@ ok("page title comes from the trip settings", (await p.title()) === title, await
 ok("the trip has its settings (title, city, map area)", !!(cfg.c.title && cfg.c.city && cfg.c.bounds), JSON.stringify({ title: cfg.c.title, city: cfg.c.city }));
 const tiles = cfg.md.filter((u) => u.startsWith("/tiles/")), photos = cfg.md.filter((u) => u.startsWith("/_blob/"));
 ok("offline list: map tiles of the trip area", cfg.c.offline ? tiles.length > 0 && tiles.length <= 1500 : tiles.length === 0, `${tiles.length}`);
-ok("offline list: place photos", photos.length <= 2 * cfg.places, `${photos.length} for ${cfg.places} places`);
+ok("offline list: place photos (main photo and small version, plus small gallery photos)", photos.length <= 8 * cfg.places, `${photos.length} for ${cfg.places} places`);
 if (tiles.length) {
 const t1 = await p.evaluate(async (u) => { const r = await fetch(u); return [r.status, r.headers.get("content-type"), (await r.arrayBuffer()).byteLength]; }, tiles[0]);
 ok("a stored tile is served from the database", t1[0] === 200 && t1[1] === "image/jpeg" && t1[2] > 30000, JSON.stringify(t1));
