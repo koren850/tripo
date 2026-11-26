@@ -13,6 +13,8 @@ for (const k of Object.keys(PRESETS)) {
   const c = presetConfig(k), body = Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null));
   ok(`template "${k}" passes the settings check`, checkTripConfig(body) === null, checkTripConfig(body) || "");
 }
+ok("fields: a bad type is refused", checkTripConfig({ fields: [{ key: "km", label: "Distance", type: "miles" }] }) !== null);
+ok("filters: a field rule alone is enough", checkTripConfig({ filters: [{ key: "short", emoji: "⏱️", label: "Short", field: { key: "km", max: 10 } }] }) === null);
 ok("a template's categories replace the built-in ones", Object.keys(tripCategories(presetConfig("nature"))).join() === "trail,peak,water,hut,nature,village,practical,stay");
 ok("without a template: the built-in city categories", Object.keys(tripCategories({})).includes("food"));
 ok("an emoji icon is allowed, markup is not", checkTripConfig({ categories: { x1: { name: "X", icon: "🦌" } } }) === null && checkTripConfig({ categories: { x1: { name: "X", icon: "<img>" } } }) !== null);
@@ -36,6 +38,8 @@ try {
   await click(A.p, "#tplApply");
   ok("applying it: the editor shows the template's categories", await until(A.p, () => document.querySelector(".catrow b")?.textContent === "Trails"));
   ok("…and every phone's category chips change live", await until(B.p, () => [...document.querySelectorAll("#chips .chip")].some((c) => c.textContent.includes("Trails"))), (await chips(B.p)).slice(0, 6).join(" | "));
+  ok("the nature template switches every phone to the topographic map", await until(B.p, () => [...document.querySelectorAll(".leaflet-tile")].some((i) => /\/\d+t\.jpg$/.test(i.src))));
+  ok("a tile of the other style is never drawn", (await api(A.p, "/tiles/3/4/2.jpg")).status === 404);
   ok("places from categories it doesn't have still show (under the first)", (await B.p.evaluate(() => document.querySelectorAll("#scroll .card").length)) > 50);
 
   // edit: rename the first, give it an emoji icon and a colour, add a sub-category, add a category, a filter, save
@@ -60,6 +64,29 @@ try {
   const r = await api(A.p, "/api/doc/trip/config", { categories: { trail: { name: "X", icon: "<script>" } } }, "PATCH");
   ok("a bad icon is refused", r.status === 400 && /icon/.test(r.j?.message || ""));
   ok("editors can't change categories", (await api(B.p, "/api/doc/trip/config", { base: "none" }, "PATCH")).status === 403);
+  // place fields: a hike with distance and difficulty shows them, the "Under 10 km" filter finds it, bad values are refused
+  const hike = { name: "Testy Ridge Loop", cat: "trail", sub: "day", lat: 50.08, lng: 14.42, short: "Invented test hike", extra: { km: 7.5, level: "easy", ascent: 420 } };
+  const w = await api(A.p, "/api/doc/places/test-ridge-loop", hike, "PUT");
+  ok("a place with the trip's own fields is saved", w.status === 200, String(w.status));
+  ok("a field value of the wrong type is refused", (await api(A.p, "/api/doc/places/test-ridge-loop", { extra: { km: "far" } }, "PATCH")).status === 400);
+  ok("an unknown field is refused", (await api(A.p, "/api/doc/places/test-ridge-loop", { extra: { nope: 1 } }, "PATCH")).status === 400);
+  ok("the card shows the fields", await until(B.p, () => [...document.querySelectorAll("#scroll .card")].some((c) => c.textContent.includes("Testy Ridge") && /7[.,]5 km/.test(c.textContent) && c.textContent.includes("Easy"))));
+  await click(B.p, "#fOpen"); await until(B.p, () => !!document.querySelector("#fpanel"));
+  ok("a field filter shows (Under 10 km)", await until(B.p, () => [...document.querySelectorAll("#fpanel .chip")].some((c) => c.textContent.includes("Under 10 km"))));
+  await B.p.evaluate(() => [...document.querySelectorAll("#fpanel .chip")].find((c) => c.textContent.includes("Under 10 km")).click());
+  ok("…and finds the hike only", await until(B.p, () => { const cs = [...document.querySelectorAll("#scroll .card")]; return cs.length >= 1 && cs.every((c) => c.textContent.includes("Testy Ridge")); }), String(await B.p.evaluate(() => document.querySelectorAll("#scroll .card").length)));
+  await B.p.evaluate(() => document.querySelector("#subchips .pill, #chips .pill")?.click());
+  await api(A.p, "/api/doc/places/test-ridge-loop", null, "DELETE");
+  // dated stays: Ben's home is the stay he's in today (the earlier one is over), and its dates show
+  const stay = (name, from, to) => ({ name, cat: "stay", stayType: "apartment", guests: ["Ben"], lat: 50.081, lng: 14.421, from, to });
+  await api(A.p, "/api/doc/places/test-stay-old", stay("Old Test Flat", "2001-01-01", "2001-01-05"), "PUT");
+  await api(A.p, "/api/doc/places/test-stay-now", stay("Now Test Flat", "2001-01-05", "2099-12-31"), "PUT");
+  ok("a check-out before check-in is refused", (await api(A.p, "/api/doc/places/test-stay-old", { to: "2000-12-01" }, "PATCH")).status === 400);
+  await until(B.p, () => [...document.querySelectorAll("#scroll .card")].some((c) => c.textContent.includes("Now Test Flat")));
+  await B.p.evaluate(() => document.querySelector("#homeBtn").click());
+  ok("home is the stay for today's date", await until(B.p, () => /Now Test Flat/.test(document.querySelector(".staybox, .dtitle")?.closest("#sheet, .sheet, body")?.textContent || "")));
+  ok("the stay page shows its dates", await until(B.p, () => [...document.querySelectorAll(".factlist dd")].some((d) => /2099/.test(d.textContent) || /December/.test(d.textContent))));
+  for (const id of ["test-stay-old", "test-stay-now"]) await api(A.p, `/api/doc/places/${id}`, null, "DELETE");
   // back to the city defaults
   await A.p.evaluate(() => { document.querySelector(".cated details").open = true; });
   await A.p.evaluate(() => [...document.querySelectorAll(".tpl")].find((x) => x.textContent.includes("City")).click());
@@ -69,6 +96,7 @@ try {
   // put the trip's settings back exactly
   const { updatedAt, updatedBy, ...orig } = before;
   await api(A.p, "/api/doc/trip/config", orig, "PUT");
+  for (const id of ["test-ridge-loop", "test-stay-old", "test-stay-now"]) await api(A.p, `/api/doc/places/${id}`, null, "DELETE").catch(() => {});
   for (const x of [A, B]) await api(x.p, "/api/me", null, "DELETE").catch(() => {});
   await b.close();
 }

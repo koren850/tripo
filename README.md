@@ -64,6 +64,8 @@ Trip settings (`trip/config`, set through Claude or the connector; checked by `c
 | `base`, `preset` | `"none"`: only the trip's own categories (set by a template or Admin → Categories); `preset`: the template it started from | `"none"`, `"nature"` |
 | `filters`, `quick` | the trip's own quick filters (by tag or sub-category, up to 12); which built-in ones show (veg, indoor, free, calm) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]`, `["free"]` |
 | `ideas` | search ideas under an empty search box | `[["🥾", "hike"], ["💧", "water"]]` |
+| `fields` | the trip's own place fields (up to 12; places keep values in `extra`); a filter can use one (`field: {key, eq}` or `{key, min, max}`) | `[{ "key": "km", "label": "Distance", "type": "number", "unit": "km", "cats": ["trail"] }]` |
+| `mapStyle` | `"topo"`: the topographic map (contours, trails) instead of streets; changing it clears the stored tiles | `"topo"` |
 
 ## Development
 React 19, TypeScript, Vite, Zustand and Leaflet, with IndexedDB for the offline copy and a hand-written service worker.

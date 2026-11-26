@@ -8,8 +8,9 @@ export type Place = {
   by?: string; why?: string; whyFrom?: string; must?: boolean; done?: boolean; fav?: boolean;
   reels?: string[]; img?: string; imgs?: string[]; gmaps?: string; verified?: string; order?: number;
   tags?: string[]; short?: string; updatedAt?: number; updatedBy?: string;
-  guests?: string[]; stayType?: string;
+  guests?: string[]; stayType?: string; from?: string; to?: string; // stays: check-in and check-out day (YYYY-MM-DD)
   sub?: string;            // sub-category key (SUBS[cat])
+  extra?: Record<string, string | number | boolean | null>; // the trip's own fields (trip/config.fields)
   for?: string[];          // who it suits best (names as in the app)
   veg?: "great" | "ok" | "limited" | "no"; vegDish?: string; // how good it is for vegetarians
   rating?: number | null; ratingCount?: number | null; ratingSrc?: string | null; // public stars out of 5
@@ -20,7 +21,7 @@ export type Place = {
 
 import { t, tk, names, lang, locale } from "../i18n";
 import { TRIP } from "./trip";
-import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFilters } from "../../../lib/shared.js";
+import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFields, tripFilters, type FieldRule, type TripField } from "../../../lib/shared.js";
 
 /* ---------- stays: where each person sleeps (cat "stay"; "trip" is the old name) ---------- */
 export const isStay = (p?: Place | null) => !!p && (p.cat === "stay" || p.cat === "trip");
@@ -31,17 +32,26 @@ export const stayKind = (p: Place | string) => {
   const k = typeof p === "string" ? p : p.stayType || "";
   return k === "airbnb" ? "Airbnb" : KINDS[k] ? t(KINDS[k]) : t("stay");
 };
-/** The stay of a person: the one listing them as a guest; otherwise the first stay (by order). */
-export function homeOf(places: Map<string, Place>, me: string | null): string | null {
-  let first: [string, number] | null = null;
-  for (const [id, p] of places) {
-    if (!isStay(p)) continue;
-    if (me && Array.isArray(p.guests) && p.guests.includes(me)) return id;
-    const o = p.order ?? 1e9;
-    if (!first || o < first[1]) first = [id, o];
-  }
-  return first ? first[0] : null;
+/** Today in the trip's time zone, "YYYY-MM-DD". */
+export const tripToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TRIP.tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The stay of a person: among the stays listing them as a guest (or, if none does, all stays), the one they're in
+ *  today when stays have dates (from = check-in, to = check-out day); else a stay without dates; else the next one
+ *  coming up (before the trip: the first); else the last. Without dates: the first listing them, else the first by order. */
+export function homeOf(places: Map<string, Place>, me: string | null, today = tripToday()): string | null {
+  const stays = [...places].filter(([, p]) => isStay(p));
+  const mine = me ? stays.filter(([, p]) => Array.isArray(p.guests) && p.guests.includes(me)) : [];
+  const pool = mine.length ? mine : stays.sort((a, b) => (a[1].order ?? 1e9) - (b[1].order ?? 1e9));
+  if (!pool.length) return null;
+  const dated = pool.filter(([, p]) => DAY.test(p.from || "")).sort((a, b) => (a[1].from! < b[1].from! ? -1 : 1));
+  const now = dated.find(([, p]) => p.from! <= today && (!DAY.test(p.to || "") || today < p.to!));
+  if (now) return now[0];
+  const undated = pool.find(([, p]) => !DAY.test(p.from || ""));
+  if (undated) return undated[0];
+  return (dated.find(([, p]) => p.from! > today) || dated[dated.length - 1])[0];
 }
+/** A stay's dates in words: "30 November – 2 December". */
+export const stayDates = (p: Place) => (DAY.test(p.from || "") ? `${niceDate(p.from)}${DAY.test(p.to || "") ? ` – ${niceDate(p.to)}` : ""}` : "");
 /** "Our Airbnb" for the people staying there, "Anna and Ben’s Airbnb" for everyone else. mid: inside a sentence
  *  ("5 min walk from our Airbnb"; languages without capitals translate both the same). */
 export function stayLabel(p: Place, me: string | null, mid = false): string {
@@ -108,7 +118,26 @@ const SUB_IO: Record<string, Record<string, "in" | "out" | undefined>> = {};
 export let TRIP_IDEAS: [string, string][] | null = null;
 /** The trip's own quick filters (trip/config.filters). */
 let OWN_FILTERS: TripFilter[] = [];
-export type TripFilter = { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; tr?: Record<string, string> };
+export type TripFilter = { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; field?: FieldRule; tr?: Record<string, string> };
+/** The trip's own place fields (trip/config.fields), e.g. distance, ascent, difficulty. */
+export let FIELDS: TripField[] = [];
+/** The fields a place of this category has (stays have none unless a field names "stay"). */
+export const fieldsFor = (cat?: string) => { const k = catOf(cat); return FIELDS.filter((f) => (f.cats?.length ? f.cats.includes(k) : k !== "stay")); };
+export const fieldLabel = (f: TripField) => f.tr?.[lang()]?.label || t(f.label);
+export const optLabel = (f: TripField, key: string) => { const o = f.options?.find(([k]) => k === key); return o ? f.tr?.[lang()]?.options?.[key] || t(o[1]) : key; };
+/** A field's value as shown: "12.5 km", "Moderate", "Yes". Empty when the place has none. */
+export const fieldText = (f: TripField, v: unknown) =>
+  v == null || v === "" ? "" : f.type === "number" && typeof v === "number" ? `${Number(v.toFixed(2)).toLocaleString(lang())}${f.unit ? " " + f.unit : ""}`
+    : f.type === "yesno" ? (v ? t("Yes") : t("No")) : f.type === "choice" ? optLabel(f, String(v)) : String(v);
+/** Does a place pass a filter's field rule (equal to a choice / yes-no, or within min…max)? */
+export const ruleOk = (p: Place, r: FieldRule) => {
+  const v = p.extra?.[r.key];
+  if (v == null) return false;
+  if (r.eq !== undefined && v !== r.eq) return false;
+  if (r.min !== undefined && !(typeof v === "number" && v >= r.min)) return false;
+  if (r.max !== undefined && !(typeof v === "number" && v <= r.max)) return false;
+  return true;
+};
 export function setCategories(cfg: unknown) {
   const c = tripCategories(cfg);
   for (const o of [CATS, SUBS, SUB_IO]) for (const k of Object.keys(o)) delete (o as Record<string, unknown>)[k];
@@ -118,6 +147,7 @@ export function setCategories(cfg: unknown) {
     SUB_IO[k] = Object.fromEntries(v.subs.map(([s, , io]) => [s, io]));
   }
   OWN_FILTERS = tripFilters(cfg) as TripFilter[];
+  FIELDS = tripFields(cfg);
   // Which built-in filters this trip shows: its list (trip/config.quick), or all of them on a city-defaults trip.
   const o = (cfg && typeof cfg === "object" ? cfg : {}) as { base?: string; quick?: string[]; ideas?: [string, string][] };
   const show = Array.isArray(o.quick) ? o.quick : o.base === "none" ? [] : BUILT_IN_QUICK;
@@ -151,7 +181,7 @@ const BUILT_IN: Quick[] = [
 ];
 const ownFilter = (f: TripFilter): Quick => {
   const tags = (f.tags || []).map((x) => x.toLowerCase()), subs = new Set(f.subs || []);
-  return { k: `f_${f.key}`, emoji: f.emoji, label: f.label, own: f, test: (p) => has(p, ...tags) || subs.has(p.sub || "") };
+  return { k: `f_${f.key}`, emoji: f.emoji, label: f.label, own: f, test: (p) => (tags.length > 0 && has(p, ...tags)) || subs.has(p.sub || "") || (!!f.field && ruleOk(p, f.field)) };
 };
 /** The "Only" quick filters, in the order shown: the built-in ones, then the trip's own (e.g. 🎄 Christmas on a December
  *  trip). A filter only appears when some place of the trip passes it. Keys are the on/off switches in the store (Fx). */

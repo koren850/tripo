@@ -6,6 +6,7 @@ import { useApp, prefs, fxCount, NO_FX, type Fx } from "../data/store";
 import { db } from "../data/sync";
 import { useVisible, passFx, type Row } from "../lib/visible";
 import { matchedTags, parseQuery, score, type Query } from "../lib/search";
+import { fieldsFor, fieldLabel, fieldText, stayDates } from "../lib/places";
 import { CROWD, QUICK, TRIP_IDEAS, quickLabel, catOf, hasPos, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
 import { field, names, tk, tn, useT, locale, useLangKey } from "../i18n";
 import { Icon } from "./icons";
@@ -178,6 +179,16 @@ const fmtN = (n: number) => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 
 export const Stars = ({ p }: { p: Place }) => typeof p.rating === "number" ? <span className="stars" title={p.ratingSrc || ""}>★ {p.rating.toFixed(1)}</span> : null;
 export const CrowdDot = ({ p }: { p: Place }) => { const t = useT(); const c = p.crowd && CROWD[p.crowd]; return c ? <span className="crowd"><i style={{ background: c[1] }} />{t(c[0])}</span> : null; };
 /** The rating and crowd block on a place's page. */
+/** The trip's own fields of a place (distance, ascent, difficulty…): on the card the first three values, on the page all. */
+function Facts({ p, short }: { p: Place; short?: boolean }) {
+  const t = useT(); useLangKey();
+  const fs = fieldsFor(p.cat).map((f) => [f.key, fieldLabel(f), fieldText(f, p.extra?.[f.key])] as const).filter(([, , v]) => v);
+  const dates = isStay(p) ? stayDates(p) : "";
+  if (dates) fs.unshift(["_dates", t("Dates"), dates]);
+  if (!fs.length) return null;
+  if (short) return <div className="facts small">{fs.slice(0, 3).map(([, , v]) => v).join(" · ")}</div>;
+  return <dl className="factlist">{fs.map(([k, l, v]) => <div key={k}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>;
+}
 function RatingCrowd({ p }: { p: Place }) {
   const t = useT();
   const c = p.crowd && CROWD[p.crowd];
@@ -223,6 +234,7 @@ const Card = memo(function Card({ id, p, q, bookMode }: { id: string; p: Place; 
           {matchedTags(p, q).map((tg) => <span key={tg} className="tagm">{tg}</span>)}
         </div>
         {bookMode && p.bookHow && !p.booked ? <div className="line2">{field(p, "bookHow")}</div> : !p.short && <div className="line2">{field(p, "about")}</div>}
+        <Facts p={p} short />
       </div>
     </button>
   );
@@ -354,6 +366,7 @@ function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }
         <p>{guests.length ? t("Staying here: {names}", { names: names(guests) }) : t("No one is linked to this stay yet.")}</p>
         {p.hours && <p>{field(p, "hours")}</p>}
       </div>
+      <Facts p={p} />
       <div className="actions">
         {hasPos(p) && <a className="act primary" href={dirUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="nav" />{t("Directions")}</a>}
         <a className="act" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="map" />Google Maps</a>
@@ -394,6 +407,7 @@ export function DetailBody() {
         ? <div className="note"><b>{p.status === "closed" ? t("Closed") : t("Check before you go")}:</b> {field(p, "note") || t("I couldn’t fully confirm this place.")}</div>
         : p.verified ? <div className="okline">✓ {t("Address and hours checked {date}", { date: niceDate(p.verified) })}{p.note ? ` · ${field(p, "note")}` : ""}</div> : null}
       <RatingCrowd p={p} />
+      <Facts p={p} />
       <div className="actions">
         {hasPos(p) && <a className="act primary" href={dirUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="nav" />{far(p) || TRIP.travel === "drive" ? t("Directions") : t("Walk here")}</a>}
         <a className="act" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="map" />Google Maps</a>

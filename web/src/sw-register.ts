@@ -6,7 +6,7 @@ import { TRIP } from "./lib/trip";
 import { mediaUrls } from "../../lib/tiles.js";
 
 /** What to keep offline, from the app's own copy of the trip (so the service worker needs no request for the list). */
-const offlineMedia = () => { const ps = [...useApp.getState().places.values()]; return mediaUrls(TRIP.offline, ps.map((p) => p.img), ps.map((p) => p.imgs)); };
+const offlineMedia = () => { const ps = [...useApp.getState().places.values()]; return mediaUrls(TRIP.offline, ps.map((p) => p.img), ps.map((p) => p.imgs), TRIP.mapStyle); };
 /** Once the trip is loaded (from this phone's copy or the network). */
 const whenLoaded = (go: () => void) => {
   if (useApp.getState().loaded) return go();

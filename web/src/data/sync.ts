@@ -8,7 +8,7 @@
 import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
 import { get, set, del, createStore } from "idb-keyval";
 import { useApp, type Meet } from "./store";
-import { CATS, setCategories, homeOf, setHome, type Place, HOME } from "../lib/places";
+import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
 
 type Data = Record<string, unknown>;
@@ -401,6 +401,11 @@ export async function start() {
     window.setTimeout(() => { if (!useApp.getState().live && navigator.onLine) pull().catch(() => {}); }, 8000);
   };
   document.addEventListener("visibilitychange", wake);
+  // Dated stays: on check-in day the home moves to the next stay (checked when the app comes back, and hourly).
+  let day = tripToday();
+  const newDay = () => { const d = tripToday(); if (d !== day) { day = d; publish(); } };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") newDay(); });
+  window.setInterval(newDay, 3_600_000);
   addEventListener("online", () => { wsBackoff = 1000; flushRetry = 1000; wake(); });
   addEventListener("focus", wake);
   // Safety net if the live socket stays down: catch up slowly while the app is on screen.

@@ -123,7 +123,9 @@ language and script (e.g. Japanese in Tokyo); that can't be changed per person.
 `scripts/new-trip.mjs`, or later in the app (**Admin → Categories → Start from a template**), or ask Claude
 (`apply_template`). Templates are in `lib/presets.js`; "city" is the built-in default (`CATEGORIES` in `lib/shared.js`).
 Then rename, reorder, recolour, pick icons (a drawing or any emoji), add or remove categories and sub-categories, choose
-quick filters and search ideas, all in **Admin → Categories**. Filters only appear when some place matches, and
+quick filters, search ideas and place fields (e.g. a hike's distance, ascent and difficulty, usable in filters),
+all in **Admin → Categories**. The nature and ski templates also switch to the topographic map (Admin → Settings →
+Map). Stays can have check-in and check-out dates: on a trip with several stays, each person's home moves on its own. Filters only appear when some place matches, and
 sub-categories only when they have places.
 
 After setup, every "how do I add or change X" (places, photos, stays, people, settings, languages, the brief, categories)

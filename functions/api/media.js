@@ -10,5 +10,5 @@ export async function onRequestGet({ env }) {
   ]);
   let cfg = null;
   try { cfg = JSON.parse(cfgRow.results[0]?.data || "null"); } catch {}
-  return Response.json({ media: mediaUrls(cfg?.offline, places.results.map((r) => r.img), places.results.map((r) => { try { return JSON.parse(r.imgs || "null"); } catch { return null; } })) }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ media: mediaUrls(cfg?.offline, places.results.map((r) => r.img), places.results.map((r) => { try { return JSON.parse(r.imgs || "null"); } catch { return null; } }), cfg?.mapStyle) }, { headers: { "Cache-Control": "no-store" } });
 }

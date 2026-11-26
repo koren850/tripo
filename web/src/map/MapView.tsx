@@ -21,7 +21,7 @@ const pinPath = (o: number, w: number, rb: number) => {
 type Sprite = { img: HTMLImageElement | HTMLCanvasElement; D: number; s: number; ok: boolean };
 const sprites = new Map<string, Sprite>();
 function sprite(cat: string, sm: boolean, must: boolean, color: string, gold: string, onReady: () => void): Sprite {
-  const k = [cat, sm, must, color, gold].join("|");
+  const k = [cat, sm, must, color, gold, CATS[catOf(cat)]?.i].join("|"); // (the icon: a category can get a new one)
   let sp = sprites.get(k);
   if (sp) return sp;
   const s = sm ? 22 : 30, bw = sm ? 1.5 : 2, is = sm ? 11 : 15, D = Math.ceil(s * 1.5) + 12, c = D / 2, r = Math.min(3, Math.ceil(devicePixelRatio || 1));
@@ -74,7 +74,7 @@ export default function MapView() {
   const { rows } = useVisible();
   const places = useApp((s) => s.places), sel = useApp((s) => s.sel), view = useApp((s) => s.view);
   const fitTick = useApp((s) => s.fitTick), q = useApp((s) => s.q), loaded = useApp((s) => s.loaded);
-  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), lang = useLangKey();
+  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), lang = useLangKey(), cats = useApp((s) => s.trip);
 
   /* create the map once */
   useEffect(() => {
@@ -98,10 +98,13 @@ export default function MapView() {
         return img;
       },
     });
-    new Tiles("/tiles/{z}/{x}/{y}.jpg", {
+    const tileUrl = () => `/tiles/{z}/{x}/{y}${TRIP.mapStyle === "topo" ? "t" : ""}.jpg`;
+    const tileLayer = new Tiles(tileUrl(), {
       tileSize: 512, zoomOffset: -1, minZoom: 2, maxZoom: 19, minNativeZoom: 2, maxNativeZoom: 17,
       updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
     }).addTo(map);
+    // The owner switched the map style (Admin → Settings): the new tiles at once.
+    const unsubStyle = useApp.subscribe((s, o) => { if (s.trip !== o.trip && tileLayer._url !== tileUrl()) tileLayer.setUrl(tileUrl()); });
 
 
     map.createPane("pins").style.zIndex = "590";
@@ -173,7 +176,7 @@ export default function MapView() {
     let resizeRaf = 0;
     const onResize = () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(() => map.invalidateSize({ pan: false })); };
     addEventListener("resize", onResize);
-    return () => { removeEventListener("resize", onResize); mq.removeEventListener?.("change", onTheme); map.remove(); };
+    return () => { unsubStyle(); removeEventListener("resize", onResize); mq.removeEventListener?.("change", onTheme); map.remove(); };
   }, []);
 
   /* pins */
@@ -215,7 +218,7 @@ export default function MapView() {
       } else m.setLatLng([sp.lat, sp.lng]);
     }
     for (const [id, m] of stays.current) if (!seen.has(id)) { m.remove(); stays.current.delete(id); }
-  }, [rows, sel, places, me, homeId, lang]);
+  }, [rows, sel, places, me, homeId, lang, cats]); // (cats: new category icons or colours repaint the pins)
 
   /* centre the selected place above the drawer */
   useEffect(() => {

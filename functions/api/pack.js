@@ -7,7 +7,7 @@
 // are asked for again in the next pack.
 import { HEX, fromHex } from "../../lib/bytes.js";
 const MAX_URLS = 40, MAX_BYTES = 1_000_000;
-const BLOB = /^\/_blob\/([0-9a-f]{32})(-s)?$/, TILE = /^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.jpg$/;
+const BLOB = /^\/_blob\/([0-9a-f]{32})(-s)?$/, TILE = /^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})t?\.jpg$/; // (t: topo style, lib/tiles.js)
 
 /** The table row behind a url. A photo's small version falls back to the photo itself (as /_blob does). */
 function row(u) {

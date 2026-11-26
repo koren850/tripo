@@ -6,13 +6,14 @@ import { useMemo, useState } from "react";
 import { useApp } from "../data/store";
 import { rawTripConfig, saveTripConfig } from "../data/sync";
 import { ICON_KEYS, iconSvg } from "../lib/places";
-import { BUILT_IN_QUICK, isEmoji, tripCategories, type Sub } from "../../../lib/shared.js";
+import { BUILT_IN_QUICK, isEmoji, tripCategories, tripFields, type FieldRule, type Sub, type TripField } from "../../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../../lib/presets.js";
 import { tk, useT } from "../i18n";
 
 type Cat = { key: string; name: string; icon: string; color: string; indoor: boolean; about?: string; subs: Sub[]; tr?: unknown };
-type Filter = { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; tr?: Record<string, string> };
-type Draft = { cats: Cat[]; filters: Filter[]; quick: string[]; ideas: [string, string][] };
+type Filter = { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; field?: FieldRule; tr?: Record<string, string> };
+type Draft = { cats: Cat[]; filters: Filter[]; quick: string[]; ideas: [string, string][]; fields: TripField[] };
+const TYPE_NAMES: Record<string, string> = { number: tk("Number"), text: tk("Text"), choice: tk("Choice"), yesno: tk("Yes / no") };
 
 const QUICK_NAMES: Record<string, string> = { veg: tk("🌱 Vegetarian"), indoor: tk("☔ Indoor"), free: tk("🆓 Free"), calm: tk("🤫 Not crowded") };
 const CITY_IDEAS: [string, string][] = [["☕", "coffee"], ["🌇", "view"], ["🍺", "beer"], ["🥟", "local food"], ["🌱", "vegetarian"], ["☔", "rainy day"], ["🆓", "free"], ["📸", "photo"]];
@@ -33,7 +34,7 @@ function fromConfig(raw: Record<string, unknown>): Draft {
   }));
   const quick = Array.isArray(raw.quick) ? (raw.quick as string[]) : raw.base === "none" ? [] : [...BUILT_IN_QUICK];
   const ideas = Array.isArray(raw.ideas) ? (raw.ideas as [string, string][]) : raw.base === "none" ? [] : CITY_IDEAS;
-  return { cats, filters: Array.isArray(raw.filters) ? structuredClone(raw.filters as Filter[]) : [], quick, ideas: structuredClone(ideas) };
+  return { cats, filters: Array.isArray(raw.filters) ? structuredClone(raw.filters as Filter[]) : [], quick, ideas: structuredClone(ideas), fields: structuredClone(tripFields(raw)) };
 }
 
 export default function CategoryEditor() {
@@ -53,7 +54,12 @@ export default function CategoryEditor() {
     for (const c of d.cats) categories[c.key] = { name: c.name.trim() || c.key, icon: c.icon, color: c.color, indoor: c.indoor, subs: c.subs.filter((s) => s[1].trim()), ...(c.about ? { about: c.about } : {}), ...(c.tr ? { tr: c.tr } : {}) };
     if (stay) categories.stay = stay;
     try {
-      await saveTripConfig({ base: "none", categories, filters: d.filters.filter((f) => f.label.trim() && ((f.tags || []).length || (f.subs || []).length)), quick: d.quick, ideas: d.ideas.filter(([e, w]) => e.trim() && w.trim()) });
+      const fields = d.fields.filter((f) => f.label.trim()).map((f) => ({ ...f, label: f.label.trim(), ...(f.type === "choice" ? { options: (f.options || []).filter((o) => o[1].trim()) } : { options: undefined }), ...(f.type === "number" ? {} : { unit: undefined }), ...(f.cats?.length ? {} : { cats: undefined }) }));
+      const fkeys = new Set(fields.map((f) => f.key));
+      const empty = (r: FieldRule) => (r.eq === undefined || r.eq === "") && r.min === undefined && r.max === undefined;
+      const filters = d.filters.map((f) => (f.field && (!fkeys.has(f.field.key) || empty(f.field)) ? { ...f, field: undefined } : f))
+        .filter((f) => f.label.trim() && ((f.tags || []).length || (f.subs || []).length || f.field));
+      await saveTripConfig({ base: "none", categories, filters: JSON.parse(JSON.stringify(filters)), quick: d.quick, ideas: d.ideas.filter(([e, w]) => e.trim() && w.trim()), fields: JSON.parse(JSON.stringify(fields)) });
       toast(t("Saved")); setDirty(false); setD(fromConfig(rawTripConfig()));
     } catch (e: any) { setErr(e.detail ? t("Not saved: {why}", { why: e.detail }) : t("That didn’t work. Try again.")); }
     finally { setBusy(false); }
@@ -78,6 +84,7 @@ export default function CategoryEditor() {
         </div>
         {tpl && <div className="rollbox">
           <p className="small">{t("This replaces the categories, quick filters and search ideas with the template’s. Your places stay.")}{" "}
+            {(PRESETS[tpl].mapStyle === "topo") !== (rawTripConfig().mapStyle === "topo") && tpl !== "city" && t("It also switches the map to {style}, so phones download the map again.", { style: PRESETS[tpl].mapStyle === "topo" ? t("Topographic (trails, contours)") : t("Streets") })}{" "}
             {lost(tpl) > 0 && t("{n} places use a category the template doesn’t have: they’ll show under the first category until you change them.", { n: String(lost(tpl)) })}</p>
           <div className="row"><button className="btn small-btn primary" id="tplApply" disabled={busy} onClick={() => applyTemplate(tpl)}>{t("Use this template")}</button><button className="btn small-btn" onClick={() => setTpl(null)}>{t("Cancel")}</button></div>
         </div>}
@@ -132,6 +139,35 @@ export default function CategoryEditor() {
         x.cats.push({ key, name: t("New category"), icon: "star", color: AUTO[x.cats.length % AUTO.length], indoor: false, subs: [] }); setOpen(key);
       })}>+ {t("Add a category")}</button>}
 
+      <h4>{t("Place fields")}</h4>
+      <p className="small">{t("Extra details a place can have, e.g. a hike’s distance, ascent or difficulty. Shown on the card and the place page, and usable in filters.")}</p>
+      {d.fields.map((f, i) => (
+        <div key={f.key} className="filtrow form fieldrow">
+          <div className="row">
+            <input value={f.label} maxLength={30} placeholder={t("Label")} aria-label={t("Label")} onChange={(e) => change((x) => { x.fields[i].label = e.target.value; })} />
+            <select value={f.type} aria-label={t("Type")} onChange={(e) => change((x) => { const ty = e.target.value as TripField["type"]; x.fields[i].type = ty; if (ty === "choice" && !(x.fields[i].options || []).length) x.fields[i].options = [["a", ""], ["b", ""]]; })}>
+              {Object.entries(TYPE_NAMES).map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
+            </select>
+            {f.type === "number" && <input className="unitin" value={f.unit || ""} maxLength={8} placeholder={t("unit")} aria-label={t("Unit")} onChange={(e) => change((x) => { x.fields[i].unit = e.target.value.trim() || undefined; })} />}
+            <button className="btn small-btn danger" aria-label={t("Remove")} onClick={() => change((x) => { x.fields.splice(i, 1); })}>✕</button>
+          </div>
+          {f.type === "choice" && <>
+            {(f.options || []).map((o, j) => (
+              <div key={o[0]} className="row subrow">
+                <input value={o[1]} maxLength={30} placeholder={t("Option")} aria-label={t("Option")} onChange={(e) => change((x) => { x.fields[i].options![j][1] = e.target.value; })} />
+                <button className="btn small-btn danger" aria-label={t("Remove")} disabled={(f.options || []).length <= 2} onClick={() => change((x) => { x.fields[i].options!.splice(j, 1); })}>✕</button>
+              </div>
+            ))}
+            {(f.options || []).length < 12 && <button className="btn small-btn" onClick={() => change((x) => { const taken = new Set((x.fields[i].options || []).map((o) => o[0])); x.fields[i].options!.push([keyOf("", taken, `o${taken.size + 1}`), ""]); })}>+ {t("Option")}</button>}
+          </>}
+          <select multiple value={f.cats || []} aria-label={t("For categories")} title={t("For categories (none: all)")} onChange={(e) => change((x) => { x.fields[i].cats = [...e.target.selectedOptions].map((o) => o.value); })}>
+            {d.cats.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}<option value="stay">{t("Stays")}</option>
+          </select>
+          <span className="small">{t("For categories (none selected: all but stays)")}</span>
+        </div>
+      ))}
+      {d.fields.length < 12 && <button className="btn small-btn" id="fieldAdd" onClick={() => change((x) => { const taken = new Set(x.fields.map((f) => f.key)); x.fields.push({ key: keyOf("", taken, `x${taken.size + 1}`), label: "", type: "number" }); })}>+ {t("Field")}</button>}
+
       <h4>{t("Quick filters")}</h4>
       <div className="row wrap">{BUILT_IN_QUICK.map((q) => (
         <label key={q} className="small chk"><input type="checkbox" checked={d.quick.includes(q)} onChange={(e) => change((x) => { x.quick = e.target.checked ? [...x.quick, q] : x.quick.filter((y) => y !== q); })} /> {t(QUICK_NAMES[q])}</label>
@@ -148,6 +184,7 @@ export default function CategoryEditor() {
           <select multiple value={f.subs || []} aria-label={t("Sub-categories")} onChange={(e) => change((x) => { x.filters[i].subs = [...e.target.selectedOptions].map((o) => o.value).slice(0, 12); })}>
             {allSubs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
+          {d.fields.some((x) => x.type !== "text") && <RuleEdit rule={f.field} fields={d.fields} onChange={(r) => change((x) => { x.filters[i].field = r; })} />}
         </div>
       ))}
       {d.filters.length < 12 && <button className="btn small-btn" onClick={() => change((x) => { const taken = new Set(x.filters.map((f) => f.key)); x.filters.push({ key: keyOf("", taken, `f${taken.size + 1}`), emoji: "⭐", label: "", tags: [] }); })}>+ {t("Filter")}</button>}
@@ -168,6 +205,29 @@ export default function CategoryEditor() {
         <button className="btn primary" id="catSave" disabled={!dirty || busy} onClick={save}>{t("Save categories")}</button>
         {dirty && <button className="btn" onClick={() => { setD(fromConfig(rawTripConfig())); setDirty(false); setErr(null); }}>{t("Undo my edits")}</button>}
       </div>
+    </div>
+  );
+}
+
+/** A filter's rule on one of the trip's fields: a choice or yes/no value, or a number range. */
+function RuleEdit({ rule, fields, onChange }: { rule?: FieldRule; fields: TripField[]; onChange: (r?: FieldRule) => void }) {
+  const t = useT();
+  const f = fields.find((x) => x.key === rule?.key);
+  const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) ? n : undefined; };
+  return (
+    <div className="row wrap rulerow">
+      <select value={rule?.key || ""} aria-label={t("Field rule")} onChange={(e) => { const k = e.target.value, nf = fields.find((x) => x.key === k);
+        onChange(!nf ? undefined : nf.type === "number" ? { key: k, max: 10 } : nf.type === "yesno" ? { key: k, eq: true } : { key: k, eq: nf.options?.[0]?.[0] || "" }); }}>
+        <option value="">{t("No field rule")}</option>
+        {fields.filter((x) => x.type !== "text" && x.label.trim()).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+      </select>
+      {f?.type === "choice" && <select value={String(rule?.eq ?? "")} aria-label={t("Value")} onChange={(e) => onChange({ key: f.key, eq: e.target.value })}>{(f.options || []).map(([k, n]) => <option key={k} value={k}>{n || k}</option>)}</select>}
+      {f?.type === "yesno" && <select value={rule?.eq === false ? "no" : "yes"} aria-label={t("Value")} onChange={(e) => onChange({ key: f.key, eq: e.target.value === "yes" })}><option value="yes">{t("Yes")}</option><option value="no">{t("No")}</option></select>}
+      {f?.type === "number" && <>
+        <label className="small">{t("from")}<input className="unitin" inputMode="decimal" defaultValue={rule?.min ?? ""} onChange={(e) => onChange({ key: f.key, min: num(e.target.value), max: rule?.max })} /></label>
+        <label className="small">{t("to")}<input className="unitin" inputMode="decimal" defaultValue={rule?.max ?? ""} onChange={(e) => onChange({ key: f.key, min: rule?.min, max: num(e.target.value) })} /></label>
+        {f.unit && <span className="small">{f.unit}</span>}
+      </>}
     </div>
   );
 }

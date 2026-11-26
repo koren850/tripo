@@ -346,3 +346,7 @@ html[data-script="other"]{--f-display:Inter,ui-sans-serif,system-ui,sans-serif}
 .chk{display:flex;align-items:center;gap:6px}.row.wrap{flex-wrap:wrap;gap:6px 14px}
 .filtrow{border:1px solid var(--soft);border-radius:10px;padding:8px;margin:6px 0;display:flex;flex-direction:column;gap:6px}.filtrow select[multiple]{min-height:84px}
 .savebar{position:sticky;bottom:8px;display:flex;gap:8px;margin-top:14px;padding:8px;border-radius:12px;background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.12)}.savebar .primary{flex:1}
+.facts{margin-top:3px;color:var(--muted)}
+.factlist{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.factlist div{background:var(--soft);border-radius:10px;padding:6px 10px}
+.factlist dt{font-size:12px;color:var(--muted)}.factlist dd{margin:0;font-weight:600}
+.unitin{width:70px}.rulerow{align-items:center}.rulerow label{display:flex;align-items:center;gap:4px}.fieldrow select[multiple]{min-height:70px}

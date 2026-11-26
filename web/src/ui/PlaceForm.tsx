@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp } from "../data/store";
 import { db, uploadPhoto, people } from "../data/sync";
+import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, forWho, type Place } from "../lib/places";
 import { field, lang, useT } from "../i18n";
 import { BackBtn } from "./views";
@@ -33,10 +34,12 @@ export default function FormBody() {
   const [f, setF] = useState(() => ({
     name: field(start, "name"), cat: start.cat === "trip" ? "stay" : start.cat, address: start.address || "", about: field(start, "about"), tags: tagsOf(start).join(", "),
     hours: field(start, "hours"), tips: field(start, "tips"), notes: field(start, "notes"), bookHow: field(start, "bookHow"), bookUrl: start.bookUrl || "",
-    must: !!start.must, book: !!start.book, booked: !!start.booked, done: !!start.done, stayType: start.stayType || "apartment",
+    must: !!start.must, book: !!start.book, booked: !!start.booked, done: !!start.done, stayType: start.stayType || "apartment", from: start.from || "", to: start.to || "",
     sub: start.sub || (id ? "" : useApp.getState().sub), veg: start.veg || "", crowd: start.crowd || "",
   }));
   const [guests, setGuests] = useState<string[]>(Array.isArray(start.guests) ? start.guests : []);
+  // the trip's own fields, as typed (numbers parsed on save; yes/no and choices by key)
+  const [extra, setExtra] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(start.extra || {}).filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === "boolean" ? (v ? "yes" : "no") : String(v)])));
   const [forList, setFor] = useState<string[]>(forWho(start));
   const [everyone, setEveryone] = useState<string[]>([]);
   const [ll, setLL] = useState<{ lat: number; lng: number } | null>(start.lat != null && start.lng != null ? { lat: start.lat, lng: start.lng } : null);
@@ -95,8 +98,18 @@ export default function FormBody() {
       tags: [...new Set(f.tags.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))].slice(0, 40),
       must: stay ? false : f.must, book: stay ? false : f.book, booked: stay ? false : f.booked, done: stay ? false : f.done,
       bookUrl: /^https?:\/\//i.test(url) ? url : "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img, imgs: imgs.length ? imgs : null,
-      ...(stay ? { guests, stayType: f.stayType } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, for: forList, veg: f.veg || null, crowd: f.crowd || null }),
+      ...(stay ? { guests, stayType: f.stayType, from: f.from || null, to: f.from && f.to && f.to >= f.from ? f.to : null } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, for: forList, veg: f.veg || null, crowd: f.crowd || null }),
     };
+    if (FIELDS.length) {
+      const ex: Record<string, unknown> = { ...(start.extra || {}) };
+      for (const fd of fieldsFor(f.cat)) {
+        const raw = (extra[fd.key] ?? "").trim();
+        const n = Number(raw.replace(",", "."));
+        ex[fd.key] = !raw ? null : fd.type === "number" ? (Number.isFinite(n) ? n : null) : fd.type === "yesno" ? raw === "yes" : raw.slice(0, 200);
+      }
+      const kept = Object.fromEntries(Object.entries(ex).filter(([, v]) => v != null));
+      body.extra = Object.keys(kept).length ? kept : null;
+    }
     if (inBase) Object.assign(body, text);
     if (!id || name !== field(start, "name") || f.address.trim() !== (start.address || ""))
       body.gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((start.name && !inBase ? start.name : name) + ", " + (f.address.trim() || TRIP.city))}`;
@@ -142,9 +155,22 @@ export default function FormBody() {
       {!stay && ["food", "sweets", "drinks"].includes(f.cat) && <label>{t("For vegetarians")}<select id="f-veg" value={f.veg} onChange={up("veg")}>
         <option value="">—</option><option value="great">{t("Great (mostly vegetarian)")}</option><option value="ok">{t("Good options")}</option><option value="limited">{t("Little choice")}</option><option value="no">{t("Not really")}</option>
       </select></label>}
+      {fieldsFor(f.cat).map((fd) => {
+        const v = extra[fd.key] ?? "", set = (x: string) => setExtra((e) => ({ ...e, [fd.key]: x }));
+        return <label key={fd.key}>{fieldLabel(fd)}{fd.unit ? <span className="small"> ({fd.unit})</span> : null}
+          {fd.type === "choice" || fd.type === "yesno"
+            ? <select id={`f-x-${fd.key}`} value={v} onChange={(e) => set(e.target.value)}><option value="">—</option>
+                {fd.type === "yesno" ? <><option value="yes">{t("Yes")}</option><option value="no">{t("No")}</option></> : fd.options!.map(([k, n]) => <option key={k} value={k}>{optLabel(fd, k) || n}</option>)}</select>
+            : <input id={`f-x-${fd.key}`} value={v} maxLength={fd.type === "number" ? 12 : 200} inputMode={fd.type === "number" ? "decimal" : undefined} onChange={(e) => set(e.target.value)} />}
+        </label>;
+      })}
       {!stay && <label>{t("How crowded")}<select id="f-crowd" value={f.crowd} onChange={up("crowd")}>
         <option value="">—</option>{["quiet", "moderate", "busy", "packed"].map((k) => <option key={k} value={k}>{t(k[0].toUpperCase() + k.slice(1))}</option>)}
       </select></label>}
+      {stay && <div className="row">
+        <label>{t("Check-in")}<input type="date" id="f-from" value={f.from} min={TRIP.start} max={TRIP.end} onChange={up("from")} /></label>
+        <label>{t("Check-out")}<input type="date" id="f-to" value={f.to} min={f.from || TRIP.start} onChange={up("to")} /></label>
+      </div>}
       {stay && (
         <>
           <label>{t("Type")}<select id="f-staytype" value={f.stayType} onChange={up("stayType")}>
