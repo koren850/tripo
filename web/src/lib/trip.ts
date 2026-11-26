@@ -14,7 +14,7 @@ export type TripCfg = {
   start?: string; end?: string;  // YYYY-MM-DD
   local?: Record<string, { title?: string; city?: string }>; // title/city per language, e.g. { pt: { city: "Lisboa" } }
   tz?: string;                   // the trip's time zone, e.g. "Europe/Lisbon" (times in the activity log)
-  travel?: "walk" | "drive";     // distances as walking times (default) or driving
+  travel?: "walk" | "drive" | "hike"; // distances as walking times (default), driving times, or just the distance
   units?: "km" | "mi";
   categories?: unknown; filters?: unknown; // the trip's own categories and quick filters (lib/shared.js tripCategories)
   base?: "none";                 // only the trip's own categories (a template or the Admin editor), not the built-in ones
@@ -39,7 +39,7 @@ export function readCfg(d: unknown): TripCfg {
     center, bounds: okB(o.bounds) ? o.bounds : DEFAULT_CFG.bounds, offline: off,
     local: o.local && typeof o.local === "object" ? Object.fromEntries(Object.entries(o.local).filter(([l, v]) => isLangCode(l) && v && typeof v === "object").map(([l, v]: [string, any]) => [l, { title: typeof v.title === "string" ? v.title.slice(0, 60) : undefined, city: typeof v.city === "string" ? v.city.slice(0, 60) : undefined }])) : undefined,
     tz: typeof o.tz === "string" && okTz(o.tz) ? o.tz : undefined,
-    travel: o.travel === "drive" ? "drive" : undefined, units: o.units === "mi" ? "mi" : undefined,
+    travel: o.travel === "drive" || o.travel === "hike" ? o.travel : undefined, units: o.units === "mi" ? "mi" : undefined,
     categories: o.categories && typeof o.categories === "object" ? o.categories : undefined, filters: Array.isArray(o.filters) ? o.filters : undefined,
     fields: Array.isArray(o.fields) ? o.fields : undefined, mapStyle: o.mapStyle === "topo" ? "topo" : undefined, base: o.base === "none" ? "none" : undefined, quick: Array.isArray(o.quick) ? o.quick.filter((q: unknown) => typeof q === "string") : undefined,
     ideas: Array.isArray(o.ideas) ? o.ideas.filter((x: unknown) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")) : undefined,

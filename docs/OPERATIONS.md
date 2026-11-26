@@ -1,12 +1,18 @@
 # Operations
 
 ## People, links and devices
-Everything is in the app, in **Admin** (the gear button, only admins see it): tabs **People**, **Devices** (every
-signed-in device, who is online now), **History** (every change and sign-in; filter by kind (🔒 Access, Places, Deleted,
-Settings), search, export as CSV; anything can be brought back), **Stats** (places, who is active and how much they
-changed, the last 14 days, database size), **Languages** (translate the interface, add a language) and **Settings**
-(name, city, dates, time zone, walk/drive, km/mi, sign-out after N unused days, and all settings as checked JSON).
-- **Alerts:** a refused sign-in puts a red number on the gear (and a message if the app is open); it opens the Access history.
+Everything is in the app, in **Admin** (the cog button, only admins see it):
+- **People**: add people, links, roles.
+- **Devices**: every signed-in device, and who is online now.
+- **History**: every change and sign-in. Filter by kind (🔒 Access, Places, Deleted, Settings), search, export as CSV;
+  anything can be brought back.
+- **Stats**: places, who is active and how much they changed, the last 14 days, database size.
+- **Categories**: start from a template, and edit categories, sub-categories, icons, colours, place fields, quick
+  filters and search ideas ([BUILD-A-MAP.md](BUILD-A-MAP.md)).
+- **Languages**: translate the interface, add a language.
+- **Settings**: name, city, dates, time zone, distances (walk, drive or hike), km/mi, street or topographic map,
+  sign-out after N unused days, and all settings as checked JSON.
+- **Alerts:** a refused sign-in puts a red number on the cog (and a message if the app is open); it opens the Access history.
 - **Admins:** any person can be made an admin (role menu on their row). The trip's creator (first owner) can't be changed
   by other admins, and there is always at least one admin. **Rename** someone (where they stay follows); **Bring back**
   someone removed (Removed people), with a new link.
@@ -37,7 +43,10 @@ In claude.ai → Settings → Connectors → Add custom connector, URL `<trip si
 (make a new address any time: People → Claude → New link, then paste it into the connector). Tools: `get_instructions`, `get_trip_brief`, `update_trip_brief`,
 `get_trip_config`, `update_trip_config` (trip settings, checked by `checkTripConfig` in lib/shared.js), `list_languages`,
 `get_ui_strings`, `set_ui_strings` (the trip's languages), `list_places`, `search_places`, `get_place`, `create_place`,
-`update_place`, `delete_place`, `set_place_photo`, `get_activity`, `get_history`, `restore_version`. The connector tells Claude to use these tools only when the conversation is about that trip.
+`update_place`, `delete_place`, `set_place_photo`, `get_activity`, `get_history`, `restore_version`, `apply_template` (start the
+categories, fields, filters, ideas, map style and distances from a template). The connector tells Claude to use these tools only when
+the conversation is about that trip. Any other MCP client works with the same URL (Streamable HTTP, JSON-RPC `tools/list` and
+`tools/call`); without MCP, `scripts/mcp.mjs` calls the same tools from the command line.
 
 ## History and restoring
 - In the app: clock button → Activity (filter by person), or a place → History. "Restore this version" / "Bring it back".
@@ -51,15 +60,24 @@ D1 also keeps 30 days of point-in-time recovery: `npx wrangler d1 time-travel in
 
 ## Photos and map tiles
 Photos: Claude sets them with `set_place_photo` (it downloads the picture into the trip), people upload them in the app;
-both are stored in the trip's database (table `blobs`, at most 3000 per trip). Map tiles (table `tiles`) are drawn by Esri
-World Street Map the first time they are looked at inside the trip's area, then kept. Photos and tiles from files on this
+both are stored in the trip's database (table `blobs`, up to 240 MB of photos per trip; each ≤ 1.8 MB). Map tiles (table
+`tiles`, up to 2,500 kept) are drawn by Esri World Street Map (or World Topo Map, `mapStyle: "topo"`) the first time they
+are looked at inside the trip's area, then kept. Photos and tiles from files on this
 computer: `node scripts/import-media.mjs <site> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <folder>`.
 
 ## Changing the database
 1. Add the change to `schema.sql` (what a new trip gets) and as `migrations/migrations-v<N>-<what>.sql` (for existing trips),
    written so it can run twice (`CREATE TABLE IF NOT EXISTS …`).
 2. `scripts/migrate.sh migrations/<file>.sql` applies it to every trip's test copy; test on a preview.
-3. `scripts/migrate.sh migrations/<file>.sql --live` applies it to every live database, then push the code that needs it.
+3. `scripts/migrate.sh migrations/<file>.sql --live` applies it to every live database, then push the code that needs it
+   with `MIGRATED=1 git push` (the pre-push hook refuses a change under `migrations/` without it).
+
+Migrations so far (each is in `schema.sql` too, so a new trip needs none of them):
+- `v2-baseline`, `v2-alter`: the database version of the app (docs, activity, seq).
+- `v3-people`: people and device sessions.
+- `v4-lang`: each person's language.
+- `v5-media`: photos and tiles in the database.
+- `v6-retired-links`: expired-link messages and the devices-per-link limit.
 
 ## Free-plan limits
 Per Cloudflare **account** (all trips and their previews together):
@@ -93,5 +111,31 @@ the city and map area in the code). To move such a trip:
 
 ## Tests that cost no Cloudflare requests
 `test/local.sh` runs everything on this computer (`wrangler pages dev`): a brand-new trip set up through Claude's
-connector, an old-version phone upgrading, then the whole app on a fictional sample trip. Run it after any change.
-Before shipping, deploy a preview and run the light smoke test `test/trip-config.mjs` against it (README → Development).
+connector, an old-version phone upgrading, then the whole app on a fictional sample trip. Run it after any change
+(`test/local.sh <name> …` runs some of the sample-trip tests). Before shipping, deploy a preview and run the light smoke
+test `test/trip-config.mjs` against it (README → Development).
+
+| Test | Checks |
+|---|---|
+| `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
+| `upgrade-phone` | A phone with the first version's offline copy upgrades and keeps its unsent edit. |
+| `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
+| `e2e` | Two phones editing live, offline, history and restore, search. |
+| `requests` | The free-plan request budget per phone. Its "reopen" step is timing-sensitive and sometimes fails once: rerun `test/local.sh requests`. |
+| `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
+| `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
+| `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
+| `people`, `admin` | Access, links, devices, roles, every Admin tab. `admin` must run last: it rotates the sample links. |
+| `photo-blob`, `meet` | Photos are served as images; "Meet here". |
+| `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
+
+`perf`, `latency` and `shots` are measurements, not in `local.sh`: run them with `BASE=… TOKENS_FILE=… node test/<name>.mjs`
+(`shots` writes screenshots of every screen to `test/shots/`).
+
+**Run a trip locally** (to look around, or to try a change by hand), with the fictional sample trip:
+```sh
+npx vite build
+node scripts/new-trip.mjs test/fixtures/new-trip.toml --owner Anna --local     # a local empty trip (writes wrangler.toml)
+(cd live && npx wrangler dev --port 8790 &) ; npx wrangler pages dev dist --port 8788 &
+# your link is in .links-new-trip-local; test/fixtures/seed-sample.mjs fills it with the sample trip (see test/local.sh)
+```

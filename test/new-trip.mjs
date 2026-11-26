@@ -1,5 +1,5 @@
 // A brand-new, empty trip works with no code changes: set up only through Claude's connector (settings, a language,
-// a place). Runs entirely on this computer, so it uses none of Cloudflare's daily requests:
+// a place, then a template, place fields, a dated stay and the topo map). Runs entirely on this computer, so it uses none of Cloudflare's daily requests:
 //   cp test/fixtures/new-trip.toml wrangler.toml && node scripts/new-trip.mjs test/fixtures/new-trip.toml --owner Dana --local
 //   npx vite build && (cd live && npx wrangler dev --port 8790 &) && npx wrangler pages dev dist --port 8788 &
 //   node test/new-trip.mjs
@@ -67,6 +67,28 @@ ok("the private page speaks Portuguese", locked.includes("Este mapa é privado")
 const bad = await p.evaluate(() => fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: "ru" }) }).then((r) => r.status));
 ok("a language the trip doesn't have is refused", bad === 400, `${bad}`);
 await p.evaluate(() => fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: "en" }) }));
+
+// 5. Claude turns it into a hiking trip: a template, the trip's own fields, a hike with values, a dated hut, the topo map
+const tpl = await mcp("apply_template", { name: "nature" });
+ok("apply_template: the nature categories", tpl.categories?.[0] === "trail" && tpl.categories.includes("stay"), JSON.stringify(tpl.categories));
+const cfg = await mcp("get_trip_config");
+ok("…with place fields, field filters and the topo map", cfg.mapStyle === "topo" && cfg.fields?.some((f) => f.key === "km") && cfg.filters?.some((f) => f.field), JSON.stringify(cfg).slice(0, 160));
+const ins1 = await mcp("get_instructions");
+ok("Claude's guide lists the new categories, the fields and stay dates", /"trail"/.test(ins1) && /THIS TRIP'S OWN FIELDS/.test(ins1) && /km \(Distance\): a number in km/.test(ins1) && /check-in and check-out day/.test(ins1));
+await mcp("create_place", { id: "test-cliff-walk", place: { name: "Test Cliff Walk", cat: "trail", sub: "day", lat: 38.712, lng: -9.14, short: "Invented coastal test hike", extra: { km: 8.2, level: "moderate", ascent: 310, loop: true } } });
+let refused = "";
+try { await mcp("update_place", { id: "test-cliff-walk", fields: { extra: { km: "long" } } }); } catch (e) { refused = e.message; }
+ok("a field value of the wrong type is refused, with the reason", /extra\.km: a number/.test(refused), refused.slice(0, 120));
+await mcp("create_place", { id: "test-hut", place: { name: "Test Hut", cat: "stay", stayType: "house", guests: ["Dana"], lat: 38.715, lng: -9.13, from: "2027-04-10", to: "2027-04-13" } });
+refused = "";
+try { await mcp("update_place", { id: "test-hut", fields: { to: "2027-04-01" } }); } catch (e) { refused = e.message; }
+ok("check-out before check-in is refused", /check-out/.test(refused), refused.slice(0, 120));
+await p.reload(); await p.waitForFunction(() => document.querySelectorAll("#scroll .card").length >= 2, undefined, { timeout: 20000 }).catch(() => {});
+await p.waitForTimeout(1500);
+ok("the hike's card shows its fields", await p.evaluate(() => [...document.querySelectorAll("#scroll .card")].some((c) => /8[.,]2 km/.test(c.textContent) && /Moderate/.test(c.textContent))));
+ok("the map is the topographic one", await p.evaluate(() => [...document.querySelectorAll(".leaflet-tile")].some((i) => /t\.jpg$/.test(i.src))));
+const media2 = await p.evaluate(() => fetch("/api/media").then((r) => r.json()));
+ok("the offline list has topo tiles", Object.keys(media2.media).filter((u) => u.startsWith("/tiles/")).every((u) => /t\.jpg$/.test(u)));
 ok("no errors along the way", errors.length === 0, errors.join(" | "));
 await b.close();
 console.log(fails ? `\n${fails} failed` : "\nall passed"); process.exit(fails ? 1 : 0);

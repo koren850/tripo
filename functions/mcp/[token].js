@@ -10,7 +10,7 @@ import { TR_FIELDS, isLangCode, checkTripConfig, tripCategories } from "../../li
 import { countTiles, MAX_OFFLINE_TILES } from "../../lib/tiles.js";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
-const LIST_FIELDS = ["name", "cat", "address", "must", "done", "fav", "book", "booked", "status", "confidence", "by", "tags", "lat", "lng", "guests", "stayType", "sub", "for", "veg", "rating", "crowd"];
+const LIST_FIELDS = ["name", "cat", "address", "must", "done", "fav", "book", "booked", "status", "confidence", "by", "tags", "lat", "lng", "guests", "stayType", "from", "to", "sub", "for", "veg", "rating", "crowd", "short", "extra"];
 
 const TOOLS = [
   { name: "get_instructions", description: "This trip map only. How this trip map works: data schema for places and the protocol for adding places. Call this first in a session before writing.",
@@ -24,7 +24,7 @@ const TOOLS = [
   { name: "update_trip_config", description: "This trip map only. Change some trip settings (others stay; null removes one). Only when the user asks (e.g. setting up a new trip).",
     inputSchema: { type: "object", properties: { title: { type: "string" }, city: { type: "string" }, start: { type: "string" }, end: { type: "string" }, tz: { type: "string" },
       center: { type: "object" }, bounds: { type: "array" }, offline: { type: "object" },
-      travel: { type: "string", description: "\"walk\" (default: distances as walking times) or \"drive\" (road trips)" }, units: { type: "string", description: "\"km\" (default) or \"mi\"" },
+      travel: { type: "string", description: "\"walk\" (default: distances as walking times), \"drive\" (road trips) or \"hike\" (nature trips: just the distance)" }, units: { type: "string", description: "\"km\" (default) or \"mi\"" },
       idleDays: { type: "number", description: "devices unused this many days are signed out (default 30; 0 = never). Only when the owner asks." },
       categories: { type: "object", description: "the trip's changes to the default categories, replaced as a whole: {<key>: {name, about, icon, color \"#rrggbb\", indoor, subs [[key, name, \"in\"|\"out\"]], hideSubs [keys], hidden, tr {<lang>: {name, subs {<key>: name}}}}}; a new key adds a category (needs name). icon: food, sweets, drinks, activity, action, sight, museum, hidden, market, shopping, stay, beach, hike, car, ski, camera, music, tent, boat, heart, star" },
       filters: { type: "array", description: "the trip's own quick filters (up to 12), e.g. [{key: \"xmas\", emoji: \"🎄\", label: \"Christmas\", tags: [\"christmas\"], subs: [\"xmas\"], tr: {he: \"חג המולד\"}}]: a place matches by tag or sub-category" },
@@ -34,7 +34,7 @@ const TOOLS = [
       ideas: { type: "array", description: "search ideas shown under an empty search box, up to 16 [emoji, word] pairs" },
       mapStyle: { type: "string", description: "\"streets\" (default) or \"topo\" (contours and trails, for hiking and ski trips). Changing it redraws the map (stored tiles are cleared)." },
       fields: { type: "array", description: "the trip's own place fields (up to 12), replaced as a whole, e.g. [{key: \"km\", label: \"Distance\", type: \"number\", unit: \"km\", cats: [\"trail\"]}, {key: \"level\", label: \"Difficulty\", type: \"choice\", options: [[\"easy\", \"Easy\"], [\"hard\", \"Hard\"]]}]; types number|text|choice|yesno. Places keep values in extra {<key>: value}. A filter can use one: {field: {key: \"km\", max: 8}} or {field: {key: \"level\", eq: \"easy\"}}" } } } },
-  { name: "apply_template", description: "This trip map only. Start the trip's categories, sub-categories, quick filters and search ideas from a template: city (the built-in defaults), nature (hiking), road (road trip), beach (beach & family) or ski. It replaces the trip's categories; places keep their category key (an unknown one shows under the first category). Only when the owner asks, usually when setting up a new trip.",
+  { name: "apply_template", description: "This trip map only. Start the trip's categories, sub-categories, quick filters and search ideas from a template: city (the built-in defaults), nature (hiking), road (road trip), beach (beach & family) or ski. It replaces the categories, quick filters, search ideas and place fields, and sets the map style and distances (nature, ski: topo map; city brings back the street map); places keep their category key (an unknown one shows under the first category). Only when the owner asks, usually when setting up a new trip.",
     inputSchema: { type: "object", properties: { name: { type: "string", enum: ["city", "nature", "road", "beach", "ski"] } }, required: ["name"] } },
   { name: "list_languages", description: "This trip map only. The languages this trip's app offers (English is built in), with how much of the app's text each has translated.",
     inputSchema: { type: "object", properties: {} } },
@@ -86,7 +86,7 @@ const MAX_GALLERY = 6;
 const IMGS_OK = (v) => v === undefined || v === null || (Array.isArray(v) && v.length <= MAX_GALLERY && v.every((x) => typeof x === "string" && /^asset:[0-9a-f]{32}$/.test(x)));
 const IMG_MSG = `img must be empty or asset:<id>, imgs a list of up to ${MAX_GALLERY} asset:<id>. To add a photo from the web use set_place_photo.`;
 
-/** Download an https image (≤ 8 MB), keep it as an uploaded photo, return its asset id. */
+/** Download an https image (≤ 1.8 MB), keep it as an uploaded photo, return its asset id. */
 async function fetchPhoto(env, url, who) {
   if (!/^https:\/\/[^\s]+$/i.test(url)) throw new Error("photo_url must be https");
   const r = await fetch(url, { headers: { "User-Agent": "trip-map/2.0 (private trip planner)", Accept: "image/*" }, redirect: "follow", cf: { cacheTtl: 0 } });

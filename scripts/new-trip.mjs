@@ -17,7 +17,7 @@ import { PRESETS, presetConfig } from "../lib/presets.js";
 const args = process.argv.slice(2), trip = args[0], opt = (k) => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : null; };
 const owner = opt("--owner"), lang = opt("--lang") || "en", local = args.includes("--local"), template = opt("--template") || "city";
 if (!PRESETS[template]) { console.error(`--template: one of ${Object.keys(PRESETS).join(", ")}`); process.exit(1); }
-if (!trip || !owner) { console.error('usage: node scripts/new-trip.mjs <trip> --owner "<name>" [--lang <code>] [--local]'); process.exit(1); }
+if (!trip || !owner) { console.error('usage: node scripts/new-trip.mjs <trip> --owner "<name>" [--lang <code>] [--template city|nature|road|beach|ski] [--local]'); process.exit(1); }
 const cfgFile = trip.endsWith(".toml") ? trip : `trips/${trip}.toml`; // a path works too (e.g. the local test trip)
 const toml = readFileSync(cfgFile, "utf8");
 const dbs = [...toml.matchAll(/database_name = "([^"]+)"/g)].map((m) => m[1]); // [live, test copy]
@@ -46,8 +46,13 @@ try {
     const o = token(), c = token(), now = Date.now();
     const sql = [[owner, "owner", o], ["Claude", "claude", c]].map(([n, r, t]) =>
       `INSERT INTO people (id, name, role, token_hash, created_at, created_by, lang, max_devices) VALUES (${q(randomUUID())}, ${q(n)}, ${q(r)}, ${q(hash(t))}, ${now}, 'setup', ${q(lang)}, ${r === "owner" ? 3 : 2});`).join("\n")
-      // the template's categories (city: the built-in ones, nothing to write)
-      + (template === "city" ? "" : `\nINSERT OR IGNORE INTO docs (col, id, data, version, updated_at, deleted, seq) VALUES ('trip', 'config', ${q(JSON.stringify({ name: "Trip settings", ...Object.fromEntries(Object.entries(presetConfig(template)).filter(([, v]) => v !== null)) }))}, 1, ${now}, 0, 1);`);
+      // the template's categories (city: the built-in ones, nothing to write). Like any write: a history row, whose id is
+      // the doc's seq (so phones sync it in order with everything after it).
+      + (template === "city" ? "" : (() => {
+        const cfg = q(JSON.stringify({ name: "Trip settings", ...Object.fromEntries(Object.entries(presetConfig(template)).filter(([, v]) => v !== null)), updatedAt: now, updatedBy: "Setup" }));
+        return `\nINSERT INTO activity (at, who, action, col, doc_id, name, changes, version, data) VALUES (${now}, 'Setup', 'create', 'trip', 'config', 'Trip settings', ${q(JSON.stringify({ preset: [null, template] }))}, 1, ${cfg});`
+          + `\nINSERT OR IGNORE INTO docs (col, id, data, version, updated_at, deleted, seq) VALUES ('trip', 'config', ${cfg}, 1, ${now}, 0, (SELECT MAX(id) FROM activity));`;
+      })());
     const f = join(tmp, "people.sql"); writeFileSync(f, sql);
     d1(db, ["--file", f]);
     const base = i === 0 ? (local ? "http://localhost:8788" : site) : preview;

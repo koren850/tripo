@@ -80,7 +80,7 @@ function TripSettings() {
   const toast = useApp.getState().toast;
   const raw = rawTripConfig();
   const str = (v: unknown) => (typeof v === "string" ? v : "");
-  const [f, setF] = useState({ title: str(raw.title), city: str(raw.city), start: str(raw.start), end: str(raw.end), tz: str(raw.tz), travel: raw.travel === "drive" ? "drive" : "walk", units: raw.units === "mi" ? "mi" : "km", mapStyle: raw.mapStyle === "topo" ? "topo" : "streets", idleDays: Number.isInteger(raw.idleDays) ? String(raw.idleDays) : "30" });
+  const [f, setF] = useState({ title: str(raw.title), city: str(raw.city), start: str(raw.start), end: str(raw.end), tz: str(raw.tz), travel: raw.travel === "drive" || raw.travel === "hike" ? raw.travel : "walk", units: raw.units === "mi" ? "mi" : "km", mapStyle: raw.mapStyle === "topo" ? "topo" : "streets", idleDays: Number.isInteger(raw.idleDays) ? String(raw.idleDays) : "30" });
   const [json, setJson] = useState(() => JSON.stringify(raw, null, 2));
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -95,7 +95,7 @@ function TripSettings() {
     <>
       <form className="form" id="tripSettings" onSubmit={(e) => {
         e.preventDefault();
-        save(() => saveTripConfig({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "drive" ? "drive" : null, units: f.units === "mi" ? "mi" : null, mapStyle: f.mapStyle === "topo" ? "topo" : null,
+        save(() => saveTripConfig({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "walk" ? null : f.travel, units: f.units === "mi" ? "mi" : null, mapStyle: f.mapStyle === "topo" ? "topo" : null,
           idleDays: f.idleDays.trim() === "" || Number(f.idleDays) === 30 ? null : Number(f.idleDays) }));
       }}>
         <label>{t("Trip name")}<input value={f.title} onChange={set("title")} maxLength={60} placeholder="Trip map" /></label>
@@ -106,7 +106,7 @@ function TripSettings() {
         </div>
         <label>{t("Time zone")}<input value={f.tz} onChange={set("tz")} placeholder="Europe/Lisbon" autoCapitalize="off" spellCheck={false} /></label>
         <div className="row">
-          <label>{t("Distances")}<select value={f.travel} onChange={set("travel")}><option value="walk">{t("Walking")}</option><option value="drive">{t("Driving")}</option></select></label>
+          <label>{t("Distances")}<select value={f.travel} onChange={set("travel")}><option value="walk">{t("Walking")}</option><option value="drive">{t("Driving")}</option><option value="hike">{t("Hiking (distance only)")}</option></select></label>
           <label>{t("Units")}<select value={f.units} onChange={set("units")}><option value="km">km</option><option value="mi">mi</option></select></label>
           <label>{t("Map")}<select id="s-mapstyle" value={f.mapStyle} onChange={set("mapStyle")}><option value="streets">{t("Streets")}</option><option value="topo">{t("Topographic (trails, contours)")}</option></select></label>
           {f.mapStyle !== (raw.mapStyle === "topo" ? "topo" : "streets") && <p className="small warn">{t("Changing the map redraws it: phones download the map again (offline maps too).")}</p>}

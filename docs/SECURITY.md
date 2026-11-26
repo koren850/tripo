@@ -1,9 +1,10 @@
 # Security
 
 ## Who can get in
-- **People are managed in the app** (Admin, the gear button), and only the trip's **owner** can add people, make or cancel links,
-  change what someone may do, sign devices out, remove someone, delete places or change trip settings. Roles: owner (one;
-  nobody can be made owner in the app), editor, viewer (read-only, the default for new people; the server refuses their
+- **People are managed in the app** (Admin, the cog button), and only the trip's **owners** (admins) can add people, make or cancel links,
+  change what someone may do, sign devices out, remove someone, delete places or change trip settings. Roles: owner (admin;
+  several are possible, made in Admin → People; the trip's first owner can't be changed by the others, and there is
+  always at least one), editor, viewer (read-only, the default for new people; the server refuses their
   changes), and claude (the connector).
 - **Device limit.** Each link may be signed in on 1–5 devices at once (default 2; `people.max_devices`). A leaked link
   can't add a device beyond that, and refused attempts are logged (History, 🔒) with device type and city.
@@ -36,7 +37,8 @@
   outside image URLs are refused, and the connector's `set_place_photo` downloads a picture and stores it on the site instead, so
   viewing a place never contacts a third party.
 - **Input limits:** document size ≤ 200 KB (checked on the merged result, in SQL), request bodies checked before parsing,
-  field names validated (no `__proto__`/paths), uploads ≤ 1.8 MB (JPEG/PNG/WebP only) and at most 3000 photos.
+  field names validated (no `__proto__`/paths), uploads ≤ 1.8 MB (JPEG/PNG/WebP only) and at most 240 MB of photos per trip; place `extra` values must match the trip's fields,
+  category icons are drawing names or a single emoji (drawn as text, never as markup).
 - **History cannot be erased** from the app or the connector: nothing deletes `activity` rows.
 
 ## If a link or phone is lost

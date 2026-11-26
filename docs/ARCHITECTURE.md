@@ -20,8 +20,11 @@ D1 tables (`schema.sql`):
   (create, update, delete, restore, upload, import), `changes` (field → [before, after]) and `data`, a full snapshot of the doc
   after the change (for a delete: before it). Never edited or deleted, so it is a complete audit trail.
 - **blobs**: every photo of the trip (full size and a small `-s` version).
-- **tiles**: the trip's map tiles (1024 px JPEGs). A missing one is drawn once by Esri World Street Map and saved (`functions/tiles`).
-- Docs `trip/config` (trip settings) and `i18n/<code>` (a language: name + interface translations) live in `docs` like places.
+- **tiles**: the trip's map tiles (1024 px JPEGs, up to 2,500). A missing one is drawn once by Esri World Street Map (or
+  World Topo Map: `mapStyle`, names ending in `t`) and saved (`functions/tiles`). Changing the style empties the table.
+- Docs `trip/config` (trip settings, incl. the trip's categories, fields and filters: see `checkTripConfig`), `i18n/<code>`
+  (a language: name + interface translations) and `meet/<personId>` ("Meet here" pins) live in `docs` like places.
+- **retired_links**: hashes of replaced links, so an old link says "expired, ask <owner>" instead of "private".
 - **people** / **sessions**: who has access (hashed link tokens, roles) and each signed-in device (hashed cookie token, device,
   rough location, last seen). See [SECURITY.md](SECURITY.md).
 
@@ -83,11 +86,42 @@ so restoring is itself recorded and can be undone.
   long tasks while zooming.
 
 ## Stays
-A stay is a place with `cat: "stay"` (older data: `"trip"`), `guests` (names of the people sleeping there) and `stayType`
-(airbnb, apartment, hotel, house). Each viewer's own stay (`homeOf` in `web/src/lib/places.ts`: the stay listing them, else the
-Airbnb) is the big house on the map, the target of the home button, and the point all walking distances are measured from.
+A stay is a place with `cat: "stay"` (older data: `"trip"`), `guests` (names of the people sleeping there), `stayType`
+(apartment, hotel, house, airbnb, hostel, camping, hut) and optionally `from` / `to` (check-in and check-out day). Each
+viewer's own stay (`homeOf` in `web/src/lib/places.ts`: among the stays listing them (else all), the dated one they're in
+today in the trip's time zone, else an undated one, else the next coming up, else the last; re-checked when the app comes
+back and hourly) is the big house on the map, the target of the home button, and the point all distances are measured from.
 Other stays show as smaller houses named after their guests ("Anna and Ben’s Airbnb"). Stays are not in the list or filters.
 The owner sets who stays where in People (it edits `guests`, so it's synced and in the history).
+
+## Trip shape: categories, fields, filters (data, not code)
+`tripCategories(config)` (`lib/shared.js`) gives a trip's categories: the built-in city ones (`CATEGORIES`) with the trip's
+changes, or with `base: "none"` only the trip's own list (what templates, `lib/presets.js`, and Admin → Categories write).
+`tripFields` and `tripFilters` give its place fields and own filters. The server checks them (`checkTripConfig`) and the
+places against them (`checkPlace`, with the trip's categories and fields, in `writeDoc`). The app rebuilds its tables
+from them on every settings change (`setCategories` in `web/src/lib/places.ts`: CATS, SUBS, QUICK, FIELDS, TRIP_IDEAS),
+and `lib/instructions.js` writes them into Claude's guide. Designing them: [BUILD-A-MAP.md](BUILD-A-MAP.md).
+
+## HTTP API (functions/)
+Every path except `/join/<token>` needs a signed-in device (`_middleware.js`: session cookie, same-origin check for
+writes, role checks); each file starts with a comment describing it.
+
+| Path | What |
+|---|---|
+| `GET /join/<token>` | sign a device in with a person's link (device limit, expired links) |
+| `GET /api/docs?since=<seq>&lang=` | everything changed after `seq` (the sync) |
+| `GET /api/live` | WebSocket to the trip's live room (Durable Object `live/`) |
+| `PUT/PATCH/DELETE /api/doc/<col>/<id>` | write a place or `trip/brief`; `trip/config` and DELETE are owner-only |
+| `POST /api/restore {entry}` | put a doc back to a version from the history |
+| `GET /api/activity?kind=&q=&who=&doc=&before=` | the history |
+| `POST /api/upload` | a photo (full + small) → `{id}`, served at `/_blob/<id>[-s]` |
+| `GET /api/media`, `POST /api/pack {urls}` | the offline list; many photos and tiles in one response |
+| `GET /tiles/<z>/<x>/<y>[t].jpg` | a map tile (drawn once, then stored) |
+| `POST/DELETE /api/me` | change your language; sign this device out |
+| `POST/DELETE /api/meet` | share or remove a "Meet here" pin |
+| `GET/POST /api/people`, `POST /api/people/<id> {action}` | people, links, roles, devices (owner) |
+| `/api/admin/stats`, `/api/admin/strings`, `/api/admin/lockdown`, `/api/admin/import` | owner screens: stats, languages, lock everything, media import |
+| `POST /mcp/<Claude token>` | the Claude connector (MCP, JSON-RPC): the tools in `functions/mcp/[token].js` |
 
 ## Languages
 English is built in; every other language belongs to the trip and lives in its database.

@@ -26,7 +26,7 @@ import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFields, tripFi
 /* ---------- stays: where each person sleeps (cat "stay"; "trip" is the old name) ---------- */
 export const isStay = (p?: Place | null) => !!p && (p.cat === "stay" || p.cat === "trip");
 export { STAY_TYPES };
-const KINDS: Record<string, string> = { apartment: tk("apartment"), hotel: tk("hotel"), house: tk("house"), hostel: tk("hostel"), camping: tk("campsite") };
+const KINDS: Record<string, string> = { apartment: tk("apartment"), hotel: tk("hotel"), house: tk("house"), hostel: tk("hostel"), camping: tk("campsite"), hut: tk("mountain hut") };
 /** The kind of stay in words ("Airbnb" is a name, not translated). */
 export const stayKind = (p: Place | string) => {
   const k = typeof p === "string" ? p : p.stayType || "";
@@ -230,9 +230,10 @@ export const walkTxt = (m: number | null) => {
     const min = Math.max(1, Math.round(m < 15_000 ? m / 500 : 30 + (m - 15_000) / 1100)); // ~30 km/h in town, ~65 km/h beyond
     return min < 60 ? t("{dist} · {n} min drive", { dist: dist(m), n: String(min) }) : t("{dist} · {h} h {n} min drive", { dist: dist(m), h: String(Math.floor(min / 60)), n: String(min % 60) });
   }
+  if (TRIP.travel === "hike") return m < 120 ? t("next door") : t("{dist} away", { dist: dist(m) }); // straight line: trails wind
   return m < 120 ? t("next door") : m < 2800 ? t("{n} min walk", { n: Math.round(m / 80) }) : t("{dist} · public transport", { dist: dist(m) });
 };
-export const far = (p: Place) => TRIP.travel !== "drive" && (walk(p) ?? 0) > 2800;
+export const far = (p: Place) => TRIP.travel === "walk" && (walk(p) ?? 0) > 2800;
 
 /** Only http(s) links ever reach an href (data comes from people and from Claude). */
 export const safeUrl = (u?: string) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);

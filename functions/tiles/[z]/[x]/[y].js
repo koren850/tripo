@@ -1,6 +1,7 @@
-// GET /tiles/<z>/<x>/<y>.jpg — a map tile of this trip (1024 px "retina" JPEG; the map shows it at 512 px, one zoom up).
-// Tiles are stored in the trip's database. One we don't have yet is drawn once by Esri World Street Map (the same style
-// as every tile), saved, and served from here from then on (phones also keep them). New tiles are only drawn inside the
+// GET /tiles/<z>/<x>/<y>.jpg (street map) or <y>t.jpg (topographic, trip/config.mapStyle "topo") — a map tile of this
+// trip (1024 px "retina" JPEG; the map shows it at 512 px, one zoom up). Tiles are stored in the trip's database. One we
+// don't have yet is drawn once by Esri (World Street Map or World Topo Map), saved, and served from here from then on
+// (phones also keep them). New tiles are only drawn inside the
 // trip's map area (trip/config.bounds), so nobody can fill the database with the rest of the world.
 // Only signed-in people get here (_middleware.js).
 import { HEX, fromHex } from "../../../../lib/bytes.js";

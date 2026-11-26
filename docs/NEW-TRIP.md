@@ -49,8 +49,16 @@ for previews). Pushing refuses two trips with the same room. The folder is git-i
 
 ## 4. Set up the databases, you and Claude
 ```sh
-node scripts/new-trip.mjs lisbon --owner "Anna"          # --lang pt: your language, once the trip has it (step 8)
+node scripts/new-trip.mjs lisbon --owner "Anna" --template city   # --lang pt: your language, once the trip has it (step 8)
 ```
+**Pick the template** that fits the trip (it can be changed later in Admin → Categories; details and what each one sets
+up: [BUILD-A-MAP.md](BUILD-A-MAP.md#1-pick-a-template-the-trips-shape)):
+- `city`: food, cafés, bars, sights, museums, markets, shopping. This is the default.
+- `nature`: trails, peaks, lakes, huts. Hikes get distance, ascent and difficulty, plus the topo map and plain distances.
+- `road`: stops, scenic drives and fuel, with driving times.
+- `beach`: beaches, kids, food and activities.
+- `ski`: slopes, lifts, mountain food and après-ski, with the topo map.
+
 This creates the tables and two people in both databases: you (the owner) and "Claude" (the connector). Their private
 links are saved, never printed, in files this repo never commits:
 - `.links-lisbon`: your link and Claude's connector address, for the live site and the test copy
@@ -78,10 +86,12 @@ fictional sample trip.
 - In claude.ai → Settings → Connectors → **Add custom connector**: name it after the trip (e.g. "Lisbon trip") and paste the
   Claude connector address from `.links-lisbon`. Each trip has its own connector; Claude only uses it when you talk about that trip.
 
-## 8. Let Claude set the trip up
-Paste something like this into a chat with the connector on (edit the details):
+## 8. Invite people, then let Claude set the trip up
+First add everyone in the app (**Admin → People**, see step 9): stays list their guests by name, so the names must exist
+and match. Then paste something like this into a chat with the connector on (edit the details):
 
-> Set up our trip map for Lisbon, 10–15 April 2027. We are Anna and Ben, staying at <address>. Call get_instructions first.
+> Set up our trip map for Lisbon, 10–15 April 2027. We are Anna and Ben, staying at <address>. Call get_instructions first,
+> and follow docs/BUILD-A-MAP.md of the trip-map repo if you can read it.
 > 1. Trip settings (update_trip_config): title "Lisbon trip", city "Lisbon", the dates, time zone, a map area covering the
 >    city and the day trips we might do, and an offline area covering the centre (keep it under about 1000 tiles).
 > 2. Languages: we read English and Portuguese. Translate the app into Portuguese (get_ui_strings missing → set_ui_strings;
@@ -102,7 +112,7 @@ No claude.ai? Everything Claude does here works from the command line too, throu
 For the app's texts, `get_ui_strings {lang, missing:true}` returns the English texts; you (or Claude) write the
 translations and send them with `set_ui_strings {lang, name, strings: {"<English>": "<translation>"}}`.
 
-**The map** needs no setup: tiles come from Esri World Street Map the first time they are looked at inside `bounds`,
+**The map** needs no setup: tiles come from Esri World Street Map (or World Topo Map with `mapStyle: "topo"`) the first time they are looked at inside `bounds`,
 and are then kept in the trip's database. How it works, how to pick the box on openstreetmap.org, and the terms:
 [HOW-TO.md → The map](HOW-TO.md#the-map).
 
@@ -112,6 +122,8 @@ and are then kept in the trip's database. How it works, how to pick the box on o
 - `offline` is a smaller box kept on every phone, with zoom levels (12 = whole city, 16 = street detail). Claude's reply
   says how many tiles and MB it means (~90 KB a tile). Aim for at most ~1000 tiles (~90 MB); the hard limit is 1500, and
   above it the closest zooms are dropped. For a big city (Tokyo, London), cover the central districts, or use `maxZoom` 15.
+  For mountains, a valley-sized box at `maxZoom` 14 (a 25 × 25 km box is ~380 tiles at 10–14, ~5,000 at 10–16).
+  Set `bounds` first: `offline` must lie inside it.
 - `tz` is a time-zone name such as `Europe/Lisbon`, `Asia/Tokyo`, `America/New_York`.
 
 **Languages:** codes are like `pt`, `ja`, `he`, `pt-BR`. Hebrew and Arabic switch the app to right-to-left. Latin,
@@ -125,8 +137,9 @@ language and script (e.g. Japanese in Tokyo); that can't be changed per person.
 Then rename, reorder, recolour, pick icons (a drawing or any emoji), add or remove categories and sub-categories, choose
 quick filters, search ideas and place fields (e.g. a hike's distance, ascent and difficulty, usable in filters),
 all in **Admin → Categories**. The nature and ski templates also switch to the topographic map (Admin → Settings →
-Map). Stays can have check-in and check-out dates: on a trip with several stays, each person's home moves on its own. Filters only appear when some place matches, and
-sub-categories only when they have places.
+Map). Stays can have check-in and check-out dates: on a trip with several stays, each person's home moves on its own.
+Filters only appear when some place matches, and sub-categories only when they have places. How to design all this for
+a kind of trip, with a worked hiking example: [BUILD-A-MAP.md](BUILD-A-MAP.md).
 
 After setup, every "how do I add or change X" (places, photos, stays, people, settings, languages, the brief, categories)
 is in [HOW-TO.md](HOW-TO.md).
@@ -135,8 +148,8 @@ Claude follows the research and quality rules in its instructions (sources, open
 no invented ratings) and logs every change under its name. Ask for more any time: "add me X, Y, Z", "translate the new
 places", "what's open on Monday?".
 
-## 9. Invite people
-In the app: **Admin (gear button) → People** → type a name, choose "Can edit" or "Can only view" and their language →
+## 9. Invite people (do this before step 8's stays)
+In the app: **Admin (cog button) → People** → type a name, choose "Can edit" or "Can only view" and their language →
 **Make their link** → **Share…** (WhatsApp) or **Copy**. Each person opens their link once on each phone. Set where each
 person sleeps (**Stays at**), so their distances and home button are right. See [OPERATIONS.md](OPERATIONS.md#people-links-and-devices).
 
@@ -166,4 +179,4 @@ leaves the phone). Edits made offline are sent when the phone is back online. An
 | Parts of the app are in English | Those texts aren't translated yet for that language: ask Claude "translate the app's missing texts into <language>". |
 | "Where am I" says it works once you're there | Your position is outside the trip's map area (`bounds`). |
 | A push stops with "two trips share the live room" | Give each trip its own `ROOM` in `trips/<trip>.toml`. |
-| Changed a table (`migrations/`) | Run `scripts/migrate.sh migrations/<file>.sql` (test copies), test, then with `--live`, before pushing the code that needs it. |
+| Changed a table (`migrations/`) | Run `scripts/migrate.sh migrations/<file>.sql` (test copies), test, then with `--live`, then push with `MIGRATED=1 git push` (the hook refuses a migration change without it). |

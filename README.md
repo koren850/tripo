@@ -15,6 +15,9 @@ and map area. The code itself is the same for every trip.
 - **Everyone's own stay.** Each person's home (flat, hotel…) is their base for walking distances and the home button.
 - **Any languages.** A trip picks its languages; the interface and place texts are translated in its database, and each person chooses theirs. Right-to-left languages work too.
 - **Private.** Only people with a personal link can open a trip. The trip's owner adds people, cancels links and signs devices out.
+- **Any kind of trip.** City, hiking, road trip, beach, ski… Categories, sub-categories, place fields (distance, difficulty…),
+  filters, search ideas, the map style (streets or topographic) and how distances show are the trip's data: start from a
+  template and change anything in the app. No code change for a new kind of trip ([docs/BUILD-A-MAP.md](docs/BUILD-A-MAP.md)).
 - **Works with Claude.** Each trip has a connector (MCP) so Claude can research places, add them with photos, translate, and answer questions about the trip.
 - **Free.** Cloudflare Pages, D1 and Durable Objects on the free plan, no card needed. A limit can pause a site until the next day; nothing is ever charged.
 
@@ -25,7 +28,7 @@ npm install && git config core.hooksPath .githooks && npx wrangler login
 npx wrangler d1 create lisbon && npx wrangler d1 create lisbon-dev           # the trip's database and its test copy
 npx wrangler pages project create lisbon-trip --production-branch main       # its web address
 mkdir -p trips && cp docs/trip-template.toml trips/lisbon.toml              # fill in the names, ids and address
-node scripts/new-trip.mjs lisbon --owner "Anna"                              # tables, you as owner, Claude
+node scripts/new-trip.mjs lisbon --owner "Anna" --template city              # tables, you as owner, Claude; city|nature|road|beach|ski
 scripts/deploy.sh lisbon main
 ```
 Then open your link (in `.links-lisbon`) on your phone, add the trip's connector in claude.ai, and ask Claude to set the
@@ -35,9 +38,10 @@ trip up: dates, map area, languages, your stay and the places you'd love.
 | Read | For |
 |---|---|
 | [docs/NEW-TRIP.md](docs/NEW-TRIP.md) | Starting a trip step by step: Cloudflare, setup, Claude, inviting people, before, during and after the trip, troubleshooting |
+| [docs/BUILD-A-MAP.md](docs/BUILD-A-MAP.md) | Building a great map for any kind of trip (for people and AI assistants): templates, categories, place fields, filters, stays, map and offline sizing, languages, a checklist and a worked hiking example |
 | [docs/HOW-TO.md](docs/HOW-TO.md) | Adding and changing anything: places, photos, stays, people, settings, the map, languages, the brief, categories, code |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running a trip: people and links, the Claude connector, history and backups, translations, free-plan limits |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works: data, writes and history, live sync, offline, stays, languages |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works: data, writes and history, live sync, offline, stays, the trip's shape, the HTTP API, languages |
 | [docs/SECURITY.md](docs/SECURITY.md) | Who can get in, and the protections |
 | [CLAUDE.md](CLAUDE.md) | Rules for Claude Code sessions working on this repo |
 
@@ -58,10 +62,10 @@ Trip settings (`trip/config`, set through Claude or the connector; checked by `c
 | `bounds` | how far the map pans; "where am I" and new map tiles only work inside | `[[38.65, -9.25], [38.80, -9.05]]` |
 | `offline` | map area saved on phones (aim for ≤ 1000 tiles ≈ 90 MB) | `{ "bounds": …, "minZoom": 12, "maxZoom": 16 }` |
 | `local` | title and city in other languages | `{ "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } }` |
-| `travel`, `units` | distances as walking times or driving, in km or miles | `"drive"`, `"mi"` |
+| `travel`, `units` | distances as walking times, driving times or just the distance (`"hike"`), in km or miles | `"drive"`, `"mi"` |
 | `idleDays` | devices unused this many days are signed out (default 30; 0 = never) | `14` |
 | `categories` | the trip's categories (with `base: "none"`: only these, in order; without: changes to the built-in city ones): name, icon (a drawing or an emoji), colour, sub-categories | `{ "surf": { "name": "Surfing", "icon": "🏄", "subs": [["lessons", "Lessons"]] } }` |
-| `base`, `preset` | `"none"`: only the trip's own categories (set by a template or Admin → Categories); `preset`: the template it started from | `"none"`, `"nature"` |
+| `base`, `preset` | `"none"`: only the trip's own categories, in order (set by a template or Admin → Categories); `"city"` or unset: the built-in ones plus changes. `preset`: the template it started from (information) | `"none"`, `"nature"` |
 | `filters`, `quick` | the trip's own quick filters (by tag or sub-category, up to 12); which built-in ones show (veg, indoor, free, calm) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]`, `["free"]` |
 | `ideas` | search ideas under an empty search box | `[["🥾", "hike"], ["💧", "water"]]` |
 | `fields` | the trip's own place fields (up to 12; places keep values in `extra`); a filter can use one (`field: {key, eq}` or `{key, min, max}`) | `[{ "key": "km", "label": "Distance", "type": "number", "unit": "km", "cats": ["trail"] }]` |
@@ -95,7 +99,7 @@ answers. If a step fails the push stops. A database change for every trip: `scri
 | `web/src/` | The app: `data/sync.ts` (sync engine), `data/store.ts` (state), `lib/trip.ts` (trip settings), `map/`, `ui/`, `i18n/` |
 | `web/sw.template.js` | Service worker (what to keep offline comes from `/api/media`) |
 | `functions/` | Sign-in and security headers (`_middleware.js`), `/api/*`, photos, map tiles, manifest, Claude connector (`mcp/`) |
-| `lib/` | Shared by app and server: `shared.js` (languages, categories, settings check), `store.js` (the only write path: change, history, broadcast), `instructions.js` (Claude's guide) |
+| `lib/` | Shared by app and server: `shared.js` (languages, categories, fields, filters, settings and place checks), `presets.js` (trip templates), `store.js` (the only write path: change, history, broadcast), `instructions.js` (Claude's guide), `tiles.js` (offline tiles, map styles), `people.js` (links and sessions) |
 | `live/` | The live-updates worker |
 | `scripts/` | `new-trip.mjs`, `deploy.sh`, `migrate.sh`, `mcp.mjs` (call a connector), `copy-to-preview.mjs` (live → test copy), `import-media.mjs`, `optimize-media.mjs` (photos → phone-sized WebP) |
 | `translations/` | Ready-made interface translations (Russian, Ukrainian, Slovak) a trip can load with `set_ui_strings` |
