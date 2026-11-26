@@ -6,7 +6,7 @@ import { useApp, prefs, fxCount, NO_FX, type Fx } from "../data/store";
 import { db } from "../data/sync";
 import { useVisible, passFx, type Row } from "../lib/visible";
 import { matchedTags, parseQuery, score, type Query } from "../lib/search";
-import { CROWD, QUICK, quickLabel, catOf, hasPos, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
+import { CROWD, QUICK, TRIP_IDEAS, quickLabel, catOf, hasPos, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
 import { field, names, tk, tn, useT, locale, useLangKey } from "../i18n";
 import { Icon } from "./icons";
 import { goBack } from "../lib/nav";
@@ -95,10 +95,10 @@ const IDEAS: [string, string][] = [["☕", tk("coffee")], ["🍫", tk("hot choco
 function SearchHelp({ q }: { q: string }) {
   const t = useT();
   const nq = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const places = useApp((s) => s.places), lang = useLangKey();
-  const ideas = useMemo(() => IDEAS.filter(([, w]) => { const qq = parseQuery(t(w)); for (const p of places.values()) if (score(p, qq) > 0) return true; return false; }),
+  const places = useApp((s) => s.places), lang = useLangKey(), trip = useApp((s) => s.trip);
+  const ideas = useMemo(() => (TRIP_IDEAS ?? IDEAS).filter(([, w]) => { const qq = parseQuery(t(w)); for (const p of places.values()) if (score(p, qq) > 0) return true; return false; }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [places, lang]);
+    [places, lang, trip]);
   if (!nq) return ideas.length ? (
     <div className="chips row2" id="ideas" aria-label={t("Search ideas")}>
       {ideas.map(([e, w]) => <button key={w} className="chip sm" onClick={() => { useApp.getState().setQ(t(w)); }}>{e} {t(w)}</button>)}

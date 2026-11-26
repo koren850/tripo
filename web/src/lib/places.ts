@@ -20,7 +20,7 @@ export type Place = {
 
 import { t, tk, names, lang, locale } from "../i18n";
 import { TRIP } from "./trip";
-import { CATEGORIES, STAY_TYPES, tripCategories, tripFilters } from "../../../lib/shared.js";
+import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFilters } from "../../../lib/shared.js";
 
 /* ---------- stays: where each person sleeps (cat "stay"; "trip" is the old name) ---------- */
 export const isStay = (p?: Place | null) => !!p && (p.cat === "stay" || p.cat === "trip");
@@ -80,13 +80,32 @@ const ICONS: Record<string, string> = {
   boat: '<path d="M3 16h18l-3 4H6zM12 3v13M12 4l6 9h-6"/>',
   heart: '<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',
   star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  trail: '<path d="M6 21c0-4 4-4 4-8s-4-4-4-8M14 21c0-4 4-4 4-8s-4-4-4-8"/>',
+  peak: '<path d="M2 20l7-12 4 6 2-3 7 9zM9 8l2 3"/>',
+  water: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  hut: '<path d="M3 12l9-8 9 8M5 10v10h14V10M10 20v-5h4v5"/>',
+  flower: '<circle cx="12" cy="9" r="2.5"/><path d="M12 6.5a3 3 0 1 1 3 3 3 3 0 1 1-3 3 3 3 0 1 1-3-3 3 3 0 1 1 3-3zM12 12v9M12 17c-2 0-4-1-4-3M12 18c2 0 4-1 4-3"/>',
+  parking: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+  fuel: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 2v7a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  kids: '<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11l4-2 4 2M9 21l3-6 3 6"/>',
+  lift: '<path d="M2 5l20-2M12 4v6M7 10h10v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM7 14h10"/>',
+  snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 3 3-3M9 20l3-3 3 3"/>',
+  bike: '<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l2 8h-6M14 5h2"/>',
+  train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l1.5-4M15 21l-1.5-4M9 14h.01M15 14h.01"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
+/** Icon names the app can draw, for the category editor. */
+export const ICON_KEYS = Object.keys(ICONS);
+/** The inside of a 24×24 icon: the drawing, or one emoji as text (validated as an emoji, so never markup). */
+const iconInner = (icon: string) => (isEmoji(icon) ? `<text x="12" y="18" font-size="17" text-anchor="middle" stroke="none" fill="currentColor">${icon}</text>` : ICONS[icon] || ICONS.star);
 type Cat = { n: string; i: string; color?: string; indoor: boolean; tr?: Record<string, { name?: string; subs?: Record<string, string> }> };
 /** This trip's categories (defaults plus trip/config.categories), rebuilt by setCategories when the settings change. */
 export const CATS: Record<string, Cat> = {};
 /** Sub-categories: a second row of chips when a category is open. Keys are stored in place.sub. */
 export const SUBS: Record<string, [string, string][]> = {};
 const SUB_IO: Record<string, Record<string, "in" | "out" | undefined>> = {};
+/** The trip's own search ideas (trip/config.ideas), or null for the app's city ones. */
+export let TRIP_IDEAS: [string, string][] | null = null;
 /** The trip's own quick filters (trip/config.filters). */
 let OWN_FILTERS: TripFilter[] = [];
 export type TripFilter = { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; tr?: Record<string, string> };
@@ -94,12 +113,16 @@ export function setCategories(cfg: unknown) {
   const c = tripCategories(cfg);
   for (const o of [CATS, SUBS, SUB_IO]) for (const k of Object.keys(o)) delete (o as Record<string, unknown>)[k];
   for (const [k, v] of Object.entries(c)) {
-    CATS[k] = { n: v.name, i: ICONS[v.icon] || ICONS.star, color: v.color, indoor: v.indoor, tr: v.tr };
+    CATS[k] = { n: v.name, i: iconInner(v.icon), color: v.color, indoor: v.indoor, tr: v.tr };
     if (v.subs.length) SUBS[k] = v.subs.map(([s, n]) => [s, n]);
     SUB_IO[k] = Object.fromEntries(v.subs.map(([s, , io]) => [s, io]));
   }
   OWN_FILTERS = tripFilters(cfg) as TripFilter[];
-  QUICK = [...BUILT_IN, ...OWN_FILTERS.map(ownFilter)];
+  // Which built-in filters this trip shows: its list (trip/config.quick), or all of them on a city-defaults trip.
+  const o = (cfg && typeof cfg === "object" ? cfg : {}) as { base?: string; quick?: string[]; ideas?: [string, string][] };
+  const show = Array.isArray(o.quick) ? o.quick : o.base === "none" ? [] : BUILT_IN_QUICK;
+  QUICK = [...BUILT_IN.filter((q) => show.includes(q.k)), ...OWN_FILTERS.map(ownFilter)];
+  TRIP_IDEAS = Array.isArray(o.ideas) ? o.ideas : o.base === "none" ? [] : null;
 }
 const local = (c: string) => CATS[catOf(c)]?.tr?.[lang()];
 export const subName = (c?: string, s?: string) => {
@@ -143,10 +166,16 @@ export const forWho = (p: Place) => (Array.isArray(p.for) ? p.for : []);
 /** A place's category key (an unknown or hidden one shows as the first category). */
 export const catOf = (c?: string) => (c === "trip" ? "stay" : c && Object.hasOwn(CATS, c) ? c : Object.keys(CATS)[0] || "stay");
 export const catName = (c?: string) => { const k = catOf(c); return local(k)?.name || t(CATS[k]?.n || k); };
-/** The category colour: the trip's own, or the app's (styles.css --c-<key>; a new category without one is grey). */
-export const col = (c?: string) => { const k = catOf(c); return CATS[k]?.color || (Object.hasOwn(CATEGORIES, k) ? `var(--c-${k})` : "#6b7785"); };
+/** Colours for categories that have none of their own: picked from the key, so each keeps its colour. */
+const AUTO = ["#2f5fd0", "#d2512b", "#0f8a77", "#c63c80", "#7a49c2", "#a8740b", "#2a8a3a", "#e03131", "#1c7ed6", "#7b5e3b", "#c0396b", "#495057"];
+export const autoColor = (k: string) => AUTO[[...k].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % AUTO.length];
+/** The category colour: its own (the defaults have theirs in lib/shared.js), else one picked from its key. Stays follow
+ *  the theme (styles.css --c-stay). */
+export const col = (c?: string) => { const k = catOf(c); return k === "stay" ? CATS[k]?.color || "var(--c-stay)" : CATS[k]?.color || autoColor(k); };
 export const catSvg = (c?: string, stroke = "currentColor") =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(c)]?.i || ICONS.star}</svg>`;
+/** One icon by name or emoji (the category editor's picker). */
+export const iconSvg = (icon: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconInner(icon)}</svg>`;
 
 /** The place has a real position (a bad value from an import must not break the map). */
 export const hasPos = (p?: Place | null): p is Place & { lat: number; lng: number } => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng);

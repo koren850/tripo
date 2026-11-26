@@ -46,7 +46,7 @@ let pal: { gold: string; cols: Record<string, string> } | null = null;
 function palette() {
   if (pal) return pal;
   const cs = getComputedStyle(document.documentElement), cols: Record<string, string> = {};
-  for (const c of Object.keys(CATS)) cols[c] = CATS[c].color || cs.getPropertyValue("--c-" + c).trim() || "#6b7785";
+  for (const c of Object.keys(CATS)) { const v = col(c); cols[c] = v.startsWith("var(") ? cs.getPropertyValue(v.slice(4, -1)).trim() || "#14202b" : v; }
   return (pal = { gold: cs.getPropertyValue("--gold").trim(), cols });
 }
 

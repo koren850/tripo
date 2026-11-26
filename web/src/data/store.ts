@@ -14,7 +14,7 @@ export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
 export type Meet = { id: string; by: string; lat: number; lng: number; note?: string; at: number; until: number };
-export type AdminTab = "people" | "online" | "history" | "stats" | "langs" | "trip";
+export type AdminTab = "people" | "online" | "history" | "stats" | "cats" | "langs" | "trip";
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },

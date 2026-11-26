@@ -1,5 +1,7 @@
 // Set up a new trip's databases (after creating them and writing trips/<trip>.toml; see docs/NEW-TRIP.md):
-//   node scripts/new-trip.mjs <trip> --owner "<name>" [--lang <code>] [--local]
+//   node scripts/new-trip.mjs <trip> --owner "<name>" [--lang <code>] [--template city|nature|road|beach|ski] [--local]
+// --template: the trip's starting categories, sub-categories, quick filters and search ideas (lib/presets.js; default
+// city). Everything can be changed later in the app (Admin → Categories).
 // For the live database and its test copy: creates the tables, the owner, and a "Claude" connector person.
 // Their private links are written to .links-<trip>, and for scripts and tests .tokens-<trip>[-preview].json and
 // .mcp_token-<trip>[-preview] (never committed, never printed). --local works on this
@@ -10,9 +12,11 @@ import { randomBytes, createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { copyFileSync } from "node:fs";
+import { PRESETS, presetConfig } from "../lib/presets.js";
 
 const args = process.argv.slice(2), trip = args[0], opt = (k) => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : null; };
-const owner = opt("--owner"), lang = opt("--lang") || "en", local = args.includes("--local");
+const owner = opt("--owner"), lang = opt("--lang") || "en", local = args.includes("--local"), template = opt("--template") || "city";
+if (!PRESETS[template]) { console.error(`--template: one of ${Object.keys(PRESETS).join(", ")}`); process.exit(1); }
 if (!trip || !owner) { console.error('usage: node scripts/new-trip.mjs <trip> --owner "<name>" [--lang <code>] [--local]'); process.exit(1); }
 const cfgFile = trip.endsWith(".toml") ? trip : `trips/${trip}.toml`; // a path works too (e.g. the local test trip)
 const toml = readFileSync(cfgFile, "utf8");
@@ -41,7 +45,9 @@ try {
     d1(db, ["--file", "schema.sql"]);
     const o = token(), c = token(), now = Date.now();
     const sql = [[owner, "owner", o], ["Claude", "claude", c]].map(([n, r, t]) =>
-      `INSERT INTO people (id, name, role, token_hash, created_at, created_by, lang, max_devices) VALUES (${q(randomUUID())}, ${q(n)}, ${q(r)}, ${q(hash(t))}, ${now}, 'setup', ${q(lang)}, ${r === "owner" ? 3 : 2});`).join("\n");
+      `INSERT INTO people (id, name, role, token_hash, created_at, created_by, lang, max_devices) VALUES (${q(randomUUID())}, ${q(n)}, ${q(r)}, ${q(hash(t))}, ${now}, 'setup', ${q(lang)}, ${r === "owner" ? 3 : 2});`).join("\n")
+      // the template's categories (city: the built-in ones, nothing to write)
+      + (template === "city" ? "" : `\nINSERT OR IGNORE INTO docs (col, id, data, version, updated_at, deleted, seq) VALUES ('trip', 'config', ${q(JSON.stringify({ name: "Trip settings", ...Object.fromEntries(Object.entries(presetConfig(template)).filter(([, v]) => v !== null)) }))}, 1, ${now}, 0, 1);`);
     const f = join(tmp, "people.sql"); writeFileSync(f, sql);
     d1(db, ["--file", f]);
     const base = i === 0 ? (local ? "http://localhost:8788" : site) : preview;
@@ -50,7 +56,7 @@ try {
     const tag = i === 0 ? "" : "-preview";
     writeFileSync(`.tokens-${name}${tag}.json`, JSON.stringify({ [o]: owner }), { mode: 0o600 });
     writeFileSync(`.mcp_token-${name}${tag}`, c, { mode: 0o600 });
-    console.log(`${db}: tables, ${owner} (owner) and Claude created`);
+    console.log(`${db}: tables, ${owner} (owner) and Claude created${template !== "city" ? `, template ${template}` : ""}`);
   }
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 if (lines.length > 1) {

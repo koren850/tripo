@@ -17,6 +17,9 @@ export type TripCfg = {
   travel?: "walk" | "drive";     // distances as walking times (default) or driving
   units?: "km" | "mi";
   categories?: unknown; filters?: unknown; // the trip's own categories and quick filters (lib/shared.js tripCategories)
+  base?: "none";                 // only the trip's own categories (a template or the Admin editor), not the built-in ones
+  quick?: string[];              // which built-in quick filters to show
+  ideas?: [string, string][];    // search ideas [emoji, word]
 };
 /** A trip with no settings yet: the whole world. */
 export const DEFAULT_CFG: TripCfg = { title: "Trip map", city: "", center: { lat: 20, lng: 0 }, bounds: [[-85, -180], [85, 180]] };
@@ -36,6 +39,8 @@ export function readCfg(d: unknown): TripCfg {
     tz: typeof o.tz === "string" && okTz(o.tz) ? o.tz : undefined,
     travel: o.travel === "drive" ? "drive" : undefined, units: o.units === "mi" ? "mi" : undefined,
     categories: o.categories && typeof o.categories === "object" ? o.categories : undefined, filters: Array.isArray(o.filters) ? o.filters : undefined,
+    base: o.base === "none" ? "none" : undefined, quick: Array.isArray(o.quick) ? o.quick.filter((q: unknown) => typeof q === "string") : undefined,
+    ideas: Array.isArray(o.ideas) ? o.ideas.filter((x: unknown) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")) : undefined,
     start: typeof o.start === "string" ? o.start : undefined, end: typeof o.end === "string" ? o.end : undefined,
   };
 }

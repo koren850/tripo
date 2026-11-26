@@ -5,7 +5,8 @@ import { readDoc, writeDoc, activity, restore } from "../../lib/store.js";
 import { instructions } from "../../lib/instructions.js";
 import { listPeople } from "../../lib/people.js";
 import { uiKeys, setUiStrings } from "../../lib/strings.js";
-import { TR_FIELDS, isLangCode, checkTripConfig } from "../../lib/shared.js";
+import { presetConfig } from "../../lib/presets.js";
+import { TR_FIELDS, isLangCode, checkTripConfig, tripCategories } from "../../lib/shared.js";
 import { countTiles, MAX_OFFLINE_TILES } from "../../lib/tiles.js";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -26,8 +27,13 @@ const TOOLS = [
       travel: { type: "string", description: "\"walk\" (default: distances as walking times) or \"drive\" (road trips)" }, units: { type: "string", description: "\"km\" (default) or \"mi\"" },
       idleDays: { type: "number", description: "devices unused this many days are signed out (default 30; 0 = never). Only when the owner asks." },
       categories: { type: "object", description: "the trip's changes to the default categories, replaced as a whole: {<key>: {name, about, icon, color \"#rrggbb\", indoor, subs [[key, name, \"in\"|\"out\"]], hideSubs [keys], hidden, tr {<lang>: {name, subs {<key>: name}}}}}; a new key adds a category (needs name). icon: food, sweets, drinks, activity, action, sight, museum, hidden, market, shopping, stay, beach, hike, car, ski, camera, music, tent, boat, heart, star" },
-      filters: { type: "array", description: "the trip's own quick filters (up to 6), e.g. [{key: \"xmas\", emoji: \"🎄\", label: \"Christmas\", tags: [\"christmas\"], subs: [\"xmas\"], tr: {he: \"חג המולד\"}}]: a place matches by tag or sub-category" },
-      local: { type: "object", description: "title and city per language code: {<code>: {title, city}}, e.g. {ja: {title: \"東京旅行\", city: \"東京\"}}" } } } },
+      filters: { type: "array", description: "the trip's own quick filters (up to 12), e.g. [{key: \"xmas\", emoji: \"🎄\", label: \"Christmas\", tags: [\"christmas\"], subs: [\"xmas\"], tr: {he: \"חג המולד\"}}]: a place matches by tag or sub-category" },
+      local: { type: "object", description: "title and city per language code: {<code>: {title, city}}, e.g. {ja: {title: \"東京旅行\", city: \"東京\"}}" },
+      base: { type: "string", description: "\"city\" (default: the built-in city categories plus the trip's changes) or \"none\" (only the trip's own categories, in their order)" },
+      quick: { type: "array", description: "which built-in quick filters to show: any of veg, indoor, free, calm" },
+      ideas: { type: "array", description: "search ideas shown under an empty search box, up to 16 [emoji, word] pairs" } } } },
+  { name: "apply_template", description: "This trip map only. Start the trip's categories, sub-categories, quick filters and search ideas from a template: city (the built-in defaults), nature (hiking), road (road trip), beach (beach & family) or ski. It replaces the trip's categories; places keep their category key (an unknown one shows under the first category). Only when the owner asks, usually when setting up a new trip.",
+    inputSchema: { type: "object", properties: { name: { type: "string", enum: ["city", "nature", "road", "beach", "ski"] } }, required: ["name"] } },
   { name: "list_languages", description: "This trip map only. The languages this trip's app offers (English is built in), with how much of the app's text each has translated.",
     inputSchema: { type: "object", properties: {} } },
   { name: "get_ui_strings", description: "This trip map only. The app's interface texts for one language: English text → translation. missing:true returns only the English texts not translated yet (translate those, then set_ui_strings). Plural texts are \"one|other\" in English; translate them as the language's plural forms joined by | in Intl.PluralRules order one|few|many|other. Keep {placeholders} exactly.",
@@ -122,6 +128,12 @@ async function call(env, name, a = {}, X) {
       return r.error ? fail(r.message || r.error) : text(r);
     }
     case "get_trip_config": { const d = await readDoc(env, "trip", "config"); return text(d?.data || {}); }
+    case "apply_template": {
+      const body = presetConfig(a.name);
+      if (!body) return fail("name: city, nature, road, beach or ski");
+      const r = await writeDoc(env, X.who, "trip", "config", { ...body, name: "Trip settings" }, "patch", {}, X);
+      return r.error ? done(r) : text({ ok: true, template: a.name, categories: Object.keys(tripCategories(r.data)) });
+    }
     case "update_trip_config": {
       const { name, tr, ...body } = a; // (not settings)
       if (!Object.keys(body).length) return fail("send one or more settings (see get_trip_config)");

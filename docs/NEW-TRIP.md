@@ -119,10 +119,12 @@ Cyrillic and Greek letters use the app's own font; Japanese, Chinese, Korean, He
 font (they look fine, just like the phone's other apps). The map's street names come from Esri and are in the local
 language and script (e.g. Japanese in Tokyo); that can't be changed per person.
 
-**Categories** (food, cafés, bars, experiences, sights, museums, markets, shopping…) and their sub-categories are the same
-for every trip; they are general on purpose. Filters such as "Christmas" only appear when some place has that tag, and
-sub-categories only when they have places. To change the list for everyone, edit `CATEGORIES` in `lib/shared.js`
-(names are translated per trip like any other text).
+**Categories** belong to the trip. Start from a template: `--template city|nature|road|beach|ski` on
+`scripts/new-trip.mjs`, or later in the app (**Admin → Categories → Start from a template**), or ask Claude
+(`apply_template`). Templates are in `lib/presets.js`; "city" is the built-in default (`CATEGORIES` in `lib/shared.js`).
+Then rename, reorder, recolour, pick icons (a drawing or any emoji), add or remove categories and sub-categories, choose
+quick filters and search ideas, all in **Admin → Categories**. Filters only appear when some place matches, and
+sub-categories only when they have places.
 
 After setup, every "how do I add or change X" (places, photos, stays, people, settings, languages, the brief, categories)
 is in [HOW-TO.md](HOW-TO.md).

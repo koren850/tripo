@@ -66,7 +66,10 @@ Also `travel` (`"walk"`, the default, or `"drive"` for road trips: distances and
 offline area means. Note: `local`, `categories` and `filters` are replaced as a whole, so send all of each.
 
 ### Categories and quick filters, per trip
-The default categories (`CATEGORIES` in `lib/shared.js`) suit most trips. A trip changes them in its settings:
+In the app: **Admin → Categories** (start from a template, then edit names, order, icons, colours, sub-categories,
+quick filters and search ideas). It saves `base: "none"` plus the whole list, so the trip uses only its own categories.
+Templates: `lib/presets.js` (city, nature, road, beach, ski; Claude: `apply_template`). Or, in the settings directly,
+a trip can keep the built-in city categories (`CATEGORIES` in `lib/shared.js`) and change some of them:
 ```json
 { "categories": {
     "market": { "subs": [["xmas", "Christmas markets", "out"]] },
@@ -124,7 +127,7 @@ Changing the English text without `tr` drops its old translations.
 | Change | Where | Then |
 |---|---|---|
 | A new interface text | write it in English as `t("…")` (or `tk("…")` when shown later through a variable) | the build lists it; ask Claude per trip to translate what's missing |
-| Default categories / sub-categories | `CATEGORIES` in `lib/shared.js`; icons `ICONS` (`web/src/lib/places.ts`, names in `ICON_NAMES`); colour `--c-<key>` in `web/src/styles.css` | for one trip only, use its settings instead (above); don't rename a key in use |
+| Built-in (city) categories / templates | `CATEGORIES` in `lib/shared.js` (with colours); templates in `lib/presets.js`; icon drawings `ICONS` (`web/src/lib/places.ts`, names in `ICON_NAMES`) | for one trip, use Admin → Categories instead; don't rename a key in use |
 | Logo / app icon (browser tab, home screen) | `design/logo.mjs` (SVG), then `node design/logo.mjs` writes every size to `static/` | the same for every trip; phones that already added the app keep the old icon until it's added again |
 | Built-in quick filters | `BUILT_IN` in `web/src/lib/places.ts` | a trip's own: its `filters` setting |
 | A database table or column | `schema.sql` + `migrations/migrations-v<N>-<what>.sql` | `scripts/migrate.sh <file>` (test copies), then `--live` |

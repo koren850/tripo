@@ -60,8 +60,10 @@ Trip settings (`trip/config`, set through Claude or the connector; checked by `c
 | `local` | title and city in other languages | `{ "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } }` |
 | `travel`, `units` | distances as walking times or driving, in km or miles | `"drive"`, `"mi"` |
 | `idleDays` | devices unused this many days are signed out (default 30; 0 = never) | `14` |
-| `categories` | the trip's changes to the default categories: rename, hide, new sub-categories, new categories with an icon and colour | `{ "surf": { "name": "Surfing", "icon": "beach", "subs": [["lessons", "Lessons"]] } }` |
-| `filters` | the trip's own quick filters (by tag or sub-category) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]` |
+| `categories` | the trip's categories (with `base: "none"`: only these, in order; without: changes to the built-in city ones): name, icon (a drawing or an emoji), colour, sub-categories | `{ "surf": { "name": "Surfing", "icon": "🏄", "subs": [["lessons", "Lessons"]] } }` |
+| `base`, `preset` | `"none"`: only the trip's own categories (set by a template or Admin → Categories); `preset`: the template it started from | `"none"`, `"nature"` |
+| `filters`, `quick` | the trip's own quick filters (by tag or sub-category, up to 12); which built-in ones show (veg, indoor, free, calm) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]`, `["free"]` |
+| `ideas` | search ideas under an empty search box | `[["🥾", "hike"], ["💧", "water"]]` |
 
 ## Development
 React 19, TypeScript, Vite, Zustand and Leaflet, with IndexedDB for the offline copy and a hand-written service worker.

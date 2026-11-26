@@ -7,11 +7,12 @@ import { people, rawTripConfig, saveTripConfig, type Person, type Stats } from "
 import { BackBtn } from "./views";
 import PeopleBody, { ago } from "./PeopleView";
 import ActivityBody from "./ActivityView";
+import CategoryEditor from "./CategoryEditor";
 import { personColor } from "../lib/places";
 import { tk, tn, useT, t as tt, locale } from "../i18n";
 import { catName } from "../lib/places";
 
-const TABS: [AdminTab, string][] = [["people", tk("People")], ["online", tk("Devices")], ["history", tk("History")], ["stats", tk("Stats")], ["langs", tk("Languages")], ["trip", tk("Settings")]];
+const TABS: [AdminTab, string][] = [["people", tk("People")], ["online", tk("Devices")], ["history", tk("History")], ["stats", tk("Stats")], ["cats", tk("Categories")], ["langs", tk("Languages")], ["trip", tk("Settings")]];
 
 export function AdminHead() {
   const t = useT();
@@ -31,6 +32,7 @@ export default function AdminBody() {
       {tab === "online" && <Devices />}
       {tab === "history" && <ActivityBody />}
       {tab === "stats" && <StatsBody />}
+      {tab === "cats" && <CategoryEditor />}
       {tab === "langs" && <Languages />}
       {tab === "trip" && <TripSettings />}
     </div>
