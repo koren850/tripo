@@ -147,7 +147,7 @@ In the app: **Trip info**. By connector: `get_trip_brief`, then `update_trip_bri
 Changing the English text without `tr` drops its old translations.
 
 ## Languages
-- **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (about 700
+- **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (about 740
   the first time); translate them (Claude does it) → `set_ui_strings {lang: "he", name: "עברית", strings: {…}}`
   (the name in that language). It appears in every phone's language picker at once; no deploy. Ready-made packs:
   `translations/<code>.json` (send it as is: `set_ui_strings {lang, name, strings}`).

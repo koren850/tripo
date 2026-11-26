@@ -11,7 +11,7 @@ To set up the Cloudflare side (project, databases, deploy), follow [NEW-TRIP.md]
 | Way | Who | Notes |
 |---|---|---|
 | The app, **Admin** (the cog) | the trip's owner | People, Devices, History, Stats, **Categories** (templates, categories, fields, filters, ideas), Languages, Settings (incl. map style and distances) |
-| The **connector** (MCP), `<site>/mcp/<Claude token>` | Claude in claude.ai, or any MCP client | 20 tools. Call `get_instructions` first: it returns the place schema, **this trip's** categories, sub-categories, tags and fields, and the research rules |
+| The **connector** (MCP), `<site>/mcp/<Claude token>` | Claude in claude.ai, or any MCP client | 19 tools. Call `get_instructions` first: it returns the place schema, **this trip's** categories, sub-categories, tags and fields, and the research rules |
 | `node scripts/mcp.mjs <site> <token-file> <tool> '<json>'` | scripts, other LLMs without MCP | the same tools, also logged as "Claude"; `--batch jobs.json` runs a list of `{tool, args}` |
 
 Every change is checked by the server (`checkTripConfig`, `checkPlace` in `lib/shared.js`). A bad value comes back
@@ -114,12 +114,14 @@ for lunch is a place in the template's "Huts & food" category.
   1,000 (~90 KB a tile on average). Above 1,500 the closest zooms are dropped. The `update_trip_config` reply says the
   count. Real counts:
 
-  | Area | zoom 10–13 | 10–14 | 10–15 | 10–16 |
+  | Offline box (`countTiles`, `lib/tiles.js`) | zoom 10–13 | 10–14 | 10–15 | 10–16 |
   |---|---|---|---|---|
-  | 25 × 25 km (a mountain valley system) | 105 | 377 | 1,369 | 5,089 ✗ |
-  | 7 × 7 km (a town and its hills) | | | 132 | 455 |
-  | a city centre (~4 × 3 km) | | | | ~400 |
+  | `[[46.45, 11.60], [46.68, 11.95]]`: ~25 × 27 km, a mountain valley system | 119 | 408 | 1,464 | 5,494 ✗ |
+  | `[[46.53, 11.72], [46.59, 11.81]]`: ~7 × 7 km, a town and its hills | | | 125 | 414 |
+  | a city centre, ~4 × 3 km | | | | ~450 |
 
+  Tile sizes measured from Esri: 40–190 KB in the mountains (topo and streets alike), 190–400 KB in a dense city, smaller at
+  close zooms. An offline area is mostly close zooms, so it averages ~90 KB a tile (a city trip: ~450 tiles, ~40 MB).
   For mountains: a big box at `maxZoom` 14 (trails and contours are readable), or 15 if it stays under ~1,000. Add a
   second trip to the region? Widen `bounds`, not `offline`.
 - A trip stores at most 2,500 tiles. Past that, tiles still show but aren't kept.
@@ -139,7 +141,8 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 
 ## 8. Languages
 English is built in. For each other language:
-1. `get_ui_strings {lang, missing: true}` (about 700 texts the first time) → `set_ui_strings {lang, name, strings}`. Ready-made
+1. `get_ui_strings {lang, missing: true}` (about 740 texts the first time, incl. template names; send them in a few
+   `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Ready-made
    packs: `translations/ru.json`, `uk.json`, `sk.json`.
 2. `update_trip_config {local: {<code>: {title, city}}}`.
 3. Places: `tr: {<code>: {name, short, about, tips, …}}` in the same write as the English (`list_places {untranslated}`
@@ -182,11 +185,20 @@ create_place {"id": "rifugio-firenze", "place": {"name": "Rifugio Firenze", "cat
   "guests": ["Anna", "Ben", "Chiara", "Dan"], "from": "2027-07-10", "to": "2027-07-13", "lat": 46.5915, "lng": 11.7432}}
 create_place {"id": "rifugio-lagazuoi", "place": {"name": "Rifugio Lagazuoi", "cat": "stay", "stayType": "hut",
   "guests": ["Anna", "Ben", "Chiara", "Dan"], "from": "2027-07-13", "to": "2027-07-15", "lat": 46.5276, "lng": 12.0087}}
-// 4. hikes with their facts (pin at the trailhead; route page in sources)
+// 3b. Italian for the template's own names (categories, fields, filters): get_trip_config, add tr to each, send each list back whole
+//     e.g. categories.trail.tr = {"it": {"name": "Sentieri", "subs": {"easy": "Passeggiate facili", …}}},
+//          fields[0].tr = {"it": {"label": "Difficoltà", "options": {"easy": "Facile", "moderate": "Media", "hard": "Difficile"}}},
+//          filters[0].tr = {"it": "Facili"}
+// 4. hikes with their facts (pin at the trailhead; route page in sources; tr for every text field you write)
 create_place {"id": "seceda-ridge", "place": {"name": "Seceda ridge walk", "cat": "trail", "sub": "ridge", "short": "Jagged ridge above Val Gardena",
   "lat": 46.5996, "lng": 11.7246, "extra": {"km": 9.5, "ascent": 450, "level": "moderate", "hours": 3.5, "loop": true},
-  "sources": [{"title": "Route", "url": "https://…"}], "tr": {"it": {"short": "Cresta frastagliata sopra la Val Gardena"}}}}
-// 5. later: a new filter. get_trip_config, add to the whole list, send it back:
-update_trip_config {"filters": [ …the existing ones…, {"key": "hard", "emoji": "🧗", "label": "Challenging", "field": {"key": "level", "eq": "hard"}, "tr": {"it": "Impegnativi"}}]}
+  "about": "…", "tips": "…", "sources": [{"title": "Route", "url": "https://…"}],
+  "tr": {"it": {"name": "Cresta del Seceda", "short": "Cresta frastagliata sopra la Val Gardena", "about": "…", "tips": "…"}}}}
+// 5. later, a new filter. FIRST get_trip_config: the nature template already has "easy", "short" and "water";
+//    sending only the new one would delete them. Send the whole list back:
+update_trip_config {"filters": [ <the 3 existing filters, unchanged>, {"key": "hard", "emoji": "🧗", "label": "Challenging", "field": {"key": "level", "eq": "hard"}, "tr": {"it": "Impegnativi"}}]}
+// 6. later, rename a category (same rule): get_trip_config, change categories.water.name to "Lakes & swimming"
+//    (keep the key "water": places use it), send the whole categories object back with base "none".
+//    Or simply: Admin → Categories in the app, which does all this for you.
 ```
 (Coordinates and names above are for illustration: research and check them as the guide says.)
