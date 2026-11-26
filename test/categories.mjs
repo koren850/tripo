@@ -84,8 +84,9 @@ ok("saving keeps the new fields", d.sub === "quick" && d.veg === "ok" && d.for?.
 // Russian
 await p.evaluate(() => fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: "ru" }) }));
 await p.reload(); await until(() => document.documentElement.lang === "ru" && document.querySelectorAll("#scroll .card").length > 0, undefined, 30000);
-await p.evaluate(() => [...document.querySelectorAll("#chips .chip")].find((x) => /Еда/.test(x.textContent))?.click()); await p.waitForTimeout(400);
-ok("sub-categories are translated (Russian)", (await chipText("#subchips .chip")).some((x) => /Местная кухня/.test(x)));
+await until(() => [...document.querySelectorAll("#chips .chip")].some((x) => /Еда/.test(x.textContent)));
+await p.evaluate(() => [...document.querySelectorAll("#chips .chip")].find((x) => /Еда/.test(x.textContent))?.click());
+ok("sub-categories are translated (Russian)", await until(() => [...document.querySelectorAll("#subchips .chip")].some((x) => /Местная кухня/.test(x.textContent))), JSON.stringify(await chipText("#subchips .chip")));
 await p.evaluate(() => fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: "en" }) }));
 // every category has a colour, and selected chips stay readable in light and dark mode
 const contrast = () => p.evaluate(() => {
