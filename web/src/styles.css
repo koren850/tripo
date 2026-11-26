@@ -318,3 +318,13 @@ html[data-script="other"]{--f-display:Inter,ui-sans-serif,system-ui,sans-serif}
 .langs .srow input{padding:7px 9px;border-radius:8px;border:1px solid var(--line,#d5dbe1);background:var(--panel);color:var(--ink);font-size:14.5px}
 .langs .srow.miss input{border-color:var(--warn)}
 .danger-zone{margin-top:22px;padding:12px;border:1px solid #e0b4ad;border-radius:12px}.danger-zone h4{margin:0 0 6px;color:#c0392b}
+/* meet here */
+.meetpin{position:relative;width:36px;height:44px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.meetpin i{font-style:normal;font-size:30px;line-height:36px;animation:meetbob 1.6s ease-in-out infinite}
+.meetpin span{position:absolute;top:-20px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--pc);color:#14202b;font:600 12px system-ui;padding:2px 7px;border-radius:9px;border:1.5px solid #fff}
+@keyframes meetbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.meetpin i{animation:none}}
+.meetbar{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.meetrow{display:block;width:100%;text-align:left;border:0;border-radius:10px;padding:9px 12px;background:#fff4d6;color:#5a4300;font-size:14px;cursor:pointer}
+@media (prefers-color-scheme:dark){.meetrow{background:#3a3018;color:#ffe08a}}
+.meet .row .btn{flex:1}.meetnote{font-size:17px;margin:6px 0}

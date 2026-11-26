@@ -21,6 +21,9 @@ changed, the last 14 days, database size), **Languages** (translate the interfac
   later with **max n** on their row; the owner starts with 3 so scripts and smoke tests can sign in). A link already in use
   on that many devices refuses a new sign-in ("ask <owner> to sign out an old device or allow one more"), and the attempt
   shows in History as 🔒 with the device and city. Devices already signed in are never cut off by a lower limit: sign them out.
+- **Meet here** (📍 button, everyone, viewers too): drop a pin for all, from GPS ("Where I am now") or a point on the
+  map, with a note, for 1–12 hours. One per person; others get a toast, a banner on the list and a pin on the map.
+  Removed by its owner or an admin, or by itself when it expires. Docs `meet/<personId>`, API `/api/meet`.
 - **Delete a place** (owner only): the bin button on its page. Bring it back from History.
 - **Sign out** a single device, or **Sign out all** of someone's devices; **Remove** takes away all access at once.
 - **Stays at:** choose where each person sleeps; their distances and home button use it. Add a new stay with +, category "Stay".

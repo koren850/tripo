@@ -1,15 +1,15 @@
 // The map (Leaflet): the trip's tiles (/tiles, Esri World Street Map style), place pins drawn on a canvas, stays as
 // houses, the "where am I" dot, and the limits and start view from the trip settings.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useApp } from "../data/store";
 import { useVisible } from "../lib/visible";
-import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, stayLabel, type Place } from "../lib/places";
-import { field, t, useLangKey } from "../i18n";
+import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, personColor, stayLabel, type Place } from "../lib/places";
+import { field, locale, t, useLangKey } from "../i18n";
 import { isWide, sheetVisible } from "../lib/layout";
 import { resumeLocating, useLoc } from "../lib/locate";
-import { tripCity, type TripCfg } from "../lib/trip";
+import { TRIP, tripCity, type TripCfg } from "../lib/trip";
 
 /* All pins except the selected one are drawn on ONE canvas: pinch-zoom moves a single element instead of ~180 DOM markers.
    Each pin look is an SVG rasterised once to an offscreen canvas ("sprite"). */
@@ -261,6 +261,36 @@ export default function MapView() {
     const c = () => { const m = mapRef.current!.getCenter(); (window as any).__mapCenter = { lat: m.lat, lng: m.lng }; };
     mapRef.current!.on("moveend", c); c();
     return () => removeEventListener("pt:home", h);
+  }, []);
+
+  /* "meet here" pins: name + time, in the person's colour; tap opens it. Expired ones go (checked every minute). */
+  const meets = useApp((s) => s.meets);
+  const meetMarkers = useRef(new Map<string, L.Marker>());
+  const [minute, setMinute] = useState(0);
+  useEffect(() => { const i = setInterval(() => setMinute((n) => n + 1), 60_000); return () => clearInterval(i); }, []);
+  useEffect(() => {
+    const map = mapRef.current!, now = Date.now(), keep = new Set<string>();
+    for (const mt of meets) {
+      if (mt.until <= now) continue;
+      keep.add(mt.id);
+      const key = `${mt.lat},${mt.lng},${mt.at}`;
+      let mk = meetMarkers.current.get(mt.id);
+      if (mk && (mk as any)._k !== key) { mk.remove(); mk = undefined; }
+      if (!mk) {
+        const time = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }).format(new Date(mt.at));
+        const icon = L.divIcon({ className: "", html: `<div class="meetpin" style="--pc:${personColor(mt.by) || "#ffd43b"}"><i>📍</i><span></span></div>`, iconSize: [36, 44], iconAnchor: [18, 40] });
+        mk = L.marker([mt.lat, mt.lng], { icon, zIndexOffset: 1200, keyboard: true, title: `${mt.by} · ${time}` }).addTo(map);
+        const lab = mk.getElement()?.querySelector(".meetpin span"); if (lab) lab.textContent = `${mt.by} · ${time}`; // text, never HTML
+        (mk as any)._k = key;
+        mk.on("click", () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) }));
+        meetMarkers.current.set(mt.id, mk);
+      }
+    }
+    for (const [id, mk] of meetMarkers.current) if (!keep.has(id)) { mk.remove(); meetMarkers.current.delete(id); }
+  }, [meets, minute]);
+  useEffect(() => {
+    const fly = (e: Event) => { const d = (e as CustomEvent).detail; if (d) { useApp.setState({ snap: 1 }); mapRef.current!.flyTo([d.lat, d.lng], Math.max(mapRef.current!.getZoom(), 16)); } };
+    addEventListener("pt:fly", fly); return () => removeEventListener("pt:fly", fly);
   }, []);
 
   /* a different trip area (settings loaded or changed): new limits, and look at it */

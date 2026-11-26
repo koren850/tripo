@@ -1,4 +1,5 @@
-// "Where am I": the phone's own location as a blue dot. It never leaves the phone (nothing is sent to the server),
+// "Where am I": the phone's own location as a blue dot. It never leaves the phone (nothing is sent to the server; only
+// "Meet here" sends one point, and only when the person taps "Where I am now" and then Share),
 // and it only shows inside the trip area (TRIP.bounds). Off until you tap the button; remembered per phone.
 import { create } from "zustand";
 import { useApp } from "../data/store";

@@ -7,7 +7,7 @@
 // triggers a catch-up pull, so a missed message can never be skipped for good.
 import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
 import { get, set, del, createStore } from "idb-keyval";
-import { useApp } from "./store";
+import { useApp, type Meet } from "./store";
 import { CATS, setCategories, homeOf, setHome, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
 
@@ -58,8 +58,10 @@ function publish() {
   const next = new Map<string, Place>();
   let brief: Data | null = null, cfg: Data | null = null;
   const langs: LangInfo[] = [EN];
+  const meets: Meet[] = [];
   for (const d of docs.values()) {
     if (d.deleted || !d.data) continue;
+    if (d.col === "meet") { const m = d.data as Record<string, unknown>; if (typeof m.lat === "number" && typeof m.lng === "number" && typeof m.until === "number") meets.push({ id: d.id, by: String(m.by || ""), lat: m.lat, lng: m.lng, note: typeof m.note === "string" ? m.note : undefined, at: Number(m.at) || 0, until: m.until }); continue; }
     if (d.col === "places") next.set(d.id, d.data as Place);
     else if (d.col === "trip" && d.id === "brief") brief = d.data;
     else if (d.col === "trip" && d.id === "config") cfg = d.data;
@@ -92,6 +94,7 @@ function publish() {
     ...(same(st.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
     ...tripState(cfg, st.trip),
     ...(langsChanged ? { langs } : {}),
+    ...(same(st.meets, meets) ? {} : { meets }),
     pending: outbox.length,
   });
   if (langsChanged) markPage();
@@ -471,6 +474,19 @@ export async function chooseLang(l: string) {
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
   api("/api/me", { lang: l }).catch(() => {}); // saved to the person, so their other devices follow
 }
+
+/* ---------- "meet here" pins (online only) ---------- */
+async function meetCall(method: "POST" | "DELETE", path: string, body?: unknown) {
+  const r = await fetch(path, { method, credentials: "same-origin", headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw Object.assign(new Error(j.error || "failed"), { code: j.error });
+  pull().catch(() => {});
+  return j;
+}
+export const meet = {
+  share: (lat: number, lng: number, note: string, hours: number) => meetCall("POST", "/api/meet", { lat, lng, note, hours }),
+  remove: (id: string) => meetCall("DELETE", `/api/meet?id=${encodeURIComponent(id)}`),
+};
 
 /* ---------- security alerts (owner) ---------- */
 const SEC_KEY = "pt.secSeen";

@@ -43,6 +43,6 @@ node -e 'const s=require("fs").readFileSync(".links-new-trip-local","utf8").spli
 node test/fixtures/seed-sample.mjs $BASE "$LOG/owner" "$LOG/mcp"
 unlimit
 export BASE TOKENS_FILE=.tokens-sample.json
-for t in ${*:-e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob admin}; do run "$t"; done
+for t in ${*:-e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob meet admin}; do run "$t"; done
 
 [ -z "$FAILED" ] && echo "ALL TESTS PASSED" || { echo "FAILED:$FAILED"; exit 1; }

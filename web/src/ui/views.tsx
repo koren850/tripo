@@ -1,6 +1,6 @@
 // The main screens: top bar (search, categories, sub-categories, filter pills), the list with filters and sort, place
 // cards, and a place's detail view.
-import { Fragment, memo, useMemo, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useState } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp, prefs, fxCount, NO_FX, type Fx } from "../data/store";
 import { db } from "../data/sync";
@@ -160,6 +160,7 @@ export function Fab() {
         const s = useApp.getState();
         if (homeId && s.places.has(homeId)) s.openDetail(homeId); else dispatchEvent(new Event("pt:home"));
       }}><Icon n="home" /></button>
+      <button className="iconbtn" id="meetBtn" aria-label={t("Meet here: share a pin for everyone")} onClick={() => useApp.setState({ view: "meet", meetSel: null, sel: null, snap: 2 })}><Icon n="pin" /></button>
       <button className="iconbtn" id="tripBtn2" aria-label={t("Trip info: flights, stays, to-dos")} onClick={() => useApp.getState().setView("trip")}><Icon n="bag" /></button>
       {/* Activity: admins have it inside Admin (History tab), so they get one button, not two. */}
       {!owner && <button className="iconbtn" id="actBtn" aria-label={t("Activity: who changed what")} onClick={() => useApp.getState().setView("activity")}><Icon n="clock" /></button>}
@@ -241,6 +242,21 @@ export function ListHead() {
   );
 }
 
+/** Active "meet here" pins, on top of the list: tap one to open it. */
+function MeetBanner() {
+  const all = useApp((s) => s.meets);
+  const [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(i); }, []);
+  const live = all.filter((m) => m.until > Date.now()).sort((a, b) => b.at - a.at);
+  if (!live.length) return null;
+  const time = (ms: number) => new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }).format(new Date(ms));
+  return (
+    <div className="meetbar" role="region">
+      {live.map((m) => <button key={m.id} className="meetrow" onClick={() => useApp.setState({ view: "meet", meetSel: m.id, snap: 2 })}>📍 <b>{m.by}</b> · {time(m.at)}{m.note ? ` · ${m.note}` : ""}</button>)}
+    </div>
+  );
+}
+
 export function ListBody() {
   const t = useT();
   const { rows, query } = useVisible();
@@ -250,6 +266,7 @@ export function ListBody() {
   const hintOff = useApp((s) => s.hintOff), loaded = useApp((s) => s.loaded), error = useApp((s) => s.error), lang = useLangKey(), home = useApp((s) => s.homeId);
   return (
     <>
+      <MeetBanner />
       <input className="search" id="q" type="search" placeholder={t("Search all: name, food, area, tips…")} value={q} aria-label={t("Search places")} onChange={(e) => useApp.getState().setQ(e.target.value)} />
       <button className={`fsum${filtersOpen ? " open" : ""}`} id="fToggle" aria-expanded={filtersOpen} onClick={() => useApp.setState({ filtersOpen: !filtersOpen })}>
         <Icon n="filter" size={16} /> {t("Filters")}{nOn > 0 && <b className="fn">{nOn}</b>}<span className="small">{filtersOpen ? "" : quickSummary}</span><span className="chev">{filtersOpen ? "▴" : "▾"}</span>

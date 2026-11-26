@@ -11,7 +11,9 @@ import { t } from "../i18n";
 export type Fx = { who: string; [quick: string]: string | boolean };
 export const NO_FX: Fx = { who: "" };
 export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
-export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin";
+export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
+/** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
+export type Meet = { id: string; by: string; lat: number; lng: number; note?: string; at: number; until: number };
 export type AdminTab = "people" | "online" | "history" | "stats" | "langs" | "trip";
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -26,6 +28,8 @@ type State = {
   me: string | null;
   role: string;            // owner | editor | viewer
   owner: string | null;    // the owner's name ("ask … for a new link")
+  meets: Meet[];           // "meet here" pins (expired ones are hidden where shown)
+  meetSel: string | null;  // the meet pin open in the meet screen (null: share a new one)
   onlineDevices: string[]; // session ids connected right now
   mySession: string | null;
   lang: string;            // UI and content language ("en" or one of the trip's languages)
@@ -81,7 +85,7 @@ type State = {
 
 let toastT: number | undefined;
 export const useApp = create<State>((set, get) => ({
-  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", owner: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, live: false, online: [], lastSync: 0,
+  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", owner: null, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: ls.get("sort") === "rating" ? "rating" : "near", q: "", searching: false,
   hideDone: false, hideClaude: ls.get("hideClaude") === "1", hintOff: ls.get("hint1") === "1",
   snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null,
@@ -91,7 +95,7 @@ export const useApp = create<State>((set, get) => ({
   openForm: (id) => set({ view: "form", formId: id, sel: id, snap: 2 }),
   openHistory: (id) => set({ view: "activity", actDoc: id, snap: 2 }),
   openAdmin: (tab) => set((s) => ({ view: "admin", adminTab: tab || s.adminTab, actDoc: null, sel: null, snap: 2 })),
-  setView: (view) => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" || view === "admin" ? { snap: 2, sel: null } : {}) }),
+  setView: (view) => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" || view === "admin" || view === "meet" ? { snap: 2, sel: null } : {}) }),
   back: () => {
     const { view, formId } = get();
     if (view === "form" && formId) set({ view: "detail", sel: formId, picking: null });
@@ -108,6 +112,7 @@ export const useApp = create<State>((set, get) => ({
   expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, 2)) })),
   onRemote: (m) => {
     const me = get().me;
+    if (m.by && m.by !== me && m.col === "meet" && m.action !== "delete") { get().toast(t("📍 {who} shared where to meet", { who: m.by })); return; }
     if (!m.by || m.by === me || m.col !== "places") return;
     const d = m.data as Record<string, any> | null, l = get().lang;
     const name = d?.tr?.[l]?.name || d?.name || t("a place");

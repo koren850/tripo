@@ -18,6 +18,8 @@ const PeopleHead = lazy(() => import("./ui/PeopleView").then((m) => ({ default: 
 const PeopleBody = lazy(() => import("./ui/PeopleView"));
 const AdminHead = lazy(() => import("./ui/AdminView").then((m) => ({ default: m.AdminHead })));
 const AdminBody = lazy(() => import("./ui/AdminView"));
+const MeetHead = lazy(() => import("./ui/MeetView").then((m) => ({ default: m.MeetHead })));
+const MeetBody = lazy(() => import("./ui/MeetView"));
 
 /** If a screen fails to load (e.g. a new version was deployed and an old file is gone), offer a reload instead of a blank app. */
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -82,6 +84,7 @@ export default function App() {
   else if (view === "trip") { head = <TripHead />; body = <TripBody />; key = "trip"; }
   else if (view === "activity") { head = <ActivityHead />; body = <ActivityBody key={actDoc || "all"} />; key = "a:" + (actDoc || ""); }
   else if (view === "people") { head = <PeopleHead />; body = <PeopleBody />; key = "people"; }
+  else if (view === "meet") { head = <MeetHead />; body = <MeetBody />; key = "meet:" + (useApp.getState().meetSel || ""); }
   else if (view === "admin") { head = <AdminHead />; body = <AdminBody />; key = "admin:" + adminTab; }
   else { head = <ListHead />; body = <ListBody />; key = "list"; }
 
