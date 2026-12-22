@@ -1,16 +1,17 @@
 /* Admin: activity, settings, statistics, languages, categories. */
-.activity .seg.wide{display:flex;margin:0 0 var(--s-2);overflow-x:auto}.activity .seg.wide button{flex:1;white-space:nowrap}
+.activity .seg.wide{display:flex;margin:0 0 var(--s-2);overflow-x:auto}.activity .seg.wide button{flex:1;white-space:nowrap;padding:var(--s-1) var(--s-2)}
 .arow{border:1px solid var(--line);border-radius:var(--r-2);padding:var(--s-3) var(--s-3);margin:var(--s-2) 0;background:var(--panel)}
 .atop{display:flex;gap:var(--s-2);align-items:baseline;flex-wrap:wrap}.awhat{flex:1;min-width:0;overflow-wrap:anywhere}.atop time{color:var(--muted);font-size:var(--t-12)}
 .achip{font-size:var(--t-12);font-weight:700;padding:2px var(--s-2);border-radius:var(--r-pill);background:var(--soft);color:var(--ink)}
 .achip[style]{color:#14202b} /* always on a light pastel */
 .arow ul{margin:var(--s-2) 0 0;padding-left:var(--s-4);color:var(--muted);font-size:var(--t-14);overflow-wrap:anywhere}
 .alink{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--accent);cursor:pointer;text-align:left}
-.small-btn{height:32px;font-size:var(--t-14);margin-top:var(--s-2);padding:0 var(--s-3)}
+.small-btn{min-height:32px;font-size:var(--t-14);margin-top:var(--s-2);padding:0 var(--s-3)}
+select.small-btn{min-height:44px} /* a select can't carry the ::after hit area */
 .langsel{display:flex;gap:var(--s-2);flex-wrap:wrap;margin:var(--s-2) 0 var(--s-3)}
 .langsel button{min-height:44px;border:1px solid var(--control);background:var(--panel);color:var(--ink);border-radius:var(--r-pill);padding:var(--s-2) var(--s-3);font:inherit;font-size:var(--t-14)}
 .langsel button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.admintabs{display:flex;margin:0 0 var(--s-3);overflow-x:auto}.admintabs button{flex:1;white-space:nowrap}
+.admintabs{display:flex;margin:0 0 var(--s-3);overflow-x:auto}.admintabs button{flex:1;white-space:nowrap;padding:var(--s-1) var(--s-2)}
 .rollbox{margin-top:var(--s-2);padding:var(--s-3);border-radius:var(--r-1);background:var(--soft);display:flex;flex-direction:column;gap:var(--s-2)}
 .rollbox label{display:flex;gap:var(--s-2);align-items:center}
 .admin .warn{color:var(--warn);background:var(--warn-bg);padding:var(--s-2) var(--s-3);border-radius:var(--r-1)}

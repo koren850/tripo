@@ -54,6 +54,8 @@
 .toggles label{display:inline-flex;gap:var(--s-2);align-items:center;cursor:pointer}
 .fab{position:absolute;right:max(14px,env(safe-area-inset-right,0px));z-index:650;bottom:12px;transform:translateY(calc(-1 * var(--vis,40vh)));display:flex;flex-direction:column;align-items:center;gap:var(--s-2);transition:transform var(--slide) var(--ease),opacity var(--state);will-change:transform}
 .sheet-dragging .fab{transition:none}
+/* phones: six 44px buttons must end below the second row of chips */
+@media (max-width:859px){.fab{gap:var(--s-1);bottom:8px}}
 @media (min-width:860px){.fab{bottom:24px;transform:none}}
 .iconbtn{color:var(--ink)}.iconbtn.add{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .card{content-visibility:auto;contain-intrinsic-size:auto 86px}

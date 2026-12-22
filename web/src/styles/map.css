@@ -1,5 +1,5 @@
 /* The map: pins, stays, the phone's dot, meet pins. */
-#map{position:absolute;inset:0;background:var(--map-bg)}
+#map{position:absolute;inset:0;background:#e8e4da} /* also in dark mode, while the map tiles are light */
 .leaflet-control-attribution{font-size:10px}
 .attrib{position:absolute;left:10px;top:-15px;font-size:8.5px;line-height:13px;padding:0 var(--s-1);border-radius:4px;background:rgba(255,255,255,.6);color:#333;pointer-events:none;white-space:nowrap}
 @media (max-width:859px){.sheet.tall .attrib{display:none}}
