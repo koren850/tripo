@@ -182,7 +182,7 @@ function Languages() {
   const [edits, setEdits] = useState<Record<string, string>>({}), [onlyMissing, setOnlyMissing] = useState(true), [q, setQ] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
-  useEffect(() => { if (!lang || adding) return; setData(null); setEdits({}); people.strings(lang).then((d) => setData(d)).catch(() => setErr(t("That didn’t work. Try again."))); }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); people.strings(lang).then((d) => { if (live) setData(d); }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     setBusy(true); setErr(null);
     try { await people.saveStrings(lang, edits); toast(t("Saved")); setData((d) => d && { ...d, strings: { ...d.strings, ...edits } }); setEdits({}); }
