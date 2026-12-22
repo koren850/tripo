@@ -4,6 +4,8 @@
 import { DurableObject } from "cloudflare:workers";
 
 export class Room extends DurableObject {
+  /** @type {Map<string, number> | undefined} */
+  kicked;
   constructor(ctx, env) {
     super(ctx, env);
     // Keep-alive pings are answered by the runtime without waking the object (keeps hibernation cheap).

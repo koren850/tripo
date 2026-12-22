@@ -27,6 +27,7 @@ export async function onRequestPost({ request, env }) {
 
   // First the sizes (cheap), then only the files that fit in this answer.
   const sizes = (await select(() => "length(data) n", rows)).map((r) => r.results[0]?.n ?? -1);
+  /** @type {{ u: string, n: number, type?: string }[]} */
   const head = urls.flatMap((u, i) => (sizes[i] < 0 ? [{ u, n: -1 }] : []));
   const take = [];
   for (let i = 0, total = 0; i < urls.length; i++) {
