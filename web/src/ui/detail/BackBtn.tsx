@@ -1,0 +1,7 @@
+// The Back button at the head of every screen inside the sheet.
+import { Icon } from "../icons";
+import { goBack } from "../../lib/nav";
+
+export function BackBtn({ label, onClick }: { label: string; onClick?: () => void }) {
+  return <button className="back" id="back" onClick={onClick || goBack}><Icon n="back" size={18} /> {label}</button>;
+}

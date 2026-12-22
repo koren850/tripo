@@ -1,0 +1,12 @@
+/* People and their devices. */
+.people .prow{border:1px solid var(--line);border-radius:var(--r-2);padding:var(--s-3) var(--s-3);margin:var(--s-2) 0;background:var(--panel)}
+.ptop{display:flex;gap:var(--s-2);align-items:center;flex-wrap:wrap}.pon{margin-left:auto;font-size:var(--t-12);color:var(--muted)}.pon.on{color:var(--ok);font-weight:600}
+.devs{list-style:none;margin:var(--s-2) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--s-2)}
+.devs li{display:flex;gap:var(--s-2);align-items:center;font-size:var(--t-14)}.dname{flex:1;min-width:0;overflow-wrap:anywhere}
+.dot{width:8px;height:8px;border-radius:50%;background:#9aa5b1;flex:0 0 auto}.dot.on{background:#22a35a}
+.pact{margin-top:var(--s-2)}.pact .btn{margin-top:0}
+.linkbox{border:1.5px solid var(--accent);border-radius:var(--r-2);padding:var(--s-3);margin:var(--s-2) 0;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.linkbox code{display:block;font-size:var(--t-12);word-break:break-all;background:var(--soft);padding:var(--s-2);border-radius:var(--r-1);margin:var(--s-2) 0;user-select:all}
+.addperson{margin:var(--s-2) 0 var(--s-1)}.addperson select{border:1px solid var(--control);border-radius:var(--r-1);background:var(--soft);padding:var(--s-2) var(--s-3);color:var(--ink)}
+.pstay{display:flex;gap:var(--s-2);align-items:center;margin-top:var(--s-2);font-size:var(--t-14);flex-wrap:wrap}
+.pstay select{border:1px solid var(--control);border-radius:var(--r-1);background:var(--soft);padding:var(--s-2) var(--s-2);color:var(--ink);font:inherit;font-size:var(--t-14);max-width:100%}
