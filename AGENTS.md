@@ -27,10 +27,10 @@ database, never in the code: places, photos, tiles, people, languages, translati
   `lib/presets.js` at most).
 - Work on a branch, `npm run typecheck`, `test/local.sh` (free: every test on this computer, on a fictional sample trip;
   `test/local.sh <name>` for some). Then `scripts/deploy.sh <trip>` (a preview on the test database) and the smoke test
-  `test/trip-config.mjs` against it. Merging to `main` and `git push` deploys every trip (the pre-push hook builds and deploys).
+  `test/trip-config.mjs` against it. Pushing to git deploys nothing: after merging, `scripts/deploy.sh <trip> main` for every trip.
 - New interface texts go through `t("…")` (or `tk("…")` when shown later through a variable); the build lists them for translation.
 - A new setting: see the "Changing the code" table in `docs/HOW-TO.md` (validation, the app's `readCfg`, the connector schema, docs).
-- Database changes: `schema.sql` + `migrations/`, `scripts/migrate.sh`, then `MIGRATED=1 git push`.
+- Database changes: `schema.sql` + `migrations/`, `scripts/migrate.sh` (test copies), then `--live`, then deploy every trip.
 
 ## Rules
 - **Free-plan limit:** 100,000 Function requests a day for the whole Cloudflare account. Keep tests light (service worker blocked); prefer `test/local.sh`.
