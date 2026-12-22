@@ -126,7 +126,7 @@ test `test/trip-config.mjs` against it (README → Development).
 | `upgrade-phone` | A phone with the first version's offline copy upgrades and keeps its unsent edit. |
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
 | `e2e` | Two phones editing live, offline, history and restore, search. |
-| `requests` | The free-plan request budget per phone. Its "reopen" step is timing-sensitive and sometimes fails once: rerun `test/local.sh requests`. |
+| `requests` | The free-plan request budget per phone. |
 | `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |

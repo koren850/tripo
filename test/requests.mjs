@@ -22,6 +22,11 @@ ctx.on("requestfinished", async (r) => {
   const st = (await r.response())?.status();
   calls.push(`${r.serviceWorker() ? "sw " : ""}${r.method()} ${u.pathname}${st === 200 ? "" : ` (${st})`}`);
 });
+// Requests still on their way (the page's and the service worker's): quiet() waits until none has been for 3 s.
+const open = new Set(); let lastDone = Date.now();
+ctx.on("request", (r) => { open.add(r); });
+for (const e of ["requestfinished", "requestfailed"]) ctx.on(e, (r) => { open.delete(r); lastDone = Date.now(); });
+const quiet = async () => { await p.waitForTimeout(3000); const end = Date.now() + 60000; while ((open.size || Date.now() - lastDone < 3000) && Date.now() < end) await p.waitForTimeout(250); };
 const p = await ctx.newPage();
 
 // 1. A new phone: sign in, load, save the map and photos for offline use.
@@ -50,7 +55,8 @@ ok("back to the app 3 times (live connection up): no requests", calls.length ===
 // the page and everything on screen come from the phone; one catch-up and the live connection.
 await p.reload();
 await until(p, () => document.querySelectorAll("#scroll .card").length > 50, 20000);
-await p.waitForTimeout(3000);
+// The first screen's far-out tiles may still be on their way (a slow or busy computer): they are what gets saved now.
+await quiet();
 calls = [];
 await p.reload();
 await until(p, () => document.querySelectorAll("#scroll .card").length > 50, 20000);
