@@ -19,6 +19,7 @@ set -e
 cd "$(dirname "$0")/.."
 ROOT=$(pwd -P)
 ALL="e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob meet templates admin"
+[ ! -f test/edit.mjs ] || ALL="$ALL edit"   # two phones edit one place; its own branch brings the file
 PORT0=${TEST_PORT:-8788}
 LIVE0=${TEST_LIVE_PORT:-8790}
 SHARDS=${TEST_SHARDS:-1}
