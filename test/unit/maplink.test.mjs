@@ -23,6 +23,11 @@ test("q=, query=, ll= and destination=, plain or encoded", () => {
   assert.deepEqual(pinFromLink(`${G}/dir/?api=1&destination=38.7101%2C%20-9.1402`), pin(38.7101, -9.1402));
   assert.deepEqual(pinFromLink("https://maps.apple.com/?ll=38.7101,-9.1402&q=Pin"), pin(38.7101, -9.1402));
 });
+test("a q= value may carry a label, and whole degrees count when nothing else follows", () => {
+  assert.deepEqual(pinFromLink("https://maps.google.com/?q=38.7101,-9.1402+(Cafe+Exemplo)"), pin(38.7101, -9.1402));
+  assert.deepEqual(pinFromLink("https://maps.google.com/?q=38.7101,-9.1402%20%28Cafe%29"), pin(38.7101, -9.1402));
+  assert.deepEqual(pinFromLink("https://maps.google.com/?q=7,8"), pin(7, 8));
+});
 test("@ when it is all there is", () => {
   assert.deepEqual(pinFromLink(`${G}/@38.7101,-9.1402,17z`), pin(38.7101, -9.1402));
 });
@@ -36,7 +41,8 @@ test("southern and eastern hemispheres", () => {
 });
 test("no pin", () => {
   for (const s of ["", "Cafe Exemplo", "https://maps.app.goo.gl/AbCdEf123456", `${G}/search/?api=1&query=Cafe%20Exemplo%2C%20Rua%2010`,
-    "https://maps.google.com/?cid=12345678901234567890", "https://maps.google.com/?q=200.5,500.5", "Room 12, 3 nights"]) assert.equal(pinFromLink(s), null, s);
+    "https://maps.google.com/?cid=12345678901234567890", "https://maps.google.com/?q=200.5,500.5", "Room 12, 3 nights",
+    `${G}/search/?api=1&query=12%2C%205th%20Avenue%2C%20Town`, "https://maps.google.com/?q=7,+8+May+Square"]) assert.equal(pinFromLink(s), null, s);
 });
 test("links are told apart from other text", () => {
   assert.ok(isLink("https://maps.app.goo.gl/AbCdEf"));

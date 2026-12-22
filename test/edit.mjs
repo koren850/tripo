@@ -75,6 +75,20 @@ try {
   await save(A.p);
   ok("unticking and clearing are sent", await until(async () => { const x = await doc(A.p, "places", id); return !x.must && !x.notes; }) && Object.keys(A.sent[0]?.body || {}).sort().join() === "must,notes", JSON.stringify(A.sent.map((s) => s.body)));
 
+  // --- stored values the form can't save back (a link without http, a check-out with no check-in) can be cleared ---
+  await api(A.p, "PATCH", path, { bookUrl: "www.example.com" });
+  await openForm(A);
+  await A.p.fill("#f-bookurl", "");
+  await save(A.p);
+  ok("clearing a stored link without http is saved", await until(async () => !(await doc(A.p, "places", id)).bookUrl), JSON.stringify(A.sent.map((s) => s.body)));
+  // a stay has no card in the list, so this goes on from the detail view the save left open
+  await benChanges({ cat: "stay", to: "2030-01-05" });
+  await click(A.p, "#edit"); await has(A.p, "#f-to"); A.sent.length = 0;
+  await A.p.fill("#f-to", "");
+  await save(A.p);
+  ok("clearing a check-out with no check-in is saved", await until(async () => !(await doc(A.p, "places", id)).to), JSON.stringify(A.sent.map((s) => s.body)));
+  await api(A.p, "PATCH", path, { cat: "food" });
+
   // --- pasted links ---
   await openForm(A);
   await A.p.fill("#f-gm", "https://maps.app.goo.gl/AbCdEf123456");
