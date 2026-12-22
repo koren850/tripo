@@ -1,4 +1,4 @@
-// Shared helpers for the maintenance scripts: talk to a trip's Claude connector (so changes are logged as Claude), and
+// Shared helpers for the maintenance scripts: talk to a trip's connector (so changes are logged as the assistant's), and
 // sign in as a person (for the few owner-only endpoints). Token files hold one token; their contents are never printed.
 import { readFileSync } from "node:fs";
 
@@ -6,10 +6,13 @@ const read = (file) => readFileSync(file, "utf8").trim();
 
 /** call(tool, args) → the tool's result (parsed JSON when it is JSON). Throws on any error. */
 export function connector(base, tokenFile) {
-  const url = `${base.replace(/\/$/, "")}/mcp/${read(tokenFile)}`;
+  // A token "<tripId>~<secret>" goes in a header, so that it stays out of addresses and logs. (Older sites only know it in the address.)
+  const token = read(tokenFile), bearer = token.includes("~"), site = base.replace(/\/$/, "");
+  const url = bearer ? `${site}/mcp` : `${site}/mcp/${token}`;
+  const headers = { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${token}` } : {}) };
   let id = 0;
   return async function call(name, args = {}) {
-    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } }) });
+    const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } }) });
     const j = await r.json().catch(() => ({}));
     const txt = j.result?.content?.[0]?.text || JSON.stringify(j.error || j);
     if (!r.ok || j.error || j.result?.isError) throw new Error(`${name} ${JSON.stringify(args).slice(0, 80)}: ${txt.slice(0, 300)}`);
