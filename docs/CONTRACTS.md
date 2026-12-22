@@ -194,8 +194,9 @@ What keeps a person signed in is the device's session, never a link. How someone
   until then keep the role they had; the first owner of a new trip starts as a viewer. The passkey, the role and
   `passkey_at` are saved in one transaction.
 - A session may create a passkey when: its person has a running `owner_until` and is not an owner yet; or it came from an
-  owner's invitation (`enroll`), made by another owner or the host for an owner who lost theirs; or `isFresh`. In the second case the
-  person's older passkeys and other sessions end at that moment. A code, or an ordinary session of an owner, is not enough.
+  owner's invitation (`enroll`), made by another owner or the host for an owner who lost theirs; or `isFresh`. In the
+  second case the person's older passkeys and other sessions end at that moment, and `enroll` is cleared, so it works once. A code, or an
+  ordinary session of an owner, is not enough. An owner's invitation also renews `owner_until` for someone not an owner yet.
 - `me.passkey` in `GET docs` tells the app what to ask for: `create`, or `confirm` (an owner on a session without
   `passkey_at`). No field: nothing.
 - Several per owner, listed and removable, but never an owner's last one. A trip always keeps one owner with a passkey.
