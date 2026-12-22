@@ -1,0 +1,175 @@
+# Contracts for the one-Worker version
+
+What the parts of the new Worker and the app agree on. The running app (`functions/`, `lib/store.js`) does not follow
+this yet; `docs/ARCHITECTURE.md` describes that one. Where the code and this page disagree, the code is right:
+`lib/schema.js` (model, validation, permissions), `lib/merge.js` (patches), `lib/geo.js` (map services and maths),
+`lib/brand.js` (the name).
+
+## Shape
+One Worker (app, API, live sockets, connector). One `Trip` Durable Object per trip, holding its data, photos, people,
+sessions and sockets in SQLite. One `Registry` object (trip list, host, short join codes). No D1.
+
+## A trip's tables
+`TABLES_SQL` is migration 1. Migrations run on an object's first request, from `meta.schema_version`. An object with no
+tables answers 404 and writes nothing.
+
+| table | notes |
+|---|---|
+| `meta(k, v)` | `schema_version`, `epoch`, `status`, `seq`, `bytes` |
+| `docs` | one row per document; a deleted one keeps its data, `deleted = 1` |
+| `activity` | history: who (`who_id`, `who`), action, changes, snapshot. No snapshot or changes for `meet` |
+| `blobs` | photos; `<id>` and `<id>-s` (small) |
+| `people`, `sessions`, `invites` | only SHA-256 hashes of tokens |
+| `ops` | results by `x-op-id`, kept `LIMITS.opDays` (30) days |
+
+- `seq` is its own counter, bumped only by document writes (not by uploads or sign-ins).
+- `epoch` is random and changes on import or restore of a whole trip. A phone that sees another epoch drops its copy and
+  pulls again; its unsent changes survive.
+- `bytes`: one budget per trip (`LIMITS.tripBytes`, 250 MB) across photos, history and documents. Over it: 507.
+- `status`: `active`; `archived` (reads work, writes answer 403 `read_only`); `deleted` (every trip route answers 410
+  `trip_deleted`, the phone wipes that trip only). `PATCH /api/trips/:id {status:"active"}` brings a deleted trip back
+  until it is purged.
+
+## Documents
+
+| col / id | data |
+|---|---|
+| `trip/config` | the settings (`checkTripConfig` in `lib/shared.js`), now also `color` and `assistant {delete, settings}` |
+| `trip/brief` | `{text, tr: {<lang>: {text}}}` |
+| `places/<id>` | `PLACE_FIELDS` in `lib/schema.js` |
+| `marks/<placeId>.<personId>` | `{want: true}`; delete to unmark |
+| `meet/<personId>` | `{name, by, lat, lng, at, until, note?}` |
+| `i18n/<lang>` | `{name, strings}` |
+
+Places: the fields so far, plus
+- `for`, `guests`: person ids (not names). `by`: written `"assistant"`; `"claude"` is still read (`byAssistant`).
+- `links: [{url, title?, kind?}]` replaces `reels`, which is still read.
+- `open: {mon…sun: [["09:00","18:00"]], except: {"YYYY-MM-DD": []}}` beside the prose `hours`. A day left out is unknown,
+  an empty list is closed; an end before its start runs past midnight; `"24:00"` is allowed as an end.
+- `day` (date), `time` (`"HH:MM"`), `bookedAt` (ms), `bookRef`: all optional.
+- `credits: {<blobId>: {author, license, source}}`.
+- Removed (`REMOVED_FIELDS`): `id`, `_check`, `fav`, `sugg`, `approx`.
+
+`name` is required when a place is created. New writes with an unknown or removed field, a wrong type or a too long value
+are refused. A restore never fails on those: it drops unknown, removed and wrong-typed values and keeps long ones.
+`updatedAt` (ms) and `updatedBy` (the person's name) are set by the store; what a caller sends is ignored.
+
+## Roles
+
+| may | owner | editor | member | viewer | assistant |
+|---|---|---|---|---|---|
+| add and change places | yes | yes | `done`, `notes` | no | yes |
+| delete a place, or undo a delete | yes | no | no | no | yes |
+| trip brief | yes | yes | no | no | yes |
+| settings, languages | yes | no | no | no | yes, but never `config.assistant` |
+| own marks and meet pin | yes | yes | yes | no | no |
+| delete others' marks and pins | yes | no | no | no | no |
+
+`canWrite` is the rule; `write()` calls it. The connector also holds the assistant to `config.assistant`: deleting and
+changing settings are off unless the owner turned them on. People, invites, devices and sign-in history rows are the
+owner's.
+
+## Changes (PATCH)
+Only touched fields are sent. `null` removes a field. `$add` and `$remove` edit the lists `tags, for, guests, imgs, links,
+reels` (links are matched by `url`; `$remove` takes URLs). `extra` merges per key and `tr` per language and field, `null`
+removing one. **So removing one of the trip's own fields means sending `{extra: {key: null}}`**, not an `extra` without it.
+A field can't be both sent whole and in `$add`/`$remove`. Changing a translated text without new translations drops the
+old ones. `applyPatch` does all this, on the server and in the app's outbox.
+
+## Store
+`worker/trip/db.js`:
+```js
+db = { all(sql, ...args): Row[], run(sql, ...args): void, tx(fn) }   // synchronous; at most 100 bound parameters
+```
+`worker/trip/store.js`, synchronous, no I/O besides `db` (types: `Store` in `lib/schema.d.ts`):
+```js
+write(db, {actor: {id, name, role}, col, id, mode: "create"|"set"|"patch"|"delete"|"restore", body, opId?, baseVersion?})
+  -> {ok, action, seq, version, data, changes} | {error, status, message?, current?}
+read(db, col, id)    -> {data, version, seq} | null            // null also for a deleted one
+list(db, col)        -> [{id, data, version, seq}]             // not deleted ones
+activity(db, query)  -> rows, newest first                     // the query of GET activity
+restore(db, {actor, entry, opId?}) -> like write, plus {col, id}   // a history row's snapshot, mode "restore"
+```
+`write` in one transaction: `checkWrite` (places: with `placeContext(config)`) → `canWrite` (cleaned body; `deleted` for a
+deleted document) → version check → apply (`applyPatch`) → `checkDoc` → document, history, `seq`, `bytes`.
+- A repeated `opId` returns the stored result of the successful write, without writing again.
+- `create` on an existing document: 409 `exists`. `patch` on a missing place: 404 (it must not come back as a ghost).
+- `baseVersion` matters only when the change touches a guarded field (`GUARDED`: any setting, the brief's `text`, a
+  place's `notes`, translations of these included). Another version: 409 `conflict` with `current: {data, version, seq}`.
+- A change that changes nothing: `ok` with `action: "none"`, and nothing is logged.
+
+## Routes
+Run inside the Trip object, after auth:
+```ts
+(req: Request, ctx: {db, actor: {id, name, role, sessionId?}, params, broadcast(msg, filter?), now}) => Response | Promise<Response>
+```
+Each module in `worker/routes/` exports `routes`, e.g. `{"PATCH doc/:col/:id": handler}`: method, a space, the path under
+`/t/<tripId>/api/`; `:name` matches one segment and arrives decoded in `params`, as does `tripId`. The router answers 404
+for no match and enforces the trip's status.
+
+| module | routes |
+|---|---|
+| `docs.js` | `GET docs` |
+| `doc.js` | `PUT`, `PATCH`, `DELETE doc/:col/:id` |
+| `activity.js`, `restore.js` | `GET activity`, `POST restore {entry}` |
+| `media.js` | `POST upload`, `GET blob/:id`, `POST pack`, `GET media`, `POST resolve-link {url}` → `{url}` |
+| `meet.js` | `POST meet {lat, lng, note?, hours?}`, `DELETE meet` |
+| `me.js` | `POST me {lang}`, `DELETE me` |
+| `people.js`, `invites.js` | under `people`, `invites` |
+| `archive.js` | `GET export`, `POST import` (batched, resumable) |
+| `admin.js` | `GET stats`, `GET\|POST admin/strings`, `POST admin/lockdown` |
+| `live.js` | `GET live` (the socket; the object's own) |
+
+`broadcast(msg, filter)`: `filter(client)` picks sockets, `client = {personId, role, sessionId, people}` (`people`: it
+shows people, so it wants `{type: "people"}`). Messages: `docMessage(…)` after a document write, `{type: "people"}`,
+`{type: "epoch"}`, and `{type: "kick", sids}`, which is not sent: the object closes those sessions' sockets.
+
+Auth, between `worker/auth.js` and the object:
+```js
+authenticate(db, req, {tripId, now}) -> actor (with sessionId) | null      // cookie or connector token
+join(req, {db, tripId, secret, now}) -> Response                           // GET/HEAD: the page; POST: the session
+```
+
+## HTTP API
+- Host: `GET /setup`, `POST /setup {secret}` sets `__Host-tm_host`. `GET|POST /api/trips`, `PATCH /api/trips/:id
+  {status}`, `DELETE /api/trips/:id`, `POST /api/trips/:id/owner-link` (recovery; the secret also re-issues one).
+  Import and duplicate: `POST /api/trips {name}` makes an empty trip, then the browser sends the zip to its `import`.
+- Device: `GET /api/me/trips` (all trip cookies here). `POST /api/code {code}` redeems an 8-character, 10-minute code
+  (`CODE`), for installed iPhone apps.
+- Join: `GET /join/<tripId>~<secret>` shows a page; `POST` creates the session, sets `__Host-tm_<tripId>`, redirects to
+  `/t/<tripId>/`.
+- Trip: `/t/<tripId>/api/…` (above).
+  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], lang, status,
+    docs:[{col,id,version,seq,deleted,data}]}`
+  - `PUT|PATCH|DELETE doc/:col/:id`: header `x-op-id`; `PUT` with `If-None-Match: *` is create-only, otherwise it replaces;
+    `x-base-version` as `baseVersion`.
+
+Errors: `{error, message?, current?}`; statuses in `ERRORS`: 400 `invalid_field|invalid_config|invalid_argument|bad_path`,
+401 `unauthorized`, 403 `read_only|owner_only|bad_origin|forbidden`, 404 `not_found`, 409 `exists|conflict`,
+410 `trip_deleted`, 413 `too_large`, 429 `rate_limited`, 507 `quota`.
+
+Tokens are `<tripId>~<secret>` (`parseToken`): join links, session cookies and person connector tokens. Each trip has its
+own cookie and checks it itself. Devices: 3 per person by default (`LIMITS.devices`); idle expiry is off unless
+`config.idleDays` says otherwise.
+
+Connector: `/mcp` with `Authorization: Bearer`, or `/mcp/<token>`. A person token sees one trip; a host token adds
+`list_trips`, `create_trip` and a `trip_id` argument. Both are random, made in the app, stored hashed, shown once,
+revocable. Tool inputs take their icon, template and place-field lists from `ICONS`, `TEMPLATES`, `placeJsonSchema`.
+
+## Map and search
+The Worker's security policy allows the hosts in `lib/geo.js` (`TILE_HOST`, the origin of `GEOCODER.url`), no others.
+```ts
+// web/src/map/source.ts
+export type MapSource = { id: string; style(dark: boolean, topo: boolean): StyleSpecification; tileJson: string;
+  attribution: string; offline: { allowed: boolean; maxTiles: 3000; maxBytes: 50_000_000; parallel: 4 } };
+// web/src/map/offline.ts
+planAreas(places, config): { bounds, tiles: number, estBytes: number }[]  // a list; v2.0 returns one (config.offline)
+saveArea(area, onProgress, signal): Promise<void>
+// web/src/lib/geocode.ts
+search(q: string, near?: {lat, lng}): Promise<{name, address, lat, lng}[]>  // on submit only; throws GeocodeError
+```
+The limits are `OFFLINE`; offline areas are saved at zooms 0 to 14, when the user asks, and read back through a `tm://`
+protocol from the app's own cache. `countTiles` and `tileRange` do the tile maths.
+
+## Installed app
+One service worker at `/` for `/`, `/join` and `/t/*`. The Worker makes a manifest per trip, `start_url` `/t/<id>/`.

@@ -1,0 +1,192 @@
+// The shared data model (lib/schema.js, merge.js, geo.js) and place search. Invented places: node --test test/unit
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import * as S from "../../lib/schema.js";
+import { applyPatch, touches } from "../../lib/merge.js";
+import { CATEGORIES, ICON_NAMES, checkTripConfig, checkTripConfigWhole, okIcon } from "../../lib/shared.js";
+import { PRESETS, presetConfig } from "../../lib/presets.js";
+import { countTiles as oldCount } from "../../lib/tiles.js";
+import { GEOCODER, countTiles, distanceM, inBounds } from "../../lib/geo.js";
+import { search, setGeocoder, GeocodeError } from "../../web/src/lib/geocode.ts";
+
+const place = (body, mode = "create", ctx) => S.checkWrite("places", "cafe", mode, body, ctx);
+const bad = (r, re) => assert.match(`${r.error}: ${r.message}`, re);
+const who = (role, id = "p1") => ({ id, name: "Ann", role });
+
+test("a full place passes as sent", () => {
+  const body = {
+    name: "Cafe Exemplo", cat: "sweets", sub: "bakery", short: "Warm tarts", address: "Rua Exemplo 1", lat: 38.7, lng: -9.1, gmaps: "https://example.com/x",
+    about: "a", tips: "b", hours: "9–18", notes: "c", note: "d", status: "check", confidence: "low", verified: "2027-01-02", sources: [{ title: "t", url: "https://example.com" }],
+    must: true, done: false, book: true, booked: false, bookPri: 2, bookHow: "online", bookUrl: "", by: "assistant", why: "w", whyFrom: "f",
+    tags: ["pastry"], for: ["p1"], guests: ["p2"], veg: "ok", vegDish: "tart", rating: 4.5, ratingCount: 12, ratingSrc: "Google", crowd: "busy", crowdTimes: "noon",
+    stayType: "hotel", from: "2027-04-10", to: "2027-04-12", img: "asset:" + "a".repeat(32), imgs: ["asset:" + "b".repeat(32)],
+    credits: { ["a".repeat(32)]: { author: "A", license: "CC0", source: "https://example.com" } }, links: [{ url: "https://example.com", title: "x", kind: "menu" }], reels: ["abc"],
+    open: { mon: [["09:00", "24:00"]], sun: [], except: { "2027-04-11": [] } }, day: "2027-04-11", time: "19:30", bookedAt: 1_800_000_000_000, bookRef: "R1",
+    order: 3, srcLang: "en", extra: { km: 2 }, tr: { ru: { about: "о" } },
+  };
+  assert.deepEqual(Object.keys(body).sort(), Object.keys(S.PLACE_FIELDS).sort(), "every field is tried");
+  assert.deepEqual(place(body), { body });
+});
+
+test("every field refuses a wrong type, and has a limit", () => {
+  for (const [k, rule] of Object.entries(S.PLACE_FIELDS)) {
+    const wrong = rule.type === "boolean" ? "yes" : 12345.5e20;
+    bad(place({ name: "x", [k]: wrong }), /invalid_field/);
+    if (rule.type === "string") bad(place({ name: "x", [k]: "a".repeat(rule.max + 1) }), new RegExp(`${k}: `));
+    if (rule.type === "list") bad(place({ name: "x", [k]: Array(rule.max + 1).fill(k === "imgs" ? "asset:" + "a".repeat(32) : "p1") }), new RegExp(`${k}: a list`));
+  }
+  bad(place({ name: "x", open: { mon: [["9", "18:00"]] } }), /open/);
+  bad(place({ name: "x", links: [{ url: "javascript:alert(1)" }] }), /links/);
+  bad(place({ name: "x", tr: { ru: { address: "x" } } }), /tr/);
+  bad(place({ name: "x", day: "2027-13-01" }), /day/);
+});
+
+test("name, unknown and removed keys, categories, the trip's fields", () => {
+  bad(place({ cat: "food" }), /name: required/);
+  bad(place({ name: "  " }, "set"), /name: required/);
+  bad(place({ name: null }, "patch"), /name/);
+  assert.ok(place({ notes: "x" }, "patch").body);
+  for (const k of [...S.REMOVED_FIELDS, "colour", "constructor", "__proto__x"]) bad(place({ name: "x", [k]: 1 }), /unknown field/);
+  assert.equal(place({ name: "x", by: "claude", updatedBy: "Bo", updatedAt: 1 }).body.by, "assistant");
+  assert.deepEqual(place({ name: "x", by: "assistant", updatedAt: 5, note: null }).body, { name: "x", by: "assistant" });
+  const ctx = S.placeContext(presetConfig("nature"));
+  bad(place({ name: "x", cat: "food" }, "create", ctx), /cat: one of/);
+  bad(place({ name: "x", extra: { level: "extreme" } }, "create", ctx), /extra/);
+  assert.ok(place({ name: "x", cat: "trail", extra: { level: "easy", km: null } }, "patch", ctx).body);
+});
+
+test("restore keeps what it can of an old place and drops the rest", () => {
+  const r = place({ id: "old", _check: 1, fav: false, approx: true, name: "Old", cat: "gone", by: "claude", tags: ["a", 7], lat: "38", about: "a".repeat(9000),
+    reels: [], extra: { anything: "x", broken: {} }, tr: { ru: { about: "о", junk: "x" }, "??": {} }, updatedAt: 1 }, "restore", S.placeContext(null));
+  assert.deepEqual(r.body, { name: "Old", cat: "gone", by: "assistant", tags: ["a"], about: "a".repeat(9000), reels: [], extra: { anything: "x" }, tr: { ru: { about: "о" } } });
+});
+
+test("$add, $remove and per-key merges", () => {
+  const prev = { name: "A", tags: ["a", "b"], links: [{ url: "https://e.com/1", title: "old" }], extra: { km: 1, up: 2 }, about: "x", tr: { ru: { about: "х", name: "А" } } };
+  const patch = { $add: { tags: ["c", "a"], links: [{ url: "https://e.com/1", title: "new" }] }, $remove: { tags: ["b"] }, extra: { km: null, top: 3 } };
+  assert.ok(place(patch, "patch").body);
+  const next = applyPatch(prev, patch);
+  assert.deepEqual([next.tags, next.links, next.extra, next.tr], [["a", "c"], [{ url: "https://e.com/1", title: "new" }], { up: 2, top: 3 }, prev.tr]);
+  assert.deepEqual(prev.tags, ["a", "b"], "prev is not changed");
+  assert.equal("links" in applyPatch(prev, { $remove: { links: ["https://e.com/1"] } }), false);
+  assert.ok(place({ $remove: { links: ["https://e.com/1"] } }, "patch").body);
+  assert.deepEqual(applyPatch(prev, { about: "y" }).tr, { ru: { name: "А" } }, "a changed text drops its old translation");
+  assert.deepEqual(applyPatch(prev, { about: "y", tr: { ru: { about: "у" } } }).tr, { ru: { name: "А", about: "у" } });
+  assert.equal("tr" in applyPatch(prev, { tr: { ru: null } }), false);
+  bad(place({ tags: [], $add: { tags: ["x"] } }, "patch"), /not both/);
+  bad(place({ $add: { name: ["x"] } }, "patch"), /not a list/);
+  bad(place({ $add: { tags: [1] } }, "patch"), /\$add\.tags/);
+  bad(place({ $add: { tags: ["x"] } }, "create"), /unknown field/);
+  const full = { name: "A", imgs: Array.from({ length: 7 }, (_, i) => "asset:" + String(i).repeat(32)) };
+  bad(S.checkDoc("places", "a", full, { patch: { $add: { imgs: [full.imgs[6]] } } }), /imgs/);
+  assert.ok(touches({ tr: { ru: { notes: "x" } } }, "notes"));
+});
+
+test("checks on the whole document", () => {
+  bad(S.checkDoc("places", "a", { name: "A", from: "2027-04-12", to: "2027-04-10" }), /check-out/);
+  assert.equal(S.checkDoc("places", "a", { name: "A", about: "ü".repeat(100_000) }).error, "too_large");
+  bad(S.checkDoc("trip", "config", { offline: { bounds: [[0, 0], [1, 1]] } }), /invalid_config/);
+  assert.equal(S.checkDoc("places", "a", { name: "A" }), null);
+});
+
+test("the other documents and ids", () => {
+  assert.ok(S.checkWrite("trip", "brief", "patch", { text: "hi", tr: { ru: { text: "привет" } } }).body);
+  bad(S.checkWrite("trip", "brief", "patch", { extra: 1 }), /unknown field/);
+  assert.ok(S.checkWrite("marks", "cafe.p1", "set", { want: true }).body);
+  assert.deepEqual(S.parseMarkId("a.b.p1"), { placeId: "a.b", personId: "p1" });
+  assert.equal(S.checkWrite("marks", "nodot", "set", { want: true }).error, "bad_path");
+  assert.ok(S.checkWrite("meet", "p1", "set", { name: "📍 Ann", by: "Ann", lat: 1, lng: 2, at: 1, until: 2 }).body);
+  assert.ok(S.checkWrite("i18n", "de", "set", { name: "Deutsch", strings: { Done: "Fertig" } }).body);
+  assert.equal(S.checkWrite("i18n", "en", "set", { name: "English" }).error, "bad_path");
+  assert.equal(S.checkWrite("trip", "other", "set", {}).error, "bad_path");
+  assert.ok(S.checkWrite("trip", "config", "patch", { name: "Trip settings", color: "#0f6e5c", assistant: { delete: true } }).body);
+  bad(S.checkWrite("trip", "config", "patch", { color: "red" }), /color/);
+  bad(S.checkWrite("trip", "config", "patch", { nope: 1 }), /unknown setting/);
+  assert.deepEqual(S.checkWrite("trip", "config", "restore", { nope: 1, title: "T" }).body, { title: "T" });
+  bad(S.checkWrite("trip", "config", "patch", { start: "2027-13-01" }), /start/);
+  assert.deepEqual(S.parseToken("abc123~" + "s".repeat(32)), { tripId: "abc123", secret: "s".repeat(32) });
+  for (const t of ["abc123", "abc123~short", "ABC123~" + "s".repeat(32), "abc123~" + "s".repeat(32) + "~x", null]) assert.equal(S.parseToken(t), null);
+});
+
+test("who may write what", () => {
+  const can = (role, col, id, mode, body, deleted) => S.canWrite(who(role), { col, id, mode, body, deleted })?.error || "yes";
+  assert.equal(can("owner", "places", "a", "delete"), "yes");
+  assert.equal(can("owner", "places", "a", "restore", {}, true), "yes");
+  assert.equal(can("editor", "places", "a", "create", { name: "A" }), "yes");
+  assert.equal(can("editor", "places", "a", "delete"), "owner_only");
+  assert.equal(can("editor", "places", "a", "restore", {}, false), "yes");
+  assert.equal(can("editor", "places", "a", "restore", {}, true), "owner_only");
+  assert.equal(can("editor", "trip", "brief", "patch", { text: "x" }), "yes");
+  assert.equal(can("editor", "trip", "config", "patch", {}), "owner_only");
+  assert.equal(can("member", "places", "a", "patch", { done: true, notes: "x", tr: { ru: { notes: "y" } } }), "yes");
+  assert.equal(can("member", "places", "a", "patch", { name: "x" }), "read_only");
+  assert.equal(can("member", "places", "a", "patch", { tr: { ru: { about: "y" } } }), "read_only");
+  assert.equal(can("member", "places", "a", "create", { done: true }), "read_only");
+  assert.equal(can("member", "marks", "a.p1", "set"), "yes");
+  assert.equal(can("member", "marks", "a.p2", "set"), "read_only");
+  assert.equal(can("member", "meet", "p1", "set"), "yes");
+  assert.equal(can("owner", "meet", "p2", "set"), "read_only");
+  assert.equal(can("owner", "meet", "p2", "delete"), "yes");
+  assert.equal(can("viewer", "marks", "a.p1", "set"), "read_only");
+  assert.equal(can("assistant", "places", "a", "delete"), "yes");
+  assert.equal(can("assistant", "trip", "config", "patch", { title: "x" }), "yes");
+  assert.equal(can("assistant", "trip", "config", "patch", { assistant: { delete: true } }), "owner_only");
+  assert.equal(can("claude", "places", "a", "patch", {}), "read_only");
+});
+
+test("the tables are valid SQLite", () => {
+  const db = new DatabaseSync(":memory:");
+  for (const sql of [...S.TABLES_SQL, ...S.TABLES_SQL]) db.exec(sql);
+  const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
+  assert.deepEqual(names, ["activity", "blobs", "docs", "invites", "meta", "ops", "people", "sessions"]);
+});
+
+test("icons and templates: one list each", () => {
+  const drawings = /const ICONS: Record<string, string> = \{([\s\S]*?)\n\};/.exec(readFileSync(new URL("../../web/src/lib/places.ts", import.meta.url), "utf8"))[1];
+  assert.deepEqual([...drawings.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).sort(), [...ICON_NAMES].sort(), "a drawing for each icon name");
+  assert.equal(S.ICONS, ICON_NAMES);
+  assert.deepEqual(S.TEMPLATES, Object.keys(PRESETS));
+  for (const k of Object.keys(CATEGORIES)) assert.ok(okIcon(k), k);
+  for (const name of S.TEMPLATES) {
+    const c = presetConfig(name);
+    assert.equal(checkTripConfig(c), null, name);
+    assert.equal(checkTripConfigWhole(c), null, name);
+  }
+  assert.deepEqual(Object.keys(S.placeJsonSchema().properties).sort(), Object.keys(S.PLACE_FIELDS).sort());
+});
+
+test("tiles and distances", () => {
+  const b = [[38.705, -9.148], [38.716, -9.130]];
+  assert.equal(countTiles(b, 13, 15), oldCount({ bounds: b, minZoom: 13, maxZoom: 15 }));
+  assert.equal(countTiles([[-85, -180], [85, 180]], 0, 2), 1 + 4 + 16);
+  assert.ok(Math.abs(distanceM({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }) - 111_195) < 10);
+  assert.ok(inBounds(38.71, -9.14, b) && !inBounds(38.8, -9.14, b));
+});
+
+test("place search (no network: fetch is replaced)", async () => {
+  const real = globalThis.fetch, asked = [];
+  let answer = () => Response.json({ features: [
+    { geometry: { coordinates: [-9.1, 38.7] }, properties: { name: "Cafe Exemplo", street: "Rua Exemplo", housenumber: "1", postcode: "1000", city: "Town", country: "Land" } },
+    { geometry: { coordinates: [-9.2, 38.8] }, properties: { street: "Rua Outra", city: "Town" } },
+    { geometry: {}, properties: { name: "no position" } },
+  ] });
+  globalThis.fetch = async (url) => { asked.push(new URL(url)); return answer(); };
+  try {
+    assert.deepEqual(await search(" a "), []);
+    assert.equal(asked.length, 0);
+    assert.deepEqual(await search("cafe", { lat: 38.7, lng: -9.1 }), [
+      { name: "Cafe Exemplo", address: "Rua Exemplo 1, 1000 Town, Land", lat: 38.7, lng: -9.1 },
+      { name: "Rua Outra", address: "Town", lat: 38.8, lng: -9.2 },
+    ]);
+    assert.equal(asked[0].origin + asked[0].pathname, GEOCODER.url);
+    assert.deepEqual(Object.fromEntries(asked[0].searchParams), { q: "cafe", limit: "8", lang: "default", lat: "38.7", lon: "-9.1" });
+    answer = () => new Response("", { status: 429 });
+    await assert.rejects(search("cafe"), (e) => e instanceof GeocodeError && e.code === "busy");
+    answer = () => { throw new TypeError("network"); };
+    await assert.rejects(search("cafe"), (e) => e.code === "failed");
+    setGeocoder(async (q) => [{ name: q, address: "", lat: 0, lng: 0 }]);
+    assert.equal((await search("other"))[0].name, "other");
+  } finally { globalThis.fetch = real; }
+});

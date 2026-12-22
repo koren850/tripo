@@ -6,6 +6,8 @@ export function isRtl(l: string): boolean;
 export const TR_FIELDS: readonly ["name", "about", "tips", "hours", "bookHow", "why", "whyFrom", "short", "notes", "note", "text", "vegDish", "crowdTimes"];
 export function acceptedLangs(header: string | null | undefined): string[];
 export function bestLang(header: string | null | undefined, have: string[]): string;
+export function isDate(s: unknown): boolean;
+export const CONFIG_KEYS: string[];
 export function checkTripConfig(c: unknown): string | null;
 export function checkTripConfigWhole(c: unknown): string | null;
 export function checkPlace(p: unknown, cats?: string[], fields?: TripField[]): string | null;
