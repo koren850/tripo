@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run dev:worker`. On Cloudflare: npx wrangler secret put SETUP_SECRET
+# Opens /setup, where the host makes a passkey (also the way back in after losing it). At least 20 random characters, for
+# example from: openssl rand -base64 24. Without it, setup stays closed.
+SETUP_SECRET=
