@@ -41,6 +41,8 @@ test("every field refuses a wrong type, and has a limit", () => {
   bad(place({ name: "x", links: [{ url: "javascript:alert(1)" }] }), /links/);
   bad(place({ name: "x", tr: { ru: { address: "x" } } }), /tr/);
   bad(place({ name: "x", day: "2027-13-01" }), /day/);
+  bad(place({ name: "x", lat: 91 }), /lat/);
+  bad(place(JSON.parse('{"name":"x","__proto__":{"a":1}}')), /unknown field/);
 });
 
 test("name, unknown and removed keys, categories, the trip's fields", () => {
@@ -61,6 +63,41 @@ test("restore keeps what it can of an old place and drops the rest", () => {
   const r = place({ id: "old", _check: 1, fav: false, approx: true, name: "Old", cat: "gone", by: "claude", tags: ["a", 7], lat: "38", about: "a".repeat(9000),
     reels: [], extra: { anything: "x", broken: {} }, tr: { ru: { about: "о", junk: "x" }, "??": {} }, updatedAt: 1 }, "restore", S.placeContext(null));
   assert.deepEqual(r.body, { name: "Old", cat: "gone", by: "assistant", tags: ["a"], about: "a".repeat(9000), reels: [], extra: { anything: "x" }, tr: { ru: { about: "о" } } });
+});
+
+test("a restore drops the wrong items of a list, not the list", () => {
+  const id = "a".repeat(32), r = place({ name: "Old", lat: 95, lng: 9, rating: 7,
+    sources: [{ title: "A", url: "https://e.com", lang: "en" }, "junk", { title: 5 }, { title: null, url: "https://f.com" }],
+    links: [{ url: "javascript:alert(1)" }, { url: "https://e.com", title: 3 }],
+    credits: { [id]: { author: "A", year: 1999 }, short: { author: "B" } },
+    open: { mon: [["09:00", "18:00"]], tue: "closed", except: { "2027-04-11": [], soon: [] } } }, "restore").body;
+  assert.deepEqual(r, { name: "Old", lng: 9, rating: 7, sources: [{ title: "A", url: "https://e.com" }, { url: "https://f.com" }],
+    links: [{ url: "https://e.com" }], credits: { [id]: { author: "A" } }, open: { mon: [["09:00", "18:00"]], except: { "2027-04-11": [] } } });
+  assert.ok(place({ ...r, rating: 5 }, "set").body, "what is left passes as a new write");
+  assert.deepEqual(S.checkWrite("trip", "config", "restore", { title: "T", start: "soon", tr: {}, name: "x", idleDays: null }).body, { title: "T" });
+  assert.deepEqual(S.checkWrite("i18n", "de", "restore", { strings: { Done: "Fertig", Bad: 1 } }).body, { strings: { Done: "Fertig" }, name: "de" });
+  assert.deepEqual(S.checkWrite("trip", "brief", "restore", { text: "hi", tr: { ru: { text: "п" }, "??": 1 }, old: 1 }).body, { text: "hi", tr: { ru: { text: "п" } } });
+});
+
+test("conflicts: only guarded fields that the write touches, changed since its base", () => {
+  const base = { name: "A", notes: "one", tr: { ru: { notes: "1" }, uk: { notes: "1" } } };
+  const hit = (body, current, b = base, mode = "patch") => S.conflicts("places", "a", { mode, body, base: b, current });
+  assert.equal(hit({ notes: "mine" }, { ...base, done: true }), false, "someone marked it done");
+  assert.equal(hit({ notes: "mine" }, { ...base, notes: "theirs" }), true);
+  assert.equal(hit({ name: "B" }, { ...base, notes: "theirs" }), false);
+  assert.equal(hit({ tr: { ru: { notes: "2" } } }, { ...base, tr: { ru: { notes: "3" } } }), true);
+  assert.equal(hit({ tr: { ru: { notes: "2" } } }, { ...base, tr: { ...base.tr, uk: { notes: "3" } } }), false, "another language");
+  assert.equal(hit({ notes: "mine" }, base, null), true, "base unknown");
+  assert.equal(hit({ done: true }, base, null), false);
+  assert.equal(hit({ name: "A" }, { ...base, notes: "theirs" }, base, "set"), true, "a set replaces the notes too");
+  assert.equal(hit(null, base, null, "delete"), false);
+  const cfg = (body, current, mode = "patch") => S.conflicts("trip", "config", { mode, body, base: { title: "T", city: "C", updatedAt: 1 }, current });
+  assert.equal(cfg({ title: "X" }, { title: "T", city: "D", updatedAt: 2 }), false);
+  assert.equal(cfg({ city: "X" }, { title: "T", city: "D" }), true);
+  assert.equal(cfg({ title: "X" }, { title: "T", city: "D" }, "set"), true);
+  assert.equal(cfg({ title: "X" }, { title: "T", city: "C", updatedAt: 2 }, "set"), false);
+  assert.equal(cfg({ color: "#000000" }, { title: "T", city: "C", color: "#ffffff" }), true, "added by someone since");
+  assert.equal(S.conflicts("marks", "a.p1", { mode: "set", body: { want: true }, base: null, current: {} }), false);
 });
 
 test("$add, $remove and per-key merges", () => {
@@ -86,7 +123,8 @@ test("$add, $remove and per-key merges", () => {
 
 test("checks on the whole document", () => {
   bad(S.checkDoc("places", "a", { name: "A", from: "2027-04-12", to: "2027-04-10" }), /check-out/);
-  assert.equal(S.checkDoc("places", "a", { name: "A", about: "ü".repeat(100_000) }).error, "too_large");
+  assert.equal(S.checkDoc("places", "a", { name: "A", about: "ü".repeat(200_000) }).error, "too_large");
+  assert.equal(S.checkDoc("places", "a", { name: "A", about: "ü".repeat(190_000) }), null, "characters, not bytes");
   bad(S.checkDoc("trip", "config", { offline: { bounds: [[0, 0], [1, 1]] } }), /invalid_config/);
   assert.equal(S.checkDoc("places", "a", { name: "A" }), null);
 });
@@ -95,6 +133,7 @@ test("the other documents and ids", () => {
   assert.ok(S.checkWrite("trip", "brief", "patch", { text: "hi", tr: { ru: { text: "привет" } } }).body);
   bad(S.checkWrite("trip", "brief", "patch", { extra: 1 }), /unknown field/);
   assert.ok(S.checkWrite("marks", "cafe.p1", "set", { want: true }).body);
+  bad(S.checkWrite("marks", "cafe.p1", "set", { want: false }), /want/);
   assert.deepEqual(S.parseMarkId("a.b.p1"), { placeId: "a.b", personId: "p1" });
   assert.equal(S.checkWrite("marks", "nodot", "set", { want: true }).error, "bad_path");
   assert.ok(S.checkWrite("meet", "p1", "set", { name: "📍 Ann", by: "Ann", lat: 1, lng: 2, at: 1, until: 2 }).body);
@@ -104,6 +143,8 @@ test("the other documents and ids", () => {
   assert.ok(S.checkWrite("trip", "config", "patch", { name: "Trip settings", color: "#0f6e5c", assistant: { delete: true } }).body);
   bad(S.checkWrite("trip", "config", "patch", { color: "red" }), /color/);
   bad(S.checkWrite("trip", "config", "patch", { nope: 1 }), /unknown setting/);
+  assert.deepEqual(S.checkWrite("trip", "config", "patch", { name: "Trip settings", title: null }).body, { title: null });
+  assert.deepEqual(S.checkWrite("trip", "config", "set", { title: "T", city: null }).body, { title: "T" });
   assert.deepEqual(S.checkWrite("trip", "config", "restore", { nope: 1, title: "T" }).body, { title: "T" });
   bad(S.checkWrite("trip", "config", "patch", { start: "2027-13-01" }), /start/);
   assert.deepEqual(S.parseToken("abc123~" + "s".repeat(32)), { tripId: "abc123", secret: "s".repeat(32) });
@@ -119,7 +160,7 @@ test("a patch can't strip what a mark, pin or language needs", () => {
       bad(S.checkDoc(col, id, applyPatch(doc, patch), { mode: "patch", patch }), /required/);
     }
     bad(S.checkDoc(col, id, {}, { mode: "patch" }), /required/);
-    assert.equal(S.checkDoc(col, id, {}, { mode: "restore" }), null);
+    bad(S.checkDoc(col, id, {}, { mode: "restore" }), /required/);
     assert.equal(S.checkDoc(col, id, null, { mode: "delete" }), null);
   }
 });
@@ -130,7 +171,7 @@ test("the settings and the brief can't be deleted", () => {
 });
 
 test("who may write what", () => {
-  const can = (role, col, id, mode, body, deleted) => S.canWrite(who(role), { col, id, mode, body, deleted })?.error || "yes";
+  const can = (role, col, id, mode, body, deleted, allow) => S.canWrite(who(role), { col, id, mode, body, deleted, allow })?.error || "yes";
   assert.equal(can("owner", "places", "a", "delete"), "yes");
   assert.equal(can("owner", "places", "a", "restore", {}, true), "yes");
   assert.equal(can("editor", "places", "a", "create", { name: "A" }), "yes");
@@ -155,9 +196,22 @@ test("who may write what", () => {
   assert.equal(can("owner", "meet", "p2", "set"), "read_only");
   assert.equal(can("owner", "meet", "p2", "delete"), "yes");
   assert.equal(can("viewer", "marks", "a.p1", "set"), "read_only");
-  assert.equal(can("assistant", "places", "a", "delete"), "yes");
-  assert.equal(can("assistant", "trip", "config", "patch", { title: "x" }), "yes");
-  assert.equal(can("assistant", "trip", "config", "patch", { assistant: { delete: true } }), "owner_only");
+  assert.equal(S.canWrite({ role: "member" }, { col: "marks", id: "nodot", mode: "set" }).error, "read_only", "no id matches no mark");
+  // assistants: places and the brief; deleting and settings only when the owner allows each
+  const D = { delete: true }, C = { settings: true };
+  assert.equal(can("assistant", "places", "a", "create", { name: "A" }), "yes");
+  assert.equal(can("assistant", "trip", "brief", "patch", { text: "x" }), "yes");
+  assert.equal(can("assistant", "marks", "a.p1", "set", { want: true }), "read_only");
+  for (const [allow, want] of [[undefined, "owner_only"], [C, "owner_only"], [D, "yes"]]) {
+    assert.equal(can("assistant", "places", "a", "delete", null, false, allow), want);
+    assert.equal(can("assistant", "places", "a", "restore", { name: "A" }, true, allow), want);
+  }
+  for (const [allow, want] of [[undefined, "owner_only"], [D, "owner_only"], [C, "yes"]]) {
+    assert.equal(can("assistant", "trip", "config", "patch", { title: "x" }, false, allow), want);
+    assert.equal(can("assistant", "i18n", "de", "set", { name: "Deutsch" }, false, allow), want);
+  }
+  assert.equal(can("assistant", "i18n", "de", "delete", null, false, C), "owner_only");
+  assert.equal(can("assistant", "trip", "config", "patch", { assistant: null }, false, { ...C, ...D }), "owner_only");
   assert.equal(can("claude", "places", "a", "patch", {}), "read_only");
 });
 
