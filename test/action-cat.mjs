@@ -13,7 +13,8 @@ const chip = await p.evaluate(() => [...document.querySelectorAll(".chip")].map(
 ok("there is an “Action & fun” filter", /Action & fun/.test(chip), chip);
 const card = await p.evaluate(() => document.querySelector('[data-id="test-karting"]').textContent);
 ok("the card says Action & fun", /Action & fun/.test(card), card.slice(0, 60));
-ok("it has its own red colour", await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--c-action").trim() === "#e03131"));
+const dot = await p.evaluate(() => getComputedStyle(document.querySelector('[data-id="test-karting"] .cat i')).backgroundColor);
+ok("it has its own red colour", dot === "rgb(224, 49, 49)", dot);
 await p.evaluate(() => [...document.querySelectorAll(".chip")].find((x) => /Action/.test(x.textContent)).click()); await p.waitForTimeout(600);
 ok("the filter shows only action places", await p.evaluate(async () => { const docs = (await (await fetch("/api/docs?since=0")).json()).docs; const cat = Object.fromEntries(docs.map((d) => [d.id, d.data?.cat])); const ids = [...document.querySelectorAll("#scroll .card")].map((x) => x.dataset.id); return ids.includes("test-karting") && ids.every((id) => cat[id] === "action"); }));
 await p.evaluate(() => fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: "ru" }) }));

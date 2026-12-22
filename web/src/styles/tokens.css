@@ -8,7 +8,6 @@
   --ok:#17663a;--ok-bg:#e5f4ea;--link:#2f5fd0;--claude:#6f3fb5;--for:#7a49c2;--gold:#d99a1e;--star:#8f6208;--badge:#c92a2a;
   /* stays and done places; the other categories' colours are data (lib/shared.js, or the trip's settings) */
   --c-stay:#14202b;--done:#6b7280;
-  --c-action:#e03131; /* only test/action-cat.mjs reads this one */
   /* type: Bricolage Grotesque headings, Inter body */
   --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;--f-body:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --t-12:.75rem;--t-14:.875rem;--t-16:1rem;--t-20:1.25rem;--t-24:1.5rem;

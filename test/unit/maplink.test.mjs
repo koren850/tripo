@@ -36,6 +36,13 @@ test("coordinates in the path, or typed on their own", () => {
   assert.deepEqual(pinFromLink("38.71010, -9.14020"), pin(38.7101, -9.1402));
   assert.deepEqual(pinFromLink("-33.85680 151.21530"), pin(-33.8568, 151.2153));
 });
+test("a point in the path wins over the screen centre; in directions, the last stop", () => {
+  assert.deepEqual(pinFromLink(`${G}/search/38.71,+-9.14/@38.72,-9.15,17z`), pin(38.71, -9.14));
+  assert.deepEqual(pinFromLink(`${G}/place/38.7101,-9.1402/@38.72,-9.15,17z/data=!3m1`), pin(38.7101, -9.1402));
+  assert.deepEqual(pinFromLink(`${G}/dir/38.5,-9.5/38.7101,-9.1402/@38.6,-9.3,12z/data=!4m2`), pin(38.7101, -9.1402));
+  assert.deepEqual(pinFromLink(`${G}/dir//38.7101%2C-9.1402/@38.6,-9.3,12z`), pin(38.7101, -9.1402));
+  assert.deepEqual(pinFromLink(`${G}/dir/38.5,-9.5/Cafe+Exemplo/@38.7,-9.1,12z`), pin(38.7, -9.1)); // never the start
+});
 test("southern and eastern hemispheres", () => {
   assert.deepEqual(pinFromLink(`${G}/place/x/data=!3d-33.8568!4d151.2153`), pin(-33.8568, 151.2153));
 });

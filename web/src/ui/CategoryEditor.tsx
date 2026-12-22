@@ -25,7 +25,7 @@ const keyOf = (name: string, taken: Set<string>, pre: string) => {
   while (taken.has(out)) out = `${k.slice(0, 20)}_${i++}`;
   return out;
 };
-const AUTO = ["#2f5fd0", "#d2512b", "#0f8a77", "#c63c80", "#7a49c2", "#a8740b", "#2a8a3a", "#e03131", "#1c7ed6", "#7b5e3b"];
+const AUTO = ["#2f5fd0", "#c2461f", "#0b7a69", "#c63c80", "#7a49c2", "#8f6208", "#237433", "#e03131", "#1c7ed6", "#7b5e3b"];
 
 function fromConfig(raw: Record<string, unknown>): Draft {
   const eff = tripCategories(raw);

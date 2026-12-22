@@ -204,7 +204,7 @@ export const forWho = (p: Place) => (Array.isArray(p.for) ? p.for : []);
 export const catOf = (c?: string) => (c === "trip" ? "stay" : c && Object.hasOwn(CATS, c) ? c : Object.keys(CATS)[0] || "stay");
 export const catName = (c?: string) => { const k = catOf(c); return local(k)?.name || t(CATS[k]?.n || k); };
 /** Colours for categories that have none of their own: picked from the key, so each keeps its colour. */
-const AUTO = ["#2f5fd0", "#d2512b", "#0f8a77", "#c63c80", "#7a49c2", "#a8740b", "#2a8a3a", "#e03131", "#1c7ed6", "#7b5e3b", "#c0396b", "#495057"];
+const AUTO = ["#2f5fd0", "#c2461f", "#0b7a69", "#c63c80", "#7a49c2", "#8f6208", "#237433", "#e03131", "#1c7ed6", "#7b5e3b", "#c0396b", "#495057"];
 export const autoColor = (k: string) => AUTO[[...k].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % AUTO.length];
 /** The category colour: its own (the defaults have theirs in lib/shared.js), else one picked from its key. Stays follow
  *  the theme (styles.css --c-stay). */

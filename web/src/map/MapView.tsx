@@ -41,7 +41,7 @@ function sprite(cat: string, sm: boolean, must: boolean, color: string, gold: st
   return created;
 }
 
-const DONE_GREY = "#98a1ab";
+const DONE_GREY = "#6b7280";
 let pal: { gold: string; cols: Record<string, string> } | null = null;
 function palette() {
   if (pal) return pal;

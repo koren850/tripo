@@ -52,7 +52,7 @@
 .search{width:100%;height:44px;border:1px solid var(--control);border-radius:var(--r-2);background:var(--soft);padding:0 var(--s-3);margin-bottom:var(--s-2)}
 .toggles{display:flex;gap:var(--s-3);font-size:var(--t-14);color:var(--muted);margin:-2px 0 var(--s-2);flex-wrap:wrap}
 .toggles label{display:inline-flex;gap:var(--s-2);align-items:center;cursor:pointer}
-.fab{position:absolute;right:max(14px,env(safe-area-inset-right,0px));z-index:650;bottom:12px;transform:translateY(calc(-1 * var(--vis,40vh)));display:flex;flex-direction:column;align-items:center;gap:var(--s-2);transition:transform var(--slide) var(--ease),opacity var(--state);will-change:transform}
+.fab{position:absolute;right:max(14px,env(safe-area-inset-right,0px));z-index:650;bottom:12px;transform:translateY(calc(-1 * var(--vis,40vh)));display:flex;flex-direction:column;align-items:center;gap:var(--s-2);transition:transform var(--slide) var(--ease),opacity var(--state),visibility var(--state);will-change:transform}
 .sheet-dragging .fab{transition:none}
 /* phones: six 44px buttons must end below the second row of chips */
 @media (max-width:859px){.fab{gap:var(--s-1);bottom:8px}}
@@ -98,5 +98,5 @@
 /* The second row (sub-categories, filter pills, search ideas) starts right of the side panel, not under it. */
 @media (min-width:860px){.top .row2{margin-left:418px}}
 /* On a phone the map buttons would cover the end of the search ideas row and the search box: put them away meanwhile. */
-@media (max-width:859px){.top:has(#ideas,#jump) ~ .fab{opacity:0;pointer-events:none}}
+@media (max-width:859px){.top:has(#ideas,#jump) ~ .fab{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.sheet,.fab,.chip{transition:none}}
