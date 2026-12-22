@@ -91,6 +91,35 @@ test("a name two people share, and people who left", only, async () => {
   await refused(call("update_place", { id: "flat", fields: { guests: ["Claude"] } }), /nobody called "Claude"/);
 });
 
+test("a list sent back keeps the people who left", only, async () => {
+  const guests = () => JSON.parse(db.all("SELECT data FROM docs WHERE id = 'hut'")[0].data).guests;
+  assert.ok(ctx.write(db, { actor: ctx.owner, col: "places", id: "hut", mode: "create", body: { ...cafe, name: "Hut", cat: "stay", guests: ["p-old", "p-anna"], for: ["p-old"] } }).ok);
+  const hut = await call("get_place", { id: "hut" });
+  assert.deepEqual([hut.guests, hut.for], [["Anna"], []], "Dora left: she is not shown");
+  assert.equal((await call("update_place", { id: "hut", fields: hut })).action, "none");
+  assert.deepEqual(guests(), ["p-old", "p-anna"]);
+  assert.deepEqual((await call("update_place", { id: "hut", fields: { guests: ["Ben"] } })).data.guests, ["Ben"]);
+  assert.deepEqual(guests(), ["p-ben", "p-old"], "another list keeps her too");
+  await call("update_place", { id: "hut", fields: { guests: null } });
+  assert.equal(guests(), undefined, "null clears it");
+  ctx.write(db, { actor: ctx.owner, col: "places", id: "hut", mode: "delete" });
+});
+
+test("a long list of people is still named in the history", only, async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: crypto.randomUUID(), name: `Guest ${i + 1}` }));
+  for (const p of many) db.run("INSERT INTO people (id, name, role, created_at) VALUES (?, ?, 'member', 9)", p.id, p.name);
+  await call("create_place", { id: "hostel", place: { ...cafe, name: "Hostel", cat: "stay" } });
+  const r = await call("update_place", { id: "hostel", fields: { guests: many.map((p) => p.name) } });
+  assert.deepEqual(r.data.guests, many.map((p) => p.name), "the place has them all");
+  const [before, after] = r.changes.guests;
+  assert.equal(before, null); assert.equal(after.at(-1), "…");
+  assert.ok(after.length > 5); assert.deepEqual(after.slice(0, -1), many.slice(0, after.length - 1).map((p) => p.name));
+  assert.deepEqual((await call("get_history", { id: "hostel" }))[0].changes.guests, [before, after]);
+  assert.deepEqual((await call("get_activity", { limit: 1 }))[0].changes.guests, [before, after]);
+  ctx.write(db, { actor: ctx.owner, col: "places", id: "hostel", mode: "delete" });
+  for (const p of many) db.run("DELETE FROM people WHERE id = ?", p.id);
+});
+
 test("places: create, change, find, delete, restore", async () => {
   const r = await call("create_place", { id: "cafe", place: { ...cafe, about: "Warm tarts", tags: ["pastry"], tr: { ru: { about: "Тёплые" } }, extra: {} } });
   assert.ok(r.data.order > 1, "after the last one");
@@ -159,6 +188,19 @@ test("photos: main, gallery, limits", only, async () => {
   await call("create_place", { id: "gone", place: cafe });
   await refused(call("set_place_photo", { id: "gone", url: u("slow.jpg") }), /No place/);
   assert.equal(blobs(), 7); exact();
+  // the trip or the assistant goes while the photo is on its way: nothing is kept, not even in the history
+  const rows = () => db.all("SELECT COUNT(*) n FROM activity")[0].n, had = rows();
+  const nothing = () => { assert.equal(blobs(), 7); assert.equal(rows(), had, "no history row"); exact(); };
+  const meanwhile = async (doIt, undo, re) => { web["slow.jpg"] = () => { doIt(); return jpeg(); }; sent = []; await refused(call("set_place_photo", { id: "cafe", url: u("slow.jpg") }), re); undo(); assert.equal(sent.length, 0); nothing(); };
+  await meanwhile(() => setMeta(db, "status", "archived"), () => setMeta(db, "status", "active"), /read_only/);
+  await meanwhile(() => setMeta(db, "status", "deleted"), () => setMeta(db, "status", "active"), /trip_deleted/);
+  await meanwhile(() => setMeta(db, "importing", 1), () => setMeta(db, "importing", null), /read_only/);
+  await meanwhile(() => db.run("UPDATE people SET revoked_at = 5 WHERE id = 'p-bot'"), () => db.run("UPDATE people SET revoked_at = NULL WHERE id = 'p-bot'"), /unauthorized/);
+  // the photo fits, but the change to its place doesn't: the photo goes again, with its history row and its bytes
+  const counted = getMeta(db, "bytes"), nearly = 250 * 1024 * 1024 - JPEG.length - 150;
+  setMeta(db, "bytes", nearly);
+  await refused(call("set_place_photo", { id: "cafe", url: u("a.jpg") }), /quota/);
+  assert.equal(Number(getMeta(db, "bytes")), nearly); setMeta(db, "bytes", counted); nothing();
   // no space left
   const bytes = getMeta(db, "bytes"); setMeta(db, "bytes", 250 * 1024 * 1024 - 100);
   await refused(call("set_place_photo", { id: "cafe", url: u("a.jpg") }), /quota/);

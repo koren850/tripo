@@ -37,12 +37,27 @@ export function placeNamer(db) {
     return out;
   };
 }
-/** Names in a history row's changes. Here people who left keep their name: it says what happened then. */
+/** Whole for and guests lists (as ids) for a place that has some already. The tools don't show people who left, so a list
+ *  they send never means to take those off: they stay, and are there again when the person comes back. null still clears. */
+export function keepHidden(db, place, body) {
+  const shown = new Set(travellers(db).map((p) => p.id)), out = { ...body };
+  for (const f of PEOPLE_LISTS) {
+    if (!Array.isArray(out[f]) || !Array.isArray(place?.[f])) continue;
+    const seen = place[f].filter((id) => shown.has(id));
+    // sent back as it was read: the order stays too
+    out[f] = JSON.stringify(seen) === JSON.stringify(out[f]) ? place[f] : [...out[f], ...place[f].filter((id) => !shown.has(id))];
+  }
+  return out;
+}
+/** Names in a history row's changes. Here people who left keep their name: it says what happened then.
+ *  The history cuts long values, also a list of many ids: then the names of the whole ids in it, and "…". */
 export function changeNamer(db) {
   const byId = new Map(db.all("SELECT id, name FROM people").map((p) => [p.id, p.name]));
+  const named = (ids) => ids.map((id) => byId.get(id) ?? id);
+  const value = (v) => (Array.isArray(v) ? named(v) : typeof v === "string" && v.startsWith("[") ? [...named([...v.matchAll(/"([^"]*)"/g)].map((m) => m[1])), "…"] : v);
   return (changes) => {
     const out = { ...changes };
-    for (const f of PEOPLE_LISTS) if (Array.isArray(out[f])) out[f] = out[f].map((v) => (Array.isArray(v) ? v.map((id) => byId.get(id) ?? id) : v));
+    for (const f of PEOPLE_LISTS) if (Array.isArray(out[f])) out[f] = out[f].map(value);
     return out;
   };
 }

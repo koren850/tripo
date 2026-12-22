@@ -2,8 +2,8 @@
 // everyone who opens the trip).
 import { LIMITS, PLACE_FIELDS } from "../../../lib/schema.js";
 import { addBytes, byteLength, getMeta, inBudget } from "../../trip/db.js";
-import { read } from "../../trip/store.js";
-import { change, done, failed, problem } from "../common.js";
+import { read, write } from "../../trip/store.js";
+import { announce, done, failed, problem } from "../common.js";
 
 const GALLERY = PLACE_FIELDS.imgs.max; // photos besides the main one
 const TOO_LARGE = "image is larger than 1.8 MB; find a smaller version (≤1600 px)";
@@ -38,18 +38,28 @@ async function download(url) {
 }
 
 const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
-/** Keep a photo and note the upload in the history. Returns a failure when the trip is full. */
-function keep({ db, actor, now }, id, { bytes, type }, url) {
+
+class Refused extends Error { constructor(failure) { super(failure.error); this.failure = failure; } }
+/** Keep a photo, note the upload in the history and put it in its place: all of it, or (when the trip is full or the place
+ *  can't take it) nothing. Returns the place's write or a failure.
+ *  @param {import("../common.js").McpCtx} X */
+function addPhoto({ db, actor, now }, id, add, { bytes, type }, url) {
+  const pid = newId(), asset = `asset:${pid}`;
   const changes = JSON.stringify({ source: [null, url.slice(0, 200)] });
-  return inBudget(db, () => {
-    db.run("INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, ?, ?, ?, ?)", id, type, bytes.length, now, bytes);
-    db.run("INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes) VALUES (?, ?, ?, 'upload', 'blobs', ?, 'Photo upload', ?)", now, actor.id, actor.name, id, changes);
-    addBytes(db, bytes.length + byteLength(changes));
-    return null;
-  });
+  try {
+    return inBudget(db, () => {
+      db.run("INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, ?, ?, ?, ?)", pid, type, bytes.length, now, bytes);
+      db.run("INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes) VALUES (?, ?, ?, 'upload', 'blobs', ?, 'Photo upload', ?)", now, actor.id, actor.name, pid, changes);
+      addBytes(db, bytes.length + byteLength(changes));
+      const r = write(db, { actor, col: "places", id, mode: "patch", body: add ? { $add: { imgs: [asset] } } : { img: asset } });
+      if ("error" in r) throw new Refused(r); // undoes the photo too
+      return r;
+    });
+  } catch (e) {
+    if (e instanceof Refused) return e.failure;
+    throw e;
+  }
 }
-/** Take back a photo that didn't get into its place. */
-const drop = (db, id, size) => db.tx(() => { db.run("DELETE FROM blobs WHERE id = ?", id); addBytes(db, -size); });
 
 /** @type {Record<string, import("../common.js").Tool>} */
 export const media = {
@@ -58,14 +68,16 @@ export const media = {
     inputSchema: { type: "object", properties: { id: { type: "string" }, url: { type: "string" }, add: { type: "boolean", description: "add to the gallery instead of replacing the main photo" } }, required: ["id", "url"] },
     async run(a, X) {
       const id = String(a.id), url = String(a.url || ""), full = `The gallery is full (${GALLERY} photos besides the main one). Remove one first: update_place {fields: {$remove: {imgs: ["asset:<id>"]}}}.`;
-      /** The place now, or why the photo can't be added. Asked again after the download: others may have changed it meanwhile. */
+      /** The place now, or why the photo can't be added. Asked again after the download: the trip, the place or this assistant may be gone by then. */
       const look = () => {
+        if (getMeta(X.db, "status") === "deleted") return { why: "trip_deleted: this trip was deleted" };
+        if (getMeta(X.db, "status") !== "active" || getMeta(X.db, "importing")) return { why: "read_only: this trip can't be changed now" };
+        if (!X.db.all("SELECT 1 FROM people WHERE id = ? AND revoked_at IS NULL", X.actor.id).length) return { why: "unauthorized: the trip's owner removed this assistant" };
         const place = /** @type {any} */ (read(X.db, "places", id)?.data);
         if (!place) return { why: `No place with id "${id}"` };
         const add = a.add === true && !!place.img; // a place without a main photo gets this one as its main photo
         return add && (place.imgs?.length || 0) >= GALLERY ? { why: full } : { add };
       };
-      if (getMeta(X.db, "status") !== "active" || getMeta(X.db, "importing")) return failed("read_only: this trip can't be changed now");
       const before = look();
       if (before.why) return failed(before.why);
       let photo;
@@ -73,11 +85,9 @@ export const media = {
       const { why, add } = look();
       if (why) return failed(why);
       // from here to the end nothing waits, so no other request comes in between
-      const pid = newId(), asset = `asset:${pid}`;
-      const refused = keep(X, pid, photo, url);
-      if (refused) return failed(`Couldn't add the photo: ${problem(refused)}: the trip's space is full`);
-      const r = change(X, { col: "places", id, mode: "patch", body: add ? { $add: { imgs: [asset] } } : { img: asset } });
-      if (r.error) { drop(X.db, pid, photo.bytes.length); return failed(`Couldn't add the photo: ${problem(r)}`); }
+      const r = addPhoto(X, id, add, photo, url);
+      if ("error" in r) return failed(`Couldn't add the photo: ${problem(r)}${r.error === "quota" ? ": the trip's space is full" : ""}`);
+      announce(X, "places", id, r);
       return done(X, r);
     },
   },

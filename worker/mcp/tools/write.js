@@ -1,6 +1,6 @@
 // Changing places, and putting old versions back.
 import { read, restore } from "../../trip/store.js";
-import { announce, change, done, failed, plain, problem, withIds } from "../common.js";
+import { announce, change, done, failed, keepHidden, plain, problem, withIds } from "../common.js";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const missing = (id) => failed(`No place with id "${id}"`);
@@ -36,7 +36,7 @@ export const writing = {
       if (!plain(a.fields)) return failed("fields must be an object");
       const id = String(a.id), { body, message } = sent(X, id, a.fields);
       if (message) return failed(message);
-      const r = change(X, { col: "places", id, mode: "patch", body });
+      const r = change(X, { col: "places", id, mode: "patch", body: keepHidden(X.db, read(X.db, "places", id)?.data, body) });
       return r.error === "not_found" ? missing(id) : done(X, r);
     },
   },

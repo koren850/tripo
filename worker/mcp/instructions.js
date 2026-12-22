@@ -28,6 +28,7 @@ Photos: use set_place_photo with an https URL of a freely licensed image (e.g. W
     No other fields: a write with an unknown field or a wrong value is refused, and the answer says why.
     Lists (tags, for, guests, imgs, links): to add or take away single items send update_place {fields: {$add: {tags: ["x"]}, $remove: {tags: ["y"]}}}
     ($remove names links by url), so that nobody else's change is lost; a plain list replaces the whole list.
+    (People who left the trip are not shown in for and guests, and stay there in case they come back; null clears the whole list.)
 
   SUB-CATEGORIES (place.sub; the app shows them as a second row of chips):
 __SUBS__
