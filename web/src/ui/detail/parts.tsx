@@ -13,7 +13,7 @@ export function Address({ p }: { p: Place }) {
   return (
     <div className="block"><h4>{t("Address")}</h4>
       <div className="addr"><span>{p.address}</span>
-        <button className="btn" id="cpAddr" style={{ height: 32, padding: "0 10px" }} aria-label={t("Copy address")}
+        <button className="btn" id="cpAddr" style={{ padding: "0 12px" }} aria-label={t("Copy address")}
           onClick={async () => { try { await navigator.clipboard.writeText(p.address!); useApp.getState().toast(t("Address copied")); } catch { useApp.getState().toast(p.address!); } }}><Icon n="copy" size={16} /></button>
       </div>
     </div>

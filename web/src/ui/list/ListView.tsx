@@ -65,7 +65,7 @@ export function ListBody() {
       </div>
       {!hintOff && (
         <div className="hint" id="hint"><b>{t("How it works")}</b><br />{t("Tap a pin or a place to see photos, tips and directions. Drag this panel up or down. Use the buttons at the top to filter: ★ is our wishlist, 📅 needs booking. Changes show up on every phone instantly.")}
-          <br /><button className="btn" id="hintx" style={{ height: 32, marginTop: 8 }} onClick={prefs.hintOff}>{t("Got it")}</button></div>
+          <br /><button className="btn" id="hintx" style={{ marginTop: 8 }} onClick={prefs.hintOff}>{t("Got it")}</button></div>
       )}
       {!loaded && <div className="status" id="loadmsg">{error || t("Loading places…")}</div>}
       <div className="list">

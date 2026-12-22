@@ -1,15 +1,15 @@
 /* The add / edit form. */
-/* form */
-.form{display:flex;flex-direction:column;gap:10px}
-.form label,.form .lbl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
-.form .guests label{flex-direction:row;font-size:15px;color:var(--ink)}
-.form input,.form select,.form textarea{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:9px 10px;color:var(--ink)}
+.form{display:flex;flex-direction:column;gap:var(--s-2)}
+.form label,.form .lbl{display:flex;flex-direction:column;gap:var(--s-1);font-size:var(--t-14);color:var(--muted)}
+.form .guests label{flex-direction:row;font-size:var(--t-16);color:var(--ink)}
+.form input,.form select,.form textarea{border:1px solid var(--control);border-radius:var(--r-1);background:var(--soft);padding:var(--s-2) var(--s-3);color:var(--ink)}
 .form textarea{min-height:76px;resize:vertical}
-.checks{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
-.checks label{flex-direction:row;align-items:center;color:var(--ink)}
-.guests{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px}
-.guests label{display:flex;gap:6px;align-items:center;font-weight:400}
-.galedit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.checks{display:flex;gap:var(--s-3);flex-wrap:wrap;font-size:var(--t-14)}
+.checks label{min-height:44px;flex-direction:row;align-items:center;color:var(--ink)}
+.guests{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-3);margin-top:var(--s-1)}
+.guests label{min-height:44px;display:flex;gap:var(--s-2);align-items:center;font-weight:400}
+.galedit{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center;margin-top:var(--s-2)}
 .galthumb{position:relative;width:64px;height:64px}
-.galthumb img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
-.galthumb button{position:absolute;top:-6px;inset-inline-end:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:11px;cursor:pointer}
+.galthumb img{width:64px;height:64px;object-fit:cover;border-radius:var(--r-1);display:block;background:var(--soft)}
+.galthumb button{position:absolute;top:-6px;inset-inline-end:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:var(--t-12);cursor:pointer}
+.galthumb button::after{content:"";position:absolute;inset:-11px}

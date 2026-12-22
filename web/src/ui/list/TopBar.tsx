@@ -7,6 +7,7 @@ import { parseQuery, score } from "../../lib/search";
 import { QUICK, TRIP_IDEAS, quickLabel, catOf, isStay, SUBS, CATS, catName, col, type Place } from "../../lib/places";
 import { tk, useT, useLangKey } from "../../i18n";
 import { Icon } from "../icons";
+import { chipColors } from "./colors";
 
 /* ---------- top bar ---------- */
 export function TopBar() {
@@ -16,9 +17,9 @@ export function TopBar() {
   const chips = useMemo(() => {
     const all = [...places.values()].filter((p) => !isStay(p));
     const n = (f: (p: Place) => boolean) => all.filter(f).length;
-    const special: [string, string, number, string | null, string][] = [
-      ["all", t("All"), all.length, null, "var(--accent)"], ["must", "★ " + t("Wishlist"), n((p) => !!p.must), null, "#b7791f"],
-      ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "#d9480f"], ["claude", "✨ " + t("Claude picks"), n((p) => p.by === "claude"), null, "#7a49c2"],
+    const special: [string, string, number, string | null, string, string?][] = [
+      ["all", t("All"), all.length, null, "var(--accent)", "var(--accent-ink)"], ["must", "★ " + t("Wishlist"), n((p) => !!p.must), null, "#8f6208"],
+      ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "var(--book)", "var(--bg)"], ["claude", "✨ " + t("Claude picks"), n((p) => p.by === "claude"), null, "var(--claude)", "var(--bg)"],
     ];
     const cats = Object.keys(CATS).filter((c) => c !== "stay" && n((p) => catOf(p.cat) === c)).map((c) => [c, catName(c), n((p) => catOf(p.cat) === c), col(c), col(c)] as [string, string, number, string, string]);
     return { special, cats };
@@ -33,9 +34,9 @@ export function TopBar() {
   }, [places, cat, fx, hideDone, lang]);
   const nfx = fxCount(fx);
   const pills = activePills(t, fx, me);
-  const chip = ([k, label, c, dot, cc]: [string, string, number, string | null, string]) => (
-    <button key={k} className="chip" aria-pressed={cat === k} style={{ ["--cc" as string]: cc }}
-      onClick={(e) => { useApp.getState().setCat(k); (e.currentTarget as HTMLElement).scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); }}>
+  const chip = ([k, label, c, dot, cc, on]: [string, string, number, string | null, string, string?]) => (
+    <button key={k} className="chip" aria-pressed={cat === k} style={chipColors(cc, on)}
+      onClick={(e) => { useApp.getState().setCat(k); (e.currentTarget as HTMLElement).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline: "center", block: "nearest" }); }}>
       {dot && <i style={{ background: dot }} />}{label}{cat === k && <span className="n"> {c}</span>}
     </button>
   );
@@ -63,8 +64,8 @@ export function TopBar() {
       {searching ? <SearchHelp q={q} />
         : (subs || pills.length > 0) && (
           <div className="chips row2" id="subchips" role="toolbar" aria-label={t("Narrow down")}>
-            {subs && <button className="chip sm" aria-pressed={!sub} style={{ ["--cc" as string]: col(cat) }} onClick={() => sub && useApp.getState().setSub(sub)}>{t("All")} <span className="n">{subs.all}</span></button>}
-            {subs?.list.map(([k, n, c]) => <button key={k} className="chip sm" data-sub={k} aria-pressed={sub === k} style={{ ["--cc" as string]: col(cat) }} onClick={() => useApp.getState().setSub(k)}>{n} <span className="n">{c}</span></button>)}
+            {subs && <button className="chip sm" aria-pressed={!sub} style={chipColors(col(cat))} onClick={() => sub && useApp.getState().setSub(sub)}>{t("All")} <span className="n">{subs.all}</span></button>}
+            {subs?.list.map(([k, n, c]) => <button key={k} className="chip sm" data-sub={k} aria-pressed={sub === k} style={chipColors(col(cat))} onClick={() => useApp.getState().setSub(k)}>{n} <span className="n">{c}</span></button>)}
             {subs && pills.length > 0 && <span className="chipsep" aria-hidden="true" />}
             {pills.map(([k, label, off]) => <button key={k} className="chip sm pill" aria-label={t("Remove filter: {f}", { f: label })} onClick={() => useApp.getState().setFx(off)}>{label} ✕</button>)}
           </div>
