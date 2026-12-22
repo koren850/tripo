@@ -7,7 +7,24 @@ this yet; `docs/ARCHITECTURE.md` describes that one. Where the code and this pag
 
 ## Shape
 One Worker (app, API, live sockets, connector). One `Trip` Durable Object per trip, holding its data, photos, people,
-sessions and sockets in SQLite. One `Registry` object (trip list, host, short join codes). No D1.
+sessions and sockets in SQLite. One `Registry` object (trip list, page addresses, host, short join codes). No D1.
+Tables: `TABLES_SQL` (a trip) and `REGISTRY_SQL`.
+
+An object has one alarm. `worker/trip/object.js` owns it and runs one daily `purge(db, now)` made of functions the modules
+export (old `ops`, expired pins, challenges and invitations, old sign-in rows, unused uploads, a trashed trip). No other
+file calls `setAlarm`.
+
+## Page address
+A trip's page is `/<slug>/` (`/lisbon-2027/`); its API stays under `/t/<tripId>/api/`. Storage, caches, cookies and tokens use
+the trip id, so a new address loses nothing.
+- `okSlug`: 3 to 40 of `a-z 0-9 -`, no hyphen at either end, not in `RESERVED_SLUGS` (a new top-level path must be added
+  there). `suggestSlug(city, start)` proposes one. Unique per install; the owner changes it: `PUT slug {slug}`, 409 `exists`.
+- The old address keeps leading to the trip until another trip takes it. A deleted trip keeps its address until it is purged.
+- **An address is a name, never a key.** `/<slug>/` always answers with the same static app page. The app then asks
+  `GET /api/at/<slug>` → `{id, slug, name}`, `slug` being the current one (the app replaces an old one in the address bar).
+  Without a valid session of that trip the answer is the same 404 `not_found` whether or not the trip exists; the
+  Worker looks only at trips this device has a cookie for. The page then shows how to get in (below).
+- `GET /t/<tripId>/` redirects to `/<slug>/` with a valid session, and otherwise to `/`, for unknown trips too.
 
 ## A trip's tables
 `TABLES_SQL` is migration 1. Migrations run on an object's first request, from `meta.schema_version`. An object with no
@@ -19,7 +36,8 @@ tables answers 404 and writes nothing.
 | `docs` | one row per document; a deleted one keeps its data, `deleted = 1` |
 | `activity` | history: who (`who_id`, `who`), action, changes, snapshot. No snapshot or changes for `meet` |
 | `blobs` | photos; `<id>` and `<id>-s` (small). List them without reading `data` (it is the last column for that) |
-| `people`, `sessions`, `invites` | only SHA-256 hashes of tokens. An invite's role is editor, member or viewer |
+| `people`, `sessions`, `invites` | only SHA-256 hashes of tokens |
+| `passkeys`, `challenges` | owners' public keys; challenges waiting for an answer |
 | `ops` | writes already done, by `x-op-id` (`OP_ID`), kept `LIMITS.opDays` (30) days |
 
 - `seq` is its own counter, bumped only by document writes (not by uploads or sign-ins).
@@ -70,7 +88,8 @@ language without its required fields, or a document over the size limit (`LIMITS
 
 `canWrite` is the whole rule and `write()` calls it, so routes and the connector add none of their own for documents.
 Both assistant switches are off until the owner turns them on. `trip/config` and `trip/brief` can't be deleted, by anyone.
-People, invites, devices and sign-in history rows are the owner's.
+People, invites, devices and sign-in history rows are the owner's. "Owner" here is `actor.role`, which comes from
+`actingRole`: an owner whose session has not checked a passkey is a viewer.
 
 An assistant is a row in `people` with role `assistant`, made by the owner; its token works only as a connector token
 (`/mcp`), never for `/join` or as a cookie, and other people's tokens never work on `/mcp`. So a connector never has more
@@ -137,7 +156,9 @@ for no match and enforces the trip's status.
 | `meet.js` | `POST meet {lat, lng, note?, hours?}`, `DELETE meet` |
 | `me.js` | `POST me {lang}`, `DELETE me` |
 | `people.js`, `invites.js` | under `people`, `invites` |
-| `archive.js` | `GET export`, `POST import` (batched, resumable) |
+| `passkeys.js` | `POST passkeys/options {purpose: "create"\|"confirm"}`, `POST passkeys {response, label?}` (create), `POST passkeys/confirm {response}`, `GET passkeys`, `DELETE passkeys/:id` |
+| `slug.js` | `PUT slug {slug}` (owner) |
+| `archive.js` | `GET export`, `POST import` (batched, resumable), `POST import/token` |
 | `admin.js` | `GET stats`, `GET\|POST admin/strings`, `POST admin/lockdown` |
 | `live.js` | `GET live` (the socket; the object's own) |
 
@@ -147,18 +168,66 @@ shows people, so it wants `{type: "people"}`). Messages: `docMessage(…)` after
 
 Auth, between `worker/auth.js` and the object:
 ```js
-authenticate(db, req, {tripId, now}) -> actor (with sessionId) | null      // cookie or connector token
+authenticate(db, req, {tripId, now}) -> actor (with sessionId, passkeyAt) | null   // cookie or connector token
 join(req, {db, tripId, secret, now}) -> Response                           // GET/HEAD: the page; POST: the session
 ```
+The Trip is the truth about its status and the Registry holds a copy: change the Trip first, then the Registry, and make a
+repeat harmless.
+
+## Signing in
+What keeps a person signed in is the device's session, never a link. How someone proves who they are is one module in
+`worker/auth.js`, apart from sessions, so that another way can be added without changing the routes.
+
+**Invitations.**
+- A personal one is for one person, works once and expires (`LIMITS.inviteDays`: 7 days, the owner may choose 1 to 30).
+  The group link has a role (editor, member or viewer), an expiry and a cap, and is off until the owner makes one. Neither
+  can make an assistant, and the group link never an owner.
+- Opening or previewing (GET, HEAD) uses nothing. Join (POST) counts the use and makes the session in one transaction. When
+  the person's devices are full nothing is used.
+- Someone else's invitation opened on a signed-in device ends the session that was there, only after the new one exists.
+- A used, expired, revoked or unknown link gives one and the same page, which says how to get in again: the "add this
+  phone" code from a signed-in device, or a new invitation from an owner.
+- `POST /t/<id>/api/me/code` makes that code (`CODE`: 8 characters, 10 minutes, once). It signs in as the same person.
+
+**Owners and the host need a passkey** (WebAuthn, user verification required). Nobody else is asked for one.
+- Someone who is to be an owner has `people.owner_until` (7 days). They become `owner` when they create their passkey, and
+  until then keep the role they had; the first owner of a new trip starts as a viewer. The passkey, the role and
+  `passkey_at` are saved in one transaction.
+- A session may create a passkey when: its person has a running `owner_until` and is not an owner yet; or it came from an
+  owner's invitation (`enroll`), made by another owner or the host for an owner who lost theirs; or `isFresh`. In the second case the
+  person's older passkeys and other sessions end at that moment. A code, or an ordinary session of an owner, is not enough.
+- `me.passkey` in `GET docs` tells the app what to ask for: `create`, or `confirm` (an owner on a session without
+  `passkey_at`). No field: nothing.
+- Several per owner, listed and removable, but never an owner's last one. A trip always keeps one owner with a passkey.
+- **Asked for again** (`isFresh`, else 403 `passkey_needed`; the app confirms and repeats the request): deleting the trip,
+  importing over a trip, a full export, making or removing an owner, removing a person, raising a person's role, creating a
+  connector or import token, resetting an owner's sign-in, adding or removing a passkey, signing everyone out.
+- Challenges are random (32 bytes), stored, single use (deleted when read, right or wrong) and valid `LIMITS.challengeMs`; `create` and
+  `confirm` ones belong to one session. Check the type, challenge, origin, RP ID hash, user present and user verified, and the signature (ES256
+  or RS256). The RP ID is the site's host name. No attestation. A counter that goes back is refused when either one is not 0.
+- The user handle is `<tripId>~<random>` (`host~<random>` for the host), the same for all of a person's passkeys in a trip.
+  So signing in on a new device needs no address: `POST /api/passkey/options` → a challenge kept by the Registry, the same
+  for everyone; `POST /api/passkey {response}` uses it up there, then lets the trip named in the handle verify the
+  answer → `{id, slug}`, or `{host: true}`. Every failure is the same 401. An unknown trip writes nothing.
+- A passkey belongs to one trip, or to Home: each trip checks its own, and removing one touches nothing else.
+- Recovery: `POST /setup {secret}` gives a session that can only create a host passkey. Creating it ends the older host
+  passkeys and sessions, and is logged. The host can then make an owner's invitation for any trip, which the trip's
+  history shows. This is also the way back when the site's address changes, since passkeys belong to one address.
+- Wrong setup secrets, codes and passkey answers are limited (`tries`, 429).
+
+Connector tokens never manage people, passkeys or invitations, and never delete a trip.
 
 ## HTTP API
-- Host: `GET /setup`, `POST /setup {secret}` sets `__Host-tm_host`. `GET|POST /api/trips`, `PATCH /api/trips/:id
-  {status}`, `DELETE /api/trips/:id`, `POST /api/trips/:id/owner-link` (recovery; the secret also re-issues one).
-  Import and duplicate: `POST /api/trips {name}` makes an empty trip, then the browser sends the zip to its `import`.
-- Device: `GET /api/me/trips` (all trip cookies here). `POST /api/code {code}` redeems an 8-character, 10-minute code
-  (`CODE`), for installed iPhone apps.
+- Host: `GET /setup`, `POST /setup {secret}` sets `__Host-tm_host`; `/api/host/passkeys…` as in a trip. With a host session
+  that has checked its passkey: `GET|POST /api/trips`, `PATCH /api/trips/:id {status}`, `DELETE /api/trips/:id` (fresh),
+  `POST /api/trips/:id/owner-link` (fresh; an owner's invitation).
+  Import and duplicate: `POST /api/trips {name, slug?}` makes an empty trip and answers `{id, slug, join}`, `join` being its
+  first owner's invitation; then the browser sends the zip to its `import`.
+- Device: `GET /api/me/trips` (all trip cookies here), `GET /api/at/:slug`, `POST /api/passkey/options`, `POST /api/passkey`.
+  `POST /api/code {code}` redeems an "add this phone" code, also for installed iPhone apps.
 - Join: `GET /join/<tripId>~<secret>` shows a page; `POST` creates the session, sets `__Host-tm_<tripId>`, redirects to
-  `/t/<tripId>/`.
+  `/<slug>/`.
+- `run_worker_first`: `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp`, `/mcp/*`. Everything else is a static file, or the app page.
 - Trip: `/t/<tripId>/api/…` (above).
   - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], lang, status,
     docs:[{col,id,version,seq,deleted,data}]}`. `roster`: the people of the trip now, without removed ones and assistants;
@@ -167,12 +236,20 @@ join(req, {db, tripId, secret, now}) -> Response                           // GE
     `x-base-version` as `baseVersion`.
 
 Errors: `{error, message?, current?}`; statuses in `ERRORS`: 400 `invalid_field|invalid_config|invalid_argument|bad_path`,
-401 `unauthorized`, 403 `read_only|owner_only|bad_origin|forbidden`, 404 `not_found`, 409 `exists|conflict`,
+401 `unauthorized`, 403 `read_only|owner_only|bad_origin|passkey_needed|forbidden`, 404 `not_found`, 409 `exists|conflict`,
 410 `trip_deleted`, 413 `too_large`, 429 `rate_limited`, 507 `quota`.
 
-Tokens are `<tripId>~<secret>` (`parseToken`): join links, session cookies and person connector tokens. Each trip has its
-own cookie and checks it itself. Devices: 3 per person by default (`LIMITS.devices`); idle expiry is off unless
+Tokens are `<tripId>~<secret>` (`parseToken`): invitations, session cookies and a trip's connector tokens. Each trip has its
+own cookie and checks it itself; the cookie is renewed while it is used. Devices: 3 per person by default (`LIMITS.devices`); idle expiry is off unless
 `config.idleDays` says otherwise.
+
+Import: the empty trip and the archive each have an owner; they become one person. The signed-in owner takes the archive
+owner's id and name, and their sessions, passkeys and invitations move to it, so stays, marks and history still point at
+them. The others arrive without a way in; the owner invites each. A repeated batch changes nothing and is not counted twice.
+The epoch changes once, in the last step. History keeps its ids and never moves `seq`.
+A script has no passkey, so `POST import/token` (owner, fresh, only while the trip has no places) makes a credential for
+`scripts/import-trip.mjs`: a Bearer token for this trip's `import` only, for one import, valid `LIMITS.importMs`, stored
+hashed in `meta`, shown once, gone when the import ends. It may finish the import it began, and never starts a second one.
 
 Connector: `/mcp` with `Authorization: Bearer`, or `/mcp/<token>`. A person token sees one trip; a host token adds
 `list_trips`, `create_trip` and a `trip_id` argument, and acts as an assistant in each trip (a trip it creates starts with
@@ -191,8 +268,16 @@ saveArea(area, onProgress, signal): Promise<void>
 // web/src/lib/geocode.ts
 search(q: string, near?: {lat, lng}): Promise<{name, address, lat, lng}[]>  // on submit only; throws GeocodeError
 ```
-The limits are `OFFLINE` (the zooms in an old `config.offline` are not used); offline areas are saved at zooms 0 to 14, when the user asks, and read back through a `tm://`
+The limits are `OFFLINE` (the zooms in an old `config.offline` are not used); offline areas are saved at zooms 8 to 14, when the user asks, and read back through a `tm://`
 protocol from the app's own cache. `countTiles` and `tileRange` do the tile maths.
 
 ## Installed app
-One service worker at `/` for `/`, `/join` and `/t/*`. The Worker makes a manifest per trip, `start_url` `/t/<id>/`.
+One service worker at `/`, for `/` and the trip pages. It never answers navigations to `/join/*`, `/setup`, `/mcp*`, `/t/*`
+or `/api/*` from the saved app page.
+The Worker makes a manifest per trip, `GET /t/<id>/manifest.webmanifest`: `id` `/t/<id>/` (fixed, so a new address is not
+a second app), `start_url` and `scope` `/<slug>/`. It holds the trip's name, so it needs the trip's cookie
+(`<link rel="manifest" crossorigin="use-credentials">`).
+
+Many trips share one address, so everything the app keeps is per trip: its databases, photo cache and local keys, and the
+edit queue's database, locks and tab channel. An edit made in one trip must never be sent to another. The queue keeps the
+person's id, not the name.

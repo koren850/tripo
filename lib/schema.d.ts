@@ -4,7 +4,7 @@ export type Collection = "trip" | "places" | "marks" | "meet" | "i18n";
 export type TripStatus = "active" | "archived" | "deleted";
 export type Mode = "create" | "set" | "patch" | "delete" | "restore";
 export type Doc = Record<string, unknown>;
-export type Actor = { id: string; name: string; role: Role; sessionId?: string };
+export type Actor = { id: string; name: string; role: Role; sessionId?: string; passkeyAt?: number | null }; // role: see actingRole
 export type Failure = { error: string; status: number; message?: string; current?: { data: Doc | null; version: number; seq: number } };
 
 /* ---------- the store (worker/trip/{db,store}.js) ---------- */
@@ -42,7 +42,7 @@ export type Routes = Record<string, Handler>;
 
 /** GET /t/<id>/api/docs?since&epoch&lang */
 export type DocsResponse = {
-  epoch: string; seq: number; me: { id: string; name: string; role: Role }; roster: { id: string; name: string }[];
+  epoch: string; seq: number; me: { id: string; name: string; role: Role; passkey?: "create" | "confirm" }; roster: { id: string; name: string }[];
   lang: string; status: TripStatus;
   docs: { col: Collection; id: string; version: number; seq: number; deleted: boolean; data: Doc | null }[];
 };
@@ -55,7 +55,7 @@ export const ROLES: Role[];
 export const STATUSES: TripStatus[];
 export const ICONS: string[];
 export const TEMPLATES: string[];
-export const LIMITS: { tripBytes: number; docChars: number; requestBytes: number; photoBytes: number; thumbBytes: number; opDays: number; devices: { min: number; max: number; default: number }; idleDays: number; note: number };
+export const LIMITS: { tripBytes: number; docChars: number; requestBytes: number; photoBytes: number; thumbBytes: number; opDays: number; devices: { min: number; max: number; default: number }; inviteDays: { min: number; max: number; default: number }; challengeMs: number; freshMs: number; importMs: number; idleDays: number; note: number };
 export const CODE: { length: number; ttlMs: number; alphabet: string };
 export const ERRORS: Record<string, number>;
 export function fail(error: string, message?: string, more?: Record<string, unknown>): Failure;
@@ -69,7 +69,14 @@ export function cookieName(tripId: string): string;
 export const HOST_COOKIE: string;
 export function markId(placeId: string, personId: string): string;
 export function parseMarkId(id: string): { placeId: string; personId: string } | null;
+export const RESERVED_SLUGS: string[];
+export const SLUG: RegExp;
+export function okSlug(slug: unknown): slug is string;
+export function suggestSlug(city?: string | null, start?: string | null): string;
+export function actingRole(person: { role: Role }, session: { passkey_at?: number | null } | null | undefined): Role;
+export function isFresh(session: { passkey_at?: number | null } | null | undefined, now: number): boolean;
 export const TABLES_SQL: string[];
+export const REGISTRY_SQL: string[];
 export type FieldSpec = { type: string; max?: number; min?: number; values?: string[]; of?: FieldSpec; pattern?: RegExp; hard?: boolean };
 export const PLACE_FIELDS: Record<string, FieldSpec>;
 export const REMOVED_FIELDS: string[];

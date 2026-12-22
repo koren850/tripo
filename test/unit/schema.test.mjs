@@ -216,10 +216,33 @@ test("who may write what", () => {
 });
 
 test("the tables are valid SQLite", () => {
-  const db = new DatabaseSync(":memory:");
-  for (const sql of [...S.TABLES_SQL, ...S.TABLES_SQL]) db.exec(sql);
-  const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
-  assert.deepEqual(names, ["activity", "blobs", "docs", "invites", "meta", "ops", "people", "sessions"]);
+  const names = (tables) => {
+    const db = new DatabaseSync(":memory:");
+    for (const sql of [...tables, ...tables]) db.exec(sql);
+    return db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
+  };
+  assert.deepEqual(names(S.TABLES_SQL), ["activity", "blobs", "challenges", "docs", "invites", "meta", "ops", "passkeys", "people", "sessions"]);
+  assert.deepEqual(names(S.REGISTRY_SQL), ["challenges", "codes", "log", "meta", "passkeys", "sessions", "slugs", "tokens", "tries", "trips"]);
+});
+
+test("a trip's address", () => {
+  for (const s of ["lisbon-2027", "abc", "a".repeat(40), "7-9"]) assert.ok(S.okSlug(s), s);
+  for (const s of ["ab", "a".repeat(41), "-abc", "abc-", "Lisbon", "a.b.c", "a/b", "join", "setup", "assets", "", null, 123]) assert.ok(!S.okSlug(s), String(s));
+  assert.equal(S.suggestSlug("Lisbon", "2027-04-10"), "lisbon-2027");
+  assert.equal(S.suggestSlug("São João / Süd", null), "sao-joao-sud");
+  assert.equal(S.suggestSlug("ירושלים", "2027-04-10"), "trip-2027", "no Latin letters");
+  assert.equal(S.suggestSlug("", ""), "trip");
+  for (const city of ["x", "home", "Z".repeat(90), "a".repeat(29) + " b", "--"]) assert.ok(S.okSlug(S.suggestSlug(city, "")), city);
+});
+
+test("an owner without a checked passkey can only look", () => {
+  const owner = { role: "owner" }, now = 1e12;
+  assert.equal(S.actingRole(owner, { passkey_at: null }), "viewer");
+  assert.equal(S.actingRole(owner, null), "viewer");
+  assert.equal(S.actingRole(owner, { passkey_at: 1 }), "owner");
+  assert.equal(S.actingRole({ role: "member" }, {}), "member");
+  assert.ok(S.isFresh({ passkey_at: now - S.LIMITS.freshMs }, now));
+  for (const at of [null, now - S.LIMITS.freshMs - 1, now + 1]) assert.ok(!S.isFresh({ passkey_at: at }, now));
 });
 
 test("icons and templates: one list each", () => {
@@ -238,6 +261,7 @@ test("icons and templates: one list each", () => {
 
 test("tiles and distances", () => {
   const b = [[38.705, -9.148], [38.716, -9.130]];
+  assert.ok(countTiles(b) < countTiles(b, 0), "offline areas start at zoom 8");
   assert.equal(countTiles(b, 13, 15), oldCount({ bounds: b, minZoom: 13, maxZoom: 15 }));
   assert.equal(countTiles([[-85, -180], [85, 180]], 0, 2), 1 + 4 + 16);
   assert.ok(Math.abs(distanceM({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }) - 111_195) < 10);
