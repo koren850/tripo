@@ -18,7 +18,8 @@ await p.evaluate(() => [...document.querySelectorAll(".chip")].find((x) => /Acti
 ok("the filter shows only action places", await p.evaluate(async () => { const docs = (await (await fetch("/api/docs?since=0")).json()).docs; const cat = Object.fromEntries(docs.map((d) => [d.id, d.data?.cat])); const ids = [...document.querySelectorAll("#scroll .card")].map((x) => x.dataset.id); return ids.includes("test-karting") && ids.every((id) => cat[id] === "action"); }));
 await p.evaluate(() => fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: "ru" }) }));
 await p.reload(); await until(() => document.documentElement.lang === "ru" && document.querySelectorAll("#scroll .card").length > 0, 30000);
-ok("in Russian it’s “Экстрим и веселье”", await p.evaluate(() => [...document.querySelectorAll(".chip")].some((x) => /Экстрим/.test(x.textContent))));
+// (the saved English copy shows first; the Russian texts arrive with the catch-up)
+ok("in Russian it’s “Экстрим и веселье”", await until(() => [...document.querySelectorAll(".chip")].some((x) => /Экстрим/.test(x.textContent))));
 await p.evaluate(() => fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: "en" }) }));
 await put(null);
 await b.close(); console.log(fails ? `\n${fails} failed` : "\nall passed"); process.exit(fails ? 1 : 0);

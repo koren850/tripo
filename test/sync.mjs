@@ -134,8 +134,12 @@ await A.p.evaluate(() => fetch("/api/me", { method: "DELETE" }));
 await until(A.p, () => !!document.querySelector(".signedout"));
 await A.p.evaluate(() => new Promise((res) => { const r = indexedDB.open("trip-map"); r.onsuccess = () => { const tx = r.result.transaction("kv", "readwrite"); tx.objectStore("kv").put([{ key: "old1", kind: "patch", col: "places", id: "tasca", body: { notes: "from the old queue" }, at: Date.now() }], "outbox.v2"); tx.oncomplete = () => { r.result.close(); res(); }; }; }));
 await join(A, "Anna");
-await A.p.waitForTimeout(2000);
-ok("old queue is sent", (await serverDoc(B, "tasca")).data.notes === "from the old queue");
+let moved = "";
+for (const end = Date.now() + 20000; ; await A.p.waitForTimeout(500)) {
+  moved = (await serverDoc(B, "tasca")).data.notes;
+  if (moved === "from the old queue" || Date.now() > end) break;
+}
+ok("old queue is sent", moved === "from the old queue", moved);
 await patch(B, "tasca", { notes: null });
 
 // 8. Many changes by one person in a row: one counting message.
