@@ -1,0 +1,50 @@
+// Random secrets, their hashes, and cookies. For a trip and for the Registry (the host's sessions and connector tokens).
+import { CODE } from "../lib/schema.js";
+
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+/** @param {number} [n] bytes */
+export const randomText = (n = 24) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+
+/** What the tables keep instead of a secret, as hex. @param {string} text */
+export async function sha256(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A new secret of a trip: the token to hand out ("<tripId>~<secret>") and the hash to keep, which is of the secret alone.
+ *  @param {string} tripId */
+export async function newToken(tripId) {
+  const secret = randomText();
+  return { token: `${tripId}~${secret}`, hash: await sha256(secret) };
+}
+
+/** An "add this phone" code. The alphabet has 32 letters, so every byte gives one fairly. */
+export const newCode = () => [...crypto.getRandomValues(new Uint8Array(CODE.length))].map((b) => CODE.alphabet[b % CODE.alphabet.length]).join("");
+/** A code as people type it (small letters, spaces, dashes), or null. @param {unknown} text */
+export function readCode(text) {
+  const code = typeof text === "string" ? text.toUpperCase().replace(/[\s-]/g, "") : "";
+  return code.length === CODE.length && [...code].every((c) => CODE.alphabet.includes(c)) ? code : null;
+}
+
+/* ---------- cookies ---------- */
+const YEAR = 365 * 86_400; // in seconds; renewed while the device is used. Browsers allow at most 400 days
+const FLAGS = "Path=/; Secure; HttpOnly; SameSite=Lax"; // __Host- names need Secure and Path=/, and no Domain
+/** @param {Request} req @param {string} name @returns {string | null} */
+export function readCookie(req, name) {
+  for (const part of (req.headers.get("Cookie") || "").split(";")) {
+    const at = part.indexOf("=");
+    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+  }
+  return null;
+}
+/** @param {string} name @param {string} token */
+export const setCookie = (name, token) => `${name}=${token}; Max-Age=${YEAR}; ${FLAGS}`;
+/** @param {string} name */
+export const clearCookie = (name) => `${name}=; Max-Age=0; ${FLAGS}`;
+
+/** Whether a request that changes something comes from this site's own pages. A script sends neither header.
+ *  @param {Request} req */
+export function sameSite(req) {
+  const origin = req.headers.get("Origin"), from = req.headers.get("Sec-Fetch-Site");
+  return origin ? origin === new URL(req.url).origin : !from || from === "same-origin";
+}

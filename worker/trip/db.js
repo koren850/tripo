@@ -1,0 +1,96 @@
+// The database of one Durable Object (a trip or the Registry), as three synchronous methods: db.all, db.run, db.tx.
+// doDb wraps the object's own storage; sqliteDb wraps node:sqlite, for tests and scripts. Both refuse what Cloudflare refuses.
+/** @typedef {import("../../lib/schema.js").DB} DB */
+import { LIMITS, fail } from "../../lib/schema.js";
+
+const MAX_PARAMS = 100;
+/** Booleans and undefined are bugs: SQLite has neither, and the two databases treat them differently. */
+function checkArgs(args) {
+  if (args.length > MAX_PARAMS) throw new Error(`${args.length} bound parameters; at most ${MAX_PARAMS}`);
+  for (const a of args)
+    if (!(a === null || typeof a === "string" || Number.isFinite(a) || a instanceof ArrayBuffer || ArrayBuffer.isView(a))) throw new TypeError(`can't bind ${typeof a} (${String(a)})`);
+  return args;
+}
+/** Work after an await would run outside the transaction, so an async function is refused (and what it did so far undone). */
+const sync = (fn) => () => {
+  const r = fn();
+  if (typeof (/** @type {any} */ (r)?.then) === "function") throw new TypeError("db.tx: the function must not be async");
+  return r;
+};
+
+/** @param {DurableObjectStorage} storage @returns {DB} */
+export const doDb = (storage) => ({
+  all: (sql, ...args) => /** @type {any[]} */ (storage.sql.exec(sql, ...checkArgs(args)).toArray()),
+  run: (sql, ...args) => void storage.sql.exec(sql, ...checkArgs(args)).toArray(),
+  tx: (fn) => storage.transactionSync(sync(fn)),
+});
+
+/** @param {any} sqlite a DatabaseSync of node:sqlite @returns {DB} */
+export function sqliteDb(sqlite) {
+  const blob = (v) => (v instanceof Uint8Array ? v.slice().buffer : v); // an object's storage gives ArrayBuffers
+  const args = (list) => checkArgs(list).map((a) => (a instanceof ArrayBuffer ? new Uint8Array(a) : a));
+  return {
+    all: (sql, ...list) => sqlite.prepare(sql).all(...args(list)).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, blob(v)]))),
+    run: (sql, ...list) => void sqlite.prepare(sql).run(...args(list)),
+    tx(fn) {
+      sqlite.exec("SAVEPOINT tx");
+      try {
+        const r = sync(fn)();
+        sqlite.exec("RELEASE tx");
+        return r;
+      } catch (e) {
+        sqlite.exec("ROLLBACK TO tx; RELEASE tx");
+        throw e;
+      }
+    },
+  };
+}
+
+/* ---------- meta: schema_version, epoch, status, seq, bytes (all stored as text) ---------- */
+/** @param {DB} db @param {string} k @returns {string | null} */
+export const getMeta = (db, k) => /** @type {any} */ (db.all("SELECT v FROM meta WHERE k = ?", k)[0])?.v ?? null;
+/** @param {DB} db @param {string} k @param {string | number | null} v null removes it */
+export function setMeta(db, k, v) {
+  if (v === null) db.run("DELETE FROM meta WHERE k = ?", k);
+  else db.run("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", k, String(v));
+}
+/** A new epoch: every phone drops its copy and pulls again. @param {DB} db */
+export function newEpoch(db) {
+  const epoch = crypto.randomUUID();
+  setMeta(db, "epoch", epoch);
+  return epoch;
+}
+
+/* ---------- the byte budget: photos, history and documents together ---------- */
+const encoder = new TextEncoder();
+/** Size as stored (UTF-8), not characters. @param {string | null | undefined} text */
+export const byteLength = (text) => (text ? encoder.encode(text).length : 0);
+
+class OverBudget extends Error {}
+/**
+ * Count what a change adds (or frees: negative) against the budget. Call it inside inBudget, in the same transaction as
+ * the change. Over the budget it throws, which undoes the change. always: a delete, which is never refused.
+ * @param {DB} db @param {number} added @param {{always?: boolean}} [opts]
+ */
+export function addBytes(db, added, { always = false } = {}) {
+  const bytes = Math.max(0, Number(getMeta(db, "bytes") || 0) + added);
+  if (added > 0 && !always && bytes > LIMITS.tripBytes) throw new OverBudget("the trip is full");
+  setMeta(db, "bytes", bytes);
+}
+/**
+ * db.tx for changes that call addBytes: what goes over the budget leaves nothing behind and returns a 507 "quota".
+ * @template T @param {DB} db @param {() => T} fn @returns {T | import("../../lib/schema.js").Failure}
+ */
+export function inBudget(db, fn) {
+  try {
+    return db.tx(fn);
+  } catch (e) {
+    if (e instanceof OverBudget) return fail("quota");
+    throw e;
+  }
+}
+/** What `bytes` should be, counted from the tables (an import checks itself with it). @param {DB} db */
+export const countBytes = (db) => Number(/** @type {any} */ (db.all(`SELECT
+  (SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM docs)
+  + (SELECT COALESCE(SUM(LENGTH(CAST(changes AS BLOB)) + COALESCE(LENGTH(CAST(data AS BLOB)), 0)), 0) FROM activity)
+  + (SELECT COALESCE(SUM(size), 0) FROM blobs) AS n`)[0]).n);
