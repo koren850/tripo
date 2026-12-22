@@ -20,8 +20,12 @@ await p.evaluate(async (note) => {
       st.put([], "docs.v2"); st.put(0, "seq.v2"); tx.oncomplete = () => { r.result.close(); res(); }; }; });
 }, note);
 await p.reload(); await p.waitForFunction(() => document.querySelectorAll("#scroll .card").length > 0, undefined, { timeout: 20000 });
-await p.waitForTimeout(2500);
-const place = await mcp("get_place", { id: "time-out-market" });
+// Sending takes as long as the server does (seconds on a cold local one): ask until it has arrived.
+let place;
+for (const end = Date.now() + 20000; ; await p.waitForTimeout(500)) {
+  place = await mcp("get_place", { id: "time-out-market" });
+  if (place.note === note || Date.now() > end) break;
+}
 ok("the edit made on the old version is sent", place.note === note, place.note);
 const dbs = await p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
 ok("the old store is gone, the new one is used", !dbs.includes("lisbon-trip") && dbs.includes("trip-map"), dbs.join(","));
