@@ -69,8 +69,8 @@ computer: `node scripts/import-media.mjs <site> <owner-token-file (.tokens-<trip
 1. Add the change to `schema.sql` (what a new trip gets) and as `migrations/migrations-v<N>-<what>.sql` (for existing trips),
    written so it can run twice (`CREATE TABLE IF NOT EXISTS …`).
 2. `scripts/migrate.sh migrations/<file>.sql` applies it to every trip's test copy; test on a preview.
-3. `scripts/migrate.sh migrations/<file>.sql --live` applies it to every live database, then push the code that needs it
-   with `MIGRATED=1 git push` (the pre-push hook refuses a change under `migrations/` without it).
+3. `scripts/migrate.sh migrations/<file>.sql --live` applies it to every live database. Only then deploy the code that needs
+   it, to every trip: `scripts/deploy.sh <trip> main` (nothing checks this order for you).
 
 Migrations so far (each is in `schema.sql` too, so a new trip needs none of them):
 - `v2-baseline`, `v2-alter`: the database version of the app (docs, activity, seq).
@@ -87,7 +87,7 @@ Per Cloudflare **account** (all trips and their previews together):
   the live connection is up costs none. Over the limit, sites pause until 00:00 UTC; nothing is ever charged on the free plan.
   Heavy testing is what reaches it: prefer `test/local.sh`, and the preview tests block the offline download.
 - **D1: 5 GB in total, 5 million reads a day.** A trip with ~250 places, their photos and ~400 tiles is about 70 MB.
-- **Durable Objects: 100,000 requests a day** (live updates). **Pages: 500 deploys a month** (each push deploys every trip).
+- **Durable Objects: 100,000 requests a day** (live updates). **Pages: 500 deploys a month** (each `scripts/deploy.sh` is one per trip).
 A few people on a trip use a small fraction of each.
 
 ## Translations
@@ -104,7 +104,7 @@ The first version kept trip details in the code (photos and tiles in `static/`, 
 the city and map area in the code). To move such a trip:
 1. Put its files in an upgrade folder outside git (see `scripts/upgrade-trip.mjs` for the layout: `config.json`,
    `i18n/<code>.json`, `media/`, optional `renames.json` and `brief-append.md`).
-2. Apply `migrations/migrations-v5-media.sql` to its databases, and deploy the new version (push main).
+2. Apply `migrations/migrations-v5-media.sql` to its databases, and deploy the new version (`scripts/deploy.sh <trip> main`).
 3. Right away: `node scripts/upgrade-trip.mjs <site> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <folder>`. It is safe to run again.
 4. Sign out the device the script used (People screen). Phones pick up the new version by themselves and keep their offline
    copy and unsent edits (`moveOldCopy` in `web/src/data/sync.ts`).
@@ -112,7 +112,12 @@ the city and map area in the code). To move such a trip:
 ## Tests that cost no Cloudflare requests
 `test/local.sh` runs everything on this computer (`wrangler pages dev`): a brand-new trip set up through Claude's
 connector, an old-version phone upgrading, then the whole app on a fictional sample trip. Run it after any change
-(`test/local.sh <name> …` runs some of the sample-trip tests). Before shipping, deploy a preview and run the light smoke
+(`test/local.sh <name> …` runs some of the sample-trip tests). It works in a temporary copy of the repo with its own
+databases, so your `.wrangler` state, links and tokens stay as they are, and it stops only the servers it started.
+`TEST_PORT` and `TEST_LIVE_PORT` change the ports (8788, 8790), `TEST_STATE=<folder outside the repo>` keeps the copy and
+server logs, and `TEST_SHARDS=3` runs the tests in 3 groups at the same time, each with its own copy, trip and ports (10
+apart). Some tests measure timing and can fail on a busy computer: with shards, what failed is run once more on its own and
+counts only if it fails again. Before shipping, deploy a preview and run the light smoke
 test `test/trip-config.mjs` against it (README → Development).
 
 | Test | Checks |

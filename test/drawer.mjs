@@ -44,4 +44,4 @@ let bad=0;for(let k=0;k<40;k++){const r=await st();const y=Math.min(H-20,Math.ma
 ok('40 random gestures: always settles on a snap, never stuck',bad===0,`${bad} bad`);
 // 10 still recoverable: header tap works after stress
 let h=(await pg.locator('#grab').boundingBox());await tap(187,Math.min(H-8,h.y+12));const a=await st();h=(await pg.locator('#grab').boundingBox());await tap(187,Math.min(H-8,h.y+12));const c=await st();ok('header tap still responds after stress',a.vis!==c.vis,`${a.vis}→${c.vis}`);
-await pg.screenshot({path:'test/shots/drawer-end.png'});console.log(fails?`${fails} FAILED`:'ALL PASS');await b.close();
+await pg.screenshot({path:'test/shots/drawer-end.png'});console.log(fails?`${fails} FAILED`:'ALL PASS');await b.close();process.exitCode=fails?1:0;

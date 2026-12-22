@@ -1,0 +1,9 @@
+title = "trip map"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The example WebSocket key from RFC 6455, sent by a test"
+regexTarget = "secret"
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ(==)?$''']

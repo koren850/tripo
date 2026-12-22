@@ -24,7 +24,7 @@ and map area. The code itself is the same for every trip.
 ## Start a trip
 The full guide is [docs/NEW-TRIP.md](docs/NEW-TRIP.md) (about 20 minutes of commands). In short:
 ```sh
-npm install && git config core.hooksPath .githooks && npx wrangler login
+npm install && npx wrangler login
 npx wrangler d1 create lisbon && npx wrangler d1 create lisbon-dev           # the trip's database and its test copy
 npx wrangler pages project create lisbon-trip --production-branch main       # its web address
 mkdir -p trips && cp docs/trip-template.toml trips/lisbon.toml              # fill in the names, ids and address
@@ -73,26 +73,29 @@ Trip settings (`trip/config`, set through Claude or the connector; checked by `c
 
 ## Development
 React 19, TypeScript, Vite, Zustand and Leaflet, with IndexedDB for the offline copy and a hand-written service worker.
-Server: Cloudflare Pages Functions, D1 (SQLite) and a Durable Object for live updates. Node.js 22 or newer.
+Server: Cloudflare Pages Functions, D1 (SQLite) and a Durable Object for live updates. Node.js 22.19 or newer.
 
 ```sh
-npm run typecheck
+npm run typecheck && npm run typecheck:server
+npm test                          # unit tests
 test/local.sh                     # every test, on this computer (free: no Cloudflare requests)
 test/local.sh e2e drawer          # just some of them
+TEST_SHARDS=3 test/local.sh       # the same tests in 3 groups at the same time
 scripts/deploy.sh <trip>          # a preview on the trip's test database (https://v2.<address>)
-git push                          # on main: builds the pushed commit and deploys every trip in trips/
+scripts/deploy.sh <trip> main     # the live site (pushing to git deploys nothing)
 ```
 
 **Tests.** `test/local.sh` runs the app with `wrangler pages dev` and checks it in two stages: a brand-new empty trip that
 Claude sets up from scratch, then a fictional "Sample trip" (`test/fixtures/seed-sample.mjs`: Lisbon, Anna and Ben, about
 120 made-up places) for everything else: two phones editing live, offline, history and restore, filters and search,
-languages, people and devices, location. Needs `npx playwright install chromium` once. For a deployed trip there is a
+languages, people and devices, location. Needs `npx playwright install chromium` once. It runs in a temporary copy of the
+repo, so your local data, links and tokens are left alone (ports, shards and keeping that copy: see the top of the script). For a deployed trip there is a
 light smoke test: `BASE=https://v2.<address> TOKENS_FILE=.tokens-<trip>-preview.json node test/trip-config.mjs`.
 
-**Deploying.** Pushing `main` runs `.githooks/pre-push`: it type-checks and builds the exact commit being pushed,
-deploys the live-updates worker if `live/` changed, then deploys every trip in your `trips/` folder and checks each one
-answers. If a step fails the push stops. A database change for every trip: `scripts/migrate.sh` (see
-[docs/OPERATIONS.md](docs/OPERATIONS.md#changing-the-database)).
+**Deploying.** Only by hand: nothing deploys when you push. Run `npm run typecheck`, then `scripts/deploy.sh <trip> main`
+for each trip in your `trips/` folder (it builds your working copy, so commit first), and open each site to check it
+answers. After a change in `live/`, also run `npm run deploy:live`. For a database change, first apply it to every trip with
+`scripts/migrate.sh` (see [docs/OPERATIONS.md](docs/OPERATIONS.md#changing-the-database)).
 
 | Path | What |
 |---|---|
