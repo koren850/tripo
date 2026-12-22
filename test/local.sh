@@ -18,8 +18,7 @@
 set -e
 cd "$(dirname "$0")/.."
 ROOT=$(pwd -P)
-ALL="e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob meet templates admin"
-[ ! -f test/edit.mjs ] || ALL="$ALL edit"   # two phones edit one place; its own branch brings the file
+ALL="e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob meet templates edit sync admin"
 PORT0=${TEST_PORT:-8788}
 LIVE0=${TEST_LIVE_PORT:-8790}
 SHARDS=${TEST_SHARDS:-1}
@@ -32,7 +31,7 @@ if [ $# -eq 0 ]; then UNITS="new $ALL"; else UNITS="$*"; fi
 COUNT=$(echo $UNITS | wc -w | tr -d ' ')
 [ "$SHARDS" -le "$COUNT" ] || SHARDS=$COUNT
 weight() { case $1 in   # rough seconds, only to balance the shards
-  admin) echo 130;; new) echo 90;; drawer) echo 60;; requests|templates) echo 30;; e2e|pinch) echo 27;; locate|people) echo 22;; *) echo 15;; esac; }
+  admin) echo 130;; new) echo 90;; drawer|sync) echo 60;; requests|templates) echo 30;; e2e|pinch) echo 27;; locate|people) echo 22;; *) echo 15;; esac; }
 PLAN=$(o=0; for u in $UNITS; do o=$((o+1)); echo "$u $(weight "$u") $o"; done | sort -k2,2nr -k3,3n \
   | awk -v n="$SHARDS" '{ best = 1; for (i = 2; i <= n; i++) if (load[i] + 0 < load[best] + 0) best = i; load[best] += $2; print best, $3, $1 }' | sort -k1,1n -k2,2n)
 shard_units() { echo "$PLAN" | awk -v s="$1" '$1 == s { printf "%s ", $3 }'; }

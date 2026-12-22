@@ -133,6 +133,8 @@ test `test/trip-config.mjs` against it (README → Development).
 | `people`, `admin` | Access, links, devices, roles, every Admin tab. `admin` must run last: it rotates the sample links. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
+| `edit` | Two phones edit one place: a save sends only what was changed in the form. |
+| `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
 
 `perf`, `latency` and `shots` are measurements, not in `local.sh`: run them with `BASE=… TOKENS_FILE=… node test/<name>.mjs`
 (`shots` writes screenshots of every screen to `test/shots/`).
