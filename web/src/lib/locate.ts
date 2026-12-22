@@ -5,12 +5,23 @@ import { create } from "zustand";
 import { useApp } from "../data/store";
 import { t } from "../i18n";
 import { TRIP, inArea, tripCity } from "./trip";
+import { PHONE } from "./places";
 
 export type Pos = { lat: number; lng: number; acc: number; at: number };
-type S = { mode: "off" | "wait" | "on"; pos: Pos | null; follow: number; centred: boolean };
-// follow: bump to centre the map on me · centred: the map is still where it centred (no drag since)
-export const useLoc = create<S>(() => ({ mode: "off", pos: null, follow: 0, centred: false }));
+type At = { lat: number; lng: number };
+type S = { mode: "off" | "wait" | "on"; pos: Pos | null; from: At | null; follow: number; centred: boolean };
+// from: where distances and "Nearest" start (pos, moved only after a real walk) · follow: bump to centre the map on me · centred: the map is still where it centred (no drag since)
+export const useLoc = create<S>(() => ({ mode: "off", pos: null, from: null, follow: 0, centred: false }));
 
+// GPS readings wobble: the list only re-sorts after this many metres.
+const RESORT_M = 75;
+const metres = (a: At, b: At) => 111_320 * Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180));
+function measureFrom(at: At | null) {
+  const was = useLoc.getState().from;
+  if (at && was && metres(was, at) < RESORT_M) return;
+  PHONE.at = at; // before the state change: whatever re-renders must already measure from here
+  useLoc.setState({ from: at });
+}
 
 const KEY = "locOn";
 const remember = (on: boolean) => { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch {} };
@@ -19,6 +30,7 @@ let watch: number | null = null, centreNext = false;
 function stop(msg?: string) {
   if (watch != null) navigator.geolocation.clearWatch(watch);
   watch = null; useLoc.setState({ mode: "off", pos: null, centred: false });
+  measureFrom(null);
   if (msg) useApp.getState().toast(msg);
 }
 
@@ -34,6 +46,7 @@ export function startLocating(centre = true) {
       remember(true);
       useLoc.setState((s) => ({ mode: "on", pos: { lat, lng, acc, at: Date.now() }, follow: centreNext || s.centred ? s.follow + 1 : s.follow })); // keep following while the map is on me
       centreNext = false;
+      measureFrom({ lat, lng });
     },
     (e) => {
       if (e.code === e.PERMISSION_DENIED) { remember(false); stop(t("Location is blocked. Allow it for this site in your phone’s settings.")); }

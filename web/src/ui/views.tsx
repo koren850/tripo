@@ -7,7 +7,7 @@ import { db } from "../data/sync";
 import { useVisible, passFx, type Row } from "../lib/visible";
 import { matchedTags, parseQuery, score, type Query } from "../lib/search";
 import { fieldsFor, fieldLabel, fieldText, stayDates } from "../lib/places";
-import { CROWD, QUICK, TRIP_IDEAS, quickLabel, catOf, hasPos, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, type Place } from "../lib/places";
+import { CROWD, QUICK, TRIP_IDEAS, quickLabel, catOf, hasPos, SUBS, subName, forWho, vegOk, CATS, catName, col, dirUrl, far, gmapsUrl, isStay, niceDate, reelUrl, safeUrl, stayLabel, tagsOf, walk, walkTxt, HOME, PHONE, origin, type Place } from "../lib/places";
 import { field, names, tk, tn, useT, locale, useLangKey } from "../i18n";
 import { Icon } from "./icons";
 import { goBack } from "../lib/nav";
@@ -52,7 +52,7 @@ export function TopBar() {
   return (
     <div className={`top${searching ? " searching" : ""}`}>
       <div className="bar">
-        <button className="sbtn" id="sOpen" aria-label={t("Search places")} onClick={() => { useApp.setState({ searching: true }); useApp.getState().expand(1); setTimeout(() => document.getElementById("tq")?.focus(), 0); }}>
+        <button className="sbtn" id="sOpen" aria-label={t("Search places")} onClick={() => { useApp.setState({ searching: true }); useApp.getState().setSnap(1); setTimeout(() => document.getElementById("tq")?.focus(), 0); }}>
           <Icon n="search" sw={2.2} />
         </button>
         <button className={`sbtn fbtn${nfx ? " on" : ""}`} id="fOpen" aria-expanded={useApp.getState().filtersOpen} aria-label={nfx ? t("Filters ({n} on)", { n: String(nfx) }) : t("Filters")}
@@ -173,7 +173,7 @@ export function Fab() {
 }
 
 /* ---------- list ---------- */
-// `lang` and `home` are props so a memoized card re-renders when the language or the viewer's stay changes.
+// `lang` and `from` are props so a memoized card re-renders when the language or the point distances start from changes.
 const fmtN = (n: number) => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
 /** ★ 4.6 on cards. */
 export const Stars = ({ p }: { p: Place }) => typeof p.rating === "number" ? <span className="stars" title={p.ratingSrc || ""}>★ {p.rating.toFixed(1)}</span> : null;
@@ -203,7 +203,7 @@ function RatingCrowd({ p }: { p: Place }) {
       )}
       {c && (
         <div className="rcrow"><span className="crowdlvl" style={{ ["--cl" as string]: c[1] }}>{[1, 2, 3, 4].map((i) => <i key={i} className={i <= ["quiet", "moderate", "busy", "packed"].indexOf(p.crowd!) + 1 ? "on" : ""} />)}</span>
-          <b>{t(c[0])}</b><span className="small est">{t("Estimate for our dates")}</span>{p.crowdTimes && <span className="small">{field(p, "crowdTimes")}</span>}</div>
+          <b>{t(c[0])}</b><span className="small est">{t("Estimate for the trip dates")}</span>{p.crowdTimes && <span className="small">{field(p, "crowdTimes")}</span>}</div>
       )}
     </div>
   );
@@ -213,7 +213,7 @@ export const VegBadge = ({ p }: { p: Place }) => {
   const t = useT();
   return p.veg === "great" ? <span className="badge b-veg">🌱 {t("Vegetarian")}</span> : p.veg === "ok" && ["food", "drinks"].includes(p.cat) ? <span className="badge b-veg">🌱 {t("Veg options")}</span> : null;
 };
-const Card = memo(function Card({ id, p, q, bookMode }: { id: string; p: Place; q: Query; bookMode: boolean; lang: string; home: string | null }) {
+const Card = memo(function Card({ id, p, q, bookMode }: { id: string; p: Place; q: Query; bookMode: boolean; lang: string; from: string }) {
   const t = useT();
   const w = walkTxt(walk(p));
   return (
@@ -244,7 +244,7 @@ export function ListHead() {
   const t = useT();
   const { rows, query } = useVisible();
   const cat = useApp((s) => s.cat), q = useApp((s) => s.q), sub = useApp((s) => s.sub), sortBy = useApp((s) => s.sort);
-  const sort = q ? t("best match first") : sortBy === "rating" ? t("top rated first") : cat === "must" ? t("nearest first") : t("★ first, then nearest");
+  const sort = q ? t("best match first") : sortBy === "rating" ? t("top rated first") : t("nearest first");
   return (
     <>
       <h2>{listTitle(t, q, cat, sub)}</h2>
@@ -253,6 +253,17 @@ export function ListHead() {
     </>
   );
 }
+
+/** Where the distances on screen start: the phone, the viewer's stay, or (no stay yet) the trip centre. */
+function useFrom() {
+  const me = useApp((s) => s.me), places = useApp((s) => s.places);
+  useLoc((s) => s.from); // re-render when the phone's position starts, moves or stops counting
+  const home = HOME.id ? places.get(HOME.id) : undefined;
+  return { phone: !!PHONE.at, stay: home ? stayLabel(home, me, true) : "" };
+}
+
+const fromText = (t: (s: string, v?: Record<string, string>) => string, walk: string, from: { phone: boolean; stay: string }) =>
+  from.phone ? t("{walk} from you", { walk }) : from.stay ? t("{walk} from {stay}", { walk, stay: from.stay }) : t("{walk} from the centre", { walk });
 
 /** Active "meet here" pins, on top of the list: tap one to open it. */
 function MeetBanner() {
@@ -275,7 +286,8 @@ export function ListBody() {
   const q = useApp((s) => s.q), cat = useApp((s) => s.cat), filtersOpen = useApp((s) => s.filtersOpen);
   const nOn = useApp((s) => fxCount(s.fx) + +s.hideDone + +s.hideClaude), sortBy = useApp((s) => s.sort);
   const quick = useQuick(), quickSummary = [t("who it’s for"), ...quick.map((q) => quickLabel(q).toLowerCase())].join(", ");
-  const hintOff = useApp((s) => s.hintOff), loaded = useApp((s) => s.loaded), error = useApp((s) => s.error), lang = useLangKey(), home = useApp((s) => s.homeId);
+  const hintOff = useApp((s) => s.hintOff), loaded = useApp((s) => s.loaded), error = useApp((s) => s.error), lang = useLangKey();
+  const from = useFrom(), at = origin(), atKey = `${at.lat},${at.lng}`;
   return (
     <>
       <MeetBanner />
@@ -284,17 +296,20 @@ export function ListBody() {
         <Icon n="filter" size={16} /> {t("Filters")}{nOn > 0 && <b className="fn">{nOn}</b>}<span className="small">{filtersOpen ? "" : quickSummary}</span><span className="chev">{filtersOpen ? "▴" : "▾"}</span>
       </button>
       {filtersOpen && <FilterPanel />}
-      {!q && cat !== "book" && <div className="sortrow" role="radiogroup" aria-label={t("Change order")}>
-        <button id="sortNear" role="radio" aria-checked={sortBy === "near"} onClick={() => prefs.sort("near")}>📍 {t("Nearest")}</button>
-        <button id="sortBtn" role="radio" aria-checked={sortBy === "rating"} onClick={() => prefs.sort("rating")}>★ {t("Top rated")}</button>
-      </div>}
+      <div className="sortline">
+        {!q && cat !== "book" && <div className="sortrow" role="radiogroup" aria-label={t("Change order")}>
+          <button id="sortNear" role="radio" aria-checked={sortBy === "near"} onClick={() => prefs.sort("near")}>📍 {t("Nearest")}</button>
+          <button id="sortBtn" role="radio" aria-checked={sortBy === "rating"} onClick={() => prefs.sort("rating")}>★ {t("Top rated")}</button>
+        </div>}
+        {rows.length > 0 && <span className="small" id="distFrom">{from.phone ? t("Distances from you") : from.stay ? t("Distances from {stay}", { stay: from.stay }) : t("Distances from the centre")}</span>}
+      </div>
       {!hintOff && (
         <div className="hint" id="hint"><b>{t("How it works")}</b><br />{t("Tap a pin or a place to see photos, tips and directions. Drag this panel up or down. Use the buttons at the top to filter: ★ is our wishlist, 📅 needs booking. Changes show up on every phone instantly.")}
           <br /><button className="btn" id="hintx" style={{ height: 32, marginTop: 8 }} onClick={prefs.hintOff}>{t("Got it")}</button></div>
       )}
       {!loaded && <div className="status" id="loadmsg">{error || t("Loading places…")}</div>}
       <div className="list">
-        {rows.map(([id, p]: Row) => <Card key={id} id={id} p={p} q={query} bookMode={cat === "book"} lang={lang} home={home} />)}
+        {rows.map(([id, p]: Row) => <Card key={id} id={id} p={p} q={query} bookMode={cat === "book"} lang={lang} from={atKey} />)}
         {!rows.length && loaded && <div className="empty">{fxCount(useApp.getState().fx) ? <>{t("Nothing matches these filters.")} <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>{t("Clear filters")}</button></> : q ? t("Nothing matches.") : t("No places here yet. Tap + to add one.")}</div>}
       </div>
     </>
@@ -353,14 +368,14 @@ function EditRow({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
 /** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
 function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
   const t = useT();
-  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), places = useApp((s) => s.places);
+  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), from = useFrom();
   const guests = Array.isArray(p.guests) ? p.guests : [];
-  const w = id !== homeId ? walkTxt(walk(p)) : "";
+  const w = from.phone || id !== homeId ? walkTxt(walk(p)) : "";
   return (
     <>
       <Photo p={p} cls="hero" />
       <h2 className="dtitle">{stayLabel(p, me)}</h2>
-      <div className="meta"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span>{t("{walk} from {stay}", { walk: w, stay: homeId && places.get(homeId) ? stayLabel(places.get(homeId)!, me, true) : t("your stay") })}</span>}</div>
+      <div className="meta"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span>{fromText(t, w, from)}</span>}</div>
       <div className="staybox">
         {field(p, "name") !== stayLabel(p, me) && <p><b>{field(p, "name")}</b></p>}
         <p>{guests.length ? t("Staying here: {names}", { names: names(guests) }) : t("No one is linked to this stay yet.")}</p>
@@ -383,9 +398,8 @@ function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }
 export function DetailBody() {
   const t = useT();
   const id = useApp((s) => s.sel)!, p = useApp((s) => s.places.get(s.sel || "")), canEdit = useApp((s) => s.role !== "viewer");
-  // Distances are from the viewer's own stay, and the line names it ("5 min walk from our Airbnb").
-  const me = useApp((s) => s.me), home = useApp((s) => (s.homeId ? s.places.get(s.homeId) : undefined));
-  const homeName = home ? stayLabel(home, me, true) : t("your stay");
+  // The distance line names where it starts ("5 min walk from our Airbnb", or "from you").
+  const from = useFrom();
   if (!p) return <div className="empty">{t("This place was removed.")}</div>;
   if (isStay(p)) return <StayBody id={id} p={p} canEdit={canEdit} />;
   const w = walkTxt(walk(p));
@@ -398,7 +412,7 @@ export function DetailBody() {
       <Gallery key={id} p={p} />
       <h2 className="dtitle">{field(p, "name")}</h2>
       {p.short && <p className="dshort">{field(p, "short")}</p>}
-      <div className="meta"><CatDot c={p.cat} />{p.sub && <span className="subl">{subName(p.cat, p.sub)}</span>}{w && <span>{t("{walk} from {stay}", { walk: w, stay: homeName })}</span>}</div>
+      <div className="meta"><CatDot c={p.cat} />{p.sub && <span className="subl">{subName(p.cat, p.sub)}</span>}{w && <span>{fromText(t, w, from)}</span>}</div>
       <div className="meta" style={{ marginTop: 6 }}>
         <VegBadge p={p} />{forWho(p).length > 0 && <span className="badge b-for">{t("Good for {names}", { names: names(forWho(p)) })}</span>}
         {p.must && <span className="badge b-must">★ {t("Wishlist")}</span>}<BookBadge p={p} /><ClaudeBadge p={p} />{p.done && <span className="badge b-done">✓ {t("Done")}</span>}
@@ -416,7 +430,7 @@ export function DetailBody() {
       </div>
       {p.veg && p.veg !== "great" && ["food", "drinks", "sweets"].includes(p.cat) && (p.veg === "ok" ? !!p.vegDish : true) && (
         <div className={`vegline v-${p.veg}`}>🌱 {p.veg === "ok" ? t("Vegetarian pick: {dish}", { dish: field(p, "vegDish") }) : p.veg === "limited" ? (p.vegDish ? t("Little for vegetarians: {dish}", { dish: field(p, "vegDish") }) : t("Little for vegetarians")) : t("Not for vegetarians (almost all meat)")}</div>)}
-      {p.by === "claude" && <div className="claudebox"><h4>✨ {t("Claude’s pick, not from your reels")}</h4>{p.why && <p>{field(p, "why")}</p>}{p.whyFrom && <p className="small">{t("Found via: {src}", { src: field(p, "whyFrom") })}</p>}</div>}
+      {p.by === "claude" && <div className="claudebox"><h4>✨ {t("Claude pick")}</h4>{p.why && <p>{field(p, "why")}</p>}{p.whyFrom && <p className="small">{t("Found via: {src}", { src: field(p, "whyFrom") })}</p>}</div>}
       {p.book && (
         <div className={`bookbox${p.booked ? " ok" : ""}`}>
           <h4>{p.booked ? "✓ " + t("Booked") : "📅 " + t("Book before we go")}</h4>{p.bookHow && <p>{field(p, "bookHow")}</p>}
@@ -443,7 +457,7 @@ export function DetailBody() {
       {p.tips && <div className="block"><h4>{t("Tips")}</h4><p>{field(p, "tips")}</p></div>}
       <Address p={p} />
       {p.notes && <div className="block"><h4>{t("Our notes")}</h4><p>{field(p, "notes")}</p></div>}
-      {(p.reels || []).length > 0 && <div className="block"><h4>{t("From the Instagram reels")}</h4><div className="reels">{p.reels!.map((r, i) => <a key={r} href={reelUrl(r)} target="_blank" rel="noopener noreferrer">{t("Reel {n}", { n: i + 1 })} ↗</a>)}</div></div>}
+      {(p.reels || []).length > 0 && <div className="block"><h4>{t("Links")}</h4><div className="reels">{p.reels!.map((r, i) => <a key={r} href={reelUrl(r)} target="_blank" rel="noopener noreferrer">Instagram {i + 1} ↗</a>)}</div></div>}
       <EditRow id={id} p={p} canEdit={canEdit} />
     </>
   );
