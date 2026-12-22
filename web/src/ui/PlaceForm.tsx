@@ -132,6 +132,8 @@ export default function FormBody() {
       const before = toSave(opened);
       if (inBase) Object.assign(before.body, before.text);
       const diff = changed(before.body, body);
+      // A pin is one thing: half of it could be put together with half of a pin someone else set meanwhile.
+      if ("lat" in diff || "lng" in diff) { diff.lat = body.lat; diff.lng = body.lng; }
       // These two can be stored in a form that toSave drops (a link without http, a check-out without a check-in), so
       // "before" looks empty. What was typed decides, or clearing such a value would save nothing.
       if (f.bookUrl !== opened.f.bookUrl && "bookUrl" in body) diff.bookUrl = body.bookUrl;

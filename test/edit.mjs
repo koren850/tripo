@@ -83,6 +83,7 @@ try {
   ok("clearing a stored link without http is saved", await until(async () => !(await doc(A.p, "places", id)).bookUrl), JSON.stringify(A.sent.map((s) => s.body)));
   // a stay has no card in the list, so this goes on from the detail view the save left open
   await benChanges({ cat: "stay", to: "2030-01-05" });
+  await has(A.p, ".staybox"); // the change is on screen, not only announced
   await click(A.p, "#edit"); await has(A.p, "#f-to"); A.sent.length = 0;
   await A.p.fill("#f-to", "");
   await save(A.p);
@@ -96,7 +97,12 @@ try {
   await A.p.fill("#f-gm", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");
   ok("a place link sets the place's own pin", (await A.p.textContent("#f-ll")).includes("38.71230, -9.13450") && !(await A.p.locator("#f-gm-msg").count()), await A.p.textContent("#f-ll"));
 
+  await A.p.fill("#f-gm", "https://maps.google.com/?q=38.7222,-9.1367"); // the same longitude as the stored pin
+  await save(A.p);
+  ok("a moved pin is sent whole, even if one half is the same", await until(async () => A.sent[0]?.body.lat === 38.7222 && A.sent[0].body.lng === -9.1367), JSON.stringify(A.sent.map((s) => s.body)));
+
   // --- delete is the owner's ---
+  await openForm(A);
   ok("the owner has Delete", (await A.p.locator("#f-del").count()) === 1);
   await openForm(B);
   ok("an editor has no Delete", (await B.p.locator("#f-del").count()) === 0 && (await B.p.locator('#f button[type="submit"]').count()) === 1);
