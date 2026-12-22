@@ -168,13 +168,14 @@ Changing the English text without `tr` drops its old translations.
 | Built-in (city) categories / templates | `CATEGORIES` in `lib/shared.js` (with colours); templates in `lib/presets.js`; icon drawings `ICONS` (`web/src/lib/places.ts`, names in `ICON_NAMES`) | for one trip, use Admin → Categories instead; don't rename a key in use |
 | Logo / app icon (browser tab, home screen) | `design/logo.mjs` (SVG), then `node design/logo.mjs` writes every size to `static/` | the same for every trip; phones that already added the app keep the old icon until it's added again |
 | Built-in quick filters | `BUILT_IN` in `web/src/lib/places.ts` | a trip's own: its `filters` setting |
-| A database table or column | `schema.sql` + `migrations/migrations-v<N>-<what>.sql` | `scripts/migrate.sh <file>` (test copies), then `--live`, then `MIGRATED=1 git push` (the hook refuses a migration change without it) |
+| A database table or column | `schema.sql` + `migrations/migrations-v<N>-<what>.sql` | `scripts/migrate.sh <file>` (test copies), then `--live`, then deploy every trip |
 | A new template | `PRESETS` in `lib/presets.js` (+ its names are translated like interface texts) | `test/templates.mjs` checks every template passes the settings check |
 | A new setting | `allowed` + its check in `checkTripConfig` (`lib/shared.js`, and the comment above it), `readCfg` in `web/src/lib/trip.ts`, the `update_trip_config` schema in `functions/mcp/[token].js`, docs | the app drops settings `readCfg` doesn't know |
 | Claude's rules | `lib/instructions.js` | |
 
 Every code change: `npm run typecheck`, `test/local.sh`, `scripts/deploy.sh <trip>` (a preview on the test copy) and the smoke
-test, then push `main` (the hook deploys every trip in `trips/`).
+test, then `scripts/deploy.sh <trip> main` for every trip (pushing to git deploys nothing; after a change in `live/`, also
+`npm run deploy:live`).
 
 ## The test copy (previews)
 `node scripts/copy-to-preview.mjs <trip>` makes the test copy match the live trip (settings, languages, brief, places,

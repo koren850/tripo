@@ -10,19 +10,19 @@ and databases belong to a trip.
 
 ## 0. What you need
 - A Cloudflare account (free plan; no card needed) and a GitHub account with access to this repo.
-- A computer with Node.js 22 or newer (`.nvmrc`), and git.
+- A computer with Node.js 22.19 or newer (`.nvmrc`), and git.
 - claude.ai with custom connectors (Settings → Connectors), to let Claude fill the trip in.
 
 ## 1. Once per computer
 ```sh
 git clone https://github.com/<owner>/trip-map.git && cd trip-map
 npm install                             # a warning about workerd's install script is harmless
-git config core.hooksPath .githooks     # pushing main then deploys every trip (README → Deploying)
 npx wrangler login                      # opens the browser to sign in to Cloudflare
 npx wrangler whoami                     # check it's the right account; with several, add account_id to the trip file
 npx playwright install chromium         # for the tests
 ```
-**Which trips a push deploys:** the files in your computer's `trips/` folder. They are not in git, so each person working
+**Deploying is by hand** (`scripts/deploy.sh <trip> main`; pushing to git deploys nothing), from the files in your
+computer's `trips/` folder. They are not in git, so each person working
 on the repo deploys only their own trips, to their own Cloudflare account. Keep a copy of your trip files somewhere safe
 (they hold no secrets, but you need them to deploy).
 
@@ -45,7 +45,7 @@ mkdir -p trips && cp docs/trip-template.toml trips/lisbon.toml
 ```
 Fill in the project name, the address
 (`SITE_URL`), both database names and ids, and a `ROOM` name no other trip uses (e.g. `lisbon`, and `lisbon-preview`
-for previews). Pushing refuses two trips with the same room. The folder is git-ignored, so the file stays on your computer.
+for previews). Two trips with the same room would see each other's changes. The folder is git-ignored, so the file stays on your computer.
 
 ## 4. Set up the databases, you and Claude
 ```sh
@@ -69,7 +69,7 @@ links are saved, never printed, in files this repo never commits:
 scripts/deploy.sh lisbon main          # the live site
 scripts/deploy.sh lisbon               # a preview on its test copy (https://v2.<address>)
 # a brand-new v2. address can refuse connections (SSL error) for a minute or two: wait and retry
-# from now on, every push of main deploys it too (it's in your trips/ folder)
+# after a code change, run this again (pushing to git deploys nothing)
 ```
 
 ## 6. Check it (after step 8, when the trip has its settings)
@@ -165,7 +165,7 @@ leaves the phone). Edits made offline are sent when the phone is back online. An
 ## 12. After the trip
 - **Keep it:** a finished trip costs nothing and stays as a souvenir. Take a backup:
   `npx wrangler d1 export lisbon --remote --output backups/lisbon-$(date +%F).sql`.
-- **Stop updating it:** move `trips/lisbon.toml` out of the folder (pushes then no longer deploy it; the site keeps working as it is).
+- **Stop updating it:** move `trips/lisbon.toml` out of the folder and don't deploy it again (the site keeps working as it is).
 - **Remove it completely** (cannot be undone): delete the Pages project and both databases in the Cloudflare dashboard,
   and remove the Claude connector in claude.ai.
 
@@ -178,5 +178,5 @@ leaves the phone). Edits made offline are sent when the phone is back online. An
 | A change doesn't show on the other phone | The live connection reconnects by itself; pull to refresh or reopen. If it never works for a trip, check its `ROOM` in `trips/<trip>.toml`. |
 | Parts of the app are in English | Those texts aren't translated yet for that language: ask Claude "translate the app's missing texts into <language>". |
 | "Where am I" says it works once you're there | Your position is outside the trip's map area (`bounds`). |
-| A push stops with "two trips share the live room" | Give each trip its own `ROOM` in `trips/<trip>.toml`. |
-| Changed a table (`migrations/`) | Run `scripts/migrate.sh migrations/<file>.sql` (test copies), test, then with `--live`, then push with `MIGRATED=1 git push` (the hook refuses a migration change without it). |
+| One trip's changes show up in another | The two share a live room: give each trip its own `ROOM` in `trips/<trip>.toml`, then deploy it again. |
+| Changed a table (`migrations/`) | Run `scripts/migrate.sh migrations/<file>.sql` (test copies), test, then with `--live`, then deploy every trip (`scripts/deploy.sh <trip> main`). |

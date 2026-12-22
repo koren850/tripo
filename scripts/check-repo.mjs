@@ -1,0 +1,79 @@
+// What must never reach the public repo, checked over the whole history and the index (CI runs it; so can you):
+//   node scripts/check-repo.mjs [folder]
+// 1. Images: only the exact files listed below (path + git blob id), so a photo can't slip in, not even one added and
+//    removed again. Found by file name and by content. To add one: check it holds no real person, place or metadata,
+//    then add the line this script prints.
+// 2. Every author, committer and tagger address is a "noreply" one (GitHub → Settings → Emails → keep my email private).
+import { execFileSync } from "node:child_process";
+
+// git ls-files -s <image> prints the blob id.
+const IMAGES = new Set([
+  "static/favicon-32.png 58f15571b4e450eda4eab2532e066c2358fb2814",
+  "static/favicon.svg 2c262fe3553ff8145e34945cdec7f2f042e8cc1e",
+  "static/icon-180.png 729774afca52897042638a218d1a7e2893d7b710",
+  "static/icon-192.png 7ac094fbe84d0cae06b4c7789a6308e1ac4614e0",
+  "static/icon-192.png 5a086b62b63f1afba49d26480c677f4e2e5d8a17", // the first icons, still in the history
+  "static/icon-512.png 92746ef36569f70e84659cf51b96dc203f1aae6c",
+  "static/icon-512.png 86545cd72d1bfc539ddae4d765d947fb2a1f689b",
+  "static/icon-maskable-512.png 53aca01ba8c7f28b01f140062b8c18cf0e1990f4",
+  "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
+]);
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?|ico|svg)$/i;
+const NOREPLY = /^([^@]+@users\.noreply\.github\.com|noreply@github\.com|noreply@anthropic\.com)$/i;
+
+const cwd = process.argv[2] || new URL("..", import.meta.url);
+const git = (args, input) => execFileSync("git", args, { cwd, input, maxBuffer: 1 << 30 });
+const lines = (args) => git(args).toString("utf8").split("\0").filter(Boolean);
+
+if (git(["rev-parse", "--is-shallow-repository"]).toString().trim() === "true") {
+  console.error("check-repo needs the whole history (CI: fetch-depth: 0)");
+  process.exit(1);
+}
+
+// Every file version there ever was, plus what is staged now: blob id → the paths it had.
+const blobs = new Map();
+const add = (id, path) => { if (!blobs.has(id)) blobs.set(id, new Set()); blobs.get(id).add(path); };
+// --raw -z: ":<modes> <old id> <new id> <status>" and then the path, as two entries. -m: merges against each parent.
+const raw = lines(["log", "--all", "-m", "--no-renames", "--root", "--raw", "--no-abbrev", "-z", "--format="]);
+for (let i = 0; i < raw.length; i++) {
+  const m = /^\n?:\d+ (\d+) [0-9a-f]+ ([0-9a-f]+) /.exec(raw[i]);
+  if (!m) continue;
+  const path = raw[++i];
+  if (m[1].startsWith("100") || m[1] === "120000") add(m[2], path); // files and links (not deletions or submodules)
+}
+for (const l of lines(["ls-files", "-s", "-z"])) {
+  const m = /^(\d+) ([0-9a-f]+) \d\t([\s\S]*)$/.exec(l);
+  if (m && m[1] !== "160000") add(m[2], m[3]);
+}
+
+const looksLikeImage = (b) => {
+  const hex = b.subarray(0, 4).toString("hex"), tag = (a, z) => b.subarray(a, z).toString("latin1");
+  return hex === "89504e47" || hex.startsWith("ffd8ff") || hex === "49492a00" || hex === "4d4d002a" || tag(0, 4) === "GIF8"
+    || (tag(0, 4) === "RIFF" && tag(8, 12) === "WEBP") || (tag(4, 8) === "ftyp" && /^(heic|heix|mif1|msf1|avif)/.test(tag(8, 12)));
+};
+// cat-file --batch answers "<id> blob <size>\n<bytes>\n" for each id.
+const out = git(["cat-file", "--batch"], [...blobs.keys()].join("\n") + "\n");
+const bad = [];
+for (let at = 0; at < out.length; ) {
+  const nl = out.indexOf(10, at), [id, type, size] = out.toString("latin1", at, nl).split(" ");
+  if (type !== "blob") throw new Error(`git cat-file: ${id} ${type}`);
+  const body = out.subarray(nl + 1, nl + 1 + Number(size));
+  at = nl + 2 + Number(size);
+  const image = looksLikeImage(body);
+  for (const path of blobs.get(id)) if ((image || IMAGE_NAME.test(path)) && !IMAGES.has(`${path} ${id}`)) bad.push(`image not on the list: "${path} ${id}"`);
+}
+
+// Addresses are not printed: CI logs are public.
+const people = git(["log", "--all", "--format=%h%x09%ae%x09%ce"]).toString().split("\n").filter(Boolean);
+for (const l of people) {
+  const [commit, author, committer] = l.split("\t");
+  if (!NOREPLY.test(author)) bad.push(`commit ${commit}: the author address is not a noreply one`);
+  if (!NOREPLY.test(committer)) bad.push(`commit ${commit}: the committer address is not a noreply one`);
+}
+for (const l of git(["for-each-ref", "--format=%(refname)%09%(taggeremail)", "refs/tags"]).toString().split("\n").filter(Boolean)) {
+  const [ref, email] = l.split("\t");
+  if (email && !NOREPLY.test(email.replace(/^<|>$/g, ""))) bad.push(`${ref}: the tagger address is not a noreply one`);
+}
+
+if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+console.log(`check-repo: ${blobs.size} file versions, ${people.length} commits, all fine`);
