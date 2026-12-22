@@ -54,14 +54,21 @@ function Brief({ text }: { text: string }) {
 export function TripBody() {
   const t = useT();
   const brief = useApp((s) => s.brief), loaded = useApp((s) => s.loaded), canEdit = useApp((s) => s.role !== "viewer");
-  const [editing, setEditing] = useState<string | null>(null);
+  // The draft, and the text as it was when editing started.
+  const [editing, setEditing] = useState<{ was: string; draft: string } | null>(null);
   const text = field(brief as Record<string, unknown> | null, "text");
   const inBase = lang() === "en";
   if (editing !== null)
     return (
-      <form className="form" id="bf" onSubmit={(e) => { e.preventDefault(); if (editing !== text) db.setBrief(editing, inBase ? null : lang()); setEditing(null); useApp.getState().toast(t("Saved")); }}>
+      <form className="form" id="bf" onSubmit={(e) => {
+        e.preventDefault();
+        // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
+        const changed = editing.draft !== editing.was;
+        if (changed) db.setBrief(editing.draft, inBase ? null : lang());
+        setEditing(null); useApp.getState().toast(changed ? t("Saved") : t("No changes"));
+      }}>
         {!inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>}
-        <textarea id="bt" style={{ minHeight: "55vh" }} value={editing} onChange={(e) => setEditing(e.target.value)} />
+        <textarea id="bt" style={{ minHeight: "55vh" }} value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value })} />
         <div className="row"><button className="btn primary">{t("Save")}</button><button type="button" className="btn" id="bc" onClick={() => setEditing(null)}>{t("Cancel")}</button></div>
       </form>
     );
@@ -72,7 +79,7 @@ export function TripBody() {
       <p className="small">{t("Flights, stays, bookings and to-dos. Claude reads this too, so keep it up to date.")}</p>
       <div className="brief" id="briefView">{text ? <Brief text={text} /> : loaded ? t("Nothing here yet.") : t("Loading…")}</div>
       <div className="row" style={{ marginTop: 10 }}>
-        {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing(text)}>{t("Edit")}</button>}
+        {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text })}>{t("Edit")}</button>}
         <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>{t("History")}</button>
         <button className="btn" id="peopleBtn" onClick={() => { const s = useApp.getState(); if (s.role === "owner") s.openAdmin("people"); else s.setView("people"); }}>{t("People")}</button>
       </div>
