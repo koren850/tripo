@@ -36,7 +36,7 @@ a{color:var(--accent)}
 .sbtn svg{width:18px;height:18px}
 .top .sbox,.top .tripbtn{display:none}
 .top.searching .sbox{display:flex}
-.top.searching .chips,.top.searching .sbtn{display:none}
+.top.searching .bar .chips,.top.searching .sbtn{display:none}
 .sbox{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);color:var(--muted);cursor:text}
 .sbox svg{width:18px;height:18px;flex:0 0 auto}
 .sbox input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
@@ -278,7 +278,9 @@ html[data-script="other"]{--f-display:Inter,ui-sans-serif,system-ui,sans-serif}
 .crowdlvl i.on{background:var(--cl)}
 .sortbtn{border:0;background:none;padding:2px 0;font:inherit;color:var(--link);cursor:pointer;text-decoration:underline dotted}
 
-.sortrow{display:flex;gap:0;margin:-2px 0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content}
+.sortline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:-2px 0 12px}
+.sortline:empty{display:none}
+.sortrow{display:flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content}
 .sortrow button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer}
 .sortrow button[aria-checked="true"]{background:var(--ink);color:var(--bg)}
 
@@ -350,3 +352,10 @@ html[data-script="other"]{--f-display:Inter,ui-sans-serif,system-ui,sans-serif}
 .factlist{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.factlist div{background:var(--soft);border-radius:10px;padding:6px 10px}
 .factlist dt{font-size:12px;color:var(--muted)}.factlist dd{margin:0;font-weight:600}
 .unitin{width:70px}.rulerow{align-items:center}.rulerow label{display:flex;align-items:center;gap:4px}.fieldrow select[multiple]{min-height:70px}
+
+/* The second row (sub-categories, filter pills, search ideas) starts right of the side panel, not under it. */
+@media (min-width:860px){.top .row2{margin-left:418px}}
+/* iOS zooms the page into any field with text under 16px */
+input:not(.emojiin),select,textarea{font-size:16px!important}
+/* On a phone the map buttons would cover the end of the search ideas row and the search box: put them away meanwhile. */
+@media (max-width:859px){.top:has(#ideas,#jump) ~ .fab{opacity:0;pointer-events:none}}

@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo } from "react";
 import { useApp } from "../data/store";
 import { parseQuery, score } from "./search";
 import { walk, type Place, isStay, forWho, QUICK, catOf } from "./places";
+import { useLoc } from "./locate";
 import type { Fx } from "../data/store";
 
 /** Filters (who it suits + the quick filters): apply to the list, the map and search alike. */
@@ -21,6 +22,7 @@ export function useComputeVisible(): Visible {
   const sortBy = useApp((s) => s.sort);
   const places = useApp((s) => s.places), cat = useApp((s) => s.cat), sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), q = useApp((s) => s.q);
   const hideDone = useApp((s) => s.hideDone), hideClaude = useApp((s) => s.hideClaude), homeId = useApp((s) => s.homeId), lang = useLangKey();
+  const from = useLoc((s) => s.from); // walk() measures from the phone while its location shows
   const query = useMemo(() => parseQuery(q), [q]);
   return useMemo(() => {
     const scores = new Map<string, number>(), dist = new Map<string, number>();
@@ -39,12 +41,13 @@ export function useComputeVisible(): Visible {
       rows.push([id, p]);
     }
     for (const [id, p] of rows) dist.set(id, walk(p) ?? 9e9);
-    const near = ([ia, a]: Row, [ib, b]: Row) => (+!!b.must - +!!a.must) || dist.get(ia)! - dist.get(ib)!;
+    const near = ([ia]: Row, [ib]: Row) => dist.get(ia)! - dist.get(ib)!;
     const book = ([, a]: Row, [, b]: Row) => (+!!a.booked - +!!b.booked) || ((a.bookPri ?? 9) - (b.bookPri ?? 9)) || (+!!b.must - +!!a.must);
     const top = ([ia, a]: Row, [ib, b]: Row) => ((b.rating ?? 0) - (a.rating ?? 0)) || ((b.ratingCount ?? 0) - (a.ratingCount ?? 0)) || near([ia, a], [ib, b]);
-    const base = cat === "book" && !query.words.length ? book : sortBy === "rating" ? top : near;
+    const order = cat === "book" && !query.words.length ? book : sortBy === "rating" ? top : near;
+    const base = (x: Row, y: Row) => (+!!x[1].done - +!!y[1].done) || order(x, y); // done places sink
     rows.sort(query.words.length ? (x, y) => ((scores.get(y[0]) || 0) - (scores.get(x[0]) || 0)) || base(x, y) : base);
     return { rows, query };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, cat, sub, fx, sortBy, query, hideDone, hideClaude, homeId, lang]);
+  }, [places, cat, sub, fx, sortBy, query, hideDone, hideClaude, homeId, from, lang]);
 }

@@ -1,5 +1,5 @@
 // Places: their shape, categories (names shared with the server in lib/shared.js, icons here), the quick filters, stays
-// (each person's home and distances from it), photo addresses and map links.
+// (each person's home; distances from it, or from the phone while it shows its location), photo addresses and map links.
 export type Place = {
   name: string; cat: string; address?: string; lat?: number | null; lng?: number | null;
   about?: string; tips?: string; hours?: string; notes?: string; note?: string; status?: string;
@@ -14,7 +14,7 @@ export type Place = {
   for?: string[];          // who it suits best (names as in the app)
   veg?: "great" | "ok" | "limited" | "no"; vegDish?: string; // how good it is for vegetarians
   rating?: number | null; ratingCount?: number | null; ratingSrc?: string | null; // public stars out of 5
-  crowd?: "quiet" | "moderate" | "busy" | "packed"; crowdTimes?: string;        // how busy on our dates, and when
+  crowd?: "quiet" | "moderate" | "busy" | "packed"; crowdTimes?: string;        // how busy on the trip dates, and when
   tr?: Record<string, Record<string, string>>; srcLang?: string;
   [k: string]: unknown;
 };
@@ -63,9 +63,16 @@ export function stayLabel(p: Place, me: string | null, mid = false): string {
 }
 
 /** The viewer's stay: distances are measured from here (sync sets it when places or the person change).
- *  Until a stay is known: the trip centre. */
+ *  Until a stay is known (or if it has no position): the trip centre. */
 export const HOME = { lat: TRIP.center.lat, lng: TRIP.center.lng, id: null as string | null };
-export const setHome = (p: Place | undefined, id: string | null) => { if (hasPos(p)) { HOME.lat = p.lat; HOME.lng = p.lng; HOME.id = id; } };
+export const setHome = (p: Place | undefined, id: string | null) => {
+  const at = hasPos(p) ? p : TRIP.center;
+  HOME.lat = at.lat; HOME.lng = at.lng; HOME.id = hasPos(p) ? id : null;
+};
+/** Where the phone is, while it shows its location inside the trip area (lib/locate.ts): distances start there instead. */
+export const PHONE: { at: { lat: number; lng: number } | null } = { at: null };
+/** The point distances are measured from. */
+export const origin = (): { lat: number; lng: number } => PHONE.at ?? HOME;
 
 /** Category icons (SVG paths), by the names in ICON_NAMES (lib/shared.js). */
 const ICONS: Record<string, string> = {
@@ -209,12 +216,12 @@ export const iconSvg = (icon: string) => `<svg viewBox="0 0 24 24" fill="none" s
 
 /** The place has a real position (a bad value from an import must not break the map). */
 export const hasPos = (p?: Place | null): p is Place & { lat: number; lng: number } => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
-/** Straight-line distance from the viewer's stay ×1.3 (streets aren't straight), in metres. */
+/** Straight-line distance from origin() (the phone, or the viewer's stay) ×1.3 (streets aren't straight), in metres. */
 export const walk = (p: Place) => {
   if (!hasPos(p)) return null;
   const R = 6371000, r = (x: number) => (x * Math.PI) / 180;
-  const dLa = r(p.lat - HOME.lat), dLo = r(p.lng - HOME.lng);
-  const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(HOME.lat)) * Math.cos(r(p.lat)) * Math.sin(dLo / 2) ** 2;
+  const o = origin(), dLa = r(p.lat - o.lat), dLo = r(p.lng - o.lng);
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(o.lat)) * Math.cos(r(p.lat)) * Math.sin(dLo / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a)) * 1.3;
 };
 const dist = (m: number) => {
