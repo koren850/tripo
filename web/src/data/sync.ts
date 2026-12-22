@@ -46,6 +46,9 @@ let ws: WebSocket | null = null;
 let wsBackoff = 1000;
 let helloT: number | undefined, pingT: number | undefined, reconnectT: number | undefined, connectT: number | undefined, pongT: number | undefined;
 let signedOutNow = false;
+// The name kept from last time may be out of date (another person's link opened on this phone since): an edit that
+// carries a name waits until the server has said who is signed in.
+let meConfirmed = false, meRechecked: string | undefined;
 const pathOf = (col: string, id: string) => `${col}/${id}`;
 const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -188,12 +191,15 @@ async function signedOut() {
  *  one then switches and fetches the texts in it). */
 function whoAmI(j: { me?: string; role?: string; owner?: string | null; device?: string | null; lang?: string }): boolean {
   if (!j.me) return false;
+  const first = !meConfirmed;
+  meConfirmed = true;
   const meChanged = useApp.getState().me !== j.me;
   const wasOwner = useApp.getState().role === "owner";
   useApp.setState({ me: j.me, role: (j.role as any) || "editor", mySession: j.device || null, ...(j.owner !== undefined ? { owner: j.owner } : {}) });
   if (j.role === "owner" && !wasOwner) checkSecurity();
   set(ME_KEY, { me: j.me, role: j.role }, idb).catch(() => {});
-  if (meChanged) { publish(); flush(); } // edits may have been waiting to know who is signed in
+  if (meChanged) publish();
+  if (meChanged || first) flush(); // edits may have been waiting to know who is signed in
   // The person's language follows them across devices.
   if (isLang(j.lang) && j.lang !== lang() && !langLocal) {
     setLang(j.lang).then(() => pull(true)).catch(() => {});
@@ -291,6 +297,19 @@ async function send(op: Op): Promise<boolean> {
   return true;
 }
 
+/** May an edit made under a name be judged now? Not before the server has said who is signed in; and when another tab
+ *  has since saved a different name, ask the server again first. */
+async function sureWhoAmI() {
+  const saved = ((await get(ME_KEY, idb).catch(() => undefined)) as { me?: string } | undefined)?.me;
+  if (saved === useApp.getState().me) meRechecked = undefined;
+  else if (meConfirmed && saved && saved !== meRechecked) { // (once per name, so failing storage can't make a loop)
+    meRechecked = saved;
+    meConfirmed = false;
+    pull().catch(() => {});
+  }
+  return meConfirmed;
+}
+
 async function flush() {
   if (flushing) { flushAgain = true; return; } // the running one may already be past the last edit: look again after it
   if (signedOutNow || !navigator.onLine) return;
@@ -301,9 +320,8 @@ async function flush() {
       while (!signedOutNow) {
         const op = await box.claim();
         if (!op) break;
-        const me = useApp.getState().me;
-        if (op.who && !me) break; // not known yet who is signed in: whoAmI() flushes again
-        if (op.who && op.who !== me) await refuse(op, 0, "other_person");
+        if (op.who && !(await sureWhoAmI())) break; // whoAmI() flushes again
+        if (op.who && op.who !== useApp.getState().me) await refuse(op, 0, "other_person");
         else if (!(await send(op))) { retry = true; break; }
         await boxChanged();
       }

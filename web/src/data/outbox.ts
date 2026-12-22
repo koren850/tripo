@@ -11,11 +11,33 @@ export type Op = {
 /** error: the server's, or "other_person" (another person is signed in on this device now). */
 export type Rejected = Op & { status: number; error: string; message?: string; name?: string };
 
-const store = createStore("trip-map-outbox", "ops");
+const open = () => createStore("trip-map-outbox", "ops");
+let store = open();
 const PENDING = "op:", REFUSED = "no:";
-/** A copy of the records; it takes over when the browser can't store them (private mode, full disk). */
+/** A copy of the records, for when the browser can't read them. */
 const mem = new Map<string, Op>();
-let broken = false;
+/** Writes (a record) and deletes (null) that storage refused (private mode, full disk, a dropped connection): kept
+ *  here, laid over what is stored, and tried again at every operation. */
+const unsaved = new Map<string, Op | null>();
+/** A failed connection is not used again (Safari can close one without saying so). */
+const failed = () => { store = open(); };
+
+/** Write out what is still unsaved, oldest first. */
+async function settle() {
+  for (const [k, v] of unsaved) {
+    try { await (v ? set(k, v, store) : del(k, store)); } catch { failed(); return; }
+    unsaved.delete(k);
+  }
+}
+const overlay = (k: string, v: Op | null) => { v ? mem.set(k, v) : mem.delete(k); };
+async function write(k: string, v: Op | null) {
+  overlay(k, v);
+  unsaved.delete(k); // to the end: a refused edit is written before it leaves the queue
+  unsaved.set(k, v);
+  await settle();
+}
+const put = (k: string, v: Op) => write(k, v);
+const drop = (k: string) => write(k, null);
 
 // Without Web Locks (an insecure address, a very old browser): one at a time within this tab.
 const chains = new Map<string, Promise<unknown>>();
@@ -30,24 +52,17 @@ const locked = <T>(fn: () => Promise<T>) => lock("tm-outbox", fn);
 export const sending = (fn: () => Promise<void>) => lock("tm-send", fn);
 
 async function read() {
-  if (!broken) try {
+  await settle();
+  try {
     const all = await entries<string, Op>(store);
     mem.clear();
     for (const [k, v] of all) mem.set(k, v);
-  } catch { broken = true; }
+  } catch { failed(); }
+  for (const [k, v] of unsaved) overlay(k, v);
   const sorted = [...mem].sort(([a], [b]) => (a < b ? -1 : 1));
   const of = (prefix: string) => sorted.filter(([k]) => k.startsWith(prefix)).map(([, v]) => v);
   return { ops: of(PENDING), rejected: of(REFUSED) as Rejected[] };
 }
-async function put(k: string, v: Op) {
-  mem.set(k, v);
-  if (!broken) await set(k, v, store).catch(() => { broken = true; });
-}
-async function drop(k: string) {
-  mem.delete(k);
-  if (!broken) await del(k, store).catch(() => { broken = true; });
-}
-
 /** Keys sort in the order the edits were made. */
 const pad = (n: number, len: number) => String(n).padStart(len, "0");
 const rand = () => Math.random().toString(36).slice(2, 8);
@@ -97,9 +112,7 @@ export const retry = (key: string, who: string | undefined) => locked(async () =
  *  tabs) writes the same records. */
 export const adopt = (old: Op[]) => locked(async () => {
   await read();
-  for (const [i, o] of old.entries()) {
-    const key = `${pad(0, 12)}-${pad(i, 6)}-${o.key}`;
-    await put(PENDING + key, { ...o, key });
-  }
-  return !broken; // false: nothing was really stored, keep the old array
+  const keys = old.map((o, i) => `${pad(0, 12)}-${pad(i, 6)}-${o.key}`);
+  for (const [i, o] of old.entries()) await put(PENDING + keys[i], { ...o, key: keys[i] });
+  return !keys.some((k) => unsaved.has(PENDING + k)); // false: not all stored, keep the old array
 });
