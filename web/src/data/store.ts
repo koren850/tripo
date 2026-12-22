@@ -4,7 +4,8 @@ import { create } from "zustand";
 import { QUICK, type Place } from "../lib/places";
 import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
 import { EN, tk, type LangInfo } from "../i18n";
-import { t } from "../i18n";
+import { t, tn } from "../i18n";
+import type { Rejected } from "./outbox";
 
 /** Filters: who a place suits, plus the on/off quick filters (QUICK in lib/places.ts). */
 /** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
@@ -40,7 +41,8 @@ type State = {
   loaded: boolean;
   signedOut: boolean;
   error: string | null;
-  pending: number;
+  pending: number;         // edits waiting to be sent
+  rejected: Rejected[];    // edits the server refused ("Not saved"), until retried or discarded
   live: boolean;
   online: string[];
   lastSync: number;
@@ -84,8 +86,11 @@ type State = {
 };
 
 let toastT: number | undefined;
+// Many changes by one author in a row (an assistant filling the map) become one counting toast, not a flood.
+const BURST_MS = 8000;
+let burst = { by: "", n: 0, at: 0 };
 export const useApp = create<State>((set, get) => ({
-  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", owner: null, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, live: false, online: [], lastSync: 0,
+  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", owner: null, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: ls.get("sort") === "rating" ? "rating" : "near", q: "", searching: false,
   hideDone: false, hideClaude: ls.get("hideClaude") === "1", hintOff: ls.get("hint1") === "1",
   snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null,
@@ -116,8 +121,10 @@ export const useApp = create<State>((set, get) => ({
     if (!m.by || m.by === me || m.col !== "places") return;
     const d = m.data as Record<string, any> | null, l = get().lang;
     const name = d?.tr?.[l]?.name || d?.name || t("a place");
+    const now = Date.now();
+    burst = { by: m.by, n: burst.by === m.by && now - burst.at < BURST_MS ? burst.n + 1 : 1, at: now };
     const msg = m.action === "create" ? tk("{who} added {name}") : m.action === "delete" ? tk("{who} deleted {name}") : m.action === "restore" ? tk("{who} restored {name}") : tk("{who} updated {name}");
-    get().toast(t(msg, { who: m.by, name }));
+    get().toast(burst.n > 1 ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by }) : t(msg, { who: m.by, name }));
     if (m.action === "delete" && get().sel === m.id && get().view !== "form") set({ view: "list", sel: null });
   },
 }));

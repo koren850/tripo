@@ -1,13 +1,15 @@
 // The app's frame: the map, the bottom sheet with the current screen (list, place, form, trip info, people, activity),
-// the phone's back button, and a sync badge. Screens used less often load on demand.
-import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+// the phone's back button, a sync badge and the "Not saved" list. Screens used less often load on demand.
+import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useApp, type View } from "./data/store";
+import { db } from "./data/sync";
+import type { Rejected } from "./data/outbox";
 import { VisibleContext, useComputeVisible } from "./lib/visible";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
 import { DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
 import { TripBody, TripHead } from "./ui/TripView";
-import { t, useT } from "./i18n";
+import { t, tk, tn, useT } from "./i18n";
 
 // Rarely used screens load on demand, so the first paint on a phone only needs the map and the list.
 const FormHead = lazy(() => import("./ui/PlaceForm").then((m) => ({ default: m.FormHead })));
@@ -49,6 +51,54 @@ function SyncBadge() {
   );
 }
 
+/* Edits the server refused: kept, with what was typed, until the person sends them again or discards them. */
+const TYPED: Record<string, string> = { name: tk("Name"), about: tk("About"), hours: tk("Hours"), tips: tk("Tips"), notes: tk("Notes"), address: tk("Address"), bookHow: tk("How to book"), text: tk("Trip info") };
+/** The texts inside a refused edit (translations too), so they can be read and copied. */
+function typedIn(body: Record<string, unknown> | undefined): [string, string][] {
+  const tr = Object.values((body?.tr || {}) as Record<string, Record<string, unknown> | null>);
+  return [body, ...tr].flatMap((o) => Object.entries(o || {})).filter((e): e is [string, string] => Object.hasOwn(TYPED, e[0]) && typeof e[1] === "string" && !!e[1]);
+}
+function whyNot(r: Rejected) {
+  if (r.error === "other_person") return t("Made while {who} was signed in on this phone.", { who: r.who || "" });
+  if (r.status === 404) return t("That place was deleted on another phone.");
+  if (r.error === "owner_only") return t("Only the trip’s owner can do this.");
+  if (r.status === 403) return t("You can only view this map.");
+  return r.message || t("The map refused this change.");
+}
+const PILL: CSSProperties = { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 68px)", zIndex: 850, border: 0, borderRadius: 999, padding: "9px 16px", background: "#b3261e", color: "#fff", font: "600 14px/1.2 var(--f-body)", whiteSpace: "nowrap", cursor: "pointer", boxShadow: "var(--shadow)" };
+const SHADE: CSSProperties = { position: "fixed", inset: 0, zIndex: 1500, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", padding: 16 };
+const PANEL: CSSProperties = { background: "var(--panel)", color: "var(--ink)", borderRadius: 16, padding: 16, width: "min(420px, 100%)", maxHeight: "80vh", overflowY: "auto", boxSizing: "border-box", overflowWrap: "anywhere" };
+function NotSaved() {
+  const t = useT();
+  const list = useApp((s) => s.rejected), places = useApp((s) => s.places);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (!list.length) setOpen(false); }, [list.length]);
+  if (!list.length) return null;
+  if (!open) return <button id="notSaved" style={PILL} onClick={() => setOpen(true)}>{tn(list.length, "{n} change not saved", "{n} changes not saved")}</button>;
+  return (
+    <div style={SHADE} onClick={() => setOpen(false)}>
+      <div id="notSavedList" style={PANEL} role="dialog" aria-modal="true" aria-label={t("Not saved")} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>{t("Not saved")}</h2>
+          <button className="btn" autoFocus onClick={() => setOpen(false)}>{t("Close")}</button>
+        </div>
+        {list.map((r) => (
+          <section key={r.key} style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12 }}>
+            <b>{r.col === "trip" ? t("Trip info") : places.get(r.id)?.name || r.name || t("a place")}</b>
+            {r.kind === "delete" && <> · {t("Delete")}</>}
+            <p className="status">{whyNot(r)}</p>
+            {typedIn(r.body).map(([k, v], i) => <p key={i} style={{ margin: "4px 0", whiteSpace: "pre-wrap", userSelect: "text" }}><span className="status">{t(TYPED[k])}: </span>{v}</p>)}
+            <div className="row">
+              {r.status !== 404 && <button className="btn" onClick={() => db.retry(r.key)}>{t("Try again")}</button>}
+              <button className="btn danger" onClick={() => db.discard(r.key)}>{t("Discard")}</button>
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* The phone's back button/gesture closes the current screen instead of leaving the app. One history entry is kept
    while any screen other than the list is open; the in-app Back button uses the same entry. */
 function useBackButton(view: View) {
@@ -74,7 +124,7 @@ export default function App() {
   const t = useT();
   const view = useApp((s) => s.view), sel = useApp((s) => s.sel), picking = useApp((s) => !!s.picking), toast = useApp((s) => s.toastMsg);
   const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut);
-  const adminTab = useApp((s) => s.adminTab), owner = useApp((s) => s.owner);
+  const adminTab = useApp((s) => s.adminTab), owner = useApp((s) => s.owner), unsent = useApp((s) => s.pending);
   const visible = useComputeVisible();
   useBackButton(view);
 
@@ -99,7 +149,8 @@ export default function App() {
         </Sheet>
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
-        {signedOut && <div className="signedout" role="alert"><h2>{t("You’re signed out")}</h2><p>{t("Open your personal link again to sign in.")}</p>{owner && <p>{t("If it no longer works, ask {owner} for a new one.", { owner })}</p>}</div>}
+        <NotSaved />
+        {signedOut && <div className="signedout" role="alert"><h2>{t("You’re signed out")}</h2><p>{t("Open your personal link again to sign in.")}</p>{owner && <p>{t("If it no longer works, ask {owner} for a new one.", { owner })}</p>}{unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}</div>}
       </div>
     </VisibleContext.Provider>
   );
