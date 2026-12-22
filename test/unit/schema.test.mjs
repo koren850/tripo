@@ -110,6 +110,25 @@ test("the other documents and ids", () => {
   for (const t of ["abc123", "abc123~short", "ABC123~" + "s".repeat(32), "abc123~" + "s".repeat(32) + "~x", null]) assert.equal(S.parseToken(t), null);
 });
 
+test("a patch can't strip what a mark, pin or language needs", () => {
+  const cases = [["meet", "p1", { lat: 1, lng: 2, until: 3 }], ["marks", "a.p1", { want: true }], ["i18n", "de", { name: "Deutsch" }]];
+  for (const [col, id, doc] of cases) {
+    assert.equal(S.checkDoc(col, id, doc, { mode: "patch" }), null);
+    for (const k of Object.keys(doc)) {
+      const patch = S.checkWrite(col, id, "patch", { [k]: null }).body;
+      bad(S.checkDoc(col, id, applyPatch(doc, patch), { mode: "patch", patch }), /required/);
+    }
+    bad(S.checkDoc(col, id, {}, { mode: "patch" }), /required/);
+    assert.equal(S.checkDoc(col, id, {}, { mode: "restore" }), null);
+    assert.equal(S.checkDoc(col, id, null, { mode: "delete" }), null);
+  }
+});
+
+test("the settings and the brief can't be deleted", () => {
+  for (const id of S.TRIP_DOCS) bad(S.checkWrite("trip", id, "delete"), /invalid_argument: .*deleted/);
+  assert.deepEqual(S.checkWrite("places", "a", "delete"), { body: null });
+});
+
 test("who may write what", () => {
   const can = (role, col, id, mode, body, deleted) => S.canWrite(who(role), { col, id, mode, body, deleted })?.error || "yes";
   assert.equal(can("owner", "places", "a", "delete"), "yes");
@@ -118,6 +137,12 @@ test("who may write what", () => {
   assert.equal(can("editor", "places", "a", "delete"), "owner_only");
   assert.equal(can("editor", "places", "a", "restore", {}, false), "yes");
   assert.equal(can("editor", "places", "a", "restore", {}, true), "owner_only");
+  assert.equal(can("editor", "places", "a", "create", { name: "A" }, true), "owner_only");
+  assert.equal(can("editor", "places", "a", "set", { name: "A" }, true), "owner_only");
+  assert.equal(can("editor", "places", "a", "patch", { name: "A" }, true), "yes", "left to the store's 404");
+  assert.equal(can("editor", "trip", "brief", "set", { text: "x" }, true), "owner_only");
+  assert.equal(can("owner", "places", "a", "create", { name: "A" }, true), "yes");
+  assert.equal(can("member", "marks", "a.p1", "set", { want: true }, true), "yes", "mark again after unmarking");
   assert.equal(can("editor", "trip", "brief", "patch", { text: "x" }), "yes");
   assert.equal(can("editor", "trip", "config", "patch", {}), "owner_only");
   assert.equal(can("member", "places", "a", "patch", { done: true, notes: "x", tr: { ru: { notes: "y" } } }), "yes");

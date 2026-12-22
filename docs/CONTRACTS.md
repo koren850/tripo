@@ -65,7 +65,7 @@ are refused. A restore never fails on those: it drops unknown, removed and wrong
 | own marks and meet pin | yes | yes | yes | no | no |
 | delete others' marks and pins | yes | no | no | no | no |
 
-`canWrite` is the rule; `write()` calls it. The connector also holds the assistant to `config.assistant`: deleting and
+`canWrite` is the rule; `write()` calls it. `trip/config` and `trip/brief` can't be deleted, by anyone. The connector also holds the assistant to `config.assistant`: deleting and
 changing settings are off unless the owner turned them on. People, invites, devices and sign-in history rows are the
 owner's.
 
@@ -90,9 +90,11 @@ list(db, col)        -> [{id, data, version, seq}]             // not deleted on
 activity(db, query)  -> rows, newest first                     // the query of GET activity
 restore(db, {actor, entry, opId?}) -> like write, plus {col, id}   // a history row's snapshot, mode "restore"
 ```
-`write` in one transaction: `checkWrite` (places: with `placeContext(config)`) → `canWrite` (cleaned body; `deleted` for a
-deleted document) → version check → apply (`applyPatch`) → `checkDoc` → document, history, `seq`, `bytes`.
+`write` in one transaction: `checkWrite` (places: with `placeContext(config)`) → `canWrite` (cleaned body; `deleted: true`
+whenever the document is deleted now, **in every mode**: an editor's create or set must not undo a delete) → version check → apply (`applyPatch`) → `checkDoc` → document, history, `seq`, `bytes`.
 - A repeated `opId` returns the stored result of the successful write, without writing again.
+- `checkDoc` also refuses a mark, meet pin or language left without its required fields (a patch removing one, or a
+  patch of a missing one that doesn't bring them all).
 - `create` on an existing document: 409 `exists`. `patch` on a missing place: 404 (it must not come back as a ghost).
 - `baseVersion` matters only when the change touches a guarded field (`GUARDED`: any setting, the brief's `text`, a
   place's `notes`, translations of these included). Another version: 409 `conflict` with `current: {data, version, seq}`.
