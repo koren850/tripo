@@ -129,6 +129,25 @@ await A.p.click("#notSaved");
 ok("…and says whose it was", /Anna was signed in/.test(await A.p.textContent("#notSavedList")));
 await A.p.getByRole("button", { name: "Discard" }).click();
 
+// 6b. Signed out while an answer is on its way: it must not bring the trip back onto the phone.
+await A.p.evaluate(() => document.querySelector("#back")?.click());
+await until(A.p, () => !!document.querySelector(".livedot.on") && !document.querySelector(".syncdot.warn"));
+let release, held; const go = new Promise((r) => { release = r; }), waiting = new Promise((r) => { held = r; });
+const answer = async (r) => { const res = await r.fetch(); held(); await go; await r.fulfill({ response: res }); };
+await A.ctx.route("**/api/doc/places/tasca", answer);
+const wish = (await serverDoc(B, "tasca")).data.must;
+await open(A.p, "tasca"); await A.p.waitForSelector("#tMust"); await A.p.click("#tMust");
+await waiting;
+await A.p.evaluate(() => fetch("/api/me", { method: "DELETE" }));
+ok("signed out with an answer on its way", await until(A.p, () => !!document.querySelector(".signedout")));
+release();
+await A.p.waitForTimeout(2500); // the copy is written a second after a change
+const left = await A.p.evaluate(() => new Promise((res) => { const r = indexedDB.open("trip-map"); r.onsuccess = () => { const q = r.result.transaction("kv").objectStore("kv").getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result); }; }; }));
+ok("…leaves nothing of the trip on the phone", !left.includes("docs.v2") && !left.includes("me.v2"), left.join());
+await A.ctx.unroute("**/api/doc/places/tasca", answer);
+await patch(B, "tasca", { must: !!wish });
+await join(A, "Ben");
+
 // 7. The old one-array outbox is moved over and sent.
 await A.p.evaluate(() => fetch("/api/me", { method: "DELETE" }));
 await until(A.p, () => !!document.querySelector(".signedout"));
@@ -191,8 +210,10 @@ const p3 = await A.ctx.newPage();
 await p3.goto(`${BASE}/join/${byName.Anna}`); await until(p3, loaded, undefined, 30000);
 await until(p3, () => !!document.querySelector(".livedot.on")); await p3.waitForTimeout(1500);
 const v3 = (await serverDoc(B, "tasca")).version;
-await A.p.unroute("**/api/docs?*");
 await open(A.p, "tasca"); await A.p.waitForSelector("#tMust"); await A.p.click("#tMust"); // this tab still shows Ben
+await until(A.p, () => !!document.querySelector(".syncdot.warn"));
+await A.p.unroute("**/api/docs?*"); // only now (a retry before the click would tell it about Anna, and the edit would be hers)
+await A.p.evaluate(() => dispatchEvent(new Event("focus")));
 ok("older tab: the edit is listed", await until(A.p, () => !!document.querySelector("#notSaved")));
 await A.p.waitForTimeout(1000);
 ok("…not sent under the other name", (await serverDoc(B, "tasca")).version === v3);

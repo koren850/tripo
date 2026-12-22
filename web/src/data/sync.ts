@@ -41,7 +41,8 @@ const DOCS_KEY = "docs.v2", OUT_KEY = "outbox.v2", SEQ_KEY = "seq.v2", ME_KEY = 
 
 const docs = new Map<string, Doc>(); // "col/id" → doc
 let seq = 0;
-let outbox: Op[] = []; // what waits to be sent, as last read from outbox.ts
+let outbox: Op[] = []; // what waits to be sent: as last read from outbox.ts, plus `adding`
+let adding: Op[] = []; // edits made a moment ago, not in outbox.ts yet: re-reading it must not take them off the screen
 let ws: WebSocket | null = null;
 let wsBackoff = 1000;
 let helloT: number | undefined, pingT: number | undefined, reconnectT: number | undefined, connectT: number | undefined, pongT: number | undefined;
@@ -152,6 +153,7 @@ const publishSoon = () => { if (publishT) return; publishT = requestAnimationFra
 let persistT: number | undefined;
 function persist() {
   clearTimeout(persistT);
+  if (signedOutNow) return; // an answer that arrives after signing out must not bring the trip back onto the phone
   persistT = window.setTimeout(() => { set(DOCS_KEY, [...docs.values()], idb).catch(() => {}); set(SEQ_KEY, seq, idb).catch(() => {}); }, 1000);
 }
 
@@ -178,7 +180,7 @@ async function signedOut() {
   clearTimeout(reconnectT); clearInterval(pingT); clearTimeout(pullT); clearTimeout(flushT); clearTimeout(persistT);
   try { ws?.close(); } catch {}
   const unsent = outbox.length;
-  docs.clear(); outbox = []; seq = 0;
+  docs.clear(); outbox = []; adding = []; seq = 0;
   useApp.setState({ signedOut: true, error: t("You’re signed out. Open your personal link again to sign in."), loaded: false, places: new Map(), brief: null, live: false, pending: unsent, rejected: [] });
   // Don't leave the trip on a device that no longer has access. Edits not sent yet stay (in their own database) and go
   // out after the same person signs in again.
@@ -228,6 +230,7 @@ export function pull(full = false): Promise<void> {
     if (r.status === 401) { await signedOut(); return; }
     if (!r.ok) throw new Error("unavailable");
     const j = await r.json();
+    if (signedOutNow) return;
     let changed = false;
     for (const d of j.docs as Doc[]) changed = apply(d, all) || changed;
     whoAmI(j); // after the docs: a new language's dictionary may have just arrived with them
@@ -256,7 +259,7 @@ const tabs = "BroadcastChannel" in window ? new BroadcastChannel("trip-map-outbo
 async function reloadOutbox() {
   const s = await box.snapshot();
   if (signedOutNow) return;
-  outbox = s.ops;
+  outbox = [...s.ops, ...adding];
   useApp.setState({ pending: outbox.length, rejected: s.rejected });
   publishSoon();
 }
@@ -342,8 +345,10 @@ function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">) {
   if (useApp.getState().role === "viewer") { useApp.getState().toast(t("You can only view this map.")); return; }
   if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
   const op = { ...edit, at: Date.now(), who: useApp.getState().me || undefined };
-  outbox = [...outbox, { ...op, key: "" }]; publish(); // on screen at once; stored right after
-  box.add(op, joinPatches).then(boxChanged).then(flush).catch(() => {});
+  const now: Op = { ...op, key: "" };
+  adding = [...adding, now];
+  outbox = [...outbox, now]; publish(); // on screen at once; stored right after
+  box.add(op, joinPatches).then(() => { adding = adding.filter((o) => o !== now); return boxChanged(); }).then(flush).catch(() => {});
 }
 
 export const db = {
