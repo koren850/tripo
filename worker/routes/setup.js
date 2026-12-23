@@ -182,7 +182,8 @@ async function setStatus({ reg, now, params }, status) {
     if (r.error === "not_found" && status === "deleted") { reg.forget(id); return answer({ ok: true }); }
     return answer(r);
   }
-  if (reg.trip(id)?.status !== status) { reg.setStatus(id, status, r.deleted_at); reg.log(now, `trip ${status}`, name); }
+  const t = reg.trip(id);
+  if (t && (t.status !== status || t.deleted_at !== r.deleted_at)) { reg.setStatus(id, status, r.deleted_at); reg.log(now, `trip ${status}`, name); }
   return answer({ ok: true, status });
 }
 /** @type {typeof OPEN} */
@@ -197,19 +198,25 @@ const HOSTS = {
     const op = req.headers.get("x-op-id");
     if (op !== null && !OP_ID.test(op)) return no("invalid_argument", "x-op-id: 8 to 64 letters, digits, - or _");
     const id = await tripIdOf(op ?? randomText()), { token, hash } = await newToken(id);
-    if (reg.trip(id)) {
-      const r = await tripOf(reg, id).firstLink({ tokenHash: hash }), t = reg.trip(id);
-      return answer("error" in r ? r : t ? { id, slug: t.slug, join: joinUrl(req, token), expires_at: r.expires_at } : fail("not_found"));
+    /** @type {string | undefined} */ let before; // the trip that this address led to
+    if (!reg.trip(id)) {
+      // From here to `add` nothing waits, so two trips never get one address. Listed first: a trip nobody can find would stay for ever.
+      if (slug !== undefined && reg.taken(slug)) return no("exists", "another trip has this address");
+      const at = slug ?? freeSlug(reg, config.city || title, config.start);
+      before = reg.find(at)?.id;
+      reg.add({ id, slug: at, name: title, now });
     }
-    // From here to `add` nothing waits, so two trips never get one address. Listed first: a trip nobody can find would stay for ever.
-    if (slug !== undefined && reg.taken(slug)) return no("exists", "another trip has this address");
-    const at = slug ?? freeSlug(reg, config.city || title, config.start);
-    reg.add({ id, slug: at, name: title, now });
-    let r;
-    try { r = await tripOf(reg, id).create({ config: { ...config, title }, owner, lang, tokenHash: hash }); } catch (e) { reg.forget(id); throw e; }
-    if ("error" in r) { reg.forget(id); return answer(r); }
-    reg.log(now, "trip created", title);
-    return answer({ id, slug: at, join: joinUrl(req, token), expires_at: r.expires_at });
+    const create = () => tripOf(reg, id).create({ config: { ...config, title }, owner, lang, tokenHash: hash });
+    // An answer that got lost doesn't say whether the trip was made: ask once more. When that fails too the trip stays
+    // listed, so that this request repeated, or the host, finds it.
+    let r = await create().catch(create);
+    if ("error" in r && r.error !== "exists") { reg.forget(id, before); return answer(r); } // nothing was made
+    if ("error" in r) r = await tripOf(reg, id).firstLink({ tokenHash: hash }); // it was made before: a new invitation
+    else reg.log(now, "trip created", title);
+    if ("error" in r) return answer(r);
+    const t = reg.trip(id);
+    if (!t) { await tripOf(reg, id).setStatus("deleted"); return no("trip_deleted"); } // the host deleted it meanwhile
+    return answer({ id, slug: t.slug, join: joinUrl(req, token), expires_at: r.expires_at });
   },
   "PATCH api/trips/:id": (_req, ctx) => (["active", "archived"].includes(ctx.body.status) ? setStatus(ctx, ctx.body.status) : no("invalid_argument", "status: active or archived")),
 };

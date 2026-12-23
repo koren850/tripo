@@ -63,14 +63,15 @@ export class Trip extends DurableObject {
   /** @param {Request} req */
   async fetch(req) {
     const { db, tripId } = this, now = Date.now(), { pathname } = new URL(req.url), [, top, , ...rest] = pathname.split("/");
-    const exists = this.open(), status = exists && getMeta(db, "status");
+    const exists = this.open(), deleted = () => getMeta(db, "status") === "deleted";
     if (top === "join") {
       const r = { tripId, secret: (pathname.split("/")[2] || "").split(/~|%7e/i)[1] || "", now, broadcast: this.broadcast };
-      return join(req, { db: exists && status !== "deleted" ? db : null, env: this.env, ...r });
+      return join(req, { db: exists && !deleted() ? db : null, env: this.env, ...r });
     }
     if (!exists) return answer(fail("not_found"));
+    if (deleted()) return answer(fail("trip_deleted"));
+    const actor = await authenticate(db, req, { tripId, now }), status = getMeta(db, "status"); // after the wait: it may have been deleted meanwhile
     if (status === "deleted") return answer(fail("trip_deleted"));
-    const actor = await authenticate(db, req, { tripId, now });
     if (!actor) return answer(fail("unauthorized"));
 
     const ctx = { db, actor, now, params: { tripId }, broadcast: this.broadcast, env: this.env, registry: this.registry, accept: (hello, watches) => this.accept(actor, hello, watches),
@@ -253,7 +254,9 @@ export class Trip extends DurableObject {
   /* ---------- the one alarm, once a day ---------- */
   async alarm() {
     const { db } = this, now = Date.now();
-    if (!this.open()) return;
+    let exists;
+    try { exists = this.open(); } catch (e) { console.error(e); await this.ctx.storage.setAlarm(now + DAY); return; } // data of a newer version: wait for its code
+    if (!exists) return;
     await this.ctx.storage.setAlarm(now + DAY); // first, so that an error below doesn't end the chain
     if (getMeta(db, "status") === "deleted" && Number(getMeta(db, "deleted_at")) <= now - TRASH_DAYS * DAY) {
       setMeta(db, "erasing", now); // nothing waits between the check and this: from here on setStatus refuses to bring it back
@@ -263,6 +266,8 @@ export class Trip extends DurableObject {
       return;
     }
     for (const purge of PURGES) { try { purge(db, now); } catch (e) { console.error(e); } }
+    // The Registry's copy, in case one of our messages to it got lost.
+    try { await this.registry.report(this.tripId, { name: this.config().title, status: getMeta(db, "status"), deletedAt: Number(getMeta(db, "deleted_at")) || null }); } catch (e) { console.error(e); }
   }
 }
 const PURGES = [purgeOps, purgeAccess, archive.purgeArchive, meet.purgeMeet, media.purgeUploads];

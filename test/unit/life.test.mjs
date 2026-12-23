@@ -1,0 +1,177 @@
+// The life of a trip across its two objects, on node:sqlite. The Registry lists it, the trip's own object holds it, and any
+// call between them can be lost on the way there or on the way back. They must not disagree for good.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { memoryStorage } from "./workers-stub.mjs";
+const { Registry } = await import("../../worker/registry.js");
+const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.js");
+const { getMeta, setMeta } = await import("../../worker/trip/db.js");
+const { hasTables } = await import("../../worker/trip/migrations.js");
+const { write } = await import("../../worker/trip/store.js");
+
+const SECRET = "x".repeat(24), SITE = "https://trips.example", DAY = 86_400_000, OWNER = { id: "o", name: "Anna", role: "owner" };
+/** A site whose host is signed in. site.lose(from, method): "there" (never arrives), "back" (done, but the answer is lost), or nothing. */
+async function install() {
+  const trips = new Map(), storage = memoryStorage(), waiting = [];
+  const site = { trips, lose: (_from, _method) => null, settle: async () => { while (waiting.length) await waiting.pop(); } };
+  const wire = (from, get) => new Proxy({}, { get: (_, method) => async (...args) => {
+    const lost = site.lose(from, method);
+    if (lost === "there") throw new Error("lost on the way there");
+    const r = await get()[method](...args);
+    if (lost === "back") throw new Error("lost on the way back");
+    return r;
+  } });
+  const env = { SETUP_SECRET: SECRET, REGISTRY: { idFromName: () => 1, get: () => wire("trip", () => site.reg) }, TRIP: { idFromName: (n) => n, get: (n) => wire("registry", () => site.trip(n)) } };
+  site.stores = new Map();
+  site.trip = (name) => {
+    if (!site.stores.has(name)) site.stores.set(name, memoryStorage());
+    if (!trips.has(name)) trips.set(name, new Trip({ storage: site.stores.get(name), id: { name }, getWebSockets: () => [], setWebSocketAutoResponse() {}, waitUntil: (p) => waiting.push(p) }, env));
+    return trips.get(name);
+  };
+  /** The objects are asleep: whatever was only in memory is gone. */
+  site.sleep = () => { trips.clear(); site.reg = new Registry({ storage }, env); };
+  site.sleep();
+  const ask = async (method, path, body, headers = {}) => { const res = await site.reg.fetch(new Request(SITE + path, { method, headers: { "Content-Type": "application/json", ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) })); return { status: res.status, cookie: res.headers.get("Set-Cookie"), ...await res.json() }; };
+  const Cookie = (await ask("POST", "/setup", { secret: SECRET })).cookie.split(";")[0];
+  site.reg.db.run("UPDATE sessions SET passkey_at = ?, enroll = 0", Date.now());
+  site.host = (method, path, body, op) => ask(method, path, body, { Cookie, ...(op ? { "x-op-id": op } : {}) }).catch((e) => ({ status: 503, error: String(e) }));
+  site.make = (op, body = {}) => site.host("POST", "/api/trips", { name: "Lisbon", owner: "Anna", ...body }, op);
+  site.made = () => [...site.stores].filter(([, s]) => s.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'meta'").toArray().length).map(([id]) => id).sort();
+  site.listed = () => site.reg.trips().map((t) => t.id).sort();
+  return site;
+}
+/** Loses the next calls of this method, one after another. */
+const next = (site, method, ...how) => { site.lose = (_from, m) => (m === method && how.length ? how.shift() : null); };
+
+test("making a trip: whatever call is lost, asking again finishes it, and no trip is left that nobody can find", async () => {
+  for (const how of [["there"], ["back"], ["there", "there"], ["back", "there"], ["back", "back"], ["there", "back"]]) {
+    const site = await install();
+    next(site, "create", ...how);
+    let r = await site.make("request-1", { slug: "lisbon-2027" });
+    assert.deepEqual(site.made().filter((id) => !site.listed().includes(id)), [], `${how}: none is lost`);
+    site.lose = () => null;
+    if (r.status !== 200) { site.sleep(); r = await site.make("request-1", { slug: "lisbon-2027" }); }
+    assert.deepEqual([r.status, r.slug, site.listed(), site.made()], [200, "lisbon-2027", [r.id], [r.id]], `${how}: ${r.message || r.error}`);
+  }
+});
+
+test("a trip whose making was cut off after it was listed is finished by the same request, or deleted by the host", async () => {
+  const site = await install(), { id } = await site.make("request-1");
+  site.stores.delete(id);
+  site.sleep(); // listed, and nothing else
+  const r = await site.make("request-1");
+  assert.deepEqual([r.status, r.id, site.made()], [200, id, [id]]);
+  site.stores.delete(id); site.sleep();
+  assert.equal((await site.host("DELETE", `/api/trips/${id}`)).status, 200);
+  assert.deepEqual(site.listed(), []);
+});
+
+test("a trip deleted while it was being made ends in the trash, not where nobody finds it", async () => {
+  const site = await install();
+  let open; const door = new Promise((go) => { open = go; });
+  const { TRIP } = site.reg.vars, get = TRIP.get;
+  TRIP.get = (n) => { const t = get(n); return new Proxy({}, { get: (_, m) => async (...a) => { if (m === "create") await door; return t[m](...a); } }); };
+  const making = site.make("request-1");
+  while (!site.listed().length) await new Promise((r) => setTimeout(r));
+  const [id] = site.listed();
+  await site.host("DELETE", `/api/trips/${id}`);
+  open();
+  assert.equal((await making).error, "trip_deleted");
+  assert.equal(getMeta(site.trip(id).db, "status"), "deleted");
+});
+
+test("a trip that could not be made gives back the old address it had taken", async () => {
+  const site = await install(), a = await site.make("request-1", { slug: "lisbon" });
+  site.reg.setSlug(a.id, "lisbon-2027");
+  for (const wrong of [{ owner: "<b>" }, { config: { nonsense: 1 } }]) assert.equal((await site.make("request-2", { slug: "lisbon", ...wrong })).status, 400);
+  assert.equal(site.reg.find("lisbon")?.id, a.id, "links to the first trip still work");
+  const b = await site.make("request-3", { slug: "lisbon" });
+  assert.deepEqual([b.status, site.reg.find("lisbon").id], [200, b.id], "and a real one may have it");
+});
+
+test("once a day a trip tells the Registry what it is: a name or status whose message was lost is right again", async () => {
+  const site = await install(), { id } = await site.make("request-1"), o = site.trip(id), row = () => { const { name, status, deleted_at } = site.reg.trip(id); return [name, status, deleted_at]; };
+  site.lose = () => "there";
+  const quiet = console.error; console.error = () => {};
+  write(o.db, { actor: OWNER, col: "trip", id: "config", mode: "patch", body: { title: "Porto" } });
+  o.broadcast({ type: "doc", col: "trip", id: "config" }); await site.settle();
+  await o.alarm(); // not even this one gets through
+  console.error = quiet;
+  assert.equal(row()[0], "Lisbon");
+  next(site, "setStatus", "back");
+  assert.equal((await site.host("PATCH", `/api/trips/${id}`, { status: "archived" })).status, 503);
+  assert.deepEqual([getMeta(o.db, "status"), row()[1]], ["archived", "active"]);
+  await o.alarm();
+  assert.deepEqual(row(), ["Porto", "archived", null]);
+  next(site, "setStatus", "back");
+  await site.host("DELETE", `/api/trips/${id}`);
+  await o.alarm();
+  assert.deepEqual(row(), ["Porto", "deleted", Number(getMeta(o.db, "deleted_at"))]);
+});
+
+test("the days in the trash are counted from the last delete, also when bringing back was only half heard", async () => {
+  const site = await install(), { id } = await site.make("request-1"), o = site.trip(id), days = () => [site.reg.trip(id).deleted_at, Number(getMeta(o.db, "deleted_at"))];
+  await site.host("DELETE", `/api/trips/${id}`);
+  const long = Date.now() - 20 * DAY;
+  setMeta(o.db, "deleted_at", long); site.reg.setStatus(id, "deleted", long);
+  next(site, "setStatus", "back");
+  await site.host("PATCH", `/api/trips/${id}`, { status: "active" });
+  await site.host("DELETE", `/api/trips/${id}`);
+  const [listed, really] = days();
+  assert.ok(really > long);
+  assert.equal(listed, really);
+});
+
+test("a trip deleted while a request was being checked answers that it is deleted, and gets no live socket", async () => {
+  const site = await install(), { id, join } = await site.make("request-1"), o = site.trip(id);
+  const cookie = (await o.fetch(new Request(join, { method: "POST", headers: { Origin: SITE }, body: new URLSearchParams() }))).headers.get("Set-Cookie").split(";")[0];
+  const asked = o.fetch(new Request(`${SITE}/t/${id}/api/docs`, { headers: { Cookie: cookie } }));
+  await o.setStatus("deleted");
+  assert.equal((await asked).status, 410);
+});
+
+test("data of a newer version (the site went back to an older one) doesn't end the daily alarm", async () => {
+  const site = await install(), { id } = await site.make("request-1"), storage = site.stores.get(id);
+  setMeta(site.trip(id).db, "schema_version", 99);
+  site.sleep(); storage.alarm = null;
+  const quiet = console.error; console.error = () => {};
+  await site.trip(id).alarm().catch(() => {});
+  console.error = quiet;
+  assert.ok(storage.alarm > Date.now() + DAY / 2);
+});
+
+test("any order of making, archiving, deleting, bringing back, renaming, sleeping and time, with calls lost: in the end both agree", async () => {
+  const quiet = console.error; console.error = () => {};
+  try {
+    for (let seed = 1; seed <= 60; seed++) {
+      let x = seed * 2654435761 >>> 0;
+      const rnd = (n) => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % n; };
+      const site = await install(), did = [], ids = () => [...new Set([...site.made(), ...site.listed()])];
+      const lossy = () => { site.lose = () => (rnd(4) ? null : rnd(2) ? "there" : "back"); };
+      const pick = () => { const all = ids(); return all.length ? all[rnd(all.length)] : null; };
+      for (let step = 0; step < 25; step++) {
+        lossy();
+        const id = pick(), what = rnd(8);
+        did.push(what);
+        if (what === 0) await site.make(`request-${rnd(4)}`, { slug: `trip-${rnd(3)}` });
+        else if (!id) continue;
+        else if (what === 1) await site.host("PATCH", `/api/trips/${id}`, { status: "archived" });
+        else if (what === 2) await site.host("PATCH", `/api/trips/${id}`, { status: "active" });
+        else if (what === 3) await site.host("DELETE", `/api/trips/${id}`);
+        else if (what === 4) site.sleep();
+        else if (what === 5) { const o = site.trip(id); if (o.open()) { write(o.db, { actor: OWNER, col: "trip", id: "config", mode: "patch", body: { title: `Name ${step}` } }); o.broadcast({ type: "epoch" }); await site.settle(); } }
+        else if (what === 6) await site.trip(id).alarm().catch(() => {});
+        else if (what === 7) { const o = site.trip(id); if (o.open() && getMeta(o.db, "status") === "deleted") setMeta(o.db, "deleted_at", Date.now() - (TRASH_DAYS + 1) * DAY); }
+        assert.deepEqual(site.made().filter((i) => !site.listed().includes(i) && !getMeta(site.trip(i).db, "erasing")), [], `seed ${seed}, ${did}: a trip nobody can find`);
+      }
+      site.lose = () => null; site.sleep();
+      for (const id of ids()) await site.trip(id).alarm();
+      for (const t of site.reg.trips()) {
+        const o = site.trip(t.id);
+        if (!hasTables(o.db)) { assert.equal((await site.host("DELETE", `/api/trips/${t.id}`)).status, 200); assert.equal(site.reg.trip(t.id), null); continue; }
+        assert.deepEqual([t.name, t.status, t.deleted_at], [o.config().title, getMeta(o.db, "status"), Number(getMeta(o.db, "deleted_at")) || null], `seed ${seed}, ${did}`);
+      }
+      assert.deepEqual(site.made().filter((i) => !site.listed().includes(i)), [], `seed ${seed}, ${did}`);
+    }
+  } finally { console.error = quiet; }
+});
