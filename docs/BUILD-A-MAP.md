@@ -74,7 +74,7 @@ search should find (`christmas`, `shade`). Use a **sub-category** for a kind of 
 - Types: `number` (with `unit`), `text`, `choice` (2–12 `options` `[key, label]`), `yesno`. `cats` limits a field to
   some categories (none: all but stays; list `"stay"` to give stays one). Up to 12 fields.
 - A place keeps its values in `extra`: `update_place {id, fields: {extra: {"km": 12.5, "level": "moderate", "loop": true}}}`.
-  Send the whole `extra` object; `null` removes a value. The server refuses unknown keys and wrong types.
+  Only the keys you send change; `null` removes one. The server refuses unknown keys and wrong types.
 - Values show on the card (first three) and on the place page. Search finds text and choice values.
 - A removed field's values stay in places but are no longer shown.
 

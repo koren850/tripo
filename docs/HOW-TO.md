@@ -88,7 +88,7 @@ built-in city categories (`CATEGORIES` in `lib/shared.js`) and changes some of t
 ### Place fields (distance, difficulty, EV charging…)
 `fields` (up to 12): `{key, label, type: "number"|"text"|"choice"|"yesno", unit, options: [[key, label]], cats: [category
 keys], tr: {<lang>: {label, options: {<key>: label}}}}`. Places keep values in `extra` (`update_place {id, fields:
-{extra: {km: 9.5, level: "moderate"}}}`; send the whole object; the server refuses unknown keys and wrong types). They
+{extra: {km: 9.5, level: "moderate"}}}`; only the keys you send change, and `null` removes one; the server refuses unknown keys and wrong types). They
 show on cards and place pages, can be edited in the place form, and filters can use them. In the app: Settings → Categories and filters →
 Place fields.
 

@@ -22,8 +22,9 @@ npm ci
 npm run setup
 ```
 `npm run setup` signs you in to Cloudflare in the browser, builds the app, makes the setup secret and sends everything. It ends with your
-address and the secret, shown once. On a new Cloudflare account it also asks for a *workers.dev subdomain*: any name, it is the
-middle part of your address. To give the site another name, change `name` in `wrangler.jsonc` first.
+address and the secret, shown once. If you belong to several Cloudflare accounts, it asks which one. On a new account it
+also asks to register a *workers.dev subdomain*: answer yes and choose any name, it is the middle part of your address.
+To give the site another name, change `name` in `wrangler.jsonc` first.
 
 **Settle the address now.** Passkeys, sign-ins and apps on home screens belong to one address. To use a domain of your own that is
 on Cloudflare: dashboard → Workers → your site → Settings → Domains & Routes → Add. Do it before anyone joins.
@@ -88,6 +89,8 @@ assistants may do*. Tips for a good map, for you and for Claude: [BUILD-A-MAP.md
 | What you see | What to do |
 |---|---|
 | "Setup is closed" on `/setup` | The site has no setup secret, or one shorter than 20 characters. `npx wrangler secret put SETUP_SECRET`, or in the dashboard: Workers → your site → Settings → Variables and Secrets |
+| `npm run setup` stopped halfway | Do what it says at the end. If it shows a setup secret, save it, then `npm run deploy` finishes the job |
+| `npm run setup` says the site is there already, but you never saw its secret | Choose a new one of 20 characters or more with `npx wrangler secret put SETUP_SECRET`, then `npm run deploy` |
 | The new address doesn't open, or shows a certificate error | A new address needs a few minutes |
 | "This link doesn't work any more" | It was used or is too old. On a device that is signed in: **Add a phone**. Otherwise the owner makes a new invitation |
 | "You're signed in on as many devices as allowed" | Sign out an old one under People, or ask the owner to allow one more |

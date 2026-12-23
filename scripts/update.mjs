@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 
 const cwd = process.env.UPDATE_DIR || fileURLToPath(new URL("..", import.meta.url)); // UPDATE_DIR: for the test
 const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 29, stdio: ["pipe", "pipe", "pipe"] }).trim();
-const tries = (...args) => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 29 });
+const tries = (...args) => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 29, env });
+let env = process.env;
 const stop = (message) => { console.error(`\n${message}\n`); process.exit(1); };
 const read = () => JSON.parse(readFileSync(`${cwd}/package.json`, "utf8"));
 
@@ -30,20 +31,27 @@ if (order(to) <= order(from)) { console.log(`You have ${from}. ${wanted ? `${to}
 if (!releases.includes(from)) stop(`Your copy says it is ${from}, which is not a release, so what changed since can't be told.`);
 
 const ref = (tag) => `refs/upstream/${tag}`;
-git("fetch", "--no-tags", "--quiet", upstream, ...[from, to].map((t) => `+refs/tags/${t}:${ref(t)}`));
+const fetched = tries("fetch", "--no-tags", "--quiet", upstream, ...[from, to].map((t) => `+refs/tags/${t}:${ref(t)}`));
+if (fetched.status !== 0) stop(`${to} could not be fetched. Nothing was changed. Try again later.\n${fetched.stderr.trim()}`);
 const before = git("rev-parse", "HEAD");
-let clean;
-if (tries("merge-base", "--is-ancestor", ref(from), "HEAD").status === 0) clean = tries("merge", "--no-edit", "-m", `Update to ${to}`, ref(to)).status === 0;
+// Git wants a name for every commit, and someone who installed it only for this has not given one: sign as this script.
+if (["AUTHOR", "COMMITTER"].some((who) => tries("var", `GIT_${who}_IDENT`).status !== 0)) {
+  const name = "npm run update", email = "update@localhost";
+  env = { ...env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
+}
+let last; // what git answered to the step that decides
+if (tries("merge-base", "--is-ancestor", ref(from), "HEAD").status === 0) last = tries("merge", "--no-edit", "-m", `Update to ${to}`, ref(to));
 else { // no history in common: put what changed between the two releases on top
   const patch = execFileSync("git", ["diff", "--binary", "--full-index", ref(from), ref(to)], { cwd, maxBuffer: 1 << 29 });
-  clean = spawnSync("git", ["apply", "--3way", "--index", "--whitespace=nowarn"], { cwd, input: patch }).status === 0;
-  if (clean) git("commit", "--quiet", "-m", `Update to ${to}`);
+  last = spawnSync("git", ["apply", "--3way", "--index", "--whitespace=nowarn"], { cwd, input: patch, encoding: "utf8" });
+  if (last.status === 0) last = tries("commit", "--quiet", "-m", `Update to ${to}`);
 }
-if (!clean) {
+if (last.status !== 0) {
   const clash = git("diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean);
-  const files = clash.map((f) => `  ${f}`).join("\n") || "  (git could not say which)";
+  const files = clash.map((f) => `  ${f}`).join("\n");
   if (keep && clash.length) stop(`${to} and your own changes touch the same lines. Solve them in these files, then git add -A && git commit:\n${files}\nTo go back: git reset --hard ${before.slice(0, 10)}`);
   git("reset", "--hard", "--quiet", before);
+  if (!clash.length) stop(`Nothing was changed: git could not bring in ${to}. It said:\n${`${last.stderr}${last.stdout}`.trim().slice(-1500)}`);
   stop(`Nothing was changed: ${to} and your own changes touch the same lines, in\n${files}\nTo solve that yourself: npm run update -- --keep`);
 }
 console.log(`Updated from ${from} to ${to}. What changed: ${repository.url.replace(/^git\+|\.git$/g, "")}/releases

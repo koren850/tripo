@@ -60,6 +60,12 @@ test("licences: the AGPL as published, and a notice for every package that is sh
   for (const name of ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Photon", "Fredoka", "Inter", "Bricolage Grotesque", "Lucide"]) assert.ok(text.includes(name), name);
 });
 
+test("CI runs only in the project, not in the copies the button makes", () => {
+  const jobs = read(".github/workflows/ci.yml").split(/^jobs:$/m)[1].split(/^ {2}(?=[\w-]+:$)/m).slice(1), owner = /github\.com\/([^/]+)\//.exec(pkg.repository.url)?.[1];
+  assert.ok(jobs.length >= 3);
+  for (const job of jobs) assert.ok(job.includes(`\n    if: github.repository_owner == '${owner}'`), job.split("\n")[0]);
+});
+
 test("one address for the project: the README, the docs and npm run update agree", () => {
   const home = pkg.repository.url.replace(/^git\+|\.git$/g, "");
   assert.ok(read("README.md").includes(`https://deploy.workers.cloudflare.com/?url=${home})`), "the button");
