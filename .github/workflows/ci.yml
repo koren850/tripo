@@ -74,3 +74,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: test/api.sh
       - run: test/local.sh
+        if: ${{ !cancelled() }} # also when test/api.sh found something

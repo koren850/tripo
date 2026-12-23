@@ -23,7 +23,7 @@ trip, a beach or ski week. You run your own copy, free, on Cloudflare.
 </p>
 <p align="center"><sub>An invented trip: the people and the places are made up. The map is OpenStreetMap's.</sub></p>
 
-- **Everyone sees the same map.** Someone adds a place, wants to go, or ticks it off, and the others see it at once.
+- **Everyone sees the same map.** Someone adds a place or ticks it off, and the others see it at once.
 - **Works with no signal.** Places and photos are kept on the phone, and one button saves the map too. What you change
   offline is sent when you are back.
 - **Nothing to install, no account for friends.** They open a link and press Join.
@@ -97,7 +97,7 @@ charging. Add every place you sleep with its dates. The offline map covers one a
 choose the part where you expect no signal.
 
 **Twenty friends for a birthday week.** Make one link for the group chat, with an end date. Everyone types a name and joins, as
-someone who can say where they want to go, tick places off and write notes. Give two or three people **Can edit**. Set who sleeps
+someone who can tick places off, write notes and say where to meet. Give two or three people **Can edit**. Set who sleeps
 in which house, and each person's distances start at their own door. **Meet here** puts a pin on everyone's map for a few hours.
 
 ## Invite friends
@@ -108,7 +108,7 @@ Open **People**.
 | They may | |
 |---|---|
 | **Look** | see everything, change nothing |
-| **Join in** | also mark where they want to go and what is done, write notes, share where to meet |
+| **Join in** | also tick off what is done, write notes, share where to meet |
 | **Edit** | also add and change places |
 | **Own the trip** | also invite people, change the settings and delete. Needs a passkey |
 
@@ -131,7 +131,7 @@ or change the settings only if you allow it, and it can never manage people. Do 
 wrong. What Claude reads of your trip goes to Anthropic, under the terms of your Claude account.
 
 ## Privacy and security
-- Your trips are on **your** Cloudflare account. Nobody else runs a server for it, and there are no ads, no tracking and no statistics.
+- Your trips are on **your** Cloudflare account, and the makers of this app never see them. No ads, no tracking, no statistics.
 - Only people you invited can open a trip. A stranger who guesses its address gets the same page as for a trip that doesn't exist.
 - Invitations work once and expire. Owners sign in with a passkey, and are asked for it again before anything serious.
 - Two outside services are asked by each phone: OpenFreeMap for the map you look at, and Photon for places you search. They see that,
