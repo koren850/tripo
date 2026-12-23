@@ -1,31 +1,30 @@
-// Uploaded photos are served as images (not the app page).
-//   test/local.sh photo-blob    (or BASE=<preview> TOKENS_FILE=<{"token":"name"} file> node test/photo-blob.mjs)
-import { chromium, devices } from "playwright"; import fs from "fs";
-const BASE = (process.env.BASE || "http://localhost:8788"), T = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(process.env.TOKENS_FILE || ".tokens-sample.json", "utf8"))).map(([k, v]) => [v, k]));
-let fails = 0; const ok = (n, c, i = "") => { console.log(`${c ? "  ✓" : "  ✗"} ${n}${i ? " — " + i : ""}`); if (!c) fails++; };
-const b = await chromium.launch(); const c = await b.newContext({ serviceWorkers: "block",  ...devices["iPhone 15"] }); const p = await c.newPage();
-await p.goto(BASE + `/join/${T.Anna}`); await p.waitForFunction(() => document.querySelectorAll("#scroll .card").length > 100, null, { timeout: 30000 });
-const jpg = fs.readFileSync(new URL("./fixtures/photo-s.jpg", import.meta.url)).toString("base64");
-const r = await p.evaluate(async (b64) => {
-  const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), f = new FormData();
-  f.append("full", new File([bytes], "x.jpg", { type: "image/jpeg" }));
-  const up = await (await fetch("/api/upload", { method: "POST", body: f })).json();
-  const check = async (u) => { const r = await fetch(u), t = r.headers.get("content-type"); const im = new Image(); im.src = u; let w = 0; try { await im.decode(); w = im.naturalWidth; } catch {} return { t, w }; };
-  return { id: up.id, full: await check(`/_blob/${up.id}`), small: await check(`/_blob/${up.id}-s`), stat: await check(`/_blob/${"1".padStart(32, "a")}-s`) };
-}, jpg);
-ok("an uploaded photo is served as an image", /^image\//.test(r.full.t) && r.full.w > 0, JSON.stringify(r.full));
-ok("its small version falls back to the photo", /^image\//.test(r.small.t) && r.small.w > 0, JSON.stringify(r.small));
-ok("photos stored with the trip load (the sample trip's first photo)", /^image\//.test(r.stat.t) && r.stat.w > 0, JSON.stringify(r.stat));
+// Uploaded photos are shown as images, and a place shows its gallery.   test/local.sh photo-blob
+import { readFileSync } from "node:fs";
+import { photoId } from "./fixtures/sample.mjs";
+import { BASE, done, get, ok, open, sampleTrip } from "./helpers.mjs";
+
+const t = await sampleTrip(), K = await open(t, "anna", { model: "iPhone 15" });
+const photo = { name: "x.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("./fixtures/photo-s.jpg", import.meta.url)) }, at = `${BASE}/t/${t.id}/api`;
+const { id } = await (await K.ctx.request.post(`${at}/upload`, { headers: { Origin: BASE }, multipart: { full: photo } })).json();
+const shown = (name) => K.p.evaluate(async (src) => { const im = new Image(); im.src = src; try { await im.decode(); } catch { return 0; } return im.naturalWidth; }, `/t/${t.id}/api/blob/${name}`);
+ok("an uploaded photo is an image", await shown(id) > 0);
+ok("without a small version, the photo itself is given", await shown(`${id}-s`) > 0);
+ok("a photo that came with the trip loads", await shown(`${photoId(0)}-s`) === 192);
+ok("something that isn't a picture is refused", (await K.ctx.request.post(`${at}/upload`, { headers: { Origin: BASE }, multipart: { full: { ...photo, buffer: Buffer.from("<svg onload=alert(1)>") } } })).status() === 400);
+
 // A gallery: the main photo plus more, swiped sideways on the place page; the form lists them.
-const id = await p.evaluate(() => document.querySelector("#scroll .card").dataset.id);
-const a = `asset:${r.id}`, st = `asset:${"1".padStart(32, "a")}`;
-const g = await p.evaluate(async ([id, a, st]) => (await fetch(`/api/doc/places/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ img: st, imgs: [a, st, a] }) })).status, [id, a, st]);
-await p.evaluate((id) => document.querySelector(`[data-id="${id}"]`).click(), id);
-await p.waitForFunction(() => document.querySelectorAll(".gstrip img").length > 0, null, { timeout: 10000 }).catch(() => {});
-const shown = await p.evaluate(() => ({ n: document.querySelectorAll(".gstrip img").length, dots: document.querySelectorAll(".gdots button").length }));
-ok("a place with a gallery shows its photos to swipe, with dots (main first, no repeats)", g === 200 && shown.n === 2 && shown.dots === 2, JSON.stringify({ g, ...shown }));
-await p.evaluate(() => document.querySelector("#edit")?.click());
-await p.waitForFunction(() => !!document.querySelector("#f-gallery"), null, { timeout: 5000 }).catch(() => {});
-ok("the edit form lists the gallery photos", (await p.evaluate(() => document.querySelectorAll("#f-gallery .galthumb").length)) === 3);
-await p.evaluate(async (id) => fetch(`/api/doc/places/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ imgs: null }) }), id);
-await b.close(); console.log(fails ? `\n${fails} failed` : "\nall passed"); process.exit(fails ? 1 : 0);
+const a = `asset:${id}`, st = `asset:${photoId(0)}`;
+await K.api("PATCH", "doc/places/tasca", { img: st, imgs: [a, st, `asset:${photoId(5)}`] });
+await K.openPlace("tasca");
+ok("a place shows its photos to swipe, with dots (main first, no repeats)", await K.until(() => document.querySelectorAll(".gstrip img").length === 3 && document.querySelectorAll(".gdots button").length === 3), `${await K.count(".gstrip img")}`);
+ok("…and they load", await K.until(() => /** @type {any} */ (document.querySelector(".gstrip img")).naturalWidth > 0));
+await K.click("#edit");
+ok("the form lists the gallery photos", await K.until(() => document.querySelectorAll("#f-gallery .galthumb").length >= 3));
+
+// Another phone adds a photo while the form is open: saving something else doesn't lose it.
+await t.api(t.owner, "PATCH", "doc/places/tasca", { $add: { imgs: [`asset:${photoId(7)}`] } });
+await K.p.fill("#f-hours", "10-18"); await K.click("#f button[type=submit]");
+await K.gone("#f");
+const now = (await get(t, "places", "tasca")).data;
+ok("saving the form keeps a photo added meanwhile on another phone", now.imgs.includes(`asset:${photoId(7)}`) && now.imgs.includes(a), JSON.stringify(now.imgs));
+await done();
