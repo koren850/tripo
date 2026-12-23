@@ -80,9 +80,9 @@ await benChanges({ cat: "food" });
 
 // --- pasted links ---
 await openForm(A);
-await A.p.fill("#f-gm", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");
+await A.p.fill("#f-where", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");
 ok("a place link sets the place's own pin", await A.says("#f-ll", "38.71230, -9.13450"), await A.text("#f-ll"));
-await A.p.fill("#f-gm", "https://maps.google.com/?q=38.7222,-9.1367"); // the same longitude as the stored pin
+await A.p.fill("#f-where", "https://maps.google.com/?q=38.7222,-9.1367"); // the same longitude as the stored pin
 await save(A);
 ok("a moved pin is sent whole, even if one half is the same", await until(() => A.sent[0]?.lat === 38.7222 && A.sent[0].lng === -9.1367), JSON.stringify(A.sent));
 

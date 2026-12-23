@@ -79,7 +79,9 @@ const rand = () => Math.random().toString(36).slice(2, 8);
 async function append(op: NewOp, ops: Op[]) {
   const last = ops[ops.length - 1];
   const key = `${pad((last ? parseInt(last.key, 10) : 0) + 1, 12)}-${rand()}`;
-  await put(PENDING + key, { ...op, key, op: crypto.randomUUID() });
+  const all: Op = { ...op, key, op: crypto.randomUUID() };
+  await put(PENDING + key, all);
+  return all;
 }
 
 /* ---------- texts two people may both be changing (GUARDED in lib/schema.js): a place's notes and the trip's brief ---------- */
@@ -142,6 +144,19 @@ export const add = (op: NewOp) => locked(async () => {
   const both = last && !last.sent && op.kind === "patch" && last.kind === "patch" && sameDoc(last, op) ? join(last.body, op.body) : null;
   if (both) await put(PENDING + last.key, { ...last, body: both, base: op.base === 0 ? 0 : last.base ?? op.base });
   else await append(op, ops);
+});
+/** Many new places, or many deletions, in one go: an import, and taking it back. A new place that never left this phone
+ *  only leaves the queue again, with its edits; nobody has to hear of it. */
+export const addAll = (list: NewOp[]) => locked(async () => {
+  const { ops, rejected } = await read();
+  for (const op of list) {
+    const mine = op.kind === "delete" ? ops.filter((o) => sameDoc(o, op)) : [];
+    const refused = op.kind === "delete" ? rejected.filter((r) => r.kind === "create" && sameDoc(r, op)) : [];
+    if (refused.length || mine.some((o) => o.kind === "create" && !o.sent)) {
+      for (const o of mine) await drop(PENDING + o.key);
+      for (const r of refused) await drop(REFUSED + r.key);
+    } else ops.push(await append(op, ops));
+  }
 });
 /** A refused new place with a later edit of it; null: deleted. */
 const fold = <T extends Op>(create: T, op: Pick<Op, "kind" | "body">): T | null =>
