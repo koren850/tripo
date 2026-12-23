@@ -62,9 +62,6 @@ export default function FormBody() {
   // Everything the form holds, and (from the first render) what it held when it was opened.
   const values = { f, guests, forList, ll, img, imgs, extra };
   const opened = useRef(values).current;
-  // The notes last shown here: as they were when the form was opened, or someone else's newer ones (`theirs`).
-  const seenNotes = useRef(opened.f.notes);
-  const [theirs, setTheirs] = useState<string | null>(null);
   const up = (k: keyof typeof f) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
     setF((o) => ({ ...o, [k]: e.target.type === "checkbox" ? !!e.target.checked : e.target.value }));
   const toast = useApp.getState().toast;
@@ -134,12 +131,6 @@ export default function FormBody() {
     const { text, body, own } = toSave(values);
     if (id) {
       const before = toSave(opened), now = useApp.getState().places.get(id);
-      // Someone else changed the notes while this form was open: show theirs first, rather than write over them.
-      const notes = field(now, "notes").trim();
-      if (now && text.notes !== before.text.notes && notes !== seenNotes.current.trim() && notes !== text.notes) {
-        seenNotes.current = notes; setTheirs(notes);
-        return;
-      }
       if (inBase) { Object.assign(body, text); Object.assign(before.body, before.text); }
       const diff = changed(before.body, body);
       // A pin is one thing: half of it could be put together with half of a pin someone else set meanwhile.
@@ -177,11 +168,8 @@ export default function FormBody() {
     }
   };
 
-  const notesField = <>
-    <label>{t("Our notes")}<textarea id="f-notes" maxLength={3000} value={f.notes} onChange={up("notes")} placeholder={t("Anything for us: who wants it, what to order, booking ref…")} /></label>
-    {theirs !== null && <div className="note" id="f-theirs" role="alert"><b>{t("Someone changed the notes while you were editing.")}</b> {t("Take over what you need, then save again. Now they say:")}
-      <p style={{ whiteSpace: "pre-wrap" }}>{theirs || t("(empty)")}</p></div>}
-  </>;
+  // (Someone else's change of the notes meanwhile is noticed by db.patchPlace: "Not saved" then shows both texts.)
+  const notesField = <label>{t("Our notes")}<textarea id="f-notes" maxLength={3000} value={f.notes} onChange={up("notes")} placeholder={t("Anything for us: who wants it, what to order, booking ref…")} /></label>;
   const doneField = <label><input type="checkbox" id="f-done" checked={f.done} onChange={up("done")} /> {t("Done")}</label>;
   const translating = !inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>;
   if (id && !mayEdit(role)) return (
