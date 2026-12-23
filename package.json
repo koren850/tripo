@@ -13,7 +13,6 @@
     "check:repo": "node scripts/check-repo.mjs",
     "deploy:live": "cd live && wrangler deploy",
     "test:local": "test/local.sh",
-    "test:api": "test/api.sh",
     "new-trip": "node scripts/new-trip.mjs"
   },
   "type": "module",
