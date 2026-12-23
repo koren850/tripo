@@ -5,7 +5,7 @@
 // A saved map is one cache per trip ("tm-map-<trip id>"), with a note in it of what it holds (Saved). A save that stops
 // half-way keeps its files: saving again goes on from there, and Remove deletes all of it.
 import { OFFLINE, tileRange, type Bounds } from "../../../lib/geo.js";
-import { FONTS, SOURCE, fileUrl } from "./source";
+import { FONTS, OFFLINE_RULES, PROVIDER, TILE_JSON, fileUrl } from "./provider";
 
 export type Area = { bounds: Bounds; tiles: number; estBytes: number };
 export type Progress = { done: number; total: number; bytes: number };
@@ -25,7 +25,7 @@ const open = () => (supported() ? caches.open(cacheName(trip)).catch(() => null)
 // The addresses in the cache never carry OpenFreeMap's version (its tiles' real addresses change with every new planet),
 // so a saved tile is still found after they publish a new one.
 const ROOT = "/__map/", NOTE = `${ROOT}saved`;
-const key = (path: string) => `${ROOT}${SOURCE.id}/${path}`;
+const key = (path: string) => `${ROOT}${PROVIDER}/${path}`;
 
 /* ---------- one file ---------- */
 /** fetch that gives up after `ms`, or when `signal` says so. */
@@ -44,7 +44,7 @@ let template: { url: Promise<string>; at: number } | null = null;
  *  must not cancel it for the others. */
 function tileTemplate(): Promise<string> {
   if (!template) {
-    const mine = { at: Date.now(), url: get(SOURCE.tileJson, 20_000).then((r) => {
+    const mine = { at: Date.now(), url: get(TILE_JSON, 20_000).then((r) => {
       const url = r.buf && JSON.parse(new TextDecoder().decode(r.buf)).tiles?.[0];
       if (typeof url !== "string") throw new Error(`tile address: ${r.status}`);
       return url;
@@ -67,10 +67,10 @@ async function fetchFile(path: string, signal?: AbortSignal) {
 /** A map file for the map on screen: the saved copy, else the network. Throws when there is neither; for letters that is
  *  what we want (MapLibre then draws them with the phone's own font, while an empty file would leave blank labels). */
 export async function mapFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const hit = await (await open())?.match(key(path));
-  if (hit) return hit.arrayBuffer();
-  const res = await fetchFile(path, signal);
+  const hit = supported() ? await caches.match(key(path), { cacheName: cacheName(trip) }).catch(() => undefined) : undefined; // (never creates the cache)
+  const res = hit ? { buf: await hit.arrayBuffer(), status: 200 } : await fetchFile(path, signal);
   if (!res.buf) throw new Error(`${res.status} ${path}`);
+  if (path.startsWith("t/")) seen.set(path.slice(2), res.buf.byteLength);
   return res.buf;
 }
 
@@ -140,8 +140,27 @@ function tileCounts(bounds: Bounds) {
   }
   return out;
 }
-const TILE_KB = [300, 250, 200, 150, 120, 120, 200], FIXED_KB = 3000;
-function estimate(counts: number[]) { return 1000 * (FIXED_KB + counts.reduce((sum, n, i) => sum + n * TILE_KB[i], 0)); }
+/* How big will it be? A zoom 14 tile is 4 KB in the hills and 600 KB in Tokyo, so counting tiles alone was wrong by up to 13
+   times. Average KB of a tile at zooms 8 to 14 in a city and in the country (seven areas saved in December 2026), and
+   where this area lies between them: from the tiles of it that the map has already shown, else from its size. */
+const CITY_KB = [150, 160, 110, 85, 115, 105, 370], COUNTRY_KB = [225, 165, 90, 50, 24, 11, 7], OTHER_KB = 2700;
+const seen = new Map<string, number>(); // "z/x/y" → bytes, of tiles this map has shown
+function density(bounds: Bounds, zoom14: number) {
+  for (const z of [13, 12, 14, 11]) {
+    const r = tileRange(bounds, z), sizes: number[] = [];
+    for (const [k, n] of seen) { const [tz, x, y] = k.split("/").map(Number); if (tz === z && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) sizes.push(n / 1000); }
+    if (!sizes.length) continue;
+    const i = z - OFFLINE.minZoom, kb = Math.max(1, sizes.reduce((a, b) => a + b, 0) / sizes.length);
+    return Math.max(0, Math.min(1.2, Math.log(kb / COUNTRY_KB[i]) / Math.log(CITY_KB[i] / COUNTRY_KB[i])));
+  }
+  return Math.max(0, Math.min(1, 1 - Math.log10(zoom14 / 40)));
+}
+function estimate(bounds: Bounds, counts: number[]) {
+  const d = density(bounds, counts[counts.length - 1]);
+  // × 0.7: what is on screen first is the middle, the densest part. Measured: between 25% too low and 50% too high.
+  const kb = OTHER_KB + 0.7 * counts.reduce((sum, n, i) => sum + n * COUNTRY_KB[i] * (CITY_KB[i] / COUNTRY_KB[i]) ** d, 0);
+  return Math.min(OFFLINE.maxBytes, Math.round(1000 * kb)); // saving stops there
+}
 
 type At = { lat?: number | null; lng?: number | null };
 const inside = ([[s, w], [n, e]]: Bounds, [[S, W], [N, E]]: Bounds) => s >= S && w >= W && n <= N && e <= E;
@@ -156,7 +175,7 @@ export function planAreas(places: Iterable<At>, config: { offline?: { bounds: Bo
     bounds = [[Math.min(...lat) - pad, Math.min(...lng) - pad], [Math.max(...lat) + pad, Math.max(...lng) + pad]];
   }
   const counts = tileCounts(bounds);
-  return [{ bounds, tiles: counts.reduce((a, b) => a + b, 0), estBytes: estimate(counts) }];
+  return [{ bounds, tiles: counts.reduce((a, b) => a + b, 0), estBytes: estimate(bounds, counts) }];
 }
 /** Whether what is saved still covers the area (the trip's settings may have changed since). */
 export const covers = (saved: Saved, area: Area) => inside(area.bounds, saved.bounds);
@@ -176,8 +195,8 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) =>
 /** Saves an area's tiles, and the letters and icons they need. Files already saved are not fetched again, so after a break
  *  it goes on where it stopped. Throws SaveError, or the signal's reason when stopped. */
 export async function saveArea(area: Area, onProgress: (p: Progress) => void = () => {}, signal?: AbortSignal, lang = "en"): Promise<void> {
-  if (!SOURCE.offline.allowed || !supported()) throw new SaveError("unsupported");
-  if (area.tiles > SOURCE.offline.maxTiles) throw new SaveError("too_big");
+  if (!OFFLINE_RULES.allowed || !supported()) throw new SaveError("unsupported");
+  if (area.tiles > OFFLINE_RULES.maxTiles) throw new SaveError("too_big");
   // One save at a time on this phone, whatever tab or trip it is for: the limit of 4 requests is for all of them.
   if (!navigator.locks) return save(area, onProgress, signal, lang);
   return navigator.locks.request("tm-map-save", { ifAvailable: true }, (lock) => { if (!lock) throw new SaveError("busy"); return save(area, onProgress, signal, lang); });
@@ -185,7 +204,7 @@ export async function saveArea(area: Area, onProgress: (p: Progress) => void = (
 async function save(area: Area, onProgress: (p: Progress) => void, signal: AbortSignal | undefined, lang: string) {
   const cache = await open();
   if (!cache) throw new SaveError("unsupported");
-  const { maxBytes, parallel } = SOURCE.offline, keep = new Set<string>([NOTE]);
+  const { maxBytes, parallel } = OFFLINE_RULES, keep = new Set<string>([NOTE]);
   const letters = new Set([0, 1, 0x20, 0x25]); // Latin, Latin Extended, punctuation, and the ▲ of a peak
   const tiles = areaTiles(area.bounds), counts = { done: 0, total: tiles.length + 4 + letters.size * FONTS.length, bytes: 0 };
   let full = true;

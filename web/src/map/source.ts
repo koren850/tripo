@@ -1,11 +1,12 @@
-// Where the map comes from: OpenFreeMap's vector tiles, letters and icons, and how they are drawn. Another provider means
-// changing this file and TILE_HOST in lib/geo.js (which the security policy follows), nothing else.
+// How the map is drawn, and SOURCE, the whole description of where it comes from (docs/CONTRACTS.md). Loads with MapLibre
+// (base.ts): the styles are big. What the list screen needs before that is in provider.ts.
 //
 // styles/liberty.json and styles/fiord.json are OpenFreeMap's own styles, unchanged (https://tiles.openfreemap.org/styles/…,
 // December 2026; code BSD 3-Clause, design CC BY 4.0). They are part of the app, so the map needs no request for its style.
 // Everything we change is below. Every address in them becomes tm://…, which offline.ts answers from the saved map or the net.
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
-import { OFFLINE, TILE_HOST } from "../../../lib/geo.js";
+import { OFFLINE } from "../../../lib/geo.js";
+import { CREDITS, OFFLINE_RULES, PROVIDER, TILE_JSON } from "./provider";
 import liberty from "./styles/liberty.json" with { type: "json" };
 import fiord from "./styles/fiord.json" with { type: "json" };
 
@@ -17,21 +18,8 @@ export type MapSource = {
   offline: { allowed: boolean; maxTiles: 3000; maxBytes: 50_000_000; parallel: 4 };
 };
 
-/** Who made the map: shown on it, always, with these links. */
-export const CREDITS: { before: string; name: string; url: string }[] = [
-  { before: "", name: "OpenFreeMap", url: "https://openfreemap.org" },
-  { before: "© ", name: "OpenMapTiles", url: "https://www.openmaptiles.org/" },
-  { before: "© ", name: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" },
-];
 /** Behind the map while it loads, and wherever there is none (map.css has the same two in #map). */
 export const GROUND = { light: "#f8f4f0", dark: "#2c3a52" };
-/** The letters both styles use. */
-export const FONTS = ["Noto Sans Regular", "Noto Sans Bold", "Noto Sans Italic"];
-const SPRITE = "ofm_f384/ofm";
-/** The address on the map host of a letter or icon file (tiles: offline.ts, from tileJson). */
-export const fileUrl = (kind: "font" | "sprite", rest: string) =>
-  kind === "font" ? `${TILE_HOST}/fonts/${rest.split("/").map((s) => encodeURIComponent(decodeURIComponent(s))).join("/")}.pbf` : `${TILE_HOST}/sprites/${SPRITE}${rest.slice("ofm".length)}`;
-
 type Layer = LayerSpecification & { layout?: Record<string, unknown>; paint?: Record<string, unknown> };
 type Change = { paint?: Record<string, unknown>; layout?: Record<string, unknown>; minzoom?: number };
 
@@ -51,7 +39,7 @@ const DARK: Record<string, Change> = {
   road_area_pier: { paint: { "fill-color": GROUND.dark } },
   road_pier: { paint: { "line-color": GROUND.dark } },
   highway_path: { paint: { "line-color": "#6d7fa3" } },
-  highway_minor: { paint: { "line-color": "#566789", "line-opacity": 1 } },
+  highway_minor: { paint: { "line-color": "#506083", "line-opacity": 1 } },
   highway_major_casing: { paint: { "line-color": "#222e44" } },
   highway_major_inner: { paint: { "line-color": "#6b7da2" } },
   highway_major_subtle: { paint: { "line-color": "#5c6d90", "line-opacity": 1 } },
@@ -103,6 +91,8 @@ function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
     if (l.id === "building") delete l.maxzoom; // Liberty's flat ones stop where its 3D ones start
     const f = l.layout?.["text-field"];
     if (f && JSON.stringify(f).includes("name")) l.layout!["text-field"] = name;
+    // Liberty compares this number without checking that it is there, and MapLibre warns about each road without one.
+    if ("filter" in l && l.filter) l.filter = JSON.parse(JSON.stringify(l.filter).replaceAll('["get","ref_length"]', '["coalesce",["get","ref_length"],99]'));
     const c = dark ? DARK[l.id] : undefined;
     if (c?.paint) l.paint = { ...l.paint, ...c.paint };
     if (c?.layout) l.layout = { ...l.layout, ...c.layout };
@@ -113,9 +103,9 @@ function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
 }
 
 export const SOURCE: MapSource = {
-  id: "ofm",
+  id: PROVIDER,
   style,
-  tileJson: `${TILE_HOST}/planet`,
+  tileJson: TILE_JSON,
   attribution: CREDITS.map((c) => `${c.before}<a href="${c.url}" target="_blank" rel="noopener">${c.name}</a>`).join(" "),
-  offline: { allowed: true, maxTiles: OFFLINE.maxTiles, maxBytes: OFFLINE.maxBytes, parallel: OFFLINE.parallel },
+  offline: OFFLINE_RULES,
 };

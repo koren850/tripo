@@ -5,13 +5,13 @@ import { create } from "zustand";
 import { useApp } from "../data/store";
 import { lang, t, tk, useT } from "../i18n";
 import { Icon } from "../ui/icons";
-import { OFFLINE } from "../../../lib/geo.js";
 import { SaveError, covers, planAreas, removeMap, saveArea, savedMap, type Area, type Progress, type Saved } from "./offline";
-import { CREDITS, SOURCE } from "./source";
+import { CREDITS, OFFLINE_RULES } from "./provider";
 
-type S = { saved: Saved | null; progress: Progress | null; error: string | null };
-/** What this phone has saved of the trip's map, and a save that is running (it goes on when the panel is closed). */
-export const useSavedMap = create<S>(() => ({ saved: null, progress: null, error: null }));
+type S = { saved: Saved | null; progress: Progress | null; error: string | null; drawn: boolean };
+/** What this phone has saved of the trip's map, and a save that is running (it goes on when the panel is closed).
+ *  drawn: the map has been on screen once, which makes the size a better guess. */
+export const useSavedMap = create<S>(() => ({ saved: null, progress: null, error: null, drawn: false }));
 const reload = async () => useSavedMap.setState({ saved: await savedMap() });
 
 let running: { stop: AbortController; done: Promise<void> } | null = null;
@@ -47,13 +47,14 @@ async function remove() {
 }
 
 const mb = (bytes: number) => t("{n} MB", { n: Math.max(1, Math.round(bytes / 1e6)) });
+const tooBig = (a: Area) => a.tiles > OFFLINE_RULES.maxTiles;
 const percent = (p: Progress) => Math.min(99, Math.floor((100 * p.done) / p.total));
 
 /** The state in words, and what can be done about it. Also usable on its own, on another screen. */
 export function OfflinePanel({ area }: { area: Area }) {
   const t = useT();
   const { saved, progress, error } = useSavedMap();
-  const tooBig = area.tiles > SOURCE.offline.maxTiles, moved = saved?.state === "saved" && !covers(saved, area);
+  const big = tooBig(area), moved = saved?.state === "saved" && !covers(saved, area);
   const save = (label: string) => <button className="btn primary" id="mapSave" onClick={() => start(area)}>{label}</button>;
   return (
     <div className="offpanel" id="offPanel">
@@ -64,17 +65,17 @@ export function OfflinePanel({ area }: { area: Area }) {
         <p className="small">{t("Keep the app open until it is done.")}</p>
         <button className="btn" id="mapStop" onClick={() => running?.stop.abort()}>{t("Stop")}</button>
       </> : <>
-        {!saved && !tooBig && <p>{t("Save the map of the trip’s area on this phone, so that it works with no connection. About {size}.", { size: mb(area.estBytes) })}</p>}
-        {!saved && tooBig && <p>{t(WHY.too_big)}</p>}
+        {!saved && !big && <p>{t("Save the map of the trip’s area on this phone, so that it works with no connection. About {size}.", { size: mb(area.estBytes) })}</p>}
+        {!saved && big && <p>{t(WHY.too_big)}</p>}
         {saved?.state === "saved" && <p>{t("Saved on this phone")} · {mb(saved.bytes)}</p>}
-        {saved?.state === "saved" && !saved.full && <p className="small">{t("The area reached the limit of {size}, so its edges show less detail.", { size: mb(OFFLINE.maxBytes) })}</p>}
+        {saved?.state === "saved" && !saved.full && <p className="small">{t("The area reached the limit of {size}, so its edges show less detail.", { size: mb(OFFLINE_RULES.maxBytes) })}</p>}
         {moved && <p>{t("The trip’s area has changed since.")}</p>}
         {saved?.state === "partial" && <p>{t("Only a part of the map is saved ({size}).", { size: mb(saved.bytes) })}</p>}
-        {error && !(tooBig && !saved) && <p className="offerr" role="alert">{t(error)}</p>}
+        {error && !(big && !saved) && <p className="offerr" role="alert">{t(error)}</p>}
         <div className="row">
-          {!saved && !tooBig && save(t("Save"))}
-          {saved?.state === "partial" && !tooBig && save(t("Continue"))}
-          {moved && !tooBig && save(t("Update"))}
+          {!saved && !big && save(t("Save"))}
+          {saved?.state === "partial" && !big && save(t("Continue"))}
+          {moved && !big && save(t("Update"))}
           {saved && <button className="btn" id="mapRemove" onClick={() => remove()}>{t("Remove")}</button>}
         </div>
       </>}
@@ -86,17 +87,17 @@ export function OfflinePanel({ area }: { area: Area }) {
 export default function MapFoot() {
   const t = useT();
   const places = useApp((s) => s.places), trip = useApp((s) => s.trip), loaded = useApp((s) => s.loaded);
-  const { saved, progress } = useSavedMap(), [open, setOpen] = useState(false);
+  const { saved, progress, drawn } = useSavedMap(), [open, setOpen] = useState(false);
   useEffect(() => { reload(); }, []);
-  const area = useMemo(() => planAreas(places.values(), trip)[0], [places, trip]);
-  const can = loaded && area && SOURCE.offline.allowed && "caches" in window;
+  const area = useMemo(() => planAreas(places.values(), trip)[0], [places, trip, drawn, open]);
+  const can = loaded && area && OFFLINE_RULES.allowed && "caches" in window;
   const fine = saved?.state === "saved" && covers(saved, area ?? { ...saved, estBytes: 0 });
   const label = progress ? `${percent(progress)}%` : fine ? "" : saved ? t("Update offline map") : t("Save map offline");
   return (
     <div className="mapfoot" onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
       {can && open && <OfflinePanel area={area} />}
       {can && <button className={`offbtn${fine && !progress ? " ok" : ""}`} id="offBtn" aria-expanded={open} aria-label={label ? undefined : t("Offline map: saved")} onClick={() => setOpen(!open)}>
-        {fine && !progress ? <Icon n="check" size={18} /> : <Icon n="map" size={18} />}{label && <span>{label}</span>}
+        <Icon n="map" size={18} />{fine && !progress && <Icon n="check" size={16} sw={3} />}{label && <span>{label}</span>}{!saved && !progress && !tooBig(area) && <small><bdi>{mb(area.estBytes)}</bdi></small>}
       </button>}
       <div className="mapcredits" dir="ltr">{CREDITS.map((c) => <span key={c.name}>{c.before}<a href={c.url} target="_blank" rel="noopener noreferrer">{c.name}</a></span>)}</div>
     </div>

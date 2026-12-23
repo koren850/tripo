@@ -7,6 +7,7 @@
 /* the foot of the map: the offline button and who made the map. It rides on the sheet, like the buttons on the right */
 .mapfoot{position:absolute;z-index:640;left:max(8px,env(safe-area-inset-left,0px));right:76px;bottom:4px;transform:translateY(calc(-1 * var(--vis,40vh)));display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-1);pointer-events:none;transition:transform var(--slide) var(--ease),opacity var(--state),visibility var(--state)}
 .mapfoot > *{pointer-events:auto}
+.mapfoot{direction:ltr}html[dir="rtl"] :is(.offbtn,.offpanel){direction:rtl} /* on the left in every language: the other buttons are always on the right */
 .sheet-dragging .mapfoot{transition:none}
 @media (max-width:859px){.sheet-high .mapfoot{opacity:0;visibility:hidden}} /* the sheet covers the map */
 @media (min-width:860px){.mapfoot{left:434px;right:84px;bottom:6px;transform:none}} /* clear of the list panel */
@@ -14,7 +15,8 @@
 .mapcredits{display:flex;flex-wrap:wrap;gap:0 var(--s-2);font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--ink)}
 .mapcredits a{color:inherit}
 .offbtn{display:inline-flex;align-items:center;gap:var(--s-2);min-width:44px;height:44px;justify-content:center;padding:0 var(--s-3);border-radius:var(--r-2);border:1px solid var(--line);background:var(--panel);color:var(--ink);box-shadow:var(--shadow-low);font-size:var(--t-14);font-weight:600;cursor:pointer}
-.offbtn.ok{padding:0;color:var(--ok)}
+.offbtn small{font-size:var(--t-12);font-weight:500;color:var(--muted)}
+.offbtn.ok{gap:2px;padding:0 var(--s-2);color:var(--ok)}
 .offpanel{width:min(300px,100%);padding:var(--s-3);border-radius:var(--r-2);background:var(--panel);box-shadow:var(--shadow);font-size:var(--t-14)}
 .offpanel p{margin:var(--s-1) 0 var(--s-2)}
 .offpanel progress{display:block;width:100%;accent-color:var(--accent)}

@@ -110,6 +110,7 @@ export default function MapView() {
         if (gone) return;
         base = addBaseMap(map, look());
         (window as any).__gl = base.gl; // for the tests
+        base.gl.once("idle", () => useSavedMap.setState({ drawn: true }));
         setNoMap(false);
       } catch (e) {
         if (gone) return;
