@@ -65,6 +65,9 @@ const goList = (page) => page.evaluate(() => document.querySelector("#back")?.cl
 async function warm(page) { await page.locator("#addBtn").evaluate((e) => e.click()); await page.locator("#f").waitFor(); await goList(page); await page.locator("#f").waitFor({ state: "detached" }); }
 async function tap(page, id, button) {
   await goList(page);
+  // a done place waits folded at the end of the list
+  await shown(page, id).or(page.locator("#doneFold[aria-expanded=false]")).first().waitFor({ state: "attached" });
+  await page.evaluate((id) => { if (!document.querySelector(`[data-id="${id}"]`)) /** @type {any} */ (document.querySelector("#doneFold[aria-expanded=false]"))?.click(); }, id);
   await shown(page, id).waitFor({ state: "attached" });
   await shown(page, id).evaluate((e) => e.click());
   await page.locator(button).evaluate((e) => e.click());
