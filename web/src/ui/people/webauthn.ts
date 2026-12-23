@@ -1,0 +1,48 @@
+// The browser's side of passkeys: from the server's options to an answer it can check, both as JSON. Written out by hand,
+// because PublicKeyCredential.parseCreationOptionsFromJSON() and toJSON() are missing in iPhones before iOS 18.4.
+import { Problem } from "./api";
+
+type Descriptor = { type: "public-key"; id: string };
+export type CreateOptions = Omit<PublicKeyCredentialCreationOptions, "challenge" | "user" | "excludeCredentials"> & {
+  challenge: string; user: { id: string; name: string; displayName: string }; excludeCredentials: Descriptor[];
+};
+export type GetOptions = Omit<PublicKeyCredentialRequestOptions, "challenge" | "allowCredentials"> & { challenge: string; allowCredentials: Descriptor[] };
+
+const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const text = (b: ArrayBuffer) => btoa(Array.from(new Uint8Array(b), (x) => String.fromCharCode(x)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const list = (l: Descriptor[]) => l.map((d) => ({ ...d, id: bytes(d.id) }));
+
+export const canUsePasskeys = () => typeof PublicKeyCredential === "function" && !!navigator.credentials;
+
+/** Ask the browser. Call it from a press of a button: Safari refuses otherwise. */
+async function ask(work: () => Promise<Credential | null>): Promise<PublicKeyCredential> {
+  if (!canUsePasskeys()) throw new Problem("no_passkeys");
+  try {
+    const c = await work();
+    if (c) return c as PublicKeyCredential;
+  } catch (e) {
+    const name = (e as Error)?.name;
+    if (name === "InvalidStateError") throw new Problem("have_passkey");
+    if (name === "NotSupportedError" || name === "SecurityError") throw new Problem("no_passkeys");
+    if (name !== "NotAllowedError" && name !== "AbortError") throw e;
+  }
+  throw new Problem("cancelled");
+}
+const answer = (c: PublicKeyCredential, response: Record<string, unknown>) =>
+  ({ id: c.id, rawId: c.id, type: c.type, authenticatorAttachment: c.authenticatorAttachment ?? undefined, clientExtensionResults: {}, response });
+
+export async function createKey(o: CreateOptions) {
+  const c = await ask(() => navigator.credentials.create({ publicKey: { ...o, challenge: bytes(o.challenge), user: { ...o.user, id: bytes(o.user.id) }, excludeCredentials: list(o.excludeCredentials) } }));
+  const r = c.response as AuthenticatorAttestationResponse;
+  return answer(c, { clientDataJSON: text(r.clientDataJSON), attestationObject: text(r.attestationObject), transports: r.getTransports?.() || [] });
+}
+export async function useKey(o: GetOptions) {
+  const c = await ask(() => navigator.credentials.get({ publicKey: { ...o, challenge: bytes(o.challenge), allowCredentials: list(o.allowCredentials) } }));
+  const r = c.response as AuthenticatorAssertionResponse;
+  return answer(c, { clientDataJSON: text(r.clientDataJSON), authenticatorData: text(r.authenticatorData), signature: text(r.signature), userHandle: r.userHandle ? text(r.userHandle) : undefined });
+}
+
+/** What a new passkey is called in the list: the kind of device it was made on. */
+export function deviceKind(ua = navigator.userAgent) {
+  return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : "";
+}
