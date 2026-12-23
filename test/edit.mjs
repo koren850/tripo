@@ -14,19 +14,12 @@ const becomes = (fits) => until(async () => fits(await place()));
 const openForm = async (d) => { await d.toList(); await d.openPlace(id); await d.click("#edit"); await d.has("#f-name"); d.sent.length = 0; };
 const save = (d) => d.click('#f button[type="submit"]');
 /** Ben's change, then wait until Anna's phone has it, under her open form. */
-const benChanges = async (body) => {
-  const { body: r } = await B.api("PATCH", path, body);
-  if (!await A.until(async ([v, id]) => { // her phone's own copy
-    for (const { name } of await indexedDB.databases()) if (/^tm-/.test(name)) { /* any store of the trip */
-      const db = await new Promise((r) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); });
-      const all = (await Promise.all([...db.objectStoreNames].map((s) => new Promise((r) => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => r(JSON.stringify(q.result)); })))).join();
-      db.close();
-      if (all.includes(`"${id}"`) && JSON.parse(`[${all.replace(/^\[|\]$/g, "").replace(/\]\s*,?\s*\[/g, ",").replace(/,,+/g, ",").replace(/^,|,$/g, "")}]`).flat(9).some((d) => d?.id === id && d.version >= v)) return true;
-    }
-    return false;
-  }, [r.version, id], 10_000)) console.log("  (Ben's change was not seen in Anna's copy; going on)");
+const benChanges = async (body, to = ["places", id]) => {
+  const { body: r } = await B.api("PATCH", `doc/${to.join("/")}`, body);
+  if (!await A.heard(to[0], to[1], r.version)) throw new Error(`Ben's change didn't reach Anna's phone: ${JSON.stringify(r)}`);
 };
 
+await A.live(); await B.live();
 await A.api("PATCH", "doc/trip/config", { fields: [{ key: "dogs", label: "Dogs welcome", type: "yesno" }, { key: "seats", label: "Seats", type: "number" }] });
 // no notes, keywords, booking or ticks at all: the form shows them as empty, which must not count as a change
 await A.api("PUT", path, { name: "Edit Test", cat: "food", lat: 38.7111, lng: -9.1367, hours: "9-17", order: 1 });
@@ -47,7 +40,7 @@ await openForm(A);
 await benChanges({ $add: { tags: ["view"] } });
 await A.p.fill("#f-tags", "terrace, wine"); await save(A);
 await becomes((x) => x.tags?.includes("wine"));
-ok("keywords added on two phones are all kept", ["terrace", "view", "wine"].every((x) => d && x) && (await place()).tags.slice().sort().join() === "terrace,view,wine", JSON.stringify((await place()).tags));
+ok("keywords added on two phones are all kept", (await place()).tags.slice().sort().join() === "terrace,view,wine", JSON.stringify((await place()).tags));
 
 // --- nothing changed in the form ---
 await openForm(A);
@@ -72,18 +65,16 @@ await A.p.uncheck("#f-must"); await A.p.fill("#f-notes", ""); await save(A);
 ok("unticking and clearing are sent", await becomes((x) => !x.must && !x.notes) && Object.keys(A.sent[0] || {}).sort().join() === "must,notes", JSON.stringify(A.sent));
 
 // --- a stored value the form can't save back can be cleared ---
-await A.api("PATCH", path, { bookUrl: "www.example.com" });
-await A.until(() => true); await openForm(A);
-if (await A.until(() => /** @type {any} */ (document.querySelector("#f-bookurl"))?.value === "www.example.com", undefined, 3000)) {
-  await A.p.fill("#f-bookurl", ""); await save(A);
-  ok("clearing a stored link without http is saved", await becomes((x) => !x.bookUrl), JSON.stringify(A.sent));
-} else ok("clearing a stored link without http is saved", false, "the form didn't show it");
+await benChanges({ bookUrl: "www.example.com" });
+await openForm(A);
+await A.p.fill("#f-bookurl", ""); await save(A);
+ok("clearing a stored link without http is saved", await becomes((x) => !x.bookUrl), JSON.stringify(A.sent));
 // a stay has no card in the list, so this goes on from the place's page the save left open
 await benChanges({ cat: "stay", to: "2030-01-05" });
 await A.has(".staybox"); await A.click("#edit"); await A.has("#f-to"); A.sent.length = 0;
 await A.p.fill("#f-to", ""); await save(A);
 ok("clearing a check-out with no check-in is saved", await becomes((x) => !x.to), JSON.stringify(A.sent));
-await A.api("PATCH", path, { cat: "food" });
+await benChanges({ cat: "food" });
 
 // --- pasted links ---
 await openForm(A);
@@ -101,8 +92,7 @@ ok("the owner has Delete, an editor hasn't", await A.count("#f-del") === 1 && aw
 const openBrief = async (x) => { await x.toList(); await x.click("#tripBtn2"); await x.click("#briefEdit"); await x.has("#bt"); x.sent.length = 0; };
 const brief = async () => (await get(t, "trip", "brief")).data.text;
 await openBrief(A);
-await B.api("PATCH", "doc/trip/brief", { text: "Ben's plan" });
-await A.says("#toast", "Ben"); // it has arrived, under the open editor
+await benChanges({ text: "Ben's plan" }, ["trip", "brief"]); // it arrives under the open editor
 await A.click("#bf .primary");
 ok("untouched trip info is not saved over the other phone's", await A.says("#toast", "No changes") && A.sent.length === 0 && await brief() === "Ben's plan", JSON.stringify(A.sent));
 await openBrief(A);

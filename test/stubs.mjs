@@ -30,10 +30,11 @@ const json = (body, type = "application/json") => ({ contentType: type, body: JS
 function map({ pathname: p }) {
   if (/^\/styles\//.test(p)) return json(STYLE);
   if (/^\/planet\/?$/.test(p)) return json(TILEJSON);
-  if (/\.(pbf|mvt)$/.test(p) && !p.startsWith("/fonts/")) return { contentType: "application/x-protobuf", body: TILE };
+  if (p.startsWith("/fonts/")) return { contentType: "application/x-protobuf", body: "" }; // a file with no letters in it
+  if (/\.(pbf|mvt)$/.test(p)) return { contentType: "application/x-protobuf", body: TILE };
   if (/^\/sprites\/.*\.json$/.test(p)) return json({});
   if (/\.(png|jpg|webp)$/.test(p)) return { contentType: "image/png", body: sprite };
-  return { status: 404, body: "" }; // letters: the app then draws with the phone's own font
+  return { status: 404, body: "" };
 }
 /** What the place search finds: one invented café in Lisbon for any words, nothing for "nowhere". @param {URL} u */
 function search(u) {

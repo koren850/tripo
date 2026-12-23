@@ -91,7 +91,12 @@ export async function tab(d) {
   const p = await d.ctx.newPage();
   p.on("pageerror", (e) => d.errors.push(e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text())) d.errors.push(m.text()); });
-  return { ...d, ...pageOf(p, d.who) };
+  /** What came in over the live connection. */
+  const news = /** @type {any[]} */ ([]);
+  p.on("websocket", (ws) => ws.on("framereceived", ({ payload }) => { try { news.push(JSON.parse(String(payload))); } catch { /* pong */ } }));
+  /** Until this page has heard of a document's version (with its form open, nothing on the screen tells). */
+  const heard = async (col, id, version) => { const r = await until(() => news.some((m) => m.type === "doc" && m.col === col && m.id === id && m.version >= version)); await sleep(100); return r; };
+  return { ...d, ...pageOf(p, d.who), news, heard };
 }
 
 /* ---------- trips ---------- */
