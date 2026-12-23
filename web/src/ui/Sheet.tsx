@@ -75,7 +75,8 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
   useEffect(() => {
     const el = sheet.current!, list = sc.current!, g = grab.current!, h = headEl.current!;
     type Track = { id?: number; x0: number; y0: number; lastY: number; lastT: number; vel: number; v0: number; drag: boolean; inHead?: boolean; target?: Element; top?: boolean; done?: boolean };
-    let st: Track | null = null, t: Track | null = null, suppress = false;
+    let st: Track | null = null, t: Track | null = null;
+    let quiet = 0, pressed = 0; // until then a click (on the handle: a click there) is only the end of a touch that has done its work
     const cur = () => sheetH() - (parseFloat(el.style.getPropertyValue("--ty")) || 0);
     const startDrag = () => { hRef.current = 0; el.classList.add("dragging"); appEl().classList.add("sheet-dragging"); };
     const track = (o: Track, y: number) => {
@@ -98,7 +99,7 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
       if (s.snap === n) setH(n); else s.setSnap(n);
     };
     const down = (e: PointerEvent) => {
-      suppress = false; // that was for the click right after a drag; this is a new touch
+      quiet = pressed = 0; // a new touch
       if (isWide() || e.button > 0 || st) return;
       const target = e.target as Element;
       if (target.closest("input,select,textarea")) return;
@@ -121,12 +122,14 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
     const up = (e: PointerEvent) => {
       if (!st || e.pointerId !== st.id) return;
       const o = st; st = null;
-      if (o.drag) { suppress = true; setTimeout(() => (suppress = false), 400); settle(e.type === "pointercancel" ? 0 : o.vel); return; }
-      if (e.type === "pointerup" && o.inHead && !o.target!.closest("button,a,label")) {
+      if (o.drag) { quiet = performance.now() + 400; settle(e.type === "pointercancel" ? 0 : o.vel); return; }
+      // (The handle is a button, but not every tap makes a click: a browser swallows the one right after a fling.)
+      if (e.type === "pointerup" && o.inHead && (o.target!.closest("#handle") || !o.target!.closest("button,a,label"))) {
+        pressed = performance.now() + 400;
         cycle();
       }
     };
-    const click = (e: MouseEvent) => { if (suppress) { suppress = false; e.preventDefault(); e.stopPropagation(); } };
+    const click = (e: MouseEvent) => { if (performance.now() < ((e.target as Element).closest("#handle") ? Math.max(quiet, pressed) : quiet)) { quiet = pressed = 0; e.preventDefault(); e.stopPropagation(); } };
     const ts = (e: TouchEvent) => {
       t = null;
       if (isWide() || useApp.getState().snap < 2 || e.touches.length > 1) return;
@@ -143,7 +146,7 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
       }
       if (t.drag) { if (e.cancelable) e.preventDefault(); track(t, y); }
     };
-    const te = () => { if (t && t.drag) { suppress = true; setTimeout(() => (suppress = false), 400); settle(t.vel); } t = null; };
+    const te = () => { if (t && t.drag) { quiet = performance.now() + 400; settle(t.vel); } t = null; };
     el.addEventListener("pointerdown", down);
     addEventListener("pointermove", move, { passive: false });
     addEventListener("pointerup", up); addEventListener("pointercancel", up);

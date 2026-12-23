@@ -21,6 +21,11 @@ await p.focus("#handle"); await key("Enter");
 ok("Enter opens it half", Math.abs(await settled() - half) < 5);
 ok("the handle says what it does", /half open/.test(await p.getAttribute("#handle", "aria-label") || "") && await p.getAttribute("#handle", "aria-expanded") === "true");
 
+// By mouse: one press is one step
+await p.focus("#handle"); await key("End"); await settled(); await p.locator("#handle").click(); const once = await settled(); await sleep(500); await p.locator("#handle").click();
+ok("a press on the handle is one step: half, then full", Math.abs(once - half) < 5 && Math.abs(await settled() - full) < 5, `${once}`);
+await p.locator("#handle").click(); await settled();
+
 // A place and back
 await p.focus('[data-id="tasca"]'); await key("Enter"); await D.has(".dtitle");
 ok("a place opens with the focus on its name", await until(async () => /Tasca/.test(await p.evaluate(() => document.activeElement?.textContent || ""))), await at());
