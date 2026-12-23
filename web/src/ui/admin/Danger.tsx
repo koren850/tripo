@@ -9,6 +9,7 @@ import { Wrong, useWork } from "../people/ui";
 import { TRASH_DAYS, site } from "../home/api";
 import { DeleteTrip } from "../home/Move";
 
+/** Settings → Archive or delete. */
 export function Danger() {
   const t = useT(), host = useHost(), { busy, problem, run } = useWork(), archived = useApp((s) => s.status === "archived"), [del, setDel] = useState(false), title = tripTitle();
   if (host.loading || host.failed || host.need) return (

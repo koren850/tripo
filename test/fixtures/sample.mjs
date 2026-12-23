@@ -7,7 +7,9 @@ import sharp from "sharp";
 import { addTexts, zipTo } from "../../lib/archive.js";
 
 const T0 = 1_780_000_000_000;
+/** How many different photos the sample trip uses. */
 export const PHOTOS = 40;
+/** The id of the photo of place number i. */
 export const photoId = (i) => ((i % PHOTOS) + 1).toString(16).padStart(32, "a");
 
 const CONFIG = {

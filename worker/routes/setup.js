@@ -1,4 +1,4 @@
-// The host: whoever runs this install. Runs inside the Registry. Contract: docs/CONTRACTS.md, "Signing in" and "HTTP API".
+// The host: whoever runs this install. Runs inside the Registry. The rules: docs/CONTRACTS.md, "Signing in"; the routes: docs/API.md.
 //   GET    /setup                       the host's page (setup-page.js): works before anything else does
 //   POST   /setup {secret}              a session that can only create a host passkey. Also the way back in
 //   GET    /api/host                    {passkey?: "create" | "confirm", fresh, log?} · DELETE: sign out this device
@@ -236,6 +236,7 @@ const FRESH = {
 };
 
 const level = (routes, need) => Object.fromEntries(Object.entries(routes).map(([k, run]) => [k, { need, run }]));
+/** Every route here with what it needs: 0 nothing, 1 a host session, 2 with a checked passkey, 3 checked in the last minutes. */
 export const ROUTES = table(level(OPEN, 0), level(SESSION, 1), level(HOSTS, 2), level(FRESH, 3));
 
 /** @param {Request} req @param {Registry} reg @returns {Promise<Response>} */

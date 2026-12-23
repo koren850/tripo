@@ -13,6 +13,7 @@ const MIGRATIONS = [REGISTRY_SQL];
 /** @typedef {{id: string, slug: string, name: string, status: string, created_at: number, deleted_at: number | null}} TripRow */
 const TRIPS = "SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at FROM trips t JOIN slugs s ON s.trip_id = t.id AND s.current = 1";
 
+/** The one object of a site that knows all trips: their addresses, the host and the codes. It holds nothing of what is in a trip. */
 export class Registry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);

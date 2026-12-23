@@ -31,6 +31,7 @@ export function useOnline() {
 const near = () => (TRIP.bounds[1][1] - TRIP.bounds[0][1] < 60 ? TRIP.center : undefined);
 const spotOf = (p: At) => ({ name: "", cat: "", ...p }) as Place, away = (p: At) => walkTxt(walk(spotOf(p)));
 
+/** Say where a place is: search, a link, here, or a point on the map. */
 export function Where({ at, label, address, onPick, onName, children }: {
   at: At | null; label: string; address?: string;
   onPick: (c: Chosen) => void;

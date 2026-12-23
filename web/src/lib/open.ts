@@ -2,14 +2,18 @@
 // not in them is unknown, an empty list is closed, and an end before its start is after midnight.
 import { TRIP } from "./trip";
 
+/** One day's opening hours: [from, to] in "HH:MM". */
 export type Hours = [string, string][];
+/** The keys of the days in OpenHours. */
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+/** A place's hours that the app can calculate with (docs/CONTRACTS.md, "Fields of a place"). */
 export type OpenHours = Partial<Record<(typeof DAYS)[number], Hours>> & { except?: Record<string, Hours> };
 /** A day (YYYY-MM-DD) and the minutes since its midnight. */
 export type Clock = { day: string; min: number };
 
 const FULL = 1440;
 const minutes = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+/** The date n days after a date. */
 export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const weekday = (day: string) => DAYS[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7];
 /** One day's hours as minutes, in order; an end after midnight is more than 1440. null: unknown. */
@@ -20,6 +24,7 @@ function hoursOn(open: OpenHours, day: string): [number, number][] | null {
 }
 const text = (min: number) => `${String(Math.floor((min % FULL) / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
+/** Whether a place is open now, and until or from when. */
 export type OpenState = { open: true; until: string | null } | { open: false; today: boolean; next: { day: string; inDays: number; at: string } | null };
 /** null: nothing is known about now. until: null when it stays open past tomorrow's first hours. today: it opens at some
  *  time today, or was open. next: when it opens again, if that is known. */
@@ -64,5 +69,7 @@ export function weekOf(open: OpenHours): [string, string, Hours][] {
   });
   return out;
 }
+/** Open the whole day. */
 export const allDay = (h: Hours) => h.length === 1 && h[0][0] === "00:00" && (h[0][1] === "24:00" || h[0][1] === "00:00");
+/** "09:00–12:00, 14:00–18:00" */
 export const hoursText = (h: Hours) => h.map(([a, b]) => `${a}–${b}`).join(", ");

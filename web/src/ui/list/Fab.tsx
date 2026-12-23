@@ -5,6 +5,7 @@ import { locateTap, useLoc } from "../../lib/locate";
 import { mayEdit } from "../../lib/roster";
 import { Icon } from "../icons";
 
+/** The round buttons on the map. */
 export function Fab() {
   const t = useT();
   const canEdit = useApp((s) => mayEdit(s.role)), loc = useLoc((s) => s.mode);

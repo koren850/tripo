@@ -12,6 +12,7 @@ import { Icon } from "../icons";
 export const useStarting = () => useApp((s) => s.role === "owner" && s.loaded && s.status === "active" && !s.startOff) && local.get("start") === "1";
 /** A file or copy that didn't arrive whole (Unfinished.tsx), for its owner also when it stopped before anything was sent. */
 export const useUnfinished = () => useApp((s) => s.loaded && s.status === "active" && (s.importing || (s.role === "owner" && !s.places.size && !!local.get("copy"))));
+/** "First steps" on top of a new trip's list. */
 export function Checklist() {
   const t = useT(), places = useApp((s) => s.places), others = useApp((s) => s.roster.length > 1), saved = useSavedMap((s) => s.saved?.state === "saved"), area = useApp((s) => !!s.trip.offline || s.places.size > 0);
   const [asked, setAsked] = useState(() => local.get("asked") === "1"); // an invitation takes time: opening People counts

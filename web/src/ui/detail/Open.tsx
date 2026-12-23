@@ -18,6 +18,7 @@ export function OpenNow({ p }: { p: Place }) {
   );
 }
 
+/** The opening hours, and whether it is open now. */
 export function HoursBlock({ p }: { p: Place }) {
   const t = useT(), open = p.open && typeof p.open === "object" ? p.open : {}, now = tripClock().day;
   const week = weekOf(open).map(([a, b, h]) => [a, a === b ? dayName(a, locale()) : `${dayName(a, locale())} – ${dayName(b, locale())}`, h] as const);

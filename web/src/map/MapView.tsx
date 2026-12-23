@@ -124,6 +124,7 @@ const canDraw = () => { const gl = document.createElement("canvas").getContext("
 /** Once the page has nothing more urgent to do. */
 const whenIdle = (go: () => void) => { "requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300); };
 
+/** The map with its pins: Leaflet for touches and pins, the drawn map (base.ts) below it. */
 export default function MapView() {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);

@@ -33,6 +33,7 @@ import type { OpenHours } from "./open";
 import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFields, tripFilters, type FieldRule, type TripField } from "../../../lib/shared.js";
 
 /* ---------- stays: where each person sleeps (cat "stay"; "trip" is the old name) ---------- */
+/** Whether it is where people sleep ("trip" is an old word for it). */
 export const isStay = (p?: Place | null) => !!p && (p.cat === "stay" || p.cat === "trip");
 export { STAY_TYPES };
 const KINDS: Record<string, string> = { apartment: tk("apartment"), hotel: tk("hotel"), house: tk("house"), hostel: tk("hostel"), camping: tk("campsite"), hut: tk("mountain hut") };
@@ -73,6 +74,7 @@ export function stayLabel(p: Place, me: string | null, mid = false): string {
 /** The viewer's stay: distances are measured from here (sync sets it when places or the person change).
  *  Until a stay is known (or if it has no position): the trip centre. */
 export const HOME = { lat: TRIP.center.lat, lng: TRIP.center.lng, id: null as string | null };
+/** Whose stay distances start from: the place, or undefined for the trip's centre. Changes HOME, so set homeId in the store too. */
 export const setHome = (p: Place | undefined, id: string | null) => {
   const at = hasPos(p) ? p : TRIP.center;
   HOME.lat = at.lat; HOME.lng = at.lng; HOME.id = hasPos(p) ? id : null;
@@ -133,12 +135,15 @@ const SUB_IO: Record<string, Record<string, "in" | "out" | undefined>> = Object.
 export let TRIP_IDEAS: [string, string][] | null = null;
 /** The trip's own quick filters (trip/config.filters). */
 let OWN_FILTERS: TripFilter[] = [];
+/** One of the trip's own quick filters (trip/config.filters). */
 export type TripFilter = { key: string; emoji: string; label: string; tags?: string[]; subs?: string[]; field?: FieldRule; tr?: Record<string, string> };
 /** The trip's own place fields (trip/config.fields), e.g. distance, ascent, difficulty. */
 export let FIELDS: TripField[] = [];
 /** The fields a place of this category has (stays have none unless a field names "stay"). */
 export const fieldsFor = (cat?: string) => { const k = catOf(cat); return FIELDS.filter((f) => (f.cats?.length ? f.cats.includes(k) : k !== "stay")); };
+/** The name of a trip's own field, in the person's language. */
 export const fieldLabel = (f: TripField) => f.tr?.[lang()]?.label || t(f.label);
+/** The name of one of its choices. */
 export const optLabel = (f: TripField, key: string) => { const o = f.options?.find(([k]) => k === key); return o ? f.tr?.[lang()]?.options?.[key] || t(o[1]) : key; };
 /** A field's value as shown: "12.5 km", "Moderate", "Yes". Empty when the place has none. */
 export const fieldText = (f: TripField, v: unknown) =>
@@ -153,6 +158,7 @@ export const ruleOk = (p: Place, r: FieldRule) => {
   if (r.max !== undefined && !(typeof v === "number" && v <= r.max)) return false;
   return true;
 };
+/** Take the categories, fields and filters from the trip's settings. Changes CATS, SUBS, FIELDS, QUICK and TRIP_IDEAS; the store must change after it, or no screen shows it. */
 export function setCategories(cfg: unknown) {
   const c = tripCategories(cfg);
   for (const o of [CATS, SUBS, SUB_IO]) for (const k of Object.keys(o)) delete (o as Record<string, unknown>)[k];
@@ -170,6 +176,7 @@ export function setCategories(cfg: unknown) {
   TRIP_IDEAS = Array.isArray(o.ideas) ? o.ideas : o.base === "none" ? [] : null;
 }
 const local = (c: string) => CATS[catOf(c)]?.tr?.[lang()];
+/** The name of a sub-category, or "". */
 export const subName = (c?: string, s?: string) => {
   const k = catOf(c), x = SUBS[k]?.find(([key]) => key === s);
   return x ? local(k)?.subs?.[x[0]] || t(x[1]) : "";
@@ -184,9 +191,13 @@ export const isIndoor = (p: Place) => {
   const k = catOf(p.cat), io = own(SUB_IO[k] || {}, p.sub);
   return io ? io === "in" : !!CATS[k]?.indoor;
 };
+/** Costs nothing (by its tag). */
 export const isFree = (p: Place) => has(p, "free");
+/** Good for vegetarians. */
 export const vegOk = (p: Place) => p.veg === "great" || p.veg === "ok" || has(p, "vegetarian", "vegan");
+/** Quiet or moderate. */
 export const notCrowded = (p: Place) => p.crowd === "quiet" || p.crowd === "moderate";
+/** A quick filter: a chip that shows only the places that pass its test. own: the trip's own one. */
 export type Quick = { k: string; emoji: string; label: string; test: (p: Place) => boolean; own?: TripFilter };
 const BUILT_IN: Quick[] = [
   { k: "veg", emoji: "🌱", label: tk("Vegetarian"), test: vegOk },
@@ -201,11 +212,15 @@ const ownFilter = (f: TripFilter): Quick => {
 /** The "Only" quick filters, in the order shown: the built-in ones, then the trip's own (e.g. 🎄 Christmas on a December
  *  trip). A filter only appears when some place of the trip passes it. Keys are the on/off switches in the store (Fx). */
 export let QUICK: Quick[] = [...BUILT_IN];
+/** Its name in the person's language. */
 export const quickLabel = (q: Quick) => q.own?.tr?.[lang()] || t(q.label);
+/** How full a place gets: [name, colour]. */
 export const CROWD: Record<string, [string, string]> = { quiet: [tk("Quiet"), "#2f9e44"], moderate: [tk("Moderate"), "#f08c00"], busy: [tk("Busy"), "#e8590c"], packed: [tk("Packed"), "#e03131"] };
 /** A stable pastel colour per person, by id (an assistant is always purple). */
 const PASTELS = ["#cfe3ff", "#ffd6e5", "#d3f9d8", "#fff3bf", "#ffe8cc", "#d0ebff", "#f3d9fa", "#c5f6fa"];
+/** The colour of what assistants did. */
 export const ASSISTANT_COLOR = "#eadcff";
+/** The colour of a person. */
 export const personColor = (id: string) => PASTELS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
 /** Who it suits best, as person ids. */
 export const forWho = (p: Place) => (Array.isArray(p.for) ? p.for : []);
@@ -214,13 +229,16 @@ export const byAssistant = (p: Place) => p.by === "assistant" || p.by === "claud
 
 /** A place's category key (an unknown or hidden one shows as the first category). */
 export const catOf = (c?: string) => (c === "trip" ? "stay" : c && Object.hasOwn(CATS, c) ? c : Object.keys(CATS)[0] || "stay");
+/** The name of a category in the person's language. */
 export const catName = (c?: string) => { const k = catOf(c); return local(k)?.name || t(CATS[k]?.n || k); };
 /** Colours for categories that have none of their own: picked from the key, so each keeps its colour. */
 const AUTO = ["#2f5fd0", "#c2461f", "#0b7a69", "#c63c80", "#7a49c2", "#8f6208", "#237433", "#e03131", "#1c7ed6", "#7b5e3b", "#c0396b", "#495057"];
+/** A colour for a category without its own. */
 export const autoColor = (k: string) => AUTO[[...k].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % AUTO.length];
 /** The category colour: its own (the defaults have theirs in lib/shared.js), else one picked from its key. Stays follow
  *  the theme (styles.css --c-stay). */
 export const col = (c?: string) => { const k = catOf(c); return k === "stay" ? CATS[k]?.color || "var(--c-stay)" : CATS[k]?.color || autoColor(k); };
+/** The icon of a category, as SVG text. */
 export const catSvg = (c?: string, stroke = "currentColor") =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(c)]?.i || ICONS.star}</svg>`;
 /** One icon by name or emoji (the category editor's picker). */
@@ -254,11 +272,14 @@ export const walkTxt = (m: number | null) => {
   if (TRIP.travel === "hike") return t("{dist} away", { dist: dist(m) }); // straight line: trails wind
   return m < 2800 ? t("{n} min walk", { n: Math.round(m / 80) }) : t("{dist} · public transport", { dist: dist(m) });
 };
+/** Too far to walk (over about 35 minutes). */
 export const far = (p: Place) => TRIP.travel === "walk" && (walk(p) ?? 0) > 2800;
 
 /** Only http(s) links ever reach an href (data comes from people and from Claude). */
 export const safeUrl = (u?: string) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
+/** Directions to the place in Google Maps. */
 export const dirUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : far(p) ? "transit" : "walking"}`;
+/** The place in Google Maps: its own link, or a search for it. */
 export const gmapsUrl = (p: Place) => safeUrl(p.gmaps) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(wholeText(`${p.name || ""}, ${p.address || TRIP.city}`))}`;
 /** The place's links, with the Instagram posts older versions kept as codes. Without a title: the site's name, numbered
  *  when there are several of one site. */
@@ -295,6 +316,7 @@ export const blobUrl = (a: string, small = false) => `${photos}${a.slice(6)}${sm
 const isAsset = (a: unknown): a is string => typeof a === "string" && /^asset:[0-9a-f]{32}$/.test(a);
 /** The gallery: up to MAX_GALLERY more photos besides the main one (place.imgs). */
 export const MAX_GALLERY = 6;
+/** The photos besides the main one. */
 export const galleryOf = (p: Place) => (Array.isArray(p.imgs) ? p.imgs.filter(isAsset).slice(0, MAX_GALLERY) : []);
 /** Full-size and small image URLs. Uploaded photos (asset:<id>) have unique ids, so they never get stuck in a cache. */
 export function imgSrc(p: Place, small = false): string {
@@ -311,11 +333,13 @@ export function creditOf(p: Place, asset: string) {
   return out.author || out.license || out.source ? out : null;
 }
 
+/** "2027-04-12" → "12 April", in the person's language. */
 export const niceDate = (d?: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || "");
   if (!m) return d || "";
   return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long" }).format(new Date(+m[1], +m[2] - 1, +m[3]));
 };
+/** The place's keywords, whatever an import left there. */
 export const tagsOf = (p: Place) => (Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === "string") : []);
 /** The keywords typed in the form (comma separated). One that is stored already stays exactly as stored: imported ones can
  *  have capitals, commas or more than 40 characters. Only new ones are made lower case and cut, and only while there is room. */

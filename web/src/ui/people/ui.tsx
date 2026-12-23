@@ -32,8 +32,10 @@ export function useList<T>(get: () => Promise<T>) {
   }, [get]);
   return { list, got, failed, load, asked: useCallback(() => last.current, []) };
 }
+/** What went wrong, read out by a screen reader. */
 export const Wrong = ({ text }: { text: string | null }) => (text ? <p className="pwrong" role="alert">{text}</p> : null);
 
+/** How long ago, in words. */
 export const ago = (ms?: number | null) => {
   if (!ms) return tt("never");
   const m = Math.round((Date.now() - ms) / 60000);
@@ -42,9 +44,12 @@ export const ago = (ms?: number | null) => {
 };
 /** A moment to come, on this phone's clock. */
 export const until = (ms: number) => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+/** "3 days" */
 export const days = (n: number) => tn(n, "{n} day", "{n} days");
 
+/** The roles as the app calls them. */
 export const ROLE: Record<Role, string> = { owner: tk("Owner"), editor: tk("Can edit"), member: tk("Can join in"), viewer: tk("Can only view"), assistant: tk("Assistant") };
+/** What each may do, in one line. */
 export const ROLE_MEANS: Record<Role, string> = {
   owner: tk("Everything, also people and settings. Needs a passkey."),
   editor: tk("Adds and changes places and the trip info."),
@@ -55,6 +60,7 @@ export const ROLE_MEANS: Record<Role, string> = {
 /** How long an invitation works (LIMITS.inviteDays allows 1 to 30). */
 export const DAYS = [1, 3, 7, 14, 30];
 
+/** A labelled choice. */
 export function Pick<T extends string | number>({ label, value, options, onChange, disabled }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
   return (
     <label className="pfield">{label}
@@ -74,6 +80,7 @@ export function Qr({ text, label }: { text: string; label: string }) {
   return <svg className="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shapeRendering="crispEdges"><path fill="#fff" d={`M0 0h${size}v${size}H0z`} /><path d={d} /></svg>;
 }
 
+/** Put a text on the clipboard, and say so. */
 export async function copy(text: string) {
   const { toast } = useApp.getState();
   try { await navigator.clipboard.writeText(text); toast(tt("Copied")); } catch { toast(tt("Couldn’t copy")); }

@@ -4,6 +4,7 @@ import { distanceM } from "../../../../lib/geo.js";
 import { hasPos, type Place } from "../../lib/places";
 
 type Known = { id: string; name: string; at: { lat: number; lng: number } | null; words: string[] };
+/** A place to compare with those that are there. */
 export type Candidate = { name: string; lat?: number | null; lng?: number | null };
 const norm = (s?: string) => (s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, "");
 const SAME_NAME_M = 300, ALIKE_M = 60, SAME_SPOT_M = 2;

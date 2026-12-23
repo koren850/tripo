@@ -19,6 +19,7 @@ import Unfinished from "../home/Unfinished";
 import { ChooseFile, ExportTrip, Inside, said } from "../home/Move";
 import { Trouble, useFields, useSave, useUnsaved } from "./save";
 
+/** Settings → Export. */
 export function Export() {
   const t = useT(), places = useApp((s) => s.places), [stays, setStays] = useState(false);
   const list = [...places.values()].filter((p) => stays || !isStay(p)), there = list.filter((p) => p.lat != null && p.lng != null);
@@ -74,6 +75,7 @@ export function Import() {
   );
 }
 
+/** All settings as text. */
 export function Raw() {
   const t = useT(), s = useSave(), write = (d: Record<string, unknown>) => JSON.stringify(d, null, 2), { f: json, setF: setJson, sent, answered } = useFields(() => write(s.data));
   useUnsaved(json !== write(s.data));

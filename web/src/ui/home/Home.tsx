@@ -77,6 +77,7 @@ function Menu({ x, host, onClose, go, act }: { x: Item; host: boolean; onClose: 
 }
 
 const hashNow = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } };
+/** The page without a trip: your trips, and the screens to make one or get into one. */
 export default function Home() {
   const t = useT(), host = useHost(), [hash, setHash] = useState(hashNow), [state, setState] = useState<{ online: boolean; trips: HomeTrip[] } | null>(null);
   const [all, setAll] = useState<SiteTrip[] | null>(null), [allFailed, setAllFailed] = useState<string | null>(null), [menu, setMenu] = useState<string | null>(null), toast = useApp((s) => s.toastMsg);

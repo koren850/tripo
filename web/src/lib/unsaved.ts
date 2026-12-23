@@ -9,4 +9,5 @@ export function useUnsaved(yes: boolean) {
   useDraft(yes);
   useEffect(() => { if (!yes) return; open++; return () => { open--; }; }, [yes]);
 }
+/** Whether closing the screen now would lose something. */
 export const unsaved = () => open > 0;

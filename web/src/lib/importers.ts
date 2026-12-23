@@ -4,6 +4,7 @@
 import { unzipSync } from "fflate";
 import { isLink, pinFromLink } from "../../../lib/maplink.js";
 
+/** One place as a file describes it. */
 export type Imported = {
   name: string; lat?: number; lng?: number;
   address?: string; about?: string; notes?: string;
@@ -18,6 +19,7 @@ export class ImportError extends Error {
   code: "unknown" | "broken" | "columns" | "linked" | "empty" | "too_large";
   constructor(code: ImportError["code"]) { super(code); this.code = code; }
 }
+/** The most that one file may bring, and how big it may be. */
 export const MAX_PLACES = 500, MAX_BYTES = 10_000_000;
 
 /* ---------- texts ---------- */

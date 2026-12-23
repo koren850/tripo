@@ -1,4 +1,5 @@
-// The whole app: one Worker (pages, API, live sockets, connector). See docs/CONTRACTS.md.
+// The whole app: one Worker (pages, API, live sockets, connector). See docs/ARCHITECTURE.md.
+// Its variables (SETUP_SECRET, PHOTO_HOSTS) are not here: docs/OPERATIONS.md, "Settings of the Worker".
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tripopotamus",

@@ -13,6 +13,7 @@ export const api = (path: string) => `/t/${HERE.id}/api/${path}`;
 /* What this trip keeps in the browser, by name. The Not saved list and the waiting edits have a database of their own, so
    that signing out (which drops the copy of the trip) keeps them. */
 export const copyDb = (id = HERE.id) => `tm-${id}`;
+/** The database of edits that wait or were refused (outbox.ts). */
 export const editsDb = (id = HERE.id) => `tm-edits-${id}`;
 export const photoCache = (id = HERE.id) => `tm-media-${id}`; // web/sw.template.js uses the same name
 /** The trip's files on this phone: its photos, and the map saved for offline use (web/src/map/offline.ts). */
@@ -28,6 +29,7 @@ export const local = {
 // old: earlier addresses. They keep leading to the trip, also offline, until another trip takes them.
 type Known = Record<string, { slug: string; name?: string; old?: string[] }>;
 const KNOWN = "tm.trips";
+/** The trips this phone knows, by id. */
 export function known(): Known {
   try { const k = JSON.parse(localStorage.getItem(KNOWN) || "{}"); return k && typeof k === "object" ? k : {}; } catch { return {}; }
 }

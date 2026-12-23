@@ -4,6 +4,7 @@ import { field, useT } from "../../i18n";
 import { own } from "../../lib/own";
 import { fmtN } from "../list/badges";
 
+/** The rating, and how full it gets. */
 export function RatingCrowd({ p }: { p: Place }) {
   const t = useT();
   const c = own(CROWD, p.crowd);

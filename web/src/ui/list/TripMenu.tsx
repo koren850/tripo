@@ -7,6 +7,7 @@ import { useGroup } from "../../lib/roster";
 import { useT } from "../../i18n";
 import { Icon, type IconName } from "../icons";
 
+/** The menu behind the ⋯ button. */
 export function TripMenu() {
   const t = useT(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role), homeId = useApp((s) => s.homeId), sec = useApp((s) => s.secUnseen), group = useGroup(), owner = role === "owner";

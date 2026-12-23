@@ -39,6 +39,7 @@ function ShiftStays({ by, onDone }: { by: number; onDone: () => void }) {
     </div>
   );
 }
+/** The name, city, dates and time zone of the trip. */
 export function Basics() {
   const t = useT(), s = useSave(), read = (d: Data) => ({ title: str(d.title), city: str(d.city), start: str(d.start), end: str(d.end), tz: str(d.tz) });
   const { f, setF, sent, answered } = useFields(() => read(s.data)), [shift, setShift] = useState(0), set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -78,6 +79,7 @@ export function Basics() {
 }
 
 /* ---------- cover and address ---------- */
+/** The trip's colour and its page address. */
 export function Cover() {
   const t = useT(), s = useSave(), trip = useApp((x) => x.trip), [color, setColor] = useState(() => str(s.data.color));
   const { busy, problem, run } = useWork(), [slug, setSlug] = useState(HERE.slug), [now, setNow] = useState(HERE.slug), good = okSlug(slug), shown = colorOf({ id: HERE.id, color });
@@ -111,6 +113,7 @@ export function Cover() {
 }
 
 /* ---------- map look and distances ---------- */
+/** How the map looks, and how distances are shown. */
 export function Look() {
   const t = useT(), s = useSave(), read = (d: Data) => ({ travel: d.travel === "drive" || d.travel === "hike" ? d.travel : "walk", units: d.units === "mi" ? "mi" : "km", mapStyle: d.mapStyle === "topo" ? "topo" : "streets" });
   const { f, setF, sent, answered } = useFields(() => read(s.data));

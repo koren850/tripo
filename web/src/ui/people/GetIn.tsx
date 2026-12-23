@@ -9,6 +9,7 @@ import { Tripo } from "../Tripo";
 import { Wrong, useWork } from "./ui";
 import { askKey, type GetOptions } from "./webauthn";
 
+/** Where a sign-in leads: a trip, or the host's page. */
 export type In = { id?: string; slug?: string | null; host?: boolean };
 /** Sign in with a passkey alone: it says itself which trip, or the host, it is for. */
 export async function passkeySignIn(): Promise<In> {

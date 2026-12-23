@@ -6,6 +6,7 @@ import { Dialog, checkKey, sure } from "./sure";
 import { Wrong, ago, useWork } from "./ui";
 import { createKey, deviceKind, type CreateOptions } from "./webauthn";
 
+/** Make a passkey on this device and save it on the server. */
 export const makeKey = async (keys: KeyApi, options?: CreateOptions) => { await keys.create(await createKey(options || await keys.options("create")), deviceKind()); };
 type Need = { need: "create" | "confirm"; tripId: string; onDone: () => void };
 

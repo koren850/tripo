@@ -19,6 +19,7 @@ function layer(name, type, geometry, tags) {
   return bytes(3, [...number(15, 2), ...text(1, name), ...bytes(2, feature), ...tags.flatMap(([k]) => text(3, k)), ...tags.flatMap(([, v]) => bytes(4, text(1, v))), ...number(5, 4096)]);
 }
 const box = (x1, x2) => [9, zig(x1), 0, 26, zig(x2 - x1), 0, 0, zig(4096), zig(x1 - x2), 0, 15];
+/** The map tile that every test gets. */
 export const TILE = Buffer.from([
   ...layer("landcover", 3, box(0, 4096), [["class", "grass"], ["subclass", "park"]]),
   ...layer("water", 3, box(0, 2048), [["class", "lake"]]),

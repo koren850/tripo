@@ -1,12 +1,15 @@
-// The server's routes for people, devices and passkeys, as these screens call them (docs/CONTRACTS.md, "Signing in").
+// The server's routes for people, devices and passkeys, as these screens call them (docs/API.md).
 // The trip is always named by its id, so nothing here depends on which trip the rest of the app has open.
 import { t } from "../../i18n";
 import type { CreateOptions, GetOptions } from "./webauthn";
 
+/** The roles, as in lib/schema.d.ts. */
 export type Role = "owner" | "editor" | "member" | "viewer" | "assistant";
 /** Who is signed in: `me` of GET docs. passkey: what to ask of them now ("create", or "confirm": show it once more). */
 export type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" };
+/** A device where a person is signed in. */
 export type Device = { id: string; device: string | null; created_at: number; last_seen: number | null };
+/** An invitation that still works. person_id null: the group link. */
 export type Invite = { id: string; person_id: string | null; role: Role | null; created_at: number; expires_at: number; max_uses: number; uses: number };
 /** What only an owner gets is optional. owner_until: is to be an owner, once their passkey is there. */
 export type Person = {
@@ -14,8 +17,11 @@ export type Person = {
   max_devices?: number; revoked_at?: number | null; owner_until?: number | null; passkeys?: number; connected?: boolean;
   invite?: Invite | null; devices?: Device[];
 };
+/** What the trip's settings let assistants do. */
 export type Allow = { delete?: boolean; settings?: boolean };
+/** One of your passkeys. */
 export type PasskeyRow = { id: string; label: string | null; created_at: number; last_used: number | null };
+/** Where a sign-in leads. */
 export type Trip = { id: string; slug: string | null };
 
 /** code: the server's error code, or "offline" (no answer), or "cancelled" and "no_passkeys" (webauthn.ts). */
@@ -23,6 +29,7 @@ export class Problem extends Error {
   constructor(public code: string, message = code) { super(message); }
 }
 
+/** One request to the server. Throws a Problem when it is refused or there is no answer. */
 export async function call<T = { ok: true }>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   let r: Response;
   try {
@@ -51,10 +58,14 @@ const keyApi = (base: string): KeyApi => ({
   list: async () => { const r = await call<PasskeyRow[] | { passkeys: PasskeyRow[] }>("GET", `${base}/passkeys`); return Array.isArray(r) ? r : r.passkeys; },
   remove: (id) => call("DELETE", `${base}/passkeys/${encodeURIComponent(id)}`),
 });
+/** The host's passkeys. */
 export const hostKeys = keyApi("/api/host");
+/** An owner's passkeys in one trip. */
 export const tripKeys = (tripId: string) => keyApi(`/t/${tripId}/api`);
 
+/** An invitation that was just made: the server can't show it again. */
 export type NewLink = { join: string; expires_at: number };
+/** Everything about the people of one trip. */
 export function peopleApi(tripId: string) {
   const at = `/t/${tripId}/api`, one = (id: string) => `${at}/people/${encodeURIComponent(id)}`;
   return {

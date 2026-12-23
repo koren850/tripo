@@ -2,3 +2,5 @@
 # Opens /setup, where the host makes a passkey (also the way back in after losing it). At least 20 random characters, for
 # example from: openssl rand -base64 24. Without it, setup stays closed.
 SETUP_SECRET=
+# Optional: more sites that assistants may take photos from (docs/OPERATIONS.md, "Photos from other sites").
+# PHOTO_HOSTS=images.example.org, *.example.net

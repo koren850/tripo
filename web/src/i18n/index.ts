@@ -9,8 +9,11 @@ import { own } from "../lib/own";
 import { TR_FIELDS, isLangCode, isRtl } from "../../../lib/shared.js";
 
 export type Lang = string; // "en", or a language this trip has (two letters)
+/** name: the language in itself, "Português". */
 export type LangInfo = { code: string; name: string };
+/** Always there, and not a document of the trip. */
 export const EN: LangInfo = { code: "en", name: "English" };
+/** Whether it looks like a language code. */
 export const isLang = (l: unknown): l is Lang => isLangCode(l);
 // The text fields of a place (and the brief) that have translations.
 export { TR_FIELDS };
@@ -36,7 +39,9 @@ export const dictSource = (f: typeof source) => { source = f; };
 const fill = (s: string, v?: Record<string, string | number>) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
 /** Marks English text that is shown later through t() (in tables, maps, ternaries), so the build lists it for translation. */
 export const tk = <S extends string>(en: S): S => en;
+/** A text of the app in the person's language; the English when there is no translation. v: what stands for {name} in it. */
 export function t(en: string, v?: Record<string, string | number>) { return fill(own(dict, en) || en, v); }
+/** The same for a text with a number: the English one and other, and the right form in each language. {n} is the number. */
 export function tn(n: number, one: string, other: string, v?: Record<string, string | number>) {
   const key = `${one}|${other}`, val = own(dict, key);
   const vars = { n, ...v };
@@ -45,7 +50,9 @@ export function tn(n: number, one: string, other: string, v?: Record<string, str
   const order = ["one", "few", "many", "other"], i = order.indexOf(cat);
   return fill(forms[Math.min(i < 0 ? forms.length - 1 : i, forms.length - 1)], vars);
 }
+/** The language now. In a component use useT or useLangKey as well, so that it is drawn again when it changes. */
 export const lang = () => cur;
+/** The same, for dates and numbers (Intl). */
 export const locale = () => (cur === "en" ? "en-GB" : cur);
 
 /** Switch language. The dictionary comes from the trip's data (or this phone's saved copy, for an instant start). */
@@ -68,6 +75,7 @@ export function dictChanged(strings: Record<string, string> | null) {
   local.set(`dict.${cur}`, JSON.stringify(strings));
   useApp.setState({ dictTick: useApp.getState().dictTick + 1 });
 }
+/** The language to start with, before the trip's data is read. */
 export function bootLang(): Lang {
   let l: string | null = null;
   try { l = localStorage.getItem("pt.lang"); } catch {}

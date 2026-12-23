@@ -36,6 +36,7 @@ function Picture({ a, places }: { a: Area; places: Place[] }) {
   );
 }
 
+/** Settings → Map area. */
 export function AreaSettings() {
   const t = useT(), s = useSave(), all = useApp((x) => x.places), trip = useApp((x) => x.trip), places = useMemo(() => [...all.values()], [all]);
   const { f: a, setF: setA, sent, answered } = useFields(() => read(s.data)), [pick, setPick] = useState(!s.data.bounds), dirty = !same(a, read(s.data)), left = a.bounds ? outside(places, a.bounds) : [];

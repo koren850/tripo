@@ -8,8 +8,10 @@ import { peopleApi, tripKeys, type Person, type Role } from "./api";
 import { sure } from "./sure";
 import { DAYS, Pick, ROLE, ROLE_MEANS, Wrong, ago, days, until, useWork } from "./ui";
 
+/** An invitation to show once. */
 export type Shown = { person: Person; join: string; expires_at: number };
 const ROLES: Role[] = ["viewer", "member", "editor", "owner"];
+/** The numbers of devices to choose from. */
 export const DEVICES = Array.from({ length: LIMITS.devices.max }, (_, i) => i + 1);
 
 type Props = {
@@ -17,6 +19,7 @@ type Props = {
   stay?: ReactNode; changed: () => Promise<void>; // changed: done when the list is there again
   onLink: (l: Shown) => void;
 };
+/** One person, with what an owner can do. */
 export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed, onLink }: Props) {
   const t = useT(), api = peopleApi(tripId), { busy, problem, run } = useWork();
   const langs = useApp((s) => s.langs), online = useApp((s) => s.onlineDevices);

@@ -13,6 +13,7 @@ import { ThisDevice } from "./ThisDevice";
 import { sure } from "./sure";
 import { ROLE, Wrong, ago, useList, useWork } from "./ui";
 
+/** What the screen needs from the page it is on: it knows nothing of the trip's data. */
 export type PeopleProps = {
   tripId: string; me: Me; session: string | null; // session: this device's id (`sid` in the socket's hello)
   onAccess: () => void;                 // the person's rights may have changed: GET docs again
@@ -23,6 +24,7 @@ export type PeopleProps = {
   stay?: (p: Person) => ReactNode;      // where someone sleeps (owners), if the trip has stays
 };
 
+/** The people of a trip, with what each viewer may see and do. */
 export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, allow, allowAt, stay }: PeopleProps) {
   const t = useT(), tick = useApp((s) => s.peopleTick), owner = me.role === "owner", keys = useMemo(() => tripKeys(tripId), [tripId]);
   const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));

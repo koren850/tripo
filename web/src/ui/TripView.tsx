@@ -8,6 +8,7 @@ import { mayEdit } from "../lib/roster";
 import { useUnsaved } from "../lib/unsaved";
 import { field, lang, useT } from "../i18n";
 
+/** The heading of the trip info. */
 export const TripHead = () => { const t = useT(); return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "right" }}>{t("Trip info")}</h2></>; };
 
 /** Language picker: saved to the person, so all their devices follow. */
@@ -53,6 +54,7 @@ function Brief({ text }: { text: string }) {
   return <>{blocks}</>;
 }
 
+/** The trip info: language, the brief, and what is saved on this phone. */
 export function TripBody() {
   const t = useT();
   const assistant = useApp((s) => s.assistant), brief = useApp((s) => s.brief), loaded = useApp((s) => s.loaded), canEdit = useApp((s) => mayEdit(s.role));

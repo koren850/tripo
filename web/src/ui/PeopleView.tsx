@@ -9,6 +9,7 @@ import { BackBtn } from "./views";
 import { PeopleScreen } from "./people";
 import type { Allow } from "./people/api";
 
+/** The heading of the people screen. */
 export const PeopleHead = () => { const t = useT(); return <><BackBtn label={t("Trip info")} /><h2 style={{ textAlign: "right" }}>{t("People")}</h2></>; };
 
 /** Put a person (by id) in one stay, and take them out of the others. */
@@ -33,6 +34,7 @@ function StayPicker({ person, stays, current }: { person: string; stays: [string
   );
 }
 
+/** The people screen inside a trip. */
 export default function PeopleBody() {
   const id = useApp((s) => s.meId), name = useApp((s) => s.me), role = useApp((s) => s.role), passkey = useApp((s) => s.passkey), session = useApp((s) => s.mySession);
   const places = useApp((s) => s.places);

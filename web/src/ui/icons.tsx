@@ -17,8 +17,11 @@ const P = {
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
 };
+/** The icons of the app itself. */
 export type IconName = keyof typeof P;
+/** One of them. It is decoration: the button needs a text of its own. */
 export const Icon = ({ n, size, sw = 2 }: { n: IconName; size?: number; sw?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: P[n] }} />
 );
+/** The icon of a category. */
 export const CatIcon = ({ c }: { c?: string }) => <span className="ci" aria-hidden="true" dangerouslySetInnerHTML={{ __html: catSvg(c) }} />;

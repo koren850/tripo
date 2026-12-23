@@ -11,6 +11,7 @@ import { Icon } from "../icons";
 import { chipColors } from "./colors";
 
 /* ---------- top bar ---------- */
+/** The search and the categories over the map. */
 export function TopBar() {
   const t = useT();
   const places = useApp((s) => s.places), cat = useApp((s) => s.cat), searching = useApp((s) => s.searching), q = useApp((s) => s.q), lang = useLangKey();

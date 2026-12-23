@@ -30,12 +30,14 @@ const VERB: Record<string, string> = { create: tk("added"), delete: tk("deleted"
   invite: tk("gave access to"), revoke: tk("removed access for"), "new-link": tk("made a new link for"), signout: tk("signed out"), blocked: tk("blocked a new device for"),
   signin: tk("signed in on a new device"), lockdown: tk("locked everything for"), rename: tk("renamed"), unrevoke: tk("brought back"), role: tk("changed access for"), joined: tk("joined with the group link:"), "end-link": tk("cancelled the link for"), passkey: tk("changed the passkeys of"), update: tk("changed") };
 
+/** The heading of the history. */
 export function ActivityHead() {
   const t = useT();
   const doc = useApp((s) => s.actDoc), name = useApp((s) => (s.actDoc === "brief" ? t("Trip brief") : s.actDoc ? field(s.places.get(s.actDoc), "name") : null));
   return <><BackBtn label={doc ? (doc === "brief" ? t("Trip info") : name || t("Back")) : t("Places")} /><h2 style={{ textAlign: "right" }}>{doc ? t("History") : t("Activity")}</h2></>;
 }
 
+/** The history of the trip, or of one place. */
 export default function ActivityBody() {
   const t = useT();
   const doc = useApp((s) => s.actDoc), kind = useApp((s) => s.actKind), owner = useApp((s) => s.role === "owner");

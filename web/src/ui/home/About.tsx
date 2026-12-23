@@ -11,6 +11,7 @@ const PARTS: [string, string, string][] = [
   ["fflate", "MIT", "https://github.com/101arrowz/fflate"], ["unzipit", "MIT", "https://github.com/greggman/unzipit"], ["SimpleWebAuthn", "MIT", "https://github.com/MasterKale/SimpleWebAuthn"],
   ["Inter", "OFL-1.1", "https://github.com/rsms/inter"], ["Bricolage Grotesque", "OFL-1.1", "https://github.com/ateliertriay/bricolage"], ["Lucide", "ISC", "https://github.com/lucide-icons/lucide"],
 ];
+/** What the app is made of, and who hears what. */
 export function About() {
   const t = useT();
   return (

@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { still } from "../lib/layout";
 import { CatIcon } from "./icons";
 
+/** The dot of a category's colour, with its name. */
 export const CatDot = ({ c }: { c: string }) => { useT(); return <span className="cat"><i style={{ background: col(c) }} />{catName(c)}</span>; };
 
 /** Photo with a coloured category placeholder; falls back to the placeholder if the image fails. */

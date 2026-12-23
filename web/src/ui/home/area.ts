@@ -7,10 +7,12 @@ import { planAreas } from "../../map/offline";
 const KM = 111.32; // of one degree of latitude
 const round = (x: number) => Math.round(x * 1e4) / 1e4;
 const clamp = ([[s, w], [n, e]]: Bounds): Bounds => [[round(Math.max(-85, s)), round(Math.max(-180, w))], [round(Math.min(85, n)), round(Math.min(180, e))]];
+/** An area of so many km around a point. */
 export const boxAround = ({ lat, lng }: LatLng, km: number): Bounds => {
   const dLat = km / KM, dLng = km / (KM * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
   return clamp([[lat - dLat, lng - dLng], [lat + dLat, lng + dLng]]);
 };
+/** The smallest area that holds both. */
 export const union = ([[s, w], [n, e]]: Bounds, [[S, W], [N, E]]: Bounds): Bounds => [[Math.min(s, S), Math.min(w, W)], [Math.max(n, N), Math.max(e, E)]];
 /** What both hold; null when they don't meet. */
 export const common = ([[s, w], [n, e]]: Bounds, [[S, W], [N, E]]: Bounds): Bounds | null => {
@@ -18,6 +20,7 @@ export const common = ([[s, w], [n, e]]: Bounds, [[S, W], [N, E]]: Bounds): Boun
   return b[0][0] < b[1][0] && b[0][1] < b[1][1] ? b : null;
 };
 const grow = ([[s, w], [n, e]]: Bounds, by: number): Bounds => clamp([[s - (n - s) * by, w - (e - w) * by], [n + (n - s) * by, e + (e - w) * by]]);
+/** Its middle. */
 export const middle = ([[s, w], [n, e]]: Bounds): LatLng => ({ lat: round((s + n) / 2), lng: round((w + e) / 2) });
 
 /** About how big the saved map of this area is, and whether it may be saved at all. */

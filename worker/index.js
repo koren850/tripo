@@ -1,6 +1,6 @@
 // The Worker's front door. It only routes, checks cheaply and forwards the request unread (10 ms of CPU on the free
 // plan): everything about a trip happens in that trip's object, everything about the host in the Registry.
-// Pages and code files never come here (wrangler.jsonc: assets). Contract: docs/CONTRACTS.md, "HTTP API".
+// Pages and code files never come here (wrangler.jsonc: assets). The routes: docs/API.md.
 import { SLUG, cookieName, fail, parseToken } from "../lib/schema.js";
 import { renewCookie } from "./auth.js";
 import { secure } from "./headers.js";
@@ -10,7 +10,8 @@ import { readCookie, sameSite } from "./tokens.js";
 export { Trip } from "./trip/object.js";
 export { Registry } from "./registry.js";
 
-/** @typedef {{TRIP: DurableObjectNamespace<import("./trip/object.js").Trip>, REGISTRY: DurableObjectNamespace<import("./registry.js").Registry>, ASSETS: Fetcher, SETUP_SECRET?: string}} Env */
+/** What Cloudflare gives the Worker: wrangler.jsonc, and the variables in docs/OPERATIONS.md, "Settings of the Worker".
+ *  @typedef {{TRIP: DurableObjectNamespace<import("./trip/object.js").Trip>, REGISTRY: DurableObjectNamespace<import("./registry.js").Registry>, ASSETS: Fetcher, SETUP_SECRET?: string, PHOTO_HOSTS?: string}} Env */
 
 const MAX_BODY = 12_000_000;  // the largest is a batch of an import, about 4 MB
 const MAX_TRIPS = 40;         // trips of one device to look at in one request (the free plan allows 50 calls to other parts)

@@ -12,6 +12,7 @@ const requestOf = (tripId: string) => (path: string, init: RequestInit = {}) =>
 
 /** For an owner whose passkey was just checked, else the error "passkey_needed" (ui/people/sure.tsx asks for it). */
 export const exportTrip = async (tripId: string, onProgress?: Progress) => (await lib()).exportTrip(requestOf(tripId), { onProgress });
+/** Open an exported file (openArchive in lib/archive.js, loaded when it is first needed). */
 export const openArchive = async (file: Blob) => (await lib()).openArchive(file);
 /** Into an empty trip, by its owner. It can be run again after it stopped anywhere, and goes on from there. */
 export const importTrip = async (tripId: string, archive: Archive, onProgress?: Progress): Promise<ImportResult> => (await lib()).importTrip(requestOf(tripId), archive, { onProgress });
@@ -29,6 +30,7 @@ function placeAgain(p: Data): Data {
   return out;
 }
 const isStay = (p: Data) => p.cat === "stay" || p.cat === "trip";
+/** What a copy of a trip gets: its places or not, its name and its dates. */
 export type CopyOptions = { places: boolean; title: string; start?: string; end?: string };
 /** An opened archive as the start of a new trip: its settings and languages, with `places` also the places as they were
  *  found. Never people, marks, stays, the trip info (flights, bookings) or the history. */
@@ -67,6 +69,7 @@ export function whyArchive(e: unknown): string | null {
     default: return t("That didn’t work. Try again.");
   }
 }
+/** Give the person a file to download. */
 export function saveFile(content: Blob | string, name: string, type = "application/octet-stream") {
   const url = URL.createObjectURL(typeof content === "string" ? new Blob([content], { type }) : content), a = document.createElement("a");
   a.href = url; a.download = name;

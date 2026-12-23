@@ -207,6 +207,8 @@ Three things write documents without it, each for a reason:
 | `purgeMeet`, `worker/routes/meet.js` | ends expired pins, once a day | Nobody did it, and where someone was must not enter the history |
 | `freeSpace`, `worker/trip/space.js` | removes the data of deleted places | It makes room, so it must not add a history row with a copy of each |
 
+The store is synchronous and does nothing but talk to the database (`DB` in `lib/schema.d.ts`). So nothing can come between its checks and its writes. Cloudflare allows at most 100 values (`?`) in one statement.
+
 ### What a patch can say
 `applyPatch` in `lib/merge.js` applies a patch. The server and the app both use it, so the app shows an edit in the same way before it is sent.
 
@@ -432,7 +434,7 @@ Times are in ms. Secrets are stored only as hashes (`token_hash`, `code_hash`).
 | `invites` | `id`, `token_hash`, `person_id`, `role`, `enroll`, `created_at`, `expires_at`, `max_uses`, `uses`, `revoked_at` | A personal one has `person_id`, the group link has `role` |
 | `ops` | `op_id`, `at`, `result` | Edits already done, by `x-op-id`. `result` is `{action, col, id}`, not a copy of the document |
 | `passkeys` | `id`, `person_id`, `handle`, `public_key`, `alg`, `counter`, `label`, `created_at`, `last_used` | Public keys. `alg`: -7 (ES256) or -257 (RS256) |
-| `challenges` | `challenge`, `purpose`, `session_id`, `expires_at` | Passkey questions that wait for an answer. `purpose`: `create:<handle>`, `confirm` or `signin`. Also `code:<personId>`: which session made that person's code |
+| `challenges` | `challenge`, `purpose`, `session_id`, `expires_at` | Passkey questions that wait for an answer. `purpose`: `create:<handle>` or `confirm`. Also `code:<personId>`: which session made that person's code |
 
 ### Meta: single values of a trip
 All are stored as text.
@@ -475,7 +477,7 @@ A search in the history uses `instr`, not `LIKE`: Cloudflare allows only 50 byte
 | `sessions` | `id`, `token_hash`, `created_at`, `last_seen`, `revoked_at`, `passkey_at`, `enroll` | The host's devices |
 | `log` | `id`, `at`, `action`, `detail` | The host's sign-ins and recoveries, trips made, archived and deleted. The newest 500 |
 | `tries` | `k`, `n`, `reset_at` | Counts for `TRIES`. `k` holds a hash, not the internet address |
-| `passkeys`, `challenges` | as in a trip | The host's (`person_id` is `host`), and the challenges for signing in with only a passkey |
+| `passkeys`, `challenges` | as in a trip | The host's (`person_id` is `host`), and the challenges for signing in with only a passkey (`purpose`: `signin`) |
 | `tokens` | `id`, `token_hash`, `name`, `created_at`, `last_used`, `revoked_at` | **Not used.** Planned for a connector of the host, which is not built. The table stays, because it is in migration 1 |
 
 ## Read but no longer written

@@ -1,4 +1,4 @@
-// Who may do what: every route, called once by each role, against the rules in docs/CONTRACTS.md ("Roles", "Signing in", "HTTP API")
+// Who may do what: every route, called once by each role, against the rules in docs/CONTRACTS.md ("Roles", "Signing in"), docs/API.md
 // and docs/SECURITY.md, on a running Worker (test/api.sh roles). The routes and tools come from the routers themselves: one without a
 // row here fails the test. A refused call must also change nothing and show nothing of the trip.
 import "../unit/workers-stub.mjs"; // first: the routers import "cloudflare:workers"

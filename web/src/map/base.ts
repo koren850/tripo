@@ -8,6 +8,7 @@ import { MaplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import { mapFile } from "./offline";
 import { SOURCE } from "./source";
 
+/** How the map is drawn: dark, outdoors (topo), and the language of its names. */
 export type Look = { dark: boolean; topo: boolean; lang: string };
 
 setWorkerUrl(workerUrl); // our own file: the security policy allows no other kind of worker

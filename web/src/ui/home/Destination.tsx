@@ -8,6 +8,7 @@ import { Icon } from "../icons";
 const WHY: Record<GeocodeError["code"], string> = {
   offline: tk("Searching needs a connection."), busy: tk("The search service is busy. Try again in a moment."), failed: tk("The search didn’t answer. Try again."),
 };
+/** Search for a town or region. */
 export function Destination({ label, start = "", autoFocus, onPick }: { label: string; start?: string; autoFocus?: boolean; onPick: (place: Found) => void }) {
   const t = useT(), id = useId(), [q, setQ] = useState(start), [busy, setBusy] = useState(false), [found, setFound] = useState<{ q: string; list: Found[] } | null>(null), [problem, setProblem] = useState<string | null>(null);
   const asked = useRef(0);

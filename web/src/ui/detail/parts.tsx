@@ -7,6 +7,7 @@ import { field, useT, locale } from "../../i18n";
 import { Icon } from "../icons";
 import { removePlace } from "./remove";
 
+/** The address. */
 export function Address({ p }: { p: Place }) {
   const t = useT();
   if (!p.address) return null;

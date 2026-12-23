@@ -7,5 +7,10 @@ export type Patch = Record<string, unknown> & {
   tr?: Record<string, Record<string, string | null> | null> | null;
 };
 export const LIST_OPS: string[];
+/** Whether the patch changes this field, directly, through a list change or in a translation of it.
+ *  @param {Record<string, any>} patch @param {string} field */
 export function touches(patch: Patch, field: string): boolean;
+/** prev with patch applied (a new object; neither argument is changed). Within one patch: fields, then $remove, then $add.
+ *  When the text of a translated field changes, its old translations are dropped (they described the old text) unless
+ *  the same patch brings new ones. */
 export function applyPatch<T extends Record<string, unknown>>(prev: T | null | undefined, patch: Patch): T;

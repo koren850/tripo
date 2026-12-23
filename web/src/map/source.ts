@@ -1,4 +1,4 @@
-// How the map is drawn, and SOURCE, the whole description of where it comes from (docs/CONTRACTS.md). Loads with MapLibre
+// How the map is drawn, and SOURCE, the whole description of where it comes from (docs/APP.md). Loads with MapLibre
 // (base.ts): the styles are big. What the list screen needs before that is in provider.ts.
 //
 // styles/liberty.json and styles/fiord.json are OpenFreeMap's own styles, unchanged (https://tiles.openfreemap.org/styles/…,
@@ -10,6 +10,7 @@ import { CREDITS, OFFLINE_RULES, PROVIDER, TILE_JSON } from "./provider";
 import liberty from "./styles/liberty.json" with { type: "json" };
 import fiord from "./styles/fiord.json" with { type: "json" };
 
+/** What the app needs to know about a map service. */
 export type MapSource = {
   id: string;
   style(dark: boolean, topo: boolean, lang?: string): StyleSpecification;
@@ -102,6 +103,7 @@ function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
   return s;
 }
 
+/** The one in use: OpenFreeMap. */
 export const SOURCE: MapSource = {
   id: PROVIDER,
   style,

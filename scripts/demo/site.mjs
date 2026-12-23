@@ -8,11 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** The project's folder. */
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const tool = (path) => join(ROOT, "node_modules", path);
 
 /** Stop with something a person can act on. */
 export function sayAndStop(message) { console.error(`\n${message}\n`); process.exit(1); }
+/** Stop with a clear message when Node is too old or `npm ci` was not run. */
 export function checkTools() {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 22 || (major === 22 && minor < 19)) sayAndStop(`This needs Node.js 22.19 or newer, and this is ${process.versions.node}. Get it from https://nodejs.org`);

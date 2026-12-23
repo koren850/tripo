@@ -3,6 +3,7 @@
 import { useApp } from "./data/store";
 import { editing } from "./lib/editing";
 
+/** Start the service worker (sw.template.js), and use a new version of the app when it is safe to. */
 export function registerSW() {
   if (!("serviceWorker" in navigator)) return;
   const go = async () => {

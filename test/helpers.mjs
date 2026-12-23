@@ -19,6 +19,7 @@ const STATE = process.env.STATE || "";
 let fails = 0, pictures = Promise.resolve();
 /** One line per check; a failed one makes the test fail at done(). */
 export const ok = (name, yes, info = "") => { console.log(`${yes ? "  ✓" : "  ✗"} ${name}${info !== "" ? ` — ${info}` : ""}`); if (!yes) { fails++; pictures = pictures.then(() => keep(name)); } };
+/** Wait. To wait for something to happen, use until or d.until. */
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A test that hangs or breaks off says so and fails, instead of holding up the others.
 const broken = async (/** @type {string} */ why) => { console.log(`  ✗ ${why}`); await keep("broken-off"); process.exit(1); };
@@ -42,6 +43,7 @@ export async function until(fn, ms = 20_000) {
 // TEST_BROWSER=webkit: the engine of Safari, which has no such switch; there everything outside goes to a proxy of ours.
 export const WEBKIT = process.env.TEST_BROWSER === "webkit";
 const proxy = WEBKIT ? await stubProxy() : null;
+/** The one browser of this test. */
 export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: "localhost" } }) : await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
 const opened = [];
 /** Close, report, and end the process. Errors on a page and requests to unknown outside hosts count as failures. */
@@ -170,6 +172,7 @@ export async function sampleTrip(name = "Sample trip", more = /** @type {[string
 }
 /** Every document of a trip, asked with its owner's phone: get(t, "places", "tasca") → {id, data, version, …}. */
 export const docs = async (t) => must(await t.api(t.owner, "GET", "docs")).docs;
+/** One document of a trip as the server has it now. */
 export const get = async (t, col, id) => (await docs(t)).find((d) => d.col === col && d.id === id && !d.deleted);
 
 /* ---------- signing in ---------- */
@@ -250,4 +253,5 @@ export async function mapColours(d) {
   for (let i = 0; i < data.length; i += info.channels) { const c = `${data[i] >> 3},${data[i + 1] >> 3},${data[i + 2] >> 3}`; n.set(c, (n.get(c) || 0) + 1); }
   return [...n.values()].map((x) => x / (data.length / info.channels)).sort((a, b) => b - a);
 }
+/** Until the map shows more than its empty background. */
 export const mapDrawn = (d, ms) => until(async () => (await mapColours(d))[1] > 0.05, ms);

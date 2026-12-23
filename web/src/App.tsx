@@ -138,6 +138,7 @@ function useBackButton(view: View) {
   }, []);
 }
 
+/** The page of one trip: the map, the list over it, and the screen that is open. */
 export default function App() {
   const t = useT();
   const view = useApp((s) => s.view), sel = useApp((s) => s.sel), picking = useApp((s) => !!s.picking), toast = useApp((s) => s.toastMsg);

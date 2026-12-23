@@ -6,6 +6,7 @@ import { createStore, entries, set, del } from "idb-keyval";
 import { applyPatch, touches, type Patch } from "../../../lib/merge.js";
 
 type Data = Record<string, unknown>;
+/** One edit that waits to be sent. */
 export type Op = {
   key: string; kind: "create" | "set" | "patch" | "delete" | "restore"; col: string; id: string; body?: Data; at: number; // restore: takes back the delete before it; body: the place as this phone had it, only to show it meanwhile
   op: string;     // x-op-id: the server does an edit once, however often it is sent
@@ -125,6 +126,7 @@ export function join(a: Data = {}, b: Data = {}): Data | null {
 }
 
 /* ---------- the queue ---------- */
+/** What waits, and what was refused, oldest first. */
 export const snapshot = () => locked(read);
 
 /** Queue an edit. Repeated patches to the same document become one while they wait. */
@@ -207,6 +209,7 @@ export const cancelDelete = (col: string, id: string) => locked(async () => {
   return true;
 });
 
+/** Throw a refused edit away. */
 export const discard = (key: string) => locked(() => drop(REFUSED + key));
 
 /** Queue a refused edit again (at the end), as the person signed in now. After a conflict they have seen the other text. */
