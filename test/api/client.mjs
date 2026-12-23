@@ -133,7 +133,7 @@ test("two edits of the same notes without a connection don't refuse each other; 
 
   await openForm(page, "a3");
   ok(await A.api(A.owner, "PATCH", "doc/places/a3", { notes: "from the owner" }));
-  await until("the owner's text arrives", async () => (await keptDoc(page, A.id, "a3")).notes === "from the owner");
+  await until("the owner's text arrives", async () => (await keptDoc(page, A.id, "a3"))?.notes === "from the owner"); // (the copy is saved a second after the last change)
   await notes(page).fill("mine, begun before"); await save(page);
   await page.locator("#notSaved").click();
   const list = await page.locator("#notSavedList").innerText();
