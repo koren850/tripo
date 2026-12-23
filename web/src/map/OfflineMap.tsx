@@ -20,6 +20,7 @@ const WHY: Record<SaveError["code"], string> = {
   busy: tk("Another tab is saving a map. Wait until it is done."),
   no_space: tk("This phone has no room left for the map."),
   offline: tk("The connection broke. What was saved so far is kept: try again to go on."),
+  refused: tk("The map service didn’t send the whole map. What was saved so far is kept: try again later to go on."),
   unsupported: tk("This browser can’t save the map."),
 };
 function start(area: Area) {

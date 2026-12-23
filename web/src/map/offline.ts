@@ -12,16 +12,16 @@ export type Progress = { done: number; total: number; bytes: number };
 /** full: false when the edges have no street detail, because the area would have gone over the limit. */
 export type Saved = { state: "partial" | "saved"; bounds: Bounds; tiles: number; bytes: number; full: boolean; at: number };
 export class SaveError extends Error {
-  code: "too_big" | "busy" | "no_space" | "offline" | "unsupported";
+  code: "too_big" | "busy" | "no_space" | "offline" | "refused" | "unsupported";
   constructor(code: SaveError["code"]) { super(code); this.code = code; }
 }
 
-let trip = "trip";
-/** Which trip's saved map to read and write. Before the map starts, and when another trip opens. */
-export const setMapTrip = (id: string) => { trip = id; };
+let trip: string | null = null;
+/** Which trip's saved map to read and write: called before the first render. Until then nothing is saved or read back, so
+ *  that a forgotten call can't mix the maps of two trips, or leave one behind when the phone signs out. */
+export const setMapTrip = (id: string) => { trip = id || null; };
 const cacheName = (id: string) => `tm-map-${id}`;
 const supported = () => typeof caches !== "undefined"; // (only over https)
-const open = () => (supported() ? caches.open(cacheName(trip)).catch(() => null) : Promise.resolve(null));
 // The addresses in the cache never carry OpenFreeMap's version (its tiles' real addresses change with every new planet),
 // so a saved tile is still found after they publish a new one.
 const ROOT = "/__map/", NOTE = `${ROOT}saved`;
@@ -67,7 +67,7 @@ async function fetchFile(path: string, signal?: AbortSignal) {
 /** A map file for the map on screen: the saved copy, else the network. Throws when there is neither; for letters that is
  *  what we want (MapLibre then draws them with the phone's own font, while an empty file would leave blank labels). */
 export async function mapFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const hit = supported() ? await caches.match(key(path), { cacheName: cacheName(trip) }).catch(() => undefined) : undefined; // (never creates the cache)
+  const hit = trip && supported() ? await caches.match(key(path), { cacheName: cacheName(trip) }).catch(() => undefined) : undefined; // (never creates the cache)
   const res = hit ? { buf: await hit.arrayBuffer(), status: 200 } : await fetchFile(path, signal);
   if (!res.buf) throw new Error(`${res.status} ${path}`);
   if (path.startsWith("t/")) seen.set(path.slice(2), res.buf.byteLength);
@@ -182,11 +182,11 @@ export const covers = (saved: Saved, area: Area) => inside(area.bounds, saved.bo
 
 /* ---------- saving ---------- */
 export async function savedMap(): Promise<Saved | null> {
-  if (!supported() || !(await caches.has(cacheName(trip)).catch(() => false))) return null; // (opening would create it)
-  try { return await (await (await open())!.match(NOTE))!.json(); } catch { return null; }
+  if (!trip || !supported()) return null;
+  try { return await (await caches.match(NOTE, { cacheName: cacheName(trip) }))!.json(); } catch { return null; } // (never creates the cache)
 }
 /** Deletes a trip's saved map (also for a trip this phone lost access to). */
-export const removeMap = async (id = trip) => { if (supported()) await caches.delete(cacheName(id)); };
+export const removeMap = async (id = trip) => { if (id && supported()) await caches.delete(cacheName(id)); };
 
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) => {
   const stop = () => { clearTimeout(t); no(signal!.reason); }, t = setTimeout(() => { signal?.removeEventListener("abort", stop); ok(); }, ms);
@@ -195,14 +195,15 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) =>
 /** Saves an area's tiles, and the letters and icons they need. Files already saved are not fetched again, so after a break
  *  it goes on where it stopped. Throws SaveError, or the signal's reason when stopped. */
 export async function saveArea(area: Area, onProgress: (p: Progress) => void = () => {}, signal?: AbortSignal, lang = "en"): Promise<void> {
-  if (!OFFLINE_RULES.allowed || !supported()) throw new SaveError("unsupported");
+  const id = trip;
+  if (!OFFLINE_RULES.allowed || !id || !supported()) throw new SaveError("unsupported");
   if (area.tiles > OFFLINE_RULES.maxTiles) throw new SaveError("too_big");
   // One save at a time on this phone, whatever tab or trip it is for: the limit of 4 requests is for all of them.
-  if (!navigator.locks) return save(area, onProgress, signal, lang);
-  return navigator.locks.request("tm-map-save", { ifAvailable: true }, (lock) => { if (!lock) throw new SaveError("busy"); return save(area, onProgress, signal, lang); });
+  if (!navigator.locks) return save(id, area, onProgress, signal, lang);
+  return navigator.locks.request("tm-map-save", { ifAvailable: true }, (lock) => { if (!lock) throw new SaveError("busy"); return save(id, area, onProgress, signal, lang); });
 }
-async function save(area: Area, onProgress: (p: Progress) => void, signal: AbortSignal | undefined, lang: string) {
-  const cache = await open();
+async function save(id: string, area: Area, onProgress: (p: Progress) => void, signal: AbortSignal | undefined, lang: string) {
+  const cache = await caches.open(cacheName(id)).catch(() => null);
   if (!cache) throw new SaveError("unsupported");
   const { maxBytes, parallel } = OFFLINE_RULES, keep = new Set<string>([NOTE]);
   const letters = new Set([0, 1, 0x20, 0x25]); // Latin, Latin Extended, punctuation, and the ▲ of a peak
@@ -210,7 +211,9 @@ async function save(area: Area, onProgress: (p: Progress) => void, signal: Abort
   let full = true;
   const note = (state: Saved["state"]) => cache.put(NOTE, Response.json({ state, bounds: area.bounds, tiles: area.tiles, bytes: counts.bytes, full, at: Date.now() } satisfies Saved)).catch(outOfSpace);
 
-  /** One file into the cache (or found there). null: the host doesn't have it, and the map does without. */
+  /** One file into the cache (or found there). null: letters the host has no file for (404), which the phone's own font
+   *  draws. Any other file must come: the host answers with a tile even where nothing is, so "no" means that it refuses us
+   *  or that the address is wrong, and the map would be blank there. */
   const one = async (path: string): Promise<ArrayBuffer | null> => {
     const hit = await cache.match(key(path));
     if (hit) return hit.arrayBuffer();
@@ -218,8 +221,8 @@ async function save(area: Area, onProgress: (p: Progress) => void, signal: Abort
       signal?.throwIfAborted();
       const res = await fetchFile(path, signal).catch((e) => { signal?.throwIfAborted(); return { status: 0, buf: null, type: "", why: e }; });
       if (res.buf) { await cache.put(key(path), new Response(res.buf.slice(0), { headers: { "content-type": res.type } })).catch(outOfSpace); return res.buf; }
-      if (res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 408) return null;
-      if (tries === 2) throw new SaveError("offline");
+      if (res.status === 404 && path.startsWith("font/")) return null;
+      if (tries === 2) throw new SaveError(res.status ? "refused" : "offline");
       await wait(tries ? 5000 : 1000, signal);
     }
   };

@@ -21,6 +21,9 @@ globalThis.caches = {
   has: async (n) => stores.has(n), delete: async (n) => stores.delete(n),
   match: async (k, { cacheName }) => stores.get(cacheName)?.get(abs(k))?.clone(),
 };
+// The waits between two tries (1 and 5 seconds) take no time here.
+const later = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...rest) => later(f, ms === 1000 || ms === 5000 ? 1 : ms, ...rest);
 let now = 0, most = 0, asked = [], answer;
 const TILES = `${TILE_HOST}/planet/v1/{z}/{x}/{y}.pbf`;
 globalThis.fetch = async (url, { signal } = {}) => {
@@ -128,12 +131,41 @@ test("save: stopped half-way, it goes on where it was", async () => {
   assert.ok(asked.filter((u) => had.has(u)).length <= 5, "only what was under way is asked for again"); // 4, and the tile address
   assert.equal((await savedMap()).state, "saved");
 });
-test("save: a lost connection keeps the part; a file the host doesn't have is no reason to stop", async () => {
+test("save: a lost connection keeps the part; letters the host has no file for are no reason to stop", async () => {
   reset((u) => { if (u.includes("/v1/14/")) throw new TypeError("offline"); }); setMapTrip("aaa");
   await assert.rejects(saveArea(area()), (e) => e instanceof SaveError && e.code === "offline");
   assert.equal((await savedMap()).state, "partial");
   answer = (u) => (u.includes("/fonts/") && u.includes("Italic") ? new Response("", { status: 404 }) : null);
   await saveArea(area()); assert.equal((await savedMap()).state, "saved");
+});
+for (const [name, no] of [
+  ["every tile is refused (403)", (u) => (u.includes("/v1/") ? 403 : 0)],
+  ["every tile is missing (404)", (u) => (u.includes("/v1/") ? 404 : 0)],
+  ["one tile is missing (404)", (u) => (u.endsWith(`/v1/${areaTiles(CITY).at(-1).join("/")}.pbf`) ? 404 : 0)],
+  ["the tile address is refused (403)", (u) => (u === `${TILE_HOST}/planet` ? 403 : 0)],
+  ["an icon file is missing (404)", (u) => (u.includes("/sprites/") && u.endsWith("@2x.png") ? 404 : 0)],
+  ["the letters are refused (403)", (u) => (u.includes("/fonts/") ? 403 : 0)],
+]) test(`save: never "saved" when ${name}`, async () => {
+  // A new copy of the module, which doesn't know the tile address yet.
+  const m = await import(`../../web/src/map/offline.ts?${encodeURIComponent(name)}`);
+  let hits = 0;
+  reset((u) => { const status = no(u); if (!status) return null; hits++; return new Response("", { status }); }); m.setMapTrip("aaa");
+  await assert.rejects(m.saveArea(area()), (e) => e instanceof m.SaveError && ["refused", "offline"].includes(e.code));
+  assert.ok(hits > 0, "the stand-in refused something");
+  assert.equal((await m.savedMap()).state, "partial");
+  answer = undefined; await m.saveArea(area()); assert.equal((await m.savedMap()).state, "saved");
+});
+test("without setMapTrip nothing is saved or read back; two trips never share a map", async () => {
+  const m = await import("../../web/src/map/offline.ts?notrip");
+  reset(); await assert.rejects(m.saveArea(area()), { code: "unsupported" });
+  assert.deepEqual(asked, []); assert.equal(await m.savedMap(), null); await m.removeMap();
+  assert.equal((await m.mapFile("t/8/1/1")).byteLength, 1000); assert.equal(stores.size, 0);
+  const far = [[41.88, 12.44], [41.92, 12.5]], at = (b) => `t/${areaTiles(b).at(-1).join("/")}`;
+  m.setMapTrip("aaa"); await m.saveArea(area()); m.setMapTrip("bbb"); await m.saveArea(area(far));
+  answer = () => { throw new TypeError("offline"); };
+  await m.mapFile(at(far)); await assert.rejects(m.mapFile(at(CITY)));
+  m.setMapTrip("aaa"); await m.mapFile(at(CITY)); assert.equal((await m.savedMap()).state, "saved");
+  await m.removeMap(); assert.deepEqual([...stores.keys()], ["tm-map-bbb"]);
 });
 test("save: never over 50 MB; the middle first, and it says that the edges are missing", async () => {
   reset((u) => (/\/v1\/14\//.test(u) ? new Response(new Uint8Array(600_000)) : null)); setMapTrip("aaa");
