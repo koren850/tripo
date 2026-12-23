@@ -11,10 +11,12 @@ export async function sha256(text) {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** The same secret again for the same text, for what may be asked twice (a form that is sent twice). @param {string} text */
+export const secretFrom = async (text) => b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).slice(0, 24));
+
 /** A new secret of a trip: the token to hand out ("<tripId>~<secret>") and the hash to keep, which is of the secret alone.
- *  @param {string} tripId */
-export async function newToken(tripId) {
-  const secret = randomText();
+ *  @param {string} tripId @param {string} [secret] */
+export async function newToken(tripId, secret = randomText()) {
   return { token: `${tripId}~${secret}`, hash: await sha256(secret) };
 }
 

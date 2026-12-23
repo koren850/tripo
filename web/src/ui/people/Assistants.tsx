@@ -40,7 +40,7 @@ export function Assistants({ tripId, list, got, asked, allow, allowAt, changed }
                 <p className="small">{ask.what === "token" ? t("The old address stops working now. Put the new one into the assistant’s settings.") : t("Its address stops working now. The places it added stay.")}</p>
                 <div className="row">
                   {ask.what === "token" ? <button type="button" className="btn small-btn primary" disabled={busy} onClick={() => make(p.name, () => api.newToken(p.id))}>{t("Make a new address")}</button>
-                    : <button type="button" className="btn small-btn danger" disabled={busy} onClick={async () => { if (await run(() => sure(keys, () => api.remove(p.id)), t("{name} removed", { name: p.name }))) { setAsk(null); setShown(null); } changed(); }}>{t("Remove {name}", { name: p.name })}</button>}
+                    : <button type="button" className="btn small-btn danger" disabled={busy} onClick={async () => { if (await run(() => sure(keys, () => api.remove(p.id)), t("{name} removed", { name: p.name }))) { setAsk(null); setShown((s) => (s?.id === p.id ? null : s)); } changed(); }}>{t("Remove {name}", { name: p.name })}</button>}
                   <button type="button" className="btn small-btn" onClick={() => setAsk(null)}>{t("Cancel")}</button>
                 </div>
               </div>

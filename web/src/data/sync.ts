@@ -357,6 +357,10 @@ async function send(op: Op): Promise<boolean> {
   if (r.ok ? !res?.ok : !res?.error || r.status === 401 || r.status === 410 || r.status === 429 || (r.status >= 500 && res.error !== "quota")) return false;
   // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
   if (r.status === 404) { try { await pull(); } catch { return false; } if (over) return false; }
+  // Refused, though this phone thought it was allowed: the role has changed, or the trip was archived. And someone who became
+  // an owner on another device wasn't refused for good: the edit waits until they have shown the passkey here.
+  const knew = useApp.getState();
+  if (r.status === 403 && knew.status === "active" && !knew.importing) { try { await pull(); } catch { return false; } if (over || waitsForPasskey()) return false; }
   const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
   if (now?.seq && now.data !== undefined) { apply({ col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data }); persist(); }
   if (r.ok) { await persistNow(); await box.sent(op.key, res); return true; }
@@ -481,10 +485,10 @@ export const db = {
     if (meId) queue(on ? { kind: "set", col: "marks", id, body: { want: true } } : { kind: "delete", col: "marks", id });
   },
   /** l: the language, when it is a translation that was edited. was: the text as it was when editing started; if someone
-   *  else has changed it since, theirs is not overwritten. */
+   *  else has changed it since, theirs is not overwritten. false: not allowed (any more), and said so. */
   setBrief: (text: string, l: string | null, was: string) => {
     publish();
-    queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== field(useApp.getState().brief as Data | null, "text"));
+    return queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== field(useApp.getState().brief as Data | null, "text"));
   },
   /* The "Not saved" list */
   retry: (key: string) => { box.retry(key, useApp.getState().meId || undefined).then(boxChanged).then(flush).catch(() => {}); },

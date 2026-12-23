@@ -24,7 +24,7 @@ const ROUTES = Object.entries({ ...people.routes, ...invites.routes, ...me.route
 /** A small site: one trip, and devices with a cookie jar each. */
 function site() {
   const db = memoryDb(), s = { db, now: 1_800_000_000_000, sent: [], codes: [] };
-  const broadcast = (msg, filter) => s.sent.push({ ...msg, filtered: !!filter });
+  const broadcast = (msg, filter) => s.sent.push({ ...msg, filtered: !!filter, filter });
   const all = (sql, ...a) => db.all(sql, ...a);
   s.person = (name) => all("SELECT * FROM people WHERE name = ?", name)[0];
   s.log = (action) => all("SELECT * FROM activity WHERE col = 'people' AND action = ? ORDER BY id", action).map((r) => ({ ...r, changes: JSON.parse(r.changes) }));
@@ -33,9 +33,9 @@ function site() {
     const headers = (more) => ({ "User-Agent": ua, ...(d.cookie ? { Cookie: `other=1; ${d.cookie}` } : {}), ...more });
     const keep = (res) => { const c = res.headers?.get("Set-Cookie") || res.cookie; if (c) { d.last = c; d.cookie = /Max-Age=0/.test(c) ? null : c.split(";")[0]; } return res; };
     d.req = (path, o = {}) => new Request(SITE + path, { ...o, headers: headers(o.headers) });
-    d.join = async (link, { method = "POST", name, headers: h } = {}) => {
+    d.join = async (link, { method = "POST", name, once = "", headers: h } = {}) => {
       const [tripId, secret] = new URL(link).pathname.split("/")[2].split("~");
-      return keep(await join(d.req(new URL(link).pathname, { method, headers: { Origin: SITE, ...h }, ...(method === "POST" ? { body: new URLSearchParams(name === undefined ? {} : { name }) } : {}) }), { db, tripId, secret, now: s.now, broadcast }));
+      return keep(await join(d.req(new URL(link).pathname, { method, headers: { Origin: SITE, ...h }, ...(method === "POST" ? { body: new URLSearchParams({ ...(name === undefined ? {} : { name }), ...(once ? { once } : {}) }) } : {}) }), { db, tripId, secret, now: s.now, broadcast }));
     };
     d.actor = () => authenticate(db, d.req(`/t/${TRIP}/api/docs`), { tripId: TRIP, now: s.now });
     d.api = async (method, path, body) => {
@@ -142,6 +142,61 @@ test("two presses at once make one session", async () => {
   const s = site(), o = await s.owner(), r = await o.api("POST", "people", { name: "Ann", role: "member" }), [a, b] = [s.device(), s.device()];
   assert.deepEqual((await Promise.all([a.join(r.join), b.join(r.join)])).map((x) => x.status).sort(), [303, 404]);
   assert.equal(s.db.all("SELECT * FROM sessions WHERE person_id = ?", s.person("Ann").id).length, 1);
+});
+
+test("the same form sent twice, or again because the answer got lost, signs the same device in", async () => {
+  const s = site(), o = await s.owner(), page = async (link) => /name="once" value="([\w-]{32})"/.exec(await (await s.device().join(link, { method: "GET" })).text())[1];
+  const personal = (await o.api("POST", "people", { name: "Ann", role: "member" })).join, group = (await o.api("POST", "invites", { role: "member", max_uses: 5 })).join;
+  for (const [link, name, who] of [[personal, undefined, "Ann"], [group, "Ben", "Ben"]]) {
+    const once = await page(link), first = s.device(), again = s.device(); // the second one never got the first's cookie
+    assert.notEqual(await page(link), once);
+    assert.equal((await first.join(link, { name, once })).status, 303);
+    assert.equal((await again.join(link, { name, once })).status, 303, `${who}: sent again`);
+    assert.equal(again.cookie, first.cookie);
+    assert.equal((await again.actor()).name, who);
+    assert.equal(s.db.all("SELECT * FROM sessions WHERE person_id = ?", s.person(who).id).length, 1);
+    assert.equal(s.log("signin").filter((e) => e.name === who).length, 1);
+    assert.equal((await s.device().join(link, { name, once: await page(group) })).status, who === "Ann" ? 404 : 400, "another form is someone else");
+    // Signed out: the old form brings nobody back.
+    await first.api("DELETE", "me");
+    assert.equal((await again.join(link, { name: "Cleo", once })).status, who === "Ann" ? 404 : 200);
+    assert.equal(await again.actor(), null);
+  }
+  assert.equal((await o.api("GET", "invites"))[0].uses, 1);
+});
+
+test("a change of someone reaches their own phones too, also those that show no people", async () => {
+  const s = site(), key = softPasskey(), o = await s.owner(key), ann = await guest(s, o, "Ann"), id = s.person("Ann").id;
+  const heard = (personId) => { const m = s.sent.filter((x) => x.type === "people").at(-1); return !!m.filter({ personId, role: "member", people: false }); };
+  await o.api("PATCH", `people/${id}`, { role: "viewer" });
+  assert.ok(heard(id)); assert.ok(!heard("someone else")); assert.ok(!heard((await o.actor()).id));
+  await o.api("PATCH", `people/${id}`, { role: "owner" });
+  s.sent.length = 0;
+  await ann.create(softPasskey()); // her other phones now have to show it
+  assert.ok(heard(id)); assert.ok(!heard((await o.actor()).id));
+});
+
+test("an invitation that was just used, or has ended, can't be cancelled any more", async () => {
+  const s = site(), o = await s.owner(), r = await o.api("POST", "people", { name: "Ann", role: "member", days: 1 }), [i] = await o.api("GET", "invites");
+  await s.device().join(r.join);
+  assert.equal((await o.api("DELETE", `invites/${i.id}`)).error, "not_found");
+  await o.api("POST", "invites", { role: "member", days: 1 });
+  const [g] = await o.api("GET", "invites");
+  s.now += DAY;
+  assert.equal((await o.api("DELETE", `invites/${g.id}`)).error, "not_found");
+  assert.equal(s.log("end-link").length, 0);
+});
+
+test("another passkey: when the check gets too old while it is made, the same answer counts after a new check", async () => {
+  const s = site(), key = softPasskey(), o = await s.owner(key), second = softPasskey();
+  s.now += 4 * MIN;
+  const response = second.create(await o.api("POST", "passkeys/options", { purpose: "create" }));
+  s.now += 2 * MIN;
+  assert.equal((await o.api("POST", "passkeys", { response })).error, "passkey_needed");
+  assert.equal((await o.confirm(key)).status, 200);
+  assert.equal((await o.api("POST", "passkeys", { response })).status, 200);
+  assert.equal((await o.api("POST", "passkeys", { response })).error, "invalid_argument", "used up");
+  assert.equal((await o.api("GET", "passkeys")).length, 2);
 });
 
 test("a used, expired, revoked or unknown link, and a trip that doesn't exist, give the same page", async () => {
