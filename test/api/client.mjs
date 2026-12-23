@@ -2,14 +2,17 @@
 // connection, two people changing one text, a refused new place, a new address, photos kept offline, signing out, a trip
 // that was replaced, a trip that was deleted. Invented people and places only.
 import assert from "node:assert/strict";
-import test, { after } from "node:test";
+import test, { after, afterEach } from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, devices } from "playwright";
+import { keep, watch } from "../evidence.mjs";
 import { BASE, confirm, newHost, newTrip, ok, phone } from "./helpers.mjs";
 
 const browser = await chromium.launch();
 after(() => browser.close());
+afterEach(async (t) => { if (!(/** @type {any} */ (t).passed)) await keep(t.name); });
+let opened = 0;
 const problems = []; // errors on any page: the last test looks
 
 const host = await newHost();
@@ -24,8 +27,9 @@ async function sample(name, slug, prefix) {
 }
 /** A browser of its own. Nothing outside this computer is ever asked. */
 async function device({ worker = false } = {}) {
-  const ctx = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: worker ? "allow" : "block" });
+  const n = ++opened, ctx = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: worker ? "allow" : "block" });
   await ctx.route((url) => url.origin !== BASE, (r) => r.abort());
+  ctx.on("page", (p) => watch(p, `browser-${n}`));
   ctx.on("page", (p) => p.on("pageerror", (e) => problems.push(String(e))));
   return ctx;
 }
@@ -65,6 +69,9 @@ const goList = (page) => page.evaluate(() => document.querySelector("#back")?.cl
 async function warm(page) { await page.locator("#addBtn").evaluate((e) => e.click()); await page.locator("#f").waitFor(); await goList(page); await page.locator("#f").waitFor({ state: "detached" }); }
 async function tap(page, id, button) {
   await goList(page);
+  // a done place waits folded at the end of the list
+  await shown(page, id).or(page.locator("#doneFold[aria-expanded=false]")).first().waitFor({ state: "attached" });
+  await page.evaluate((id) => { if (!document.querySelector(`[data-id="${id}"]`)) /** @type {any} */ (document.querySelector("#doneFold[aria-expanded=false]"))?.click(); }, id);
   await shown(page, id).waitFor({ state: "attached" });
   await shown(page, id).evaluate((e) => e.click());
   await page.locator(button).evaluate((e) => e.click());
@@ -98,8 +105,8 @@ test("two trips open at once, both without a connection: each edit reaches its o
   assert.equal((await B.place("b1")).must, true); assert.equal((await B.place("b2")).done, true);
   const home = await ctx.newPage();
   await home.goto(`${BASE}/`);
-  await home.locator("h1").waitFor();
-  assert.deepEqual((await home.locator("main a").allInnerTexts()).sort(), ["Alpha", "Beta"]);
+  await home.locator(".tcard").nth(1).waitFor();
+  assert.deepEqual((await home.locator(".tcard .tname").allInnerTexts()).sort(), ["Alpha", "Beta"]);
   for (const t of [A, B]) {
     const other = t === A ? "b" : "a";
     assert.ok(!ok(await t.api(t.owner, "GET", "docs")).docs.some((d) => d.col === "places" && d.id.startsWith(other)));
@@ -184,10 +191,18 @@ test("an owner back with a code: the edit waits for the passkey, also after a re
   await ctx.route("**/api/doc/**", (r) => { if (!block) tried.push(r.request().method()); return block ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable"}' }) : r.continue(); });
   await tap(page, "a2", "#tDone");
   await until("it waits", async () => (await edits(page, A.id)).length === 1);
+  // Signed out just as the edit is about to go: the lock on the waiting edits is held here, with the sender behind it.
+  const [edit, send] = [`tm-edits-${A.id}.edit`, `tm-edits-${A.id}.send`];
+  const locks = () => page.evaluate(async () => { const q = await navigator.locks.query(); return { held: q.held.map((l) => l.name), pending: q.pending.map((l) => l.name) }; });
+  await page.evaluate((name) => new Promise((mine) => { navigator.locks.request(name, () => new Promise((free) => { /** @type {any} */ (window).letGo = free; mine(0); })); }), edit);
+  await until("the edit is about to be sent again", async () => { const l = await locks(); return l.held.includes(send) && l.pending.includes(edit); });
   ok(await (await same()).call("DELETE", `/t/${A.id}/api/me`));
   await page.locator(".getin").waitFor();
-
   block = false;
+  await page.evaluate(() => /** @type {any} */ (window).letGo());
+  await until("the sender is done", async () => !(await locks()).held.includes(send));
+  assert.deepEqual(tried, [], "nothing is sent after signing out");
+
   await withCode();
   await isNow("asked again", "viewer", "confirm");
   await page.waitForTimeout(1500);

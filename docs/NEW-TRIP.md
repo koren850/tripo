@@ -1,181 +1,105 @@
-# Starting a new trip
+# From nothing to a shared map
 
-A step-by-step guide, from nothing to a shared map on everyone's phone. It takes about 20 minutes of commands, then
-Claude fills the trip in. Nothing here costs money: everything runs on Cloudflare's free plan.
+Step by step, for someone who has never used Cloudflare. It takes about a quarter of an hour, and costs nothing.
+Only want to look first? `npm run demo` ([README](../README.md#try-it-on-your-computer-no-account)).
 
-**What a trip is:** one Cloudflare Pages project (the trip's web address), one D1 database (everything about the trip:
-settings, places, photos, map tiles, people, languages, history) and a test copy of that database for previews. The code
-in this repo is shared by all trips; the file `trips/<trip>.toml` (kept on your computer, not in git) says which project
-and databases belong to a trip.
+**Three words.** The *host* runs the site and makes its trips. The *owner* of a trip manages that trip. The first owner is
+usually the host, but doesn't have to be. A *passkey* is your fingerprint, face or PIN used instead of a password.
 
-## 0. What you need
-- A Cloudflare account (free plan; no card needed) and a GitHub account with access to this repo.
-- A computer with Node.js 22.19 or newer (`.nvmrc`), and git.
-- claude.ai with custom connectors (Settings → Connectors), to let Claude fill the trip in.
+## 1. Put the site online (once)
+Choose one of the two ways.
 
-## 1. Once per computer
+**A. The button** in the [README](../README.md#with-the-button). You need a Cloudflare and a GitHub account, and no command line.
+- *Name:* part of your address for good.
+- *SETUP_SECRET:* a password of 20 characters or more from your password manager. Keep it there.
+- Your copy of the code lands in your GitHub account. Cloudflare builds the site from it, now and after every change to it.
+
+**B. From your computer.** You need a Cloudflare account, [Node.js](https://nodejs.org) 22.19 or newer, and git.
 ```sh
-git clone https://github.com/<owner>/tripopotamus.git && cd tripopotamus
-npm install                             # a warning about workerd's install script is harmless
-npx wrangler login                      # opens the browser to sign in to Cloudflare
-npx wrangler whoami                     # check it's the right account; with several, add account_id to the trip file
-npx playwright install chromium         # for the tests
+git clone https://github.com/koren850/tripopotamus.git
+cd tripopotamus
+npm ci
+npm run setup
 ```
-**Deploying is by hand** (`scripts/deploy.sh <trip> main`; pushing to git deploys nothing), from the files in your
-computer's `trips/` folder. They are not in git, so each person working
-on the repo deploys only their own trips, to their own Cloudflare account. Keep a copy of your trip files somewhere safe
-(they hold no secrets, but you need them to deploy).
+`npm run setup` signs you in to Cloudflare in the browser, builds the app, makes the setup secret and sends everything. It ends with your
+address and the secret, shown once. If you belong to several Cloudflare accounts, it asks which one. On a new account it
+also asks to register a *workers.dev subdomain*: answer yes and choose any name, it is the middle part of your address.
+To give the site another name, change `name` in `wrangler.jsonc` first.
 
-**Once per Cloudflare account:** the live-updates worker all trips share is created by the first `scripts/deploy.sh`
-(or by hand: `npm run deploy:live`). The free plan includes it; no card needed.
+**Settle the address now.** Passkeys, sign-ins and apps on home screens belong to one address. To use a domain of your own that is
+on Cloudflare: dashboard → Workers → your site → Settings → Domains & Routes → Add. Do it before anyone joins.
 
-## 2. Create the trip's Cloudflare pieces
-Pick a short name for the trip, e.g. `lisbon` (lowercase letters, digits and dashes).
-```sh
-npx wrangler d1 create lisbon                 # the trip's database: note its database_id
-npx wrangler d1 create lisbon-dev             # its test copy (previews): note its database_id
-npx wrangler pages project create lisbon-trip --production-branch main   # the web address, e.g. https://lisbon-trip-x1y.pages.dev
-```
-The address (`https://<name>.pages.dev`, sometimes with a few extra letters) is shown when the project is created; list it
-again any time with `npx wrangler pages project list`. If `d1 create` doesn't print an id: `npx wrangler d1 list`.
+## 2. Your passkey (once)
+Open `https://<your address>/setup`, paste the setup secret, press **Continue**, then **Create your passkey**.
+**You should see** the list of trips, still empty. From now on your passkey opens it.
 
-## 3. Describe the trip to the deploy tools
-```sh
-mkdir -p trips && cp docs/trip-template.toml trips/lisbon.toml
-```
-Fill in the project name, the address
-(`SITE_URL`), both database names and ids, and a `ROOM` name no other trip uses (e.g. `lisbon`, and `lisbon-preview`
-for previews). Two trips with the same room would see each other's changes. The folder is git-ignored, so the file stays on your computer.
+Add a second passkey on another device under **Passkeys and log of this site**, on the page with all your trips. If you lose them
+all, the setup secret lets you make a new one.
 
-## 4. Set up the databases, you and Claude
-```sh
-node scripts/new-trip.mjs lisbon --owner "Anna" --template city   # --lang pt: your language, once the trip has it (step 8)
-```
-**Pick the template** that fits the trip (it can be changed later in Admin → Categories; details and what each one sets
-up: [BUILD-A-MAP.md](BUILD-A-MAP.md#1-pick-a-template-the-trips-shape)):
-- `city`: food, cafés, bars, sights, museums, markets, shopping. This is the default.
-- `nature`: trails, peaks, lakes, huts. Hikes get distance, ascent and difficulty, plus the topo map and plain distances.
-- `road`: stops, scenic drives and fuel, with driving times.
-- `beach`: beaches, kids, food and activities.
-- `ski`: slopes, lifts, mountain food and après-ski, with the topo map.
+## 3. Make the trip
+Open your address and press **New trip**.
+1. **Where to?** A town, a region or a country. The map opens there.
+2. **When?** The days, if you know them.
+3. **What kind of trip?** City, nature and hiking, road trip, beach, ski. This chooses the categories, filters and distances. You can
+   change all of it later.
+4. **A name, and yours.** Someone else will own the trip? Tick that, and you get an invitation to send them.
 
-This creates the tables and two people in both databases: you (the owner) and "Claude" (the connector). Their private
-links are saved, never printed, in files this repo never commits:
-- `.links-lisbon`: your link and Claude's connector address, for the live site and the test copy
-- `.tokens-lisbon[-preview].json` and `.mcp_token-lisbon[-preview]`: the same, for scripts and tests
+Then you create a passkey once more: each trip has its own. **You should see** the map, and a list of first steps.
 
-## 5. Deploy
-```sh
-scripts/deploy.sh lisbon main          # the live site
-scripts/deploy.sh lisbon               # a preview on its test copy (https://v2.<address>)
-# a brand-new v2. address can refuse connections (SSL error) for a minute or two: wait and retry
-# after a code change, run this again (pushing to git deploys nothing)
-```
+## 4. Fill it
+- **Where you stay:** **+**, category *Stay*, with who sleeps there. If you move during the trip, add each stay with its dates.
+- **Places:** **+**, then search, **Here**, **Drop pin**, or paste a Google Maps link.
+- **From a file:** **+ → Import places from a file** takes GeoJSON, KML, KMZ, GPX waypoints or a spreadsheet saved as CSV. From Google My Maps:
+  the map's menu, *Export to KML/KMZ*. You see the list before anything is added.
+- **Trip info** (the **⋯** button at the top of the list): flights, bookings, to-dos.
+- **With Claude:** [below](#7-let-claude-help).
 
-## 6. Check it (after step 8, when the trip has its settings)
-```sh
-BASE=https://<address> CODE_FILE=<file> node test/trip-config.mjs   # the file holds a code from People → Add a phone (10 minutes, once)
-```
-This light test works for any trip. The full test suite (`test/local.sh`) checks the code itself on this computer, on a
-fictional sample trip.
+## 5. Invite the others
+The **⋯** button at the top of the list → **People**.
+- **One person:** *Invite someone*, their name, what they may do, then **Share** or let them scan the code. It works once, for 7 days
+  (you can choose 1 to 30). Looking at the link doesn't use it up; pressing **Join the trip** does.
+- **A group:** *Make a group link*, with what they may do, an end, and a largest number of people. Turn it off when all are in.
 
-## 7. Open it and connect Claude
-- Open your link from `.links-lisbon` on your phone (it signs the phone in), then add it to the home screen
-  (iPhone: Share → Add to Home Screen; Android/Chrome: ⋮ → Add to Home screen / Install app).
-- In claude.ai → Settings → Connectors → **Add custom connector**: name it after the trip (e.g. "Lisbon trip") and paste the
-  Claude connector address from `.links-lisbon`. Each trip has its own connector; Claude only uses it when you talk about that trip.
+Then set who sleeps where, so that everyone's distances start at their own door.
 
-## 8. Invite people, then let Claude set the trip up
-First add everyone in the app (**Admin → People**, see step 9): stays list their guests by name, so the names must exist
-and match. Then paste something like this into a chat with the connector on (edit the details):
+## 6. On each phone, before you leave
+- Add the app to the home screen. iPhone: Share → Add to Home Screen. It then asks once for a code: get it in the browser under
+  **Trip info → People → Add a phone**. Android: ⋮ → Install app.
+- On Wi-Fi, photos are saved by themselves. Press **Save map offline** for the map, and wait for the tick.
+- Turn on airplane mode and open the app. **You should see** the list, the pins and the map.
 
-> Set up our trip map for Lisbon, 10–15 April 2027. We are Anna and Ben, staying at <address>. Call get_instructions first,
-> and follow docs/BUILD-A-MAP.md of the tripopotamus repo if you can read it.
-> 1. Trip settings (update_trip_config): title "Lisbon trip", city "Lisbon", the dates, time zone, a map area covering the
->    city and the day trips we might do, and an offline area covering the centre (keep it under about 1000 tiles).
-> 2. Languages: we read English and Portuguese. Translate the app into Portuguese (get_ui_strings missing → set_ui_strings;
->    ready-made Russian, Ukrainian and Slovak are in the repo's translations/ folder),
->    and add the Portuguese names of the trip (local).
-> 3. Write the trip brief: flights, stay, to-dos, our taste (<what you like>).
-> 4. Add our stay (cat "stay", guests ["Anna","Ben"]), then research and add 30 places we'd love, with photos
->    (set_place_photo with an https image, e.g. a Wikimedia Commons ~1280px thumbnail) and translations.
+## 7. Let Claude help
+1. **People → Add an assistant…**, name it, copy its address. Keep the address private: whoever has it can read and change the places.
+2. In Claude: **Settings → Connectors → Add custom connector**, name it after the trip, paste the address.
+3. In a new chat with that connector on, say who you are, when you go and what you like. For example:
 
-**Then fill the test copy too** (previews use it; otherwise it stays empty):
-```sh
-node scripts/copy-to-preview.mjs lisbon   # settings, languages, brief, places, history, photos and tiles: live → test copy
-```
-Run it again whenever you want the preview to match the live trip. The test copy keeps its own people and links.
+> Read our trip first. We are Anna, Ben and Noor, in Lisbon from 10 to 15 April. Noor is vegetarian. We like small places and
+> viewpoints. Suggest a map area and fill in the trip info. Then add 20 places with a photo from Wikimedia Commons, each checked:
+> open on our dates, the pin in the right spot. Say honestly how sure you are.
 
-No claude.ai? Everything Claude does here works from the command line too, through the same connector:
-`node scripts/mcp.mjs https://<address> .mcp_token-lisbon <tool> '<json>'` (tools and arguments: [HOW-TO.md](HOW-TO.md)).
-For the app's texts, `get_ui_strings {lang, missing:true}` returns the English texts; you (or Claude) write the
-translations and send them with `set_ui_strings {lang, name, strings: {"<English>": "<translation>"}}`.
+To let it change settings (dates, map area, categories, languages) or delete places, allow that under **People → What assistants may
+also do**. Tips for a good map, for you and for Claude: [BUILD-A-MAP.md](BUILD-A-MAP.md).
 
-**The map** needs no setup: tiles come from Esri World Street Map (or World Topo Map with `mapStyle: "topo"`) the first time they are looked at inside `bounds`,
-and are then kept in the trip's database. How it works, how to pick the box on openstreetmap.org, and the terms:
-[HOW-TO.md → The map](HOW-TO.md#the-map).
+## 8. After the trip
+- **Keep it:** Settings → Export saves the whole trip as one file, photos included. It can be brought into any Tripopotamus site.
+- **Archive it:** everyone can still look, nobody can change anything.
+- **Delete it:** for 30 days the host can bring it back, then it is erased.
 
-**Choosing the areas** (Claude does this, but check its choice):
-- `bounds` is a box `[[south, west], [north, east]]` (latitude, longitude): how far the map pans. Make it generous:
-  the city plus day trips. "Where am I" and new map tiles only work inside it.
-- `offline` is a smaller box kept on every phone, with zoom levels (12 = whole city, 16 = street detail). Claude's reply
-  says how many tiles and MB it means (~90 KB a tile). Aim for at most ~1000 tiles (~90 MB); the hard limit is 1500, and
-  above it the closest zooms are dropped. For a big city (Tokyo, London), cover the central districts, or use `maxZoom` 15.
-  For mountains, a valley-sized box at `maxZoom` 14 (a 25 × 25 km box is ~380 tiles at 10–14, ~5,000 at 10–16).
-  Set `bounds` first: `offline` must lie inside it.
-- `tz` is a time-zone name such as `Europe/Lisbon`, `Asia/Tokyo`, `America/New_York`.
-
-**Languages:** codes are like `pt`, `ja`, `he`, `pt-BR`. Hebrew and Arabic switch the app to right-to-left. Latin,
-Cyrillic and Greek letters use the app's own font; Japanese, Chinese, Korean, Hebrew, Arabic, Thai… use the phone's
-font (they look fine, just like the phone's other apps). The map's street names come from Esri and are in the local
-language and script (e.g. Japanese in Tokyo); that can't be changed per person.
-
-**Categories** belong to the trip. Start from a template: `--template city|nature|road|beach|ski` on
-`scripts/new-trip.mjs`, or later in the app (**Admin → Categories → Start from a template**), or ask Claude
-(`apply_template`). Templates are in `lib/presets.js`; "city" is the built-in default (`CATEGORIES` in `lib/shared.js`).
-Then rename, reorder, recolour, pick icons (a drawing or any emoji), add or remove categories and sub-categories, choose
-quick filters, search ideas and place fields (e.g. a hike's distance, ascent and difficulty, usable in filters),
-all in **Admin → Categories**. The nature and ski templates also switch to the topographic map (Admin → Settings →
-Map). Stays can have check-in and check-out dates: on a trip with several stays, each person's home moves on its own.
-Filters only appear when some place matches, and sub-categories only when they have places. How to design all this for
-a kind of trip, with a worked hiking example: [BUILD-A-MAP.md](BUILD-A-MAP.md).
-
-After setup, every "how do I add or change X" (places, photos, stays, people, settings, languages, the brief, categories)
-is in [HOW-TO.md](HOW-TO.md).
-
-Claude follows the research and quality rules in its instructions (sources, opening hours for your dates, confidence,
-no invented ratings) and logs every change under its name. Ask for more any time: "add me X, Y, Z", "translate the new
-places", "what's open on Monday?".
-
-## 9. Invite people (do this before step 8's stays)
-In the app: **Admin (cog button) → People** → type a name, choose "Can edit" or "Can only view" and their language →
-**Make their link** → **Share…** (WhatsApp) or **Copy**. Each person opens their link once on each phone. Set where each
-person sleeps (**Stays at**), so their distances and home button are right. See [OPERATIONS.md](OPERATIONS.md#people-links-and-devices).
-
-## 10. Before you leave
-- Open the app once on Wi-Fi on every phone: the map of the offline area and all photos download by themselves
-  (on mobile data it asks first). After that the app works with no signal.
-- Check the brief's to-dos and the **Book ahead** list.
-
-## 11. During the trip
-Everything updates live between phones. "Where am I" shows your position (only inside the trip's map area; it never
-leaves the phone). Edits made offline are sent when the phone is back online. Anything can be undone from **Activity**.
-
-## 12. After the trip
-- **Keep it:** a finished trip costs nothing and stays as a souvenir. Take a backup:
-  `npx wrangler d1 export lisbon --remote --output backups/lisbon-$(date +%F).sql`.
-- **Stop updating it:** move `trips/lisbon.toml` out of the folder and don't deploy it again (the site keeps working as it is).
-- **Remove it completely** (cannot be undone): delete the Pages project and both databases in the Cloudflare dashboard,
-  and remove the Claude connector in claude.ai.
-
-## Troubleshooting
-| What you see | Why, and what to do |
+## When something goes wrong
+| What you see | What to do |
 |---|---|
-| "This map is private" | The phone isn't signed in: open the person's link again, or make a new one (People → New link). |
-| Every trip stops loading for the rest of the day; Cloudflare emails "daily request limit" | The free plan allows 100,000 requests a day for the whole account (all trips and previews). It resets at 00:00 UTC; nothing is charged. Usually caused by heavy testing: keep tests on `test/local.sh` and the light preview tests. |
-| Map is grey somewhere | Tiles are only drawn inside the trip's map area (`bounds`). Ask Claude to widen it. |
-| A change doesn't show on the other phone | The live connection reconnects by itself; pull to refresh or reopen. If it never works for a trip, check its `ROOM` in `trips/<trip>.toml`. |
-| Parts of the app are in English | Those texts aren't translated yet for that language: ask Claude "translate the app's missing texts into <language>". |
-| "Where am I" says it works once you're there | Your position is outside the trip's map area (`bounds`). |
-| One trip's changes show up in another | The two share a live room: give each trip its own `ROOM` in `trips/<trip>.toml`, then deploy it again. |
-| Changed a table (`migrations/`) | Run `scripts/migrate.sh migrations/<file>.sql` (test copies), test, then with `--live`, then deploy every trip (`scripts/deploy.sh <trip> main`). |
+| "Setup is closed" on `/setup` | The site has no setup secret, or one shorter than 20 characters. `npx wrangler secret put SETUP_SECRET`, or in the dashboard: Workers → your site → Settings → Variables and Secrets |
+| `npm run setup` stopped halfway | Do what it says at the end. If it shows a setup secret, save it, then `npm run deploy` finishes the job |
+| `npm run setup` says the site is there already, but you never saw its secret | Choose a new one of 20 characters or more with `npx wrangler secret put SETUP_SECRET`, then `npm run deploy` |
+| The new address doesn't open, or shows a certificate error | A new address needs a few minutes |
+| "This link doesn't work any more" | It was used or is too old. On a device that is signed in: **Add a phone**. Otherwise the owner makes a new invitation |
+| "You're signed in on as many devices as allowed" | Sign out an old one under People, or ask the owner to allow one more |
+| An owner lost every passkey | Another owner makes them a new invitation. No other owner? The host does: on the page with all trips, the trip's menu → *The owner can't get in* |
+| The host lost every passkey | `/setup` with the setup secret. The secret is gone too? Set a new one with `npx wrangler secret put SETUP_SECRET` |
+| The map is grey, but the list works | OpenFreeMap can't be reached. A map you saved keeps working |
+| "This trip isn't complete yet" | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses *Start with an empty trip* ([more](OPERATIONS.md#backups)) |
+| "This trip has no space left" | An owner makes room: Settings → *Numbers and storage* → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
+| "Someone else changed this while you were editing" | Two owners changed the same setting. Nothing was overwritten: choose *Save mine* or *Take theirs* |
+| "Not saved" | Someone changed the same text, or you may no longer edit. Your version is kept there: copy it, or use it instead |
+| Everything stops with an error until the next day | The free plan's daily limit was reached ([limits](OPERATIONS.md#free-plan-limits)). It starts again at 00:00 UTC |
+| Parts of the app are in English | Those texts are not translated yet: [HOW-TO → Languages](HOW-TO.md#languages) |

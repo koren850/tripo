@@ -129,11 +129,11 @@ async function resolveLink(req, { actor }) {
 /**
  * Part of the object's daily purge: photos older than UNUSED_MS that nothing uses.
  * One that any document (deleted ones too) or any version in the history names stays, so everything can be restored.
- * @param {DB} db @param {number} now
+ * @param {DB} db @param {number} now @param {number} [before] photos made before this moment
  */
-export function purgeUploads(db, now) {
+export function purgeUploads(db, now, before = now - UNUSED_MS) {
   if (getMeta(db, "importing")) return; // its photos arrive before what names them is complete
-  const old = new Set(/** @type {any[]} */ (db.all("SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?", now - UNUSED_MS)).map((b) => b.id));
+  const old = new Set(/** @type {any[]} */ (db.all("SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?", Math.min(before, Number.MAX_SAFE_INTEGER))).map((b) => b.id));
   const keep = (text) => { for (const [id] of text.matchAll(/[0-9a-f]{32}/g)) old.delete(id); };
   // Row by row from the key, a page at a time: the history of a big trip does not fit in memory at once.
   for (const table of ["docs", "activity"])

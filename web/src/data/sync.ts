@@ -17,7 +17,7 @@ import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDelet
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, field, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
-import { call, checkSecurity } from "./calls";
+import { call, checkSecurity, type Entry } from "./calls";
 export * from "./calls";
 export { uploadPhoto } from "./media";
 
@@ -201,11 +201,11 @@ async function ended(r: Response, body: { error?: unknown } | null) {
 const waitsForPasskey = () => { const { role, passkey } = useApp.getState(); return role === "viewer" && !!passkey; };
 /** Id, name, role and language of the signed-in person. Returns true when their language changed on another device (this
  *  one then switches and fetches the texts in it). */
-function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string }): boolean {
+function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
   const { me } = j, first = !meConfirmed, st = useApp.getState();
   meConfirmed = true;
   const changed = st.meId !== me.id || st.me !== me.name, may = st.role !== me.role || st.passkey !== (me.passkey || null);
-  useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active" });
+  useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active", importing: !!j.importing });
   if (me.role === "owner" && st.role !== "owner") checkSecurity();
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (changed) publish();
@@ -251,6 +251,7 @@ export function pull(full = false): Promise<void> {
     let changed = replace;
     for (const d of j.docs as Doc[]) changed = apply(d, all) || changed;
     if (!same(useApp.getState().roster, j.roster)) { useApp.setState({ roster: j.roster }); changed = true; }
+    if (useApp.getState().assistant !== !!j.assistant) { useApp.setState({ assistant: !!j.assistant }); local.set("assistant", j.assistant ? "1" : "0"); }
     if (all || replace) copyLang = asked;
     if (j.seq > seq) seq = j.seq;
     notGone(HERE.id);
@@ -304,19 +305,39 @@ const WHY: Record<string, string> = {
   read_only: tk("You can only view this map, so your change wasn’t saved."),
   conflict: tk("Someone else changed the same text. Yours is under “not saved”."),
 };
-const METHOD = { create: "PUT", set: "PUT", patch: "PATCH", delete: "DELETE" };
+const METHOD = { create: "PUT", set: "PUT", patch: "PATCH", delete: "DELETE", restore: "POST" };
+
+/** What takes this place's delete back: the number of its history row. "back": it isn't deleted (any more). "never": the
+ *  history has nothing of it. null: no answer yet. */
+async function deletedBy(op: Op): Promise<number | "back" | "never" | null> {
+  const r = await fetch(api(`activity?doc=${encodeURIComponent(op.id)}&imports=1&limit=20`), { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(30_000) });
+  const rows = await r.json().catch(() => null);
+  if (over || await ended(r, rows) || !r.ok || !Array.isArray(rows)) return null;
+  const last = (rows as Entry[]).find((e) => e.col === op.col);
+  return !last ? "never" : last.action === "delete" ? last.id : "back";
+}
 
 /** Send one waiting edit. false: try again later (or the end). */
 async function send(op: Op): Promise<boolean> {
   let r: Response;
   try {
-    r = await fetch(api(`doc/${op.col}/${encodeURIComponent(op.id)}`), {
+    const entry = op.kind === "restore" ? await deletedBy(op) : 0;
+    if (entry === null) return false;
+    if (entry === "never") { await refuse(op, { status: 404, error: "never_saved" }); useApp.getState().toast(t("A change couldn’t be saved.")); return true; }
+    if (entry === "back") {
+      await pull();
+      const now = docs.get(pathOf(op.col, op.id));
+      await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
+      return true;
+    }
+    const body = op.kind === "restore" ? { entry } : op.body;
+    r = await fetch(api(op.kind === "restore" ? "restore" : `doc/${op.col}/${encodeURIComponent(op.id)}`), {
       method: METHOD[op.kind], credentials: "same-origin",
       headers: {
-        "x-op-id": op.op, ...(op.body ? { "content-type": "application/json" } : {}),
+        "x-op-id": op.op, ...(body ? { "content-type": "application/json" } : {}),
         ...(op.kind === "create" ? { "if-none-match": "*" } : {}), ...(op.base === undefined ? {} : { "x-base-version": String(op.base) }),
       },
-      body: op.body ? JSON.stringify(op.body) : undefined,
+      body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30_000), // a stuck request would hold back every edit behind it
     });
   } catch { return false; } // offline or flaky: keep it queued
@@ -332,11 +353,11 @@ async function send(op: Op): Promise<boolean> {
   if (r.ok) { await box.sent(op.key, res); return true; }
   // A place this phone never got from the server was not deleted by anyone: it was never saved.
   const error = r.status === 404 && !docs.has(pathOf(op.col, op.id)) ? "never_saved" : String(res.error);
-  await refuse(op, {
+  const kept = await refuse(op, {
     status: r.status, error, message: typeof res.message === "string" ? res.message : undefined,
     ...(error === "conflict" && now ? { theirs: theirText(op, now.data), now: now.version } : {}),
   });
-  useApp.getState().toast(t(Object.hasOwn(WHY, error) ? WHY[error] : tk("A change couldn’t be saved.")));
+  if (kept || r.status === 404) useApp.getState().toast(t(Object.hasOwn(WHY, error) ? WHY[error] : tk("A change couldn’t be saved.")));
   return true;
 }
 /** What the server has in the places where this edit has its text. */
@@ -370,6 +391,7 @@ async function flush() {
         const op = await box.claim();
         if (!op) break;
         if (op.who && (!(await sureWhoAmI()) || waitsForPasskey())) break; // here too
+        if (over) break; // signed out during these waits: it stays for the next sign-in
         if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
         else if (!(await send(op))) { retry = true; break; }
         await boxChanged();
@@ -383,20 +405,32 @@ async function flush() {
   }
 }
 
+/** Whether the trip takes no edits now, whoever asks; says so. A form asks before it closes, so that nothing typed is lost. */
+export function closedNow(): boolean {
+  const st = useApp.getState(), why = st.status === "archived" ? t("This trip is archived, so nothing can be changed.") : st.importing ? t("Places are still being brought into this trip, so nothing can be changed yet.") : null;
+  if (why) st.toast(why);
+  return !!why;
+}
 /** changed: someone else has changed the text this edit started from since the person began to write. */
-function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) {
+function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) { return queueAll([edit], changed); }
+/** Several edits at once (an import): one look at the screen and one at the storage for all of them. false: not allowed
+ *  now, and said so. */
+function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = false) {
   const st = useApp.getState();
-  if (over) return;
-  if (st.status === "archived") { st.toast(t("This trip is archived, so nothing can be changed.")); return; }
-  if (st.role === "viewer") { st.toast(t("You can only view this map.")); return; }
-  if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
-  // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
-  const base = !box.guards(edit).length ? undefined : changed ? 0 : docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined);
-  const op = { ...edit, at: Date.now(), who: st.meId || undefined, ...(base === undefined ? {} : { base }) };
-  const now: Op = { ...op, key: "", op: "" };
-  adding = [...adding, now];
-  outbox = [...outbox, now]; publish(); // on screen at once; stored right after
-  box.add(op).then(() => { adding = adding.filter((o) => o !== now); return boxChanged(); }).then(flush).catch(() => {});
+  if (over) return false;
+  if (closedNow()) return false;
+  if (st.role === "viewer") { st.toast(t("You can only view this map.")); return false; }
+  const ops = edits.map((edit) => {
+    if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
+    // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
+    const base = !box.guards(edit).length ? undefined : changed ? 0 : docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined);
+    return { ...edit, at: Date.now(), who: st.meId || undefined, ...(base === undefined ? {} : { base }) };
+  });
+  const now = new Set<Op>(ops.map((op) => ({ ...op, key: "", op: "" })));
+  adding = [...adding, ...now];
+  outbox = [...outbox, ...now]; publish(); // on screen at once; stored right after
+  (ops.length === 1 ? box.add(ops[0]) : box.addAll(ops)).then(() => { adding = adding.filter((o) => !now.has(o)); return boxChanged(); }).then(flush).catch(() => {});
+  return true;
 }
 /** The place as it was when its form was opened. If its notes look different by the time the form is saved, someone
  *  else wrote them meanwhile, and saving must not take theirs away unseen. */
@@ -405,11 +439,12 @@ useApp.subscribe((s, was) => {
   if (s.view === was.view && s.formId === was.formId) return;
   opened = s.view === "form" && s.formId ? { id: s.formId, place: s.places.get(s.formId) } : null;
 });
-function patchPlace(id: string, body: Data) {
+/** seen: the place as it was when the edit began, if that was before this form was opened (a kept draft). */
+function patchPlace(id: string, body: Data, seen?: Place) {
   const edit = { kind: "patch" as const, col: "places", id, body };
   publish(); // what is on screen, up to date
-  const now = useApp.getState().places.get(id), from = opened?.id === id ? opened.place : now;
-  queue(edit, box.guards(edit).some((l) => box.guardedText(edit, from, l) !== box.guardedText(edit, now, l)));
+  const now = useApp.getState().places.get(id), from = seen ?? (opened?.id === id ? opened.place : now);
+  return queue(edit, box.guards(edit).some((l) => box.guardedText(edit, from, l) !== box.guardedText(edit, now, l)));
 }
 
 /** A new place's id: random, so that two phones without a connection never choose the same one. */
@@ -418,6 +453,18 @@ export const db = {
   patchPlace,
   createPlace: (id: string, body: Data) => queue({ kind: "create", col: "places", id, body }),
   deletePlace: (id: string) => queue({ kind: "delete", col: "places", id }),
+  /** An import, and taking one back. */
+  createPlaces: (list: [string, Data][]) => queueAll(list.map(([id, body]) => ({ kind: "create", col: "places", id, body }))),
+  deletePlaces: (ids: string[]) => queueAll(ids.map((id) => ({ kind: "delete", col: "places", id }))),
+  /** Take back a delete. Before it is sent it simply isn't; afterwards the place comes back from the history (this phone
+   *  has only one language of it), which waits in the outbox like any edit, so a bad connection only delays it. place: as
+   *  it was, to show it at once. Answers whether it is on the map again. */
+  undoDelete: async (id: string, place: Place): Promise<boolean> => {
+    if (await box.cancelDelete("places", id)) { await boxChanged(); return true; }
+    // A place that never reached the server has no history: it is simply made again.
+    queue({ kind: docs.has(pathOf("places", id)) ? "restore" : "create", col: "places", id, body: { ...place } });
+    return useApp.getState().places.has(id);
+  },
   /** "I want to go here", for the person signed in. */
   want: (placeId: string, on: boolean) => {
     const { meId } = useApp.getState(), id = `${placeId}.${meId}`;
@@ -435,9 +482,9 @@ export const db = {
 };
 
 /** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
-export const rawTripConfig = (): Data => ({ ...(docs.get(pathOf("trip", "config"))?.data || {}) });
-/** Which version of them that is: a screen that edits them remembers it, so that saving can't undo what someone else saved. */
-export const tripConfigVersion = () => docs.get(pathOf("trip", "config"))?.version || 0;
+export const rawTripConfig = (): Data => rawTripDoc().data;
+/** …with their version, which a save sends along. */
+export const rawTripDoc = (): { data: Data; version: number } => { const d = docs.get(pathOf("trip", "config")); return { data: { ...(d?.data || {}) }, version: d?.version ?? 0 }; };
 
 /* ---------- live socket ---------- */
 /** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */
@@ -506,7 +553,7 @@ function connect() {
     if (m.type === "presence") { if (showsPeople(useApp.getState().view)) useApp.setState({ online: m.online, onlineDevices: m.devices || [] }); return; }
     if (m.type === "signedout") { signedOut(); return; }
     if (m.type === "deleted") { tripDeleted(); return; }
-    if (m.type === "status") { useApp.setState({ status: m.status === "archived" ? "archived" : "active" }); return; }
+    if (m.type === "status") { useApp.setState({ status: m.status === "archived" ? "archived" : "active", ...(m.importing ? { importing: true } : {}) }); return; }
     // The whole trip was replaced (an import). Until everything has come again, single changes say nothing here.
     if (m.type === "epoch") { epoch = ""; pull().catch(() => {}); return; }
     // Someone joined, left or changed (maybe us): the catch-up brings the names and "who am I".

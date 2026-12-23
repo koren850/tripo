@@ -7,7 +7,8 @@ import { BASE, docs, done, emptyTrip, get, must, ok, open, sampleTrip, sleep, un
 const t = await sampleTrip(), A = await open(t, "anna", { worker: true }), B = await open(t, "anna", { model: "iPhone 15" });
 await A.live(); await B.live();
 const config = async () => (await get(t, "trip", "config")).data, names = async () => Object.values((await config()).categories || {}).map((c) => c.name);
-const admin = async (d, tab) => { await d.toList(); await d.click("#adminBtn"); await d.click(`#at-${tab}`); };
+const admin = async (d, tab) => { await d.toList(); await d.click("#adminBtn"); await d.has(".admin"); if (!await d.count("#at-trip")) await d.click("#back"); await d.click(`#at-${tab}`); };
+const decide = (d, how) => d.clickText(".clash button", how);
 const addCategory = async (d, name) => { await d.click("#catAdd"); await d.has(".catbody label input"); await d.p.fill(".catbody label input", name); };
 
 // 1. Categories: the second one to save hears of the first, and nothing is lost unseen.
@@ -16,14 +17,15 @@ await addCategory(B, "Bakeries B"); await addCategory(A, "Viewpoints A");
 await A.click("#catSave");
 await until(async () => (await names()).includes("Viewpoints A"));
 await B.click("#catSave");
-ok("the second owner to save categories is told of the first one's change", await B.has("#clash"));
+ok("the second owner to save categories is told of the first one's change", await B.has(".clash"));
 ok("…and nothing was overwritten", (await names()).includes("Viewpoints A") && !(await names()).includes("Bakeries B"), (await names()).join());
 ok("…and the draft is still there", (await B.texts(".catrow b")).includes("Bakeries B"));
-await B.click("#clashTheirs");
-ok("“Show theirs”: their categories, without the draft", await B.until(() => { const l = [...document.querySelectorAll(".catrow b")].map((x) => x.textContent); return l.includes("Viewpoints A") && !l.includes("Bakeries B"); }) && !await B.count("#clash"));
+await decide(B, /Take theirs/);
+ok("“Take theirs”: their categories, without the draft", await B.until(() => { const l = [...document.querySelectorAll(".catrow b")].map((x) => x.textContent); return l.includes("Viewpoints A") && !l.includes("Bakeries B"); }) && !await B.count(".clash"));
 await addCategory(B, "Bakeries B"); await B.click("#catSave");
 ok("…and from there both are saved", await until(async () => (await names()).includes("Viewpoints A") && (await names()).includes("Bakeries B")), (await names()).join());
-ok("an open editor without changes follows", await A.until(() => [...document.querySelectorAll(".catrow b")].some((x) => x.textContent === "Bakeries B")));
+await admin(A, "cats");
+ok("…and the first owner's editor shows both when it is opened again", await A.until(() => [...document.querySelectorAll(".catrow b")].some((x) => x.textContent === "Bakeries B")));
 
 // 2. The settings: the form sends what was changed in it, so two different fields both land; the raw settings are whole.
 await admin(A, "trip"); await admin(B, "trip"); await A.has("#tripSettings"); await B.has("#tripSettings");
@@ -32,14 +34,13 @@ await A.p.fill("#tripSettings input", "Named by A"); await A.click("#tripSetting
 await until(async () => (await config()).title === "Named by A");
 await B.click("#tripSettings button.primary");
 ok("two fields of the form by two owners: both are saved", await until(async () => (await config()).city === "Porto") && (await config()).title === "Named by A", JSON.stringify([(await config()).title, (await config()).city]));
-await B.until(() => /** @type {any} */ (document.querySelector("#tripSettings input")).value === "Named by A");
-await B.p.evaluate(() => { /** @type {any} */ (document.querySelector(".advanced")).open = true; });
+await admin(B, "raw"); await B.has("#cfgJson");
 await B.p.fill("#cfgJson", JSON.stringify({ ...await config(), units: "mi" }));
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Named again" }));
 await sleep(500);
-await B.click(".advanced button");
-ok("all settings as text: not over a later change", await B.has("#clash") && (await config()).title === "Named again" && !(await config()).units);
-await B.click("#clashMine");
+await B.clickText(".admin button", /Save all settings/);
+ok("all settings as text: not over a later change", await B.has(".clash") && (await config()).title === "Named again" && !(await config()).units);
+await decide(B, /Save mine/);
 ok("…unless the owner says so", await until(async () => (await config()).units === "mi" && (await config()).title === "Named by A"));
 
 // 3. A new version of the app takes over: the page is loaded again in the background, but not over a draft.
@@ -72,8 +73,9 @@ let left = 2;
 await importTrip((p, init = {}) => (left-- > 0 ? fetch(`${BASE}/t/${e.id}/api/${p}`, { ...init, headers: { ...init.headers, Cookie: e.owner.cookie(), Origin: BASE } }) : Promise.reject(new Error("lost"))),
   /** @type {any} */ ({ key: "a".repeat(64), docs: [{ col: "places", id: "a", version: 1, updated_at: 1, data: { name: "A" } }], history: [row], media: [], people: [], last: 9, bytes: 100 }), { wait: async () => {} }).catch(() => {});
 ok("an unfinished import closes the trip", (await e.api(e.owner, "PUT", "doc/places/b", { name: "B" })).status === 403);
-await E.click("#adminBtn"); await E.click("#at-stats"); await E.click("#importCancel");
-ok("the owner cancels it in the app, and the trip works again", await E.gone("#importing") && (await docs(e)).every((d) => d.col !== "places") && (await e.api(e.owner, "PUT", "doc/places/b", { name: "B" })).status === 200);
+ok("…and the list says so to the owner", await E.has("#unfinished"));
+await E.clickText("#unfinished button", /empty trip/);
+ok("the owner cancels it in the app, and the trip works again", await E.gone("#unfinished") && (await docs(e)).every((d) => d.col !== "places") && (await e.api(e.owner, "PUT", "doc/places/b", { name: "B" })).status === 200);
 
 // 6. History rows with a time or a change that is none, and names that a spreadsheet would run.
 const odd = [{ id: 3, at: 9e15, action: "update", name: "=HYPERLINK(\"https://x.example\")", changes: { name: 5, constructor: ["a", "b"] } }, { id: 2, at: 5, action: "constructor", name: "+1", changes: {} }].map((r) => ({ who_id: null, who: "@Olga", col: "places", doc_id: "x", version: 1, restorable: false, ...r }));

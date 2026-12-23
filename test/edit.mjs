@@ -46,7 +46,7 @@ ok("keywords added on two phones are all kept", (await place()).tags.slice().sor
 await openForm(A);
 await benChanges({ notes: "Ben again", hours: "11-19" });
 await save(A);
-ok("an untouched form says so", await A.says("#toast", "No changes"));
+ok("an untouched form says so", await A.toasted("No changes"));
 d = await place();
 ok("…and sends nothing", A.sent.length === 0 && d.notes === "Ben again" && d.hours === "11-19", JSON.stringify(A.sent));
 
@@ -80,9 +80,9 @@ await benChanges({ cat: "food" });
 
 // --- pasted links ---
 await openForm(A);
-await A.p.fill("#f-gm", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");
+await A.p.fill("#f-where", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");
 ok("a place link sets the place's own pin", await A.says("#f-ll", "38.71230, -9.13450"), await A.text("#f-ll"));
-await A.p.fill("#f-gm", "https://maps.google.com/?q=38.7222,-9.1367"); // the same longitude as the stored pin
+await A.p.fill("#f-where", "https://maps.google.com/?q=38.7222,-9.1367"); // the same longitude as the stored pin
 await save(A);
 ok("a moved pin is sent whole, even if one half is the same", await until(() => A.sent[0]?.lat === 38.7222 && A.sent[0].lng === -9.1367), JSON.stringify(A.sent));
 
@@ -96,7 +96,7 @@ const brief = async () => (await get(t, "trip", "brief")).data.text;
 await openBrief(A);
 await benChanges({ text: "Ben's plan" }, ["trip", "brief"]); // it arrives under the open editor
 await A.click("#bf .primary");
-ok("untouched trip info is not saved over the other phone's", await A.says("#toast", "No changes") && A.sent.length === 0 && await brief() === "Ben's plan", JSON.stringify(A.sent));
+ok("untouched trip info is not saved over the other phone's", await A.toasted("No changes") && A.sent.length === 0 && await brief() === "Ben's plan", JSON.stringify(A.sent));
 await openBrief(A);
 await A.p.fill("#bt", "Anna's plan"); await A.click("#bf .primary");
 ok("changed trip info is saved", await until(async () => await brief() === "Anna's plan"));

@@ -4,13 +4,14 @@
 //   GET    /api/host                    {passkey?: "create" | "confirm", fresh, log?} · DELETE: sign out this device
 //   *      /api/host/passkeys…          as in a trip (worker/routes/passkeys.js)
 //   GET    /api/trips                   {trips: [{id, slug, name, status, created_at, deleted_at}]}
-//   POST   /api/trips {name, slug?, owner?, lang?, config?}  an empty trip → {id, slug, join, expires_at}; owner: the first owner's name
+//   POST   /api/trips {name, slug?, owner?, lang?, config?}  an empty trip → {id, slug, join, expires_at}; owner: the first owner's name.
+//                                      With x-op-id a repeat answers with the trip it made, and a new invitation
 //   PATCH  /api/trips/:id {status}      archive, or bring back · DELETE (fresh): into the trash
 //   POST   /api/trips/:id/owner-link {person?}  (fresh) an owner's invitation → {join, person, expires_at}
 // Without a session:
 //   POST   /api/code {code}             an "add this phone" code → {id, slug}
 //   POST   /api/passkey/options · POST /api/passkey {response}  sign in with a passkey alone → {id, slug} or {host: true}
-import { HOST_COOKIE, fail, isFresh, okSlug, suggestSlug } from "../../lib/schema.js";
+import { HOST_COOKIE, OP_ID, fail, isFresh, okSlug, suggestSlug } from "../../lib/schema.js";
 import { MAX_PASSKEYS, checkAnswer, checkCreated, createOptions, getOptions, passkeyHome, passkeysOf, savePasskey, takeChallenge } from "../passkeys.js";
 import { match, table } from "../router.js";
 import { clearCookie, newToken, randomText, readCode, readCookie, setCookie, sha256 } from "../tokens.js";
@@ -160,7 +161,8 @@ const SESSION = {
 };
 
 /* ---------- the host, with a checked passkey ---------- */
-const newTripId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join(""); // 80 bits
+/** 80 bits from the request's own id (random when it has none), so that a repeated request finds the trip it made. */
+const tripIdOf = async (op) => { const h = await sha256(`trip:${op}`); return Array.from({ length: 16 }, (_, i) => "abcdefghijklmnopqrstuvwxyz234567"[parseInt(h.slice(2 * i, 2 * i + 2), 16) % 32]).join(""); };
 /** The suggested address, or with -2, -3… Never one that still leads to another trip. */
 function freeSlug(reg, city, start) {
   const slug = suggestSlug(city, start);
@@ -192,8 +194,13 @@ const HOSTS = {
     if (!title || title.length > 60) return no("invalid_argument", "name: 1 to 60 characters");
     if (!plain(config)) return no("invalid_argument", "config: the trip's settings");
     if (slug !== undefined && !okSlug(slug)) return no("invalid_argument", "slug: 3 to 40 of a-z, 0-9 and -, and not a word the app uses");
-    if (slug !== undefined && reg.taken(slug)) return no("exists", "another trip has this address");
-    const id = newTripId(), { token, hash } = await newToken(id);
+    const op = req.headers.get("x-op-id");
+    if (op !== null && !OP_ID.test(op)) return no("invalid_argument", "x-op-id: 8 to 64 letters, digits, - or _");
+    const id = await tripIdOf(op ?? randomText()), { token, hash } = await newToken(id);
+    if (reg.trip(id)) {
+      const r = await tripOf(reg, id).firstLink({ tokenHash: hash }), t = reg.trip(id);
+      return answer("error" in r ? r : t ? { id, slug: t.slug, join: joinUrl(req, token), expires_at: r.expires_at } : fail("not_found"));
+    }
     // From here to `add` nothing waits, so two trips never get one address. Listed first: a trip nobody can find would stay for ever.
     if (slug !== undefined && reg.taken(slug)) return no("exists", "another trip has this address");
     const at = slug ?? freeSlug(reg, config.city || title, config.start);
@@ -229,7 +236,7 @@ const FRESH = {
 };
 
 const level = (routes, need) => Object.fromEntries(Object.entries(routes).map(([k, run]) => [k, { need, run }]));
-const ROUTES = table(level(OPEN, 0), level(SESSION, 1), level(HOSTS, 2), level(FRESH, 3));
+export const ROUTES = table(level(OPEN, 0), level(SESSION, 1), level(HOSTS, 2), level(FRESH, 3));
 
 /** @param {Request} req @param {Registry} reg @returns {Promise<Response>} */
 export async function handle(req, reg) {

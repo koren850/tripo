@@ -1,13 +1,17 @@
-# Moving an old trip into the new Worker
+# Moving a trip from the first version
 
-From an old trip (its own Cloudflare Pages project and D1 database) to a trip in the one Worker (docs/CONTRACTS.md).
+The first version of this app had one Cloudflare Pages project and one D1 database per trip. This is how such a trip moves into the one
+Worker of today. (Starting fresh? You don't need this page: [NEW-TRIP.md](NEW-TRIP.md).)
 The old site is only read, so it keeps working until you decide otherwise. The examples use an invented trip, "Lisbon",
 with the database `lisbon`, owned by Anna.
 
 The backup, the zip, the lists and the token are as private as the trip. Keep them in one folder outside the repo:
 ```sh
 umask 077; M=~/lisbon-move; mkdir -p $M
+OLD=~/old-trip-map                                          # the folder of the first version, on your computer
 ```
+The commands below run in the folder of this version. `$OLD/trips/lisbon.toml` is the old trip's own wrangler file, which names its
+database; it exists only in the folder the old site was deployed from.
 
 ## What moves
 Places (deleted ones too), stays, notes, ratings, the brief, settings, categories, filters, languages, photos, people and the
@@ -29,18 +33,16 @@ Not moved: map tiles, sign-ins and links, meet pins, devices per person (3 for e
 **Settle its address first.** Passkeys, sign-ins and installed apps belong to one address: a new Worker name or domain later
 means new passkeys and invitations. The name is `name` in `wrangler.jsonc`.
 ```sh
-npm ci && npx vite build
-npx wrangler login
-npx wrangler deploy -c wrangler.jsonc                       # prints the address
-openssl rand -base64 24 | tee $M/setup-secret | npx wrangler secret put SETUP_SECRET -c wrangler.jsonc
-SITE=https://tripopotamus.example.workers.dev                   # the address it printed
+npm ci
+npm run setup                                               # prints the address and the setup secret
+SITE=https://tripopotamus.example.workers.dev               # the address it printed
 ```
-Keep the setup secret in a password manager: it is the way back in for the host.
+Save the setup secret in a password manager: it is the way back in for the host.
 
 ## 2. The backup
 Ask everyone to open the old app once with a connection, so that no edit is still waiting on a phone.
 ```sh
-node scripts/legacy-backup.mjs trips/lisbon.toml lisbon $M/backup
+node scripts/legacy-backup.mjs $OLD/trips/lisbon.toml lisbon $M/backup
 ```
 It only reads, and ends with "The backup is complete." If the trip changed meanwhile, take it again into a new folder.
 
@@ -48,7 +50,7 @@ It only reads, and ends with "The backup is complete." If the trip changed meanw
 In the old app, Admin → People: set each editor to **Can only view**, and make a **New link** for Claude, which disconnects it.
 The owner simply doesn't edit. Do this after the backup: the backup has everyone's real role.
 ```sh
-node scripts/legacy-backup.mjs trips/lisbon.toml lisbon $M/backup --check
+node scripts/legacy-backup.mjs $OLD/trips/lisbon.toml lisbon $M/backup --check
 ```
 "The trip has not changed": go on. (Sign-ins and changes of access don't count.) Otherwise someone edited in between: give the
 editors their role back, and repeat 2 with a new folder.
@@ -60,23 +62,18 @@ node scripts/legacy-export.mjs $M/backup $M/trip.zip        # several owners: ad
 Exit code 2 means that something is not in the zip. `$M/trip.zip.refused.txt` lists each by document and field. Only
 `trip/config: name` is normal: a leftover nothing reads. Understand every other line before going on.
 
-## 5. The owner's first sign-in, and the import token
+## 5. The owner's first sign-in, and the import key
 In the browser the owner will use, on a device with a fingerprint, face or PIN:
 1. Open `<site>/setup`, type the setup secret, **Create your passkey**. This one is the host's.
 2. **New trip**: its name, the owner's name (Anna) and the page address (`lisbon-2027`). An invitation appears, once, for 7 days.
-3. Open that link in the same browser and press **Join**. Anna is signed in, but can only look until she has her own passkey.
-4. Open `<site>/setup` again. Copy the script below, paste it into the browser's console and press Enter. (Chrome asks you to
-   type `allow pasting` the first time.)
-   ```sh
-   pbcopy < scripts/import-token.console.js
-   ```
-   Type the page address, press **Make the token** and confirm. It creates Anna's passkey if she has none, else it asks for it.
-   Press **Copy the token**.
+3. Open that link in the same browser, press **Join**, then **Create my passkey**: until she has one, Anna can only look.
+4. The **⋯** button at the top of the list → **Settings → Bring in a trip → From a computer's command line → Make an import key**, and copy it.
+   (`scripts/import-token.console.js`, pasted into the browser's console on `<site>/setup`, does the same without the app.)
 5. Save it without showing it:
    ```sh
    pbpaste > $M/token && pbcopy < /dev/null
    ```
-The token opens one import into this one empty trip, for an hour. An unfinished import can be finished with a new token.
+The key opens one import into this one empty trip, for an hour. An unfinished import can be finished with a new key.
 
 ## 6. The import
 ```sh
@@ -85,28 +82,24 @@ node scripts/import-trip.mjs $SITE $M/trip.zip $M/token
 Each line must start with `ok`. If it stops, run the same command again: it goes on from there. The trip takes no edits until
 the import is finished, and phones see it all at once. Run it once more after it finished, and it sends nothing and says so.
 
-Anna becomes the old trip's owner: its id, name and language, with the passkey she just made. A trip of 270 places, 2,200
-history rows and 850 photos (85 MB) took 17 seconds on one computer and about 7,100 rows written, of the 100,000 a day on the
-free plan. Over the internet the photos take as long as your upload does.
+Anna becomes the old trip's owner: its id, name and language, with the passkey she just made. An import writes
+a few rows for every place, history row and photo, of the 100,000 a day on the free plan: an invented trip of 300 places, 2,000
+history rows and 800 photo files needs less than a tenth of that. The photos take as long as your upload does.
+`test/cloud/big-trip.mjs` makes such an invented trip, to rehearse with.
 
 ## 7. Check, then invite
 - Open the trip: the number of places, some photos, the stays, a language, a place's history.
 - Restore an older version of a place, then the latest again. Delete a place and bring it back.
 - Then, in People: an invitation for each friend (it works once), and the assistant: **bring it back** and make its new
   connector address. The old links and the old connector address don't work here.
-- Remove the secrets: `rm $M/token $M/setup-secret` (the setup secret is in your password manager).
+- Remove the key: `rm $M/token`.
 
 ## Going back
 The old site was never changed: give the editors their role back and make Claude a new link there. Edits made on the new site
 don't go back.
 
-To try the import again, use a new trip; the wrong one can keep its data. First free its address, signed in as its owner, in the
-console of `<site>/setup`:
-```js
-const { id } = await (await fetch("/api/at/lisbon-2027")).json();
-await fetch(`/t/${id}/api/slug`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: '{"slug": "lisbon-2027-old"}' });
-```
-Then start at step 5.2 with the same address. (An import that only stopped needs none of this: run it again, or give it up with
-`node scripts/import-trip.mjs <site> --cancel <token file>` or in the app, Admin → Stats.)
+To try the import again, use a new trip; the wrong one can keep its data. First free its address, signed in as its
+owner: **Settings → Colour and address → Page address**, e.g. `lisbon-2027-old`. Then start at step 5.2 with the same address. (An import that only stopped needs none of this: run it again, or give it up with
+`node scripts/import-trip.mjs <site> --cancel <token file>` or in the app: *Start with an empty trip*, at the top of the list. The trip is then as it was before.)
 
 Delete the old site and its database only when everyone has moved and the backup is somewhere safe.

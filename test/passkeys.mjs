@@ -42,7 +42,7 @@ await X.ctx.close();
 
 // 3. Serious steps ask for the passkey again after five minutes; everyday ones don't.
 const ben = must({ ...await call(A, "POST", `${at}/people`, { name: "Ben", role: "editor" }), text: "" });
-checkedAgo({ owner: { key: { id: Buffer.from(key.credentialId, "base64").toString("base64url") } } }, 6 * 60_000);
+await checkedAgo({ owner: { key: { id: Buffer.from(key.credentialId, "base64").toString("base64url") } } }, 6 * 60_000);
 ok("after five minutes: making someone an owner needs the passkey", (await call(A, "PATCH", `${at}/people/${ben.person.id}`, { role: "owner" })).body.error === "passkey_needed");
 ok("…a connector, an export, a removal and signing everyone out too", (await Promise.all([["POST", "people", { name: "Helper", role: "assistant" }], ["GET", "export"], ["DELETE", `people/${ben.person.id}`], ["POST", "admin/lockdown", {}]].map(([m, u, b]) => call(A, m, `${at}/${u}`, b)))).every((r) => r.body.error === "passkey_needed"));
 ok("…renaming a place doesn't", (await call(A, "PUT", `${at}/doc/places/cafe`, { name: "Café", cat: "food", lat: 38.71, lng: -9.14 })).status === 200);

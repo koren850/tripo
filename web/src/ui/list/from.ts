@@ -2,7 +2,7 @@
 import { useApp } from "../../data/store";
 import { useLoc } from "../../lib/locate";
 import { useMyId, useRoster } from "../../lib/roster";
-import { HOME, PHONE, stayLabel } from "../../lib/places";
+import { HOME, PHONE, isNextDoor, stayLabel, walk, walkTxt, type Place } from "../../lib/places";
 
 /** Where the distances on screen start: the phone, the viewer's stay, or (no stay yet) the trip centre. */
 export function useFrom() {
@@ -13,5 +13,10 @@ export function useFrom() {
   return { phone: !!PHONE.at, stay: home ? stayLabel(home, me, true) : "" };
 }
 
-export const fromText = (t: (s: string, v?: Record<string, string>) => string, walk: string, from: { phone: boolean; stay: string }) =>
-  from.phone ? t("{walk} from you", { walk }) : from.stay ? t("{walk} from {stay}", { walk, stay: from.stay }) : t("{walk} from the centre", { walk });
+/** "5 min walk from our Airbnb"; "" when the place has no position. */
+export function fromText(t: (s: string, v?: Record<string, string>) => string, p: Place, { phone, stay }: { phone: boolean; stay: string }) {
+  const m = walk(p), far = walkTxt(m);
+  if (!far) return "";
+  if (isNextDoor(m)) return phone ? t("right by you") : stay ? t("next door to {stay}", { stay }) : t("right in the centre");
+  return phone ? t("{walk} from you", { walk: far }) : stay ? t("{walk} from {stay}", { walk: far, stay }) : t("{walk} from the centre", { walk: far });
+}

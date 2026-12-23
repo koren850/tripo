@@ -9,7 +9,7 @@ await A.click("#meetBtn"); await A.click("#meetGps");
 ok("“where I am now” sets the point from GPS", await A.until(() => !/** @type {any} */ (document.querySelector("#meetShare")).disabled));
 await A.p.fill("#meetNote", "by the tram stop"); await A.click("#meetShare");
 ok("shared: back on the list, with the banner", await A.says(".meetbar", "tram stop"));
-ok("the other phone gets a toast", await B.says("#toast", "shared where to meet"));
+ok("the other phone gets a toast", await B.toasted("shared where to meet"));
 ok("…a banner on the list", await B.says(".meetbar", "Anna"));
 ok("…and a pin on the map with name and time", await B.until(() => /Anna · \d/.test(document.querySelector(".meetpin span")?.textContent || "")));
 await B.click(".meetbar .meetrow");
@@ -20,7 +20,9 @@ ok("bad points are refused", (await B.api("POST", "meet", { lat: "x", lng: 1 }))
 await B.toList();
 await B.click("#meetBtn"); await B.click("#meetPick"); await B.has("#pickHint");
 const box = await B.p.locator(".leaflet-container").boundingBox();
-await B.p.mouse.click(box.x + box.width / 2, box.y + box.height / 3);
+const spot = [box.x + box.width / 2, box.y + box.height / 3];
+await B.until(([x, y]) => document.elementFromPoint(x, y)?.closest("#map"), spot); // the drawer is on its way down
+await B.p.mouse.click(spot[0], spot[1]);
 ok("“pick on the map” sets the point", await B.until(() => document.querySelector("#meetShare") && !/** @type {any} */ (document.querySelector("#meetShare")).disabled));
 await B.click("#meetShare");
 const pins = (d, n) => d.until((n) => document.querySelectorAll(".meetpin").length === n, n);

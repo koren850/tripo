@@ -11,7 +11,7 @@ import { PHONE } from "./places";
 export type Pos = { lat: number; lng: number; acc: number; at: number };
 type At = { lat: number; lng: number };
 type S = { mode: "off" | "wait" | "on"; pos: Pos | null; from: At | null; follow: number; centred: boolean };
-// from: where distances and "Nearest" start (pos, moved only after a real walk) · follow: bump to centre the map on me · centred: the map is still where it centred (no drag since)
+// from: where distances and "Nearest" start (pos, moved only after a real walk) · follow: bump to centre the map on me · centred: the map stays on me (until something else moves it)
 export const useLoc = create<S>(() => ({ mode: "off", pos: null, from: null, follow: 0, centred: false }));
 
 // GPS readings wobble: the list only re-sorts after this many metres.
@@ -45,7 +45,7 @@ export function startLocating(centre = true) {
       const { latitude: lat, longitude: lng, accuracy: acc } = g.coords;
       if (!inArea(lat, lng)) { remember(false); return stop(TRIP.city ? t("Your location shows once you’re in {city}.", { city: tripCity() }) : t("Your location shows once you’re in the trip area.")); }
       remember(true);
-      useLoc.setState((s) => ({ mode: "on", pos: { lat, lng, acc, at: Date.now() }, follow: centreNext || s.centred ? s.follow + 1 : s.follow })); // keep following while the map is on me
+      useLoc.setState((s) => ({ mode: "on", pos: { lat, lng, acc, at: Date.now() }, ...(centreNext || s.centred ? { centred: true, follow: s.follow + 1 } : {}) })); // keep following while the map is on me
       centreNext = false;
       measureFrom({ lat, lng });
     },
@@ -62,7 +62,7 @@ export function locateTap() {
   const s = useLoc.getState(), centred = s.centred;
   if (s.mode === "off") return startLocating(true);
   if (s.mode === "on" && centred) { remember(false); return stop(t("Location off")); }
-  if (s.pos) useLoc.setState({ follow: s.follow + 1 });
+  if (s.pos) useLoc.setState({ centred: true, follow: s.follow + 1 });
 }
 
 /** Turn it back on at start-up if it was on last time and the phone still allows it (no prompt). */

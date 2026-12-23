@@ -1,6 +1,7 @@
 // Getting in on a device that isn't signed in: a code from another device, an owner's passkey, or an invitation. It says
 // the same whether or not there is a trip at this address, so nobody can find out which trips exist.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { keepPlaceLink } from "../../lib/placelink";
 import { useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { Problem, call } from "./api";
@@ -16,7 +17,8 @@ export async function passkeySignIn(): Promise<In> {
     throw e instanceof Problem && e.code === "unauthorized" ? new Problem("old_passkey") : e;
   }
 }
-const open = (to: In) => { location.assign(to.slug ? `/${to.slug}/` : "/"); };
+/** The same page again keeps the rest of its address, so a link to one place still opens that place. */
+const open = (to: In) => { const path = to.slug ? `/${to.slug}/` : "/"; if (location.pathname === path) location.reload(); else location.assign(path); };
 
 /**
  * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
@@ -24,6 +26,7 @@ const open = (to: In) => { location.assign(to.slug ? `/${to.slug}/` : "/"); };
  */
 export function GetIn({ reason = "trip", unsent = 0, onIn = open }: { reason?: "signed-out" | "trip" | "home"; unsent?: number; onIn?: (to: In) => void }) {
   const t = useT(), [code, setCode] = useState(""), byCode = useWork(), byKey = useWork();
+  useEffect(keepPlaceLink, []);
   const withCode = async () => {
     const to = await byCode.run(() => call<In>("POST", "/api/code", { code }).catch((e) => {
       if (e instanceof Problem && e.code === "unauthorized") throw new Problem("said", t("This code doesn’t work. It works once and for 10 minutes: make a new one on your other device."));

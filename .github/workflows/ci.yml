@@ -1,8 +1,10 @@
-# Every push to main and every pull request. Nothing here needs a secret, a Cloudflare account or a deploy.
+# Every push to main or to a ci/ branch, and every pull request. Nothing here needs a secret, a Cloudflare account or a deploy.
+# Only in the project itself: the "Deploy to Cloudflare" button copies this file into the repository of everyone who uses it, and
+# they should not get failure mails about commits of their own, nor spend their minutes. (A pull request runs in the project.)
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]
   pull_request:
 
 permissions:
@@ -14,6 +16,7 @@ concurrency:
 
 jobs:
   repo:
+    if: github.repository_owner == 'koren850'
     name: Secrets, images, addresses
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -40,6 +43,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --config .gitleaks.toml .
 
   build:
+    if: github.repository_owner == 'koren850'
     name: Types, unit tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -58,10 +62,21 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev
 
+  # The tests in browsers and against local servers, in parts that run side by side. Each part asks test/list.mjs for its
+  # share, so a new test file runs without a line here (test/unit/list.test.mjs checks that nothing is left out).
   app:
-    name: App tests (local servers)
+    if: github.repository_owner == 'koren850'
+    name: App tests ${{ matrix.part }} of 3
+    needs: [repo, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    env:
+      TEST_RESULTS: ${{ github.workspace }}/test/results
+      SKIP_BUILD: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,6 +86,23 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: test/api.sh
-      - run: test/local.sh
+      - name: The tests of this part
+        id: tests
+        run: node test/list.mjs shard "${{ matrix.part }}/3" | tee -a "$GITHUB_OUTPUT"
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium ${{ steps.tests.outputs.webkit }}
+      # What fails doesn't keep the rest from running. No test is ever run again to make it pass.
+      - run: test/api.sh ${{ steps.tests.outputs.api }}
+        if: ${{ !cancelled() && steps.tests.outputs.api }}
+      - run: test/local.sh ${{ steps.tests.outputs.app }}
+        if: ${{ !cancelled() && steps.tests.outputs.app }}
+      - run: TEST_BROWSER=webkit test/local.sh ${{ steps.tests.outputs.webkit }}
+        if: ${{ !cancelled() && steps.tests.outputs.webkit }}
+      - name: Keep the pictures and logs of what failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-${{ matrix.part }}-${{ github.run_attempt }}
+          path: test/results
+          retention-days: 7
+          if-no-files-found: ignore

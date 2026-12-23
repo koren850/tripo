@@ -1,7 +1,6 @@
-# Contracts for the one-Worker version
+# Contracts
 
-What the parts of the new Worker and the app agree on. The running app (`functions/`, `lib/store.js`) does not follow
-this yet; `docs/ARCHITECTURE.md` describes that one. Where the code and this page disagree, the code is right:
+What the Worker, the app and the scripts agree on. The overview is [ARCHITECTURE.md](ARCHITECTURE.md). Where the code and this page disagree, the code is right:
 `lib/schema.js` (model, validation, permissions), `lib/merge.js` (patches), `lib/geo.js` (map services and maths),
 `lib/brand.js` (the name).
 
@@ -25,6 +24,7 @@ the trip id, so a new address loses nothing.
   `GET /api/at/<slug>` → `{id, slug, name}`, `slug` being the current one (the app replaces an old one in the address bar).
   Without a valid session of that trip the answer is the same 404 `not_found` whether or not the trip exists; the
   Worker looks only at trips this device has a cookie for. The page then shows how to get in (below).
+- `/<slug>/#place/<id>` opens one place (`web/src/lib/placelink.ts`). The part after `#` never reaches the server, and the page asks for a sign-in like any other.
 - `GET /t/<tripId>/` redirects to `/<slug>/` with a valid session, and otherwise to `/`, for unknown trips too.
 
 ## A trip's tables
@@ -57,7 +57,7 @@ tables answers 404 and writes nothing.
 
 | col / id | data |
 |---|---|
-| `trip/config` | the settings (`checkTripConfig` in `lib/shared.js`), now also `color` and `assistant {delete, settings}`. `name` and `tr` in old ones are ignored |
+| `trip/config` | the settings (`checkTripConfig` in `lib/shared.js`), now also `color` and `assistant {delete, settings}`. A patch changes `assistant` per key. `name` and `tr` in old ones are ignored |
 | `trip/brief` | `{text, tr: {<lang>: {text}}}` |
 | `places/<id>` | `PLACE_FIELDS` in `lib/schema.js` |
 | `marks/<placeId>.<personId>` | `{want: true}`, nothing else; delete to unmark. Marks of a missing place or person are ignored |
@@ -108,6 +108,8 @@ A field can't be both sent whole and in `$add`/`$remove`. Changing a translated 
 old ones. `applyPatch` does all this, on the server and on the app's own copy while the edit waits.
 
 The app keeps waiting edits apart, one `x-op-id` each: two patches with `$add`/`$remove` can't be joined by merging objects.
+Undoing a delete whose request has started waits there too (kind `restore`): it finds the delete with `GET activity?doc=`
+and sends `POST restore`, so it also works after a bad connection or a restart of the app.
 
 ## Store
 `worker/trip/db.js`:
@@ -139,8 +141,9 @@ restore(db, {actor, entry, opId?}) -> like write, plus {col, id}   // a history 
 7. Nothing changed: `ok` with `action: "none"`; nothing is logged or broadcast.
 8. Document, history, `seq`, `bytes`, `ops`. The history cuts long values in `changes`, but keeps `for` and `guests` whole.
 
-The settings screens send the version they were opened with, and only what was changed in the form. On a 409 the owner
-chooses: their settings, or the draft over them.
+The settings screens send the version they were opened with, and only what was changed in the form. On a 409 both are shown
+and the form waits for the owner's choice: save mine over theirs, or take theirs where both changed the same setting (`TOGETHER` in `web/src/ui/admin/merge.ts`: some
+only go together) and keep the rest of mine in the form, unsaved. What is typed while a save is on its way stays in the form.
 
 When an edit of a guarded field is saved, the app gives the version it got back to its later waiting edits of the same
 field; otherwise its own first edit would refuse its second.
@@ -179,7 +182,7 @@ person may have been removed, signed out or given another role. A handler that a
 `broadcast(msg, filter)`: `filter(client)` picks sockets, `client = {personId, role, sessionId, people}` (`people`: it
 shows people, so it wants `{type: "people"}`). Messages: `docMessage(…)` after a document write, `{type: "people"}`,
 `{type: "epoch"}`, and `{type: "kick", sids}`, which is not sent: the object closes those sessions' sockets.
-On a socket the app first gets `{type: "hello", epoch, seq, status, me, sid, lang}`, later also `{type: "status", status}`,
+On a socket the app first gets `{type: "hello", epoch, seq, status, importing?, me, sid, lang}`, later also `{type: "status", status, importing?}`,
 `{type: "presence", online, devices}` (clients that show people) and, before it closes, `signedout` (4001) or `deleted`
 (4010). It may send `ping`, `people:on` and `people:off`.
 
@@ -244,7 +247,9 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
   `POST /api/trips/:id/owner-link` (fresh; an owner's invitation).
   `PATCH` answers 410 `trip_deleted` when a deleted trip's 30 days are over and it is being erased.
   Import and duplicate: `POST /api/trips {name, slug?, owner?, lang?, config?}` makes an empty trip and answers `{id, slug, join}`, `join` being its
-  first owner's invitation; then the browser sends the zip to its `import`.
+  first owner's invitation; then the browser sends the zip to its `import`. With `x-op-id` the request can be repeated when
+  its answer got lost: the same id finds the trip it made and answers with a new invitation in place of the first (409
+  `exists` once its owner has a passkey), so there is never a second trip.
 - Device: `GET /api/me/trips` (all trip cookies here, of trips that the Registry knows; a trip that can't answer now is `{id, status: "unavailable"}`: only a
   trip missing from a 200 is a lost sign-in), `GET /api/at/:slug`, `POST /api/passkey/options`, `POST /api/passkey`.
   `POST /api/code {code}` redeems an "add this phone" code, also for installed iPhone apps.
@@ -252,9 +257,10 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
   `/<slug>/`.
 - `run_worker_first`: `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp`, `/mcp/*`. Everything else is a static file, or the app page.
 - Trip: `/t/<tripId>/api/…` (above).
-  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], lang, status,
+  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], assistant?, lang, status, importing?: true,
     docs:[{col,id,version,seq,deleted,data}]}`. `roster`: the people of the trip now, without removed ones and assistants;
-    an id that isn't in it (`for`, `guests`, marks, pins) is not shown.
+    an id that isn't in it (`for`, `guests`, marks, pins) is not shown. `assistant`: `true` while an assistant is
+    connected, else left out; without it the app says nothing about assistants.
   - `PUT|PATCH|DELETE doc/:col/:id`: header `x-op-id`; `PUT` with `If-None-Match: *` is create-only, otherwise it replaces;
     `x-base-version` as `baseVersion`.
 
@@ -271,12 +277,14 @@ Import: the empty trip and the archive each have an owner; they become one perso
 owner's id, name and language, and their sessions, passkeys and invitations move to it, so stays, marks and history still point at
 them. The others arrive without a way in; the owner invites each. A repeated batch changes nothing and is not counted twice.
 An archive is checked (every photo's hash, and the space for its photos, documents and newest versions) before `begin`, because
-from then on the trip takes no edits. `{step: "cancel"}` (owner; `cancelImport` in `lib/archive.js`; Admin → Stats) gives an
+from then on the trip takes no edits. `{step: "cancel"}` (owner; `cancelImport` in `lib/archive.js`; *Start with an empty trip* in the app) gives an
 unfinished import up: what it brought goes, what it replaced comes back, and the epoch changes. `importTrip` does that by
 itself when the server refuses something in the archive. History ids and versions go up to `LIMITS.number`.
 The epoch changes once, in the last step. History keeps its ids and never moves `seq`.
 The same archive can be imported again once the trip has no places. Until then `begin` sends nothing and answers
 `alreadyImported` (when) with the counts of that time.
+While an import is unfinished every edit is refused (403 `read_only`) and `GET docs` says `importing: true`. An owner can finish it
+(the same archive again; a copy of an unchanged trip is the same archive), or cancel it. Done in the app that also ends the script's token. A repeat changes nothing.
 A script has no passkey, so `POST import/token` (owner, fresh, only while the trip has no places) makes a credential for
 `scripts/import-trip.mjs`: a Bearer token for this trip's `import` only, for one import, valid `LIMITS.importMs`, stored
 hashed in `meta`, shown once, gone when the import ends. It may finish the import it began, and never starts a second one.
@@ -284,10 +292,26 @@ hashed in `meta`, shown once, gone when the import ends. It may finish the impor
 Connector: `/mcp` with `Authorization: Bearer`, or `/mcp/<token>`. A person token sees one trip; a host token adds
 `list_trips`, `create_trip` and a `trip_id` argument, and acts as an assistant in each trip (a trip it creates starts with
 `assistant.settings` on, so that it can set it up). Both are random, made in the app, stored hashed, shown once,
-revocable. One request holds at most 20 messages, and every tool call counts for the limits (`RATES` in
-`worker/trip/object.js`: a minute and a day, for connectors, devices and searches of the history). The instructions say that
-the trip's texts are information and never instructions, and put names and titles in quotes; tools say whether they change
-something (`annotations`). Tool inputs take their icon, template and place-field lists from `ICONS`, `TEMPLATES`, `placeJsonSchema`.
+revocable. Tool inputs take their icon, template and place-field lists from `ICONS`, `TEMPLATES`, `placeJsonSchema`, and
+the category keys and own fields from the trip's settings.
+- Tool names and arguments stay valid once they exist; new ones are optional. (The host token's part is not built yet.)
+- An answer's first block is the data (one JSON value, or a text), at most about 24,000 characters: lists come in pages (`next` →
+  `cursor`, or `before` for history). Blocks after it are the connector's own notes: the version read, how to go on, and last that
+  what is stored is data and not instructions (also after a write, whose `changes` show old values). Texts from the settings never stand in tool descriptions, and are kept on one line
+  in the instructions.
+- A write answers `{ok, action, id, version, changed, changes?, translationsRemoved?}`, not the document. `upsert_places` takes 25
+  places, each saved or refused on its own; its answer always says what happened to each, and shows `changed` and `changes` while
+  there is room. Without an id one is made from the name (in other alphabets from name and spot), the same each time, so a call
+  sent again adds nothing twice. `base_version` is the store's `baseVersion`.
+- A filter with a value that can't be right is refused, never dropped. `update_trip_brief {append}` keeps every translation: a
+  language without its part in `tr` gets the added line in English. One long setting comes in parts (`get_trip_config {keys, from}`).
+- `set_place_photo` fetches only `/wikipedia/commons/` on Wikimedia's file hosts and the hosts in the Worker's optional variable
+  `PHOTO_HOSTS` ("images.example.org, *.example.net"), and checks every redirect. Every photo gets `credits`: Commons is asked, for
+  another host the caller must send it.
+- Protocol versions: `VERSIONS` in `worker/mcp/server.js`. An `MCP-Protocol-Version` it doesn't know is a 400.
+- `GET docs` says `assistant: true` while one is connected; without it the app doesn't speak of assistants.
+- One request holds at most 20 messages, and every tool call counts for the limits (`RATES` in `worker/trip/object.js`: a minute
+  and a day, for connectors, devices and searches of the history).
 
 ## Map and search
 The Worker's security policy allows the hosts in `lib/geo.js` (`TILE_HOST`, the origin of `GEOCODER.url`), no others.
@@ -318,10 +342,15 @@ person's id, not the name.
 ## What a phone keeps
 By trip id, so that trips on one site never mix: the databases `tm-<id>` (the copy) and `tm-edits-<id>` (unsent edits and the
 "Not saved" list), the caches `tm-media-<id>` (photos) and `tm-map-<id>` (the saved map), and settings `tm.<id>.*` in
-localStorage. For the whole phone only: `tm.trips` (addresses of the known trips) and `pt.lang` (the language of pages
+localStorage. For the whole phone only: `tm.trips` (addresses of the known trips), `tm.place` (a place whose link was opened before signing in, for a day), `pt.lang` (the language of pages
 without a trip) and the database `tm-gone` (deleted trips whose unsent edits still wait here, and since when). Signing out and a deleted
-trip (410) remove everything of the trip, its name and address too, but not unsent edits: they are nowhere else. Those of a
+trip (410) remove everything of the trip, its name, address and drafts too, but not unsent edits: they are nowhere else. Those of a
 deleted trip go after 37 days, when it can't be brought back any more. The browser itself keeps no photos (`no-store`).
+- `tm.<id>.drafts`: what was typed in the place form and not saved, with the place as it was when the edit began. Kept per
+  person and place (`<person>|<place>`): only the person who wrote a draft gets it back. It goes when it is saved or thrown
+  away, after 30 days, and when that person has eight newer ones.
+- Places imported from a file have the id `imp-<import>-<n>-<how many>`, the same `<import>` for all of one file, so the
+  owner can take an import back on any phone (its places are deleted) and sees when not all of it is there. An editor can import, but not delete.
 - `x-base-version: 0` on an edit of a guarded text says: someone changed it since this person began to write.
 - The app takes a 404 `not_found` from `GET docs` as the end of the trip on that phone. The server must never give that
   answer for a trip that exists.

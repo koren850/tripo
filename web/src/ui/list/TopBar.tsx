@@ -14,19 +14,20 @@ import { chipColors } from "./colors";
 export function TopBar() {
   const t = useT();
   const places = useApp((s) => s.places), cat = useApp((s) => s.cat), searching = useApp((s) => s.searching), q = useApp((s) => s.q), lang = useLangKey();
-  const sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), hideDone = useApp((s) => s.hideDone), me = useMyId(), trip = useApp((s) => s.trip);
+  const sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), hideDone = useApp((s) => s.hideDone), me = useMyId(), trip = useApp((s) => s.trip), assistant = useApp((s) => s.assistant), filtersOpen = useApp((s) => s.filtersOpen && s.view === "list");
+  const hiding = useApp((s) => +s.hideDone + +(s.hideClaude && s.assistant));
   useRoster();
   const chips = useMemo(() => {
     const all = [...places.values()].filter((p) => !isStay(p));
     const n = (f: (p: Place) => boolean) => all.filter(f).length;
     const special: [string, string, number, string | null, string, string?][] = [
       ["all", t("All"), all.length, null, "var(--accent)", "var(--accent-ink)"], ["must", "★ " + t("Wishlist"), n((p) => !!p.must), null, "var(--star)", "var(--bg)"],
-      ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "var(--book)", "var(--bg)"], ["claude", "✨ " + t("Claude picks"), n(byAssistant), null, "var(--claude)", "var(--bg)"],
+      ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "var(--book)", "var(--bg)"], ["claude", "✨ " + t("Assistant’s picks"), assistant ? n(byAssistant) : 0, null, "var(--claude)", "var(--bg)"],
     ];
     const cats = Object.keys(CATS).filter((c) => c !== "stay" && n((p) => catOf(p.cat) === c)).map((c) => [c, catName(c), n((p) => catOf(p.cat) === c), col(c), col(c)] as [string, string, number, string, string]);
     return { special, cats };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, lang, trip]);
+  }, [places, lang, trip, assistant]);
   // sub-category chips for the open category, counted with the quick filters on
   const subs = useMemo(() => {
     if (!SUBS[cat]) return null;
@@ -34,7 +35,7 @@ export function TopBar() {
     return { all: inCat.length, list: SUBS[cat].map(([k, n]) => [k, t(n), inCat.filter((p) => p.sub === k).length] as [string, string, number]).filter(([, , c]) => c) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, cat, fx, hideDone, lang]);
-  const nfx = fxCount(fx);
+  const nfx = fxCount(fx) + hiding;
   const pills = activePills(t, fx, me);
   const chip = ([k, label, c, dot, cc, on]: [string, string, number, string | null, string, string?]) => (
     <button key={k} className="chip" aria-pressed={cat === k} style={chipColors(cc, on)}
@@ -48,12 +49,13 @@ export function TopBar() {
         <button className="sbtn" id="sOpen" aria-label={t("Search places")} onClick={() => { useApp.setState({ searching: true }); useApp.getState().setSnap(1); setTimeout(() => document.getElementById("tq")?.focus(), 0); }}>
           <Icon n="search" sw={2.2} />
         </button>
-        <button className={`sbtn fbtn${nfx ? " on" : ""}`} id="fOpen" aria-expanded={useApp.getState().filtersOpen} aria-label={nfx ? t("Filters ({n} on)", { n: String(nfx) }) : t("Filters")}
-          onClick={() => { const s = useApp.getState(); useApp.setState({ filtersOpen: !s.filtersOpen || s.view !== "list", view: "list", sel: null }); s.expand(1); }}>
+        <button className={`sbtn fbtn${nfx ? " on" : ""}`} id="fOpen" aria-expanded={filtersOpen} aria-label={nfx ? t("Filters ({n} on)", { n: String(nfx) }) : t("Filters")}
+          onClick={() => { const s = useApp.getState(); const open = !s.filtersOpen || s.view !== "list"; useApp.setState({ filtersOpen: open, view: "list", sel: null }); s.expand(1);
+            if (open) setTimeout(() => { const list = document.getElementById("scroll"); if (list) list.scrollTop = 0; }); }} /* the filters are above the cards */>
           <Icon n="filter" sw={2.2} />{nfx > 0 && <b className="fn">{nfx}</b>}
         </button>
         <div className="chips" id="chips" role="toolbar" aria-label={t("Filter places")}>
-          {chips.special.map(chip)}<span className="chipsep" aria-hidden="true" />{chips.cats.map(chip)}
+          {chips.special.filter(([k, , n]) => k === "all" || n > 0 || cat === k).map(chip)}<span className="chipsep" aria-hidden="true" />{chips.cats.map(chip)}
         </div>
         <label className="sbox">
           <Icon n="search" sw={2.2} />

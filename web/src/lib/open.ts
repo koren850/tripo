@@ -1,0 +1,68 @@
+// Opening hours (place.open): whether a place is open now, in the trip's time zone, and its week in words. A day that is
+// not in them is unknown, an empty list is closed, and an end before its start is after midnight.
+import { TRIP } from "./trip";
+
+export type Hours = [string, string][];
+export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type OpenHours = Partial<Record<(typeof DAYS)[number], Hours>> & { except?: Record<string, Hours> };
+/** A day (YYYY-MM-DD) and the minutes since its midnight. */
+export type Clock = { day: string; min: number };
+
+const FULL = 1440;
+const minutes = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const weekday = (day: string) => DAYS[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7];
+/** One day's hours as minutes, in order; an end after midnight is more than 1440. null: unknown. */
+function hoursOn(open: OpenHours, day: string): [number, number][] | null {
+  const h = open.except?.[day] ?? open[weekday(day)];
+  if (!Array.isArray(h)) return null;
+  return h.map(([a, b]): [number, number] => { const from = minutes(a), to = minutes(b); return [from, to > from ? to : to + FULL]; }).sort((a, b) => a[0] - b[0]);
+}
+const text = (min: number) => `${String(Math.floor((min % FULL) / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+export type OpenState = { open: true; until: string | null } | { open: false; today: boolean; next: { day: string; inDays: number; at: string } | null };
+/** null: nothing is known about now. until: null when it stays open past tomorrow's first hours. today: it opens at some
+ *  time today, or was open. next: when it opens again, if that is known. */
+export function openState(open: OpenHours | undefined, now: Clock): OpenState | null {
+  if (!open || typeof open !== "object") return null;
+  const today = hoursOn(open, now.day), before = hoursOn(open, addDays(now.day, -1)) || [];
+  const running = [...before.map(([a, b]): [number, number] => [a - FULL, b - FULL]), ...(today || [])].filter(([a, b]) => a <= now.min && now.min < b);
+  if (running.length) {
+    // Hours that go on without a break count as one: "until 24:00" and "from 00:00" the next day.
+    const later = [...(today || []), ...(hoursOn(open, addDays(now.day, 1)) || []).map(([a, b]): [number, number] => [a + FULL, b + FULL])];
+    let end = Math.max(...running.map(([, b]) => b));
+    for (const [a, b] of later) if (a <= end && b > end) end = b;
+    return { open: true, until: end >= 2 * FULL ? null : text(end) };
+  }
+  if (!today) return null;
+  for (let inDays = 0; inDays <= 7; inDays++) {
+    const day = addDays(now.day, inDays), h = inDays ? hoursOn(open, day) : today;
+    if (!h) break; // from here on nobody knows
+    const first = h.find(([a]) => inDays > 0 || a > now.min);
+    if (first) return { open: false, today: today.length > 0, next: { day, inDays, at: text(first[0]) } };
+  }
+  return { open: false, today: today.length > 0, next: null };
+}
+
+/** What the clock says where the trip is. */
+export function tripClock(now = new Date(), tz = TRIP.tz): Clock {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+/** "Tuesday", in a language. day: a date, or a key of the week. */
+export function dayName(day: string, locale: string) {
+  const i = (DAYS as readonly string[]).indexOf(day), date = i < 0 ? day : `2024-01-0${i + 1}`; // (1 January 2024 was a Monday)
+  return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+/** The week, with days in a row that have the same hours as one: [first day, last day, hours]. */
+export function weekOf(open: OpenHours): [string, string, Hours][] {
+  const out: [string, string, Hours][] = [];
+  DAYS.forEach((d, i) => {
+    const h = open[d], last = out.at(-1);
+    if (!Array.isArray(h)) return;
+    if (last && last[1] === DAYS[i - 1] && hoursText(last[2]) === hoursText(h)) last[1] = d; else out.push([d, d, h]);
+  });
+  return out;
+}
+export const allDay = (h: Hours) => h.length === 1 && h[0][0] === "00:00" && (h[0][1] === "24:00" || h[0][1] === "00:00");
+export const hoursText = (h: Hours) => h.map(([a, b]) => `${a}–${b}`).join(", ");

@@ -6,10 +6,13 @@ import { db, refresh } from "./data/sync";
 import { HERE } from "./data/here";
 import type { Rejected } from "./data/outbox";
 import { VisibleContext, useComputeVisible } from "./lib/visible";
+import { stepBack } from "./lib/nav";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
 import { Tripo } from "./ui/Tripo";
-import { DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
+import { BackBtn, DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
+import { UndoBar } from "./ui/detail/Undo";
+import { usePlaceLink } from "./lib/placelink";
 import { TripBody, TripHead } from "./ui/TripView";
 import { GetIn } from "./ui/people/GetIn";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
@@ -69,7 +72,7 @@ function whyNot(r: Rejected) {
   }
   if (r.error === "conflict") return t("Someone else changed the same text after you started.");
   if (r.error === "never_saved") return t("This place was never saved, so there is nothing to change.");
-  if (r.error === "quota") return t("This trip has no space left. An owner can make room: Admin → Stats.");
+  if (r.error === "quota") return t("This trip has no space left. An owner can make room: Settings → Numbers and storage.");
   if (r.status === 404) return t("That place was deleted on another phone.");
   if (r.error === "owner_only") return t("Only the trip’s owner can do this.");
   if (r.status === 403) return t("You can only view this map.");
@@ -96,7 +99,7 @@ function NotSaved() {
         {list.map((r) => (
           <section key={r.key} style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12 }}>
             <b>{r.col === "trip" ? t("Trip info") : places.get(r.id)?.name || r.name || t("a place")}</b>
-            {r.kind === "delete" && <> · {t("Delete")}</>}
+            {r.kind === "delete" && <> · {t("Delete")}</>}{r.kind === "restore" && <> · {t("Undo")}</>}
             <p className="status">{whyNot(r)}</p>
             {typedIn(r.body).map(([k, v], i) => <Typed key={i} label={r.theirs ? `${t(TYPED[k])} (${t("yours")})` : t(TYPED[k])} text={v} />)}
             {typedIn(r.theirs).map(([k, v], i) => <Typed key={`t${i}`} label={`${t(TYPED[k])} (${t("on the map now")})`} text={v} />)}
@@ -111,20 +114,23 @@ function NotSaved() {
   );
 }
 
-/* The phone's back button/gesture closes the current screen instead of leaving the app. One history entry is kept
-   while any screen other than the list is open; the in-app Back button uses the same entry. */
+/* The phone's back button/gesture closes the current screen instead of leaving the app; a step inside a screen goes first
+   (lib/nav.ts). One history entry is kept while any screen other than the list is open. The browser goes back a moment
+   after it is asked: a screen opened in that moment stays open, and takes over the entry. */
+let dropping = false;
 function useBackButton(view: View) {
   const prev = useRef<View>("list");
   useEffect(() => {
     if (view !== "list" && prev.current === "list" && !history.state?.pt) history.pushState({ pt: 1 }, "");
-    if (view === "list" && history.state?.pt) history.back(); // closed some other way: drop our entry (popstate ignores it)
+    if (view === "list" && history.state?.pt && !dropping) { dropping = true; history.back(); } // closed in the app: drop our entry
     prev.current = view;
   }, [view]);
   useEffect(() => {
     const onPop = () => {
-      const s = useApp.getState();
+      const s = useApp.getState(), ours = dropping;
+      dropping = false;
       if (s.view === "list") return;
-      s.back();
+      if (!ours) stepBack();
       if (useApp.getState().view !== "list") history.pushState({ pt: 1 }, ""); // still inside a screen: keep one entry
     };
     addEventListener("popstate", onPop);
@@ -136,9 +142,19 @@ export default function App() {
   const t = useT();
   const view = useApp((s) => s.view), sel = useApp((s) => s.sel), picking = useApp((s) => !!s.picking), toast = useApp((s) => s.toastMsg);
   const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut), deleted = useApp((s) => s.deleted);
-  const adminTab = useApp((s) => s.adminTab), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
+  const adminTab = useApp((s) => s.adminTab), meetSel = useApp((s) => s.meetSel), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
   const visible = useComputeVisible();
   useBackButton(view);
+  usePlaceLink();
+  // From the home screen: /<slug>/#settings, once it is known that this is the owner.
+  const owner = useApp((s) => s.role === "owner" && s.loaded);
+  useEffect(() => {
+    if (!owner) return;
+    const look = () => { if (location.hash === "#settings") { history.replaceState(history.state, "", location.pathname + location.search); useApp.getState().openAdmin(); } };
+    look();
+    addEventListener("hashchange", look);
+    return () => removeEventListener("hashchange", look);
+  }, [owner]);
 
   let head, body, key: string;
   if (view === "detail" && sel) { head = <DetailHead />; body = <DetailBody />; key = "d:" + sel; }
@@ -146,7 +162,7 @@ export default function App() {
   else if (view === "trip") { head = <TripHead />; body = <TripBody />; key = "trip"; }
   else if (view === "activity") { head = <ActivityHead />; body = <ActivityBody key={actDoc || "all"} />; key = "a:" + (actDoc || ""); }
   else if (view === "people") { head = <PeopleHead />; body = <PeopleBody />; key = "people"; }
-  else if (view === "meet") { head = <MeetHead />; body = <MeetBody />; key = "meet:" + (useApp.getState().meetSel || ""); }
+  else if (view === "meet") { head = <MeetHead />; body = <MeetBody />; key = "meet:" + (meetSel || ""); }
   else if (view === "admin") { head = <AdminHead />; body = <AdminBody />; key = "admin:" + adminTab; }
   else { head = <ListHead />; body = <ListBody />; key = "list"; }
 
@@ -156,15 +172,16 @@ export default function App() {
         <Boundary><MapView /></Boundary>
         <TopBar />
         <Fab />
-        <Sheet head={<Boundary><Suspense fallback={null}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
-          <Boundary><Suspense fallback={<div className="status">Loading…</div>}>{body}</Suspense></Boundary>
+        <Sheet head={<Boundary><Suspense fallback={<span data-loading="" style={{ display: "contents" }}><BackBtn label={t("Back")} /></span>}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
+          <Boundary><Suspense fallback={<div className="status">{t("Loading…")}</div>}>{body}</Suspense></Boundary>
         </Sheet>
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
+        <UndoBar />
         <NotSaved />
         {signedOut && <GetIn reason="signed-out" unsent={unsent} />}
         {passkey && !signedOut && !deleted && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}
-        {deleted && <div className="signedout" role="alert"><Tripo big /><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p>{unsent > 0 && <p>{tn(unsent, "{n} change was not sent yet. It waits on this phone in case the trip is brought back.", "{n} changes were not sent yet. They wait on this phone in case the trip is brought back.")}</p>}</div>}
+        {deleted && <div className="signedout" role="alert"><Tripo big /><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p>{unsent > 0 && <p>{tn(unsent, "{n} change was not sent yet. It waits on this phone in case the trip is brought back.", "{n} changes were not sent yet. They wait on this phone in case the trip is brought back.")}</p>}<p><a href="/#trips">{t("Your trips")}</a></p></div>}
       </div>
     </VisibleContext.Provider>
   );

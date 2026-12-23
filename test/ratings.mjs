@@ -10,7 +10,7 @@ const K = await open(t, "anna", { model: "iPhone 15" });
 /** Whether, soon, both are listed and a comes before b. */
 const before = (a, b) => K.until(([a, b]) => { const ids = [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id); return ids.includes(a) && ids.includes(b) && ids.indexOf(a) < ids.indexOf(b); }, [a, b]);
 const card = await K.text('[data-id="r-top"]');
-ok("cards show the stars and crowd level", /★ 4\.9/.test(card) && /Packed/.test(card), card.slice(0, 80));
+ok("cards show the stars, and leave the crowds to the page", /★ 4\.9/.test(card) && !/Packed/.test(card), card.slice(0, 80));
 await K.clickText("#chips .chip", /^Cafés/);
 ok("by default the nearer place comes first", await before("r-mid", "r-top"));
 await K.click("#sortBtn");

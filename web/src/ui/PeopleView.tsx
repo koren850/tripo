@@ -1,12 +1,13 @@
 // People, in the open trip: the screen itself is in ui/people/; here it gets who is signed in, and where everyone sleeps.
 import { useApp } from "../data/store";
-import { db, refresh, signedOut } from "../data/sync";
+import { db, rawTripConfig, rawTripDoc, refresh, signedOut } from "../data/sync";
 import { HERE } from "../data/here";
 import { isStay, listChanges, stayLabel } from "../lib/places";
 import { useRoster } from "../lib/roster";
 import { useT } from "../i18n";
 import { BackBtn } from "./views";
 import { PeopleScreen } from "./people";
+import type { Allow } from "./people/api";
 
 export const PeopleHead = () => { const t = useT(); return <><BackBtn label={t("Trip info")} /><h2 style={{ textAlign: "right" }}>{t("People")}</h2></>; };
 
@@ -35,11 +36,13 @@ function StayPicker({ person, stays, current }: { person: string; stays: [string
 export default function PeopleBody() {
   const id = useApp((s) => s.meId), name = useApp((s) => s.me), role = useApp((s) => s.role), passkey = useApp((s) => s.passkey), session = useApp((s) => s.mySession);
   const places = useApp((s) => s.places);
+  // What assistants may do. The app itself doesn't use this setting, so `trip` leaves it out: it is read as saved, whenever something arrives.
+  const allowAt = useApp(() => rawTripDoc().version), allow = useApp(() => JSON.stringify(rawTripConfig().assistant || {}));
   useRoster(); // the stays are called by their guests
   const stays = [...places].filter(([, p]) => isStay(p)).map(([id, p]) => [id, stayLabel(p, null)] as [string, string]);
   const stayOf = (person: string) => stays.find(([id]) => places.get(id)?.guests?.includes(person))?.[0] || "";
   return (
-    <PeopleScreen tripId={HERE.id} me={{ id: id || "", name: name || "", role, ...(passkey ? { passkey } : {}) }} session={session} onAccess={refresh} onLeft={signedOut}
+    <PeopleScreen tripId={HERE.id} me={{ id: id || "", name: name || "", role, ...(passkey ? { passkey } : {}) }} session={session} onAccess={refresh} onLeft={signedOut} allow={JSON.parse(allow) as Allow} allowAt={allowAt}
       stay={stays.length ? (p) => <StayPicker person={p.id} stays={stays} current={stayOf(p.id)} /> : undefined} />
   );
 }

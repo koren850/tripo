@@ -1,13 +1,13 @@
 // Connector tokens, for owners: an assistant (Claude, or any app that speaks MCP) that reads and fills this trip. It is a
 // person with the role "assistant"; its address is its key.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useT } from "../../i18n";
-import { peopleApi, tripKeys, type Person } from "./api";
+import { peopleApi, tripKeys, type Allow, type Person } from "./api";
 import { sure } from "./sure";
 import { LinkBox, Wrong, useWork } from "./ui";
 
 /** got, asked: of the list (useList), to know whether it is newer than the address shown. */
-export function Assistants({ tripId, list, got, asked, changed }: { tripId: string; list: Person[]; got: number; asked: () => number; changed: () => void }) {
+export function Assistants({ tripId, list, got, asked, allow, allowAt, changed }: { tripId: string; list: Person[]; got: number; asked: () => number; allow?: Allow; allowAt?: number; changed: () => void }) {
   const t = useT(), api = peopleApi(tripId), keys = tripKeys(tripId), { busy, problem, run } = useWork();
   const [name, setName] = useState(""), [adding, setAdding] = useState(false), [ask, setAsk] = useState<{ id: string; what: "token" | "remove" } | null>(null);
   const [shown, setShown] = useState<{ id: string; name: string; token: string; asked: number } | null>(null);
@@ -32,7 +32,7 @@ export function Assistants({ tripId, list, got, asked, changed }: { tripId: stri
             <span className="dname">{p.name}<br /><span className="small">{p.connected ? t("has an address") : t("no address: it can’t get in")}</span></span>
             {ask?.id !== p.id ? (
               <>
-                <button type="button" className="btn small-btn" onClick={() => setAsk({ id: p.id, what: "token" })}>{t("New address…")}</button>
+                <button type="button" className="btn small-btn" aria-label={t("New address for {name}", { name: p.name })} onClick={() => setAsk({ id: p.id, what: "token" })}>{t("New address…")}</button>
                 <button type="button" className="btn small-btn danger" aria-label={t("Remove {name}", { name: p.name })} onClick={() => setAsk({ id: p.id, what: "remove" })}>{t("Remove…")}</button>
               </>
             ) : (
@@ -48,6 +48,7 @@ export function Assistants({ tripId, list, got, asked, changed }: { tripId: stri
           </li>
         ))}
       </ul>
+      {list.length > 0 && <Rights tripId={tripId} allow={allow} allowAt={allowAt} changed={changed} />}
       <Wrong text={problem} />
       {adding ? (
         <form className="rollbox" onSubmit={(e) => { e.preventDefault(); make(name.trim(), () => api.addAssistant(name)); }}>
@@ -56,5 +57,39 @@ export function Assistants({ tripId, list, got, asked, changed }: { tripId: stri
         </form>
       ) : <button type="button" className="btn" onClick={() => setAdding(true)}>{t("Add an assistant…")}</button>}
     </section>
+  );
+}
+
+/** What the trip's assistants may do besides adding and changing places. Off until an owner turns it on. */
+function Rights({ tripId, allow = {}, allowAt = 0, changed }: { tripId: string; allow?: Allow; allowAt?: number; changed: () => void }) {
+  const t = useT(), { busy, problem, run } = useWork();
+  const [wish, setWish] = useState<Allow>({}), waiting = useRef<Allow>({}), saving = useRef(false); // wish: taps not saved yet; waiting: those not even sent
+  const [saved, setSaved] = useState<{ at: number; allow: Allow } | null>(null); // as the last save left it, until the settings of that version are here too
+  const now = { ...(saved && saved.at > allowAt ? saved.allow : allow), ...wish };
+  const set = async (k: keyof Allow, on: boolean) => {
+    setWish((w) => ({ ...w, [k]: on }));
+    waiting.current = { ...waiting.current, [k]: on };
+    if (saving.current) return; // the save that is running sends this one next
+    saving.current = true;
+    while (Object.keys(waiting.current).length) {
+      const send = waiting.current;
+      waiting.current = {};
+      const r = await run(() => peopleApi(tripId).allowAssistants(send), t("Saved"));
+      if (r) setSaved({ at: r.version, allow: r.data.assistant || {} }); else waiting.current = {}; // failed: the switches show what is saved, and why
+      setWish(waiting.current);
+    }
+    saving.current = false;
+    changed();
+  };
+  const box = (k: keyof Allow, label: string, about: string) => (
+    <label className="pcheck"><input type="checkbox" checked={!!now[k]} onChange={(e) => set(k, e.target.checked)} aria-labelledby={`may-${k}`} aria-describedby={`may-${k}-about`} /><span><span id={`may-${k}`}>{label}</span><span className="small" id={`may-${k}-about`}>{about}</span></span></label>
+  );
+  return (
+    <fieldset className="pmay" aria-busy={busy}>
+      <legend>{t("What assistants may also do")}</legend>
+      {box("delete", t("Delete places"), t("And bring back deleted ones. Every change stays in the history."))}
+      {box("settings", t("Change the trip’s settings"), t("Dates, map area, categories, filters and languages."))}
+      <Wrong text={problem} />
+    </fieldset>
   );
 }

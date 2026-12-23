@@ -145,11 +145,16 @@ async function importTrip(req, ctx) {
   try { b = JSON.parse(new TextDecoder().decode(body)); } catch { b = null; }
   if (plain(b) && b.step === "cancel") {
     const r = cancel(db, b.key);
+    if ("cancelled" in r && r.cancelled && !bearer(req)) setMeta(db, "import_token", null); // the owner gave it up: a script that still runs must not begin it anew
     if ("cancelled" in r && r.cancelled) ctx.broadcast({ type: "epoch" });
     return answer(r);
   }
   if (!plain(b) || typeof b.key !== "string" || !KEY.test(b.key)) return answer(fail("invalid_argument", "key: the archive's fingerprint"));
-  if (b.step === "begin") return answer(begin(db, actor, b, !!bearer(req), ctx.now));
+  if (b.step === "begin") {
+    const was = getMeta(db, "importing"), r = begin(db, actor, b, !!bearer(req), ctx.now);
+    if (!was && getMeta(db, "importing")) ctx.broadcast({ type: "status", status: "active", importing: true }); // other phones stop offering edits
+    return answer(r);
+  }
   if (b.step === "docs") return answer(takeDocs(db, b, ctx.now));
   if (b.step === "history") return answer(takeHistory(db, b, ctx.now));
   if (b.step !== "finish") return answer(fail("invalid_argument", "unknown step"));

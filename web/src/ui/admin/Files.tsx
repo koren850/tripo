@@ -1,0 +1,96 @@
+// Settings → Export, Bring in a trip, and all settings as text.
+import { useState } from "react";
+import type { Archive, ImportResult } from "../../../../lib/archive.js";
+import { fileName, importTrip, saveFile } from "../../data/archive";
+import { geoJson, kml, type Pin } from "../../data/geofiles";
+import { HERE } from "../../data/here";
+import { useApp } from "../../data/store";
+import { refresh } from "../../data/sync";
+import { catName, catOf, col, isStay } from "../../lib/places";
+import { tripTitle } from "../../lib/trip";
+import { field, locale, tn, useT } from "../../i18n";
+import { Problem, call, tripKeys } from "../people/api";
+import { sure } from "../people/sure";
+import { Wrong, until, useWork } from "../people/ui";
+import { LinkBox } from "../people";
+import { Bar } from "../home/Build";
+import { copyNote } from "../home/api";
+import Unfinished from "../home/Unfinished";
+import { ChooseFile, ExportTrip, Inside, said } from "../home/Move";
+import { Trouble, useFields, useSave, useUnsaved } from "./save";
+
+export function Export() {
+  const t = useT(), places = useApp((s) => s.places), [stays, setStays] = useState(false);
+  const list = [...places.values()].filter((p) => stays || !isStay(p)), there = list.filter((p) => p.lat != null && p.lng != null);
+  const pins = (): Pin[] => there.map((p) => { const c = col(p.cat); return { name: field(p, "name"), lat: p.lat, lng: p.lng, cat: catName(catOf(p.cat)), color: c.startsWith("#") ? c : undefined, about: field(p, "about"), tips: field(p, "tips"), hours: field(p, "hours"), address: p.address, url: p.bookUrl, must: p.must, rating: p.rating }; });
+  return (
+    <>
+      <h3>{t("The whole trip")}</h3>
+      <ExportTrip trip={HERE} />
+      <h3>{t("Places for another map app")}</h3>
+      <p className="small">{t("Names, positions, categories, descriptions, tips and hours. No notes, bookings or people.")}</p>
+      <label className="check"><input type="checkbox" checked={stays} onChange={(e) => setStays(e.target.checked)} /> {t("Also where we stay")}</label>
+      <div className="row">
+        <button type="button" className="btn" id="exportKml" disabled={!there.length} onClick={() => saveFile(kml(pins(), tripTitle()), fileName(HERE.slug, "kml"), "application/vnd.google-earth.kml+xml")}>{t("KML (Google Earth, My Maps)")}</button>
+        <button type="button" className="btn" id="exportGeo" disabled={!there.length} onClick={() => saveFile(geoJson(pins()), fileName(HERE.slug, "geojson"), "application/geo+json")}>GeoJSON</button>
+      </div>
+      <p className="small">{tn(there.length, "{n} place", "{n} places")}{list.length > there.length ? ` · ${tn(list.length - there.length, "{n} has no position and is left out", "{n} have no position and are left out")}` : ""}</p>
+    </>
+  );
+}
+
+/** Into this trip, while it is empty; or a key for scripts/import-trip.mjs, for a file that is too big for a phone. */
+export function Import() {
+  const t = useT(), importing = useApp((s) => s.importing), full = useApp((s) => s.places.size > 0) && !importing, { busy, problem, run } = useWork(), key = useWork();
+  const [file, setFile] = useState<Archive | null>(null), [photos, setPhotos] = useState({ done: 0, total: 0 }), [result, setResult] = useState<ImportResult | null>(null), [token, setToken] = useState<{ token: string; until: number } | null>(null);
+  const bring = async () => { const r = await run(() => importTrip(HERE.id, file!, setPhotos).catch(said)); if (r) { copyNote.drop(HERE.id); setResult(r); refresh(); } };
+  const makeToken = async () => setToken(await key.run(() => sure(tripKeys(HERE.id), () => call<{ token: string; until: number }>("POST", `/t/${HERE.id}/api/import/token`, {})).catch((e) => {
+    throw e instanceof Problem && e.code === "exists" ? new Problem("said", t("This trip has places already. A file can only go into an empty trip.")) : e;
+  })));
+  if (result) return (
+    <div role="status" id="imported">
+      <h3>{result.alreadyImported ? t("This file is already here") : t("Everything is in")}</h3>
+      {result.alreadyImported && <p>{t("It was brought into this trip on {when}. Nothing was sent now; these are the numbers of that day.", { when: new Intl.DateTimeFormat(locale(), { dateStyle: "long", timeStyle: "short" }).format(new Date(result.alreadyImported)) })}</p>}
+      <p>{[tn(result.places, "{n} place", "{n} places"), tn(result.media, "{n} photo file", "{n} photo files"), tn(result.history, "{n} line of history", "{n} lines of history")].join(" · ")}</p>
+      {!result.alreadyImported && <p>{t("You are {name} now, the owner in the file. The others need an invitation each: Settings → People.", { name: result.owner.name })}</p>}
+      <button type="button" className="btn primary" onClick={() => useApp.getState().setView("list")}>{t("Show the map")}</button>
+    </div>
+  );
+  return (
+    <>
+      <p className="small">{t("An exported trip can fill this one while it has no places. It brings its settings, places, photos and history along. If it stops half-way, choose the same file again and it goes on.")}</p>
+      {importing && !busy && <Unfinished settings />}
+      {full && <p className="note">{t("This trip has places already, so only a file that was brought in here before can be checked. For another file, start a new trip.")} <a href="/#import">{t("Bring in as a new trip")}</a></p>}
+      <ChooseFile onFile={setFile} />
+      {file && <><Inside file={file} />{busy && <div role="status"><p>{photos.total ? t("Photos: {done} of {total}", photos) : t("Places…")}</p><Bar {...photos} label={t("Photos")} /><p className="small">{t("Keep this page open until it is done.")}</p></div>}
+        <Wrong text={problem} /><button type="button" className="btn primary" id="importGo" disabled={busy} onClick={bring}>{problem ? t("Try again") : t("Bring it into this trip")}</button></>}
+      <details className="srcs gapped" id="importKey"><summary>{t("From a computer’s command line")}</summary>
+        <p className="small">{t("For very big files. Make a key here, save it in a file, and run the script of this app. The key is good for one import into this trip and nothing else.")}</p>
+        {token ? <LinkBox title={t("Import key")} link={token.token} onDone={() => setToken(null)}><p>{t("It works until {when}. In the app’s folder on the computer:", { when: until(token.until) })}</p><code dir="ltr">node scripts/import-trip.mjs {location.origin} trip.zip key.txt</code></LinkBox>
+          : <button type="button" className="btn" id="importToken" disabled={key.busy} onClick={makeToken}>{t("Make an import key")}</button>}
+        <Wrong text={key.problem} />
+      </details>
+    </>
+  );
+}
+
+export function Raw() {
+  const t = useT(), s = useSave(), write = (d: Record<string, unknown>) => JSON.stringify(d, null, 2), { f: json, setF: setJson, sent, answered } = useFields(() => write(s.data));
+  useUnsaved(json !== write(s.data));
+  const save = async () => {
+    let o: unknown;
+    try { o = JSON.parse(json); } catch { o = null; }
+    if (!o || typeof o !== "object" || Array.isArray(o)) { s.setProblem(t("That isn’t valid JSON.")); return; }
+    sent();
+    const d = await s.save(o as Record<string, unknown>, { whole: true });
+    if (d) answered(write(d));
+  };
+  return (
+    <div className="form">
+      <p className="small">{t("Everything in one text, for those who know what they do. It is checked before it’s saved.")}</p>
+      <textarea id="cfgJson" dir="ltr" aria-label={t("All settings as text")} value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} autoCapitalize="none" />
+      <Trouble s={s} onData={(d, over) => (over ? answered : setJson)(write(d))} />
+      <div className="row"><button type="button" className="btn primary" disabled={s.busy} onClick={save}>{t("Save all settings")}</button><button type="button" className="btn" onClick={() => { setJson(write(s.data)); s.setProblem(null); }}>{t("Undo my edits")}</button></div>
+    </div>
+  );
+}

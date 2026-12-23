@@ -55,11 +55,11 @@ export function markSecuritySeen(top?: number) {
 }
 
 /* ---------- trip settings (owner) ---------- */
-/** Save trip settings: patch = merge (null removes a setting), replace = the whole settings. The server checks them; a
- *  problem comes back as an error whose message says what's wrong. base: the version the person started from; when someone
- *  else has changed one of these settings since, the error is "conflict" and nothing is saved. */
-export async function saveTripConfig(body: Data, base: number, replace = false) {
-  const j = await call(replace ? "PUT" : "PATCH", "doc/trip/config", body, { ...once(), "x-base-version": String(base) });
+/** Save trip settings: patch = merge (null removes a setting), replace = the whole settings. base: the version the form
+ *  started from. The server checks them; a problem comes back as an error whose message says what's wrong, and `code`
+ *  "conflict" with `current` when someone else has changed the same setting since. */
+export async function saveTripConfig(body: Data, replace = false, base?: number): Promise<{ data: Data; version: number }> {
+  const j = await call(replace ? "PUT" : "PATCH", "doc/trip/config", body, { ...once(), ...(base === undefined ? {} : { "x-base-version": String(base) }) });
   await pull().catch(() => {});
   return j;
 }
@@ -82,7 +82,6 @@ export const people = {
   signOutDevice: (id: string, device: string) => call("POST", `people/${encodeURIComponent(id)}/signout`, { device }),
   stats: () => call<Stats>("GET", "stats"),
   freeSpace: () => call<{ freed: number }>("POST", "admin/free-space", {}),
-  cancelImport: () => call("POST", "import", { step: "cancel" }),
   /** keys: every English text of the interface (a file made by the build). */
   strings: async (lang: string) => {
     const [d, keys] = await Promise.all([

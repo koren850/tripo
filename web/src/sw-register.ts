@@ -18,8 +18,8 @@ export function registerSW() {
         reg.update().catch(() => {});
       });
       // A new version took over: reload quietly the next time the app is in the background (never mid-use).
-      // Not on a phone's first visit (offline mode just switched on: the page is already the newest).
-      let refreshing = !navigator.serviceWorker.controller && !reg.active;
+      // Not when the page came from the server itself, as on a phone's first visit: then it is already the newest.
+      let refreshing = !navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (refreshing) { refreshing = false; return; }
         // Never in the middle of an edit: what was typed would be lost. Then: when the edit is done.

@@ -9,113 +9,181 @@
 
 <p align="center">A friendly shared map for group trips.</p>
 
-A private map for planning a trip together with the people you travel with. Everyone gets the same map on their phone:
-the places you want to see, eat at and visit, where each person is staying, and what's done. It updates live, keeps
-working with no signal, and runs entirely on Cloudflare's free plan.
+Tripopotamus is one private map that everyone on a trip shares: the places you want to see, where each of you sleeps, and
+what is done, live on every phone, also with no signal. It works for one person or forty, for a city weekend, a hike, a road
+trip, a beach or ski week. You run your own copy, free, on Cloudflare.
 
-One copy of this code can host any number of trips. Each trip has its own web address and database, and
-**everything about a trip lives in its database**: places, photos, map tiles, people, languages, the trip's name, dates
-and map area. The code itself is the same for every trip.
+<p align="center">
+  <img src="docs/shots/map-phone.png" width="30%" alt="A phone with the map of a trip on top and the list of places below it">
+  <img src="docs/shots/list-phone.png" width="30%" alt="The list of places with pictures, how far each one is, and what is booked">
+  <img src="docs/shots/place-phone.png" width="30%" alt="One place: its picture, what it is and how far it is to walk">
+</p>
+<p align="center">
+  <img src="docs/shots/map-laptop.png" width="92%" alt="The same trip on a laptop, with the open place beside the map">
+</p>
+<p align="center"><sub>An invented trip: the people and the places are made up. The map is OpenStreetMap's.</sub></p>
 
-## What it does
-- **Shared and live.** When someone adds a place, wishlists it, marks it done or edits it, every other phone updates within about a second.
-- **Works offline.** The app, the trip's map and every photo are saved on each phone. Edits made offline are sent when the phone is back online.
-- **Nothing gets lost.** Every change is stored with who made it and when, and any version can be restored from the Activity screen.
-- **Everyone's own stay.** Each person's home (flat, hotel…) is their base for walking distances and the home button.
-- **Any languages.** A trip picks its languages; the interface and place texts are translated in its database, and each person chooses theirs. Right-to-left languages work too.
-- **Private.** Only people with a personal link can open a trip. The trip's owner adds people, cancels links and signs devices out.
-- **Any kind of trip.** City, hiking, road trip, beach, ski… Categories, sub-categories, place fields (distance, difficulty…),
-  filters, search ideas, the map style (streets or topographic) and how distances show are the trip's data: start from a
-  template and change anything in the app. No code change for a new kind of trip ([docs/BUILD-A-MAP.md](docs/BUILD-A-MAP.md)).
-- **Works with Claude.** Each trip has a connector (MCP) so Claude can research places, add them with photos, translate, and answer questions about the trip.
-- **Free.** Cloudflare Pages, D1 and Durable Objects on the free plan, no card needed. A limit can pause a site until the next day; nothing is ever charged.
+- **Everyone sees the same map.** Someone adds a place or ticks it off, and the others see it at once.
+- **Works with no signal.** Places and photos are kept on the phone, and one button saves the map too. What you change
+  offline is sent when you are back.
+- **Nothing to install, no account for friends.** They open a link and press Join.
+- **Nothing gets lost.** Every change is in the history, and any version can be brought back.
+- **Fits the trip.** Templates for a city, hiking, a road trip, the beach and skiing, which you change as you like.
+- **Any language.** Each person can read the trip in their own; right-to-left languages too.
+- **An assistant can help.** Connect Claude, and it looks up places and puts them on the map.
 
-## Start a trip
-The full guide is [docs/NEW-TRIP.md](docs/NEW-TRIP.md) (about 20 minutes of commands). In short:
+## Try it on your computer (no account)
+You need [Node.js](https://nodejs.org) 22.19 or newer, [git](https://git-scm.com), and Chrome, Edge or Firefox.
+Type this in a terminal:
 ```sh
-npm install && npx wrangler login
-npx wrangler d1 create lisbon && npx wrangler d1 create lisbon-dev           # the trip's database and its test copy
-npx wrangler pages project create lisbon-trip --production-branch main       # its web address
-mkdir -p trips && cp docs/trip-template.toml trips/lisbon.toml              # fill in the names, ids and address
-node scripts/new-trip.mjs lisbon --owner "Anna" --template city              # tables, you as owner, Claude; city|nature|road|beach|ski
-scripts/deploy.sh lisbon main
+git clone https://github.com/koren850/tripopotamus.git
+cd tripopotamus
+npm ci
+npm run demo
 ```
-Then open your link (in `.links-lisbon`) on your phone, add the trip's connector in claude.ai, and ask Claude to set the
-trip up: dates, map area, languages, your stay and the places you'd love.
+**You should see** three short steps, then a link. Your browser opens it, or you copy it. Press **Join the trip**, and you are
+Ben, on day 2 of an invented trip to Lisbon. A second link opens the same trip as Mia: put it in a private window beside the
+first, change something in one, and watch the other. Ctrl+C stops it and removes its data.
+Your browser may keep its own copy of the demo until you clear the site data for `localhost`.
 
-## Documentation
-| Read | For |
-|---|---|
-| [docs/NEW-TRIP.md](docs/NEW-TRIP.md) | Starting a trip step by step: Cloudflare, setup, Claude, inviting people, before, during and after the trip, troubleshooting |
-| [docs/BUILD-A-MAP.md](docs/BUILD-A-MAP.md) | Building a great map for any kind of trip (for people and AI assistants): templates, categories, place fields, filters, stays, map and offline sizing, languages, a checklist and a worked hiking example |
-| [docs/HOW-TO.md](docs/HOW-TO.md) | Adding and changing anything: places, photos, stays, people, settings, the map, languages, the brief, categories, code |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running a trip: people and links, the Claude connector, history and backups, translations, free-plan limits |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works: data, writes and history, live sync, offline, stays, the trip's shape, the HTTP API, languages |
-| [docs/SECURITY.md](docs/SECURITY.md) | Who can get in, and the protections |
-| [CLAUDE.md](CLAUDE.md) | Rules for Claude Code sessions working on this repo |
+## Put it on your own free Cloudflare account
+Cloudflare is the company whose computers will run your copy. Its free plan is enough, and it asks for no card. You need a
+free [Cloudflare account](https://dash.cloudflare.com/sign-up), and a phone or computer with a fingerprint, face or PIN.
 
-## How it fits together
-| Per trip | Shared by every trip |
-|---|---|
-| `trips/<trip>.toml` on your computer (not in git): its Cloudflare Pages project, database ids, address and live room | The app, the server functions and the Claude connector (this repo) |
-| Its D1 database: settings (`trip/config`), the brief, places, photos, map tiles, people and devices, languages, history | One live-updates worker per Cloudflare account (`live/`), with a separate room per trip |
+### With the button
+You also need a free [GitHub](https://github.com/signup) account, where your copy of the code will live.
 
-Trip settings (`trip/config`, set through Claude or the connector; checked by `checkTripConfig` in `lib/shared.js`):
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koren850/tripopotamus)
 
-| Setting | What | Example |
-|---|---|---|
-| `title`, `city` | names in the app, page title and home-screen icon | `"Lisbon trip"`, `"Lisbon"` |
-| `start`, `end` | trip dates | `"2027-04-10"` |
-| `tz` | time zone | `"Europe/Lisbon"` |
-| `center` | where the map starts | `{ "lat": 38.711, "lng": -9.139 }` |
-| `bounds` | how far the map pans; "where am I" and new map tiles only work inside | `[[38.65, -9.25], [38.80, -9.05]]` |
-| `offline` | map area saved on phones (aim for ≤ 1000 tiles ≈ 90 MB) | `{ "bounds": …, "minZoom": 12, "maxZoom": 16 }` |
-| `local` | title and city in other languages | `{ "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } }` |
-| `travel`, `units` | distances as walking times, driving times or just the distance (`"hike"`), in km or miles | `"drive"`, `"mi"` |
-| `idleDays` | devices unused this many days are signed out (default 0: never) | `14` |
-| `categories` | the trip's categories (with `base: "none"`: only these, in order; without: changes to the built-in city ones): name, icon (a drawing or an emoji), colour, sub-categories | `{ "surf": { "name": "Surfing", "icon": "🏄", "subs": [["lessons", "Lessons"]] } }` |
-| `base`, `preset` | `"none"`: only the trip's own categories, in order (set by a template or Admin → Categories); `"city"` or unset: the built-in ones plus changes. `preset`: the template it started from (information) | `"none"`, `"nature"` |
-| `filters`, `quick` | the trip's own quick filters (by tag or sub-category, up to 12); which built-in ones show (veg, indoor, free, calm) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]`, `["free"]` |
-| `ideas` | search ideas under an empty search box | `[["🥾", "hike"], ["💧", "water"]]` |
-| `fields` | the trip's own place fields (up to 12; places keep values in `extra`); a filter can use one (`field: {key, eq}` or `{key, min, max}`) | `[{ "key": "km", "label": "Distance", "type": "number", "unit": "km", "cats": ["trail"] }]` |
-| `mapStyle` | `"topo"`: the topographic map (contours, trails) instead of streets; changing it clears the stored tiles | `"topo"` |
+1. **Press the button** and sign in. Cloudflare asks for a name and for `SETUP_SECRET`.
+   - *Name:* it becomes part of your address, so choose one you will keep.
+   - *Setup secret:* let your password manager make a password of 20 characters or more, and **keep it there**. It is your way
+     back in.
+2. **Press Create and deploy.** After some minutes you see your address, like `https://<name>.<you>.workers.dev`.
+3. **Open that address with `/setup` at the end**, paste the setup secret, press **Continue**, then **Create your passkey**. Your phone
+   or computer asks for your fingerprint, face or PIN. That is your key from now on; there is no password.
 
-## Development
-React 19, TypeScript, Vite, Zustand and Leaflet, with IndexedDB for the offline copy and a hand-written service worker.
-Server: Cloudflare Pages Functions, D1 (SQLite) and a Durable Object for live updates. Node.js 22.19 or newer.
-
+### Or from your computer
+In the `tripopotamus` folder from above:
 ```sh
-npm run typecheck && npm run typecheck:server
-npm test                          # unit tests
-test/local.sh                     # every test, on this computer (free: no Cloudflare requests)
-test/local.sh e2e drawer          # just some of them
-TEST_JOBS=3 test/local.sh         # three tests at the same time
-test/api.sh                       # the tests of the server (worker/)
-scripts/deploy.sh <trip>          # a preview on the trip's test database (https://v2.<address>)
-scripts/deploy.sh <trip> main     # the live site (pushing to git deploys nothing)
+npm run setup
 ```
+Your browser opens for you to sign in to Cloudflare. If you belong to several accounts, it asks which one; on a new account it
+asks to register a *workers.dev subdomain*: answer yes and choose any name, it becomes part of your address.
+**You should see** "Your site is ready", with your address and a setup secret, which is shown only once: save it in your password manager. Then do step 3 above.
 
-**Tests.** `test/local.sh` builds the app, starts the Worker with `wrangler dev` and checks it in real browsers. Each test
-makes a trip of its own from a fictional "Sample trip" (`test/fixtures/sample.mjs`: Lisbon, Anna, Ben and Mia, about 120
-made-up places): two phones editing live, offline, history and restore, passkeys, invitations, languages, location. Map and
-search services are never asked (`test/stubs.mjs`). Needs `npx playwright install chromium webkit` once. The databases are
-in a temporary folder, so your own are left alone. Settings: `TEST_PORT` (8788), `SKIP_BUILD=1`. For a deployed trip there is
-a light smoke test: `BASE=https://<site> CODE_FILE=<file> node test/trip-config.mjs`, where the file holds a code from
-**People → Add a phone** (it lasts 10 minutes and works once).
+**Settle the address first.** Passkeys, sign-ins and installed apps belong to one address, so changing the name later means signing
+everyone in again. To use another name with `npm run setup`, change `name` in `wrangler.jsonc` before you run it.
 
-**Deploying.** Only by hand: nothing deploys when you push. Run `npm run typecheck`, then `scripts/deploy.sh <trip> main`
-for each trip in your `trips/` folder (it builds your working copy, so commit first), and open each site to check it
-answers. After a change in `live/`, also run `npm run deploy:live`. For a database change, first apply it to every trip with
-`scripts/migrate.sh` (see [docs/OPERATIONS.md](docs/OPERATIONS.md#changing-the-database)).
+## Your first trip
+1. Open your address and press **New trip**. It asks where, when, what kind of trip, and your name. **You should see** the
+   map of that place, and a short list of first steps.
+2. **Add where you stay.** Distances are then measured from there.
+3. **Add a few places** with **+**: search for a name, stand there and press **Here**, drop a pin, or paste a link from Google
+   Maps. You can also bring in a whole list from a file (Google My Maps, GPX, GeoJSON or a spreadsheet).
+4. **Invite the others** (below), and press **Save map offline** on your phone.
 
-| Path | What |
+On a phone, add it to the home screen: iPhone, Share → Add to Home Screen; Android, ⋮ → Install app.
+On an iPhone the new icon asks once for a code: get it in the browser under **Trip info → People → Add a phone**.
+
+## Four examples
+**A city weekend, two people.** Template *City trip*. Add your hotel and ten places. On the day, the list shows the nearest first, and
+☔ **Indoor** keeps only what works in the rain. Tick places off as you go: they turn grey.
+
+**Five days of hiking, hut to hut.** Template *Nature & hiking*. Each trail is a pin at its start, with distance, ascent and
+difficulty, and a filter for "Under 10 km". Add each hut as a stay with its nights, and everyone's home on the map moves along.
+Save the map before you leave the valley. It shows paths and peaks, but no contour lines, and it does not draw your route:
+**take a real hiking map as well.**
+
+**A road trip.** Template *Road trip*. Distances are driving times, and there are categories for stops, scenic drives, fuel and
+charging. Add every place you sleep with its dates. The offline map covers one area of about 70 by 70 km at most, so for a long route
+choose the part where you expect no signal.
+
+**Twenty friends for a birthday week.** Make one link for the group chat, with an end date. Everyone types a name and joins, as
+someone who can tick places off, write notes and say where to meet. Give two or three people **Can edit**. Set who sleeps
+in which house, and each person's distances start at their own door. **Meet here** puts a pin on everyone's map for a few hours.
+
+## Invite friends
+Open **People**.
+- **One person:** type their name, choose what they may do, and send them the link or show the QR code. It works once, for 7 days.
+- **A whole group:** make a group link. Anyone who has it can join until it ends or you turn it off.
+
+| They may | |
 |---|---|
-| `web/src/` | The app: `data/sync.ts` (sync engine), `data/store.ts` (state), `lib/trip.ts` (trip settings), `map/`, `ui/`, `i18n/` |
-| `web/sw.template.js` | Service worker (what to keep offline comes from `/api/media`) |
-| `functions/` | Sign-in and security headers (`_middleware.js`), `/api/*`, photos, map tiles, manifest, Claude connector (`mcp/`) |
-| `lib/` | Shared by app and server: `shared.js` (languages, categories, fields, filters, settings and place checks), `presets.js` (trip templates), `store.js` (the only write path: change, history, broadcast), `instructions.js` (Claude's guide), `tiles.js` (offline tiles, map styles), `people.js` (links and sessions) |
-| `live/` | The live-updates worker |
-| `scripts/` | `new-trip.mjs`, `deploy.sh`, `migrate.sh`, `mcp.mjs` (call a connector), `copy-to-preview.mjs` (live → test copy), `import-media.mjs`, `optimize-media.mjs` (photos → phone-sized WebP) |
-| `docs/brand/` | The logo, the name with it, the picture for links, and Tripo, the mascot. The app's own icons are in `static/`; its colours in `web/src/styles/tokens.css` |
-| `translations/` | Ready-made interface translations (Russian, Ukrainian, Slovak) a trip can load with `set_ui_strings` |
-| `test/` | `local.sh` and the Playwright tests (`requests.mjs`: the request budget per phone) |
+| **Look** | see everything, change nothing |
+| **Join in** | also tick off what is done, write notes, share where to meet |
+| **Edit** | also add and change places |
+| **Own the trip** | also invite people, change the settings and delete. Needs a passkey |
+
+Friends need no account and no password: their phone stays signed in. A new phone? On the old one: **Trip info → People → Add a
+phone**, and type the code on the new one.
+
+## With Claude
+You can do everything by hand. But Claude is good at finding places, writing the short descriptions and translating them.
+1. In the trip: **People → Add an assistant…**, and copy the address it gets.
+2. In Claude: **Settings → Connectors → Add custom connector**, and paste it. (What this offers depends on your Claude plan. Other apps
+   call it an MCP server.)
+3. Ask, for example:
+
+> We are five friends in Lisbon from 10 to 15 April. We like small places, viewpoints at sunset and good coffee, and Noor is
+> vegetarian. Look at our trip, then add fifteen places near our flat that are open on those days. Check each one, and say where you
+> are not sure.
+
+What it adds is marked, and you can undo it from the history. It can add and change places and the trip info. It can delete places
+or change the settings only if you allow it, and it can never manage people. Do check opening hours yourself: an assistant can be
+wrong. What Claude reads of your trip goes to Anthropic, under the terms of your Claude account.
+
+## Privacy and security
+- Your trips are on **your** Cloudflare account, and the makers of this app never see them. No ads, no tracking, no statistics.
+- Only people you invited can open a trip. A stranger who guesses its address gets the same page as for a trip that doesn't exist.
+- Invitations work once and expire. Owners sign in with a passkey, and are asked for it again before anything serious.
+- Two outside services are asked by each phone: OpenFreeMap for the map you look at, and Photon for places you search. They see that,
+  and the phone's internet address, but not your trip. More: [PRIVACY.md](PRIVACY.md).
+- **Everyone on the trip can read everything in it.** Leave out door codes and passport numbers.
+- It is a hobby project. Nobody has paid for a security review. How it is protected: [docs/SECURITY.md](docs/SECURITY.md); found a hole?
+  [SECURITY.md](SECURITY.md).
+
+## What it costs, and the limits
+Nothing, on Cloudflare's free plan (as of December 2026). When you reach a limit of that plan, the site stops answering until
+the next day (00:00 UTC). It does not start to cost money.
+
+| Limit | What it means |
+|---|---|
+| 100,000 requests a day, for your whole account | A phone that opens a trip with nothing new uses about five. A group's trip stays far below it |
+| 5 GB of storage in all | Photos fill it. A trip may use 250 MB, so 20 full trips; most are much smaller |
+| Offline map: 3,000 tiles and 50 MB per trip | OpenFreeMap's rule. A city and its surroundings fit, a whole country does not |
+| 1 to 5 devices per person | 3, unless you choose otherwise |
+
+The map and the search are free services run by others, with no promise that they always work. A map you saved keeps working without
+them, and so do the list and the pins.
+
+## What it is not
+- **Not a route planner.** No turn-by-turn directions, no GPX tracks, no timetables. A button opens the place in your maps app.
+- **Not a booking or budget app.** It can note that something is booked, but it does not read your mail or split the bill.
+- **Not a public website for others.** There is no sign-up: the person who runs it makes the trips.
+- **Not a backup.** Now and then, use **Settings → Export** and keep the file.
+
+## Keep it up to date
+Your copy does not update itself. In its folder on your computer:
+```sh
+npm run update      # brings in the newest release and keeps your own changes
+npm ci
+npm run deploy      # sends it to Cloudflare. If you used the button: git push instead
+```
+Used the button? First get your copy: `git clone` with the address of the repository in your GitHub account.
+
+## More
+| | |
+|---|---|
+| [docs/NEW-TRIP.md](docs/NEW-TRIP.md) | From nothing to a shared map, step by step, with what to do when something goes wrong |
+| [docs/HOW-TO.md](docs/HOW-TO.md) | How to do one particular thing |
+| [docs/BUILD-A-MAP.md](docs/BUILD-A-MAP.md) | How to make a really good map: categories, fields, filters, languages |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running the site: people, assistants, backups, limits, tests |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/CONTRACTS.md](docs/CONTRACTS.md) | How it works inside |
+| [docs/MIGRATE.md](docs/MIGRATE.md) | Moving a trip from the first version, which had one site per trip |
+| [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) | Working on the code, for people and for AI assistants |
+
+## Licence
+[AGPL-3.0](LICENSE). You may use, change and share it. If you run a changed version for others, you must offer them its source code.
+Made with the work of many others: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright)
+contributors, arranged by [OpenMapTiles](https://www.openmaptiles.org/), served by [OpenFreeMap](https://openfreemap.org).

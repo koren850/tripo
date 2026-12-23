@@ -1,20 +1,35 @@
-// Add or edit a place. Only changed fields are sent; editing in another language than the place's own saves a
-// translation instead of changing the original. A member of the trip gets only what a member may change: notes and done.
-import { useRef, useState, type FormEvent } from "react";
+// Add or edit a place. A new one needs a point, a name and a category; the rest waits under "More details". Only changed
+// fields are sent; editing in another language than the place's own saves a translation instead of changing the original.
+// A member of the trip gets only what a member may change: notes and done. What is typed is kept until it is saved or
+// thrown away (ui/add/drafts.ts). The parts of adding a place, and the import, are in ui/add/.
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp } from "../data/store";
-import { db, uploadPhoto } from "../data/sync";
+import { closedNow, db, uploadPhoto } from "../data/sync";
 import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
-import { field, lang, useT } from "../i18n";
+import { field, lang, locale, t as tt, useT } from "../i18n";
+import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
-import { pinFromLink, isLink } from "../../../lib/maplink.js";
+import { removePlace } from "./detail/remove";
+import { goBack, useBackStep } from "../lib/nav";
+import { CatPick } from "./add/CatPick";
+import { usePinOnMap } from "./add/DropPin";
+import { dateSlip, type Slip } from "./add/dates";
+import { draftOf, keepDraft } from "./add/drafts";
+import { finder } from "./add/dupes";
+import { guessCat } from "./add/guess";
+import { closePage, turnTo, usePage } from "./add/page";
+import { Where, type Chosen } from "./add/Where";
+
+const Import = lazy(() => import("./add/Import"));
 
 export function FormHead() {
   const t = useT();
-  const id = useApp((s) => s.formId);
-  return <><BackBtn label={t("Cancel")} /><h2 style={{ textAlign: "right" }}>{id ? t("Edit place") : t("New place")}</h2></>;
+  const id = useApp((s) => s.formId), importing = usePage((s) => s.importing);
+  if (importing && !id) return <><BackBtn label={t("New place")} onClick={() => turnTo(false)} /><h2 style={{ textAlign: "end" }}>{t("Import places")}</h2></>;
+  return <><BackBtn label={t("Back")} /><h2 style={{ textAlign: "end" }}>{id ? t("Edit place") : t("New place")}</h2></>;
 }
 
 const blank = (cat: string): Place => ({ cat: Object.hasOwn(CATS, cat) && cat !== "stay" ? cat : Object.keys(CATS).find((k) => k !== "stay") || "stay", name: "", address: "", about: "", tips: "", hours: "", notes: "", must: false, book: false, booked: false, done: false });
@@ -33,47 +48,94 @@ function changed(before: Record<string, unknown>, after: Record<string, unknown>
 
 export default function FormBody() {
   const t = useT();
-  const id = useApp((s) => s.formId);
-  const role = useApp((s) => s.role), isOwner = role === "owner";
-  const start = useRef<Place>(id ? { ...useApp.getState().places.get(id)! } : blank(useApp.getState().cat)).current;
-  const L = lang(), base = start.srcLang || "en", inBase = !id || L === base;
-  const [f, setF] = useState(() => ({
+  const id = useApp((s) => s.formId), importing = usePage((s) => s.importing);
+  const [again, setAgain] = useState(0);
+  useEffect(() => closePage, []);
+  useBackStep(importing && !id, () => turnTo(false));
+  if (importing && !id) return <Suspense fallback={<div className="status">{t("Loading…")}</div>}><Import /></Suspense>;
+  return <Editor key={again} id={id} startOver={() => { keepDraft(id, null); setAgain((n) => n + 1); }} />;
+}
+
+const formOf = (start: Place, id: string | null) => ({
+  f: {
     name: field(start, "name"), cat: start.cat === "trip" ? "stay" : start.cat, address: start.address || "", about: field(start, "about"), tags: tagsOf(start).join(", "),
     hours: field(start, "hours"), tips: field(start, "tips"), notes: field(start, "notes"), bookHow: field(start, "bookHow"), bookUrl: start.bookUrl || "",
     must: !!start.must, book: !!start.book, booked: !!start.booked, done: !!start.done, stayType: start.stayType || "apartment", from: start.from || "", to: start.to || "",
     sub: start.sub || (id ? "" : useApp.getState().sub), veg: start.veg || "", crowd: start.crowd || "",
-  }));
-  const [guests, setGuests] = useState<string[]>(Array.isArray(start.guests) ? start.guests : []);
-  // the trip's own fields, as typed (numbers parsed on save; yes/no and choices by key)
-  const [extra, setExtra] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(start.extra || {}).filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === "boolean" ? (v ? "yes" : "no") : String(v)])));
-  const [forList, setFor] = useState<string[]>(forWho(start));
-  const everyone = useRoster();
-  const [ll, setLL] = useState<{ lat: number; lng: number } | null>(start.lat != null && start.lng != null ? { lat: start.lat, lng: start.lng } : null);
-  const [img, setImg] = useState(start.img || "");
-  const [photoMsg, setPhotoMsg] = useState(start.img ? t("Has a photo") : t("No photo"));
-  const [confirmDel, setConfirmDel] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null);
+  },
+  guests: Array.isArray(start.guests) ? start.guests : [] as string[],
+  forList: forWho(start),
+  ll: start.lat != null && start.lng != null ? { lat: start.lat, lng: start.lng } : null,
+  img: start.img || "",
   // The gallery: more photos besides the main one (what the place offers), up to MAX_GALLERY.
-  const [imgs, setImgs] = useState<string[]>(galleryOf(start));
+  imgs: galleryOf(start),
+  // the trip's own fields, as typed (numbers parsed on save; yes/no and choices by key)
+  extra: Object.fromEntries(Object.entries(start.extra || {}).filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === "boolean" ? (v ? "yes" : "no") : String(v)])) as Record<string, string>,
+});
+type Values = ReturnType<typeof formOf>;
+/** Whether there is something to keep. The category of a new place comes from the open list: alone it is nothing. */
+const typed = (now: Values, opened: Values, id: string | null) => {
+  const what = (v: Values) => JSON.stringify(id ? v : { ...v, f: { ...v.f, cat: "", sub: "" } });
+  return what(now) !== what(opened);
+};
+
+function Editor({ id, startOver }: { id: string | null; startOver: () => void }) {
+  const t = useT();
+  const role = useApp((s) => s.role), isOwner = role === "owner", places = useApp((s) => s.places), picking = useApp((s) => !!s.picking);
+  const draft = useRef(draftOf<Values>(id)).current;
+  const start = useRef<Place>(draft?.start || (id ? { ...useApp.getState().places.get(id)! } : blank(useApp.getState().cat))).current;
+  const L = lang(), base = start.srcLang || "en", inBase = !id || L === base;
+  // What the form held when it was opened, and (from the first render) what it holds.
+  const opened = useRef(formOf(start, id)).current, first = useRef<Values>(draft ? { ...opened, ...draft.values, f: { ...opened.f, ...draft.values.f } } : opened).current;
+  const [f, setF] = useState(first.f);
+  const [guests, setGuests] = useState(first.guests);
+  const [extra, setExtra] = useState(first.extra);
+  const [forList, setFor] = useState(first.forList);
+  const everyone = useRoster();
+  const [ll, setLL] = useState(first.ll);
+  const [img, setImg] = useState(first.img);
+  const [photoMsg, setPhotoMsg] = useState(first.img ? t("Has a photo") : t("No photo"));
+  const [confirmDel, setConfirmDel] = useState(false), [discarding, setDiscarding] = useState(false), [restarting, setRestarting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null);
+  const [imgs, setImgs] = useState(first.imgs);
   const [galMsg, setGalMsg] = useState("");
   const [uploading, setUploading] = useState(0);
   const stay = f.cat === "stay";
-  const [linkMsg, setLinkMsg] = useState("");
-  // Everything the form holds, and (from the first render) what it held when it was opened.
-  const values = { f, guests, forList, ll, img, imgs, extra };
-  const opened = useRef(values).current;
+  const [spot, setSpot] = useState(""), [nameless, setNameless] = useState(false), [slip, setSlip] = useState<Slip | null>(null);
+  const values: Values = { f, guests, forList, ll, img, imgs, extra };
+
+  // Kept on this phone with every change, until it is saved or thrown away.
+  const dirty = typed(values, opened, id), settled = useRef(false), left = useRef(dirty);
+  left.current = dirty;
+  useUnsaved(uploading > 0 || dirty); // Escape alone doesn't close it
+  const now = JSON.stringify(values);
+  useEffect(() => { if (!settled.current && (dirty || draftOf(id))) keepDraft(id, dirty ? { start, values } : null); }, [now]);
+  useEffect(() => () => { if (left.current && !settled.current) useApp.getState().toast(tt("Kept as a draft")); }, []);
+  /** Saved, deleted or thrown away: nothing to keep any more. */
+  const settle = () => { settled.current = true; keepDraft(id, null); };
+
+  // What a search result filled in gives way to the next result's; what the person typed or chose stays.
+  const filled = useRef({ name: "", address: "", catChosen: false }), latest = useRef(f);
+  latest.current = f;
+  const choose = (c: Chosen) => {
+    setLL({ lat: c.lat, lng: c.lng }); setSpot(c.label);
+    const was = filled.current, o = latest.current, n = { ...o }, g = id || was.catChosen ? null : guessCat(c.tag);
+    if (c.name && (!o.name.trim() || o.name === was.name)) { n.name = was.name = c.name.slice(0, 120); setNameless(false); }
+    // In an edit a result's address replaces the old one: it is the same place, found again. A bare point has none to give.
+    if (c.address ? id || !o.address.trim() || o.address === was.address : was.address && o.address === was.address) n.address = was.address = (c.address || "").slice(0, 200);
+    if (g) Object.assign(n, g);
+    setF(n);
+  };
+  const nameIt = (name: string) => { if (!latest.current.name.trim()) { filled.current.name = name.slice(0, 120); setF((o) => ({ ...o, name: name.slice(0, 120) })); } };
+  const setCat = (cat: string) => { filled.current.catChosen = true; setF((o) => ({ ...o, cat, sub: SUBS[cat]?.some(([k]) => k === o.sub) ? o.sub : "" })); };
+  usePinOnMap(ll && !same(ll, opened.ll) && !picking ? ll : null, f.cat);
+  const look = useMemo(() => finder(places), [places]);
+  const twin = useMemo(() => (!id && (f.name.trim() || ll) ? look.find({ name: f.name, ...ll }) : null), [look, f.name, ll]);
+
   const up = (k: keyof typeof f) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
     setF((o) => ({ ...o, [k]: e.target.type === "checkbox" ? !!e.target.checked : e.target.value }));
   const toast = useApp.getState().toast;
 
-  const pick = () => {
-    useApp.setState({ snap: 0, picking: (p) => { setLL({ lat: p.lat, lng: p.lng }); useApp.setState({ picking: null, snap: 2 }); toast(t("Pin set")); } });
-  };
-  const fromLink = (v: string) => {
-    const pin = pinFromLink(v);
-    if (pin) setLL(pin);
-    setLinkMsg(!pin && isLink(v) ? t("No pin in that link. Open it in a browser and copy the long address, or tap on the map.") : "");
-  };
   const onFile = async () => {
     const file = fileRef.current?.files?.[0];
     if (!file) return;
@@ -125,8 +187,14 @@ export default function FormBody() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (uploading) return; // a photo is still uploading: saving now would leave it out
-    useApp.setState({ picking: null });
-    if (!f.name.trim()) return toast(t("Give it a name"));
+    if (closedNow()) return;
+    if (!f.name.trim()) { setNameless(true); document.getElementById("f-name")?.focus(); return; }
+    if (stay && mayEdit(role)) {
+      // A date that is only half typed reads as empty: only the field itself knows.
+      const half = (["from", "to"] as const).find((k) => document.querySelector<HTMLInputElement>(`#f-${k}`)?.validity.badInput);
+      const wrong: Slip | null = half ? { at: half, why: "half" } : dateSlip(f, opened.f.cat === "stay" ? opened.f : { from: "", to: "" }, TRIP);
+      if (wrong) { setSlip(wrong); document.getElementById(`f-${wrong.at}`)?.focus(); return; }
+    }
     const { text, body, own } = toSave(values);
     if (id) {
       const before = toSave(opened), now = useApp.getState().places.get(id);
@@ -150,7 +218,8 @@ export default function FormBody() {
         if (Object.keys(mine).length) diff.tr = { [L]: mine };
       }
       Object.assign(diff, listChanges(lists()));
-      if (Object.keys(diff).length) db.patchPlace(id, diff);
+      if (Object.keys(diff).length && !db.patchPlace(id, diff, start)) return; // not allowed (any more), and said so: the form stays
+      settle();
       useApp.setState({ view: "detail", sel: id });
       toast(Object.keys(diff).length ? t("Saved") : t("No changes"));
     } else {
@@ -161,7 +230,8 @@ export default function FormBody() {
         ...(Object.keys(extras).length ? { extra: extras } : {}), ...(L !== "en" ? { srcLang: L } : {}),
         order: Date.now(), status: stay ? "ok" : "check", note: stay ? "" : t("Added by us, not verified yet."),
       };
-      db.createPlace(nid, Object.fromEntries(Object.entries(all).filter(([, v]) => norm(v) !== null)));
+      if (!db.createPlace(nid, Object.fromEntries(Object.entries(all).filter(([, v]) => norm(v) !== null)))) return;
+      settle();
       useApp.setState({ view: "detail", sel: nid });
       toast(ll ? t("Saved") : t("Saved. Add a pin so it shows on the map"));
     }
@@ -170,27 +240,74 @@ export default function FormBody() {
   // (Someone else's change of the notes meanwhile is noticed by db.patchPlace: "Not saved" then shows both texts.)
   const notesField = <label>{t("Our notes")}<textarea id="f-notes" maxLength={3000} value={f.notes} onChange={up("notes")} placeholder={t("Anything for us: who wants it, what to order, booking ref…")} /></label>;
   const doneField = <label><input type="checkbox" id="f-done" checked={f.done} onChange={up("done")} /> {t("Done")}</label>;
+  const kept = draft && (restarting ? <p className="hint draft" id="f-draft"><span role="alert">{t("Throw away what you typed?")}</span>
+    <button type="button" className="btn" id="f-over-no" autoFocus onClick={() => setRestarting(false)}>{t("Keep")}</button>
+    <button type="button" className="btn danger" id="f-over2" onClick={() => { settle(); startOver(); }}>{t("Start over")}</button></p>
+    : <p className="hint draft" id="f-draft"><span>{t("This is your draft from {when}.", { when: new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(draft.at) })}</span> <button type="button" className="btn" id="f-over" onClick={() => setRestarting(true)}>{t("Start over")}</button></p>);
+  const saveBar: ReactNode = (
+    <div className="formbar">
+      {discarding ? <>
+        <span role="alert">{t("Throw away what you typed?")}</span>
+        <button type="button" className="btn" autoFocus onClick={() => setDiscarding(false)}>{t("Keep")}</button>
+        <button type="button" className="btn danger" id="f-discard2" onClick={() => { settle(); goBack(); }}>{t("Discard")}</button>
+      </> : <>
+        {dirty && <button type="button" className="btn" id="f-discard" onClick={() => setDiscarding(true)}>{t("Discard")}</button>}
+        <button className="btn primary" type="submit" disabled={uploading > 0} title={uploading ? t("Uploading…") : undefined}>{uploading ? t("Uploading…") : t("Save")}</button>
+      </>}
+    </div>
+  );
+  const [moreOpen, setMoreOpen] = useState(!!draft && !!(f.about || f.tips || f.notes || f.hours || f.tags || f.bookHow || f.bookUrl || img || imgs.length));
   const translating = !inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>;
   if (id && !mayEdit(role)) return (
     <form className="form" id="f" onSubmit={submit}>
       <h3>{f.name}</h3>
-      {translating}{notesField}
+      {kept}{translating}{notesField}
       {!stay && <div className="checks">{doneField}</div>}
-      <button className="btn primary" type="submit">{t("Save")}</button>
+      {saveBar}
     </form>
   );
 
-  return (
-    <form className="form" id="f" onSubmit={submit}>
-      <label>{t("Name")}<input id="f-name" required maxLength={120} value={f.name} onChange={up("name")} /></label>
-      <label>{t("Category")}<select id="f-cat" value={f.cat} onChange={up("cat")}>
-        {Object.keys(CATS).map((k) => <option key={k} value={k}>{k === "stay" ? t("Stay (where someone sleeps)") : catName(k)}</option>)}
+  const nameField = (
+    <label>{t("Name")}
+      <input id="f-name" maxLength={120} value={f.name} aria-required="true" aria-invalid={nameless} aria-describedby={nameless ? "f-name-msg" : undefined} onChange={(e) => { up("name")(e); setNameless(false); }} />
+      {nameless && <span className="say wrong" id="f-name-msg" role="alert">{t("Give it a name")}</span>}
+    </label>
+  );
+  const where = (
+    <Where at={ll} label={spot} address={f.address} onPick={choose} onName={nameIt}>
+      {twin && <p className="twin"><span>{t("“{name}” is already on the map.", { name: twin.name })}</span> <button type="button" className="btn" id="f-twin" onClick={() => useApp.getState().openDetail(twin.id)}>{t("Open it")}</button></p>}
+    </Where>
+  );
+  const staying = stay && (
+    <>
+      <p className="note" id="f-everyone">{t("Everyone on the trip can read this, the address and the notes too. Leave door codes out if that’s not what you want.")}</p>
+      <div className="row">
+        <label>{t("Check-in")}<input type="date" id="f-from" value={f.from} min={TRIP.start} max={TRIP.end} aria-invalid={slip?.at === "from"} aria-describedby={slip?.at === "from" ? "f-dates-msg" : undefined} onChange={(e) => { up("from")(e); setSlip(null); }} /></label>
+        <label>{t("Check-out")}<input type="date" id="f-to" value={f.to} min={f.from || TRIP.start} aria-invalid={slip?.at === "to"} aria-describedby={slip?.at === "to" ? "f-dates-msg" : undefined} onChange={(e) => { up("to")(e); setSlip(null); }} /></label>
+      </div>
+      {slip && <p className="say wrong" id="f-dates-msg" role="alert">{slip.why === "order" ? t("The check-out is before the check-in.") : slip.why === "alone" ? t("Add the check-in too, or clear the check-out.")
+        : slip.why === "half" ? t("That date isn’t complete.") : t("That day is outside the trip: {dates}.", { dates: [TRIP.start, TRIP.end].filter(Boolean).map((d) => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(d!))).join(" – ") })}</p>}
+      <label>{t("Type")}<select id="f-staytype" value={f.stayType} onChange={up("stayType")}>
+        {STAY_TYPES.map((k) => <option key={k} value={k}>{stayKind(k)}</option>)}
       </select></label>
+      <div className="lbl" role="group" aria-label={t("Who stays here")}>{t("Who stays here")}
+        <div className="guests" id="f-guests">
+          {everyone.map(({ id: who, name }) => (
+            <label key={who}><input type="checkbox" checked={guests.includes(who)} onChange={(e) => setGuests((g) => e.target.checked ? [...g, who] : g.filter((x) => x !== who))} /> {name}</label>
+          ))}
+          {!everyone.length && <span className="small">{t("Loading…")}</span>}
+        </div>
+        <span className="small">{t("Their distances and home button use this place.")}</span>
+      </div>
+    </>
+  );
+  const more = (
+    <>
       {!stay && SUBS[f.cat] && <label>{t("Sub-category")}<select id="f-sub" value={f.sub} onChange={up("sub")}>
         <option value="">—</option>{SUBS[f.cat].map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
       </select></label>}
-      {!stay && (
-        <div className="lbl">{t("Good for")}
+      {!stay && everyone.length > 1 && (
+        <div className="lbl" role="group" aria-label={t("Good for")}>{t("Good for")}
           <div className="guests" id="f-for">
             {everyone.map(({ id: who, name }) => (
               <label key={who}><input type="checkbox" checked={forList.includes(who)} onChange={(e) => setFor((g) => e.target.checked ? [...g, who] : g.filter((x) => x !== who))} /> {name}</label>
@@ -213,37 +330,7 @@ export default function FormBody() {
       {!stay && <label>{t("How crowded")}<select id="f-crowd" value={f.crowd} onChange={up("crowd")}>
         <option value="">—</option>{["quiet", "moderate", "busy", "packed"].map((k) => <option key={k} value={k}>{t(k[0].toUpperCase() + k.slice(1))}</option>)}
       </select></label>}
-      {stay && <div className="row">
-        <label>{t("Check-in")}<input type="date" id="f-from" value={f.from} min={TRIP.start} max={TRIP.end} onChange={up("from")} /></label>
-        <label>{t("Check-out")}<input type="date" id="f-to" value={f.to} min={f.from || TRIP.start} onChange={up("to")} /></label>
-      </div>}
-      {stay && (
-        <>
-          <label>{t("Type")}<select id="f-staytype" value={f.stayType} onChange={up("stayType")}>
-            {STAY_TYPES.map((k) => <option key={k} value={k}>{stayKind(k)}</option>)}
-          </select></label>
-          <div className="lbl">{t("Who stays here")}
-            <div className="guests" id="f-guests">
-              {everyone.map(({ id: who, name }) => (
-                <label key={who}><input type="checkbox" checked={guests.includes(who)} onChange={(e) => setGuests((g) => e.target.checked ? [...g, who] : g.filter((x) => x !== who))} /> {name}</label>
-              ))}
-              {!everyone.length && <span className="small">{t("Loading…")}</span>}
-            </div>
-            <span className="small">{t("Their distances and home button use this place.")}</span>
-          </div>
-        </>
-      )}
       <label>{t("Address")}<input id="f-addr" maxLength={200} value={f.address} onChange={up("address")} placeholder={TRIP.city ? t("Street and number, {city}", { city: tripCity() }) : t("Street and number, city")} /></label>
-      <label>{t("Location")}
-        <div className="row">
-          <button type="button" className="btn" id="f-pick" onClick={pick}>{t("Tap on map")}</button>
-          <button type="button" className="btn" id="f-here" onClick={() => { const c = (window as any).__mapCenter; if (c) setLL(c); }}>{t("Use map centre")}</button>
-        </div>
-        <input id="f-gm" placeholder={t("…or paste a Google Maps link with coordinates")} onChange={(e) => fromLink(e.target.value)} />
-        {linkMsg && <span className="small" id="f-gm-msg" role="status">{linkMsg}</span>}
-        <span className="small" id="f-ll">{ll ? t("Pin at {ll}", { ll: `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}` }) : t("No pin yet")}</span>
-      </label>
-      {translating}
       <label>{stay ? t("About this place") : t("What is it")}<textarea id="f-about" maxLength={2000} value={f.about} onChange={up("about")} /></label>
       {!stay && <label>{t("Keywords")} <span className="small">{t("(comma separated, for search: sushi, view, hot chocolate…)")}</span><input id="f-tags" value={f.tags} onChange={up("tags")} /></label>}
       <label>{stay ? t("Dates and check-in") : t("Hours")}<input id="f-hours" maxLength={500} value={f.hours} onChange={up("hours")} /></label>
@@ -277,18 +364,37 @@ export default function FormBody() {
           {doneField}
         </div>
       )}
-      <div className="row" style={{ justifyContent: "space-between", marginTop: 6 }}>
-        {id && isOwner ? <button type="button" className="btn danger" id="f-del" onClick={() => setConfirmDel(true)}>{t("Delete")}</button> : <span />}
-        <button className="btn primary" type="submit" disabled={uploading > 0} title={uploading ? t("Uploading…") : undefined}>{t("Save")}</button>
-      </div>
+      {id && isOwner && !confirmDel && <button type="button" className="btn danger delplace" id="f-del" onClick={() => setConfirmDel(true)}>{t("Delete")}</button>}
       {confirmDel && id && isOwner && (
-        <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from Activity.")}
+        <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from the history (Settings → History).")}
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn danger" id="f-del2" onClick={() => { db.deletePlace(id); useApp.setState({ view: "list", sel: null }); toast(t("Deleted")); }}>{t("Delete")}</button>
+            <button type="button" className="btn danger" id="f-del2" onClick={() => { if (removePlace(id, field(start, "name"))) settle(); }}>{t("Delete")}</button>
             <button type="button" className="btn" id="f-keep" onClick={() => setConfirmDel(false)}>{t("Keep")}</button>
           </div>
         </div>
       )}
+    </>
+  );
+
+  return (
+    <form className="form" id="f" onSubmit={submit} noValidate>
+      {kept}
+      {id ? <>
+        {translating}
+        {nameField}
+        <label>{t("Category")}<select id="f-cat" value={f.cat} onChange={(e) => setCat(e.target.value)}>
+          {Object.keys(CATS).map((k) => <option key={k} value={k}>{k === "stay" ? t("Stay (where someone sleeps)") : catName(k)}</option>)}
+        </select></label>
+        {where}{staying}{more}
+      </> : <>
+        {where}
+        {nameField}
+        <CatPick value={f.cat} onChange={setCat} />
+        {staying}
+        <details className="more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}><summary>{t("More details")} <span className="small">{t("address, notes, photos, booking…")}</span></summary>{moreOpen && more}</details>
+        <button type="button" className="linkbtn toimport" id="f-import" onClick={() => turnTo(true)}>{t("Import places from a file")}</button>
+      </>}
+      {saveBar}
     </form>
   );
 }

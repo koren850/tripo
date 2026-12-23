@@ -7,6 +7,7 @@ import { nameOf, useMyId, useRoster } from "../lib/roster";
 import { meet } from "../data/sync";
 import { personColor } from "../lib/places";
 import { TRIP } from "../lib/trip";
+import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
 import { useT } from "../i18n";
 
@@ -31,6 +32,8 @@ export default function MeetBody() {
   const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null), [how, setHow] = useState<"" | "gps" | "map">("");
   const [note, setNote] = useState(""), [hours, setHours] = useState(3), [busy, setBusy] = useState(false);
   const open = sel ? meets.find((m) => m.id === sel) : null;
+
+  useUnsaved(!open && (!!pt || !!note.trim()));
 
   if (open) {
     const mine = open.id === me;

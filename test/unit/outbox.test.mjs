@@ -175,3 +175,58 @@ test("…and is gone when it was deleted meanwhile", async () => {
   await box.add({ kind: "delete", col: "places", id: "n", at: 1, who: "p-anna" });
   assert.equal(disk.size, 0);
 });
+test("an import goes in as one, and taking it back drops what never left the phone and deletes the rest", async () => {
+  const op = (kind, id) => ({ kind, col: "places", id, at: 1, who: "p-anna", ...(kind === "create" ? { body: { name: id } } : {}) });
+  await box.addAll(["a", "b", "c", "d"].map((id) => op("create", id)));
+  assert.deepEqual((await all()).map((o) => [o.kind, o.id]), [["create", "a"], ["create", "b"], ["create", "c"], ["create", "d"]]);
+  assert.equal(new Set((await all()).map((o) => o.op)).size, 4);
+  await box.sent((await box.claim()).key);  // a: on the server
+  const b = await box.claim();              // b: on its way
+  await add("c");                           // c: waiting, with an edit
+  await box.addAll(["a", "b", "c"].map((id) => op("delete", id)));
+  assert.deepEqual((await all()).map((o) => [o.kind, o.id]), [["create", "b"], ["create", "d"], ["delete", "a"], ["delete", "b"]]);
+  await box.reject(b, REFUSED);             // b was refused: nothing to delete either
+  assert.deepEqual((await box.snapshot()).rejected, []);
+  await box.reject(await box.claim(), REFUSED); // d refused, then taken back
+  await box.addAll([op("delete", "d"), op("create", "e")]);
+  assert.deepEqual((await box.snapshot()).rejected, []);
+});
+const del = (id) => box.add({ kind: "delete", col: "places", id, at: 1, who: "p-anna" });
+const undo = (id) => box.add({ kind: "restore", col: "places", id, body: { name: "A", notes: "old" }, at: 1, who: "p-anna" });
+test("a delete can be taken back until its request has started", async () => {
+  await empty();
+  await add("a", { must: true }); await del("a");
+  assert.equal(await box.cancelDelete("places", "b"), false);
+  assert.equal(await box.cancelDelete("places", "a"), true);
+  assert.deepEqual((await all()).map((o) => o.kind), ["patch"]);
+  await empty();
+  await del("a");
+  const op = await box.claim();
+  assert.equal(await box.cancelDelete("places", "a"), false);
+  await box.sent(op.key, { version: 2 });
+  assert.equal(await box.cancelDelete("places", "a"), false);
+  await empty();
+});
+test("after that, taking it back waits behind it, is stored, and later notes start from the restored version", async () => {
+  await del("a");
+  const op = await box.claim();
+  await undo("a"); await add("a", { notes: "new" }, "p-anna", { base: 4 });
+  assert.deepEqual((await all()).map((o) => o.kind), ["delete", "restore", "patch"]);
+  assert.equal([...disk].filter(([k, v]) => k.startsWith("op:") && v.kind === "restore").length, 1);
+  await box.sent(op.key, { version: 5 });
+  const back = await box.claim();
+  assert.equal(back.kind, "restore");
+  await box.sent(back.key, { version: 6 });
+  assert.deepEqual((await all()).map((o) => [o.kind, o.base]), [["patch", 6]]);
+  await empty();
+});
+test("a refused delete that was taken back leaves nothing to say", async () => {
+  await del("a"); const op = await box.claim(); await undo("a"); await undo("b");
+  assert.equal(await box.reject(op, { status: 403, error: "owner_only" }), false);
+  const s = await box.snapshot();
+  assert.deepEqual([s.ops.map((o) => o.id), s.rejected.length], [["b"], 0]);
+  await empty();
+  await del("a"); assert.equal(await box.reject(await box.claim(), { status: 403, error: "owner_only" }), true);
+  const [r] = (await box.snapshot()).rejected; await box.discard(r.key);
+  await empty();
+});

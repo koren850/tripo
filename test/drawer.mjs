@@ -36,8 +36,8 @@ s = await drag(200, 300, 620, 300); ok("at the top, pulling the list down lowers
 let y = await top("#sheethead") + 10;
 s = await drag(200, y, y + 500, 120); ok("fling down → only the thin handle", s.vis <= 34, show(s)); const PEEK = s.vis;
 s = await tap(187, await top("#grab") + 12); ok("tap the handle when down → half", Math.abs(s.vis - HALF) < 30, show(s));
-s = await tap(320, await top("#sheethead") + 15); ok("tap the header at half → full", s.vis > H * 0.8, show(s));
-s = await tap(320, await top("#sheethead") + 15); ok("tap the header at full → half", Math.abs(s.vis - HALF) < 30, show(s));
+s = await tap(200, await top("#sheethead") + 15); ok("tap the header at half → full", s.vis > H * 0.8, show(s));
+s = await tap(200, await top("#sheethead") + 15); ok("tap the header at full → half", Math.abs(s.vis - HALF) < 30, show(s));
 const card = await D.p.locator("#scroll .card").first().boundingBox();
 s = await tap(card.x + card.width / 2, card.y + 20); ok("tap a card at half opens it", s.view === "detail", show(s));
 await D.toList(); await rest();

@@ -1,6 +1,10 @@
 // Shared between the drawer and the map: how much of the screen the drawer covers right now.
+import { useSyncExternalStore } from "react";
 export const WIDE = 860;
 export const isWide = () => innerWidth >= WIDE;
+/** A phone on its side: half a drawer is too little for a place's name and its buttons. (Not an upright one whose
+ *  keyboard is open.) */
+export const isLow = () => !isWide() && innerHeight < 480 && innerWidth > 540;
 let visible = 0;
 export const sheetVisible = () => (isWide() ? 0 : visible);
 export const setSheetVisible = (v: number) => { visible = v; };
@@ -12,3 +16,8 @@ const half = () => Math.max(140, Math.round(innerHeight * 0.5));
  *  is now, so that moving it never moves the map). The rest is where the trip's area and its pins have to fit. */
 export const edges = () => (isWide() ? { left: 440, top: 120, right: 84, bottom: 40 }
   : { left: 24, top: 110, right: 70, bottom: half() + 84 });
+/** Whether the person asked this device for less motion. */
+export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const onResize = (f: () => void) => { addEventListener("resize", f); return () => removeEventListener("resize", f); };
+/** isWide() for a component, drawn again when it changes. */
+export const useWide = () => useSyncExternalStore(onResize, isWide);

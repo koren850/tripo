@@ -7,7 +7,6 @@ import * as S from "../../lib/schema.js";
 import { applyPatch, touches } from "../../lib/merge.js";
 import { CATEGORIES, ICON_NAMES, checkTripConfig, checkTripConfigWhole, okIcon } from "../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../lib/presets.js";
-import { countTiles as oldCount } from "../../lib/tiles.js";
 import { GEOCODER, countTiles, distanceM, inBounds } from "../../lib/geo.js";
 import { search, setGeocoder, GeocodeError } from "../../web/src/lib/geocode.ts";
 
@@ -116,6 +115,9 @@ test("$add, $remove and per-key merges", () => {
   assert.deepEqual(applyPatch(prev, { about: "y" }).tr, { ru: { name: "А" } }, "a changed text drops its old translation");
   assert.deepEqual(applyPatch(prev, { about: "y", tr: { ru: { about: "у" } } }).tr, { ru: { name: "А", about: "у" } });
   assert.equal("tr" in applyPatch(prev, { tr: { ru: null } }), false);
+  // two owners, each with one switch: neither undoes the other's
+  assert.deepEqual(applyPatch({ assistant: { delete: false, settings: false } }, { assistant: { settings: true } }).assistant, { delete: false, settings: true });
+  assert.deepEqual([applyPatch({}, { assistant: { delete: true } }), applyPatch({ assistant: { delete: true } }, { assistant: null })], [{ assistant: { delete: true } }, {}]);
   bad(place({ tags: [], $add: { tags: ["x"] } }, "patch"), /not both/);
   bad(place({ $add: { name: ["x"] } }, "patch"), /not a list/);
   bad(place({ $add: { tags: [1] } }, "patch"), /\$add\.tags/);
@@ -266,7 +268,7 @@ test("icons and templates: one list each", () => {
 test("tiles and distances", () => {
   const b = [[38.705, -9.148], [38.716, -9.130]];
   assert.ok(countTiles(b) < countTiles(b, 0), "offline areas start at zoom 8");
-  assert.equal(countTiles(b, 13, 15), oldCount({ bounds: b, minZoom: 13, maxZoom: 15 }));
+  assert.equal(countTiles(b, 13, 15), 8);
   assert.equal(countTiles([[-85, -180], [85, 180]], 0, 2), 1 + 4 + 16);
   assert.ok(Math.abs(distanceM({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }) - 111_195) < 10);
   assert.ok(inBounds(38.71, -9.14, b) && !inBounds(38.8, -9.14, b));
@@ -289,10 +291,11 @@ test("place search (no network: fetch is replaced)", async () => {
     ]);
     assert.equal(asked[0].origin + asked[0].pathname, GEOCODER.url);
     assert.deepEqual(Object.fromEntries(asked[0].searchParams), { q: "cafe", limit: "8", lang: "default", lat: "38.7", lon: "-9.1" });
-    answer = () => new Response("", { status: 429 });
-    await assert.rejects(search("cafe"), (e) => e instanceof GeocodeError && e.code === "busy");
     answer = () => { throw new TypeError("network"); };
     await assert.rejects(search("cafe"), (e) => e.code === "failed");
+    // (last: after "slow down" the app asks nothing for a minute)
+    answer = () => new Response("", { status: 429 });
+    await assert.rejects(search("cafe"), (e) => e instanceof GeocodeError && e.code === "busy");
     setGeocoder(async (q) => [{ name: q, address: "", lat: 0, lng: 0 }]);
     assert.equal((await search("other"))[0].name, "other");
   } finally { globalThis.fetch = real; }

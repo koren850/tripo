@@ -7,7 +7,7 @@ import { applyPatch, touches, type Patch } from "../../../lib/merge.js";
 
 type Data = Record<string, unknown>;
 export type Op = {
-  key: string; kind: "create" | "set" | "patch" | "delete"; col: string; id: string; body?: Data; at: number;
+  key: string; kind: "create" | "set" | "patch" | "delete" | "restore"; col: string; id: string; body?: Data; at: number; // restore: takes back the delete before it; body: the place as this phone had it, only to show it meanwhile
   op: string;     // x-op-id: the server does an edit once, however often it is sent
   who?: string;   // the id of the person who made it: never sent under someone else's name
   base?: number;  // the version its text started from (guarded texts only); 0: it has changed since, so it is a conflict
@@ -79,7 +79,9 @@ const rand = () => Math.random().toString(36).slice(2, 8);
 async function append(op: NewOp, ops: Op[]) {
   const last = ops[ops.length - 1];
   const key = `${pad((last ? parseInt(last.key, 10) : 0) + 1, 12)}-${rand()}`;
-  await put(PENDING + key, { ...op, key, op: crypto.randomUUID() });
+  const all: Op = { ...op, key, op: crypto.randomUUID() };
+  await put(PENDING + key, all);
+  return all;
 }
 
 /* ---------- texts two people may both be changing (GUARDED in lib/schema.js): a place's notes and the trip's brief ---------- */
@@ -96,8 +98,8 @@ export const guardedText = (op: Pick<Op, "col" | "id">, doc: Data | null | undef
   const f = guarded(op.col, op.id), v = l ? (doc?.tr as Tr)?.[l]?.[f] : doc?.[f];
   return typeof v === "string" ? v : "";
 };
-/** Whether `a` writes this text (a new original drops its translations; a new place writes everything). */
-const writes = (a: Op, l: string) => a.kind === "create" || guards(a).some((x) => x === "" || x === l);
+/** Whether `a` writes this text (a new original drops its translations; a new or restored place writes everything). */
+const writes = (a: Op, l: string) => a.kind === "create" || a.kind === "restore" || guards(a).some((x) => x === "" || x === l);
 const sameDoc = (a: Pick<Op, "col" | "id" | "who">, b: Pick<Op, "col" | "id" | "who">) => a.col === b.col && a.id === b.id && a.who === b.who;
 
 const plain = (o: unknown): o is Data => !!o && typeof o === "object" && !Array.isArray(o);
@@ -143,6 +145,19 @@ export const add = (op: NewOp) => locked(async () => {
   if (both) await put(PENDING + last.key, { ...last, body: both, base: op.base === 0 ? 0 : last.base ?? op.base });
   else await append(op, ops);
 });
+/** Many new places, or many deletions, in one go: an import, and taking it back. A new place that never left this phone
+ *  only leaves the queue again, with its edits; nobody has to hear of it. */
+export const addAll = (list: NewOp[]) => locked(async () => {
+  const { ops, rejected } = await read();
+  for (const op of list) {
+    const mine = op.kind === "delete" ? ops.filter((o) => sameDoc(o, op)) : [];
+    const refused = op.kind === "delete" ? rejected.filter((r) => r.kind === "create" && sameDoc(r, op)) : [];
+    if (refused.length || mine.some((o) => o.kind === "create" && !o.sent)) {
+      for (const o of mine) await drop(PENDING + o.key);
+      for (const r of refused) await drop(REFUSED + r.key);
+    } else ops.push(await append(op, ops));
+  }
+});
 /** A refused new place with a later edit of it; null: deleted. */
 const fold = <T extends Op>(create: T, op: Pick<Op, "kind" | "body">): T | null =>
   op.kind === "delete" ? null : { ...create, body: applyPatch(create.body, (op.body || {}) as Patch) };
@@ -167,7 +182,10 @@ export const sent = (key: string, res?: { version?: number; replayed?: boolean; 
   await drop(PENDING + key);
 });
 
+/** Answers false when there is nothing to keep: a delete that was refused, and had been taken back anyway. */
 export const reject = (op: Op, why: Pick<Rejected, "status" | "error" | "message" | "name" | "theirs" | "now">) => locked(async () => {
+  const undo = op.kind === "delete" && (await read()).ops.find((o) => o.kind === "restore" && o.key > op.key && sameDoc(o, op));
+  if (undo) { for (const { key } of [op, undo]) await drop(PENDING + key); return false; }
   let refused: Rejected | null = { ...op, ...why };
   const along: string[] = [];
   // The edits made to a new place meanwhile are part of it now; sent alone they would be about a place nobody has.
@@ -178,6 +196,15 @@ export const reject = (op: Op, why: Pick<Rejected, "status" | "error" | "message
   }
   if (refused) await put(REFUSED + op.key, refused);
   for (const key of [op.key, ...along]) await drop(PENDING + key);
+  return true;
+});
+
+/** Take back a delete that has not gone out yet. false: a request for it has started, or it is not waiting here. */
+export const cancelDelete = (col: string, id: string) => locked(async () => {
+  const op = (await read()).ops.filter((o) => o.kind === "delete" && o.col === col && o.id === id).at(-1);
+  if (!op || op.sent) return false;
+  await drop(PENDING + op.key);
+  return true;
 });
 
 export const discard = (key: string) => locked(() => drop(REFUSED + key));

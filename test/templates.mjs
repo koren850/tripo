@@ -1,4 +1,4 @@
-// Templates and the category editor (Admin → Categories): a trip starts from a template (nature, road trip, beach, ski,
+// Templates and the category editor (Settings → Categories and filters): a trip starts from a template (nature, road trip, beach, ski,
 // city) and the owner reshapes categories, icons, colours, sub-categories, filters and fields.   test/local.sh templates
 import { PRESETS, presetConfig } from "../lib/presets.js";
 import { checkTripConfig, tripCategories } from "../lib/shared.js";
@@ -19,7 +19,7 @@ const pick = async (name) => { await A.has(".cated details"); await A.p.evaluate
 const config = async () => (await get(t, "trip", "config")).data;
 
 await A.click("#adminBtn"); await A.click("#at-cats");
-ok("Admin has a Categories tab listing the trip's categories", await A.until(() => document.querySelectorAll(".catrow").length >= 5));
+ok("the settings have a Categories row that lists the trip's categories", await A.until(() => document.querySelectorAll(".catrow").length >= 5));
 await pick("Nature");
 ok("picking a template warns how many places don't fit it", await A.says(".cated .rollbox", "places use a category"));
 await A.click("#tplApply");

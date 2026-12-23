@@ -1,24 +1,28 @@
 # Building a great map for any trip
 
 A playbook for whoever builds a trip's map, a person or an AI assistant (Claude or any other LLM). Everything about a
-trip (categories, fields, filters, places, photos, map, languages, people) is **data in the trip's database**. You shape
-it through the app, the trip's Claude connector, or `scripts/mcp.mjs`. **A new kind of trip needs no code change.**
+trip (categories, fields, filters, places, photos, map, languages) is **data of the trip**. You shape it in the app, through the
+trip's connector, or with `scripts/mcp.mjs`. **A new kind of trip needs no code change.**
 
-To set up the Cloudflare side (project, databases, deploy), follow [NEW-TRIP.md](NEW-TRIP.md). For exact recipes, see
-[HOW-TO.md](HOW-TO.md). This page is about the decisions that make the map good. It ends with a full worked example.
+No trip yet? [NEW-TRIP.md](NEW-TRIP.md). For exact recipes, see [HOW-TO.md](HOW-TO.md). This page is about the decisions that make
+the map good. It ends with a full worked example.
 
 ## The three ways in
 | Way | Who | Notes |
 |---|---|---|
-| The app, **Admin** (the cog) | the trip's owner | People, Devices, History, Stats, **Categories** (templates, categories, fields, filters, ideas), Languages, Settings (incl. map style and distances) |
-| The **connector** (MCP), `<site>/mcp/<Claude token>` | Claude in claude.ai, or any MCP client | 19 tools. Call `get_instructions` first: it returns the place schema, **this trip's** categories, sub-categories, tags and fields, and the research rules |
-| `node scripts/mcp.mjs <site> <token-file> <tool> '<json>'` | scripts, other LLMs without MCP | the same tools, also logged as "Claude"; `--batch jobs.json` runs a list of `{tool, args}` |
+| The app: **⋯** at the top of the list → **Settings** | the trip's owners | name and dates, map area, map style and distances, **categories and filters** (with templates, place fields and search ideas), languages, people, history |
+| The **connector** (MCP), `<site>/mcp/<token>` | Claude, or any MCP client | Call `get_instructions` first: it returns the place schema, **this trip's** categories, sub-categories, tags and fields, and the research rules |
+| `node scripts/mcp.mjs <site> <token file> <tool> '<json>'` | scripts, and LLMs without MCP | the same tools; `--batch jobs.json` runs a list of `{tool, args}` |
 
-Every change is checked by the server (`checkTripConfig`, `checkPlace` in `lib/shared.js`). A bad value comes back
-with a message that says what is allowed. Every change is also in the history and can be undone.
+An owner makes the connector's address under **People → Add an assistant…**. For what this page describes it also needs *change settings*,
+under People → *What assistants may also do*: turn that on for the setting up, and off again afterwards if you like.
+
+Every change is checked by the server. A bad value comes back with a message that says what is allowed. Every change is
+also in the history and can be undone.
 
 ## 1. Pick a template (the trip's shape)
-`apply_template {name}`, `scripts/new-trip.mjs … --template <name>`, or Admin → Categories → Start from a template.
+Chosen when the trip is made (*What kind of trip?*), or later: Settings → Categories and filters → Start from a template, or
+`apply_template {name}`.
 
 | Template | Categories (keys) | Place fields | Own filters | Built-in filters | Map | Distances |
 |---|---|---|---|---|---|---|
@@ -34,7 +38,7 @@ A place whose category the template lacks shows under the first category until i
 "Stay" (where people sleep), always last. The definitions are in `lib/presets.js`.
 
 Mixed trips (a city plus a few hikes, a road trip with beaches): start from the closest template, then add what's
-missing in Admin → Categories or with `update_trip_config`.
+missing under Settings → Categories and filters, or with `update_trip_config`.
 
 ## 2. Shape the categories
 Rules that make the map easy to use:
@@ -70,7 +74,7 @@ search should find (`christmas`, `shade`). Use a **sub-category** for a kind of 
 - Types: `number` (with `unit`), `text`, `choice` (2–12 `options` `[key, label]`), `yesno`. `cats` limits a field to
   some categories (none: all but stays; list `"stay"` to give stays one). Up to 12 fields.
 - A place keeps its values in `extra`: `update_place {id, fields: {extra: {"km": 12.5, "level": "moderate", "loop": true}}}`.
-  Send the whole `extra` object; `null` removes a value. The server refuses unknown keys and wrong types.
+  Only the keys you send change; `null` removes one. The server refuses unknown keys and wrong types.
 - Values show on the card (first three) and on the place page. Search finds text and choice values.
 - A removed field's values stay in places but are no longer shown.
 
@@ -106,25 +110,21 @@ It switches by itself on check-in day. A mountain hut you **sleep** in is a stay
 for lunch is a place in the template's "Huts & food" category.
 
 ## 6. The map
-- **`bounds`** `[[south, west], [north, east]]`: how far the map pans. New tiles are only drawn inside it, and "where am
-  I" only works inside it. Be generous: the whole region plus day trips. Set it before `offline` (offline must lie inside).
-- **`mapStyle`**: `"streets"` (Esri World Street Map) or `"topo"` (Esri World Topo Map: contours, trails, peaks), for
-  hiking and ski trips. Changing it clears the stored tiles, and every phone downloads the map again.
-- **`offline`** `{bounds, minZoom, maxZoom}`: the part every phone keeps for no signal. At most 1,500 tiles; aim for ≤
-  1,000 (~90 KB a tile on average). Above 1,500 the closest zooms are dropped. The `update_trip_config` reply says the
-  count. Real counts:
+- **`bounds`** `[[south, west], [north, east]]`: how far the map goes, and where "where am I" works. Be generous: the whole
+  region plus day trips. Set it before `offline` (offline must lie inside).
+- **`mapStyle`**: `"streets"`, or `"topo"` for hiking and skiing: paths and peaks stand out. Neither has contour lines or marked
+  routes, so say in the trip info which hiking map to bring.
+- **`offline`** `{bounds}`: the part people save on their phones with **Save map offline**, at zooms 8 to 14. One area, at most 3,000 tiles and
+  50 MB (OpenFreeMap's rule). Without it, the app takes a box around the places. The `update_trip_config` reply says the count:
 
-  | Offline box (`countTiles`, `lib/tiles.js`) | zoom 10–13 | 10–14 | 10–15 | 10–16 |
-  |---|---|---|---|---|
-  | `[[46.45, 11.60], [46.68, 11.95]]`: ~25 × 27 km, a mountain valley system | 119 | 408 | 1,464 | 5,494 ✗ |
-  | `[[46.53, 11.72], [46.59, 11.81]]`: ~7 × 7 km, a town and its hills | | | 125 | 414 |
-  | a city centre, ~4 × 3 km | | | | ~450 |
+  | Offline box (`countTiles`, `lib/geo.js`) | tiles |
+  |---|---|
+  | `[[38.69, -9.20], [38.74, -9.11]]`: a city centre, ~8 × 6 km | 35 |
+  | `[[46.45, 11.60], [46.68, 11.95]]`: a mountain valley system, ~27 × 26 km | 411 |
+  | `[[46.35, 11.45], [46.80, 12.20]]`: a region, ~58 × 50 km | 1,423 |
+  | `[[46, 6], [48, 11]]`: half a country | 41,138 ✗ |
 
-  Tile sizes measured from Esri: 40–190 KB in the mountains (topo and streets alike), 190–400 KB in a dense city, smaller at
-  close zooms. An offline area is mostly close zooms, so it averages ~90 KB a tile (a city trip: ~450 tiles, ~40 MB).
-  For mountains: a big box at `maxZoom` 14 (trails and contours are readable), or 15 if it stays under ~1,000. Add a
-  second trip to the region? Widen `bounds`, not `offline`.
-- A trip stores at most 2,500 tiles. Past that, tiles still show but aren't kept.
+  Megabytes depend on what is there: a tile of a dense city can be a hundred times one of empty hills. The app shows its estimate on the button.
 - **`travel`**: `"walk"` (walking times; far places say "public transport"), `"drive"` (driving times), or `"hike"` (just
   the straight-line distance: trails wind, so times would mislead). `units`: `"km"` or `"mi"`.
 
@@ -135,15 +135,16 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 - Always set `short` (3–8 plain words), `sub`, `for` (who it suits), and the trip's `extra` fields.
 - **Hikes and routes** are one pin, at the trailhead or start. Put the route page (e.g. a hiking portal or an
   OpenStreetMap relation) in `sources`. Put the parking or lift in `tips`. Put the timing in `hours`.
-- Photos: `set_place_photo` with an https image ≤ 1.8 MB, freely licensed (Wikimedia Commons). Up to 6 more per place
-  with `add: true`. Total photo space: 240 MB per trip.
+- Many places: `upsert_places`, up to 25 in one call.
+- Photos: `set_place_photo` with the page or address of a Wikimedia Commons file, ≤ 1.8 MB (other sites are refused). Up to 6 more per place with `add: true`. A trip may use
+  250 MB in all.
 - `list_places` returns the main fields incl. `short`, `extra`, `from` and `to`. `get_place` returns everything.
 
 ## 8. Languages
 English is built in. For each other language:
-1. `get_ui_strings {lang, missing: true}` (about 740 texts the first time, incl. template names; send them in a few
-   `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Ready-made
-   packs: `translations/ru.json`, `uk.json`, `sk.json`.
+1. `get_ui_strings {lang, missing: true}` (about a thousand texts the first time, incl. template names; send them in a few
+   `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Russian,
+   Slovak and Ukrainian are ready-made: [translations/](../translations/README.md).
 2. `update_trip_config {local: {<code>: {title, city}}}`.
 3. Places: `tr: {<code>: {name, short, about, tips, …}}` in the same write as the English (`list_places {untranslated}`
    finds gaps). Then the brief: `update_trip_brief {tr}`.
@@ -161,23 +162,24 @@ Bulk work from a script: `node scripts/mcp.mjs <site> <token-file> --batch jobs.
 - [ ] Every place has `sub`, `short`, a checked pin, `confidence`, and its fields filled in. Places that need booking
       have `book`, `bookHow` and `bookUrl`.
 - [ ] Each own filter matches some places (open the filter panel), and the search ideas find something.
-- [ ] The offline area is under ~1,000 tiles, inside `bounds`.
+- [ ] The offline area is under 3,000 tiles, inside `bounds`, and saving it on one phone works.
 - [ ] Every language: `get_ui_strings {missing:true}` is empty, `list_places {untranslated}` is empty.
 - [ ] The brief has flights, stays, bookings, to-dos and the group's taste.
 - [ ] The smoke test passes: `BASE=<site> CODE_FILE=<file with a code from People → Add a phone> node test/trip-config.mjs`.
 
 ## Worked example: 5 days hiking in the Dolomites, 4 people, English + Italian
+Anna makes the trip in the app (*New trip*, *Nature & hiking*: outdoor map, plain distances, hiking fields and filters), adds
+Ben, Chiara and Dan under **People**, and sends each their invitation. She adds an assistant and allows it to change settings.
 ```sh
-# Cloudflare pieces and trips/dolomites.toml: NEW-TRIP.md steps 1-3
-node scripts/new-trip.mjs dolomites --owner "Anna" --template nature   # topo map, hike distances, hiking fields and filters
-scripts/deploy.sh dolomites main
+SITE=https://tripopotamus.example.workers.dev                          # your site
+node scripts/mcp.mjs $SITE ~/dolomites-token get_instructions          # the token: People → Add an assistant…
 ```
-In the app (Admin → People), add Ben, Chiara and Dan, and send each their link. Then the connector (or `scripts/mcp.mjs`):
+Then, through the connector (or `scripts/mcp.mjs`):
 ```jsonc
-// 1. settings: the region, and a valley-sized offline area at zoom 14
+// 1. settings: the region, and a valley-sized offline area
 update_trip_config {"title": "Dolomites hiking", "city": "Val Gardena", "start": "2027-07-10", "end": "2027-07-15", "tz": "Europe/Rome",
   "center": {"lat": 46.56, "lng": 11.75}, "bounds": [[46.35, 11.45], [46.80, 12.20]],
-  "offline": {"bounds": [[46.45, 11.60], [46.68, 11.95]], "minZoom": 10, "maxZoom": 14},
+  "offline": {"bounds": [[46.45, 11.60], [46.68, 11.95]]},
   "local": {"it": {"title": "Escursioni nelle Dolomiti", "city": "Val Gardena"}}}
 // 2. Italian: get_ui_strings {"lang": "it", "missing": true} → set_ui_strings {"lang": "it", "name": "Italiano", "strings": {…}}
 // 3. two huts as dated stays (guests exactly as named in the app)
@@ -199,6 +201,6 @@ create_place {"id": "seceda-ridge", "place": {"name": "Seceda ridge walk", "cat"
 update_trip_config {"filters": [ <the 3 existing filters, unchanged>, {"key": "hard", "emoji": "🧗", "label": "Challenging", "field": {"key": "level", "eq": "hard"}, "tr": {"it": "Impegnativi"}}]}
 // 6. later, rename a category (same rule): get_trip_config, change categories.water.name to "Lakes & swimming"
 //    (keep the key "water": places use it), send the whole categories object back with base "none".
-//    Or simply: Admin → Categories in the app, which does all this for you.
+//    Or simply: Settings → Categories and filters in the app, which does all this for you.
 ```
 (Coordinates and names above are for illustration: research and check them as the guide says.)

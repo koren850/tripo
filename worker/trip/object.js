@@ -28,7 +28,7 @@ import { purgeOps, read, write } from "./store.js";
 
 /** @typedef {import("../../lib/schema.js").Client} Client */
 /** @typedef {import("../../lib/schema.js").Failure} Failure */
-/** @typedef {{id: string, status: string, name: string, renew: boolean, city?: string, start?: string, end?: string, color?: string, local?: object, role?: string, person?: string}} Card */
+/** @typedef {{id: string, status: string, name: string, renew: boolean, city?: string, start?: string, end?: string, color?: string, preset?: string, local?: object, role?: string, person?: string}} Card */
 
 const { answer } = people;
 const DAY = 86_400_000;
@@ -39,7 +39,7 @@ export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
 export const RATES = { device: { minute: 300, day: 5000 }, assistant: { minute: 600, day: 5000 }, search: { minute: 60, day: 1000 } };
 
 /* ---------- routes ---------- */
-const ROUTES = table(...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map((m) => m.routes));
+export const ROUTES = table(...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map((m) => m.routes));
 /** What still works in an archived trip, and during an import, though it is not a GET: reading, your own access, and
  *  taking access away. The store refuses every change of a document then, whoever asks. */
 const ALWAYS = /^(POST pack|POST me|DELETE me|POST me\/code|POST passkeys(\/options|\/confirm)?|DELETE passkeys\/.+|POST admin\/lockdown|DELETE (people|invites)\/.+|POST people\/[^/]+\/signout)$/;
@@ -179,7 +179,7 @@ export class Trip extends DurableObject {
     if (!actor) return null;
     const c = this.config(), renew = !!actor.renew;
     if (status === "deleted") return { id: tripId, status, name: "", renew };
-    return { id: tripId, renew, status, name: c.title || "", city: c.city, start: c.start, end: c.end, color: c.color, local: c.local, role: actor.role, person: actor.name };
+    return { id: tripId, renew, status, name: c.title || "", city: c.city, start: c.start, end: c.end, color: c.color, preset: c.preset, local: c.local, role: actor.role, person: actor.name };
   }
   /** A new trip with its settings and an invitation for its first owner: all of it or nothing.
    *  @param {{config: object, owner: unknown, lang?: unknown, tokenHash: string}} o @returns {Promise<{ok: true, expires_at: number} | Failure>} */
@@ -200,6 +200,15 @@ export class Trip extends DurableObject {
     }
     await this.ctx.storage.setAlarm(now + DAY);
     return { ok: true, expires_at: invite.expires_at };
+  }
+  /** The first owner's invitation once more, when the answer of create() got lost: the earlier one stops working. Not
+   *  once an owner has a passkey here. @param {{tokenHash: string}} o @returns {{ok: true, expires_at: number} | Failure} */
+  firstLink({ tokenHash }) {
+    if (!this.open()) return fail("not_found");
+    if (getMeta(this.db, "status") === "deleted") return fail("trip_deleted");
+    if (this.db.all("SELECT 1 FROM passkeys LIMIT 1").length) return fail("exists", "this trip was made and has its owner already");
+    const r = ownerInvite(this.db, { tokenHash, now: Date.now() });
+    return "error" in r ? r : { ok: true, expires_at: r.expires_at };
   }
   /** @param {{person?: string, tokenHash: string}} o */
   ownerLink(o) {

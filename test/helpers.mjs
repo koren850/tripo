@@ -6,8 +6,10 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium, devices, webkit } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
-import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
 import { TILE_HOST } from "../lib/geo.js";
+import { LIMITS } from "../lib/schema.js";
+import { BASE, addPerson, confirm, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
+import { keep, watch } from "./evidence.mjs";
 import { sampleArchive } from "./fixtures/sample.mjs";
 import { stubOutside, stubProxy } from "./stubs.mjs";
 
@@ -15,12 +17,14 @@ export { BASE, addPerson, must, phone };
 const STATE = process.env.STATE || "";
 
 /* ---------- checks ---------- */
-let fails = 0;
+let fails = 0, pictures = Promise.resolve();
 /** One line per check; a failed one makes the test fail at done(). */
-export const ok = (name, yes, info = "") => { console.log(`${yes ? "  ✓" : "  ✗"} ${name}${info !== "" ? ` — ${info}` : ""}`); if (!yes) fails++; };
+export const ok = (name, yes, info = "") => { console.log(`${yes ? "  ✓" : "  ✗"} ${name}${info !== "" ? ` — ${info}` : ""}`); if (!yes) { fails++; pictures = pictures.then(() => keep(name)); } };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// A test that hangs says so and fails, instead of holding up the others.
-setTimeout(() => { console.log("  ✗ not finished after 15 minutes"); process.exit(1); }, 15 * 60_000).unref();
+// A test that hangs or breaks off says so and fails, instead of holding up the others.
+const broken = async (/** @type {string} */ why) => { console.log(`  ✗ ${why}`); await keep("broken-off"); process.exit(1); };
+setTimeout(broken, 10 * 60_000, "not finished after 10 minutes").unref();
+process.on("uncaughtException", (e) => broken(`broken off: ${e?.stack || e}${e?.cause ? `\n${/** @type {any} */ (e.cause).stack || e.cause}` : ""}`));
 /** Ask again until fn (may be async, may throw) answers something true. false after ms: the check that uses it fails. A
  *  question that gets no answer in 30 s is dropped and asked again. */
 export async function until(fn, ms = 20_000) {
@@ -40,7 +44,7 @@ export async function until(fn, ms = 20_000) {
 export const WEBKIT = process.env.TEST_BROWSER === "webkit";
 // REAL_MAP=1 (Chromium; test/cloud/map.mjs): the real map service answers, for a look at the real map. Never in the full run.
 export const REAL_MAP = process.env.REAL_MAP === "1";
-const HOST = new URL(BASE).hostname, proxy = WEBKIT ? await stubProxy() : null;
+const HOST = new URL(BASE).hostname, DEPLOYED = HOST !== "localhost", proxy = WEBKIT ? await stubProxy() : null;
 export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: HOST } }) : await chromium.launch({ args: [`--host-resolver-rules=${["MAP * ~NOTFOUND", HOST, ...(REAL_MAP ? [new URL(TILE_HOST).hostname] : [])].join(", EXCLUDE ")}`, "--enable-unsafe-swiftshader"] });
 /** Requests of the browsers here that ran the Worker (wrangler.jsonc, run_worker_first): what counts toward the free plan. */
 let ran = 0;
@@ -53,8 +57,9 @@ export async function done() {
     if (d.outside.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(d.outside.escaped)].join(" ").slice(0, 400));
   }
   if (proxy?.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(proxy.escaped)].join(" ").slice(0, 400));
+  await pictures;
   await browser.close();
-  if (HOST !== "localhost") console.log(`(${ran} requests of these browsers ran the Worker)`);
+  if (DEPLOYED) console.log(`(${ran} requests of these browsers ran the Worker)`);
   console.log(fails ? `${fails} FAILED` : "all passed");
   process.exit(fails ? 1 : 0);
 }
@@ -73,22 +78,27 @@ function pageOf(p, who) {
     count: (sel) => p.evaluate((s) => document.querySelectorAll(s).length, sel),
     /** A click by script, also on what the drawer covers. Waits for it to be there, and not greyed out. */
     async click(sel) {
-      if (!await d.until((s) => { const x = /** @type {any} */ (document.querySelector(s)); if (!x || x.disabled) return false; x.click(); return true; }, sel)) throw new Error(`${who}: no ${sel} to click`);
+      if (!await d.until((s) => { const x = /** @type {any} */ (document.querySelector(s)); if (!x || x.disabled) return false; x.click(); return true; }, sel)) throw new Error(`${who}: no ${sel} to click at ${p.url()}`);
     },
     /** Click the one of these whose text fits. @param {string} sel @param {RegExp} re */
     async clickText(sel, re) {
       const hit = await d.until(([s, r, f]) => { const x = [...document.querySelectorAll(s)].find((e) => new RegExp(r, f).test((e.textContent || "").trim()) && !(/** @type {any} */ (e).disabled)); /** @type {any} */ (x)?.click(); return !!x; }, [sel, re.source, re.flags]);
-      if (!hit) throw new Error(`${who}: no ${sel} saying ${re}`);
+      if (!hit) throw new Error(`${who}: no ${sel} saying ${re} at ${p.url()}`);
     },
     /** The ids of the places in the list, in order. */
     cards: () => p.evaluate(() => [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id)),
     loaded: (n = 100, ms = 60_000) => d.until((n) => document.querySelectorAll("#scroll .card").length >= n, n, ms),
     live: () => d.has(".livedot.on", 30_000),
-    openPlace: async (id) => { await d.click(`[data-id="${id}"]`); if (!await d.has(".dtitle")) throw new Error(`${who}: ${id} didn't open`); },
+    /** From the list; a done place waits folded at its end. */
+    openPlace: async (id) => { await d.until((s) => { if (document.querySelector(s)) return true; /** @type {any} */ (document.querySelector('#doneFold[aria-expanded="false"]'))?.click(); return false; }, `[data-id="${id}"]`); await d.click(`[data-id="${id}"]`); if (!await d.has(".dtitle")) throw new Error(`${who}: ${id} didn't open`); },
     back: () => p.evaluate(() => /** @type {any} */ (document.querySelector("#back"))?.click()),
     /** Leave whatever is open, back to the list. */
     async toList() { for (let i = 0; i < 5 && await d.count("#back"); i++) { await d.back(); await sleep(50); } },
     toast: () => d.text("#toast"),
+    /** Until a message with this text has been shown, also one that is gone again: they stay for 2.6 s only. Each counts once. */
+    toasted: (text, ms) => d.until((x) => { const all = /** @type {any} */ (window).__toasts || [], i = all.findIndex((y) => y.includes(x)); if (i >= 0) all.splice(0, i + 1); return i >= 0; }, text, ms),
+    /** The messages since the last one that toasted() found. */
+    toasts: () => p.evaluate(() => /** @type {any} */ (window).__toasts || []),
   };
   return d;
 }
@@ -99,6 +109,8 @@ function pageOf(p, who) {
 export async function device({ model = "Pixel 7", worker = false, who = "a stranger", ...options } = {}) {
   const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ignoreHTTPSErrors: WEBKIT, ...options });
   ctx.on("requestfinished", async (r) => { if (r.url().startsWith(`${BASE}/`) && /^\/(api|t|join|setup|mcp)(\/|$)/.test(new URL(r.url()).pathname) && !(await r.response().catch(() => null))?.fromServiceWorker()) ran++; });
+  const close = ctx.close.bind(ctx);
+  ctx.close = async (o) => { await pictures; return close(o); }; // not before the pictures of a failed check are taken
   const about = { ctx, outside: await stubOutside(ctx, BASE, REAL_MAP), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
   opened.push({ who, ...about });
   return tab({ who, ...about });
@@ -122,10 +134,20 @@ export async function keyDevice(who, { verified = true, ...o } = {}) {
 }
 // The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.
 const NO_WORKER = /Worker failed to load/;
+// What Safari's engine calls a request that got no answer because there is no connection or the page is being left (Chromium's
+// ERR_… below), to the map or to our own site. The app handles both. A map that is really refused is not drawn, and other
+// checks look at that.
+const UNANSWERED = new RegExp(`^(Fetch API cannot load )?\\S*(${[TILE_HOST, BASE].map((u) => new URL(u).host.replaceAll(".", "\\.")).join("|")})/\\S* due to access control checks`);
 /** Another tab of the same phone. */
 export async function tab(d) {
   const p = await d.ctx.newPage();
-  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what)) d.errors.push(what); });
+  watch(p, d.who);
+  await p.addInitScript(() => {
+    const said = /** @type {any} */ (window).__toasts = /** @type {string[]} */ ([]);
+    let last = "";
+    new MutationObserver(() => { const now = document.querySelector("#toast")?.textContent || ""; if (now && now !== last) said.push(now); last = now; }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what) && !UNANSWERED.test(what)) d.errors.push(what); });
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text()) && !NO_WORKER.test(m.text())) d.errors.push(m.text()); });
   /** What came in over the live connection. */
   const news = /** @type {any[]} */ ([]);
@@ -137,13 +159,14 @@ export async function tab(d) {
 
 /* ---------- trips ---------- */
 let host;
-/** The host's phone: the one test/local.sh made, or (run by hand on an empty server) a new one. */
+/** The host's phone: the one test/local.sh made, or (run by hand on an empty server, or on a deployed one) a new one. */
 export async function theHost() {
   const file = path(STATE, "host.json");
-  return host ||= STATE && existsSync(file) ? phone(JSON.parse(readFileSync(file, "utf8"))) : await newHost();
+  return host ||= !DEPLOYED && STATE && existsSync(file) ? phone(JSON.parse(readFileSync(file, "utf8"))) : await newHost();
 }
 /* A passkey check counts for five minutes. These two write the time of the last check straight into the local server's
-   databases, only for one trip or the host, since other tests may be running on the same server. */
+   databases, only for one trip or the host, since other tests may be running on the same server. On a deployed Worker
+   nobody can: there the passkey is really shown again, and really gets old. */
 function setChecked(kind, mine, at) {
   let n = 0;
   for (const f of readdirSync(STATE, { recursive: true }).map(String).filter((x) => x.includes(kind) && x.endsWith(".sqlite"))) {
@@ -154,19 +177,23 @@ function setChecked(kind, mine, at) {
   if (!n) throw new Error("no passkey check found to change");
 }
 /** All passkey checks of this trip now happened ms ago. */
-export const checkedAgo = (t, ms) => setChecked("Trip", (db) => db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(t.owner.key.id), Date.now() - ms);
+export async function checkedAgo(t, ms) {
+  if (DEPLOYED) { if (ms > LIMITS.freshMs) await sleep(LIMITS.freshMs + 5000); else must(await confirm(t.owner, `/t/${t.id}/api`, t.owner.key)); return; }
+  setChecked("Trip", (db) => db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(t.owner.key.id), Date.now() - ms);
+}
 /** The host, as if they had just shown the passkey. */
-export async function freshHost() { const h = await theHost(); setChecked("Registry", () => true, Date.now() - 1000); return h; }
+export async function freshHost() { const h = await theHost(); if (DEPLOYED) must(await confirm(h, "/api/host", h.key)); else setChecked("Registry", () => true, Date.now() - 1000); return h; }
 
 /** An empty trip with its owner's phone (no browser): what test/api/helpers.mjs newTrip gives. */
 export const emptyTrip = async (body) => newTrip(await theHost(), body);
 
-/** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. */
-export async function sampleTrip(name = "Sample trip") {
-  const file = path(STATE, "sample.zip");
-  if (STATE && !existsSync(file)) { const part = `${file}.${process.pid}`; writeFileSync(part, new Uint8Array(await (await sampleArchive()).arrayBuffer())); renameSync(part, file); }
+/** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. more: further
+ *  places, as [id, data]. */
+export async function sampleTrip(name = "Sample trip", more = /** @type {[string, any][]} */ ([])) {
+  const file = path(STATE, "sample.zip"), own = more.length > 0; // (with places of its own: made anew)
+  if (STATE && !own && !existsSync(file)) { const part = `${file}.${process.pid}`; writeFileSync(part, new Uint8Array(await (await sampleArchive()).arrayBuffer())); renameSync(part, file); }
   const t = await emptyTrip({ name, owner: "Me" });
-  await importTrip((p, init = {}) => fetch(`${BASE}/t/${t.id}/api/${p}`, { ...init, headers: { ...init.headers, Cookie: t.owner.cookie(), Origin: BASE } }), await openArchive(STATE ? await openAsBlob(file) : await sampleArchive()));
+  await importTrip((p, init = {}) => fetch(`${BASE}/t/${t.id}/api/${p}`, { ...init, headers: { ...init.headers, Cookie: t.owner.cookie(), Origin: BASE } }), await openArchive(STATE && !own ? await openAsBlob(file) : await sampleArchive(more)));
   for (const id of ["anna", "ben"]) must(await t.api(t.owner, "PATCH", `people/${id}`, { max_devices: 5 })); // the tests open several phones each
   return t;
 }
@@ -180,7 +207,8 @@ export const invite = async (t, id) => must(await t.api(t.owner, "POST", "invite
 /** Open an invitation as people do: look at the page, press its button. */
 export async function press(d, link) {
   await d.p.goto(link);
-  await Promise.all([d.p.waitForURL((u) => !u.pathname.startsWith("/join/"), { timeout: 60_000 }), d.p.click("form button")]);
+  try { await Promise.all([d.p.waitForURL((u) => !u.pathname.startsWith("/join/"), { timeout: 60_000 }), d.p.click("form button")]); }
+  catch (e) { throw new Error(`${d.who}: the invitation didn't open the trip, the page says: ${(await d.p.evaluate(() => document.body.innerText).catch(String)).slice(0, 200)}`, { cause: e }); }
 }
 /** Sign an owner in on this device with the passkey alone (made in software; test/passkeys.mjs uses the browser's own). */
 export async function withPasskey(d, key) {
