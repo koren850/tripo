@@ -23,7 +23,7 @@ trap 'exit 130' INT TERM HUP
 
 export BASE="http://localhost:$PORT" SETUP_SECRET="only-for-tests-$(node -p 'crypto.randomUUID()')"
 FAILED=""
-[ $# -gt 0 ] || set -- $(ls test/api/*.mjs | sed 's/.*\///; s/\.mjs$//' | grep -v '^helpers$')
+[ $# -gt 0 ] || set -- $(ls test/api/*.mjs | sed 's/.*\///; s/\.mjs$//' | grep -vE '^helpers$|-harness$')
 for t in "$@"; do
   export STATE="$TEMP/$t"
   node_modules/.bin/wrangler dev -c wrangler.jsonc --port "$PORT" --inspector-port "$((PORT + 1000))" --persist-to "$STATE" --var "SETUP_SECRET:$SETUP_SECRET" > "$TEMP/$t.log" 2>&1 &
