@@ -98,6 +98,7 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
       if (s.snap === n) setH(n); else s.setSnap(n);
     };
     const down = (e: PointerEvent) => {
+      suppress = false; // that was for the click right after a drag; this is a new touch
       if (isWide() || e.button > 0 || st) return;
       const target = e.target as Element;
       if (target.closest("input,select,textarea")) return;

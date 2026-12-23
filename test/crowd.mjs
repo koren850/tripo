@@ -58,6 +58,12 @@ for (let i = 0; i < 2; i++) { const was = await D.text(".dtitle"); await sleep(5
 ok("…and a tap on it opens the next one", seen.size === 3, [...seen].join(", "));
 await D.toList();
 
+// Choosing a point on the map, right on a house: the house doesn't open, the point is set.
+await D.click("#meetBtn"); await D.click("#meetPick"); await D.has(".sheet.closed");
+await p.evaluate(() => /** @type {any} */ (document.querySelector(".home.mine")).click());
+ok("a point can be chosen on a stay", await D.until(() => document.querySelector("#meetShare")?.matches(":enabled")));
+await D.toList();
+
 // How long the pins take. Only the drawing: this browser has no graphics card for the map under them.
 const ms = await p.evaluate(() => {
   const map = /** @type {any} */ (window).__map, layer = /** @type {any} */ (Object.values(map._layers).find((l) => /** @type {any} */ (l).paintSoon)), took = { zoom: [], move: [] };

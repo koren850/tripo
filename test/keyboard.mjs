@@ -79,10 +79,10 @@ for (const [id, lat, lng] of [["start", 43.2, -4.2], ["halfway", 45.05, 9.7], ["
 const W = await open(R, "owner", { cards: 3, worker: true, viewport: { width: 390, height: 844 } });
 await sleep(1500); ok("the middle of a road trip is saved", await saveMap(W));
 ok("…and the app itself", await W.until(() => !!navigator.serviceWorker.controller, undefined, 60_000));
-await W.ctx.setOffline(true); W.outside.down = true; await W.p.reload(); await W.loaded(3);
+await W.ctx.setOffline(true); W.outside.down = true; await W.p.reload(); await W.loaded(3); await W.gone("#loadmsg"); await sleep(500);
 const seen = () => W.p.evaluate(() => /** @type {any} */ (window).__pinPts().filter(({ x, y }) => x > 8 && x < innerWidth - 8 && y > 60 && y < document.querySelector("#sheet").getBoundingClientRect().top).length);
 ok("offline with a saved map: the whole road trip is on one screen", await until(async () => await seen() === 3), `${await seen()} of 3`);
 ok("…and it says where the saved map begins", await W.says(".nomap", "Zoom in"));
 await W.p.evaluate(() => /** @type {any} */ (window).__map.setView([45.05, 9.7], 11, { animate: false }));
-ok("…which goes away closer in", await W.gone(".nomap"));
+ok("…which goes away closer in", await W.gone(".nomap"), await W.p.evaluate(() => `zoom ${/** @type {any} */ (window).__map.getZoom()}: ${document.querySelector(".nomap")?.textContent || ""}`));
 await done();

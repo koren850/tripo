@@ -83,6 +83,8 @@ const fitZoom = (t: TripCfg) => {
 const minZoomFor = (t: TripCfg) => (isWorld(t) ? 2 : Math.min(13, fitZoom(t)));
 /** From this zoom on a saved map is drawn (map zoom z draws tiles of z - 1). */
 const SAVED_FROM = OFFLINE.minZoom + 1;
+/** A tap on a house or a pin of its own: opens it, except while a point is being chosen, which is then that spot. */
+const press = (m: L.Marker, open: () => void) => { const { picking } = useApp.getState(); if (picking) picking(m.getLatLng()); else open(); };
 /** Move the map: at once for people who asked their phone for less motion. */
 const go = (map: L.Map, to: L.LatLngExpression, z: number) => { map.setView(to, z, still() ? { animate: false } : undefined); };
 
@@ -295,7 +297,7 @@ export default function MapView() {
       const others = () => { const at = map.project(m.getLatLng()); return pins.current.filter((it) => map.project(it.ll).distanceTo(at) < 14).map((it) => it.id).sort(); };
       const count = () => { const n = others().length, b = m.getElement()?.querySelector<HTMLElement>(".pinmore"); if (b) { b.hidden = !n; b.textContent = `+${n}`; } };
       count(); map.on("zoomend", count); m.on("remove", () => map.off("zoomend", count));
-      m.on("click", () => { const ids = others(), next = ids.find((id) => id > sel!) ?? ids[0]; if (next) useApp.getState().openDetail(next); });
+      m.on("click", () => press(m, () => { const ids = others(), next = ids.find((id) => id > sel!) ?? ids[0]; if (next) useApp.getState().openDetail(next); }));
     }
 
     // Stays: the viewer's own stay is the big house; other people's stays are smaller, labelled with who sleeps there.
@@ -314,7 +316,7 @@ export default function MapView() {
           : L.divIcon({ className: "", html: `<div class="home fam">${catSvg("stay")}<span class="stayl"></span></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
         m = L.marker([sp.lat, sp.lng], { icon, zIndexOffset: mine ? 1000 : 950, keyboard: true, title: label }).addTo(map);
         (m as any)._k = key;
-        m.on("click", () => useApp.getState().openDetail(id));
+        m.on("click", () => press(m!, () => useApp.getState().openDetail(id)));
         stays.current.set(id, m);
         const el = m.getElement(), lab = el?.querySelector(".stayl");
         if (lab) lab.textContent = who;
@@ -392,7 +394,8 @@ export default function MapView() {
         const lab = mk.getElement()?.querySelector(".meetpin span"); if (lab) lab.textContent = `${who} · ${time}`; // text, never HTML
         mk.getElement()?.setAttribute("aria-label", t("Meet here") + `: ${who} · ${time}`);
         (mk as any)._k = key;
-        mk.on("click", () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) }));
+        const at = mk;
+        mk.on("click", () => press(at, () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) })));
         meetMarkers.current.set(mt.id, mk);
       }
     }
