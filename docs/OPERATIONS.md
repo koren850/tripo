@@ -121,8 +121,8 @@ routes, an import with the two scripts, the connector, the `/setup` page and the
 `TEST_PORT` changes the port (8788; the inspector is that + 1000) and `SKIP_BUILD=1` uses `dist/` as it is. They keep their
 databases in a temporary folder, so your `.wrangler` state and secrets stay as they are, and they stop only the servers they
 started. A new file in `test/` or `test/api/` is a test from the moment it exists (`test/list.mjs`). `TEST_RESULTS=<folder>`
-keeps a picture and a log of every open page when a check fails. `TEST_JOBS=3 test/local.sh` runs three tests at a time; what fails is run once more on its own, because `drawer` and
-`pinch` measure time and can fail on a busy computer. After deploying, run the light smoke test `test/trip-config.mjs`
+keeps a picture and a log of every open page when a check fails. `TEST_JOBS=3 test/local.sh` runs three tests at a time; what fails is run once more on its own, because `drawer`
+makes gestures that have a speed, and can fail on a busy computer. After deploying, run the light smoke test `test/trip-config.mjs`
 against the site (README → Development).
 
 **On GitHub** (`.github/workflows/ci.yml`): every push to `main` or a `ci/` branch, and every pull request. The tests run in three
@@ -148,7 +148,7 @@ about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there t
 | `e2e` | Two phones editing live, offline, history and restore, search. |
 | `slow` | What goes wrong only on a slow phone or with quick fingers, made slow on purpose: Back twice, a screen still loading, a better position while the map moves, two messages at once. |
 | `requests` | The free-plan request budget per phone. |
-| `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
+| `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `people`, `admin` | Access, links, devices, roles, every Admin tab. |

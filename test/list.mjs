@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** Files in test/ that are not tests, or only run by name because they measure or draw instead of checking. */
-export const PARTS = ["evidence", "helpers", "host", "list", "stubs"], BY_NAME = ["perf", "latency", /^shots/, "webkit", "probe"];
+export const PARTS = ["evidence", "helpers", "host", "list", "stubs"], BY_NAME = ["perf", "latency", /^shots/, "webkit"];
 const not = (list, name) => !list.some((x) => (x instanceof RegExp ? x.test(name) : x === name));
 const files = (dir) => readdirSync(new URL(dir, import.meta.url)).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
 export const app = () => files("./").filter((n) => not(PARTS, n) && not(BY_NAME, n));
@@ -15,7 +15,7 @@ export const api = () => files("./api/").filter((n) => n !== "helpers" && !n.end
 
 /** Seconds on GitHub, only to make the parts even; a test that isn't here counts as 20. */
 const SECONDS = { "api client": 100, "api import": 34, "api isolation": 16, "api data": 10, "api mcp": 5, "api setup": 2, "webkit webkit": 50, // (with its download)
-  drawer: 75, sync: 45, slow: 27, requests: 22, people: 19, "two-trips": 18, pins: 15, locate: 15, address: 14, passkeys: 14, edit: 11, pinch: 11, admin: 9, e2e: 9, "stays-lang": 9,
+  drawer: 75, sync: 45, slow: 27, requests: 22, people: 19, "two-trips": 18, pins: 15, locate: 15, address: 14, passkeys: 14, edit: 11, pinch: 25, admin: 9, e2e: 9, "stays-lang": 9,
   categories: 7, "offline-map": 7, "new-trip": 6, ratings: 6, templates: 5, meet: 4, "photo-blob": 4, "trip-config": 4, "action-cat": 2 };
 /** Every test once, in n parts: the longest first, each into the part that is shortest so far. */
 export function shards(n) {

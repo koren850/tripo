@@ -85,4 +85,21 @@ must(await t.api(t.owner, "POST", "meet", { lat: 38.712, lng: -9.14, hours: 1 })
 await M.has("#toast"); hold = false; for (const go of waiting) go();
 const shown = () => M.p.evaluate(() => /** @type {any} */ (window).__shown);
 ok("where to meet can be read in peace, and then comes the news about the photos", await until(async () => (await shown()).some((x) => /Photos saved/.test(x.text))) && (await shown()).find((x) => /where to meet/.test(x.text))?.ms > 2300, JSON.stringify(await shown()));
+await M.ctx.close();
+
+// 5. The service worker takes over a page that came from the server: that page is new already, and isn't loaded again.
+const N = await open(t, "mia", { worker: true });
+await N.until(() => !!navigator.serviceWorker.controller, undefined, 60_000);
+/** Load the page, let the service worker "take over", and see whether the page then loads itself again. */
+async function takenOver(fromServer) {
+  await N.p.evaluate((x) => { sessionStorage.fromServer = x ? "1" : ""; }, fromServer);
+  await N.p.reload(); await N.loaded();
+  await N.p.evaluate(async () => { await navigator.serviceWorker.ready; /** @type {any} */ (window).__same = true; });
+  await sleep(1000); // the app has registered it by now
+  await N.p.evaluate(() => { navigator.serviceWorker.dispatchEvent(new Event("controllerchange")); }).catch(() => {});
+  return N.until(() => !(/** @type {any} */ (window).__same), undefined, 3000);
+}
+await N.p.addInitScript(() => { if (sessionStorage.fromServer) Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null }); });
+ok("a page from the server is not loaded a second time when offline use is ready", !await takenOver(true));
+ok("a page of the version before is, while nobody has touched it", await takenOver(false));
 await done();

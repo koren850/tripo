@@ -4,7 +4,7 @@
 #   test/local.sh                   every test, one after another
 #   test/local.sh sync drawer       just these, by file name
 #   TEST_JOBS=3 test/local.sh       three at a time. What fails is run once more, alone, and both results are shown:
-#                                   drawer and pinch measure time and can fail on a busy computer
+#                                   drawer makes real gestures and can fail on a busy computer
 #   TEST_BROWSER=webkit test/local.sh webkit    the main flows in the engine of Safari
 #   TEST_RESULTS=<folder> test/local.sh   pictures and logs of what fails go there (test/evidence.mjs)
 # One server for all. Every test makes a trip of its own (test/helpers.mjs), so they need no order and no cleaning up.
