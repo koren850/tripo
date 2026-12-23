@@ -100,5 +100,5 @@ ok("an owner can't remove themselves", (await t.api(t.owner, "DELETE", "people/a
 
 // Leaving by oneself.
 await people(G); await G.clickText(".people button", /^Sign out…/); await G.clickText(".people .rollbox button", /^Sign out$/);
-ok("signing out here removes the trip from the phone", await G.until(() => !document.querySelector("#scroll .card")) && !(await G.ctx.cookies()).some((c) => c.name.includes(t.id)));
+ok("signing out here removes the trip from the phone", await isOut(G) && !await G.count("#scroll .card") && !(await G.ctx.cookies()).some((c) => c.name.includes(t.id)));
 await done();

@@ -84,7 +84,7 @@ ok("Ben's session is not asked for Anna's passkey", cross.status === 200 && !JSO
 // 5. The last passkey can't be removed; a second one can.
 const mine = (await call(A, "GET", `${at}/passkeys`)).body;
 ok("the last passkey can't be removed", mine.length === 1 && (await call(A, "DELETE", `${at}/passkeys/${mine[0].id}`)).status === 400);
-await people(A2);
+await A2.bring(key); await people(A2);
 await A2.clickText(".people button", /Add a passkey/); await A2.until(() => !!document.querySelector(".pdialog") || [...document.querySelectorAll(".people button")].some((b) => /Create the passkey/.test(b.textContent)));
 if (await A2.count(".pdialog")) await A2.clickText(".pdialog button", /Check my passkey/);
 await A2.clickText(".people button", /Create the passkey/);

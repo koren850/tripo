@@ -177,7 +177,7 @@ const was = [!!(await place("sample-6")).must, !!(await place("sample-7")).must]
 await wish(A, "sample-6"); await wish(A, "sample-7");
 ok("one failed write: both edits end up stored", await until(async () => (await queue(A)).length === 2), `${(await queue(A)).length}`);
 await A.ctx.setOffline(false);
-ok("…both are saved, and none is left in storage", await until(async () => !!(await place("sample-6")).must !== was[0] && !!(await place("sample-7")).must !== was[1], 40_000) && await until(async () => !(await waiting(A)).length));
+ok("…both are saved, and none is left in storage", await until(async () => !!(await place("sample-6")).must !== was[0] && !!(await place("sample-7")).must !== was[1], 40_000) && await until(async () => !(await waiting(A)).length), JSON.stringify(await waiting(A)));
 
 // 13. The whole trip was replaced (another epoch, as after an import or restore): the phone takes a fresh copy, and its unsent edit survives.
 await A.toList();

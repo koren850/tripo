@@ -59,14 +59,13 @@ function pageOf(p, who) {
     text: (sel) => p.evaluate((s) => document.querySelector(s)?.textContent || "", sel),
     texts: (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((x) => (x.textContent || "").trim()), sel),
     count: (sel) => p.evaluate((s) => document.querySelectorAll(s).length, sel),
-    /** A click by script, also on what the drawer covers. Waits for it to be there. */
+    /** A click by script, also on what the drawer covers. Waits for it to be there, and not greyed out. */
     async click(sel) {
-      if (!await d.has(sel)) throw new Error(`${who}: no ${sel} to click`);
-      await p.evaluate((s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), sel);
+      if (!await d.until((s) => { const x = /** @type {any} */ (document.querySelector(s)); if (!x || x.disabled) return false; x.click(); return true; }, sel)) throw new Error(`${who}: no ${sel} to click`);
     },
     /** Click the one of these whose text fits. @param {string} sel @param {RegExp} re */
     async clickText(sel, re) {
-      const hit = await d.until(([s, r, f]) => { const x = [...document.querySelectorAll(s)].find((e) => new RegExp(r, f).test((e.textContent || "").trim())); /** @type {any} */ (x)?.click(); return !!x; }, [sel, re.source, re.flags]);
+      const hit = await d.until(([s, r, f]) => { const x = [...document.querySelectorAll(s)].find((e) => new RegExp(r, f).test((e.textContent || "").trim()) && !(/** @type {any} */ (e).disabled)); /** @type {any} */ (x)?.click(); return !!x; }, [sel, re.source, re.flags]);
       if (!hit) throw new Error(`${who}: no ${sel} saying ${re}`);
     },
     /** The ids of the places in the list, in order. */
@@ -94,7 +93,8 @@ export async function device({ model = "Pixel 7", worker = false, who = "a stran
 /** Another tab of the same phone. */
 export async function tab(d) {
   const p = await d.ctx.newPage();
-  p.on("pageerror", (e) => d.errors.push(e.message));
+  // (The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.)
+  p.on("pageerror", (e) => { if (!/^(Error: )?Worker failed to load/.test(e.message)) d.errors.push(e.message); });
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text())) d.errors.push(m.text()); });
   /** What came in over the live connection. */
   const news = /** @type {any[]} */ ([]);
