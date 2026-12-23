@@ -1,21 +1,26 @@
-// The offline outbox when the phone's storage fails (web/src/data/outbox.ts, with IndexedDB replaced by a Map).
+// The offline outbox (web/src/data/outbox.ts), with IndexedDB replaced by a Map: when the phone's storage fails, which
+// edits may become one, which version an edit starts from, and what happens to a new place that is refused.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
 const stub = `export const disk = new Map(); export const ctl = { set: 0, del: 0, read: 0 };
 const fail = (k) => { if (ctl[k] > 0) { ctl[k]--; throw new Error("test"); } };
-export const createStore = () => ({});
+export const opened = []; export const createStore = (db) => { opened.push(db); return {}; };
+export const clear = async () => disk.clear();
 export const entries = async () => { fail("read"); return [...disk]; };
 export const set = async (k, v) => { fail("set"); disk.set(k, structuredClone(v)); };
 export const del = async (k) => { fail("del"); disk.delete(k); };`;
 const url = "data:text/javascript," + encodeURIComponent(stub);
 registerHooks({ resolve: (s, c, next) => (s === "idb-keyval" ? { url, shortCircuit: true } : next(s, c)) });
-const { disk, ctl } = await import(url);
+const { disk, ctl, opened } = await import(url);
 const box = await import("../../web/src/data/outbox.ts");
 
-const join = (a, b) => ({ ...a, ...b });
-const add = (id, body = { n: 1 }, who = "Anna") => box.add({ kind: "patch", col: "places", id, body, at: 1, who }, join);
+box.openBox("tm-edits-sample1");
+const add = (id, body = { n: 1 }, who = "p-anna", more = {}) => box.add({ kind: "patch", col: "places", id, body, at: 1, who, ...more });
+const create = (id, body) => box.add({ kind: "create", col: "places", id, body, at: 1, who: "p-anna" });
+const all = async () => (await box.snapshot()).ops;
+const REFUSED = { status: 400, error: "invalid_field" };
 const queued = async () => (await box.snapshot()).ops.map((o) => o.id).join("");
 const stored = (prefix = "op:") => [...disk].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v.id).sort().join("");
 const empty = async () => { for (let op; (op = await box.claim()); ) await box.sent(op.key); assert.equal(disk.size, 0); };
@@ -24,7 +29,7 @@ test("edits to one place join while they wait, but never into one on its way or 
   await add("a"); await add("a", { m: 2 });
   assert.deepEqual((await box.snapshot()).ops.map((o) => o.body), [{ n: 1, m: 2 }]);
   const op = await box.claim();
-  await add("a", { n: 3 }); await add("a", { n: 4 }, "Ben");
+  await add("a", { n: 3 }); await add("a", { n: 4 }, "p-ben");
   assert.deepEqual((await box.snapshot()).ops.map((o) => o.body.n), [1, 3, 4]);
   await box.sent(op.key);
   await empty();
@@ -53,20 +58,125 @@ test("refuse, retry (at the end of the queue) and discard", async () => {
   await box.reject(await box.claim(), { status: 400, error: "x" });
   let s = await box.snapshot();
   assert.deepEqual([s.ops.map((o) => o.id), s.rejected.map((o) => o.id)], [["b"], ["a"]]);
-  await box.retry(s.rejected[0].key, "Anna");
+  await box.retry(s.rejected[0].key, "p-anna");
   assert.equal(await queued(), "ba");
   await box.reject(await box.claim(), { status: 400, error: "x" });
   s = await box.snapshot(); await box.discard(s.rejected[0].key);
   assert.equal(stored("no:"), "");
   await empty();
 });
-test("the old queue goes ahead of newer edits, and moving it twice changes nothing", async () => {
-  await add("c");
-  const old = ["a", "b"].map((id) => ({ key: id, kind: "patch", col: "places", id, at: 1 }));
-  assert.equal(await box.adopt(old), true); await box.adopt(old);
-  assert.equal(await queued(), "abc");
-  ctl.set = 99;
-  assert.equal(await box.adopt([{ ...old[0], key: "z", id: "z" }]), false);
-  ctl.set = 0;
+test("the database is the trip's own, also after a failed connection", async () => {
+  ctl.read = 1; await box.snapshot();
+  assert.ok(opened.length > 1 && opened.every((d) => d === "tm-edits-sample1"));
+});
+
+test("every edit has an id of its own, which it keeps when it is sent again and not when it is retried", async () => {
+  await add("a"); await add("b");
+  const [a, b] = await all();
+  assert.match(a.op, /^[0-9a-f-]{36}$/);
+  assert.notEqual(a.op, b.op);
+  assert.equal((await box.claim()).op, a.op);
+  assert.equal((await box.claim()).op, a.op);
+  await box.reject(await box.claim(), REFUSED);
+  await box.retry((await box.snapshot()).rejected[0].key, "p-anna");
+  assert.notEqual((await all())[1].op, a.op);
   await empty();
+});
+
+test("only patches that can be said as one are joined", () => {
+  const { join } = box;
+  assert.equal(join({ $add: { tags: ["a"] } }, { must: true }), null);
+  assert.equal(join({ must: true }, { $remove: { tags: ["a"] } }), null);
+  assert.deepEqual(join({ extra: { km: 1 } }, { extra: { up: 2, km: null } }), { extra: { km: null, up: 2 } });
+  assert.equal(join({ extra: null }, { extra: { up: 2 } }), null);
+  assert.deepEqual(join({ tr: { ru: { about: "a" } } }, { tr: { ru: { tips: "b" }, de: { about: "c" } } }), { tr: { ru: { about: "a", tips: "b" }, de: { about: "c" } } });
+  assert.equal(join({ tr: { ru: null } }, { tr: { ru: { tips: "b" } } }), null);
+  assert.equal(join({ tr: { ru: { about: "a" } } }, { about: "new" }), null, "a new text drops the translation written before it");
+  assert.deepEqual(join({ about: "new" }, { tr: { ru: { about: "a" } } }), { about: "new", tr: { ru: { about: "a" } } });
+});
+
+test("a later edit of the same notes starts from the version the first one got", async () => {
+  await add("a", { notes: "one" }, undefined, { base: 3 });
+  const first = await box.claim();
+  await add("a", { notes: "two" }, undefined, { base: 4 }); // someone else's change came in meanwhile, hidden by "one"
+  await add("a", { must: true });
+  assert.deepEqual((await all()).map((o) => o.base), [3, 3], "the mark joined the notes and keeps their base");
+  await box.sent(first.key, { version: 5, data: { notes: "one" } });
+  assert.deepEqual((await all()).map((o) => o.base), [5]);
+  await empty();
+});
+test("…but not from an edit of something else, and not over a change seen too late", async () => {
+  await add("a", { must: true });
+  const first = await box.claim();
+  await add("a", { notes: "two" }, undefined, { base: 3 });
+  await box.sent(first.key, { version: 5, data: { must: true, notes: "theirs" } });
+  assert.deepEqual((await all()).map((o) => o.base), [3]);
+  await empty();
+  await add("a", { notes: "one" }, undefined, { base: 3 });
+  const one = await box.claim();
+  await add("a", { notes: "two" }, undefined, { base: 0 });
+  await box.sent(one.key, { version: 5, data: { notes: "one" } });
+  assert.deepEqual((await all()).map((o) => o.base), [0]);
+  await empty();
+});
+test("a repeated answer has today's version: used only when the text is still ours", async () => {
+  for (const [notes, base] of [["one", 9], ["theirs", 3]]) {
+    await add("a", { notes: "one" }, undefined, { base: 3 });
+    const first = await box.claim();
+    await add("a", { notes: "two" }, undefined, { base: 3 });
+    await box.sent(first.key, { version: 9, replayed: true, data: { notes } });
+    assert.deepEqual((await all()).map((o) => o.base), [base]);
+    await empty();
+  }
+});
+test("a translation of the notes has its own base; a new original writes the translations too", async () => {
+  await add("a", { tr: { ru: { notes: "r" } } }, undefined, { base: 3 });
+  const first = await box.claim();
+  await add("a", { notes: "two" }, undefined, { base: 3 });
+  await box.sent(first.key, { version: 5, data: {} });
+  assert.deepEqual((await all()).map((o) => o.base), [3]);
+  const second = await box.claim();
+  await add("a", { tr: { ru: { notes: "r2" } } }, undefined, { base: 5 });
+  await box.sent(second.key, { version: 6, data: { notes: "two" } });
+  assert.deepEqual((await all()).map((o) => o.base), [6]);
+  await empty();
+});
+test("after a conflict, trying again starts from the text that was shown", async () => {
+  await add("a", { notes: "mine" }, undefined, { base: 3 });
+  await box.reject(await box.claim(), { status: 409, error: "conflict", theirs: { notes: "theirs" }, now: 7 });
+  await box.retry((await box.snapshot()).rejected[0].key, "p-anna");
+  const [op] = await all();
+  assert.deepEqual([op.base, op.body], [7, { notes: "mine" }]);
+  await empty();
+});
+
+test("a new place that is refused takes its later edits along, before and after", async () => {
+  await create("n", { name: "New", tags: ["x"], about: "a" });
+  const op = await box.claim();
+  await add("n", { about: null, $add: { tags: ["y"] } }); await add("b"); await add("n", { must: true });
+  await box.reject(op, REFUSED);
+  await add("n", { name: "Newer" });
+  const s = await box.snapshot();
+  assert.deepEqual([s.ops.map((o) => o.id), s.rejected.length], [["b"], 1]);
+  assert.deepEqual(s.rejected[0].body, { name: "Newer", tags: ["x", "y"], must: true });
+  await box.retry(s.rejected[0].key, "p-anna");
+  await add("n", { done: true }); // it is waiting again: an ordinary edit
+  assert.deepEqual((await all()).map((o) => o.kind + o.id), ["patchb", "createn", "patchn"]);
+  assert.equal((await box.snapshot()).rejected.length, 0);
+  await empty();
+});
+test("…and is gone when it was deleted meanwhile", async () => {
+  await create("n", { name: "New" });
+  const op = await box.claim();
+  await box.add({ kind: "delete", col: "places", id: "n", at: 1, who: "p-anna" });
+  await box.reject(op, REFUSED);
+  assert.equal(disk.size, 0);
+  await create("n", { name: "New" }); await box.reject(await box.claim(), REFUSED);
+  await box.add({ kind: "delete", col: "places", id: "n", at: 1, who: "p-anna" });
+  assert.equal(disk.size, 0);
+});
+test("the trip was deleted: nothing stays, not even what storage had refused", async () => {
+  await add("a"); ctl.set = 1; await add("b");
+  await box.empty();
+  assert.deepEqual([disk.size, (await all()).length], [0, 0]);
 });

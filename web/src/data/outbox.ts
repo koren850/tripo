@@ -1,18 +1,28 @@
 // The offline outbox: edits waiting to be sent, one IndexedDB record each, and the edits the server refused (kept until
-// the person retries or discards them). Its own database, so signing out (which drops the copy of the trip) keeps them.
+// the person retries or discards them). Each trip has a database, locks and a tab channel of its own, so an edit can never
+// be sent to another trip, and signing out (which drops the copy of the trip) keeps them.
 // Every read-and-write runs under a Web Lock, so two tabs (or a tab and the installed app) never overwrite each other.
-import { createStore, entries, set, del } from "idb-keyval";
+import { clear, createStore, entries, set, del } from "idb-keyval";
+import { applyPatch, touches, type Patch } from "../../../lib/merge.js";
 
+type Data = Record<string, unknown>;
 export type Op = {
-  key: string; kind: "patch" | "set" | "delete"; col: string; id: string; body?: Record<string, unknown>; at: number;
-  who?: string;   // who was signed in when it was made: never sent under someone else's name
+  key: string; kind: "create" | "set" | "patch" | "delete"; col: string; id: string; body?: Data; at: number;
+  op: string;     // x-op-id: the server does an edit once, however often it is sent
+  who?: string;   // the id of the person who made it: never sent under someone else's name
+  base?: number;  // the version its text started from (guarded texts only); 0: it has changed since, so it is a conflict
   sent?: boolean; // a request for it has started: later edits no longer merge into it
 };
-/** error: the server's, or "other_person" (another person is signed in on this device now). */
-export type Rejected = Op & { status: number; error: string; message?: string; name?: string };
+/** error: the server's, or "other_person" (another person is signed in on this device now), or "never_saved" (the place
+ *  was never on the server). theirs, now: after a conflict, the text that is there and its version. */
+export type Rejected = Op & { status: number; error: string; message?: string; name?: string; theirs?: Data; now?: number };
+type NewOp = Omit<Op, "key" | "op" | "sent">;
 
-const open = () => createStore("trip-map-outbox", "ops");
-let store = open();
+let names = { db: "", lock: "", send: "" };
+let store: ReturnType<typeof createStore>;
+const open = () => createStore(names.db, "ops");
+/** Before anything else here: which database. Its name also names the locks and the channel. */
+export function openBox(db: string) { names = { db, lock: `${db}.edit`, send: `${db}.send` }; store = open(); }
 const PENDING = "op:", REFUSED = "no:";
 /** A copy of the records, for when the browser can't read them. */
 const mem = new Map<string, Op>();
@@ -47,9 +57,9 @@ function lock<T>(name: string, fn: () => Promise<T>): Promise<T> {
   chains.set(name, run.catch(() => {}));
   return run;
 }
-const locked = <T>(fn: () => Promise<T>) => lock("tm-outbox", fn);
+const locked = <T>(fn: () => Promise<T>) => lock(names.lock, fn);
 /** One sender at a time, across tabs: edits reach the server in the order they were made. */
-export const sending = (fn: () => Promise<void>) => lock("tm-send", fn);
+export const sending = (fn: () => Promise<void>) => lock(names.send, fn);
 
 async function read() {
   await settle();
@@ -66,22 +76,76 @@ async function read() {
 /** Keys sort in the order the edits were made. */
 const pad = (n: number, len: number) => String(n).padStart(len, "0");
 const rand = () => Math.random().toString(36).slice(2, 8);
-async function append(op: Omit<Op, "key" | "sent">, ops: Op[]) {
+async function append(op: NewOp, ops: Op[]) {
   const last = ops[ops.length - 1];
   const key = `${pad((last ? parseInt(last.key, 10) : 0) + 1, 12)}-${rand()}`;
-  await put(PENDING + key, { ...op, key });
+  await put(PENDING + key, { ...op, key, op: crypto.randomUUID() });
 }
 
+/* ---------- texts two people may both be changing (GUARDED in lib/schema.js): a place's notes and the trip's brief ---------- */
+const guarded = (col: string, id: string) => (col === "places" ? "notes" : col === "trip" && id === "brief" ? "text" : "");
+type Tr = Record<string, Data | null> | null | undefined;
+/** The guarded texts an edit is checked for: "" is the original, a language code its translation. */
+export function guards(op: Pick<Op, "kind" | "col" | "id" | "body">): string[] {
+  const f = guarded(op.col, op.id);
+  if (!f || op.kind !== "patch" || !op.body || !touches(op.body as Patch, f)) return [];
+  return [...(Object.hasOwn(op.body, f) ? [""] : []), ...Object.entries((op.body.tr as Tr) || {}).filter(([, v]) => v && Object.hasOwn(v, f)).map(([l]) => l)];
+}
+/** One of these texts in a document. */
+export const guardedText = (op: Pick<Op, "col" | "id">, doc: Data | null | undefined, l: string) => {
+  const f = guarded(op.col, op.id), v = l ? (doc?.tr as Tr)?.[l]?.[f] : doc?.[f];
+  return typeof v === "string" ? v : "";
+};
+/** Whether `a` writes this text (a new original drops its translations; a new place writes everything). */
+const writes = (a: Op, l: string) => a.kind === "create" || guards(a).some((x) => x === "" || x === l);
+const sameDoc = (a: Pick<Op, "col" | "id" | "who">, b: Pick<Op, "col" | "id" | "who">) => a.col === b.col && a.id === b.id && a.who === b.who;
+
+const plain = (o: unknown): o is Data => !!o && typeof o === "object" && !Array.isArray(o);
+/** Two waiting patches of one document as one, or null when one patch can't say the same as the two. */
+export function join(a: Data = {}, b: Data = {}): Data | null {
+  if ([a, b].some((x) => "$add" in x || "$remove" in x)) return null;
+  const out: Data = { ...a, ...b };
+  if ("extra" in a && "extra" in b) {
+    if (!plain(a.extra) || !plain(b.extra)) return null;
+    out.extra = { ...a.extra, ...b.extra };
+  }
+  if ("tr" in a) {
+    if (!plain(a.tr) || ("tr" in b && !plain(b.tr))) return null;
+    const mine = Object.values(a.tr), theirs = Object.values((b.tr as Data) || {});
+    if (![...mine, ...theirs].every(plain)) return null;
+    // a new original text drops the translations written before it
+    if (mine.some((v) => Object.keys(v as Data).some((f) => f in b))) return null;
+    const tr: Record<string, Data> = {};
+    for (const [l, v] of [...Object.entries(a.tr), ...Object.entries((b.tr as Data) || {})]) tr[l] = { ...tr[l], ...(v as Data) };
+    out.tr = tr;
+  }
+  return out;
+}
+
+/* ---------- the queue ---------- */
 export const snapshot = () => locked(read);
 
-/** Queue an edit. Repeated patches to the same doc become one while they wait. `merge` joins the two bodies. */
-export const add = (op: Omit<Op, "key" | "sent">, merge: (a: Op["body"], b: Op["body"]) => Op["body"]) => locked(async () => {
-  const { ops } = await read();
+/** Queue an edit. Repeated patches to the same document become one while they wait. */
+export const add = (op: NewOp) => locked(async () => {
+  const { ops, rejected } = await read();
+  // A place that was refused is not on the server: its later edits belong to it, and go along when it is sent again.
+  const refused = op.kind === "patch" || op.kind === "delete" ? rejected.find((r) => r.kind === "create" && sameDoc(r, op)) : undefined;
+  if (refused && !ops.some((o) => o.kind === "create" && sameDoc(o, op))) {
+    const all = fold(refused, op);
+    return all ? put(REFUSED + refused.key, all) : drop(REFUSED + refused.key);
+  }
+  const before = guards(op).flatMap((l) => ops.filter((o) => sameDoc(o, op) && writes(o, l)));
+  // What is on screen comes from the edits still waiting, so this one starts where the last of those did.
+  const from = before[before.length - 1];
+  if (from && op.base !== 0) op = { ...op, base: from.base };
   const last = ops[ops.length - 1];
-  if (last && !last.sent && op.kind === "patch" && last.kind === "patch" && last.col === op.col && last.id === op.id && last.who === op.who)
-    await put(PENDING + last.key, { ...last, body: merge(last.body, op.body) });
+  const both = last && !last.sent && op.kind === "patch" && last.kind === "patch" && sameDoc(last, op) ? join(last.body, op.body) : null;
+  if (both) await put(PENDING + last.key, { ...last, body: both, base: op.base === 0 ? 0 : last.base ?? op.base });
   else await append(op, ops);
 });
+/** A refused new place with a later edit of it; null: deleted. */
+const fold = <T extends Op>(create: T, op: Pick<Op, "kind" | "body">): T | null =>
+  op.kind === "delete" ? null : { ...create, body: applyPatch(create.body, (op.body || {}) as Patch) };
 
 /** The next edit to send, marked as on its way. */
 export const claim = () => locked(async () => {
@@ -90,29 +154,45 @@ export const claim = () => locked(async () => {
   return op || null;
 });
 
-export const sent = (key: string) => locked(() => drop(PENDING + key));
+/** The server has it. Later edits of the same text started from this one, so from its version. */
+export const sent = (key: string, res?: { version?: number; replayed?: boolean; data?: Data | null }) => locked(async () => {
+  const { ops } = await read(), done = ops.find((o) => o.key === key);
+  if (done && res?.version) for (const o of ops) {
+    const texts = o.key > key && sameDoc(o, done) && o.base !== 0 ? guards(o) : [];
+    if (!texts.length || !texts.every((l) => writes(done, l))) continue;
+    // Sent before, without an answer: the version is today's, and may hold someone else's text by now.
+    if (res.replayed && !texts.every((l) => guardedText(done, res.data, l) === guardedText(done, done.body, l))) continue;
+    await put(PENDING + o.key, { ...o, base: res.version });
+  }
+  await drop(PENDING + key);
+});
 
-export const reject = (op: Op, why: Pick<Rejected, "status" | "error" | "message" | "name">) => locked(async () => {
-  await put(REFUSED + op.key, { ...op, ...why } as Rejected);
-  await drop(PENDING + op.key);
+export const reject = (op: Op, why: Pick<Rejected, "status" | "error" | "message" | "name" | "theirs" | "now">) => locked(async () => {
+  let refused: Rejected | null = { ...op, ...why };
+  const along: string[] = [];
+  // The edits made to a new place meanwhile are part of it now; sent alone they would be about a place nobody has.
+  if (op.kind === "create") for (const o of (await read()).ops) {
+    if (o.key === op.key || !sameDoc(o, op) || (o.kind !== "patch" && o.kind !== "delete")) continue;
+    refused = refused && fold(refused, o);
+    along.push(o.key);
+  }
+  if (refused) await put(REFUSED + op.key, refused);
+  for (const key of [op.key, ...along]) await drop(PENDING + key);
 });
 
 export const discard = (key: string) => locked(() => drop(REFUSED + key));
 
-/** Queue a refused edit again (at the end), as the person signed in now. */
+/** Queue a refused edit again (at the end), as the person signed in now. After a conflict they have seen the other text. */
 export const retry = (key: string, who: string | undefined) => locked(async () => {
   const { ops, rejected } = await read();
   const r = rejected.find((x) => x.key === key);
   if (!r) return;
-  await append({ kind: r.kind, col: r.col, id: r.id, body: r.body, at: r.at, who }, ops);
+  await append({ kind: r.kind, col: r.col, id: r.id, body: r.body, at: r.at, who, base: r.now ?? r.base }, ops);
   await drop(REFUSED + key);
 });
 
-/** The queue of earlier versions (one array): each edit becomes a record, ahead of newer ones. Running it twice (two
- *  tabs) writes the same records. */
-export const adopt = (old: Op[]) => locked(async () => {
-  await read();
-  const keys = old.map((o, i) => `${pad(0, 12)}-${pad(i, 6)}-${o.key}`);
-  for (const [i, o] of old.entries()) await put(PENDING + keys[i], { ...o, key: keys[i] });
-  return !keys.some((k) => unsaved.has(PENDING + k)); // false: not all stored, keep the old array
+/** The trip was deleted: nothing here can be sent any more. */
+export const empty = () => locked(async () => {
+  mem.clear(); unsaved.clear();
+  await clear(store).catch(failed);
 });
