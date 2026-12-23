@@ -1,7 +1,7 @@
 // TEMPORARY: how often does the form stay open after Back, and what happened then? (removed again after one run)
 import { devices } from "playwright";
 import { BASE, browser, done, emptyTrip, must, sleep } from "./helpers.mjs";
-const end = Date.now() + 7 * 60_000;
+const end = Date.now() + 4 * 60_000;
 let bad = 0, ran = 0, t;
 for (let i = 0; Date.now() < end && bad < 5; i++) {
   if (i % 30 === 0) {

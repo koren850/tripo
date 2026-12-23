@@ -116,6 +116,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: git checkout f3f135a06ee2d6710ff83c09c37c292d5ff329d3 -- web && npm run build
+      - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: SKIP_BUILD=1 test/local.sh probe
