@@ -6,7 +6,6 @@ import { useT } from "../i18n";
 import { CatIcon } from "./icons";
 
 export const CatDot = ({ c }: { c: string }) => { useT(); return <span className="cat"><i style={{ background: col(c) }} />{catName(c)}</span>; };
-export const ClaudeBadge = ({ p }: { p: Place }) => { const t = useT(); return p.by === "claude" ? <span className="badge b-claude">✨ {t("Claude pick")}</span> : null; };
 export const BookBadge = ({ p }: { p: Place }) => {
   const t = useT();
   return p.booked ? <span className="badge b-booked">✓ {t("Booked")}</span> : p.book ? <span className="badge b-book">📅 {t("Book ahead")}</span> : null;

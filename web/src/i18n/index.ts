@@ -4,6 +4,7 @@
 // plural key lists the language's forms separated by "|" in Intl.PluralRules order: one|few|many|other.
 // Place and brief text: Place.tr = { ru: { about: "…" }, … }; see field() below.
 import { useApp } from "../data/store";
+import { HERE, local } from "../data/here";
 import { TR_FIELDS, isLangCode, isRtl } from "../../../lib/shared.js";
 
 export type Lang = string; // "en", or a language this trip has (two letters)
@@ -16,7 +17,6 @@ export { TR_FIELDS };
 let dict: Record<string, string> = {};
 let cur: Lang = "en";
 let plural = new Intl.PluralRules("en");
-const CACHE = (l: string) => `pt.dict.${l}`;
 /** The page's language, direction (right to left for Hebrew, Arabic…) and script. Called again when the trip's
  *  languages arrive, because the script is read from the language's own name ("Русский" is not Latin). */
 export function markPage() {
@@ -50,18 +50,21 @@ export const locale = () => (cur === "en" ? "en-GB" : cur);
 /** Switch language. The dictionary comes from the trip's data (or this phone's saved copy, for an instant start). */
 export async function setLang(l: Lang) {
   if (!isLang(l)) l = "en";
+  const saved = l === "en" ? null : source(l) || readCache(l);
+  if (!saved && !HERE.id) l = "en"; // a page without a trip, in a language no trip here has brought texts for
   cur = l; plural = new Intl.PluralRules(l);
-  dict = l === "en" ? {} : source(l) || readCache(l) || {};
+  dict = saved || {};
   markPage();
-  try { localStorage.setItem("pt.lang", l); } catch {}
+  if (HERE.id) try { localStorage.setItem("pt.lang", l); } catch {} // for the next trip, and the pages without one
   useApp.setState({ lang: l, dictTick: useApp.getState().dictTick + 1 });
 }
-const readCache = (l: string) => { try { const s = localStorage.getItem(CACHE(l)); return s ? JSON.parse(s) as Record<string, string> : null; } catch { return null; } };
+/** The texts this trip had last time. The pages before a trip is open take those of any trip on this phone. */
+const readCache = (l: string) => { try { const s = HERE.id ? local.get(`dict.${l}`) : localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("tm.") && k.endsWith(`.dict.${l}`)) || ""); return s ? JSON.parse(s) as Record<string, string> : null; } catch { return null; } };
 /** New or changed dictionary for the current language arrived: use it (and keep a copy for the next start). */
 export function dictChanged(strings: Record<string, string> | null) {
   if (cur === "en" || !strings) return;
   dict = strings;
-  try { localStorage.setItem(CACHE(cur), JSON.stringify(strings)); } catch {}
+  local.set(`dict.${cur}`, JSON.stringify(strings));
   useApp.setState({ dictTick: useApp.getState().dictTick + 1 });
 }
 export function bootLang(): Lang {

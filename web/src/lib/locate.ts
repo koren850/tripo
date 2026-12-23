@@ -3,6 +3,7 @@
 // and it only shows inside the trip area (TRIP.bounds). Off until you tap the button; remembered per phone.
 import { create } from "zustand";
 import { useApp } from "../data/store";
+import { local } from "../data/here";
 import { t } from "../i18n";
 import { TRIP, inArea, tripCity } from "./trip";
 import { PHONE } from "./places";
@@ -24,7 +25,7 @@ function measureFrom(at: At | null) {
 }
 
 const KEY = "locOn";
-const remember = (on: boolean) => { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch {} };
+const remember = (on: boolean) => local.set(KEY, on ? "1" : "0");
 let watch: number | null = null, centreNext = false;
 
 function stop(msg?: string) {
@@ -67,7 +68,7 @@ export function locateTap() {
 /** Turn it back on at start-up if it was on last time and the phone still allows it (no prompt). */
 export async function resumeLocating() {
   try {
-    if (localStorage.getItem(KEY) !== "1") return;
+    if (local.get(KEY) !== "1") return;
     const p = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
     if (p && p.state !== "granted") return;
     startLocating(false);

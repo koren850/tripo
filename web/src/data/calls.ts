@@ -68,30 +68,17 @@ export type Device = { id: string; created_at: number; last_seen: number | null;
 export type Stats = {
   people: { id: string; name: string; role: string; max_devices: number; devices: number; last_active: number | null }[];
   edits: { who_id: string | null; who: string; changes: number; added: number; deleted: number; last: number }[];
-  places: { total: number; done: number; must: number; to_book: number; booked: number; claude: number; photos: number };
+  places: { total: number; done: number; must: number; to_book: number; booked: number; assistant: number; photos: number };
   cats: { cat: string; n: number; done: number }[];
   days: { day: string; changes: number; signins: number; blocked: number }[];
-  media: { photos: number; tiles: number }; dbBytes: number | null; dbLimit: number;
+  photos: number; bytes: number; limit: number;
 };
 export type Person = { id: string; name: string; role: string; lang?: string; max_devices?: number; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
-const one = (id: string) => `people/${encodeURIComponent(id)}`;
-type Link = { link: string };
-const link = (r: { join: string }): Link => ({ link: r.join });
-/** For the People and Admin screens as they are now, in their words; new screens use call(). */
+/** For Admin's devices, numbers and languages, and the history. The People screen has its own (ui/people/api.ts). */
 export const people = {
   list: () => call<Person[]>("GET", "people"),
-  add: (name: string, role: string, lang: string, max_devices = 3) => call("POST", "people", { name, role, lang, max_devices }).then((r) => ({ person: r.person as Person, ...link(r) })),
-  rename: (id: string, name: string) => call("PATCH", one(id), { name }),
-  setRole: (id: string, role: string) => call("PATCH", one(id), { role }),
-  setLang: (id: string, lang: string) => call("PATCH", one(id), { lang }),
-  setMaxDevices: (id: string, max: number) => call("PATCH", one(id), { max_devices: max }),
-  newLink: async (id: string, signout = false) => { if (signout) await people.signOutAll(id); return link(await call("POST", "invites", { person: id })); },
-  revoke: (id: string) => call("DELETE", one(id)),
-  restore: async (id: string) => { await call("POST", `${one(id)}/restore`, {}); return people.newLink(id); },
-  signOutAll: (id: string) => call("POST", `${one(id)}/signout`, {}),
-  signOutDevice: (id: string, device: string) => call("POST", `${one(id)}/signout`, { device }),
-  lockdown: (_mine: boolean, assistants: boolean) => call<{ signedOut: number }>("POST", "admin/lockdown", { assistants }).then((r) => ({ signedOut: r.signedOut, links: [] as { id: string; name: string; role: string; link: string }[] })),
-  stats: () => call("GET", "stats").then((s): Stats => ({ ...s, places: { ...s.places, claude: s.places.assistant }, media: { photos: s.photos, tiles: 0 }, dbBytes: s.bytes, dbLimit: s.limit })),
+  signOutDevice: (id: string, device: string) => call("POST", `people/${encodeURIComponent(id)}/signout`, { device }),
+  stats: () => call<Stats>("GET", "stats"),
   /** keys: every English text of the interface (a file made by the build). */
   strings: async (lang: string) => {
     const [d, keys] = await Promise.all([

@@ -74,8 +74,7 @@ scripts/deploy.sh lisbon               # a preview on its test copy (https://v2.
 
 ## 6. Check it (after step 8, when the trip has its settings)
 ```sh
-BASE=https://v2.<address> TOKENS_FILE=.tokens-lisbon-preview.json node test/trip-config.mjs   # the test copy
-BASE=https://<address> TOKENS_FILE=.tokens-lisbon.json node test/trip-config.mjs              # the live trip
+BASE=https://<address> CODE_FILE=<file> node test/trip-config.mjs   # the file holds a code from People → Add a phone (10 minutes, once)
 ```
 This light test works for any trip. The full test suite (`test/local.sh`) checks the code itself on this computer, on a
 fictional sample trip.

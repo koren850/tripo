@@ -336,7 +336,7 @@ test("an address says nothing to a stranger", async () => {
   const ctx = await device(), page = await ctx.newPage(), texts = [];
   for (const slug of ["alpha-2027", "no-such-trip"]) { await page.goto(`${BASE}/${slug}/`); await page.locator("h1").waitFor(); texts.push(await page.locator("body").innerText()); }
   assert.equal(texts[0], texts[1]);
-  assert.match(texts[0], /new invitation/);
+  assert.match(texts[0], /I have an invitation/);
   await ctx.close();
 });
 

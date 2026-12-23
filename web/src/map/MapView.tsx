@@ -9,6 +9,8 @@ import { useVisible } from "../lib/visible";
 import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, personColor, stayLabel, type Place } from "../lib/places";
 import { field, lang, locale, t, useLangKey } from "../i18n";
 import { isWide, sheetVisible } from "../lib/layout";
+import { nameOf, namesOf, useMyId, useRoster } from "../lib/roster";
+import { hhmm } from "../lib/meets";
 import { resumeLocating, useLoc } from "../lib/locate";
 import { TRIP, tripCity, type TripCfg } from "../lib/trip";
 import { OFFLINE } from "../../../lib/geo.js";
@@ -88,7 +90,7 @@ export default function MapView() {
   const { rows } = useVisible();
   const places = useApp((s) => s.places), sel = useApp((s) => s.sel), view = useApp((s) => s.view);
   const fitTick = useApp((s) => s.fitTick), q = useApp((s) => s.q), loaded = useApp((s) => s.loaded);
-  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), langKey = useLangKey(), cats = useApp((s) => s.trip);
+  const me = useMyId(), people = useRoster(), homeId = useApp((s) => s.homeId), langKey = useLangKey(), cats = useApp((s) => s.trip);
 
   /* create the map once */
   useEffect(() => {
@@ -244,11 +246,11 @@ export default function MapView() {
         m.on("click", () => useApp.getState().openDetail(id));
         stays.current.set(id, m);
         const lab = m.getElement()?.querySelector(".stayl");
-        if (lab) lab.textContent = Array.isArray(sp.guests) && sp.guests.length ? sp.guests.join(" & ") : field(sp, "short") || t("Stay");
+        if (lab) lab.textContent = namesOf(sp.guests).join(" & ") || field(sp, "short") || t("Stay");
       } else m.setLatLng([sp.lat, sp.lng]);
     }
     for (const [id, m] of stays.current) if (!seen.has(id)) { m.remove(); stays.current.delete(id); }
-  }, [rows, sel, places, me, homeId, langKey, cats]); // (cats: new category icons or colours repaint the pins)
+  }, [rows, sel, places, me, people, homeId, langKey, cats]); // (cats: new category icons or colours repaint the pins)
 
   /* centre the selected place above the drawer */
   useEffect(() => {
@@ -306,21 +308,21 @@ export default function MapView() {
     for (const mt of meets) {
       if (mt.until <= now) continue;
       keep.add(mt.id);
-      const key = `${mt.lat},${mt.lng},${mt.at}`;
+      const who = nameOf(mt.id) || "", key = `${mt.lat},${mt.lng},${mt.at},${who}`;
       let mk = meetMarkers.current.get(mt.id);
       if (mk && (mk as any)._k !== key) { mk.remove(); mk = undefined; }
       if (!mk) {
-        const time = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }).format(new Date(mt.at));
-        const icon = L.divIcon({ className: "", html: `<div class="meetpin" style="--pc:${personColor(mt.by) || "#ffd43b"}"><i>📍</i><span></span></div>`, iconSize: [36, 44], iconAnchor: [18, 40] });
-        mk = L.marker([mt.lat, mt.lng], { icon, zIndexOffset: 1200, keyboard: true, title: `${mt.by} · ${time}` }).addTo(map);
-        const lab = mk.getElement()?.querySelector(".meetpin span"); if (lab) lab.textContent = `${mt.by} · ${time}`; // text, never HTML
+        const time = hhmm(mt.at);
+        const icon = L.divIcon({ className: "", html: `<div class="meetpin" style="--pc:${personColor(mt.id)}"><i>📍</i><span></span></div>`, iconSize: [36, 44], iconAnchor: [18, 40] });
+        mk = L.marker([mt.lat, mt.lng], { icon, zIndexOffset: 1200, keyboard: true, title: `${who} · ${time}` }).addTo(map);
+        const lab = mk.getElement()?.querySelector(".meetpin span"); if (lab) lab.textContent = `${who} · ${time}`; // text, never HTML
         (mk as any)._k = key;
         mk.on("click", () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) }));
         meetMarkers.current.set(mt.id, mk);
       }
     }
     for (const [id, mk] of meetMarkers.current) if (!keep.has(id)) { mk.remove(); meetMarkers.current.delete(id); }
-  }, [meets, minute]);
+  }, [meets, minute, people]);
   useEffect(() => {
     const fly = (e: Event) => { const d = (e as CustomEvent).detail; if (d) { useApp.setState({ snap: 1 }); mapRef.current!.flyTo([d.lat, d.lng], Math.max(mapRef.current!.getZoom(), 16)); } };
     addEventListener("pt:fly", fly); return () => removeEventListener("pt:fly", fly);

@@ -18,14 +18,16 @@ import "@fontsource/inter/greek-600.css";
 import "@fontsource/bricolage-grotesque/latin-700.css";
 import "@fontsource/bricolage-grotesque/latin-ext-700.css";
 import "./styles.css";
-import App, { WAY_IN } from "./App";
+import App from "./App";
 import { api, findTrip, HERE, known, local, myTrips, remember, wipe } from "./data/here";
 import { keepPhotos } from "./data/media";
 import { loadPrefs } from "./data/store";
 import { start } from "./data/sync";
-import * as places from "./lib/places";
+import { setPhotoBase } from "./lib/places";
+import { setMapTrip } from "./map/offline";
 import { registerSW } from "./sw-register";
-import { bootLang, setLang, t, tk } from "./i18n";
+import { GetIn } from "./ui/people/GetIn";
+import { bootLang, setLang, t } from "./i18n";
 
 const root = createRoot(document.getElementById("root")!);
 
@@ -39,7 +41,6 @@ function Door({ title, text, trips = [], again }: { title: string; text?: string
     </main>
   );
 }
-const NO_TRIP = { title: tk("Sign in to open this trip"), text: WAY_IN };
 async function home() {
   const mine = await myTrips();
   for (const x of mine || []) if (x.status === "deleted") await wipe(x.id); else if (x.slug) remember(x.id, x.slug, x.name);
@@ -48,14 +49,15 @@ async function home() {
     : Object.values(known()).flatMap((x) => (x.slug ? [{ slug: x.slug, name: x.name || x.slug }] : []));
   if (trips.length === 1) location.replace(`/${trips[0].slug}/`);
   else if (trips.length) root.render(<Door title={t("Your trips")} trips={trips} />);
-  else if (mine) root.render(<Door title={t("No trips on this phone yet")} text={t(WAY_IN)} />);
+  else if (mine) root.render(<main className="getinpage"><GetIn reason="home" /></main>);
   else root.render(<Door title={t("Can’t reach the map right now")} again />);
 }
 
 async function open() {
   const found = await findTrip();
   if (found === "open") {
-    (places as { setPhotoBase?: (path: string) => void }).setPhotoBase?.(api("blob/"));
+    setPhotoBase(api("blob/"));
+    setMapTrip(HERE.id);
     // The installed app is this trip's: its name and address. The answer needs the trip's cookie.
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     if (link) { link.crossOrigin = "use-credentials"; link.href = `/t/${HERE.id}/manifest.webmanifest`; }
@@ -65,7 +67,7 @@ async function open() {
   await setLang((HERE.id && local.get("lang")) || bootLang()).catch(() => {});
   if (found === "open") { root.render(<App />); start(); keepPhotos(); }
   else if (found === "home") await home();
-  else if (found === "not_found") root.render(<Door title={t(NO_TRIP.title)} text={t(NO_TRIP.text)} />);
+  else if (found === "not_found") root.render(<GetIn reason="trip" />);
   else if (found === "trip_deleted") root.render(<Door title={t("This trip was deleted")} />);
   else root.render(<Door title={t("Can’t reach the map right now")} text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")} again />);
 }

@@ -109,6 +109,10 @@ test("$add, $remove and per-key merges", () => {
   assert.deepEqual(prev.tags, ["a", "b"], "prev is not changed");
   assert.equal("links" in applyPatch(prev, { $remove: { links: ["https://e.com/1"] } }), false);
   assert.ok(place({ $remove: { links: ["https://e.com/1"] } }, "patch").body);
+  const long = "a keyword that was longer than forty letters when it was imported"; // an import keeps it, so it can be removed
+  assert.ok(place({ $add: { tags: ["new"] }, $remove: { tags: [long] } }, "patch").body);
+  bad(place({ $add: { tags: [long] } }, "patch"), /up to 40/);
+  bad(place({ $remove: { for: ["no id!"] } }, "patch"), /person's id/);
   assert.deepEqual(applyPatch(prev, { about: "y" }).tr, { ru: { name: "А" } }, "a changed text drops its old translation");
   assert.deepEqual(applyPatch(prev, { about: "y", tr: { ru: { about: "у" } } }).tr, { ru: { name: "А", about: "у" } });
   assert.equal("tr" in applyPatch(prev, { tr: { ru: null } }), false);

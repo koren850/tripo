@@ -72,7 +72,7 @@ Also:
   distance, for nature trips).
 - `units`: `"km"` or `"mi"`.
 - `mapStyle`: `"streets"` or `"topo"` (see The map).
-- `idleDays`: devices unused this many days are signed out (default 30; 0 = never).
+- `idleDays`: devices unused this many days are signed out (default 0: never).
 - `base`, `categories`, `filters`, `quick`, `ideas` and `fields` (below).
 - `preset`: the template it started from (information only).
 

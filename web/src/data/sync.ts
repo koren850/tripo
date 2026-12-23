@@ -170,7 +170,8 @@ function stop(state: { signedOut?: boolean; deleted?: boolean; error: string; pe
   docs.clear(); outbox = []; adding = []; seq = 0; epoch = "";
   useApp.setState({ ...state, loaded: false, places: new Map(), marks: new Map(), meets: [], brief: null, live: false, online: [], onlineDevices: [], rejected: [], view: "list", sel: null, picking: null });
 }
-async function signedOut() {
+/** The server said so, or the person signed out here (ui/people/ThisDevice.tsx). */
+export async function signedOut() {
   if (over) return;
   stop({ signedOut: true, error: t("You’re signed out"), pending: outbox.length });
   // Don't leave the trip on a device that no longer has access. Edits not sent yet stay (in their own database) and go
@@ -276,6 +277,9 @@ export function pull(full = false): Promise<void> {
   });
   return pulling;
 }
+
+/** What the person may do may have changed (a passkey made or checked, a role): ask again. */
+export const refresh = () => { pull().catch(() => {}); };
 
 /* ---------- outbox ---------- */
 let flushing = false, flushAgain = false, flushRetry = 1000, flushT: number | undefined;

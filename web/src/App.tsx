@@ -2,13 +2,16 @@
 // the phone's back button, a sync badge and the "Not saved" list. Screens used less often load on demand.
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useApp, type View } from "./data/store";
-import { db } from "./data/sync";
+import { db, refresh } from "./data/sync";
+import { HERE } from "./data/here";
 import type { Rejected } from "./data/outbox";
 import { VisibleContext, useComputeVisible } from "./lib/visible";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
 import { DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
 import { TripBody, TripHead } from "./ui/TripView";
+import { GetIn } from "./ui/people/GetIn";
+import { PasskeyPrompt } from "./ui/people/Passkeys";
 import { t, tk, tn, useT } from "./i18n";
 
 // Rarely used screens load on demand, so the first paint on a phone only needs the map and the list.
@@ -129,14 +132,11 @@ function useBackButton(view: View) {
   }, []);
 }
 
-/** How to get in again: a link works once, so opening the old one doesn't help. */
-export const WAY_IN = tk("Get a code from a device where you’re signed in (“Add this phone”), or ask the trip’s owner for a new invitation.");
-
 export default function App() {
   const t = useT();
   const view = useApp((s) => s.view), sel = useApp((s) => s.sel), picking = useApp((s) => !!s.picking), toast = useApp((s) => s.toastMsg);
   const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut), deleted = useApp((s) => s.deleted);
-  const adminTab = useApp((s) => s.adminTab), unsent = useApp((s) => s.pending);
+  const adminTab = useApp((s) => s.adminTab), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
   const visible = useComputeVisible();
   useBackButton(view);
 
@@ -162,7 +162,8 @@ export default function App() {
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
         <NotSaved />
-        {signedOut && <div className="signedout" role="alert"><h2>{t("You’re signed out")}</h2><p>{t(WAY_IN)}</p>{unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}</div>}
+        {signedOut && <GetIn reason="signed-out" unsent={unsent} />}
+        {passkey && !signedOut && !deleted && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}
         {deleted && <div className="signedout" role="alert"><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p></div>}
       </div>
     </VisibleContext.Provider>

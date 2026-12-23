@@ -18,7 +18,7 @@ Everything is in the app, in **Admin** (the cog button, only admins see it):
   someone removed (Removed people), with a new link.
 - **Lock everything** (bottom of People): signs out every device but yours and gives everyone a new link (optionally yours
   and the Claude connector's too); the new links are shown once to send.
-- **Unused devices** are signed out after 30 days by default (Settings; 0 = never).
+- **Unused devices** are signed out only if the owner sets a number of days (Settings; 0 = never, the default).
 - **Add someone:** type a name, choose "Can only view" (the default) or "Can edit", tap **Make their link**, then **Share…** (WhatsApp) or **Copy**.
   The link is shown once; you can always make a new one.
 - **New link:** the old link stops working; opening it says "This link has expired, ask <owner> for a new link".
@@ -123,43 +123,38 @@ For the one-Worker version (docs/CONTRACTS.md), from a backup of an old trip:
 The zip and the list are as private as the trip: keep both out of the repo.
 
 ## Tests that cost no Cloudflare requests
-`test/api.sh` tests the one Worker (`worker/`) with `wrangler dev`: trips kept apart, invitations, passkeys, sockets, the data
-routes, an import with the two scripts, the connector and the `/setup` page (`test/api.sh <name> …` runs some). It needs
-port 8788, or set `TEST_PORT`. The rest of this section is about the app and the site it still runs on.
-
-`test/local.sh` runs everything on this computer (`wrangler pages dev`): a brand-new trip set up through Claude's
-connector, an old-version phone upgrading, then the whole app on a fictional sample trip. Run it after any change
-(`test/local.sh <name> …` runs some of the sample-trip tests). It works in a temporary copy of the repo with its own
-databases, so your `.wrangler` state, links and tokens stay as they are, and it stops only the servers it started.
-`TEST_PORT` and `TEST_LIVE_PORT` change the ports (8788, 8790), `TEST_STATE=<folder outside the repo>` keeps the copy and
-server logs, and `TEST_SHARDS=3` runs the tests in 3 groups at the same time, each with its own copy, trip and ports (10
-apart). Some tests measure timing and can fail on a busy computer: with shards, what failed is run once more on its own and
-counts only if it fails again. Before shipping, deploy a preview and run the light smoke
-test `test/trip-config.mjs` against it (README → Development).
+`test/api.sh` tests the server (`worker/`) with `wrangler dev`: trips kept apart, invitations, passkeys, sockets, the data
+routes, an import with the two scripts, the connector, the `/setup` page and the app's data layer in a browser.
+`test/local.sh` tests the app's screens in real browsers on the same Worker. For both, `<name> …` runs some of the tests,
+`TEST_PORT` changes the port (8788; the inspector is that + 1000) and `SKIP_BUILD=1` uses `dist/` as it is. They keep their
+databases in a temporary folder, so your `.wrangler` state and secrets stay as they are, and they stop only the servers they
+started. `TEST_JOBS=3 test/local.sh` runs three tests at a time; what fails is run once more on its own, because `drawer` and
+`pinch` measure time and can fail on a busy computer. After deploying, run the light smoke test `test/trip-config.mjs`
+against the site (README → Development).
 
 | Test | Checks |
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
-| `upgrade-phone` | A phone with the first version's offline copy upgrades and keeps its unsent edit. |
+| `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
+| `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
+| `webkit` | The main flows in WebKit, the engine of Safari. |
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
 | `e2e` | Two phones editing live, offline, history and restore, search. |
 | `requests` | The free-plan request budget per phone. |
 | `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
-| `people`, `admin` | Access, links, devices, roles, every Admin tab. `admin` must run last: it rotates the sample links. |
+| `people`, `admin` | Access, links, devices, roles, every Admin tab. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. |
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
 
-`perf`, `latency` and `shots` are measurements, not in `local.sh`: run them with `BASE=… TOKENS_FILE=… node test/<name>.mjs`
-(`shots` writes screenshots of every screen to `test/shots/`).
+`perf`, `latency` and `shots` are measurements, run only by name: `test/local.sh shots` writes pictures of every screen to
+`test/shots/`.
 
-**Run a trip locally** (to look around, or to try a change by hand), with the fictional sample trip:
+**Run a trip locally** (to look around, or to try a change by hand):
 ```sh
-npx vite build
-node scripts/new-trip.mjs test/fixtures/new-trip.toml --owner Anna --local     # a local empty trip (writes wrangler.toml)
-(cd live && npx wrangler dev --port 8790 &) ; npx wrangler pages dev dist --port 8788 &
-# your link is in .links-new-trip-local; test/fixtures/seed-sample.mjs fills it with the sample trip (see test/local.sh)
+cp .dev.vars.example .dev.vars       # choose a setup secret
+npm run dev:worker                   # then open http://localhost:8787/setup
 ```

@@ -63,7 +63,7 @@ Trip settings (`trip/config`, set through Claude or the connector; checked by `c
 | `offline` | map area saved on phones (aim for ≤ 1000 tiles ≈ 90 MB) | `{ "bounds": …, "minZoom": 12, "maxZoom": 16 }` |
 | `local` | title and city in other languages | `{ "pt": { "title": "Viagem a Lisboa", "city": "Lisboa" } }` |
 | `travel`, `units` | distances as walking times, driving times or just the distance (`"hike"`), in km or miles | `"drive"`, `"mi"` |
-| `idleDays` | devices unused this many days are signed out (default 30; 0 = never) | `14` |
+| `idleDays` | devices unused this many days are signed out (default 0: never) | `14` |
 | `categories` | the trip's categories (with `base: "none"`: only these, in order; without: changes to the built-in city ones): name, icon (a drawing or an emoji), colour, sub-categories | `{ "surf": { "name": "Surfing", "icon": "🏄", "subs": [["lessons", "Lessons"]] } }` |
 | `base`, `preset` | `"none"`: only the trip's own categories, in order (set by a template or Admin → Categories); `"city"` or unset: the built-in ones plus changes. `preset`: the template it started from (information) | `"none"`, `"nature"` |
 | `filters`, `quick` | the trip's own quick filters (by tag or sub-category, up to 12); which built-in ones show (veg, indoor, free, calm) | `[{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"] }]`, `["free"]` |
@@ -80,18 +80,19 @@ npm run typecheck && npm run typecheck:server
 npm test                          # unit tests
 test/local.sh                     # every test, on this computer (free: no Cloudflare requests)
 test/local.sh e2e drawer          # just some of them
-TEST_SHARDS=3 test/local.sh       # the same tests in 3 groups at the same time
-test/api.sh                       # the tests of the new one-Worker version (worker/)
+TEST_JOBS=3 test/local.sh         # three tests at the same time
+test/api.sh                       # the tests of the server (worker/)
 scripts/deploy.sh <trip>          # a preview on the trip's test database (https://v2.<address>)
 scripts/deploy.sh <trip> main     # the live site (pushing to git deploys nothing)
 ```
 
-**Tests.** `test/local.sh` runs the app with `wrangler pages dev` and checks it in two stages: a brand-new empty trip that
-Claude sets up from scratch, then a fictional "Sample trip" (`test/fixtures/seed-sample.mjs`: Lisbon, Anna and Ben, about
-120 made-up places) for everything else: two phones editing live, offline, history and restore, filters and search,
-languages, people and devices, location. Needs `npx playwright install chromium` once. It runs in a temporary copy of the
-repo, so your local data, links and tokens are left alone (ports, shards and keeping that copy: see the top of the script). For a deployed trip there is a
-light smoke test: `BASE=https://v2.<address> TOKENS_FILE=.tokens-<trip>-preview.json node test/trip-config.mjs`.
+**Tests.** `test/local.sh` builds the app, starts the Worker with `wrangler dev` and checks it in real browsers. Each test
+makes a trip of its own from a fictional "Sample trip" (`test/fixtures/sample.mjs`: Lisbon, Anna, Ben and Mia, about 120
+made-up places): two phones editing live, offline, history and restore, passkeys, invitations, languages, location. Map and
+search services are never asked (`test/stubs.mjs`). Needs `npx playwright install chromium webkit` once. The databases are
+in a temporary folder, so your own are left alone. Settings: `TEST_PORT` (8788), `SKIP_BUILD=1`. For a deployed trip there is
+a light smoke test: `BASE=https://<site> CODE_FILE=<file> node test/trip-config.mjs`, where the file holds a code from
+**People → Add a phone** (it lasts 10 minutes and works once).
 
 **Deploying.** Only by hand: nothing deploys when you push. Run `npm run typecheck`, then `scripts/deploy.sh <trip> main`
 for each trip in your `trips/` folder (it builds your working copy, so commit first), and open each site to check it
