@@ -1,7 +1,8 @@
 // For the app's tests (test/*.mjs, run by test/local.sh): a trip of the test's own, phones signed in the way people do
 // it, waiting instead of sleeping, and the outside map and search services answered here (test/stubs.mjs).
-import { existsSync, openAsBlob, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, openAsBlob, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join as path } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { chromium, devices } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
@@ -106,6 +107,22 @@ export async function theHost() {
   const file = path(STATE, "host.json");
   return host ||= STATE && existsSync(file) ? phone(JSON.parse(readFileSync(file, "utf8"))) : await newHost();
 }
+/* A passkey check counts for five minutes. These two write the time of the last check straight into the local server's
+   databases, only for one trip or the host, since other tests may be running on the same server. */
+function setChecked(kind, mine, at) {
+  let n = 0;
+  for (const f of readdirSync(STATE, { recursive: true }).map(String).filter((x) => x.includes(kind) && x.endsWith(".sqlite"))) {
+    const db = new DatabaseSync(path(STATE, f), { timeout: 10_000 });
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'passkeys'").get() && mine(db)) n += Number(db.prepare("UPDATE sessions SET passkey_at = ? WHERE passkey_at IS NOT NULL").run(at).changes);
+    db.close();
+  }
+  if (!n) throw new Error("no passkey check found to change");
+}
+/** All passkey checks of this trip now happened ms ago. */
+export const checkedAgo = (t, ms) => setChecked("Trip", (db) => db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(t.owner.key.id), Date.now() - ms);
+/** The host, as if they had just shown the passkey. */
+export async function freshHost() { const h = await theHost(); setChecked("Registry", () => true, Date.now() - 1000); return h; }
+
 /** An empty trip with its owner's phone (no browser): what test/api/helpers.mjs newTrip gives. */
 export const emptyTrip = async (body) => newTrip(await theHost(), body);
 
@@ -158,6 +175,8 @@ export async function open(t, who = "anna", { cards = 100, ...options } = {}) {
 export async function signInAs(d, who) {
   if (who === "anna" || who === "owner") { await withPasskey(d, d.trip.owner.key); await d.p.goto(`${BASE}/${d.trip.slug}/`); } else await press(d, await invite(d.trip, who));
 }
+/** Whether this phone soon shows that it is signed out. */
+export const isOut = (d, ms) => d.has(".signedout, .getin", ms);
 /** The trip's queue of unsent edits on this phone, as [[key, record]]. Each trip has its own database; its name holds the trip's id. */
 export const waiting = (d) => d.p.evaluate(async (id) => {
   const out = [];

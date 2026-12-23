@@ -1,0 +1,49 @@
+// The map without a connection: saved only when the person asks, drawn from the phone's own copy, removed on request, and
+// the list works even if there is no map at all.   test/local.sh offline-map
+import { OFFLINE } from "../lib/geo.js";
+import { done, mapDrawn, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+
+const t = await sampleTrip(), K = await open(t, "anna", { worker: true });
+const kept = () => K.p.evaluate(async (id) => (await caches.has(`tm-map-${id}`)) ? (await (await caches.open(`tm-map-${id}`)).keys()).map((r) => new URL(r.url).pathname) : [], t.id);
+const zooms = () => new Set(K.outside.tiles.map((p) => Number(/\/(\d+)\/\d+\/\d+\.\w+$/.exec(p)?.[1])));
+
+ok("the map is drawn", await mapDrawn(K, 60_000));
+ok("who made the map is written on it, with links", await K.until(() => { const hrefs = [...document.querySelectorAll("#map a, .mapcredits a, .leaflet-control-attribution a")].map((a) => /** @type {any} */ (a).href).join(); return /openfreemap\.org/.test(hrefs) && /openstreetmap\.org\/copyright/.test(hrefs); }));
+await sleep(1000);
+ok("looking at the map saves nothing", !(await kept()).length);
+
+// Only what the browser had asked for so far, then the save.
+const before = K.outside.tiles.length;
+await K.click("#offBtn"); await K.has("#offPanel");
+ok("the panel says how much it is", /\d+ MB/.test(await K.text("#offPanel")), await K.text("#offPanel"));
+let busy = 0, most = 0;
+K.ctx.on("request", (r) => { if (/\.pbf$/.test(r.url())) most = Math.max(most, ++busy); });
+for (const e of /** @type {const} */ (["requestfinished", "requestfailed"])) K.ctx.on(e, (r) => { if (/\.pbf$/.test(r.url())) busy--; });
+await K.click("#mapSave");
+ok("saved", await K.has("#mapRemove", 120_000) && await K.gone("#mapStop", 120_000), await K.text("#offPanel"));
+const files = await kept(), asked = K.outside.tiles.slice(before);
+ok(`within the terms: at most ${OFFLINE.maxTiles} tiles, ${OFFLINE.parallel} at a time, zooms ${OFFLINE.minZoom} to ${OFFLINE.maxZoom}`, files.length > 20 && asked.length <= OFFLINE.maxTiles && most <= OFFLINE.parallel + 2 && Math.min(...zooms()) >= OFFLINE.minZoom - 1 && Math.max(...zooms()) <= OFFLINE.maxZoom, `${files.length} files, ${most} at a time, zooms ${[...zooms()].sort((a, b) => a - b).join()}`);
+ok("kept without the provider's dated address, which changes", !files.some((f) => /2027/.test(f)), files[0]);
+
+// Flight mode, and a fresh start of the app.
+await K.ctx.setOffline(true); K.outside.down = true;
+await K.p.reload();
+ok("offline: the app opens and draws the map from the phone", await K.loaded() && await mapDrawn(K, 60_000));
+await K.p.evaluate(() => /** @type {any} */ (window).__map.setView([38.7105, -9.139], 13, { animate: false }));
+ok("…also after moving to another zoom", await mapDrawn(K, 60_000));
+await K.ctx.setOffline(false); K.outside.down = false;
+
+// Another trip's saved map is its own; removing gives the space back.
+if (!await K.count("#offPanel")) await K.click("#offBtn");
+await K.click("#mapRemove");
+ok("removed on request", await until(async () => !(await kept()).length) && await K.has("#mapSave"));
+await K.ctx.close();
+
+// The map service is down on a new phone: everything but the map works.
+const L = await open(t, "ben", { model: "iPhone 15" });
+L.outside.down = true;
+await L.p.reload();
+ok("without the map service, the list and the places work", await L.loaded());
+await L.openPlace("tasca");
+ok("…and a place opens", (await L.text(".dtitle")).includes("Tasca"));
+await done();

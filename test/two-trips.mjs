@@ -1,6 +1,6 @@
 // Many trips share one address. Two trips open on one phone, both offline, an edit in each: every edit goes to its own
 // trip, a deleted trip leaves the phone alone and takes nothing of the other along.   test/local.sh two-trips
-import { BASE, done, get, must, ok, open, sampleTrip, savedPhotos, tab, theHost, until, waiting, withPasskey } from "./helpers.mjs";
+import { BASE, done, freshHost, get, must, ok, open, sampleTrip, savedPhotos, tab,  until, waiting, withPasskey } from "./helpers.mjs";
 
 const one = await sampleTrip("First trip"), two = await sampleTrip("Second trip");
 for (const [t, title] of [[one, "First trip"], [two, "Second trip"]]) await t.api(t.owner, "PATCH", "doc/trip/config", { title });
@@ -42,7 +42,7 @@ ok("offline, each address opens its own trip", await X.loaded() && await Y.loade
 await X.ctx.setOffline(false); await X.live(); await Y.live();
 
 // The first trip is deleted by the host: this phone forgets that one only.
-const host = await theHost();
+const host = await freshHost();
 const gone = await host.call("DELETE", `/api/trips/${one.id}`);
 if (gone.status === 200) {
   ok("a deleted trip leaves the phone", await X.until(() => !document.querySelector("#scroll .card"), undefined, 30_000) && await until(async () => !await savedPhotos(X)), `${await savedPhotos(X)} photos left`);

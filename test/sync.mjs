@@ -1,7 +1,7 @@
 // Edits are never lost and never sent under another name: a failed catch-up is repeated, refused edits are listed with
 // what was typed, unsent edits survive a sign-out and two tabs, and a burst of changes becomes one message.
 //   test/local.sh sync
-import { device, docs, done, get, ok, open, sampleTrip, signInAs, sleep, tab, until, waiting } from "./helpers.mjs";
+import { device, docs, done, get, isOut, ok, open, sampleTrip, signInAs, sleep, tab, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip();
 /** The queue's edits, without the ones already refused. */
@@ -11,7 +11,7 @@ const PATCHES = (id) => new RegExp(`/api/doc/places/${id}(\\?|$)`), DOCS = /\/ap
 const sent = (d) => d.gone(".syncdot.warn", 40_000), unsaved = (d) => d.has("#notSaved");
 const wish = async (d, id) => { await d.toList(); await d.openPlace(id); await d.click("#tMust"); };
 const typeNotes = async (d, id, text) => { await d.toList(); await d.openPlace(id); await d.click("#edit"); await d.has("#f-notes"); await d.p.fill("#f-notes", text); await d.click('#f button[type="submit"]'); await d.gone("#f"); };
-const signOut = async (d) => { await d.api("DELETE", "me"); return d.has(".signedout, .getin"); };
+const signOut = async (d) => { await d.api("DELETE", "me"); return isOut(d); };
 /** The "Not saved" list: open it, read it, and drop what is in it. */
 const listed = async (d) => { await d.click("#notSaved"); await d.has("#notSavedList"); return d.text("#notSavedList"); };
 const discard = async (d) => { for (let i = 0; i < 5 && await d.count("#notSavedList"); i++) { const b = d.p.getByRole("button", { name: "Discard" }).first(); if (!await b.count()) break; await b.click(); await sleep(200); } return d.gone("#notSaved"); };
@@ -179,7 +179,6 @@ ok("…both are saved, and none is left in storage", await until(async () => !!(
 await A.toList();
 await A.ctx.setOffline(true);
 await wish(A, "sample-8"); const w8 = !!(await place("sample-8")).must;
-await A.p.evaluate(() => 0);
 let pulls = 0;
 await A.ctx.route(DOCS, async (r) => { const res = await r.fetch(), j = await res.json(); pulls++; if (pulls === 1) { j.epoch = "another"; j.docs = j.docs.filter((d) => d.id !== "sample-9"); } return r.fulfill({ response: res, json: j }); });
 await A.ctx.setOffline(false);
