@@ -40,7 +40,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, sta
         <PersonRow key={p.id} tripId={tripId} p={p} mine={p.id === me.id} session={session} stay={stay?.(p)} changed={changed} onLink={setLink}
           otherOwner={people.some((x) => x.id !== p.id && x.role === "owner" && !!x.passkeys)} />
       ) : (
-        <div key={p.id} className="prow ptop"><span className="achip" style={{ background: personColor(p.name) || undefined }}>{p.name}</span><span className="small">{t(ROLE[p.role])}{p.id === me.id ? ` · ${t("you")}` : ""}</span></div>
+        <div key={p.id} className="prow ptop"><span className="achip" style={{ background: personColor(p.id) || undefined }}>{p.name}</span><span className="small">{t(ROLE[p.role])}{p.id === me.id ? ` · ${t("you")}` : ""}</span></div>
       )))}
       {list && !owner && <p className="small">{t("Only owners can invite people and change what they can do.")}</p>}
       {owner && list && (

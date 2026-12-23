@@ -21,7 +21,7 @@ export function Assistants({ tripId, list, changed }: { tripId: string; list: Pe
       <p className="small">{t("An assistant such as Claude can look up places and put them on the map for you. It gets its own address here. It can add and change places, and never manages people, invitations or passkeys.")}</p>
       {shown && (
         <LinkBox title={t("Address for {name}", { name: shown.name })} link={`${location.origin}/mcp/${shown.token}`} onDone={() => setShown(null)}>
-          <p>{t("In Claude: Settings → Connectors → Add custom connector, and paste it there. Other apps call it an MCP server.")}</p>
+          <p>{t("In Claude, open Connectors, choose “Add custom connector” and paste it there. Other apps call it an MCP server.")}</p>
           <p>{t("Keep it private: whoever has this address can read and change the trip’s places.")}</p>
         </LinkBox>
       )}

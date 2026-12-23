@@ -35,7 +35,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
   return (
     <article className="prow">
       <button type="button" className="ptop phead" aria-expanded={open} onClick={() => { setOpen(!open); setAsk(null); }}>
-        <span className="achip" style={{ background: personColor(p.name) || undefined }}>{p.name}</span>
+        <span className="achip" style={{ background: personColor(p.id) || undefined }}>{p.name}</span>
         <span className="small">{t(ROLE[p.role])}{mine ? ` · ${t("you")}` : ""}</span>
         <span className={`pon${on ? " on" : ""}`}>{state}</span>
       </button>
