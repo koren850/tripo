@@ -44,14 +44,14 @@ const reopen = async () => { calls = []; last = Date.now(); await K.p.reload(); 
 await reopen();
 // the app has to ask which trip this address is, and its manifest carries the trip's name
 const known = (c) => /\/api\/at\/|manifest\.webmanifest/.test(c);
-// On a busy computer the live connection can be too slow to say "nothing new", and the app then rightly asks: three chances.
-let asked = [];
-for (let i = 0; i < 3; i++) { asked = await reopen(); if (asked.every(known)) break; }
-ok("reopened with nothing changed: no data is fetched", asked.every(known) && asked.length <= 2, asked.join(", ") || "no requests");
+// At every start one catch-up brings the names of the people (their changes don't move the trip's counter): only what is new.
+const caughtUp = []; K.p.on("response", async (r) => { if (/\/api\/docs\?/.test(r.url())) caughtUp.push(await r.json().then((j) => j.docs.filter((d) => d.col !== "i18n").length, () => -1)); });
+const fetched = async () => { caughtUp.length = 0; const all = await reopen(); return { all, data: all.filter((c) => !known(c)) }; };
+let r = await fetched();
+ok("reopened with nothing changed: one catch-up, without a single place", r.data.length <= 1 && r.data.every((c) => /^GET \/docs/.test(c)) && r.all.length <= 3 && caughtUp.every((n) => n === 0), `${r.all.join(", ") || "no requests"}: ${caughtUp.join()} documents`);
 await t.api(t.owner, "PATCH", "doc/places/tasca", { notes: "changed elsewhere" });
-asked = await reopen(); await until(() => calls.some((c) => c.includes("/docs")), 10_000); await quiet();
-asked = calls.filter((c) => !known(c) && !/ \/live/.test(c));
-ok("reopened after a change elsewhere: one catch-up", asked.length === 1 && asked[0].includes("/docs"), asked.join(", "));
+r = await fetched();
+ok("reopened after a change elsewhere: only that comes", r.data.length <= 2 && caughtUp.reduce((x, y) => x + y, 0) === 1, `${r.data.join(", ")}: ${caughtUp.join()} documents`);
 await K.openPlace("tasca");
 ok("…and the change is there", await K.until(() => document.body.innerText.includes("changed elsewhere")), (await get(t, "places", "tasca")).data.notes);
 await done();

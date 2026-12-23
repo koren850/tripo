@@ -46,7 +46,7 @@ await K.openPlace("t-duck");
 ok("a meat-only place warns vegetarians", await K.says(".vegline", "Not for vegetarians"));
 ok("it says who it's good for, by the name they have now", await K.says(".b-for", "Good for Mia"));
 await t.api(t.owner, "PATCH", "people/mia", { name: "Mia B" });
-await t.api(t.owner, "PATCH", "doc/places/t-duck", { hours: "12-23" }); // names come with the next catch-up, not by themselves
+// names come at the next start
 await K.p.reload(); await K.loaded(); await K.openPlace("t-duck");
 ok("…also after that person is renamed", await K.says(".b-for", "Good for Mia B"), await K.text(".b-for"));
 await K.toList();
