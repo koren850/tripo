@@ -11,10 +11,9 @@
 // From "begin" to "finish" the store refuses every edit (meta.importing), so nothing takes the archive's place.
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
- * @typedef {import("../../lib/schema.js").Actor} Actor
  * @typedef {{key: string, seq: number, last: number}} Running  seq: documents above it came with the import
  */
-import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh, parseToken } from "../../lib/schema.js";
+import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { ARCHIVED, BATCH, MAX_FILE, cleanDoc, imageType, pack, sha256, unpack } from "../../lib/archive.js";
 import { addBytes, byteLength, countBytes, getMeta, inBudget, newEpoch, setMeta } from "../trip/db.js";
@@ -84,7 +83,8 @@ function photos(db, ids) {
 }
 
 /* ---------- the credential of scripts/import-trip.mjs ---------- */
-/** One at a time, for one import, stored hashed. While an import is unfinished a new one can be made to finish it. */
+/** One at a time, for one import, stored hashed: meta.import_token = {hash, person, until, used?}, which authenticate() in
+ *  worker/auth.js reads. While an import is unfinished a new one can be made to finish it. */
 async function importToken(req, { db, actor, params, now }) {
   if (actor.role !== "owner") return answer(fail("owner_only"));
   if (!isFresh({ passkey_at: actor.passkeyAt }, now)) return answer(fail("passkey_needed"));
@@ -97,18 +97,6 @@ async function importToken(req, { db, actor, params, now }) {
 }
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.headers.get("authorization") || "")?.[1];
-/**
- * Who sends this `POST import` with an import token: the owner who made it, or null. For that one route only.
- * @param {DB} db @param {Request} req @param {{tripId: string, now: number}} ctx @returns {Promise<Actor | null>}
- */
-export async function importActor(db, req, { tripId, now }) {
-  const parsed = parseToken(bearer(req));
-  if (parsed?.tripId !== tripId) return null;
-  const hash = await sha256(new TextEncoder().encode(parsed.secret)), saved = getJson(db, "import_token");
-  if (!saved || saved.hash !== hash || now >= saved.until) return null;
-  const p = /** @type {any} */ (db.all("SELECT id, name, role FROM people WHERE id = ? AND revoked_at IS NULL", saved.person)[0]);
-  return p?.role === "owner" ? { id: p.id, name: p.name, role: "owner" } : null;
-}
 /** Part of the object's daily purge. @param {DB} db @param {number} now */
 export function purgeArchive(db, now) {
   for (const k of ["import_token", "exporting"]) if ((getJson(db, k)?.until ?? Infinity) <= now) setMeta(db, k, null);

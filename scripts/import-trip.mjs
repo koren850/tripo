@@ -28,13 +28,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const result = await importTrip(request, archive, { onProgress: ({ done, total }) => console.log(`photos: ${done} of ${total}`) });
     const alive = (col) => archive.docs.filter((d) => d.col === col && !d.deleted).length;
     const expected = { places: alive("places"), marks: alive("marks"), languages: alive("i18n"), docs: archive.docs.length, history: archive.history.length, media: archive.media.length, people: archive.people.length };
-    let same = true;
+    let same = !archive.skipped.length;
     for (const [what, n] of Object.entries(expected)) {
       if (result[what] !== n) same = false;
       console.log(`${result[what] === n ? "ok " : "NOT"} ${what}: ${n} in the file, ${result[what]} in the trip`);
     }
     console.log(`${(result.bytes / 1e6).toFixed(1)} MB used. You are now ${result.owner.name} in this trip; the others need an invitation each.`);
-    if (!same) process.exitCode = 2;
+    if (!same) { console.error("Not everything in the file is in the trip."); process.exitCode = 2; }
   } catch (e) {
     console.error(e.code === "unauthorized" ? "The import token is not valid any more: make a new one in the app and run this again." : e.message);
     process.exit(1);

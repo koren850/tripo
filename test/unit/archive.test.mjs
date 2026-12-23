@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { ArchiveError, addTexts, exportTrip, importTrip, openArchive, pack, sha256, unpack, zipTo } from "../../lib/archive.js";
-import { LIMITS } from "../../lib/schema.js";
-import { importActor, purgeArchive, routes } from "../../worker/routes/archive.js";
+import { LIMITS, parseToken } from "../../lib/schema.js";
+import { purgeArchive, routes } from "../../worker/routes/archive.js";
 import { addBytes, countBytes, getMeta, setMeta, sqliteDb } from "../../worker/trip/db.js";
 import { createTrip } from "../../worker/trip/migrations.js";
 import { activity, list, read, restore, write } from "../../worker/trip/store.js";
@@ -20,6 +20,14 @@ const hash = (b) => createHash("sha256").update(b).digest("hex");
 const jpeg = (n) => { const b = new Uint8Array(randomBytes(n)); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
 const blobId = () => randomBytes(16).toString("hex");
 const count = (db, what, ...args) => db.all(`SELECT COUNT(*) AS n FROM ${what}`, ...args)[0].n;
+
+/** What worker/auth.js does with an import token, on this one route. */
+function importActor(db, req, { tripId, now }) {
+  const token = parseToken(/^Bearer (\S+)$/.exec(req.headers.get("authorization"))?.[1]), saved = JSON.parse(getMeta(db, "import_token") || "null");
+  if (new URL(req.url).pathname !== `/t/${tripId}/api/import` || token?.tripId !== tripId || saved?.hash !== hash(token.secret) || now >= saved.until) return null;
+  const p = db.all("SELECT id, name, role FROM people WHERE id = ? AND revoked_at IS NULL", saved.person)[0];
+  return p?.role === "owner" ? { id: p.id, name: p.name, role: "owner", passkeyAt: null } : null;
+}
 
 /** A trip on this computer: its database, its owner's session, and request() as the app has it. */
 function trip(tripId = "trip01", owner = { id: "o-" + tripId, name: "Olga" }) {
@@ -34,7 +42,7 @@ function trip(tripId = "trip01", owner = { id: "o-" + tripId, name: "Olga" }) {
   t.request = async (path, init) => {
     t.requests++;
     const req = new Request(`https://trips.example/t/${tripId}/api/${path}`, { ...init, headers: { ...init?.headers, ...(t.token ? { authorization: `Bearer ${t.token}` } : {}) } });
-    const actor = t.token ? await importActor(db, req, { tripId, now: t.now }) : t.actor();
+    const actor = t.token ? importActor(db, req, { tripId, now: t.now }) : t.actor();
     if (!actor) return Response.json({ error: "unauthorized" }, { status: 401 });
     return routes[`${req.method} ${path.split("?")[0]}`](req, { db, actor, params: { tripId }, now: t.now, broadcast: (m) => t.sent.push(m) });
   };
@@ -198,8 +206,8 @@ test("the script's token: made with a fresh passkey for an empty trip, one impor
   assert.equal(until, b.now + LIMITS.importMs);
   assert.ok(!JSON.stringify(b.db.all("SELECT * FROM meta")).includes(token.split("~")[1]), "only its hash is stored");
   b.token = token;
-  assert.equal((await b.request("export")).status, 403);
-  assert.equal((await b.request("import/token", { method: "POST" })).status, 403);
+  assert.equal((await b.request("export")).status, 401);
+  assert.equal((await b.request("import/token", { method: "POST" })).status, 401);
   let n = 0; // the last answer gets lost
   const lossy = async (path, init) => { const r = await b.request(path, init); if (/"finish"/.test(init.body) && !n++) throw new Error("lost"); return r; };
   assert.equal((await importTrip(lossy, archive, { wait: noWait })).owner.id, "olga");
@@ -287,6 +295,16 @@ test("an old trip converts: names to ids everywhere, links, photo sources, nothi
   assert.doesNotMatch(JSON.stringify([t, people, history]), /secret-hash|38\.75555|Phone/);
   assert.deepEqual([report.removedPeople, report.signInRowsLeftOut, report.meetPinsLeftOut, report.creditsFound, report.refused], [2, 2, 1, 1, []]);
   assert.deepEqual(convertLegacy(old), { trip: t, people, history, report }, "the same every time, so an import can be resumed with a new zip");
+});
+
+test("several owners: the one who imports must be named", () => {
+  const old = legacy(), convert = (owner) => convertLegacy(old, { owner }).people[0].id;
+  old.people.find((p) => p.id === "ben").role = "owner";
+  assert.throws(() => convertLegacy(old), /2 owners/);
+  assert.throws(() => convert("Nobody"), /0 owners/);
+  assert.deepEqual([convert("ben "), convert("Anna")], ["ben", "anna"]);
+  old.people.find((p) => p.id === "anna").revoked_at = T0;
+  assert.equal(convertLegacy(old).people[0].id, "ben", "a removed owner does not count");
 });
 
 test("a backup folder becomes a zip that imports, with every place restorable", async () => {
