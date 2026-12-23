@@ -191,10 +191,18 @@ test("an owner back with a code: the edit waits for the passkey, also after a re
   await ctx.route("**/api/doc/**", (r) => { if (!block) tried.push(r.request().method()); return block ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable"}' }) : r.continue(); });
   await tap(page, "a2", "#tDone");
   await until("it waits", async () => (await edits(page, A.id)).length === 1);
+  // Signed out just as the edit is about to go: the lock on the waiting edits is held here, with the sender behind it.
+  const [edit, send] = [`tm-edits-${A.id}.edit`, `tm-edits-${A.id}.send`];
+  const locks = () => page.evaluate(async () => { const q = await navigator.locks.query(); return { held: q.held.map((l) => l.name), pending: q.pending.map((l) => l.name) }; });
+  await page.evaluate((name) => new Promise((mine) => { navigator.locks.request(name, () => new Promise((free) => { /** @type {any} */ (window).letGo = free; mine(0); })); }), edit);
+  await until("the edit is about to be sent again", async () => { const l = await locks(); return l.held.includes(send) && l.pending.includes(edit); });
   ok(await (await same()).call("DELETE", `/t/${A.id}/api/me`));
   await page.locator(".getin").waitFor();
-
   block = false;
+  await page.evaluate(() => /** @type {any} */ (window).letGo());
+  await until("the sender is done", async () => !(await locks()).held.includes(send));
+  assert.deepEqual(tried, [], "nothing is sent after signing out");
+
   await withCode();
   await isNow("asked again", "viewer", "confirm");
   await page.waitForTimeout(1500);

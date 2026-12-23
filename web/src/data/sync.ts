@@ -391,6 +391,7 @@ async function flush() {
         const op = await box.claim();
         if (!op) break;
         if (op.who && (!(await sureWhoAmI()) || waitsForPasskey())) break; // here too
+        if (over) break; // signed out during these waits: it stays for the next sign-in
         if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
         else if (!(await send(op))) { retry = true; break; }
         await boxChanged();
