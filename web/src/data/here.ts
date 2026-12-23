@@ -89,7 +89,10 @@ export async function wipeDeleted(id: string) {
 export const notGone = async (id: string) => { try { if (await anyGone()) await del(id, gone()); } catch {} };
 /** At the app's start: the edits of trips that can't come back any more. */
 export async function dropOldEdits(now = Date.now()) {
-  if (await anyGone()) for (const [id, since] of await entries<string, number>(gone())) if (!(now - since < KEEP_EDITS)) { indexedDB.deleteDatabase(editsDb(id)); await del(id, gone()); }
+  if (await anyGone()) for (const [id, since] of await entries<string, number>(gone())) if (!(now - since < KEEP_EDITS)) {
+    indexedDB.deleteDatabase(editsDb(id)); await del(id, gone());
+    try { for (const key of Object.keys(localStorage)) if (key.startsWith(`${editsDb(id)}:`)) localStorage.removeItem(key); } catch {} // the notes of outbox.ts
+  }
 }
 
 /* ---------- from the address to the trip ---------- */

@@ -131,6 +131,13 @@ ok("an edit whose answer was lost is sent again with the same id", await until((
 ok("…and is written once", await sent(A) && (await get(t, "places", "sample-1")).version === v + 1);
 await A.ctx.unroute(PATCHES("sample-1"));
 
+// The screen says at once that the phone is offline, and that it is live again.
+await A.toList(); await A.live();
+await A.ctx.setOffline(true);
+ok("offline: the screen no longer says live", await A.gone(".livedot.on", 3000));
+await A.ctx.setOffline(false);
+ok("…and says it again with a connection", await A.live());
+
 // 6. Two tabs, both offline: both edits are kept, and each reaches the server once.
 await A.toList();
 const A2 = await tab(A);
@@ -249,8 +256,10 @@ await A.p.goto(`${BASE}/${t.slug}/`); await A.loaded();
 ok("…and is sent when the trip is back", await until(async () => !!(await place("sample-10")).must !== w10, 40_000) && await until(async () => !(await queue(A)).length && !Object.keys(await goneNotes(A)).length), JSON.stringify(await waiting(A)));
 // Deleted for longer than it can be brought back: then they go too.
 await A.p.goto("about:blank"); await A.p.goto(`${BASE}/i18n-keys.json`);
+await A.p.evaluate((id) => { for (const x of [id, "other12"]) localStorage.setItem(`tm-edits-${x}:1-a`, "[]"); }, t.id);
 await goneNotes(A, { [t.id]: Date.now() - 38 * 86_400_000, other12: Date.now() });
 await A.p.route(/\/api\//, (r) => r.abort());
 await A.p.goto(`${BASE}/`);
 ok("after 37 days the waiting edits of a deleted trip go, not those of another", await until(async () => await A.p.evaluate(async (id) => !(await indexedDB.databases()).some((d) => d.name === `tm-edits-${id}`), t.id) && Object.keys(await goneNotes(A)).join() === "other12"), JSON.stringify(await goneNotes(A)));
+ok("…nor the notes of its edits", (await A.p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("tm-edits-")).join())) === "tm-edits-other12:1-a");
 await done();
