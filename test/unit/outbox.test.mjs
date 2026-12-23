@@ -34,6 +34,36 @@ test("edits to one place join while they wait, but never into one on its way or 
   await box.sent(op.key);
   await empty();
 });
+test("an edit that was not stored yet when the app was closed is there at the next start, once", async () => {
+  const noted = new Map(), before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  // Object.keys() of the real one lists what is in it: so does this one.
+  const shelf = new Proxy({}, { ownKeys: () => [...noted.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }), get: (_, k) => ({ setItem: (n, v) => noted.set(n, v), getItem: (n) => noted.get(n) ?? null, removeItem: (n) => noted.delete(n) })[k] });
+  Object.defineProperty(globalThis, "localStorage", { value: shelf, configurable: true });
+  try {
+    const adding = add("a", { notes: "typed" }); // the app is closed here: only what is written at once is left
+    const left = new Map(noted);
+    assert.equal(left.size, 1);
+    await adding;
+    assert.equal(noted.size, 0, "stored: the note is struck out");
+    await empty();
+    for (const [k, v] of left) noted.set(k, v);
+    noted.set("tm-edits-another:1", JSON.stringify([{ kind: "patch", col: "places", id: "z", body: {}, at: 1 }]));
+    noted.set("tm-edits-sample1:0", "[{"); // cut off
+    await box.recover();
+    assert.deepEqual((await box.snapshot()).ops.map((o) => [o.id, o.body.notes, o.who]), [["a", "typed", "p-anna"]]);
+    assert.deepEqual([...noted.keys()], ["tm-edits-another:1"]);
+    for (const [k, v] of left) noted.set(k, v); // closed again, just before the note was struck out
+    await box.recover();
+    assert.equal(await queued(), "a");
+    // Several in one go: the same.
+    const two = [1, 2].map((n) => ({ kind: "create", col: "places", id: `n${n}`, body: {}, at: 1, who: "p-anna" }));
+    const many = box.addAll(two), all = new Map(noted); await many;
+    for (const [k, v] of all) noted.set(k, v);
+    await box.recover();
+    assert.equal(await queued(), "an1n2");
+    await empty();
+  } finally { if (before) Object.defineProperty(globalThis, "localStorage", before); else delete globalThis.localStorage; }
+});
 test("a failed write keeps the edit and is stored later", async () => {
   ctl.set = 1; await add("a");
   assert.equal(await queued(), "a");

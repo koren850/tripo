@@ -112,6 +112,15 @@ await typeNotes(A, "tasca", "third");
 ok("an edit that was sent is in the phone's saved copy at once", await Promise.race([copyWhenSent, sleep(30_000)]) === "third", String(await Promise.race([copyWhenSent, sleep(1000)])));
 await A.ctx.unroute(PATCHES("tasca"));
 
+// The app is closed before the phone has stored an edit (here the storage never gets its turn): the edit is not lost.
+await A.p.evaluate((name) => { navigator.locks.request(name, () => new Promise(() => {})); }, `tm-edits-${t.id}.edit`);
+await wish(A, "sample-12");
+const wished = (await place("sample-12")).must;
+ok("an edit waits that the phone has not stored", await A.has(".syncdot") && !(await queue(A)).length);
+await A.p.reload(); await A.loaded();
+ok("…and after closing the app at that moment it is sent", await until(async () => (await place("sample-12")).must !== wished, 20_000) && await sent(A));
+ok("…and noted nowhere any more", await until(() => A.p.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith("tm-edits-"))), 5000));
+
 // 5. An answer that gets lost: the edit is sent again under the same id and counts once.
 await A.toList();
 const ids = []; let lose = true;

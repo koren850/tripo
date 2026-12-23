@@ -18,7 +18,7 @@ export type Op = {
 /** error: the server's, or "other_person" (another person is signed in on this device now), or "never_saved" (the place
  *  was never on the server). theirs, now: after a conflict, the text that is there and its version. */
 export type Rejected = Op & { status: number; error: string; message?: string; name?: string; theirs?: Data; now?: number };
-type NewOp = Omit<Op, "key" | "op" | "sent">;
+type NewOp = Omit<Op, "key" | "op" | "sent"> & { op?: string };
 
 let names = { db: "", lock: "", send: "" };
 let store: UseStore;
@@ -81,7 +81,7 @@ const rand = () => Math.random().toString(36).slice(2, 8);
 async function append(op: NewOp, ops: Op[]) {
   const last = ops[ops.length - 1];
   const key = `${pad((last ? parseInt(last.key, 10) : 0) + 1, 12)}-${rand()}`;
-  const all: Op = { ...op, key, op: crypto.randomUUID() };
+  const all: Op = { ...op, key, op: op.op ?? crypto.randomUUID() };
   await put(PENDING + key, all);
   return all;
 }
@@ -126,13 +126,40 @@ export function join(a: Data = {}, b: Data = {}): Data | null {
   return out;
 }
 
+/* ---------- the journal ---------- */
+// Writing to the database takes a moment, and an app that is closed in that moment would lose the edit, although the screen
+// says that it waits. localStorage writes at once: every new edit is noted there first, and struck out once it is stored.
+let notes = 0;
+const jot = (list: NewOp[]) => {
+  const key = `${names.db}:${pad(Date.now(), 15)}-${pad(notes++, 6)}-${rand()}`;
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* full, or not allowed: then only the database has it */ }
+  return key;
+};
+const strike = (key: string) => { try { localStorage.removeItem(key); } catch { /* as above */ } };
+/** With its id from the start, so that the same edit is never queued twice. */
+const named = (op: NewOp): NewOp => ({ ...op, op: op.op ?? crypto.randomUUID() });
+const queuedAlready = (op: NewOp, there: Op[]) => there.some((o) => o.op === op.op);
+
+/** At the app's start: queue the edits that were noted but not stored when the app was closed. */
+export const recover = () => locked(async () => {
+  let keys: string[] = [];
+  try { keys = Object.keys(localStorage).filter((k) => k.startsWith(`${names.db}:`)).sort(); } catch { return; }
+  for (const key of keys) {
+    let list: NewOp[] = [];
+    try { list = JSON.parse(localStorage.getItem(key) || "[]"); } catch { /* cut off: nothing to save */ }
+    for (const op of list) await insert(op);
+    strike(key);
+  }
+});
+
 /* ---------- the queue ---------- */
 /** What waits, and what was refused, oldest first. */
 export const snapshot = () => locked(read);
 
-/** Queue an edit. Repeated patches to the same document become one while they wait. */
-export const add = (op: NewOp) => locked(async () => {
+/** Repeated patches to the same document become one while they wait. */
+async function insert(op: NewOp) {
   const { ops, rejected } = await read();
+  if (queuedAlready(op, [...ops, ...rejected])) return;
   // A place that was refused is not on the server: its later edits belong to it, and go along when it is sent again.
   const refused = op.kind === "patch" || op.kind === "delete" ? rejected.find((r) => r.kind === "create" && sameDoc(r, op)) : undefined;
   if (refused && !ops.some((o) => o.kind === "create" && sameDoc(o, op))) {
@@ -147,12 +174,22 @@ export const add = (op: NewOp) => locked(async () => {
   const both = last && !last.sent && op.kind === "patch" && last.kind === "patch" && sameDoc(last, op) ? join(last.body, op.body) : null;
   if (both) await put(PENDING + last.key, { ...last, body: both, base: op.base === 0 ? 0 : last.base ?? op.base });
   else await append(op, ops);
-});
+}
+/** Queue an edit. */
+export const add = (op: NewOp) => {
+  const all = named(op), note = jot([all]);
+  return locked(async () => { await insert(all); strike(note); });
+};
 /** Many new places, or many deletions, in one go: an import, and taking it back. A new place that never left this phone
  *  only leaves the queue again, with its edits; nobody has to hear of it. */
-export const addAll = (list: NewOp[]) => locked(async () => {
+export const addAll = (list: NewOp[]) => {
+  const all = list.map(named), note = jot(all);
+  return locked(async () => { await insertAll(all); strike(note); });
+};
+async function insertAll(list: NewOp[]) {
   const { ops, rejected } = await read();
   for (const op of list) {
+    if (queuedAlready(op, ops)) continue;
     const mine = op.kind === "delete" ? ops.filter((o) => sameDoc(o, op)) : [];
     const refused = op.kind === "delete" ? rejected.filter((r) => r.kind === "create" && sameDoc(r, op)) : [];
     if (refused.length || mine.some((o) => o.kind === "create" && !o.sent)) {
@@ -160,7 +197,7 @@ export const addAll = (list: NewOp[]) => locked(async () => {
       for (const r of refused) await drop(REFUSED + r.key);
     } else ops.push(await append(op, ops));
   }
-});
+}
 /** A refused new place with a later edit of it; null: deleted. */
 const fold = <T extends Op>(create: T, op: Pick<Op, "kind" | "body">): T | null =>
   op.kind === "delete" ? null : { ...create, body: applyPatch(create.body, (op.body || {}) as Patch) };

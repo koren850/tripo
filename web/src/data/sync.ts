@@ -610,6 +610,7 @@ export async function start() {
     }
     if (me?.id) useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
   } catch { /* private mode etc.: run from the network only */ }
+  await box.recover().catch(() => {});
   await reloadOutbox().catch(() => {});
   if (docs.size) { publish(); useApp.setState({ loaded: true }); }
 
