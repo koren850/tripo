@@ -1,9 +1,26 @@
 /* The map: pins, stays, the phone's dot, meet pins. */
-#map{position:absolute;inset:0;background:#e8e4da} /* also in dark mode, while the map tiles are light */
-.leaflet-control-attribution{font-size:10px}
-.attrib{position:absolute;left:10px;top:-15px;font-size:8.5px;line-height:13px;padding:0 var(--s-1);border-radius:4px;background:rgba(255,255,255,.6);color:#333;pointer-events:none;white-space:nowrap}
-@media (max-width:859px){.sheet.tall .attrib{display:none}}
-@media (min-width:860px){.attrib{position:fixed;top:auto;left:auto;right:6px;bottom:4px}}
+#map{position:absolute;inset:0;background:#f8f4f0} /* the map's own ground colour (GROUND in map/source.ts) */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map{background:#2c3a52}}
+:root[data-theme="dark"] #map{background:#2c3a52}
+.sheet .attrib{display:none} /* the old map's; the credits are in .mapfoot now */
+.nomap{position:absolute;z-index:450;left:50%;top:calc(env(safe-area-inset-top,0px) + 120px);transform:translateX(-50%);width:max-content;max-width:min(320px,80%);margin:0;padding:var(--s-2) var(--s-3);border-radius:var(--r-2);background:var(--panel);box-shadow:var(--shadow-low);font-size:var(--t-14);text-align:center}
+/* the foot of the map: the offline button and who made the map. It rides on the sheet, like the buttons on the right */
+.mapfoot{position:absolute;z-index:640;left:max(8px,env(safe-area-inset-left,0px));right:76px;bottom:4px;transform:translateY(calc(-1 * var(--vis,40vh)));display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-1);pointer-events:none;transition:transform var(--slide) var(--ease),opacity var(--state),visibility var(--state)}
+.mapfoot > *{pointer-events:auto}
+.mapfoot{direction:ltr}html[dir="rtl"] :is(.offbtn,.offpanel){direction:rtl} /* on the left in every language: the other buttons are always on the right */
+.sheet-dragging .mapfoot{transition:none}
+@media (max-width:859px){.sheet-high .mapfoot{opacity:0;visibility:hidden}} /* the sheet covers the map */
+@media (min-width:860px){.mapfoot{left:434px;right:84px;bottom:6px;transform:none}} /* clear of the list panel */
+@media (prefers-reduced-motion:reduce){.mapfoot{transition:none}}
+.mapcredits{display:flex;flex-wrap:wrap;gap:0 var(--s-2);font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--ink)}
+.mapcredits a{color:inherit}
+.offbtn{display:inline-flex;align-items:center;gap:var(--s-2);min-width:44px;height:44px;justify-content:center;padding:0 var(--s-3);border-radius:var(--r-2);border:1px solid var(--line);background:var(--panel);color:var(--ink);box-shadow:var(--shadow-low);font-size:var(--t-14);font-weight:600;cursor:pointer}
+.offbtn small{font-size:var(--t-12);font-weight:500;color:var(--muted)}
+.offbtn.ok{gap:2px;padding:0 var(--s-2);color:var(--ok)}
+.offpanel{width:min(300px,100%);padding:var(--s-3);border-radius:var(--r-2);background:var(--panel);box-shadow:var(--shadow);font-size:var(--t-14)}
+.offpanel p{margin:var(--s-1) 0 var(--s-2)}
+.offpanel progress{display:block;width:100%;accent-color:var(--accent)}
+.offpanel .offerr{color:var(--danger)}
 /* pins */
 .pin{width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--c);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:grid;place-items:center}
 .pin svg{transform:rotate(45deg);width:15px;height:15px;color:#fff}
