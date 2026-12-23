@@ -13,7 +13,7 @@ import { field, locale, names, useT, t as tt, tk, tn } from "../i18n";
 
 type Entry = SyncEntry & { who_id?: string | null };
 const LABEL: Record<string, string> = { device: tk("device"), role: tk("access"), must: tk("★ wishlist"), done: tk("✓ done"), fav: tk("♥ favourite"), booked: tk("booked"), img: tk("photo"), text: tk("text"), restoredFrom: tk("restored from"),
-  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language"), max_devices: tk("devices allowed"), links: tk("links"), for: tk("good for"), sub: tk("sub-category"), book: tk("book ahead"), bookHow: tk("how to book"), bookUrl: tk("booking link"), imgs: tk("more photos"), extra: tk("details"), from: tk("check-in"), to: tk("check-out"), lat: tk("position"), lng: tk("position"), devices: tk("devices signed out") };
+  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language"), max_devices: tk("devices allowed"), links: tk("links"), for: tk("good for"), sub: tk("sub-category"), book: tk("book ahead"), bookHow: tk("how to book"), bookUrl: tk("booking link"), imgs: tk("more photos"), extra: tk("details"), from: tk("check-in"), to: tk("check-out"), gmaps: tk("map link"), lat: tk("position"), lng: tk("position"), devices: tk("devices signed out") };
 const fmt = (v: unknown) => {
   if (v === null || v === undefined || v === "") return <i>{tt("empty")}</i>;
   if (v === true) return tt("yes");
@@ -48,7 +48,7 @@ export default function ActivityBody() {
   const roster = useRoster();
   // Who the filter offers: the people of the trip and, for its owner, the assistants. The owner also gets removed people's names.
   const [known, setKnown] = useState<{ id: string; name: string; bot: boolean; gone: boolean }[]>([]);
-  const nameNow = (pid: string) => nameOf(pid) ?? known.find((p) => p.id === pid)?.name;
+  const nameNow = (pid: string) => known.find((p) => p.id === pid)?.name ?? nameOf(pid);
   const author = (e: Entry) => (e.who_id && nameNow(e.who_id)) || e.who;
   const isBot = (e: Entry) => known.some((p) => p.id === e.who_id && p.bot);
   const toast = useApp.getState().toast;
@@ -76,7 +76,7 @@ export default function ActivityBody() {
   useEffect(() => {
     if (owner) people.list().then((l) => setKnown(l.map((p) => ({ id: p.id, name: p.name, bot: p.role === "assistant" || p.role === "claude", gone: !!p.revoked_at })))).catch(() => {});
   }, [owner, tick]);
-  const filterBy = [...roster, ...known.filter((p) => p.bot && !p.gone)];
+  const filterBy = known.length ? known.filter((p) => !p.gone) : roster;
 
   const restore = async (e: Entry) => {
     setBusy(e.id);
