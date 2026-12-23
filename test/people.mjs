@@ -74,7 +74,7 @@ ok("the code worked once", await again.has(".getin .pwrong"), await again.text("
 must(await t.api(t.owner, "PATCH", `people/${(await named("Vera")).id}`, { max_devices: 2 }));
 const third = must(await t.api(t.owner, "POST", "invites", { person: (await named("Vera")).id })).join;
 const F = await joinAs(third);
-ok("one device too many is refused, and told why", /as many devices as allowed/.test(await F.text("main")), (await F.text("main")).slice(0, 80));
+ok("one device too many is refused, and told why", await F.says("main", "as many devices as allowed"), (await F.text("main")).slice(0, 80));
 ok("…the owner sees it in the history", must(await t.api(t.owner, "GET", "activity?kind=access&limit=20")).some((e) => e.action === "blocked"));
 await W.ctx.request.fetch(`${at}/me`, { method: "DELETE", headers: { Origin: BASE } });
 await press(F, third);
@@ -87,7 +87,7 @@ await A.has("#groupLink .linkbox code");
 const group = await A.text("#groupLink .linkbox code"), G = await joinAs(group, {}, "Gus");
 ok("someone joins with the group link and a name", await G.loaded() && (await named("Gus")).role === "member");
 const twin = await joinAs(group, {}, "Gus");
-ok("a name that is taken is refused, and can be changed", /already has this name/.test(await twin.text("main")));
+ok("a name that is taken is refused, and can be changed", await twin.says("main", "already has this name"));
 await A.clickText("#groupLink button", /Turn it off/);
 ok("switched off, it lets nobody in", await until(async () => (await again.p.goto(group)).status() === 404));
 
