@@ -1,5 +1,6 @@
 // What an assistant needs to know to work on a trip (get_instructions). Trip details (name, dates, people, languages, the
 // trip's own categories, filters and fields) come from the trip; the default categories from lib/shared.js.
+import { BRAND } from "../../lib/brand.js";
 import { STAY_TYPES, tripCategories, tripFields, tripTags } from "../../lib/shared.js";
 
 const BODY = `Data: doc trip/config (title, city, dates, map area, travel/units, the trip's own categories and quick filters: get_trip_config / update_trip_config), doc trip/brief {text, tr} (flights, stays, bookings, taste, to-dos: read it first) and collection places (one doc per place).
@@ -64,7 +65,7 @@ __SUBS__
   WHAT YOU MAY DO: change places and the brief. Deleting (and bringing back) places__DELETE__, changing settings, templates and languages__SETTINGS__.
     Only the owner changes this, in the app's trip settings. You can't manage people or see their devices.
 
-  SHAPING THE TRIP (only when the owner asks; the full playbook is docs/BUILD-A-MAP.md in the trip-map repo):
+  SHAPING THE TRIP (only when the owner asks; the full playbook is docs/BUILD-A-MAP.md in the ${BRAND.slug} repo):
     Templates (apply_template): city (default), nature (hiking: topo map, distances only, fields km/ascent/level/hours/loop),
     road (driving times), beach (family), ski (topo). A template replaces categories, filters, quick, ideas and fields.
     5–8 categories, each a different decision; sub-categories for what people choose between; never rename a key in use.
@@ -118,6 +119,6 @@ export function instructions({ config, people, base, me, langs }) {
     TRSHAPE: others.length ? others.map((l) => `"${l.code}": {...}`).join(", ") : "none yet: English only",
     DELETE: allowed("delete"), SETTINGS: allowed("settings"),
   };
-  const head = `This is a private trip map app: "${line(config.title || "Trip")}"${config.city ? ` in ${line(config.city)}` : ""}${dates}, at ${base}.\n`;
+  const head = `This is a private trip map app: "${line(config.title || BRAND.name)}"${config.city ? ` in ${line(config.city)}` : ""}${dates}, at ${base}.\n`;
   return head + BODY.replace(/__([A-Z]+)__/g, (m, k) => parts[k] ?? m); // in one pass: a name from the trip is never replaced again
 }
