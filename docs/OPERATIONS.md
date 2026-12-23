@@ -67,9 +67,13 @@ For the whole Cloudflare account, per day until 00:00 UTC (as of December 2026:
 | 100,000 Worker requests, 100,000 object requests | Opening a trip: a few. A new phone also fetches the photos, many in one request. Pages and code files cost nothing |
 | 13,000 GB-s of object time | An object counts while it works, and sleeps while phones are only connected |
 | 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: not several of them in one day |
-| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under Settings → *Numbers and storage*. A full trip drops the oldest versions in its history by itself; *Make room* there removes deleted places, all older versions and their photos for good (it asks for the owner's passkey) |
+| 5 GB stored, in all | Photos. 250 MB per trip at most: [when a trip is full](#when-a-trip-is-full) |
 
 Over a daily limit the site answers with errors until the next day; phones go on with their own copy and send their edits later. Nothing is charged on the free plan.
+
+### When a trip is full
+Settings → *Numbers and storage* shows how much a trip uses. A full trip drops the oldest versions in its history by itself.
+*Make room* there removes deleted places, all older versions and their photos for good. It asks for the owner's passkey.
 
 ## Tests
 ```sh

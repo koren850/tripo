@@ -33,7 +33,7 @@ One Cloudflare Worker is the whole site. What its parts agree on, in detail: [CO
 | `worker/mcp/` | The connector for assistants: its tools and instructions |
 | `worker/auth.js`, `passkeys.js`, `tokens.js` | Sessions, invitations, passkeys |
 | `worker/registry.js` | The list of trips, page addresses, the host, codes and limits on guessing |
-| `lib/` | Rules shared by app, Worker and scripts: `schema.js` (documents, roles, limits), `shared.js` (settings, categories), `merge.js` (partial edits), `archive.js` (export and import), `presets.js` (templates), `geo.js` (map services and maths), `maplink.js` (pins in pasted links), `brand.js` (the name) |
+| `lib/` | Rules shared by app, Worker and scripts ([below](#the-shared-files-in-lib)) |
 | `web/src/data/` | The app's data: `sync.ts`, `outbox.ts` (unsent edits), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
 | `web/src/map/` | The map, its source and "save offline" |
 | `web/src/ui/`, `web/src/styles/`, `web/src/i18n/` | Screens, styles (tokens first), languages |
@@ -41,6 +41,16 @@ One Cloudflare Worker is the whole site. What its parts agree on, in detail: [CO
 | `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `notices`, moving an old trip |
 | `translations/` | Ready-made Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
+
+### The shared files in lib
+- `schema.js`: documents, roles, limits
+- `shared.js`: settings and categories
+- `merge.js`: partial edits
+- `archive.js`: export and import
+- `presets.js`: templates
+- `geo.js`: map services and maths
+- `maplink.js`: pins in pasted links
+- `brand.js`: the name
 
 ## Writing
 Every write, from the app, the API or an assistant, goes through `write()` in `worker/trip/store.js`. In one transaction it checks the document, checks who may

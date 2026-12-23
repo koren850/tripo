@@ -189,3 +189,16 @@ test("npm run update works where git knows no name, and says what git says when 
     assert.equal(git(dir, "log", "-1", "--format=%an, %s"), "npm run update, Update to v2.0.10");
   }
 });
+
+/* ---------- npm run check:repo ---------- */
+test("check-repo refuses a picture nobody listed, and pictures in docs/ that are too heavy together", () => {
+  const dir = join(temp, "pictures"), look = () => spawnSync(process.execPath, [script("check-repo.mjs"), dir], { encoding: "utf8" });
+  mkdirSync(join(dir, "docs"), { recursive: true }); git(dir, "init", "-qb", "main");
+  put(dir, { "a.txt": "text\n" }); commit(dir, "text");
+  assert.equal(look().status, 0, look().stderr);
+  const webp = (bytes) => Buffer.concat([Buffer.from("RIFF0000WEBP"), Buffer.alloc(bytes, 1)]);
+  put(dir, { "docs/a.webp": webp(3e6) }); git(dir, "add", "-A");
+  assert.match(look().stderr, /not on the list: "docs\/a\.webp [0-9a-f]{40}"/); assert.doesNotMatch(look().stderr, /MB together/);
+  put(dir, { "docs/b.webp": webp(2.5e6) }); git(dir, "add", "-A");
+  assert.match(look().stderr, /pictures in docs\/ are 5\.5 MB together/);
+});

@@ -1,13 +1,19 @@
+# Newer versions of the libraries, once a month, as one pull request for each kind. GitHub reads this file also in the copies
+# the "Deploy to Cloudflare" button makes, and it has no way to limit it to this project. So it is kept rare; people can delete the file
+# in their copy (README, "Keep it up to date"). Security alerts don't depend on it: they are a setting of the repository.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

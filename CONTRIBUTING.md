@@ -13,8 +13,7 @@ service ([what it is not](README.md#what-it-is-not)).
 ## Set up
 Node.js 22.19 or newer (`.nvmrc`), and git.
 ```sh
-npm ci
-npm run demo                          # the app with an invented trip
+npm run demo                          # the app with an invented trip (the first time it runs npm ci for you)
 npx playwright install chromium       # once, for the browser tests
 ```
 To work on the app with your changes showing at once: copy `.dev.vars.example` to `.dev.vars` and fill in a setup secret of 20 characters or more,
@@ -44,5 +43,6 @@ By sending a change you agree that it is published under the [AGPL-3.0](LICENSE)
 ## Releasing (for the maintainer)
 1. `npm version <new version> --no-git-tag-version`, and commit it. The version and the tag must match: `npm run update` goes by them.
 2. All checks on GitHub are green. `node scripts/translations.mjs` and `node scripts/notices.mjs` have nothing left to do.
-3. After a visible change: `node scripts/screenshots.mjs`, look at the pictures, and add them to the list in `scripts/check-repo.mjs`.
+3. After a visible change: `npm run screenshots`. Look at every picture, then add the lines it prints to the list in
+   `scripts/check-repo.mjs`. Keep the old lines: old pictures stay in the history. All pictures in `docs/` together stay below 5 MB.
 4. `git tag v<version>`, push it, and write the release notes for people who use the app. Say first if they must do something.

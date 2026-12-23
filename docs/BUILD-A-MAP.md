@@ -24,13 +24,21 @@ also in the history and can be undone.
 Chosen when the trip is made (*What kind of trip?*), or later: Settings → Categories and filters → Start from a template, or
 `apply_template {name}`.
 
-| Template | Categories (keys) | Place fields | Own filters | Built-in filters | Map | Distances |
-|---|---|---|---|---|---|---|
-| `city` (default) | Food, Cafés & sweets, Bars & nightlife, Experiences, Action & fun, Sights, Museums & art, Hidden gems, Markets, Shopping (`food, sweets, drinks, activity, action, sight, museum, hidden, market, shopping`) | none | none | veg, indoor, free, calm | streets | walk |
-| `nature` | Trails `trail`, Peaks & viewpoints `peak`, Lakes & water `water`, Huts & food `hut`, Nature `nature`, Villages & culture `village`, Practical `practical` | Difficulty `level` (easy/moderate/hard), Distance `km`, Ascent `ascent` (m), Duration `hours`, Loop `loop` | 👟 Easy, ⏱️ Under 10 km, 💧 Water | free | **topo** | **hike** |
-| `road` | Stops & sights `stop`, Scenic drives `drive`, Nature `nature`, Food `food`, Activities `fun`, On the road `practical` | Drive `km`, EV charging `ev` | 🧒 Kids | veg, free | streets | **drive** |
-| `beach` | Beaches `beach`, Kids & family `kids`, Food `food`, Activities `activity`, Sights & towns `sight`, Shops & markets `shopping` | none | 🧒 Kids, ⛱️ Shade | all four | streets | walk |
-| `ski` | Slopes `slope`, Lifts `lift`, Mountain food `hut`, Après-ski `apres`, Rental & school `rental`, Off the slopes `other` | Length `km`, Top `top` (m) | 🟢 Beginner | veg, indoor | **topo** | walk |
+| Template | Categories (keys) |
+|---|---|
+| `city` (default) | Food, Cafés & sweets, Bars & nightlife, Experiences, Action & fun, Sights, Museums & art, Hidden gems, Markets, Shopping (`food, sweets, drinks, activity, action, sight, museum, hidden, market, shopping`) |
+| `nature` | Trails `trail`, Peaks & viewpoints `peak`, Lakes & water `water`, Huts & food `hut`, Nature `nature`, Villages & culture `village`, Practical `practical` |
+| `road` | Stops & sights `stop`, Scenic drives `drive`, Nature `nature`, Food `food`, Activities `fun`, On the road `practical` |
+| `beach` | Beaches `beach`, Kids & family `kids`, Food `food`, Activities `activity`, Sights & towns `sight`, Shops & markets `shopping` |
+| `ski` | Slopes `slope`, Lifts `lift`, Mountain food `hut`, Après-ski `apres`, Rental & school `rental`, Off the slopes `other` |
+
+| Template | Place fields | Own filters | Built-in filters | Map | Distances |
+|---|---|---|---|---|---|
+| `city` | none | none | veg, indoor, free, calm | streets | walk |
+| `nature` | Difficulty `level` (easy/moderate/hard), Distance `km`, Ascent `ascent` (m), Duration `hours`, Loop `loop` | 👟 Easy, ⏱️ Under 10 km, 💧 Water | free | **topo** | **hike** |
+| `road` | Drive `km`, EV charging `ev` | 🧒 Kids | veg, free | streets | **drive** |
+| `beach` | none | 🧒 Kids, ⛱️ Shade | all four | streets | walk |
+| `ski` | Length `km`, Top `top` (m) | 🟢 Beginner | veg, indoor | **topo** | walk |
 
 A template replaces the categories, sub-categories, own filters, built-in filter choice, search ideas and place fields.
 It also sets the map style and distances (`city` puts back the street map and walking times). It doesn't touch places.

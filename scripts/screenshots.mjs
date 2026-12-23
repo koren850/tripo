@@ -37,17 +37,24 @@ async function device(options) {
   p.on("pageerror", (e) => console.error(String(e)));
   return p;
 }
-/** Open an invitation, press Join, and wait until the trip is there and live. */
-async function joinTrip(p, link) {
-  await p.goto(link);
-  await p.click("form button");
+const signedIn = new Map(); // trip and person → the cookies they got
+/** Open a trip as someone and wait until it is there and live. The first time they press Join; later pictures use the same
+ *  sign-in again, because a person may have only a few devices. t: {trip, invite} */
+async function openTrip(p, t, person) {
+  const key = `${t.trip.id} ${person}`, cookies = signedIn.get(key);
+  if (cookies) { await p.context().addCookies(cookies); await p.goto(`${site.url}/${t.trip.slug}/`); } else {
+    await p.goto(await t.invite(person));
+    await p.click("form button");
+  }
   await p.waitForSelector("#scroll .card");
   await p.waitForSelector(".livedot.on");
   await p.evaluate(() => /** @type {any} */ ([...document.querySelectorAll("#scroll button")].find((b) => b.textContent === "Got it"))?.click()); // the first hint
+  if (!cookies) signedIn.set(key, await p.context().cookies());
   return p;
 }
 /** The page as a PNG, once it has stopped changing: the map's tiles, its names and the photos are all there. */
 async function still(p) {
+  await p.mouse.move(0, 0); // nothing looks touched
   await p.addStyleTag({ content: "#toast,.toast{visibility:hidden}" });
   await p.waitForLoadState("networkidle", { timeout: LIMIT }).catch(() => {});
   const take = () => p.screenshot({ animations: "disabled", caret: "hide" });
@@ -84,8 +91,8 @@ async function pair(left, right, finger) {
 }
 
 try {
-  const { trip, host, invite } = await fillSite(site), hike = await addHike(site, host);
-  const ben = async (options = PHONE) => joinTrip(await device(options), await invite("ben"));
+  const lisbon = await fillSite(site), { trip, host } = lisbon, hike = await addHike(site, host);
+  const ben = async (options = PHONE) => openTrip(await device(options), lisbon, "ben");
   /** Every picture by its name; the unit tests compare these names with the ones the README and the guides show. */
   const PICTURES = {
     "map-phone": async (name) => { await save(await ben(), name); },
@@ -93,14 +100,18 @@ try {
     "list-phone": async (name) => { const p = await ben(); await p.locator("#grab").click(); await scrollTo(p, ".card"); await save(p, name); },
     "place-phone": async (name) => { const p = await ben(); await openPlace(p, "canela"); await p.locator("#grab").click(); await save(p, name); },
     "map-laptop": async (name) => { const p = await ben(LAPTOP); await openPlace(p, "miradouro-gatos"); await save(p, name); },
-    "hike-phone": async (name) => { const p = await joinTrip(await device(PHONE), await hike.invite("ben")); await openPlace(p, "marmot-path"); await save(p, name); },
-    "home-phone": async (name) => { const p = await ben(); await joinTrip(p, await hike.invite("ben")); await p.goto(`${site.url}/`); await p.waitForSelector(".tcard"); await save(p, name); },
-    "new-trip-kind": async (name) => { const p = await device(PHONE); await signIn(p, host); await p.goto(`${site.url}/#new/style`); await p.waitForSelector(".style"); await save(p, name); },
-    "invite-phone": async (name) => { const p = await device(PHONE); await signIn(p, trip.owner); await p.goto(`${site.url}/${trip.slug}/`); await p.waitForSelector("#scroll .card"); await press(p, "#menuPeople"); await p.waitForSelector(".prow"); await save(p, name); },
+    "hike-phone": async (name) => { await save(await openTrip(await device(PHONE), hike, "ben"), name); },
+    "hike-place": async (name) => { const p = await openTrip(await device(PHONE), hike, "ben"); await openPlace(p, "marmot-path"); await p.locator("#grab").click(); await save(p, name); },
+    "home-phone": async (name) => { const p = await ben(); await openTrip(p, hike, "ben"); await p.goto(`${site.url}/`); await p.waitForSelector(".tcard"); await save(p, name); },
+    "new-trip-kind": async (name) => { const p = await device({ ...PHONE, viewport: { width: 390, height: 960 } }); await signIn(p, host); await p.goto(`${site.url}/#new/style`); await p.waitForSelector(".style"); await save(p, name); },
+    "invite-phone": async (name) => { const p = await device(PHONE); await signIn(p, trip.owner); await p.goto(`${site.url}/${trip.slug}/`); await p.waitForSelector("#scroll .card"); await press(p, "#menuPeople"); await p.waitForSelector(".prow");
+      // The link in it leads to this computer's own site, which is gone when the pictures are done.
+      const form = p.locator("form.pblock", { hasText: "Invite someone" }); await form.locator("input").first().fill("Olga"); await form.locator("button.primary").click();
+      await p.locator("canvas, svg.qr, .qr").first().waitFor(); await save(p, name); },
     "offline-phone": async (name) => { const p = await ben(); await p.click("#offBtn"); await p.click("#mapSave"); await p.waitForSelector("#mapRemove"); await save(p, name); },
     live: async (name) => {
       const size = { viewport: { width: LIVE.width, height: LIVE.height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-      const a = await joinTrip(await device(size), await invite("ben")), b = await joinTrip(await device({ ...size, colorScheme: "dark" }), await invite("mia"));
+      const a = await openTrip(await device(size), lisbon, "ben"), b = await openTrip(await device({ ...size, colorScheme: "dark" }), lisbon, "mia");
       for (const p of [a, b]) { await openPlace(p, "canela"); await still(p); }
       const before = [await still(a), await still(b)], box = await a.locator("#tDone").boundingBox(), finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       await a.click("#tDone");

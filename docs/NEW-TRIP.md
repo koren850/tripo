@@ -18,33 +18,34 @@ Choose one of the two ways.
 ```sh
 git clone https://github.com/koren850/tripopotamus.git
 cd tripopotamus
-npm ci
 npm run setup
 ```
-`npm run setup` signs you in to Cloudflare in the browser, builds the app, makes the setup secret and sends everything. It ends with your
+`npm run setup` fetches what it needs (some minutes, the first time), signs you in to Cloudflare in the browser, builds the app, makes the setup secret and sends everything. It ends with your
 address and the secret, shown once. If you belong to several Cloudflare accounts, it asks which one. On a new account it
 also asks to register a *workers.dev subdomain*: answer yes and choose any name, it is the middle part of your address.
 To give the site another name, change `name` in `wrangler.jsonc` first.
 
 **Settle the address now.** Passkeys, sign-ins and apps on home screens belong to one address. To use a domain of your own that is
-on Cloudflare: dashboard → Workers → your site → Settings → Domains & Routes → Add. Do it before anyone joins.
+on Cloudflare: dashboard → Workers & Pages → your site → Settings → Domains & Routes → Add. Do it before anyone joins.
 
 ## 2. Your passkey (once)
 Open `https://<your address>/setup`, paste the setup secret, press **Continue**, then **Create your passkey**.
-**You should see** the list of trips, still empty. From now on your passkey opens it.
+**You should see** a button, **Make your first trip**. From now on your passkey opens this page.
 
 Add a second passkey on another device under **Passkeys and log of this site**, on the page with all your trips. If you lose them
 all, the setup secret lets you make a new one.
 
 ## 3. Make the trip
-Open your address and press **New trip**.
+<img align="right" src="shots/new-trip-kind.webp" width="220" alt="Making a trip, step 3 of 4: What kind of trip?">
+
+Press **Make your first trip** on `/setup`, or **New trip** on your address.
 1. **Where to?** A town, a region or a country. The map opens there.
 2. **When?** The days, if you know them.
 3. **What kind of trip?** City, nature and hiking, road trip, beach, ski. This chooses the categories, filters and distances. You can
    change all of it later.
 4. **A name, and yours.** Someone else will own the trip? Tick that, and you get an invitation to send them.
 
-Then you create a passkey once more: each trip has its own. **You should see** the map, and a list of first steps.
+Then you create a passkey once more: each trip has its own. **You should see** the map, and a list of first steps. <br clear="right">
 
 ## 4. Fill it
 - **Where you stay:** **+**, category *Stay*, with who sleeps there. If you move during the trip, add each stay with its dates.
@@ -55,18 +56,22 @@ Then you create a passkey once more: each trip has its own. **You should see** t
 - **With Claude:** [below](#7-let-claude-help).
 
 ## 5. Invite the others
-The **⋯** button at the top of the list → **People**.
+<img align="right" src="shots/invite-phone.webp" width="220" alt="An invitation for one person, with a QR code to scan and a link to copy">
+
+The **⋯** button at the top of the list → **People** (while you are alone: **Invite people**).
 - **One person:** *Invite someone*, their name, what they may do, then **Share** or let them scan the code. It works once, for 7 days
   (you can choose 1 to 30). Looking at the link doesn't use it up; pressing **Join the trip** does.
 - **A group:** *Make a group link*, with what they may do, an end, and a largest number of people. Turn it off when all are in.
 
-Then set who sleeps where, so that everyone's distances start at their own door.
+Then set who sleeps where, so that everyone's distances start at their own door. <br clear="right">
 
 ## 6. On each phone, before you leave
+<img align="right" src="shots/offline-phone.webp" width="220" alt="The map with a green tick: saved on this phone">
+
 - Add the app to the home screen. iPhone: Share → Add to Home Screen. It then asks once for a code: get it in the browser under
-  **Trip info → People → Add a phone**. Android: ⋮ → Install app.
+  **⋯ → People → Add a phone**. Android: ⋮ → Install app.
 - On Wi-Fi, photos are saved by themselves. Press **Save map offline** for the map, and wait for the tick.
-- Turn on airplane mode and open the app. **You should see** the list, the pins and the map.
+- Turn on airplane mode and open the app. **You should see** the list, the pins and the map. <br clear="right">
 
 ## 7. Let Claude help
 1. **People → Add an assistant…**, name it, copy its address. Keep the address private: whoever has it can read and change the places.
@@ -88,7 +93,8 @@ also do**. Tips for a good map, for you and for Claude: [BUILD-A-MAP.md](BUILD-A
 ## When something goes wrong
 | What you see | What to do |
 |---|---|
-| "Setup is closed" on `/setup` | The site has no setup secret, or one shorter than 20 characters. `npx wrangler secret put SETUP_SECRET`, or in the dashboard: Workers → your site → Settings → Variables and Secrets |
+| "Setup is closed" on `/setup` | The page says why: no setup secret, or one shorter than 20 characters. In the Cloudflare dashboard: Workers & Pages → your site → Settings → Variables and Secrets. Or on a computer: `npx wrangler secret put SETUP_SECRET` |
+| `/setup` works, but the app itself doesn't open | On `/setup`, under *If the app itself does not open*, you can make a trip with only a name |
 | `npm run setup` stopped halfway | Do what it says at the end. If it shows a setup secret, save it, then `npm run deploy` finishes the job |
 | `npm run setup` says the site is there already, but you never saw its secret | Choose a new one of 20 characters or more with `npx wrangler secret put SETUP_SECRET`, then `npm run deploy` |
 | The new address doesn't open, or shows a certificate error | A new address needs a few minutes |

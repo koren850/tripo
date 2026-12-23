@@ -19,7 +19,7 @@ test("links between the docs lead somewhere", () => {
   const dead = [];
   for (const f of docs) for (const m of read(f).matchAll(/\]\(([^)\s]+)\)|(?:src|srcset)="([^"]+)"/g)) {
     const [path, hash] = (m[1] || m[2]).split("#");
-    if (/^[a-z]+:/.test(path) || path.startsWith("docs/shots/") || path.startsWith("…")) continue;
+    if (/^[a-z]+:/.test(path) || path.startsWith("…")) continue;
     const to = path ? normalize(join(dirname(f), path)) : f;
     if (!existsSync(join(root, to))) dead.push(`${f}: ${m[1] || m[2]}`);
     else if (hash && to.endsWith(".md") && !anchors(read(to)).has(hash)) dead.push(`${f}: ${m[1]}`);
@@ -33,16 +33,20 @@ test("commands and files named in the docs exist", () => {
     const text = read(f);
     for (const [, name] of text.matchAll(/npm run ([\w:-]+)/g)) if (!pkg.scripts[name]) wrong.push(`${f}: npm run ${name}`);
     for (const [path] of text.matchAll(/(?<![\w./<~-])(?:scripts|test|worker|lib|web|docs|static|translations)\/[\w./-]*\w/g)) {
-      if (path.startsWith("docs/shots") || path === "test/shots") continue; // pictures, made by a script
+      if (path === "test/shots") continue; // made by a test
       if (!existsSync(join(root, path)) && !existsSync(join(root, dirname(f), path))) wrong.push(`${f}: ${path}`);
     }
   }
   assert.deepEqual(wrong, []);
 });
 
-test("the pictures in the README are the ones scripts/screenshots.mjs takes", () => {
-  const shown = [...read("README.md").matchAll(/docs\/shots\/([\w-]+)\.png/g)].map((m) => m[1]), taken = [...read("scripts/screenshots.mjs").matchAll(/shot\(\w+, "([\w-]+)"\)/g)].map((m) => m[1]);
-  assert.deepEqual(shown.sort(), taken.sort());
+test("the pictures in the docs are the ones npm run screenshots takes, no more and no fewer", () => {
+  const shown = new Set(docs.flatMap((f) => [...read(f).matchAll(/="(?:docs\/)?shots\/([\w-]+)\.(?:webp|gif)"/g)].map((m) => m[1])));
+  const list = /const PICTURES = \{([\s\S]*?)\n {2}\};/.exec(read("scripts/screenshots.mjs"))?.[1] || "";
+  const taken = [...list.matchAll(/^ {4}"?([\w-]+)"?: async/gm)].flatMap((m) => (m[1] === "live" ? ["live", "live-still"] : [m[1]]));
+  assert.ok(taken.length > 5);
+  assert.deepEqual([...shown].sort(), taken.sort());
+  assert.deepEqual(files.filter((f) => f.startsWith("docs/shots/")).map((f) => f.replace(/^docs\/shots\/|\.\w+$/g, "")).sort(), taken);
 });
 
 test("nothing is left of the version with one site per trip", () => {

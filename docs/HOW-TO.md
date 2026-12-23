@@ -17,11 +17,15 @@ An assistant may change settings and languages, or delete places, only if an own
 | Add many | **+ → Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
-| Photo | Edit → **Upload photo** (made smaller on the phone) | `set_place_photo {id, url: "https://commons.wikimedia.org/wiki/File:…"}`: a file of Wikimedia Commons, by its page or address, at most 1.8 MB. Its author and licence are kept. [Other sites](OPERATIONS.md#photos-from-other-sites) |
+| Photo | Edit → **Upload photo** (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
 | Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
 | Delete | Edit → **Delete** (owners) | `delete_place {id}` |
 | Undo anything | **History**, or the place's own → Restore | `get_history {id}`, then `restore_version {entry}` |
 | Find | search | `search_places {query}`, `list_places` |
+
+### Photos by address
+`url` is a file of Wikimedia Commons, by its page (`https://commons.wikimedia.org/wiki/File:…`) or its own address, at most
+1.8 MB. Its author and licence are kept. Photos from [other sites](OPERATIONS.md#photos-from-other-sites) need a setting.
 
 All fields and the research rules are in what `get_instructions` returns, filled in for the trip.
 
@@ -98,13 +102,16 @@ Categories: `tr: {<code>: {name, subs: {<key>: name}}}`. Fields: `tr: {<code>: {
 
 ## The map
 - **The area** is `bounds`. To find numbers for it, open [openstreetmap.org](https://www.openstreetmap.org), frame the region, and press **Export**: left is west, bottom south, right east, top north. "Where am I" works inside it.
-- **Offline:** each person presses **Save map offline** on their phone. At most 3,000 tiles and 50 MB, which is OpenFreeMap's rule. An area over 50 MB is saved with less detail at its edges, one over 3,000 tiles (about 70 by 70 km) not at all: make `offline` smaller. After a change
-  of the area, the button offers to save again.
+- **Offline:** each person presses **Save map offline** on their phone. At most 3,000 tiles and 50 MB, which is OpenFreeMap's rule.
+  An area over 50 MB is saved with less detail at its edges. One over 3,000 tiles (about 70 by 70 km) is not saved at all: make
+  `offline` smaller. After a change of the area, the button offers to save again.
 - **Names on the map** are in the reader's language where OpenStreetMap has them, otherwise in Latin letters or as they are written there.
 - **Outdoors** shows paths and peaks more clearly. There are no contour lines and no marked routes.
 
 ## Trip info (flights, bookings, to-dos)
-In the app: the bag → **Edit**. By connector: `get_trip_brief`, then `update_trip_brief {append}` for one more line, or `{text}` with the whole new text (`**bold**`, `## heading`, `- list`, `[link](https://…)`). Translations: `{tr: {pt: {text}}}`.
+In the app: the **⋯** button at the top of the list → **Trip info** → **Edit**.
+By connector: `get_trip_brief`, then `update_trip_brief {append}` for one more line, or `{text}` with the whole new text
+(`**bold**`, `## heading`, `- list`, `[link](https://…)`). Translations: `{tr: {pt: {text}}}`.
 Replacing the English text without `tr` drops its old translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
