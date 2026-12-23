@@ -460,7 +460,7 @@ All are stored as text.
 | `erasing` | time | Set just before the trip is erased for good. From then on it can't be brought back |
 | `seq` | number | The last change of a document. Uploads and sign-ins don't count |
 | `bytes` | number | What the trip holds, for `LIMITS.tripBytes` |
-| `importing` | JSON: `{key, seq, last, mark, photos, again?, before?}` | From an import's `begin` to its `finish` or `cancel`. `key` is the archive's fingerprint; the rest is what cancelling needs (`Running` in `worker/routes/archive.js`) |
+| `importing` | JSON: `{key, seq, last, mark, moved, photos, again?, before?}` | From an import's `begin` to its `finish` or `cancel`. `key` is the archive's fingerprint; the rest is what cancelling needs (`Running` in `worker/routes/archive.js`) |
 | `imported` | JSON: `{key, at, result}` | The last import that finished. Lets the same file be recognised |
 | `was:<col>/<id>` | JSON: a row of `docs` | A document that a running import replaced, such as the settings. Goes with `finish` or `cancel` |
 | `import_token` | JSON: `{hash, person, until, used?}` | The script's token. Goes when an owner cancels the import, or signs everyone out; otherwise in the daily clean-up after `until` |
