@@ -73,7 +73,9 @@ await G.click("#meetBtn"); await G.click("#meetGps"); await G.click("#meetPick")
 const picked = await G.p.evaluate(() => { const m = /** @type {any} */ (window).__map, p = m.containerPointToLatLng([200, 300]); m.fire("click", { latlng: p, containerPoint: m.latLngToContainerPoint(p) }); return p; });
 await G.until(() => document.querySelector("#meetShare") && !(/** @type {any} */ (document.querySelector("#meetShare")).disabled));
 await gps(G, 38.7, -9.2); await sleep(200);
-await G.click("#meetShare"); await G.has(".meetbar");
+// …and once more to choose another point, but then the first one is shared after all
+await G.click("#meetPick"); await G.has("#pickHint"); await G.click("#meetShare"); await G.has(".meetbar");
+ok("shared: the map waits for no point any more", await G.gone("#pickHint", 3000));
 const shared = (must(await t.api(t.owner, "GET", "docs")).docs).find((x) => x.col === "meet" && x.data)?.data;
 ok("a point picked on the map is what is shared, not the phone's position that comes later", !!shared && Math.abs(shared.lat - picked.lat) < 1e-4 && Math.abs(shared.lng - picked.lng) < 1e-4, JSON.stringify([shared?.lat, shared?.lng, picked]));
 const label = () => G.p.evaluate(() => { const m = document.querySelector(".meetpin")?.parentElement; return `${m?.getAttribute("aria-label")} | ${m?.textContent}`; });

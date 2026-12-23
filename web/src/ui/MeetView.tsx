@@ -36,6 +36,8 @@ export default function MeetBody() {
   const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null), [how, setHow] = useState<"" | "gps" | "map">("");
   const [note, setNote] = useState(""), [hours, setHours] = useState(3), [busy, setBusy] = useState(false);
   const asked = useRef(0); // which question the phone's position answers: none any more once a point is picked on the map
+  // Another pin, or another screen: nothing is asked any more, neither the phone nor for a tap on the map.
+  useEffect(() => () => { asked.current++; useApp.setState({ picking: null }); }, [sel]);
   const open = sel ? meets.find((m) => m.id === sel) : null;
 
   useUnsaved(!open && (!!pt || !!note.trim()));
