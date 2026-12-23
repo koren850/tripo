@@ -39,12 +39,13 @@ const short = (v) => {
   const s = typeof v === "string" ? v : JSON.stringify(v);
   return s.length > 300 ? s.slice(0, 300) + "…" : v;
 };
+const PEOPLE_LISTS = ["for", "guests"]; // at most 60 ids each: kept whole, so the history can say who was added or taken off
 /** {field: [before, after]}, long values cut (the whole document is in the history row's snapshot). */
 function diff(prev, next) {
   /** @type {Record<string, [unknown, unknown]>} */
-  const out = {};
+  const out = {}, value = (k, v) => (PEOPLE_LISTS.includes(k) ? v ?? null : short(v));
   for (const k of new Set([...Object.keys(prev || {}), ...Object.keys(next || {})]))
-    if (!NOISE.includes(k) && JSON.stringify(prev?.[k]) !== JSON.stringify(next?.[k])) out[k] = [short(prev?.[k]), short(next?.[k])];
+    if (!NOISE.includes(k) && JSON.stringify(prev?.[k]) !== JSON.stringify(next?.[k])) out[k] = [value(k, prev?.[k]), value(k, next?.[k])];
   return out;
 }
 /** What the history calls a document. A mark is called by its place. */
@@ -55,7 +56,7 @@ function nameOf(db, col, id, doc) {
 
 /* ---------- writing ---------- */
 /**
- * Create, replace, patch, delete or restore one document. A write already done (same opId) answers with the document as it
+ * Create, replace, patch, delete or restore one document. A write already done (same opId and document) answers with the document as it
  * is now and `replayed: true`; that and action "none" are not to be broadcast.
  * @param {DB} db @param {WriteRequest} req @returns {Written | Failure}
  */
@@ -68,7 +69,7 @@ function apply(db, { actor, col, id, mode, body = null, opId, baseVersion }, not
   if (!MODES.includes(mode)) return fail("invalid_argument", "unknown mode");
   if (opId != null) {
     if (typeof opId !== "string" || !OP_ID.test(opId)) return fail("invalid_argument", "x-op-id: 8 to 64 letters and digits");
-    const done = replay(db, opId);
+    const done = replay(db, opId, col, id);
     if (done) return done;
   }
   if (baseVersion != null && !(Number.isInteger(baseVersion) && baseVersion >= 0)) return fail("invalid_argument", "x-base-version: a version number");
@@ -128,11 +129,14 @@ function apply(db, { actor, col, id, mode, body = null, opId, baseVersion }, not
   return { ok: true, action, seq: newSeq, version: newVersion, data: next, changes };
 }
 
-/** The answer to a write that was already done. @param {DB} db @param {string} opId @returns {Written | null} */
-function replay(db, opId) {
+/** The answer to a write that was already done. An id used for another document is refused: "done" would lose this write.
+ *  @param {DB} db @param {string} opId @param {Collection} col @param {string} id @returns {Written | Failure | null} */
+function replay(db, opId, col, id) {
   const op = /** @type {{result: string} | undefined} */ (db.all("SELECT result FROM ops WHERE op_id = ?", opId)[0]);
   if (!op) return null;
-  const { action, col, id } = JSON.parse(op.result), row = rowOf(db, col, id);
+  const { action, ...of } = JSON.parse(op.result);
+  if (of.col !== col || of.id !== id) return fail("invalid_argument", "x-op-id: already used for another document");
+  const row = rowOf(db, col, id);
   return { ok: true, action, seq: row?.seq || 0, version: row?.version || 0, data: dataOf(row), changes: {}, replayed: true };
 }
 
