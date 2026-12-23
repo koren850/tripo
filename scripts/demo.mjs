@@ -25,7 +25,7 @@ async function stop(code = 0) {
   await site?.stop();
   process.exit(code);
 }
-for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => { console.log("\nStopping. The demo trip is gone."); stop(); });
+for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => { if (!stopping) console.log("\nStopping. The demo trip is gone."); stop(); }); // npm passes a second one on
 
 try {
   console.log("1/3  Building the app…");
