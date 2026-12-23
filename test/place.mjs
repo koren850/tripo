@@ -81,10 +81,12 @@ await shows(A, "t-broken"); await A.openPlace("t-broken");
 ok("a missing photo gives a plain card, not a broken picture", await A.has(".nopic") && !await A.count(".gstrip img"));
 
 /* ---------- delete and Undo ---------- */
+await B.toList(); await shows(B, "t-broken");
 await A.click("#del"); await A.click("#delYes");
 ok("deleting says so, with Undo", await A.says("#undo", "Deleted Test Broken") && await B.gone('[data-id="t-broken"]') && await until(async () => !await get(t, "places", "t-broken")));
 await A.click("#undoBtn");
-ok("Undo brings it back for everyone", await until(async () => (await get(t, "places", "t-broken"))?.data.img === LOST) && await shows(A, "t-broken") && await shows(B, "t-broken"));
+ok("Undo brings it back", await until(async () => (await get(t, "places", "t-broken"))?.data.img === LOST), await A.toast());
+ok("…for everyone", await shows(A, "t-broken") && await shows(B, "t-broken"));
 await A.ctx.setOffline(true); await A.openPlace("t-broken"); await A.click("#del"); await A.click("#delYes"); await A.gone('[data-id="t-broken"]');
 await A.click("#undoBtn");
 ok("offline too: the delete is never sent", await shows(A, "t-broken") && await A.until(() => !document.querySelector(".syncdot.warn")));
@@ -107,5 +109,6 @@ await S.openPlace("one");
 ok("…and the wishlist star instead of “want”", !await S.count("#tWant") && await S.count(".actbar #tMust") === 1);
 await S.click("#tMust"); ok("…which works", await until(async () => (await get(solo, "places", "one")).data.must === true));
 must(await solo.api(solo.owner, "POST", "people", { name: "Lia", role: "member" }));
+await S.p.reload(); await shows(S, "one"); await S.openPlace("one");
 ok("once someone else is there, “want” appears", await S.has("#tWant"));
 await done();
