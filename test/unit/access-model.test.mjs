@@ -40,14 +40,14 @@ async function walk(seed, steps) {
   let now = 1_800_000_000_000, hadOwner = false, keys = 0;
   const phones = Array.from({ length: 7 }, () => ({ cookie: "" })), links = /** @type {string[]} */ ([]), codes = /** @type {string[]} */ ([]);
   const req = (d, init = {}) => new Request(`${SITE}/t/${TRIP}/api/docs`, { ...init, headers: { Cookie: d.cookie, Origin: SITE } });
-  const actor = (d) => authenticate(db, req(d), { tripId: TRIP, now }), anyone = () => pick(db.all("SELECT * FROM people ORDER BY rowid")), took = (d, c) => { d.cookie = c.split(";")[0]; };
+  const actor = (d) => authenticate(db, req(d), { tripId: TRIP, now }), anyone = () => { const all = /** @type {any[]} */ (db.all("SELECT * FROM people ORDER BY rowid")), waiting = all.filter((p) => p.owner_until); return pick(waiting.length && rnd() < 0.4 ? waiting : all); }, took = (d, c) => { d.cookie = c.split(";")[0]; };
   /** The phones where an owner is signed in. */
   const owners = async () => { const out = []; for (const d of phones) { const a = await actor(d); if (a?.sessionId && P.personOf(db, a.id)?.role === "owner") out.push(d); } return out; };
   const link = async (make) => { const { token, hash } = await newToken(TRIP), r = make(hash); if (!("error" in r)) links.push(token); return r.error || "made"; };
   /** A step of an owner, checked the way the routes do it. */
   const owner = (fresh, change) => async (d) => { const a = await actor(d); if (!a) return "nobody"; const no = P.ownerCheck(db, a, now, { fresh }); return no ? no.error : (await change(a)) ?? "done"; };
   const said = (r) => r.error || "done";
-  /** @type {Record<string, (d: {cookie: string}) => any>} */
+  /** @type {Record<string, (d: {cookie: string}, token?: string) => any>} */
   const STEPS = {
     add: owner(true, (by) => link((tokenHash) => db.tx(() => { const p = P.addPerson(db, { by, now, name: pick(NAMES), role: pick(["viewer", "member", "editor", "owner"]), maxDevices: pick([1, 1, 2]) }); return "error" in p ? p : P.makeInvite(db, { by, now, tokenHash, person: p.id, days: pick([1, 7, 30]) }); }))),
     assistant: owner(true, async (by) => said(P.addPerson(db, { by, now, name: "Claude", role: "assistant", tokenHash: (await newToken(TRIP)).hash }))),
@@ -67,8 +67,15 @@ async function walk(seed, steps) {
     restore: owner(false, (by) => said(P.restorePerson(db, { by, now, id: anyone().id }))),
     out: owner(false, (by) => said(P.signOutPerson(db, { by, now, id: anyone().id, except: by.sessionId }))),
     lockdown: owner(true, (by) => (rnd() < 0.2 ? said(P.signOutEveryone(db, { by, now, except: by.sessionId, assistants: rnd() < 0.5 })) : "not now")),
-    async join(d) {
-      const before = (await actor(d))?.id, token = rnd() < 0.6 ? links[links.length - 1] : pick(links), one = db.all("SELECT * FROM people"), counts = Object.fromEntries(one.map((p) => [p.id, P.listPeople(db, true, now).find((x) => x.id === p.id)?.devices?.length]));
+    /** Someone who is signed in gets an invitation for one more phone. */
+    more: owner(true, async (by) => {
+      const a = await actor(pick(phones));
+      if (!a?.sessionId) return "nobody there";
+      const r = await link((tokenHash) => P.makeInvite(db, { by, now, tokenHash, person: a.id }));
+      return r === "made" ? STEPS.join(pick(phones), links[links.length - 1]) : r;
+    }),
+    async join(d, token = rnd() < 0.6 ? links[links.length - 1] : pick(links)) {
+      const before = (await actor(d))?.id, one = db.all("SELECT * FROM people"), counts = Object.fromEntries(one.map((p) => [p.id, P.listPeople(db, true, now).find((x) => x.id === p.id)?.devices?.length]));
       const res = await join(new Request(`${SITE}/join/${token}`, { method: "POST", headers: { Origin: SITE, Cookie: d.cookie }, body: new URLSearchParams({ name: pick(NAMES), ...(rnd() < 0.3 ? { once: "o".repeat(32) } : {}) }) }), { db, tripId: TRIP, secret: token.split("~")[1], now });
       const c = res.headers.get("Set-Cookie");
       if (c) took(d, c);
@@ -104,6 +111,8 @@ async function walk(seed, steps) {
     },
     async leave(d) { const a = await actor(d); if (!a?.sessionId) return "nobody"; P.endSessions(db, a.id, now, { sessionId: a.sessionId }); return "out"; },
     host: async () => (rnd() < 0.1 || !(await owners()).length ? link((tokenHash) => P.ownerInvite(db, { now, tokenHash })) : "not now"),
+    /** An owner who lost every passkey comes back with the host's invitation. */
+    async lost(d) { await link((tokenHash) => P.ownerInvite(db, { now, tokenHash })); await STEPS.join(d, links[links.length - 1]); return STEPS.passkey(d); },
     wait() { now += pick([1, 60_000, 6 * 60_000, DAY, 8 * DAY]); if (rnd() < 0.3) P.purgeAccess(db, now); return "later"; },
   };
   try {
@@ -112,7 +121,7 @@ async function walk(seed, steps) {
     took(first, /** @type {string} */ ((await join(new Request(`${SITE}/join/${links[0]}`, { method: "POST", headers: { Origin: SITE }, body: new URLSearchParams() }), { db, tripId: TRIP, secret: links[0].split("~")[1], now })).headers.get("Set-Cookie")));
     await STEPS.passkey(first);
     for (let i = 0; i < steps; i++) {
-      const what = pick([...Object.keys(STEPS), "join", "join", "join", "passkey"]), can = await owners(), d = can.length && rnd() < 0.6 && !["join", "useCode", "leave", "passkey"].includes(what) ? pick(can) : pick(phones); // or nearly every step would be refused
+      const what = pick([...Object.keys(STEPS), "join", "join", "join", "passkey", "role", "add"]), can = await owners(), d = can.length && rnd() < 0.6 && !["join", "useCode", "leave", "passkey"].includes(what) ? pick(can) : pick(phones); // or nearly every step would be refused
       if (what !== "passkey" && rnd() < 0.7) await STEPS.confirm(d);
       log.push(`${what}(${phones.indexOf(d)}) ${await STEPS[what](d)}`);
       check(db, now, hadOwner);
@@ -131,6 +140,6 @@ async function walk(seed, steps) {
 test("whatever people do, and in whatever order, the rules about access hold", async () => {
   const seen = new Set();
   for (let seed = 1; seed <= Number(process.env.SEEDS || 10); seed++) for (const l of await walk(seed, 150)) seen.add(l.replace(/\(\d\)/, ""));
-  for (const l of ["join 303", "join 403", "join 404", "join 400", "useCode in", "useCode unauthorized", "useCode forbidden", "crown owner", "passkey add", "passkey enroll", "remove done", "restore done", "role done", "role invalid_argument", "remove invalid_argument", "add owner_only"])
+  for (const l of ["join 303", "more 403", "more 303", "join 404", "join 400", "useCode in", "useCode unauthorized", "useCode forbidden", "crown owner", "passkey add", "lost enroll", "remove done", "restore done", "role done", "role invalid_argument", "remove invalid_argument", "add owner_only"])
     assert.ok(seen.has(l), `the walk came by "${l}"`);
 });
