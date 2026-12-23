@@ -12,6 +12,24 @@ export function placeIn(hash: string): string | null {
   try { return decodeURIComponent(hash.slice(MARK.length)) || null; } catch { return null; }
 }
 
+/* Someone who isn't in yet and opens such a link has to sign in first, often with an invitation, whose own link leads to
+   the trip and not to the place. So the place is remembered here for a day, and opened once they are in. */
+const KEPT = "tm.place", DAY = 86_400_000;
+const slugHere = () => location.pathname.split("/")[1]?.toLowerCase() || "";
+export function keepPlaceLink() {
+  const id = placeIn(location.hash);
+  if (id) try { localStorage.setItem(KEPT, JSON.stringify({ slug: slugHere(), id, at: Date.now() })); } catch {}
+}
+/** The remembered place of this trip, once. */
+function keptPlace(): string | null {
+  try {
+    const k = JSON.parse(localStorage.getItem(KEPT) || "null");
+    if (!k || (k.slug !== slugHere() && Date.now() - k.at < DAY)) return null;
+    localStorage.removeItem(KEPT);
+    return Date.now() - k.at < DAY && typeof k.id === "string" ? k.id : null;
+  } catch { return null; }
+}
+
 /** The phone's own share sheet, or else the link is copied. */
 export async function sharePlace(id: string, name: string) {
   const url = placeLink(id), { toast } = useApp.getState();
@@ -21,7 +39,7 @@ export async function sharePlace(id: string, name: string) {
 
 /** Opens the place the address names, once it is here, and takes it out of the address. A form that is open comes first. */
 export function usePlaceLink() {
-  const [want, setWant] = useState(() => placeIn(location.hash));
+  const [want, setWant] = useState(() => { const kept = keptPlace(); return placeIn(location.hash) || kept; });
   const there = useApp((s) => !!want && s.places.has(want)), asked = useApp((s) => s.lastSync > 0), busy = useApp((s) => s.view === "form");
   useEffect(() => {
     const on = () => { const id = placeIn(location.hash); if (id) setWant(id); };

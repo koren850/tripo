@@ -7,6 +7,7 @@ import { EN, tk, type LangInfo } from "../i18n";
 import { t, tn } from "../i18n";
 import type { Rejected } from "./outbox";
 import { local } from "./here";
+import { isLow } from "../lib/layout";
 
 /** Filters: who a place suits, plus the on/off quick filters (QUICK in lib/places.ts). */
 /** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
@@ -76,7 +77,7 @@ type State = {
   actKind: string;         // History filter: "" (all) | access | deleted | places | settings
   secUnseen: number;       // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
-  undo: { text: string; run: () => void } | null; // the last deletion, while it can be taken back with one tap
+  undo: { text: string; byKey: boolean; run: () => void } | null; // the last deletion, while it can be taken back with one tap
   // actions
   toast: (t: string) => void;
   openDetail: (id: string) => void;
@@ -105,7 +106,7 @@ export const useApp = create<State>((set, get) => ({
   snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null, undo: null,
 
   toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
-  openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, 1) }); },
+  openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, isLow() ? 2 : 1) }); },
   openForm: (id) => set({ view: "form", formId: id, sel: id, snap: 2 }),
   openHistory: (id) => set({ view: "activity", actDoc: id, snap: 2 }),
   openAdmin: (tab) => set((s) => ({ view: "admin", adminTab: tab || s.adminTab, actDoc: null, sel: null, snap: 2 })),

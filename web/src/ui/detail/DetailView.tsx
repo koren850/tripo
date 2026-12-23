@@ -2,7 +2,7 @@
 import { Tripo } from "../Tripo";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
-import { subName, forWho, byAssistant, gmapsUrl, isStay, linksOf, niceDate, safeUrl, tagsOf, walk, walkTxt } from "../../lib/places";
+import { subName, forWho, byAssistant, gmapsUrl, isStay, linksOf, niceDate, safeUrl, tagsOf } from "../../lib/places";
 import { dayName } from "../../lib/open";
 import { FEW, mayEdit, mayNote, namesOf, useGroup, useRoster } from "../../lib/roster";
 import { field, locale, names, tn, useT } from "../../i18n";
@@ -38,7 +38,7 @@ export function DetailBody() {
   const from = useFrom();
   if (!p) return <div className="empty"><Tripo />{t("This place was removed.")}</div>;
   if (isStay(p)) return <StayBody id={id} p={p} />;
-  const w = walkTxt(walk(p)), name = field(p, "name");
+  const w = fromText(t, p, from), name = field(p, "name");
   const set = (f: Record<string, unknown>) => db.patchPlace(id, f);
   const suits = group ? namesOf(forWho(p)) : [], links = linksOf(p);
   const srcs = (p.sources || []).filter((x) => safeUrl(x?.url));
@@ -50,7 +50,7 @@ export function DetailBody() {
     <>
       <h2 className={`dtitle${name.length > 60 ? " long" : ""}`}>{name}</h2>
       {p.short && <p className="dshort">{field(p, "short")}</p>}
-      <div className="meta what"><CatDot c={p.cat} />{p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}{w && <span className="dotted">{fromText(t, w, from)}</span>}</div>
+      <div className="meta what"><CatDot c={p.cat} />{p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}{w && <span className="dotted">{w}</span>}</div>
       <OpenNow p={p} />
       {planned && <p className="planned"><Icon n="clock" size={16} /> {planned}</p>}
       <Actions id={id} p={p} name={name} />

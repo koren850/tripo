@@ -1,7 +1,7 @@
 // The list and a place's page: one status on a card, done places folded, "want" marks on every phone and the order they
 // make, a link to one place, Undo after a delete, photo credits and missing photos, opening hours; what someone alone on
 // a trip does not see; and no word of an assistant while none is connected.   test/local.sh place
-import { BASE, addPerson, done, emptyTrip, get, must, ok, open, sampleTrip, sleep, tab, until } from "./helpers.mjs";
+import { BASE, addPerson, checkedAgo, device, done, emptyTrip, get, invite, must, ok, open, press, sampleTrip, sleep, tab, until } from "./helpers.mjs";
 
 const t = await sampleTrip(), put = async (id, d) => must(await t.api(t.owner, "PUT", `doc/places/${id}`, d));
 const photo = (i) => `asset:${i.toString(16).padStart(32, "a")}`, bare = (i) => photo(i).slice(6), LONG = "Miradouro".repeat(9);
@@ -73,6 +73,11 @@ ok("the link opens the place, and leaves the address clean", await C.says(".dtit
 await C.back(); ok("…back is the list", await C.has("#scroll .card") && await C.gone(".dtitle"));
 await C.p.evaluate(() => { location.hash = "#place/gone"; }); ok("a link to a place that is gone says so", await C.says("#toast", "isn’t on this map any more"));
 await C.p.close();
+const N = await device({ who: "someone new" }); await N.p.goto(`${BASE}/${t.slug}/#place/t-all`);
+ok("someone who isn't in yet is asked to sign in", await N.has(".getin") && !/Test Everything/.test(await words(N)));
+await press(N, await invite(t, "mia")); ok("…and after joining with an invitation gets the place, not just the trip", await N.says(".dtitle", "Test Everything"));
+await N.toList(); await N.p.reload(); ok("…once", await N.loaded() && !await N.count(".dtitle"));
+await N.ctx.close();
 
 /* ---------- a photo that can't be shown ---------- */
 const LOST = `asset:${"b".repeat(32)}`; // no such photo in the trip
@@ -92,9 +97,40 @@ await A.click("#undoBtn");
 ok("offline too: the delete is never sent", await shows(A, "t-broken") && await A.until(() => !document.querySelector(".syncdot.warn")));
 await A.ctx.setOffline(false); await A.live();
 ok("…and the place is still there", !!await get(t, "places", "t-broken"));
+// "Online", but nothing gets through (a hotel's wifi, the metro): the delete's request has started and failed.
+const API = "**/t/*/api/**"; let tried = 0;
+await A.ctx.route(API, (r) => { if (r.request().method() === "DELETE") tried++; return r.abort(); });
+await A.openPlace("t-broken"); await A.click("#del"); await A.click("#delYes"); await A.gone('[data-id="t-broken"]'); await until(() => tried > 0);
+await A.click("#undoBtn");
+ok("on a bad connection Undo shows it again at once", await A.has('[data-id="t-broken"]', 3000) && await A.says("#toast", "is back", 3000), await A.toast());
+await A.p.reload(); await A.loaded(); ok("…also after a restart", await shows(A, "t-broken"));
+await A.ctx.unroute(API); await A.live();
+ok("…and once the connection is back, everyone has it", await A.until(() => !document.querySelector(".syncdot.warn"), null, 60_000) && (await get(t, "places", "t-broken"))?.data.img === LOST && await shows(A, "t-broken") && await shows(B, "t-broken"));
+ok("…because the delete was taken back, not lost", /^restore,delete/.test(must(await t.api(t.owner, "GET", "activity?doc=t-broken")).map((e) => e.action).join()), must(await t.api(t.owner, "GET", "activity?doc=t-broken")).map((e) => e.action).join());
+
+/* ---------- delete and Undo with the keyboard ---------- */
+const focus = () => A.p.evaluate(() => document.activeElement?.id || /** @type {any} */ (document.activeElement)?.dataset?.id || "");
+const byKey = async () => { await A.openPlace("t-broken"); await A.p.focus("#del"); await A.p.keyboard.press("Enter"); await A.has("#delYes"); await A.p.keyboard.press("Enter"); };
+await byKey(); ok("after deleting with the keyboard, Undo has the focus", await until(async () => await focus() === "undoBtn"), await focus());
+await A.p.keyboard.press("Enter"); ok("…and after Undo the place's card", await until(async () => await focus() === "t-broken"), await focus());
+await byKey(); await until(async () => await focus() === "undoBtn"); await A.p.keyboard.press("Escape");
+ok("Escape closes it, and the heading has the focus", await until(async () => await focus() === "listTitle") && await A.gone("#undoBtn"), await focus());
+
+/* ---------- small and lying phones ---------- */
+await put("t-long", { name: "The Museum of Tiles, Ceramics and Everyday Kitchen Life in the Old Convent by the River", cat: "museum", lat: 38.7125, lng: -9.1305, short: "Blue tiles from five centuries, and a long line about them" });
+for (const [width, height] of [[320, 568], [844, 390]]) {
+  await A.toList(); await A.p.setViewportSize({ width, height }); await sleep(500);
+  const size = `${width}x${height}`, seen = (sel) => A.p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).every((r) => r.top >= 0 && r.bottom <= innerHeight + 1), sel);
+  await A.click("#menuBtn"); await sleep(600);
+  ok(`${size}: the whole menu is on the screen`, await seen("#tripMenu") && await seen("#adminBtn"));
+  await A.p.keyboard.press("Escape"); 
+  await A.p.reload(); await A.loaded(); await A.openPlace("t-long"); // (a fresh start: the sheet half open)
+  ok(`${size}: a place's actions are on the screen, also under a long name`, await A.until(() => { const b = [...document.querySelectorAll(".actbar .act")].map((e) => e.getBoundingClientRect()); return b.length === 4 && b.every((r) => r.bottom <= innerHeight + 1); }, null, 5000));
+}
 
 /* ---------- with an assistant ---------- */
-await addPerson(t, "Helper", "assistant"); await A.p.reload(); await A.loaded();
+checkedAgo(t, 1000); await addPerson(t, "Helper", "assistant"); // (a slow run may have used up the passkey's five minutes)
+await A.p.reload(); await A.loaded();
 ok("with an assistant connected its picks can be found", await A.until(() => /Assistant’s picks/.test(document.querySelector("#chips")?.textContent || "")));
 await A.openPlace("t-all"); ok("…and are marked on their page", await A.says(".b-claude", "Assistant’s pick"));
 

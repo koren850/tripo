@@ -105,6 +105,8 @@ A field can't be both sent whole and in `$add`/`$remove`. Changing a translated 
 old ones. `applyPatch` does all this, on the server and on the app's own copy while the edit waits.
 
 The app keeps waiting edits apart, one `x-op-id` each: two patches with `$add`/`$remove` can't be joined by merging objects.
+Undoing a delete whose request has started waits there too (kind `restore`): it finds the delete with `GET activity?doc=`
+and sends `POST restore`, so it also works after a bad connection or a restart of the app.
 
 ## Store
 `worker/trip/db.js`:
@@ -246,9 +248,10 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
   `/<slug>/`.
 - `run_worker_first`: `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp`, `/mcp/*`. Everything else is a static file, or the app page.
 - Trip: `/t/<tripId>/api/…` (above).
-  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], lang, status,
+  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], assistant?, lang, status,
     docs:[{col,id,version,seq,deleted,data}]}`. `roster`: the people of the trip now, without removed ones and assistants;
-    an id that isn't in it (`for`, `guests`, marks, pins) is not shown.
+    an id that isn't in it (`for`, `guests`, marks, pins) is not shown. `assistant`: `true` while an assistant is
+    connected, else left out; without it the app says nothing about assistants.
   - `PUT|PATCH|DELETE doc/:col/:id`: header `x-op-id`; `PUT` with `If-None-Match: *` is create-only, otherwise it replaces;
     `x-base-version` as `baseVersion`.
 
@@ -305,7 +308,7 @@ person's id, not the name.
 ## What a phone keeps
 By trip id, so that trips on one site never mix: the databases `tm-<id>` (the copy) and `tm-edits-<id>` (unsent edits and the
 "Not saved" list), the caches `tm-media-<id>` (photos) and `tm-map-<id>` (the saved map), and settings `tm.<id>.*` in
-localStorage. For the whole phone only: `tm.trips` (addresses of the known trips) and `pt.lang` (the language of pages
+localStorage. For the whole phone only: `tm.trips` (addresses of the known trips), `tm.place` (a place whose link was opened before signing in, for a day) and `pt.lang` (the language of pages
 without a trip). Signing out removes the copy, photos and map but not unsent edits; a deleted trip (410) takes those too.
 - `x-base-version: 0` on an edit of a guarded text says: someone changed it since this person began to write.
 - The app takes a 404 `not_found` from `GET docs` as the end of the trip on that phone. The server must never give that

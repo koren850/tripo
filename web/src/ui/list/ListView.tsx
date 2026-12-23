@@ -26,7 +26,7 @@ export function ListHead() {
   return (
     <>
       <div className="headtext">
-        <h2>{whole ? tripTitle() : listTitle(t, q, cat, sub)}</h2>
+        <h2 id="listTitle" tabIndex={-1}>{whole ? tripTitle() : listTitle(t, q, cat, sub)}</h2>
         <span className="small">{[day, loaded && count].filter(Boolean).join(" · ")}</span>
       </div>
       <TripMenu />

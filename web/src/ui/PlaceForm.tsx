@@ -283,7 +283,7 @@ export default function FormBody() {
         <button className="btn primary" type="submit" disabled={uploading > 0} title={uploading ? t("Uploading…") : undefined}>{t("Save")}</button>
       </div>
       {confirmDel && id && isOwner && (
-        <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from Activity.")}
+        <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from the history (Settings → History).")}
           <div className="row" style={{ marginTop: 8 }}>
             <button type="button" className="btn danger" id="f-del2" onClick={() => removePlace(id, field(start, "name"))}>{t("Delete")}</button>
             <button type="button" className="btn" id="f-keep" onClick={() => setConfirmDel(false)}>{t("Keep")}</button>

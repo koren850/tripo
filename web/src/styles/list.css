@@ -69,7 +69,8 @@
 .headtext{flex:1;min-width:0}.headtext h2{overflow:hidden;text-overflow:ellipsis}.headtext .small{display:block;min-height:1.45em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tripmenu{position:relative;flex:0 0 auto}
 .menubtn{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
-.menu{position:absolute;inset-inline-end:0;top:50px;z-index:20;min-width:210px;max-width:calc(100vw - 32px);padding:var(--s-1);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-2);box-shadow:var(--shadow)}
+.menu{position:absolute;inset-inline-end:0;top:50px;z-index:20;min-width:210px;max-width:calc(100vw - 32px);max-height:max(140px,calc(var(--vis,40vh) - env(safe-area-inset-bottom,0px) - 92px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:var(--s-1);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-2);box-shadow:var(--shadow)}
+@media (min-width:860px){.menu{max-height:calc(100vh - 146px)}}
 .menu button{position:relative;display:flex;align-items:center;gap:var(--s-3);width:100%;min-height:44px;padding:0 var(--s-3);border:0;border-radius:var(--r-1);background:none;color:var(--ink);font:inherit;font-weight:500;text-align:start;cursor:pointer}
 .menu button:hover,.menu button:focus-visible{background:var(--soft)}.menu svg{color:var(--accent);flex:0 0 auto}.menu .secbadge{position:static;margin-inline-start:auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

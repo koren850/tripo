@@ -1,7 +1,8 @@
 // The trip's other screens, behind one button in the list's heading: where I stay, trip info, people, meeting points, and
 // the history or (owners) the settings.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../data/store";
+import { isWide } from "../../lib/layout";
 import { useGroup } from "../../lib/roster";
 import { useT } from "../../i18n";
 import { Icon, type IconName } from "../icons";
@@ -9,6 +10,8 @@ import { Icon, type IconName } from "../icons";
 export function TripMenu() {
   const t = useT(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role), homeId = useApp((s) => s.homeId), sec = useApp((s) => s.secUnseen), group = useGroup(), owner = role === "owner";
+  // On a low screen the half-open sheet has no room for it: open the sheet. What still doesn't fit scrolls (list.css).
+  useLayoutEffect(() => { const m = box.current?.querySelector(".menu"); if (open && m && !isWide() && m.scrollHeight > m.clientHeight + 1) useApp.getState().setSnap(2); }, [open]);
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLElement>(".menu button")?.focus();

@@ -98,7 +98,7 @@ function NotSaved() {
         {list.map((r) => (
           <section key={r.key} style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12 }}>
             <b>{r.col === "trip" ? t("Trip info") : places.get(r.id)?.name || r.name || t("a place")}</b>
-            {r.kind === "delete" && <> · {t("Delete")}</>}
+            {r.kind === "delete" && <> · {t("Delete")}</>}{r.kind === "restore" && <> · {t("Undo")}</>}
             <p className="status">{whyNot(r)}</p>
             {typedIn(r.body).map(([k, v], i) => <Typed key={i} label={r.theirs ? `${t(TYPED[k])} (${t("yours")})` : t(TYPED[k])} text={v} />)}
             {typedIn(r.theirs).map(([k, v], i) => <Typed key={`t${i}`} label={`${t(TYPED[k])} (${t("on the map now")})`} text={v} />)}

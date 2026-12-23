@@ -35,6 +35,10 @@ async function shots(tag, options) {
   await D.click("#fOpen"); await D.click("#sOpen"); await D.p.fill("#tq", "zzzz"); await shot("12-nothing-found");
   await D.click("#tqx"); await put("v-4", { name: "No photo here", cat: "drinks", lat: 38.7117, lng: -9.1306, img: `asset:${"b".repeat(32)}`, status: "check", note: "Hours not confirmed" });
   await D.has('[data-id="v-4"]'); await D.openPlace("v-4"); await shot("14-photo-missing"); must(await t.api(t.owner, "DELETE", "doc/places/v-4"));
+  if (tag.startsWith("390")) for (const [width, height] of [[320, 568], [844, 390]]) {
+    await D.toList(); await D.p.setViewportSize({ width, height }); await sleep(500); await D.click("#menuBtn"); await shot(`19-menu-${width}`);
+    await D.click("#menuBtn"); await D.openPlace("v-1"); await shot(`20-place-${width}`);
+  }
   await D.ctx.close();
   const S = await open(solo, "owner", { cards: 0, ...options }); await shot("13-empty", S); await S.ctx.close();
 }

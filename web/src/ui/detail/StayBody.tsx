@@ -1,5 +1,5 @@
 import { useApp } from "../../data/store";
-import { gmapsUrl, stayLabel, walk, walkTxt, type Place } from "../../lib/places";
+import { gmapsUrl, stayLabel, type Place } from "../../lib/places";
 import { mayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { field, names, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -15,11 +15,11 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
   const me = useMyId(), homeId = useApp((s) => s.homeId), from = useFrom(), group = useGroup(), canEdit = useApp((s) => mayEdit(s.role));
   useRoster();
   const guests = namesOf(p.guests), label = stayLabel(p, me), name = field(p, "name");
-  const w = from.phone || id !== homeId ? walkTxt(walk(p)) : "";
+  const w = from.phone || id !== homeId ? fromText(t, p, from) : "";
   return (
     <>
       <h2 className={`dtitle${label.length > 60 ? " long" : ""}`}>{label}</h2>
-      <div className="meta what"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span className="dotted">{fromText(t, w, from)}</span>}</div>
+      <div className="meta what"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span className="dotted">{w}</span>}</div>
       <Actions id={id} p={p} name={name} />
       <Gallery key={id} p={p} name={name} onAdd={canEdit ? () => useApp.getState().openForm(id) : undefined} />
       <div className="staybox">
