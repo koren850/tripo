@@ -3,6 +3,7 @@ dist/
 .wrangler/
 .DS_Store
 test/shots/
+test/results/
 # Secrets, private links and a trip's own settings
 .env*
 .dev.vars*

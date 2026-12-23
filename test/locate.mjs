@@ -35,7 +35,7 @@ await A.click("#locBtn");
 ok("a tap then centres on me again, and it stays on", await follows(A, step) && await on(A));
 await still(A);
 await A.click("#locBtn");
-ok("a tap while centred turns it off, and says so", await off(A) && await A.says("#toast", "Location off"), await A.toast());
+ok("a tap while centred turns it off, and says so", await off(A) && await A.toasted("Location off"), (await A.toasts()).join(" | "));
 ok("my position was never sent anywhere", sent.length === 0, sent.join(" "));
 await A.click("#locBtn"); await A.has("#meDot");
 await A.p.reload(); await A.loaded();
@@ -45,12 +45,12 @@ await A.ctx.close();
 // 2. Not there yet
 const B = await phone(FAR_AWAY);
 await B.click("#locBtn");
-ok("far away: explains that it works once you are there; no dot", await B.says("#toast", "once you’re in Lisbon.") && await off(B), await B.toast());
+ok("far away: explains that it works once you are there; no dot", await B.toasted("once you’re in Lisbon.") && await off(B), (await B.toasts()).join(" | "));
 await B.ctx.close();
 // 3. Permission refused
 const C = await phone(SQUARE, []);
 await C.click("#locBtn");
-ok("blocked: tells how to allow it; no dot", await C.says("#toast", "blocked") && !await C.count("#meDot"), await C.toast());
+ok("blocked: tells how to allow it; no dot", await C.toasted("blocked") && !await C.count("#meDot"), (await C.toasts()).join(" | "));
 // 4. In Russian
 await C.ctx.close();
 const D = await phone(FAR_AWAY);
@@ -58,5 +58,5 @@ await D.api("POST", "me", { lang: "ru" });
 await D.p.reload(); await D.until(() => document.documentElement.lang === "ru"); await D.loaded(); await still(D);
 ok("the button's label is translated", await D.until(() => /сейчас|меня/.test(document.querySelector("#locBtn")?.getAttribute("aria-label") || "")));
 await D.click("#locBtn");
-ok("…and the message", await D.says("#toast", "на месте (Лиссабон)"), await D.toast());
+ok("…and the message", await D.toasted("на месте (Лиссабон)"), (await D.toasts()).join(" | "));
 await done();

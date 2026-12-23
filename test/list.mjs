@@ -1,0 +1,35 @@
+// Which tests there are. A new file in test/ or test/api/ is one from the moment it exists: test/local.sh, test/api.sh and
+// GitHub (.github/workflows/ci.yml) all take their list from here, so none can be forgotten.
+//   node test/list.mjs app            the app's tests, for test/local.sh
+//   node test/list.mjs api            the server's, for test/api.sh
+//   node test/list.mjs shard 2/3      the second of three parts of about the same length, as api=…, app=…, webkit=… lines
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/** Files in test/ that are not tests, or only run by name because they measure or draw instead of checking. */
+export const PARTS = ["evidence", "helpers", "host", "list", "stubs"], BY_NAME = ["perf", "latency", /^shots/, "webkit"];
+const not = (list, name) => !list.some((x) => (x instanceof RegExp ? x.test(name) : x === name));
+const files = (dir) => readdirSync(new URL(dir, import.meta.url)).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
+export const app = () => files("./").filter((n) => not(PARTS, n) && not(BY_NAME, n));
+export const api = () => files("./api/").filter((n) => n !== "helpers" && !n.endsWith("-harness"));
+
+/** Seconds on GitHub, only to make the parts even; a test that isn't here counts as 20. */
+const SECONDS = { "api client": 105, "api import": 38, "api isolation": 16, "api data": 12, "api setup": 4, "api mcp": 7, "webkit webkit": 100,
+  drawer: 75, sync: 48, slow: 45, locate: 25, people: 25, "two-trips": 21, requests: 21, pins: 20, passkeys: 17, edit: 15, e2e: 14, address: 14, pinch: 14, categories: 13, "offline-map": 11, "stays-lang": 11,
+  templates: 10, admin: 10, "new-trip": 8, meet: 7, ratings: 5, "trip-config": 4, "action-cat": 4, "photo-blob": 4 };
+/** Every test once, in n parts: the longest first, each into the part that is shortest so far. */
+export function shards(n) {
+  const all = [...api().map((name) => ["api", name]), ...app().map((name) => ["app", name]), ["webkit", "webkit"]]
+    .map(([kind, name]) => ({ kind, name, s: SECONDS[kind === "app" ? name : `${kind} ${name}`] ?? 20 })).sort((a, b) => b.s - a.s || (a.name < b.name ? -1 : 1));
+  const parts = Array.from({ length: n }, () => ({ s: 0, api: [], app: [], webkit: [] }));
+  for (const t of all) { const p = parts.reduce((a, b) => (b.s < a.s ? b : a)); p.s += t.s; p[t.kind].push(t.name); }
+  return parts;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [what, which = ""] = process.argv.slice(2), [i, n] = which.split("/").map(Number);
+  if (what === "app") console.log(app().join(" "));
+  else if (what === "api") console.log(api().join(" "));
+  else if (what === "shard" && i >= 1 && i <= n) { const p = shards(n)[i - 1]; for (const k of ["api", "app", "webkit"]) console.log(`${k}=${p[k].join(" ")}`); }
+  else { console.error("node test/list.mjs app | api | shard 1/3"); process.exit(1); }
+}

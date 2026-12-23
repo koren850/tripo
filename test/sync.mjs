@@ -165,9 +165,9 @@ await signInAs(A, "anna"); await A.loaded(); await A.live();
 
 // 11. Many changes by one person in a row: one counting message.
 await B.api("PATCH", "doc/places/sample-5", { notes: "one" });
-ok("the first change is named", await A.says("#toast", "Ben updated"), await A.toast());
+ok("the first change is named", await A.toasted("Ben updated"), (await A.toasts()).join(" | "));
 for (const notes of ["two", "three", "four"]) await B.api("PATCH", "doc/places/sample-5", { notes });
-ok("the next ones are counted", await A.says("#toast", "Ben made 4 changes"), await A.toast());
+ok("the next ones are counted", await A.toasted("Ben made 4 changes"), (await A.toasts()).join(" | "));
 
 // 12. Storage fails once: the edits are still stored, and sent ones leave it.
 await A.p.reload(); await A.loaded(); await A.live();

@@ -9,7 +9,7 @@
 cd "$(dirname "$0")/.." || exit 1
 . test/server.sh
 FAILED=""
-[ $# -gt 0 ] || set -- $(ls test/api/*.mjs | sed 's/.*\///; s/\.mjs$//' | grep -vE '^helpers$|-harness$')
+[ $# -gt 0 ] || set -- $(node test/list.mjs api)   # every file in test/api/ that is a test
 for t in "$@"; do
   # These two also look inside the store, which a running Worker doesn't let them: first on node:sqlite. data.mjs then
   # starts a small Worker of its own, with a real Durable Object.
@@ -17,7 +17,7 @@ for t in "$@"; do
   if [ "$t" = data ]; then echo "── $t, in a Durable Object"; (unset BASE; PORT=$PORT node test/api/data.mjs) || FAILED="$FAILED $t"; continue; fi
   start "$t"
   echo "── $t"
-  node "test/api/$t.mjs" || { FAILED="$FAILED $t"; tail -40 "$LOG"; }
+  node "test/api/$t.mjs" || { FAILED="$FAILED $t"; tail -40 "$LOG"; [ -z "$TEST_RESULTS" ] || { mkdir -p "$TEST_RESULTS" && cp "$LOG" "$TEST_RESULTS/server-$t.log"; }; }
   stop
 done
 [ -z "$FAILED" ] && echo "ALL API TESTS PASSED" || { echo "FAILED:$FAILED"; exit 1; }

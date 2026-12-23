@@ -361,10 +361,9 @@ export default function MapView() {
   /* my location: blue dot with an accuracy ring; centred (above the drawer) when asked */
   const pos = useLoc((s) => s.pos), follow = useLoc((s) => s.follow);
   const meDot = useRef<{ dot: L.Marker; ring: L.Circle } | null>(null);
-  const zooming = useRef(false);
   useEffect(() => {
-    const map = mapRef.current!;
-    map.on("dragstart zoomstart", () => { if (!zooming.current) useLoc.setState({ centred: false }); });
+    // Whoever moves the map (a finger, or a place that is opened) ends the following. Our own moves don't say "movestart".
+    mapRef.current!.on("movestart", () => useLoc.setState({ centred: false }));
     resumeLocating();
   }, []);
   useEffect(() => {
@@ -379,15 +378,15 @@ export default function MapView() {
       };
     } else { meDot.current.dot.setLatLng(ll); meDot.current.ring.setLatLng(ll).setRadius(pos.acc); }
   }, [pos]);
-  useEffect(() => {
-    const p = useLoc.getState().pos;
-    if (!follow || !p) return;
-    const map = mapRef.current!, z = Math.max(map.getZoom(), 16);
-    const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
-    zooming.current = true;
-    map.setView(map.unproject(map.project([p.lat, p.lng], z).add(off), z), z);
-    setTimeout(() => { zooming.current = false; useLoc.setState({ centred: true }); }, 400);
-  }, [follow]);
+  const centreOnMe = useRef(() => {
+    const { pos: p, centred } = useLoc.getState(), map = mapRef.current!;
+    if (!p || !centred) return;
+    // While the map zooms, Leaflet forgets any other move: after it, then.
+    if ((map as any)._animatingZoom) { map.once("zoomend", centreOnMe); return; }
+    const z = Math.max(map.getZoom(), 16), off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
+    map.setView(map.unproject(map.project([p.lat, p.lng], z).add(off), z), z, { zoom: { noMoveStart: true }, pan: { noMoveStart: true } } as L.ZoomPanOptions);
+  }).current;
+  useEffect(() => { if (follow) centreOnMe(); }, [follow]);
 
   return (
     <>

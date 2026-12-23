@@ -120,9 +120,16 @@ routes, an import with the two scripts, the connector, the `/setup` page and the
 `test/local.sh` tests the app's screens in real browsers on the same Worker. For both, `<name> …` runs some of the tests,
 `TEST_PORT` changes the port (8788; the inspector is that + 1000) and `SKIP_BUILD=1` uses `dist/` as it is. They keep their
 databases in a temporary folder, so your `.wrangler` state and secrets stay as they are, and they stop only the servers they
-started. `TEST_JOBS=3 test/local.sh` runs three tests at a time; what fails is run once more on its own, because `drawer` and
+started. A new file in `test/` or `test/api/` is a test from the moment it exists (`test/list.mjs`). `TEST_RESULTS=<folder>`
+keeps a picture and a log of every open page when a check fails. `TEST_JOBS=3 test/local.sh` runs three tests at a time; what fails is run once more on its own, because `drawer` and
 `pinch` measure time and can fail on a busy computer. After deploying, run the light smoke test `test/trip-config.mjs`
 against the site (README → Development).
+
+**On GitHub** (`.github/workflows/ci.yml`): every push to `main` or a `ci/` branch, and every pull request. The tests run in three
+parts side by side, divided by `test/list.mjs`; WebKit is one of them. When something fails, its pictures and logs are under
+Artifacts on the run's page for a week (`failed-1` to `failed-3`). A failed test is not tried again by itself: a check that
+passes only sometimes has found something, in the app or in the test. Usual causes in a test are looking once instead of until
+it is so (`until`, `d.has`, `d.says`), and looking for a message that has gone again (`d.toasted` remembers them).
 
 **On a deployed Worker** (one of its own, under another name and with its own `SETUP_SECRET`, never one with a real trip):
 `BASE=https://… SETUP_SECRET=… node test/cloud/<name>.mjs`. Each run ends the host's older passkeys there and leaves its trips.
@@ -136,9 +143,10 @@ about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there t
 | `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
-| `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of the full run: `TEST_BROWSER=webkit test/local.sh webkit`. |
+| `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of `test/local.sh` without names: `TEST_BROWSER=webkit test/local.sh webkit`. |
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
 | `e2e` | Two phones editing live, offline, history and restore, search. |
+| `slow` | What goes wrong only on a slow phone or with quick fingers, made slow on purpose: Back twice, a screen still loading, a better position while the map moves, two messages at once. |
 | `requests` | The free-plan request budget per phone. |
 | `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |

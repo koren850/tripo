@@ -6,11 +6,11 @@
 #   TEST_JOBS=3 test/local.sh       three at a time. What fails is run once more, alone, and both results are shown:
 #                                   drawer and pinch measure time and can fail on a busy computer
 #   TEST_BROWSER=webkit test/local.sh webkit    the main flows in the engine of Safari
+#   TEST_RESULTS=<folder> test/local.sh   pictures and logs of what fails go there (test/evidence.mjs)
 # One server for all. Every test makes a trip of its own (test/helpers.mjs), so they need no order and no cleaning up.
 # Settings: test/server.sh. PLAYWRIGHT_BROWSERS_PATH may point to the browsers.
 cd "$(dirname "$0")/.." || exit 1
-ALL="trip-config new-trip pins address passkeys e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob meet templates edit sync two-trips offline-map admin"
-[ $# -gt 0 ] || set -- $ALL
+[ $# -gt 0 ] || set -- $(node test/list.mjs app)   # every file in test/ that is a test
 for t in "$@"; do [ -f "test/$t.mjs" ] || { echo "no test/$t.mjs"; exit 1; }; done
 . test/server.sh
 start site
@@ -29,5 +29,5 @@ else
   fi
 fi
 FAILED=$(echo $(cat "$TEMP/failed"))
-[ -z "$FAILED" ] || { echo "════ the end of the server's log"; grep -v '^\[wrangler:info\]' "$LOG" | grep -iE -A8 'error|uncaught|exception' | tail -40; }
+[ -z "$FAILED" ] || { echo "════ the end of the server's log"; grep -v '^\[wrangler:info\]' "$LOG" | grep -iE -A8 'error|uncaught|exception' | tail -40; [ -z "$TEST_RESULTS" ] || { mkdir -p "$TEST_RESULTS" && cp "$LOG" "$TEST_RESULTS/server-$$.log"; }; }
 [ -z "$FAILED" ] && echo "ALL TESTS PASSED" || { echo "FAILED: $FAILED"; exit 1; }

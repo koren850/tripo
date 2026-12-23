@@ -1,6 +1,5 @@
-// Moving between screens with the phone's back button.
+// Moving between screens with the app's own Back button.
 import { useApp } from "../data/store";
-/** Back from the current screen. Uses the history entry the app keeps while a screen is open (see useBackButton in App). */
-export function goBack() {
-  if (history.state?.pt) history.back(); else useApp.getState().back();
-}
+/** Back from the current screen, at once. The entry in the phone's history goes after it (useBackButton in App.tsx). Going
+ *  back through the history instead left the app when the button was pressed twice on a slow phone. */
+export const goBack = () => useApp.getState().back();

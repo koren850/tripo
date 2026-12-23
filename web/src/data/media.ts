@@ -129,7 +129,12 @@ async function run() {
   if (!n || gone()) return;
   const first = local.get("offline") !== "1";
   local.set("offline", "1");
-  useApp.getState().toast(first ? t("Photos saved for offline ✓") : tn(n, "Updated {n} photo", "Updated {n} photos"));
+  sayLater(first ? t("Photos saved for offline ✓") : tn(n, "Updated {n} photo", "Updated {n} photos"));
+}
+/** News that can wait: never in place of a message that is being read, such as where someone wants to meet. */
+function sayLater(text: string) {
+  if (gone()) return;
+  if (useApp.getState().toastMsg) setTimeout(sayLater, 500, text); else useApp.getState().toast(text);
 }
 
 /** Keep the photos up to date while the app is open: after the start, when places change, and back online. */

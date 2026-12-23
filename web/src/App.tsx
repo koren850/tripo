@@ -9,7 +9,7 @@ import { VisibleContext, useComputeVisible } from "./lib/visible";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
 import { Tripo } from "./ui/Tripo";
-import { DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
+import { BackBtn, DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
 import { TripBody, TripHead } from "./ui/TripView";
 import { GetIn } from "./ui/people/GetIn";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
@@ -112,19 +112,22 @@ function NotSaved() {
 }
 
 /* The phone's back button/gesture closes the current screen instead of leaving the app. One history entry is kept
-   while any screen other than the list is open; the in-app Back button uses the same entry. */
+   while any screen other than the list is open. The browser goes back a moment after it is asked: a screen opened in
+   that moment stays open, and takes over the entry. */
+let dropping = false;
 function useBackButton(view: View) {
   const prev = useRef<View>("list");
   useEffect(() => {
     if (view !== "list" && prev.current === "list" && !history.state?.pt) history.pushState({ pt: 1 }, "");
-    if (view === "list" && history.state?.pt) history.back(); // closed some other way: drop our entry (popstate ignores it)
+    if (view === "list" && history.state?.pt && !dropping) { dropping = true; history.back(); } // closed in the app: drop our entry
     prev.current = view;
   }, [view]);
   useEffect(() => {
     const onPop = () => {
-      const s = useApp.getState();
+      const s = useApp.getState(), ours = dropping;
+      dropping = false;
       if (s.view === "list") return;
-      s.back();
+      if (!ours) s.back();
       if (useApp.getState().view !== "list") history.pushState({ pt: 1 }, ""); // still inside a screen: keep one entry
     };
     addEventListener("popstate", onPop);
@@ -156,8 +159,8 @@ export default function App() {
         <Boundary><MapView /></Boundary>
         <TopBar />
         <Fab />
-        <Sheet head={<Boundary><Suspense fallback={null}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
-          <Boundary><Suspense fallback={<div className="status">Loading…</div>}>{body}</Suspense></Boundary>
+        <Sheet head={<Boundary><Suspense fallback={<BackBtn label={t("Back")} />}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
+          <Boundary><Suspense fallback={<div className="status">{t("Loading…")}</div>}>{body}</Suspense></Boundary>
         </Sheet>
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
