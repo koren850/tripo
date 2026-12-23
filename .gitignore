@@ -13,11 +13,8 @@ test/shots/
 .mcp.json
 trips/
 wrangler.toml
-!/live/wrangler.toml
 # Data: exports, dumps and backups
 backups/
 *.sql
-!/schema.sql
-!/migrations/*.sql
 *.csv
 *.zip

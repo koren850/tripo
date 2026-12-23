@@ -142,7 +142,6 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
       <div className="grab" id="grab" ref={grab}><span />{badge}</div>
       <div className="sheethead" id="sheethead" ref={headEl}>{head}</div>
       <div className="scroll" id="scroll" ref={sc}>{children}</div>
-      <div className="attrib">© Esri, HERE, Garmin, OpenStreetMap</div>
     </section>
   );
 }

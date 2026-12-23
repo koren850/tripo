@@ -7,7 +7,6 @@ import * as S from "../../lib/schema.js";
 import { applyPatch, touches } from "../../lib/merge.js";
 import { CATEGORIES, ICON_NAMES, checkTripConfig, checkTripConfigWhole, okIcon } from "../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../lib/presets.js";
-import { countTiles as oldCount } from "../../lib/tiles.js";
 import { GEOCODER, countTiles, distanceM, inBounds } from "../../lib/geo.js";
 import { search, setGeocoder, GeocodeError } from "../../web/src/lib/geocode.ts";
 
@@ -266,7 +265,7 @@ test("icons and templates: one list each", () => {
 test("tiles and distances", () => {
   const b = [[38.705, -9.148], [38.716, -9.130]];
   assert.ok(countTiles(b) < countTiles(b, 0), "offline areas start at zoom 8");
-  assert.equal(countTiles(b, 13, 15), oldCount({ bounds: b, minZoom: 13, maxZoom: 15 }));
+  assert.equal(countTiles(b, 13, 15), 8);
   assert.equal(countTiles([[-85, -180], [85, 180]], 0, 2), 1 + 4 + 16);
   assert.ok(Math.abs(distanceM({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }) - 111_195) < 10);
   assert.ok(inBounds(38.71, -9.14, b) && !inBounds(38.8, -9.14, b));

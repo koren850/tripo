@@ -280,7 +280,7 @@ export function listChanges(lists: Partial<Record<"tags" | "for" | "guests" | "i
   return { ...(Object.keys(add).length ? { $add: add } : {}), ...(Object.keys(remove).length ? { $remove: remove } : {}) };
 }
 
-let photos = "/_blob/";
+let photos = "/";
 /** Where this trip's photos are: /t/<tripId>/api/blob/ (set once at the start, when the trip is known). */
 export const setPhotoBase = (path: string) => { photos = path; };
 /** A photo's address ("asset:<id>" → <base><id>, or its small version). */

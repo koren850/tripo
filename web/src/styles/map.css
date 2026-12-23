@@ -2,7 +2,6 @@
 #map{position:absolute;inset:0;background:#f8f4f0} /* the map's own ground colour (GROUND in map/source.ts) */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map{background:#2c3a52}}
 :root[data-theme="dark"] #map{background:#2c3a52}
-.sheet .attrib{display:none} /* the old map's; the credits are in .mapfoot now */
 .nomap{position:absolute;z-index:450;left:50%;top:calc(env(safe-area-inset-top,0px) + 120px);transform:translateX(-50%);width:max-content;max-width:min(320px,80%);margin:0;padding:var(--s-2) var(--s-3);border-radius:var(--r-2);background:var(--panel);box-shadow:var(--shadow-low);font-size:var(--t-14);text-align:center}
 /* the foot of the map: the offline button and who made the map. It rides on the sheet, like the buttons on the right */
 .mapfoot{position:absolute;z-index:640;left:max(8px,env(safe-area-inset-left,0px));right:76px;bottom:4px;transform:translateY(calc(-1 * var(--vis,40vh)));display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-1);pointer-events:none;transition:transform var(--slide) var(--ease),opacity var(--state),visibility var(--state)}
