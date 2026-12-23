@@ -1,6 +1,6 @@
 // The first minutes after a deploy: for how long Cloudflare answers with files of the old and of the new version in turns,
 // and whether a phone that opens the site for the first time just then ends up with an app that starts.
-//   BASE=https://… SETUP_SECRET=… DEPLOY=<command that deploys a build with other code> node test/cloud/rollout.mjs
+//   BASE=https://… DEPLOY=<command that deploys a build with other code> node test/cloud/rollout.mjs
 // Looks at static files only, and at the page a stranger sees: next to no requests to the Worker. PHONES (8), one every EVERY
 // (5) seconds; SECONDS (150) of looking.
 import { spawn } from "node:child_process";

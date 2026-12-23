@@ -124,7 +124,7 @@ await A.ctx.setOffline(false);
 ok("…and sent when the connection is back", !!await saved("Offline find"));
 
 // --- a stay: who can read it ---
-await openAdd(); await p.locator("#f-cats input[value=stay]").check({ force: true });
+await openAdd(); await p.locator("#f-cats label:has(input[value=stay])").click(); // (waits until the drawer has come up)
 ok("the stay form says that everyone can read it", await A.says("#f-everyone", "Everyone on the trip can read this") && await A.count("#f-from") === 1);
 await p.fill("#f-name", "Casa Datas");
 const { start: S, end: E } = (await get(t, "trip", "config")).data, day = (d, n) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
