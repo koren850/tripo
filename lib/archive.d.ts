@@ -21,6 +21,7 @@ export type Archive = {
 export type ImportResult = {
   epoch: string; owner: { id: string; name: string }; bytes: number;
   places: number; marks: number; languages: number; docs: number; history: number; media: number; people: number;
+  alreadyImported?: number; // when (ms) this archive was imported before: nothing was sent now, and the counts are of then
 };
 /** fetch for a path under /t/<tripId>/api/, with the person's cookie or an import token. */
 export type TripRequest = (path: string, init?: RequestInit) => Promise<Response>;

@@ -2,14 +2,16 @@
 // end to end on node:sqlite. Everything is invented, photos are random bytes: node --test test/unit
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, openAsBlob, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openAsBlob, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 import { ArchiveError, addTexts, exportTrip, importTrip, openArchive, pack, sha256, unpack, zipTo } from "../../lib/archive.js";
-import { LIMITS } from "../../lib/schema.js";
-import { importActor, purgeArchive, routes } from "../../worker/routes/archive.js";
+import { LIMITS, parseToken } from "../../lib/schema.js";
+import { purgeArchive, routes } from "../../worker/routes/archive.js";
 import { addBytes, countBytes, getMeta, setMeta, sqliteDb } from "../../worker/trip/db.js";
 import { createTrip } from "../../worker/trip/migrations.js";
 import { activity, list, read, restore, write } from "../../worker/trip/store.js";
@@ -20,6 +22,14 @@ const hash = (b) => createHash("sha256").update(b).digest("hex");
 const jpeg = (n) => { const b = new Uint8Array(randomBytes(n)); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
 const blobId = () => randomBytes(16).toString("hex");
 const count = (db, what, ...args) => db.all(`SELECT COUNT(*) AS n FROM ${what}`, ...args)[0].n;
+
+/** What worker/auth.js does with an import token, on this one route. */
+function importActor(db, req, { tripId, now }) {
+  const token = parseToken(/^Bearer (\S+)$/.exec(req.headers.get("authorization"))?.[1]), saved = JSON.parse(getMeta(db, "import_token") || "null");
+  if (new URL(req.url).pathname !== `/t/${tripId}/api/import` || token?.tripId !== tripId || saved?.hash !== hash(token.secret) || now >= saved.until) return null;
+  const p = db.all("SELECT id, name, role FROM people WHERE id = ? AND revoked_at IS NULL", saved.person)[0];
+  return p?.role === "owner" ? { id: p.id, name: p.name, role: "owner", passkeyAt: null } : null;
+}
 
 /** A trip on this computer: its database, its owner's session, and request() as the app has it. */
 function trip(tripId = "trip01", owner = { id: "o-" + tripId, name: "Olga" }) {
@@ -34,7 +44,7 @@ function trip(tripId = "trip01", owner = { id: "o-" + tripId, name: "Olga" }) {
   t.request = async (path, init) => {
     t.requests++;
     const req = new Request(`https://trips.example/t/${tripId}/api/${path}`, { ...init, headers: { ...init?.headers, ...(t.token ? { authorization: `Bearer ${t.token}` } : {}) } });
-    const actor = t.token ? await importActor(db, req, { tripId, now: t.now }) : t.actor();
+    const actor = t.token ? importActor(db, req, { tripId, now: t.now }) : t.actor();
     if (!actor) return Response.json({ error: "unauthorized" }, { status: 401 });
     return routes[`${req.method} ${path.split("?")[0]}`](req, { db, actor, params: { tripId }, now: t.now, broadcast: (m) => t.sent.push(m) });
   };
@@ -147,10 +157,45 @@ test("an import that stops goes on; repeating changes nothing and counts nothing
   const state = () => JSON.stringify(["docs", "activity", "people", "meta"].map((t) => b.db.all(`SELECT * FROM ${t} ORDER BY 1, 2`)));
   const before = state();
   b.requests = 0;
-  assert.deepEqual(await importTrip(b.request, archive), result);
+  assert.deepEqual(await importTrip(b.request, archive), { ...result, alreadyImported: b.now });
   assert.equal(b.requests, 1);
   assert.equal(state(), before);
   b.write("places/mine", { name: "Mine" });
+});
+
+test("the same file again after its places were deleted: they come back, and history is not doubled", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 2, places: 5 }).request)), b = trip("target");
+  const first = await importTrip(b.request, archive), docs = docsOf(b.db), history = historyOf(b.db, archive.last);
+  const clear = () => { for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete"); };
+  clear();
+  b.db.run("DELETE FROM blobs WHERE id = ?", archive.media[0].id);
+  b.db.run("DELETE FROM activity WHERE id = ?", archive.history[1].id);
+  setMeta(b.db, "bytes", countBytes(b.db));
+  const rows = count(b.db, "activity WHERE id > ?", archive.last);
+  let left = 3; // it stops in the middle, too
+  await assert.rejects(importTrip(async (path, init) => { if (left-- <= 0) throw new Error("lost"); return b.request(path, init); }, archive, { wait: noWait }), { code: "offline" });
+  const second = await importTrip(b.request, archive);
+  assert.equal(second.alreadyImported, undefined);
+  assert.deepEqual({ ...second, epoch: 0, bytes: 0 }, { ...first, epoch: 0, bytes: 0 });
+  assert.notEqual(second.epoch, first.epoch);
+  assert.deepEqual(docsOf(b.db), docs);
+  assert.deepEqual(historyOf(b.db, archive.last), history);
+  assert.equal(count(b.db, "activity WHERE id > ?", archive.last), rows + 1, "one row for the import, none doubled");
+  assert.equal(count(b.db, "activity WHERE id > ? AND col = 'places' AND version IS NOT NULL", archive.last), 0);
+  assert.equal(count(b.db, "blobs"), archive.media.length);
+  assert.equal(Number(getMeta(b.db, "bytes")), countBytes(b.db));
+
+  // with the script's token: the used one only hears that it was done, a new one imports
+  clear();
+  const token = async () => (await (await b.request("import/token", { method: "POST" })).json()).token, first2 = await token();
+  b.token = first2;
+  assert.equal((await importTrip(b.request, archive)).places, first.places);
+  b.token = null; clear(); b.token = first2;
+  assert.equal((await importTrip(b.request, archive)).alreadyImported, b.now);
+  assert.equal(list(b.db, "places").length, 0);
+  b.token = null; b.token = await token();
+  assert.equal((await importTrip(b.request, archive)).alreadyImported, undefined);
+  assert.equal(list(b.db, "places").length, first.places);
 });
 
 test("a repeated batch is not written or counted twice", async () => {
@@ -198,8 +243,8 @@ test("the script's token: made with a fresh passkey for an empty trip, one impor
   assert.equal(until, b.now + LIMITS.importMs);
   assert.ok(!JSON.stringify(b.db.all("SELECT * FROM meta")).includes(token.split("~")[1]), "only its hash is stored");
   b.token = token;
-  assert.equal((await b.request("export")).status, 403);
-  assert.equal((await b.request("import/token", { method: "POST" })).status, 403);
+  assert.equal((await b.request("export")).status, 401);
+  assert.equal((await b.request("import/token", { method: "POST" })).status, 401);
   let n = 0; // the last answer gets lost
   const lossy = async (path, init) => { const r = await b.request(path, init); if (/"finish"/.test(init.body) && !n++) throw new Error("lost"); return r; };
   assert.equal((await importTrip(lossy, archive, { wait: noWait })).owner.id, "olga");
@@ -289,6 +334,40 @@ test("an old trip converts: names to ids everywhere, links, photo sources, nothi
   assert.deepEqual(convertLegacy(old), { trip: t, people, history, report }, "the same every time, so an import can be resumed with a new zip");
 });
 
+test("whatever an old document loses is counted, and listed with its place but not its value", () => {
+  const old = legacy(), clean = convertLegacy(old).report, hex = "a".repeat(32);
+  assert.deepEqual([clean.fieldsDropped, clean.oldFieldsDropped], [{ "trip.name": 1 }, {}], "what is changed on purpose is not a loss");
+  const bad = {
+    ...old.cafe, imgs: ["https://x.test/a.jpg", `asset:${hex}`, "asset:nothex", ""], sources: [{ name: "only" }, { title: "Guide", url: "https://x.test", date: "2020" }, {}],
+    links: [{ url: "ftp://x.test", title: "T" }, { url: "https://x.test", title: "T", n: 1 }], tr: { ru: { about: "Кафе", sub: "secret-sub", vegDish: 5 }, cs: { sub: "x" }, he: {} },
+    extra: { long: "x".repeat(300), ok: "fine" }, open: { mon: [["9", "10"]], tue: [["09:00", "10:00"]], except: { "2027-04-10": [], soon: [] , later: [["1", "2"]] } },
+    credits: { [hex]: { author: "A", license: 3 } }, for: ["Anna", 7], reels: ["AbC-1", { code: "x" }], rating: "high", mystery: { a: 1 }, tips: null,
+  };
+  old.docs.find((d) => d.id === "cafe").data = JSON.stringify(bad);
+  old.docs.find((d) => d.id === "ru").data = JSON.stringify({ name: "Русский", strings: { "Add. This": 4, Go: "Идти" } });
+  old.activity.find((r) => r.id === 8).data = JSON.stringify({ ...old.cafe, imgs: ["x"], sources: [{ title: "A", date: "b" }] });
+  const { report, trip: t } = convertLegacy(old), lost = report.dropped.filter((x) => x.startsWith("places/cafe: ")).map((x) => x.slice(13));
+  assert.deepEqual(report.fieldsDropped, {
+    "trip.name": 1, "i18n.strings[]": 1, "imgs[]": 2, "sources[]": 1, "sources[].date": 1, "links[]": 1, "links[].n": 1, "tr.sub": 2, "tr.vegDish": 1,
+    "extra.long": 1, "open.mon": 1, "open.except[]": 1, "credits[].license": 1, "for[]": 1, "reels[]": 1, rating: 1, mystery: 1,
+  });
+  assert.deepEqual(lost.sort(), ["imgs[0]", "imgs[2]", "sources[0]", "sources[1].date", "links[0]", "links[1].n", "tr.ru.sub", "tr.ru.vegDish", "tr.cs.sub", "extra.long", "open.mon", "open.except.later", `credits.${hex}.license`, "for[1]", "reels[1]", "rating", "mystery"].sort());
+  assert.deepEqual(report.oldFieldsDropped, { "imgs[]": 1, "sources[].date": 1 });
+  assert.ok(report.dropped.includes("history row 8 (places/cafe): imgs[0]"));
+  assert.doesNotMatch(JSON.stringify(report), /secret-sub|x\.test/);
+  assert.deepEqual(t.docs.find((d) => d.id === "cafe").data.imgs, [`asset:${hex}`]);
+});
+
+test("several owners: the one who imports must be named", () => {
+  const old = legacy(), convert = (owner) => convertLegacy(old, { owner }).people[0].id;
+  old.people.find((p) => p.id === "ben").role = "owner";
+  assert.throws(() => convertLegacy(old), /2 owners/);
+  assert.throws(() => convert("Nobody"), /0 owners/);
+  assert.deepEqual([convert("ben "), convert("Anna")], ["ben", "anna"]);
+  old.people.find((p) => p.id === "anna").revoked_at = T0;
+  assert.equal(convertLegacy(old).people[0].id, "ben", "a removed owner does not count");
+});
+
 test("a backup folder becomes a zip that imports, with every place restorable", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tm-legacy-")), old = legacy(), zip = join(dir, "out.zip");
   try {
@@ -304,6 +383,15 @@ test("a backup folder becomes a zip that imports, with every place restorable", 
     assert.deepEqual(Object.fromEntries(blobsOf(b.db).map((x) => [x.id, x.data])), Object.fromEntries(old.blobs.map((x) => [x.id, x.sha256])));
     for (const r of activity(b.db, { kind: "places", withImports: true }).filter((x) => x.restorable && x.action !== "delete")) assert.equal(restore(b.db, { actor: b.actor(), entry: r.id }).ok, true);
     assert.equal(list(b.db, "places").length, 2);
+    // on the command line: losses end with 2 and a private list; what is printed names fields only
+    old.docs.find((d) => d.id === "cafe").data = JSON.stringify({ ...old.cafe, imgs: ["https://x.test/a.jpg"] });
+    writeFileSync(join(dir, "docs.json"), JSON.stringify(old.docs));
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL("../../scripts/legacy-export.mjs", import.meta.url)), dir, zip], { encoding: "utf8" });
+    assert.equal(run.status, 2, run.stderr);
+    assert.equal(JSON.parse(run.stdout).fieldsDropped["imgs[]"], 1);
+    assert.doesNotMatch(run.stdout + run.stderr, /cafe|x\.test|Blue/);
+    assert.match(readFileSync(`${zip}.refused.txt`, "utf8"), /^left out: places\/cafe: imgs\[0\]$/m);
+    assert.equal(statSync(`${zip}.refused.txt`).mode & 0o777, 0o600);
     writeFileSync(join(dir, "blobs", old.photo), jpeg(10));
     assert.throws(() => legacyExport(dir, zip), /is not what blobs.json says/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
