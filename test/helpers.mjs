@@ -7,6 +7,7 @@ import { chromium, devices, webkit } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
 import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
+import { TILE_HOST } from "../lib/geo.js";
 import { sampleArchive } from "./fixtures/sample.mjs";
 import { stubOutside, stubProxy } from "./stubs.mjs";
 
@@ -37,8 +38,13 @@ export async function until(fn, ms = 20_000) {
 // (test/trip-config.mjs also runs against a real one).
 // TEST_BROWSER=webkit: the engine of Safari, which has no such switch; there everything outside goes to a proxy of ours.
 export const WEBKIT = process.env.TEST_BROWSER === "webkit";
-const proxy = WEBKIT ? await stubProxy() : null;
-export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: "localhost" } }) : await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
+// REAL_MAP=1 (Chromium; test/cloud/map.mjs): the real map service answers, for a look at the real map. Never in the full run.
+export const REAL_MAP = process.env.REAL_MAP === "1";
+const HOST = new URL(BASE).hostname, proxy = WEBKIT ? await stubProxy() : null;
+export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: HOST } }) : await chromium.launch({ args: [`--host-resolver-rules=${["MAP * ~NOTFOUND", HOST, ...(REAL_MAP ? [new URL(TILE_HOST).hostname] : [])].join(", EXCLUDE ")}`, "--enable-unsafe-swiftshader"] });
+/** Requests of the browsers here that ran the Worker (wrangler.jsonc, run_worker_first): what counts toward the free plan. */
+let ran = 0;
+export const requestsSoFar = () => ran;
 const opened = [];
 /** Close, report, and end the process. Errors on a page and requests to unknown outside hosts count as failures. */
 export async function done() {
@@ -48,6 +54,7 @@ export async function done() {
   }
   if (proxy?.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(proxy.escaped)].join(" ").slice(0, 400));
   await browser.close();
+  if (HOST !== "localhost") console.log(`(${ran} requests of these browsers ran the Worker)`);
   console.log(fails ? `${fails} FAILED` : "all passed");
   process.exit(fails ? 1 : 0);
 }
@@ -91,9 +98,27 @@ function pageOf(p, who) {
  */
 export async function device({ model = "Pixel 7", worker = false, who = "a stranger", ...options } = {}) {
   const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ignoreHTTPSErrors: WEBKIT, ...options });
-  const about = { ctx, outside: await stubOutside(ctx, BASE), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
+  ctx.on("requestfinished", async (r) => { if (r.url().startsWith(`${BASE}/`) && /^\/(api|t|join|setup|mcp)(\/|$)/.test(new URL(r.url()).pathname) && !(await r.response().catch(() => null))?.fromServiceWorker()) ran++; });
+  const about = { ctx, outside: await stubOutside(ctx, BASE, REAL_MAP), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
   opened.push({ who, ...about });
   return tab({ who, ...about });
+}
+let uses = 0;
+/** A device with a passkey store (as Face ID, Windows Hello or a phone's screen lock). verified: the person's face or PIN. */
+export async function keyDevice(who, { verified = true, ...o } = {}) {
+  const d = await device({ who, ...o }), cdp = await d.ctx.newCDPSession(d.p);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: verified, automaticPresenceSimulation: true } });
+  return Object.assign(d, {
+    verified: (yes) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: yes }),
+    keys: async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials,
+    /** The same passkey on this device, as a password manager brings it along. Those don't count their uses, this one
+     *  does, so it always starts above what the server has seen: a count that goes back is refused as a copied key. */
+    async bring(credential) {
+      await cdp.send("WebAuthn.removeCredential", { authenticatorId, credentialId: credential.credentialId }).catch(() => {});
+      await cdp.send("WebAuthn.addCredential", { authenticatorId, credential: { ...credential, signCount: (uses += 100) } });
+    },
+  });
 }
 // The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.
 const NO_WORKER = /Worker failed to load/;

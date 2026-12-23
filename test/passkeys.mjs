@@ -1,25 +1,8 @@
 // Owners' passkeys in a real browser with a virtual authenticator: the browser itself makes and checks them, so its rules
 // about addresses and the person being verified are tested too. The app's own screens are used where a person would.
 //   test/local.sh passkeys
-import { BASE, checkedAgo, device, done, freshHost, must, ok, open, press, sampleTrip, theHost, until } from "./helpers.mjs";
+import { BASE, checkedAgo, done, freshHost, keyDevice as owner, must, ok, open, press, sampleTrip, theHost, until } from "./helpers.mjs";
 
-let uses = 0;
-/** A device with a passkey store (as Face ID, Windows Hello or a phone's screen lock). verified: the person's face or PIN. */
-async function owner(who, { verified = true, ...o } = {}) {
-  const d = await device({ who, ...o }), cdp = await d.ctx.newCDPSession(d.p);
-  await cdp.send("WebAuthn.enable");
-  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: verified, automaticPresenceSimulation: true } });
-  return Object.assign(d, {
-    verified: (yes) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: yes }),
-    keys: async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials,
-    /** The same passkey on this device, as a password manager brings it along. Those don't count their uses, this one
-     *  does, so it always starts above what the server has seen: a count that goes back is refused as a copied key. */
-    async bring(credential) {
-      await cdp.send("WebAuthn.removeCredential", { authenticatorId, credentialId: credential.credentialId }).catch(() => {});
-      await cdp.send("WebAuthn.addCredential", { authenticatorId, credential: { ...credential, signCount: (uses += 100) } });
-    },
-  });
-}
 const trip = await host(), at = `/t/${trip.id}/api`;
 async function host() { const h = await theHost(), r = must(await h.post("/api/trips", { name: "Passkey trip", owner: "Anna", config: { title: "Passkey trip", city: "Lisbon" } })); return { id: r.id, slug: r.slug, link: r.join }; }
 const call = (d, method, url, body) => d.p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, ...(b === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(b) }) }); return { status: r.status, body: await r.json().catch(() => null) }; }, [method, url, body]);
