@@ -1,4 +1,4 @@
-// Moving between screens with the phone's back button.
+// Moving between screens with the app's own Back button and the phone's.
 import { useEffect, useRef } from "react";
 import { useApp } from "../data/store";
 
@@ -20,7 +20,6 @@ export function stepBack() {
   const step = steps.at(-1);
   if (step) step(); else useApp.getState().back();
 }
-/** Back from the current screen. Uses the history entry the app keeps while a screen is open (see useBackButton in App). */
-export function goBack() {
-  if (history.state?.pt) history.back(); else stepBack();
-}
+/** The app's Back button and Escape: at once. The entry in the phone's history goes after it (useBackButton in App.tsx).
+ *  Going back through the history instead left the app when the button was pressed twice on a slow phone. */
+export const goBack = stepBack;

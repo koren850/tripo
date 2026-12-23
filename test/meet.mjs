@@ -9,7 +9,7 @@ await A.click("#meetBtn"); await A.click("#meetGps");
 ok("“where I am now” sets the point from GPS", await A.until(() => !/** @type {any} */ (document.querySelector("#meetShare")).disabled));
 await A.p.fill("#meetNote", "by the tram stop"); await A.click("#meetShare");
 ok("shared: back on the list, with the banner", await A.says(".meetbar", "tram stop"));
-ok("the other phone gets a toast", await B.says("#toast", "shared where to meet"));
+ok("the other phone gets a toast", await B.toasted("shared where to meet"));
 ok("…a banner on the list", await B.says(".meetbar", "Anna"));
 ok("…and a pin on the map with name and time", await B.until(() => /Anna · \d/.test(document.querySelector(".meetpin span")?.textContent || "")));
 await B.click(".meetbar .meetrow");

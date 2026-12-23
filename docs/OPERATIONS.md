@@ -82,7 +82,13 @@ TEST_BROWSER=webkit test/local.sh webkit    # the main flows in Safari's engine
 ```
 They start their own server (`TEST_PORT`, normally 8788), keep its data in a temporary folder, and stop only what they started. `SKIP_BUILD=1` uses `dist/` as it is. Browsers, once:
 `npx playwright install chromium webkit`. Each test makes its own copy of an invented trip (`test/fixtures/sample.mjs`), and none asks the real map or search service.
-`drawer` and `pinch` measure time and can fail on a busy computer.
+A new file in `test/` or `test/api/` is a test from the moment it exists (`test/list.mjs`). `TEST_RESULTS=<folder>` keeps a picture and a log of every open page when a check
+fails. `drawer` makes gestures that have a speed, and can fail on a busy computer.
+
+**On GitHub** (`.github/workflows/ci.yml`), in the project's own repositories: every push to `main` or a `ci/` branch, and every pull request. The tests run in three parts side by
+side, divided by `test/list.mjs`; WebKit is one of them. When something fails, its pictures and logs are under Artifacts on the run's page for a week (`failed-1` to `failed-3`).
+A failed test is not tried again by itself: a check that passes only sometimes has found something, in the app or in the test. Usual causes in a test are looking once instead of
+until it is so (`until`, `d.has`, `d.says`), and looking for a message that has gone again (`d.toasted` remembers them).
 
 **A site that is online:** `BASE=https://<site> CODE_FILE=<file> node test/trip-config.mjs` changes nothing and is light. The file holds a code from **People → Add a phone** (10 minutes, once).
 
@@ -96,13 +102,14 @@ import (`big-trip.mjs` makes an invented one).
 | `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
-| `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of the full run: `TEST_BROWSER=webkit test/local.sh webkit`. |
+| `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of `test/local.sh` without names: `TEST_BROWSER=webkit test/local.sh webkit`. |
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
 | `e2e` | Two phones editing live, offline, history and restore, search. |
+| `slow` | What goes wrong only on a slow phone or with quick fingers, made slow on purpose: Back twice, a screen still loading, a better position while the map moves, two messages at once. |
 | `requests` | The free-plan request budget per phone. |
 | `crowd` | 1,000 places in one city: which keep a pin and which are dots, what a tap opens, the stay and the open place always in sight, drawing time. |
 | `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, less motion, Admin's tabs, and a wide road trip on a saved map with no connection. |
-| `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
+| `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings. |

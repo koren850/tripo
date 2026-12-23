@@ -6,7 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium, devices, webkit } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
+import { TILE_HOST } from "../lib/geo.js";
 import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
+import { keep, watch } from "./evidence.mjs";
 import { sampleArchive } from "./fixtures/sample.mjs";
 import { stubOutside, stubProxy } from "./stubs.mjs";
 
@@ -14,12 +16,14 @@ export { BASE, addPerson, must, phone };
 const STATE = process.env.STATE || "";
 
 /* ---------- checks ---------- */
-let fails = 0;
+let fails = 0, pictures = Promise.resolve();
 /** One line per check; a failed one makes the test fail at done(). */
-export const ok = (name, yes, info = "") => { console.log(`${yes ? "  ✓" : "  ✗"} ${name}${info !== "" ? ` — ${info}` : ""}`); if (!yes) fails++; };
+export const ok = (name, yes, info = "") => { console.log(`${yes ? "  ✓" : "  ✗"} ${name}${info !== "" ? ` — ${info}` : ""}`); if (!yes) { fails++; pictures = pictures.then(() => keep(name)); } };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// A test that hangs says so and fails, instead of holding up the others.
-setTimeout(() => { console.log("  ✗ not finished after 15 minutes"); process.exit(1); }, 15 * 60_000).unref();
+// A test that hangs or breaks off says so and fails, instead of holding up the others.
+const broken = async (/** @type {string} */ why) => { console.log(`  ✗ ${why}`); await keep("broken-off"); process.exit(1); };
+setTimeout(broken, 10 * 60_000, "not finished after 10 minutes").unref();
+process.on("uncaughtException", (e) => broken(`broken off: ${e?.stack || e}${e?.cause ? `\n${/** @type {any} */ (e.cause).stack || e.cause}` : ""}`));
 /** Ask again until fn (may be async, may throw) answers something true. false after ms: the check that uses it fails. A
  *  question that gets no answer in 30 s is dropped and asked again. */
 export async function until(fn, ms = 20_000) {
@@ -47,6 +51,7 @@ export async function done() {
     if (d.outside.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(d.outside.escaped)].join(" ").slice(0, 400));
   }
   if (proxy?.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(proxy.escaped)].join(" ").slice(0, 400));
+  await pictures;
   await browser.close();
   console.log(fails ? `${fails} FAILED` : "all passed");
   process.exit(fails ? 1 : 0);
@@ -66,12 +71,12 @@ function pageOf(p, who) {
     count: (sel) => p.evaluate((s) => document.querySelectorAll(s).length, sel),
     /** A click by script, also on what the drawer covers. Waits for it to be there, and not greyed out. */
     async click(sel) {
-      if (!await d.until((s) => { const x = /** @type {any} */ (document.querySelector(s)); if (!x || x.disabled) return false; x.click(); return true; }, sel)) throw new Error(`${who}: no ${sel} to click`);
+      if (!await d.until((s) => { const x = /** @type {any} */ (document.querySelector(s)); if (!x || x.disabled) return false; x.click(); return true; }, sel)) throw new Error(`${who}: no ${sel} to click at ${p.url()}`);
     },
     /** Click the one of these whose text fits. @param {string} sel @param {RegExp} re */
     async clickText(sel, re) {
       const hit = await d.until(([s, r, f]) => { const x = [...document.querySelectorAll(s)].find((e) => new RegExp(r, f).test((e.textContent || "").trim()) && !(/** @type {any} */ (e).disabled)); /** @type {any} */ (x)?.click(); return !!x; }, [sel, re.source, re.flags]);
-      if (!hit) throw new Error(`${who}: no ${sel} saying ${re}`);
+      if (!hit) throw new Error(`${who}: no ${sel} saying ${re} at ${p.url()}`);
     },
     /** The ids of the places in the list, in order. */
     cards: () => p.evaluate(() => [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id)),
@@ -82,6 +87,10 @@ function pageOf(p, who) {
     /** Leave whatever is open, back to the list. */
     async toList() { for (let i = 0; i < 5 && await d.count("#back"); i++) { await d.back(); await sleep(50); } },
     toast: () => d.text("#toast"),
+    /** Until a message with this text has been shown, also one that is gone again: they stay for 2.6 s only. Each counts once. */
+    toasted: (text, ms) => d.until((x) => { const all = /** @type {any} */ (window).__toasts || [], i = all.findIndex((y) => y.includes(x)); if (i >= 0) all.splice(0, i + 1); return i >= 0; }, text, ms),
+    /** The messages since the last one that toasted() found. */
+    toasts: () => p.evaluate(() => /** @type {any} */ (window).__toasts || []),
   };
   return d;
 }
@@ -91,16 +100,28 @@ function pageOf(p, who) {
  */
 export async function device({ model = "Pixel 7", worker = false, who = "a stranger", ...options } = {}) {
   const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ignoreHTTPSErrors: WEBKIT, ...options });
+  const close = ctx.close.bind(ctx);
+  ctx.close = async (o) => { await pictures; return close(o); }; // not before the pictures of a failed check are taken
   const about = { ctx, outside: await stubOutside(ctx, BASE), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
   opened.push({ who, ...about });
   return tab({ who, ...about });
 }
 // The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.
 const NO_WORKER = /Worker failed to load/;
+// What Safari's engine calls a request that got no answer because there is no connection or the page is being left (Chromium's
+// ERR_… below), to the map or to our own site. The app handles both. A map that is really refused is not drawn, and other
+// checks look at that.
+const UNANSWERED = new RegExp(`^(Fetch API cannot load )?\\S*(${[TILE_HOST, BASE].map((u) => new URL(u).host.replaceAll(".", "\\.")).join("|")})/\\S* due to access control checks`);
 /** Another tab of the same phone. */
 export async function tab(d) {
   const p = await d.ctx.newPage();
-  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what)) d.errors.push(what); });
+  watch(p, d.who);
+  await p.addInitScript(() => {
+    const said = /** @type {any} */ (window).__toasts = /** @type {string[]} */ ([]);
+    let last = "";
+    new MutationObserver(() => { const now = document.querySelector("#toast")?.textContent || ""; if (now && now !== last) said.push(now); last = now; }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what) && !UNANSWERED.test(what)) d.errors.push(what); });
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text()) && !NO_WORKER.test(m.text())) d.errors.push(m.text()); });
   /** What came in over the live connection. */
   const news = /** @type {any[]} */ ([]);
@@ -156,7 +177,8 @@ export const invite = async (t, id) => must(await t.api(t.owner, "POST", "invite
 /** Open an invitation as people do: look at the page, press its button. */
 export async function press(d, link) {
   await d.p.goto(link);
-  await Promise.all([d.p.waitForURL((u) => !u.pathname.startsWith("/join/"), { timeout: 60_000 }), d.p.click("form button")]);
+  try { await Promise.all([d.p.waitForURL((u) => !u.pathname.startsWith("/join/"), { timeout: 60_000 }), d.p.click("form button")]); }
+  catch (e) { throw new Error(`${d.who}: the invitation didn't open the trip, the page says: ${(await d.p.evaluate(() => document.body.innerText).catch(String)).slice(0, 200)}`, { cause: e }); }
 }
 /** Sign an owner in on this device with the passkey alone (made in software; test/passkeys.mjs uses the browser's own). */
 export async function withPasskey(d, key) {

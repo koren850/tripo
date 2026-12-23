@@ -2,14 +2,17 @@
 // connection, two people changing one text, a refused new place, a new address, photos kept offline, signing out, a trip
 // that was replaced, a trip that was deleted. Invented people and places only.
 import assert from "node:assert/strict";
-import test, { after } from "node:test";
+import test, { after, afterEach } from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, devices } from "playwright";
+import { keep, watch } from "../evidence.mjs";
 import { BASE, confirm, newHost, newTrip, ok, phone } from "./helpers.mjs";
 
 const browser = await chromium.launch();
 after(() => browser.close());
+afterEach(async (t) => { if (!(/** @type {any} */ (t).passed)) await keep(t.name); });
+let opened = 0;
 const problems = []; // errors on any page: the last test looks
 
 const host = await newHost();
@@ -24,8 +27,9 @@ async function sample(name, slug, prefix) {
 }
 /** A browser of its own. Nothing outside this computer is ever asked. */
 async function device({ worker = false } = {}) {
-  const ctx = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: worker ? "allow" : "block" });
+  const n = ++opened, ctx = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: worker ? "allow" : "block" });
   await ctx.route((url) => url.origin !== BASE, (r) => r.abort());
+  ctx.on("page", (p) => watch(p, `browser-${n}`));
   ctx.on("page", (p) => p.on("pageerror", (e) => problems.push(String(e))));
   return ctx;
 }
