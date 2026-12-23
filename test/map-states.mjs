@@ -1,7 +1,7 @@
 // The map, the phone's position and the trip's days in the moments between two states: a second wish while the map still
 // moves, an answer that comes too late, midnight, a phone in another time zone, a drawing context that is lost.
 //   test/local.sh map-states
-import { done, emptyTrip, mapDrawn, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { done, emptyTrip, fakeGps, gps, mapDrawn, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const PHONE = { viewport: { width: 390, height: 844 } }, LISBON = { center: { lat: 38.711, lng: -9.139 }, bounds: [[38.65, -9.25], [38.8, -9.05]] };
 const view = (d) => d.p.evaluate(() => { const m = /** @type {any} */ (window).__map, c = m.getCenter(); return { lat: c.lat, lng: c.lng, zoom: m.getZoom(), min: m.getMinZoom() }; });
@@ -10,17 +10,6 @@ const rest = async (d) => { let was = ""; await until(async () => { const now = 
 /** How far a point is from the middle of the free part of the map, sideways, in pixels. */
 const offMiddle = (d, lat, lng) => d.p.evaluate(([a, b]) => Math.abs(/** @type {any} */ (window).__map.latLngToContainerPoint([a, b]).x - innerWidth / 2), [lat, lng]);
 const click = (sel) => /** @type {any} */ (document.querySelector(sel))?.click();
-
-/* ---------- a phone whose position the test gives: __gps.at(lat, lng, metres) and __gps.fail(code) ---------- */
-const fakeGps = (ctx, granted = "granted") => ctx.addInitScript((state) => {
-  const watches = new Map(), once = []; let n = 0;
-  const at = (lat, lng, accuracy) => ({ coords: { latitude: lat, longitude: lng, accuracy }, timestamp: Date.now() }), no = (code) => ({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
-  Object.defineProperty(navigator, "geolocation", { value: {
-    watchPosition: (yes, err) => { watches.set(++n, [yes, err]); return n; }, clearWatch: (id) => watches.delete(id), getCurrentPosition: (yes, err) => once.push([yes, err]) } });
-  navigator.permissions.query = /** @type {any} */ (async () => ({ state }));
-  /** @type {any} */ (window).__gps = { watches, once, at: (lat, lng, acc = 15) => { for (const [yes] of [...watches.values(), ...once.splice(0)]) yes(at(lat, lng, acc)); }, fail: (code) => { for (const [, err] of [...watches.values(), ...once.splice(0)]) err(no(code)); } };
-}, granted);
-const gps = (d, lat, lng, acc) => d.p.evaluate(([a, b, c]) => /** @type {any} */ (window).__gps.at(a, b, c), [lat, lng, acc]);
 
 const t = await sampleTrip(), places = Object.fromEntries((must(await t.api(t.owner, "GET", "docs")).docs).filter((x) => x.col === "places").map((x) => [x.id, x.data]));
 

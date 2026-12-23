@@ -71,8 +71,8 @@ function SortLine() {
       {choose && <div className="sortrow" role="radiogroup" aria-label={t("Change order")} onKeyDown={arrows}>
         {orders.map(([k, id, label]) => <button key={k} id={id} role="radio" aria-checked={sort === k} tabIndex={sort === k ? 0 : -1} onClick={() => prefs.sort(k)}>{label}</button>)}
       </div>}
-      <span className="small" id="distFrom">{q ? `${t("best match first")} · ` : ""}{from.phone ? (near ? t("Nearest to you first") : t("Distances from you"))
-        : !hasStart() ? "" : from.stay ? (near ? t("Nearest first, from {stay}", { stay: from.stay }) : t("Distances from {stay}", { stay: from.stay })) : near ? t("Nearest first, from the centre") : t("Distances from the centre")}</span>
+      <span className="small" id="distFrom">{[q && t("best match first"), from.phone ? (near ? t("Nearest to you first") : t("Distances from you"))
+        : !hasStart() ? "" : from.stay ? (near ? t("Nearest first, from {stay}", { stay: from.stay }) : t("Distances from {stay}", { stay: from.stay })) : near ? t("Nearest first, from the centre") : t("Distances from the centre")].filter(Boolean).join(" · ")}</span>
     </div>
   );
 }

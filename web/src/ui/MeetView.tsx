@@ -22,8 +22,7 @@ const dir = (m: Meet) => `https://www.google.com/maps/dir/?api=1&destination=${m
 /** The heading of a meeting point. */
 export function MeetHead() {
   const t = useT();
-  useMinute(); useRoster();
-  const sel = useApp((s) => s.meetSel && liveMeets(s.meets).some((m) => m.id === s.meetSel));
+  const sel = useApp((s) => s.meetSel);
   return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "end" }}>{sel ? t("Meet here") : t("Share where to meet")}</h2></>;
 }
 
@@ -37,8 +36,11 @@ export default function MeetBody() {
   const [note, setNote] = useState(""), [hours, setHours] = useState(3), [busy, setBusy] = useState(false);
   const asked = useRef(0); // which question the phone's position answers: none any more once a point is picked on the map
   // Another pin, or another screen: nothing is asked any more, neither the phone nor for a tap on the map.
-  useEffect(() => () => { asked.current++; useApp.setState({ picking: null }); }, [sel]);
-  const open = sel ? meets.find((m) => m.id === sel) : null;
+  useEffect(() => () => { asked.current++; setHow(""); useApp.setState({ picking: null }); }, [sel]);
+  const open = sel ? meets.find((m) => m.id === sel) : null, ended = !!sel && !open;
+  useEffect(() => { if (ended) useApp.setState({ meetSel: null }); }, [ended]); // or the person's next point would take the place of the form
+  /** Back to the list, unless the person has gone on by themselves while the server was asked. */
+  const toList = () => useApp.setState((s) => (s.view === "meet" && [sel, null].includes(s.meetSel) ? { view: "list", meetSel: null } : {}));
 
   useUnsaved(!open && (!!pt || !!note.trim()));
 
@@ -53,7 +55,7 @@ export default function MeetBody() {
           <a className="btn primary" href={dir(open)} target="_blank" rel="noopener noreferrer">{t("Directions")}</a>
           <button className="btn" onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: open.lat, lng: open.lng } }))}>{t("Show on map")}</button>
           {(mine || role === "owner") && <button className="btn danger" onClick={async () => {
-            try { await meet.remove(open.id); toast(t("Removed")); useApp.setState({ meetSel: null, view: "list" }); } catch { toast(t("That didn’t work. Try again.")); }
+            try { await meet.remove(open.id); toast(t("Removed")); toList(); } catch { toast(t("That didn’t work. Try again.")); }
           }}>{t("Remove")}</button>}
         </div>
       </div>
@@ -62,7 +64,7 @@ export default function MeetBody() {
 
   const gps = () => {
     if (!("geolocation" in navigator)) { toast(t("This phone can’t share its location.")); return; }
-    setHow("gps"); setPt(null);
+    setHow("gps"); setPt(null); useApp.setState({ picking: null });
     const mine = ++asked.current, no = () => { if (mine === asked.current) { setHow(""); toast(t("Couldn’t get your location. Pick the point on the map instead.")); } };
     // (a rough position would send everyone to a wrong place)
     navigator.geolocation.getCurrentPosition((p) => { if (p.coords.accuracy > ROUGH_M) no(); else if (mine === asked.current) setPt({ lat: p.coords.latitude, lng: p.coords.longitude }); }, no, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 });
@@ -74,7 +76,7 @@ export default function MeetBody() {
   const share = async () => {
     if (!pt) return;
     setBusy(true);
-    try { await meet.share(pt.lat, pt.lng, note, hours); toast(t("Shared with everyone")); useApp.setState({ view: "list", meetSel: null }); }
+    try { await meet.share(pt.lat, pt.lng, note, hours); toast(t("Shared with everyone")); toList(); }
     catch { toast(navigator.onLine ? t("That didn’t work. Try again.") : t("Sharing needs a connection.")); }
     finally { setBusy(false); }
   };

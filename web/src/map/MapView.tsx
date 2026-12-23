@@ -11,7 +11,7 @@ import { field, lang, locale, t, useLangKey } from "../i18n";
 import { edges, isWide, sheetVisible, still } from "../lib/layout";
 import { nameOf, namesOf, useMyId, useRoster } from "../lib/roster";
 import { hhmm } from "../lib/meets";
-import { resumeLocating, useLoc } from "../lib/locate";
+import { letGo, resumeLocating, useLoc } from "../lib/locate";
 import { TRIP, tripCity, type TripCfg } from "../lib/trip";
 import { OFFLINE } from "../../../lib/geo.js";
 import { arrange, hit, importance, type Mark, type Taken } from "./declutter";
@@ -376,6 +376,7 @@ export default function MapView() {
     const p = useApp.getState().places.get(sel);
     if (!hasPos(p)) return;
     const map = mapRef.current!;
+    letGo();
     requestAnimationFrame(() => {
       const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
       const z = Math.max(map.getZoom(), 16);
@@ -407,7 +408,7 @@ export default function MapView() {
   };
   const firstFit = useRef(false), moved = useRef(false); // moved: by the person; from then on only what they do moves the map
   useEffect(() => {
-    const map = mapRef.current!, box = map.getContainer(), byHand = () => { moved.current ||= !isWorld(TRIP); }; // (the whole world is no place to stay at)
+    const map = mapRef.current!, box = map.getContainer(), byHand = () => { letGo(); moved.current ||= !isWorld(TRIP); }; // (the whole world is no place to stay at)
     map.on("dragstart", byHand);
     for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.addEventListener(e, byHand, { passive: true });
     return () => { for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.removeEventListener(e, byHand); };
@@ -416,7 +417,7 @@ export default function MapView() {
   useEffect(() => {
     if (!loaded || firstFit.current || !(rows.some(([, p]) => hasPos(p)) || (homeId && hasPos(places.get(homeId))))) return;
     firstFit.current = true;
-    if (!moved.current) fit();
+    if (!moved.current && !useApp.getState().picking) fit(); // (nor away from under a pin that is being dropped)
   }, [loaded, rows, homeId, places]);
   // (not when a place was opened, or a point is being chosen, in the meantime)
   useEffect(() => { if (!q) return; const t = setTimeout(() => { const s = useApp.getState(); if (s.view === "list" && !s.picking) fit(); }, 450); return () => clearTimeout(t); }, [q]);

@@ -41,6 +41,16 @@ function stop(msg?: string) {
   if (msg) useApp.getState().toast(msg);
 }
 
+/** The person moved the map or opened a place while the phone still looked: the dot will show, but the map stays with them. */
+export const letGo = () => { centreNext = false; };
+
+const outside = () => (TRIP.city ? t("Your location shows once you’re in {city}.", { city: tripCity() }) : t("Your location shows once you’re in the trip area."));
+// The trip got its area, or another one, while the location shows: what counted as inside may be far away.
+useApp.subscribe((s, was) => {
+  const { pos } = useLoc.getState();
+  if (s.trip !== was.trip && pos && !inArea(pos.lat, pos.lng)) { remember(false); stop(outside()); }
+});
+
 /** Ask the phone where it is, and keep following it. centre: move the map there once. */
 export function startLocating(centre = true) {
   if (!("geolocation" in navigator)) return useApp.getState().toast(t("This phone can’t share its location."));
@@ -51,10 +61,12 @@ export function startLocating(centre = true) {
     (g) => {
       const { latitude: lat, longitude: lng, accuracy: acc } = g.coords;
       if (!inArea(lat, lng)) {
-        const why = TRIP.city ? t("Your location shows once you’re in {city}.", { city: tripCity() }) : t("Your location shows once you’re in the trip area.");
-        if (!inside) { remember(false); return stop(why); }
+        // Phones often begin with a rough guess, kilometres off: if it may as well be inside, a better one decides.
+        const off = acc > ROUGH_M ? acc / 111_320 : 0, wide = off / Math.cos((lat * Math.PI) / 180), [[s, w], [n, e]] = TRIP.bounds;
+        if (off && inArea(lat, lng, [[s - off, w - wide], [n + off, e + wide]])) return;
+        if (!inside) { remember(false); return stop(outside()); }
         // A day trip out of the area, or one wrong reading: the dot goes, and comes back by itself.
-        if (useLoc.getState().mode === "on") { useLoc.setState({ mode: "wait", pos: null, centred: false }); measureFrom(null); useApp.getState().toast(why); }
+        if (useLoc.getState().mode === "on") { useLoc.setState({ mode: "wait", pos: null, centred: false }); measureFrom(null); useApp.getState().toast(outside()); }
         return;
       }
       inside = true;

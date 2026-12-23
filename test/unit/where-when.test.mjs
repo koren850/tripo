@@ -16,7 +16,7 @@ globalThis.window ??= /** @type {any} */ (globalThis);
 const { useApp } = await import("../../web/src/data/store.ts");
 const { homeOf, tripToday, walk, setHome, PHONE } = await import("../../web/src/lib/places.ts");
 const { setTrip, readCfg } = await import("../../web/src/lib/trip.ts");
-const { locateTap, resumeLocating, useLoc } = await import("../../web/src/lib/locate.ts");
+const { letGo, locateTap, resumeLocating, useLoc } = await import("../../web/src/lib/locate.ts");
 const { local } = await import("../../web/src/data/here.ts");
 
 const AREA = readCfg({ title: "T", city: "Lisbon", center: { lat: 38.71, lng: -9.14 }, bounds: [[38.65, -9.25], [38.8, -9.05]], tz: "Europe/Lisbon" });
@@ -24,7 +24,7 @@ const at = (lat, lng, accuracy) => { for (const [yes] of [...watches.values()]) 
 const fail = (code) => { for (const [, no] of [...watches.values()]) no({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); };
 const EVENTS = {
   tap: locateTap, start: resumeLocating, in: () => at(38.71, -9.14, 10), walk: () => at(38.72, -9.13, 10), rough: () => at(38.7, -9.2, 5000), out: () => at(41, -8, 10),
-  timeout: () => fail(3), lost: () => fail(2), refused: () => fail(1), drag: () => useLoc.setState({ centred: false }),
+  timeout: () => fail(3), lost: () => fail(2), refused: () => fail(1), drag: () => { letGo(); useLoc.setState({ centred: false }); },
 };
 
 test("where am I: whatever happens in whatever order, the button, the dot and the distances agree", async () => {
@@ -61,6 +61,24 @@ test("a tap while the phone looks by itself is not lost", async () => {
   assert.equal(useLoc.getState().follow, follow + 1);
   locateTap();
   assert.equal(local.get("locOn"), "0", "turned off by hand: not on again next time");
+});
+
+test("the first guess is kilometres off and just outside the area: a better one decides", () => {
+  setTrip(AREA); fail(1); kept.clear(); locateTap();
+  at(38.82, -9.14, 5000); assert.equal(useLoc.getState().mode, "wait");
+  at(38.71, -9.14, 20); assert.equal(useLoc.getState().mode, "on");
+  at(38.82, -9.14, 5000); assert.equal(useLoc.getState().mode, "on", "nor does a rough one in between say anything");
+  locateTap(); locateTap(); assert.equal(useLoc.getState().mode, "wait");
+  at(41, -8, 5000); assert.equal(useLoc.getState().mode, "off", "rough, but far away however far it is off");
+});
+test("the trip gets its area while the phone is far away: its position is no start for distances any more", () => {
+  setTrip(readCfg({ title: "New" })); fail(1); kept.clear(); locateTap(); at(52.52, 13.4, 10);
+  assert.equal(useLoc.getState().mode, "on");
+  setTrip(AREA); useApp.setState({ trip: AREA });
+  assert.deepEqual([useLoc.getState().mode, PHONE.at, watches.size, local.get("locOn")], ["off", null, 0, "0"]);
+  locateTap(); at(38.71, -9.14, 10); useApp.setState({ trip: { ...AREA, title: "Another name" } });
+  assert.equal(useLoc.getState().mode, "on", "other settings change nothing");
+  locateTap();
 });
 
 const stay = (from, to, more = {}) => ({ name: "s", cat: "stay", ...(from && { from }), ...(to && { to }), ...more });

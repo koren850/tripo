@@ -89,6 +89,7 @@ function publish() {
   }
   const st = useApp.getState();
   const places = changed ? next : prev;
+  const start = JSON.stringify(HOME); // where distances are measured from
   const settings = tripState(cfg, st.trip), today = tripToday(); // before the home: which day it is, is by the trip's clock
   const homeId = homeOf(places, st.meId, today);
   const hp = homeId ? places.get(homeId) : undefined;
@@ -98,8 +99,8 @@ function publish() {
   if (strings && strings !== lastStrings) { lastStrings = strings; dictChanged(strings); }
   const langsChanged = !same(st.langs, langs);
   useApp.setState({
-    ...(changed ? { places: next } : {}),
-    ...(homeMoved ? { homeId, ...(changed ? {} : { places: new Map(places) }) } : {}), // distances changed: re-render the list
+    ...(changed ? { places: next } : JSON.stringify(HOME) !== start ? { places: new Map(places) } : {}), // distances changed: re-render the list
+    ...(homeMoved ? { homeId } : {}),
     ...(same(st.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
     ...settings, today,
     ...(langsChanged ? { langs } : {}),
