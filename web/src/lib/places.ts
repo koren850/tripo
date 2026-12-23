@@ -23,6 +23,8 @@ export type Place = {
 };
 
 import { t, tk, names, lang, locale } from "../i18n";
+import { wholeText } from "../../../lib/schema.js";
+import { own } from "./own";
 import { TRIP } from "./trip";
 import { namesOf } from "./roster";
 import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFields, tripFilters, type FieldRule, type TripField } from "../../../lib/shared.js";
@@ -34,7 +36,7 @@ const KINDS: Record<string, string> = { apartment: tk("apartment"), hotel: tk("h
 /** The kind of stay in words ("Airbnb" is a name, not translated). */
 export const stayKind = (p: Place | string) => {
   const k = typeof p === "string" ? p : p.stayType || "";
-  return k === "airbnb" ? "Airbnb" : KINDS[k] ? t(KINDS[k]) : t("stay");
+  return k === "airbnb" ? "Airbnb" : own(KINDS, k) ? t(KINDS[k]) : t("stay");
 };
 /** Today in the trip's time zone, "YYYY-MM-DD". */
 export const tripToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TRIP.tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -120,10 +122,10 @@ export const ICON_KEYS = Object.keys(ICONS);
 const iconInner = (icon: string) => (isEmoji(icon) ? `<text x="12" y="18" font-size="17" text-anchor="middle" stroke="none" fill="currentColor">${icon}</text>` : ICONS[icon] || ICONS.star);
 type Cat = { n: string; i: string; color?: string; indoor: boolean; tr?: Record<string, { name?: string; subs?: Record<string, string> }> };
 /** This trip's categories (defaults plus trip/config.categories), rebuilt by setCategories when the settings change. */
-export const CATS: Record<string, Cat> = {};
+export const CATS: Record<string, Cat> = Object.create(null); // (keys come from data: see own.ts)
 /** Sub-categories: a second row of chips when a category is open. Keys are stored in place.sub. */
-export const SUBS: Record<string, [string, string][]> = {};
-const SUB_IO: Record<string, Record<string, "in" | "out" | undefined>> = {};
+export const SUBS: Record<string, [string, string][]> = Object.create(null);
+const SUB_IO: Record<string, Record<string, "in" | "out" | undefined>> = Object.create(null);
 /** The trip's own search ideas (trip/config.ideas), or null for the app's city ones. */
 export let TRIP_IDEAS: [string, string][] | null = null;
 /** The trip's own quick filters (trip/config.filters). */
@@ -176,7 +178,7 @@ const has = (p: Place, ...w: string[]) => (p.tags || []).some((x) => w.includes(
 export const isIndoor = (p: Place) => {
   if (has(p, "indoor", "rainy day")) return true;
   if (has(p, "outdoor")) return false;
-  const k = catOf(p.cat), io = SUB_IO[k]?.[p.sub || ""];
+  const k = catOf(p.cat), io = own(SUB_IO[k] || {}, p.sub);
   return io ? io === "in" : !!CATS[k]?.indoor;
 };
 export const isFree = (p: Place) => has(p, "free");
@@ -252,7 +254,7 @@ export const far = (p: Place) => TRIP.travel === "walk" && (walk(p) ?? 0) > 2800
 /** Only http(s) links ever reach an href (data comes from people and from Claude). */
 export const safeUrl = (u?: string) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
 export const dirUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : far(p) ? "transit" : "walking"}`;
-export const gmapsUrl = (p: Place) => safeUrl(p.gmaps) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p.name || "") + ", " + (p.address || TRIP.city))}`;
+export const gmapsUrl = (p: Place) => safeUrl(p.gmaps) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(wholeText(`${p.name || ""}, ${p.address || TRIP.city}`))}`;
 /** The place's links, with the Instagram posts older versions kept as codes. Without a title: the site's name, numbered
  *  when there are several of one site. */
 export function linksOf(p: Place): { url: string; title: string }[] {

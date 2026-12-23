@@ -59,7 +59,7 @@ ok("a template gives its categories", tpl.categories?.[0] === "trail" && tpl.cat
 const cfg = await mcp("get_trip_config");
 ok("…with place fields, filters on them and the map for trails", cfg.mapStyle === "topo" && cfg.fields?.some((f) => f.key === "km") && cfg.filters?.some((f) => f.field));
 const guide = await mcp("get_instructions");
-ok("the instructions list the new categories and fields", /"trail"/.test(guide) && /km \(Distance\): a number in km/.test(guide));
+ok("the instructions list the new categories and fields", /"trail"/.test(guide) && /km \("Distance"\): a number in km/.test(guide));
 await mcp("create_place", { id: "test-cliff-walk", place: { name: "Test Cliff Walk", cat: "trail", sub: "day", lat: 38.712, lng: -9.14, short: "Invented coastal test hike", extra: { km: 8.2, level: "moderate", ascent: 310, loop: true } } });
 let why = await refused("update_place", { id: "test-cliff-walk", fields: { extra: { km: "long" } } });
 ok("a field value of the wrong type is refused, with the reason", /km/.test(why) && /number/.test(why), why.slice(0, 120));

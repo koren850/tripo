@@ -246,7 +246,7 @@ test("photos: who may add them, what counts as one, and how they come back", asy
   assert.equal((await docsOf(vic)).seq, before, "an upload makes no phone pull");
   const full = await call(vic, `GET blob/${id}`);
   assert.deepEqual([full.status, full.headers.get("content-type"), full.headers.get("x-content-type-options")], [200, "image/png", "nosniff"], "by its bytes, not by what it was called");
-  assert.match(full.headers.get("cache-control"), /private.*immutable/);
+  assert.match(full.headers.get("cache-control"), /private.*no-store/, "the browser's own copy would outlive the sign-in");
   assert.deepEqual(new Uint8Array(await full.arrayBuffer()), PNG);
   assert.equal((await (await call(vic, `GET blob/${id}-s`)).arrayBuffer()).byteLength, 300);
   assert.equal((await (await call(vic, `GET blob/${alone}-s`)).arrayBuffer()).byteLength, 500);

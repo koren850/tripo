@@ -17,11 +17,30 @@ function imageType(b) {
   return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50) ? "image/webp" : null;
 }
 
+const HOPS = 3;
+/** An https address without a user name or port of its own, or null. */
+function parse(url, base) {
+  try {
+    const u = new URL(url, base);
+    return u.protocol === "https:" && !u.port && !u.username && !u.password ? u : null;
+  } catch { return null; }
+}
+/** One answer for whatever is there instead of a photo: what another server says is not for the assistant to look at. */
+const NO_PHOTO = "no photo there (it must be a public https address that leads to a JPEG, PNG or WebP image)";
 /** Download an https image, never reading more than a photo may have. Throws with a message for the model. */
 async function download(url) {
-  if (!/^https:\/\/\S+$/i.test(url)) throw new Error("url must be https");
-  const r = await fetch(url, { headers: { "User-Agent": `${BRAND.slug}/2.0 (private trip planner)`, Accept: "image/*" }, redirect: "follow", signal: AbortSignal.timeout(20_000) });
-  if (!r.ok || !r.body) throw new Error(`download failed (${r.status})`);
+  let u = parse(url);
+  if (!u) throw new Error("url must be https, without a port or a user name");
+  const signal = AbortSignal.timeout(20_000);
+  let r;
+  for (let hop = 0; ; hop++) { // every step is checked like the first
+    r = await fetch(u.href, { headers: { "User-Agent": `${BRAND.slug}/2.0 (private trip planner)`, Accept: "image/*" }, redirect: "manual", signal }).catch(() => null);
+    if (!r || r.status < 300 || r.status >= 400) break;
+    await r.body?.cancel().catch(() => {});
+    u = parse(r.headers.get("location") || "", u.href);
+    if (!u || hop >= HOPS) throw new Error(NO_PHOTO);
+  }
+  if (!r?.ok || !r.body) { await r?.body?.cancel().catch(() => {}); throw new Error(NO_PHOTO); }
   if (Number(r.headers.get("content-length") || 0) > LIMITS.photoBytes) { await r.body.cancel(); throw new Error(TOO_LARGE); }
   const chunks = [], reader = r.body.getReader();
   let size = 0;
@@ -34,7 +53,7 @@ async function download(url) {
   let at = 0;
   for (const c of chunks) { bytes.set(c, at); at += c.length; }
   const type = imageType(bytes);
-  if (!type) throw new Error(`not a JPEG/PNG/WebP image (${(r.headers.get("content-type") || "unknown").split(";")[0]})`);
+  if (!type) throw new Error(NO_PHOTO);
   return { bytes, type };
 }
 

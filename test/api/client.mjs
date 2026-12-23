@@ -413,6 +413,7 @@ test("a deleted trip goes from the phone, with everything of it and nothing of a
   const ctx = await device();
   const a = await join(ctx, (await A.invite("Hana")).join, "a1"), b = await join(ctx, (await B.invite("Hana")).join, "b1");
   await a.waitForTimeout(1500);
+  ok(await confirm(host, "/api/host", host.key)); // on a slow computer the last time is more than 5 minutes ago
   assert.equal((await host.call("DELETE", `/api/trips/${A.id}`)).status, 200);
   await a.locator(".signedout", { hasText: "deleted" }).waitFor();
   await a.close();

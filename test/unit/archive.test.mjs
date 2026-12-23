@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { ArchiveError, addTexts, exportTrip, importTrip, openArchive, pack, sha256, unpack, zipTo } from "../../lib/archive.js";
+import { ArchiveError, addTexts, cancelImport, exportTrip, importTrip, openArchive, pack, sha256, unpack, zipTo } from "../../lib/archive.js";
 import { LIMITS, parseToken } from "../../lib/schema.js";
 import { purgeArchive, routes } from "../../worker/routes/archive.js";
 import { addBytes, countBytes, getMeta, setMeta, sqliteDb } from "../../worker/trip/db.js";
@@ -217,6 +217,92 @@ test("a repeated batch is not written or counted twice", async () => {
   const early = await b.post({ key, step: "finish", people: archive.people, docs: archive.docs.map((d) => `${d.col}/${d.id}`), media: archive.media.map((m) => m.id), history: archive.history.length });
   assert.match(early.message, /not everything arrived/);
   assert.ok(getMeta(b.db, "importing"), "still closed");
+});
+
+test("an import into a trip where more has happened than in the archive", async () => {
+  const from = trip("small"), rows = 7;
+  from.write("trip/config", { title: "Small" });
+  const plain = await openArchive(await exportTrip(from.request));
+  for (const [last, history] of [[0, []], [plain.last, plain.history], [rows - 1, [{ ...plain.history[0], id: rows - 1 }]], [rows, []]]) {
+    const b = trip("target");
+    for (let i = 1; i < rows; i++) b.db.run("INSERT INTO activity (at, who, action, col, doc_id) VALUES (?, 'Olga', 'invite', 'people', 'x')", i);
+    setMeta(b.db, "bytes", countBytes(b.db));
+    const r = await importTrip(b.request, { ...plain, last, history }, { wait: noWait });
+    assert.equal(r.history, history.length, `last id ${last}`);
+    assert.equal(count(b.db, "activity WHERE col = 'people'"), rows, "what happened here is still there");
+    const [top] = b.db.all("SELECT id, action FROM activity ORDER BY id DESC LIMIT 1");
+    assert.equal(top.action, "import", "and before the import");
+  }
+});
+
+test("a damaged photo or too little space is found before the trip is closed; an import can be cancelled at any point", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 4, places: 5 }).request)), first = archive.media[0].id;
+  const state = (db) => [docsOf(db), db.all("SELECT id, type, size FROM blobs ORDER BY id"), db.all("SELECT at, who, action, col, doc_id, data FROM activity ORDER BY at, id"), Number(getMeta(db, "bytes")), db.all("SELECT k FROM meta ORDER BY k")];
+  const fresh = () => { const b = trip("target"); b.write("trip/config", { title: "New trip" }); b.write("i18n/ru", { name: "Mine", strings: {} }, "set"); b.photo(jpeg(500)); return b; };
+
+  let b = fresh();
+  let had = state(b.db);
+  await assert.rejects(importTrip(b.request, { ...archive, photo: async (id) => { const x = await archive.photo(id); if (id === first) x[50] ^= 1; return x; } }, { wait: noWait }), { code: "bad_archive" });
+  assert.deepEqual([state(b.db), b.requests], [had, 0]);
+
+  // the texts count too, not only the photos
+  setMeta(b.db, "bytes", LIMITS.tripBytes - archive.media.reduce((s, m) => s + m.size, 0) - 1000);
+  await assert.rejects(importTrip(b.request, archive, { wait: noWait }), { code: "quota" });
+  assert.equal(getMeta(b.db, "importing"), null);
+
+  // it turns out only later: the trip fills up from elsewhere, or a row is refused
+  for (const [code, archived] of [["quota", archive], ["invalid_argument", { ...archive, history: [{ ...archive.history[0], who: 5 }] }]]) {
+    b = fresh(); had = state(b.db); let n = 0;
+    await assert.rejects(importTrip(async (path, init) => { if (code === "quota" && ++n === 3) setMeta(b.db, "bytes", LIMITS.tripBytes); return b.request(path, init); }, archived, { wait: noWait }), { code });
+    assert.deepEqual(state(b.db), had, code);
+  }
+
+  // given up after any number of requests
+  for (let stop = 1; stop < 5; stop++) {
+    b = fresh(); had = state(b.db); let left = stop;
+    const epoch = getMeta(b.db, "epoch");
+    await assert.rejects(importTrip(async (path, init) => { if (left-- <= 0) throw new Error("lost"); return b.request(path, init); }, archive, { wait: noWait }), { code: "offline" });
+    assert.ok(getMeta(b.db, "importing"));
+    assert.equal(await cancelImport(b.request, { key: "f".repeat(64) }), false, "not an import of another file");
+    b.role = "editor"; await assert.rejects(cancelImport(b.request), { code: "owner_only" }); b.role = "owner";
+    assert.equal(await cancelImport(b.request), true);
+    assert.deepEqual(state(b.db), had, `after ${stop} requests`);
+    assert.notEqual(getMeta(b.db, "epoch"), epoch, "phones drop what they saw of it");
+    assert.deepEqual(b.sent.map((m) => m.type), ["epoch"]);
+    assert.equal(await cancelImport(b.request), false, "a repeat");
+    b.write("places/mine", { name: "Mine" });
+    b.write("places/mine", null, "delete");
+    assert.equal((await importTrip(b.request, archive)).places, 4, "and the file can come after all");
+    assert.equal(count(b.db, "meta WHERE k LIKE 'was:%'"), 0);
+  }
+});
+
+test("cancelling a second import of the same file keeps the history of the first", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 2, places: 5 }).request)), b = trip("target");
+  await importTrip(b.request, archive);
+  for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete");
+  const history = () => historyOf(b.db, archive.last), had = history();
+  let left = 3;
+  await assert.rejects(importTrip(async (path, init) => { if (left-- <= 0) throw new Error("lost"); return b.request(path, init); }, archive, { wait: noWait }), { code: "offline" });
+  assert.equal(await cancelImport(b.request), true);
+  assert.deepEqual([history(), list(b.db, "places").length], [had, 0]);
+  assert.equal((await importTrip(b.request, archive)).places, 4);
+  assert.deepEqual(history(), had);
+});
+
+test("history rows the app could not show, and numbers that can't be counted on from", async () => {
+  const from = sample({ photos: 0, places: 2 }), good = await openArchive(await exportTrip(from.request)), b = trip("target"), p0 = good.docs.find((d) => d.id === "p0");
+  const row = good.history.find((r) => r.doc_id === "p0");
+  const history = [{ ...row, changes: { name: 5, about: ["a", "b"], tips: null } }, { ...row, id: row.id + 1, at: 8e15, version: Number.MAX_SAFE_INTEGER }];
+  await importTrip(b.request, { ...good, docs: [{ ...p0, version: Number.MAX_SAFE_INTEGER }], history, last: row.id + 1 });
+  const [late, odd] = activity(b.db, { doc: "p0" });
+  assert.deepEqual([odd.changes, late.version], [{ about: ["a", "b"] }, null]);
+  assert.ok(late.at <= b.now + 86_400_000);
+  assert.equal(b.write("places/p0", { notes: "x" }, "patch").version, 2);
+  for (const last of [LIMITS.number + 1, 5e15]) assert.equal((await trip("other").post({ key: good.key, step: "begin", last, bytes: 1 })).status, 400);
+  const file = (rows) => { const parts = [], zip = zipTo((c) => parts.push(c)); addTexts(zip, { trip: { docs: [], media: [] }, people: [{ id: "o", name: "O", role: "owner" }], history: rows, exportedAt: 1 }); zip.end(); return openArchive(new Blob(parts)); };
+  await file([row]);
+  for (const bad of [{ ...row, id: 5e15 }, { ...row, at: 9e15 }]) await assert.rejects(file([bad]), { code: "bad_archive" });
 });
 
 test("only an owner, only into a trip without places, one file at a time, within the budget", async () => {

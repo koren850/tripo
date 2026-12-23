@@ -66,7 +66,7 @@ const encoder = new TextEncoder();
 /** Size as stored (UTF-8), not characters. @param {string | null | undefined} text */
 export const byteLength = (text) => (text ? encoder.encode(text).length : 0);
 
-class OverBudget extends Error {}
+class OverBudget extends Error { constructor(over) { super("the trip is full"); this.over = over; } }
 /**
  * Count what a change adds (or frees: negative) against the budget. Call it inside inBudget, in the same transaction as
  * the change. Over the budget it throws, which undoes the change. always: a delete, which is never refused.
@@ -74,19 +74,64 @@ class OverBudget extends Error {}
  */
 export function addBytes(db, added, { always = false } = {}) {
   const bytes = Math.max(0, Number(getMeta(db, "bytes") || 0) + added);
-  if (added > 0 && !always && bytes > LIMITS.tripBytes) throw new OverBudget("the trip is full");
+  if (added > 0 && !always && bytes > LIMITS.tripBytes) throw new OverBudget(bytes - LIMITS.tripBytes);
   setMeta(db, "bytes", bytes);
 }
 /**
- * db.tx for changes that call addBytes: what goes over the budget leaves nothing behind and returns a 507 "quota".
+ * db.tx for changes that call addBytes: what goes over the budget leaves nothing behind. Then old versions in the history
+ * make room and fn runs once more; when they can't, the answer is a 507 "quota".
  * @template T @param {DB} db @param {() => T} fn @returns {T | import("../../lib/schema.js").Failure}
  */
 export function inBudget(db, fn) {
+  for (let again = false; ; again = true) {
+    try {
+      return db.tx(fn);
+    } catch (e) {
+      if (!(e instanceof OverBudget)) throw e;
+      if (again || !dropOldVersions(db, e.over)) return fail("quota");
+    }
+  }
+}
+
+const CHUNK = LIMITS.tripBytes / 20;     // freed at once, so that a full trip doesn't do this at every edit
+const WORTH = 1024 * 1024;               // for less, the history is worth more than the room
+const LOOK_AGAIN = 10 * 60_000;
+/** When the history had nothing to give: looking through all of it at every refused edit would cost too much. @type {WeakMap<DB, number>} */
+const nothing = new WeakMap();
+/**
+ * Make a full trip usable again: the oldest versions in the history lose their snapshot (they can't be put back any more;
+ * who changed what, and when, stays). All of it or, when that is not enough for `over` bytes, none.
+ * @param {DB} db @param {number} over @returns {boolean}
+ */
+function dropOldVersions(db, over) {
+  if ((nothing.get(db) || 0) > Date.now()) return false;
+  const enough = Math.max(over, WORTH);
+  let freed = 0;
   try {
-    return db.tx(fn);
+    db.tx(() => {
+      for (const keep of LIMITS.versions) {
+        for (let after = 0; freed < over + CHUNK;) {
+          const rows = /** @type {any[]} */ (db.all(`SELECT id, LENGTH(CAST(data AS BLOB)) AS data, LENGTH(CAST(changes AS BLOB)) AS changes, instr(changes, 'asset:') AS photo FROM activity a
+            WHERE id > ? AND data IS NOT NULL AND (SELECT b.id FROM activity b WHERE b.doc_id = a.doc_id AND b.id > a.id AND b.col = a.col AND b.data IS NOT NULL ORDER BY b.id LIMIT 1 OFFSET ?) IS NOT NULL
+            ORDER BY id LIMIT 100`, after, keep - 1));
+          if (!rows.length) break;
+          for (const r of rows) {
+            const long = r.changes > 500 || r.photo > 0; // long lists of people; and a photo it names could never go
+            db.run(`UPDATE activity SET data = NULL${long ? ", changes = '{}'" : ""} WHERE id = ?`, r.id);
+            freed += r.data + (long ? r.changes - 2 : 0);
+            after = r.id;
+            if (freed >= over + CHUNK) break;
+          }
+        }
+        if (freed >= enough) return addBytes(db, -freed);
+      }
+      throw new OverBudget(over); // undoes it
+    });
+    return true;
   } catch (e) {
-    if (e instanceof OverBudget) return fail("quota");
-    throw e;
+    if (!(e instanceof OverBudget)) throw e;
+    nothing.set(db, Date.now() + LOOK_AGAIN);
+    return false;
   }
 }
 /** What `bytes` should be, counted from the tables (an import checks itself with it). @param {DB} db */

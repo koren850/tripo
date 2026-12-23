@@ -297,6 +297,20 @@ test("too many changes a minute, by one device only", async () => {
   says(await B.api(B.owner, "PATCH", "doc/places/none", { done: true }), 404, "not_found");
 });
 
+test("an assistant's calls count one by one, and searches of the history are limited", async () => {
+  ok(await confirm(B.owner, `/t/${B.id}/api`, B.owner.key));
+  const bot = await addPerson(B, "Helper", "assistant");
+  const calls = (n) => fetch(`${BASE}/mcp`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${bot.token}` }, body: JSON.stringify(Array.from({ length: n }, (_, id) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "get_trip_brief" } }))) });
+  assert.equal((await calls(21)).status, 400);
+  const answers = [];
+  for (let i = 0; i < 31; i++) { const r = await calls(20); answers.push(...(r.status === 200 ? (await r.json()).map((x) => (x.result.isError ? "no" : "yes")) : ["no"])); }
+  assert.ok(answers.filter((x) => x === "yes").length <= 600 && answers.at(-1) === "no", `${answers.filter((x) => x === "yes").length} calls`);
+  const vic = await addPerson(B, "Vic", "viewer");
+  const last = (await Promise.all(Array.from({ length: 61 }, () => B.api(vic, "GET", "activity?q=nothing")))).filter((r) => r.status === 429);
+  assert.equal(last.length, 1);
+  ok(await B.api(vic, "GET", "activity"));
+});
+
 test("guessing is limited", async () => {
   for (const [url, body, right] of [["/setup", { secret: "guess" }, { secret: SECRET }], ["/api/code", { code: "AAAAAAAA" }, null]]) {
     const all = await Promise.all(Array.from({ length: 14 }, () => phone().post(url, body)));

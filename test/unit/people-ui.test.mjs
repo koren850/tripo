@@ -10,7 +10,7 @@ import { checkWrite } from "../../lib/schema.js";
 registerHooks({ resolve: (s, c, next) => (s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
   ? next(s === "../i18n" ? "../i18n/index.ts" : `${s}.ts`, c) : next(s, c)) });
 const { useApp } = await import("../../web/src/data/store.ts");
-const { byAssistant, homeOf, linksOf, listChanges, stayLabel, typedTags, blobUrl, imgSrc, setPhotoBase } = await import("../../web/src/lib/places.ts");
+const { byAssistant, catName, gmapsUrl, homeOf, linksOf, setCategories, stayKind, subName, isIndoor, listChanges, stayLabel, typedTags, blobUrl, imgSrc, setPhotoBase } = await import("../../web/src/lib/places.ts");
 const { mayEdit, mayNote, nameOf, namesOf, present } = await import("../../web/src/lib/roster.ts");
 const { liveMeets } = await import("../../web/src/lib/meets.ts");
 const { parseQuery, score } = await import("../../web/src/lib/search.ts");
@@ -92,4 +92,14 @@ test("photos come from the trip's own address; assistants by both names; roles",
   assert.equal(imgSrc({ name: "x", cat: "food", img: asset }), `/t/abc123/api/blob/${"b".repeat(32)}`);
   assert.deepEqual(["assistant", "claude", "Anna"].map((by) => byAssistant({ name: "x", cat: "food", by })), [true, true, false]);
   assert.deepEqual(["owner", "editor", "member", "viewer"].map((r) => [mayEdit(r), mayNote(r)]), [[true, true], [true, true], [false, true], [false, false]]);
+});
+
+test("keys and texts that every object has something for, or that are cut in the middle, break nothing", async () => {
+  const { t } = await import("../../web/src/i18n/index.ts");
+  setCategories({ base: "none", categories: { constructor: { name: "constructor" } } });
+  const p = { name: "Cafe \ud83d", cat: "constructor", sub: "constructor" };
+  assert.deepEqual([subName(p.cat, p.sub), catName(p.cat), isIndoor(p), stayKind("constructor"), t("constructor")], ["", "constructor", false, "stay", "constructor"]);
+  assert.match(gmapsUrl(p), /query=Cafe%20%EF%BF%BD/);
+  setCategories(null);
+  assert.equal(checkWrite("trip", "config", "patch", { categories: { constructor: { name: "Buildings" } } }).error, "invalid_config");
 });

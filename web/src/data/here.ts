@@ -1,7 +1,9 @@
 // Which trip this page shows. The page address holds its readable name (/lisbon-2027/); everything else goes by its id:
 // the API, the saved copy, the waiting edits, the photos and this phone's settings. So many trips can share one site, and
 // a new address loses nothing.
+import { createStore, del, entries, get, set } from "idb-keyval";
 import { SLUG } from "../../../lib/schema.js";
+import { editing } from "../lib/editing";
 
 /** The open trip (set once, before the app starts). */
 export const HERE = { id: "", slug: "" };
@@ -39,15 +41,49 @@ export function remember(id: string, slug: string, name?: string) {
   saveKnown(k);
 }
 
-/** Remove everything a trip keeps on this phone, and nothing of any other trip. keepEdits: all but the unsent edits. */
-export async function wipe(id: string, keepEdits = false) {
+/** Remove what a trip keeps on this phone besides its two databases: name, address, settings, photos and map. */
+export async function forget(id = HERE.id) {
   const k = known();
   delete k[id];
   saveKnown(k);
   try { for (const key of Object.keys(localStorage)) if (key.startsWith(`tm.${id}.`)) localStorage.removeItem(key); } catch {}
-  // A database still open in some tab goes when that tab closes; the open one is emptied first (sync.ts).
-  try { for (const db of keepEdits ? [copyDb(id)] : [copyDb(id), editsDb(id)]) indexedDB.deleteDatabase(db); } catch {}
   if ("caches" in globalThis) await dropFiles(id);
+}
+
+/* A deleted trip can be brought back for 30 days, and edits that wait here are nowhere else. So they stay that long, and a
+   week more, since this phone may hear of it late. Which trips those are, and since when: a small database of its own. */
+const KEEP_EDITS = 37 * 86_400_000;
+let store: ReturnType<typeof createStore> | undefined;
+const gone = () => (store ??= createStore("tm-gone", "trips"));
+/** Whether this phone has such notes: most never do, and asking must not make the database. */
+const anyGone = async () => (await indexedDB.databases()).some((d) => d.name === "tm-gone");
+/** Whether anything waits in this trip's edits database (which is not made by asking). When that can't be read: yes. */
+const editsWait = (id: string) => new Promise<boolean>((yes) => {
+  const q = indexedDB.open(editsDb(id)); let none = false;
+  q.onupgradeneeded = () => { none = true; q.transaction!.abort(); };
+  q.onerror = () => yes(!none);
+  q.onsuccess = () => {
+    const db = q.result, end = (r: boolean) => { db.close(); yes(r); };
+    if (!db.objectStoreNames.contains("ops")) return end(false);
+    const n = db.transaction("ops").objectStore("ops").count();
+    n.onsuccess = () => end(n.result > 0); n.onerror = () => end(true);
+  };
+});
+/** The server says that this trip was deleted: everything goes but edits that wait.
+ *  A database still open in some tab goes when that tab closes, and until then nobody can open it: only for a trip that is over. */
+export async function wipeDeleted(id: string) {
+  await forget(id);
+  try {
+    indexedDB.deleteDatabase(copyDb(id));
+    if (!await editsWait(id)) indexedDB.deleteDatabase(editsDb(id));
+    else if (!await get(id, gone())) await set(id, Date.now(), gone());
+  } catch {}
+}
+/** It is open here again. */
+export const notGone = async (id: string) => { try { if (await anyGone()) await del(id, gone()); } catch {} };
+/** At the app's start: the edits of trips that can't come back any more. */
+export async function dropOldEdits(now = Date.now()) {
+  if (await anyGone()) for (const [id, since] of await entries<string, number>(gone())) if (!(now - since < KEEP_EDITS)) { indexedDB.deleteDatabase(editsDb(id)); await del(id, gone()); }
 }
 
 /* ---------- from the address to the trip ---------- */
@@ -109,5 +145,5 @@ async function checkAddress(open: At, slug: string) {
   if (typeof now === "string") return;
   remember(now.id, now.slug, now.name);
   if (now.id === open.id) show(now.slug);
-  else if (!document.querySelector("#app form, #bt")) location.reload(); // not while something is being typed: next time then
+  else if (!editing()) location.reload(); // not while something is being typed: next time then
 }

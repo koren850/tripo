@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { LIMITS, SCHEMA_VERSION } from "../../lib/schema.js";
 import { addBytes, byteLength, countBytes, getMeta, inBudget, newEpoch, setMeta, sqliteDb } from "../../worker/trip/db.js";
 import { MIGRATIONS, createTrip, hasTables, openTrip, runMigrations } from "../../worker/trip/migrations.js";
+import { freeSpace } from "../../worker/trip/space.js";
 import { activity, list, purgeOps, read, restore, write } from "../../worker/trip/store.js";
 
 const ann = { id: "p1", name: "Ann", role: "owner" }, ben = { id: "p2", name: "Ben", role: "editor" };
@@ -414,4 +415,77 @@ test("history: filters, pages, search, and sign-in rows only when asked for", ()
   assert.deepEqual(first.map((r) => r.id), [4, 3]);
   assert.deepEqual(activity(db, { limit: 2, before: first.at(-1).id }).map((r) => r.id), [2, 1]);
   assert.equal(activity(db, { limit: null, before: null, who: null, doc: null, kind: null, q: null }).length, 4, "missing query parameters");
+});
+
+/* ---------- space ---------- */
+const long = (i) => ({ text: `${i} ${"x".repeat(90_000)}` });
+const snapshots = (db, id) => db.all("SELECT version FROM activity WHERE doc_id = ? AND data IS NOT NULL ORDER BY id", id).map((r) => r.version);
+
+test("a full trip drops the oldest versions instead of refusing every edit, and keeps the newest of each document", () => {
+  const db = trip();
+  ok(w(db, ann, "create", "places/cafe", { name: "Cafe" }));
+  for (let i = 1; i <= 40; i++) ok(w(db, ann, "set", "trip/brief", long(i)));
+  const rows = count(db, "activity"), real = countBytes(db);
+  setMeta(db, "bytes", LIMITS.tripBytes - 10);
+  ok(w(db, cem, "patch", "places/cafe", { done: true }));
+  assert.deepEqual(snapshots(db, "brief"), [31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
+  assert.deepEqual(snapshots(db, "cafe"), [1, 2], "a place with few versions keeps them");
+  assert.equal(count(db, "activity"), rows + 1, "who changed what stays");
+  assert.equal(LIMITS.tripBytes - 10 - Number(getMeta(db, "bytes")), real - countBytes(db), "the count follows");
+  assert.equal(activity(db, { doc: "brief", limit: 500 }).filter((r) => r.restorable).length, 10);
+  refused(restore(db, { actor: ann, entry: activity(db, { doc: "brief", limit: 500 }).at(-1).id }), "not_found", 404);
+  // an edit that started from a version that is gone is not taken for one without a conflict
+  refused(w(db, ben, "patch", "trip/brief", { text: "mine" }, { baseVersion: 5 }), "conflict", 409);
+});
+
+test("a full trip whose history is small, or already cut, refuses; and doesn't cut in vain", () => {
+  const db = trip();
+  for (let i = 1; i <= 13; i++) ok(w(db, ann, "set", "trip/brief", long(i)));
+  setMeta(db, "bytes", LIMITS.tripBytes - 10);
+  unchanged(db, () => refused(w(db, ann, "create", "places/bar", { name: "Bar" }), "quota", 507));
+  const other = trip();
+  for (let i = 1; i <= 16; i++) ok(w(other, ann, "set", "trip/brief", long(i)));
+  setMeta(other, "bytes", LIMITS.tripBytes - 10);
+  unchanged(other, () => refused(inBudget(other, () => addBytes(other, 5_000_000)), "quota", 507));
+});
+
+test("the owner makes room: old versions, deleted places and their photos go; the map and the list of changes stay", () => {
+  const db = trip(), photo = (c) => { for (const id of [c.repeat(32), `${c.repeat(32)}-s`]) { db.run("INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, 'image/jpeg', 1000, 1, ?)", id, new Uint8Array(1000)); addBytes(db, 1000); } return `asset:${c.repeat(32)}`; };
+  const [now, before, gone, waiting] = ["a", "b", "c", "d"].map(photo);
+  ok(w(db, ann, "create", "places/cafe", { name: "Cafe", img: before }));
+  ok(w(db, ann, "patch", "places/cafe", { img: now }));
+  ok(w(db, ann, "create", "places/bar", { name: "Bar", imgs: [gone] }));
+  ok(w(db, ann, "delete", "places/bar"));
+  const list0 = activity(db).map((r) => [r.id, r.action, r.changes]), had = countBytes(db);
+  const r = freeSpace(db, { by: ann, now: 5 });
+  assert.equal(Number(getMeta(db, "bytes")), countBytes(db));
+  assert.equal(r.bytes, countBytes(db));
+  assert.ok(r.freed >= 4000 && had - r.freed + 30 >= r.bytes);
+  assert.deepEqual(db.all("SELECT DISTINCT substr(id, 1, 1) AS c FROM blobs ORDER BY 1").map((x) => x.c), ["a", "d"], `${waiting}: a waiting edit may still name it`);
+  assert.equal(read(db, "places", "cafe").data.img, now);
+  assert.deepEqual({ ...db.all("SELECT data, deleted FROM docs WHERE id = 'bar'")[0] }, { data: null, deleted: 1 }, "phones still hear that it is deleted");
+  const [log, ...rest] = activity(db);
+  assert.deepEqual([log.action, log.changes.freed[1], log.restorable], ["cleanup", r.freed, false]);
+  assert.deepEqual(rest.map((x) => [x.id, x.action, x.changes]), list0);
+  assert.deepEqual(rest.filter((x) => x.restorable).map((x) => x.doc_id), ["cafe"]);
+  ok(w(db, ann, "patch", "places/cafe", { short: "x" }));
+  ok(restore(db, { actor: ann, entry: rest.find((x) => x.restorable).id }));
+  assert.equal(read(db, "places", "cafe").data.short, undefined, "the next edit can be undone");
+  ok(w(db, ann, "create", "places/bar", { name: "Bar again" }));
+});
+
+test("a member writes notes only in the trip's languages", () => {
+  const db = trip();
+  ok(w(db, ann, "create", "places/cafe", { name: "Cafe" }));
+  ok(w(db, ann, "set", "i18n/ru", { name: "Русский" }));
+  ok(w(db, cem, "patch", "places/cafe", { tr: { ru: { notes: "п" } } }));
+  refused(w(db, cem, "patch", "places/cafe", { tr: { zz: { notes: "x" } } }), "read_only", 403);
+  ok(w(db, ben, "patch", "places/cafe", { tr: { de: { notes: "x" } } }));
+});
+
+test("half an emoji is never stored", () => {
+  const db = trip();
+  const { data } = ok(w(db, ann, "create", "places/cafe", { name: "Cafe \ud83d", tags: ["\udd25 a", "ok 🔥"], tr: { de: { name: "\ud83d!" } } }));
+  assert.deepEqual([data.name, data.tags, data.tr.de.name], ["Cafe \ufffd", ["\ufffd a", "ok 🔥"], "\ufffd!"]);
+  assert.doesNotThrow(() => encodeURIComponent(data.name));
 });

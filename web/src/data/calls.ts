@@ -56,9 +56,10 @@ export function markSecuritySeen(top?: number) {
 
 /* ---------- trip settings (owner) ---------- */
 /** Save trip settings: patch = merge (null removes a setting), replace = the whole settings. The server checks them; a
- *  problem comes back as an error whose message says what's wrong. */
-export async function saveTripConfig(body: Data, replace = false) {
-  const j = await call(replace ? "PUT" : "PATCH", "doc/trip/config", body, once());
+ *  problem comes back as an error whose message says what's wrong. base: the version the person started from; when someone
+ *  else has changed one of these settings since, the error is "conflict" and nothing is saved. */
+export async function saveTripConfig(body: Data, base: number, replace = false) {
+  const j = await call(replace ? "PUT" : "PATCH", "doc/trip/config", body, { ...once(), "x-base-version": String(base) });
   await pull().catch(() => {});
   return j;
 }
@@ -72,6 +73,7 @@ export type Stats = {
   cats: { cat: string; n: number; done: number }[];
   days: { day: string; changes: number; signins: number; blocked: number }[];
   photos: number; bytes: number; limit: number;
+  importing?: boolean; // an import has begun and not finished: until then nothing can be changed
 };
 export type Person = { id: string; name: string; role: string; lang?: string; max_devices?: number; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
 /** For Admin's devices, numbers and languages, and the history. The People screen has its own (ui/people/api.ts). */
@@ -79,6 +81,8 @@ export const people = {
   list: () => call<Person[]>("GET", "people"),
   signOutDevice: (id: string, device: string) => call("POST", `people/${encodeURIComponent(id)}/signout`, { device }),
   stats: () => call<Stats>("GET", "stats"),
+  freeSpace: () => call<{ freed: number }>("POST", "admin/free-space", {}),
+  cancelImport: () => call("POST", "import", { step: "cancel" }),
   /** keys: every English text of the interface (a file made by the build). */
   strings: async (lang: string) => {
     const [d, keys] = await Promise.all([

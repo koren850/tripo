@@ -106,6 +106,7 @@ console of `<site>/setup`:
 const { id } = await (await fetch("/api/at/lisbon-2027")).json();
 await fetch(`/t/${id}/api/slug`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: '{"slug": "lisbon-2027-old"}' });
 ```
-Then start at step 5.2 with the same address. (An import that only stopped needs none of this: run it again.)
+Then start at step 5.2 with the same address. (An import that only stopped needs none of this: run it again, or give it up with
+`node scripts/import-trip.mjs <site> --cancel <token file>` or in the app, Admin → Stats.)
 
 Delete the old site and its database only when everyone has moved and the backup is somewhere safe.

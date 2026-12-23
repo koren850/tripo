@@ -34,3 +34,9 @@ test("only failing trips: still a list; no Registry: 503, and the app keeps what
   const r = await list({ tripgood: card("tripgood") }, broken);
   assert.deepEqual([r.status, r.body], [503, { error: "unavailable" }]);
 });
+
+test("invented cookies wake no trip: only those the Registry knows are asked", async () => {
+  const asked = [], cards = Object.fromEntries(["triptrue", ...Array.from({ length: 39 }, (_, i) => `invented${i}`)].map((id) => [id, async () => { asked.push(id); return id === "triptrue" ? card(id)() : null; }]));
+  const r = await list(cards, async () => ({ triptrue: "at-triptrue" }));
+  assert.deepEqual([asked, r.body.trips.map((t) => t.id)], [["triptrue"], ["triptrue"]]);
+});

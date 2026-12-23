@@ -2,11 +2,13 @@
 // old one say "expired", sign-outs, removal), every signed-in device and who is online, the full history (anything can
 // be brought back), and the trip's settings. The server checks the owner role on every one of these actions.
 import { useCallback, useEffect, useState } from "react";
-import { useApp, type AdminTab } from "../data/store";
-import { people, rawTripConfig, saveTripConfig, type Person, type Stats } from "../data/sync";
+import { useApp, useDraft, type AdminTab } from "../data/store";
+import { HERE } from "../data/here";
+import { Clash } from "./Clash";
+import { people, rawTripConfig, saveTripConfig, tripConfigVersion, type Person, type Stats } from "../data/sync";
 import { BackBtn } from "./views";
 import PeopleBody from "./PeopleView";
-import { ago } from "./people";
+import { ago, sure, tripKeys } from "./people";
 import ActivityBody from "./ActivityView";
 import CategoryEditor from "./CategoryEditor";
 import { personColor } from "../lib/places";
@@ -76,29 +78,44 @@ function Devices() {
   );
 }
 
+type Raw = Record<string, unknown>;
+/** The settings that have a field of their own, as the form shows them, and back. Empty: the default (null removes it). */
+const formOf = (raw: Raw) => {
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  return { title: str(raw.title), city: str(raw.city), start: str(raw.start), end: str(raw.end), tz: str(raw.tz), travel: raw.travel === "drive" || raw.travel === "hike" ? raw.travel : "walk", units: raw.units === "mi" ? "mi" : "km", mapStyle: raw.mapStyle === "topo" ? "topo" : "streets", idleDays: Number.isInteger(raw.idleDays) ? String(raw.idleDays) : "0" };
+};
+const configOf = (f: ReturnType<typeof formOf>): Raw => {
+  const v = (s: string) => s.trim() || null;
+  return { title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "walk" ? null : f.travel, units: f.units === "mi" ? "mi" : null, mapStyle: f.mapStyle === "topo" ? "topo" : null,
+    idleDays: f.idleDays.trim() === "" || Number(f.idleDays) === 0 ? null : Number(f.idleDays) };
+};
 /** The trip's settings: the common ones as a form, everything else as the raw settings (checked by the server). */
 function TripSettings() {
   const t = useT();
-  const toast = useApp.getState().toast;
-  const raw = rawTripConfig();
-  const str = (v: unknown) => (typeof v === "string" ? v : "");
-  const [f, setF] = useState({ title: str(raw.title), city: str(raw.city), start: str(raw.start), end: str(raw.end), tz: str(raw.tz), travel: raw.travel === "drive" || raw.travel === "hike" ? raw.travel : "walk", units: raw.units === "mi" ? "mi" : "km", mapStyle: raw.mapStyle === "topo" ? "topo" : "streets", idleDays: Number.isInteger(raw.idleDays) ? String(raw.idleDays) : "0" });
-  const [json, setJson] = useState(() => JSON.stringify(raw, null, 2));
+  const toast = useApp.getState().toast, trip = useApp((s) => s.trip);
+  const pretty = (raw: Raw) => JSON.stringify(raw, null, 2);
+  // from: the settings both editors started from. clash: someone else has changed them since (what to do to save these anyway).
+  const [from, setFrom] = useState(() => ({ raw: rawTripConfig(), version: tripConfigVersion() })), [clash, setClash] = useState<(() => void) | null>(null);
+  const [f, setF] = useState(() => formOf(from.raw)), [json, setJson] = useState(() => pretty(from.raw));
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const save = async (fn: () => Promise<unknown>) => {
-    setBusy(true); setErr(null);
-    try { await fn(); toast(t("Saved")); setJson(JSON.stringify(rawTripConfig(), null, 2)); }
-    catch (e: any) { setErr(e.detail ? t("Not saved: {why}", { why: e.detail }) : navigator.onLine ? t("That didn’t work. Try again.") : t("Saving settings needs a connection.")); }
+  const begin = (raw = rawTripConfig(), version = tripConfigVersion()) => { setFrom({ raw, version }); setF(formOf(raw)); setJson(pretty(raw)); setErr(null); setClash(null); };
+  const was = configOf(formOf(from.raw)), now = configOf(f), changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== was[k]));
+  useEffect(() => { if (!busy && !Object.keys(changed).length && json === pretty(from.raw)) begin(); }, [trip]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async (body: Raw, replace: boolean, over = from.version) => {
+    setBusy(true); setErr(null); setClash(null);
+    try { const j = await saveTripConfig(body, over, replace); toast(t("Saved")); begin(j.data, j.version); }
+    catch (e: any) {
+      if (e.code === "conflict") setClash(() => () => save(body, replace, e.current.version));
+      else setErr(e.detail ? t("Not saved: {why}", { why: e.detail }) : navigator.onLine ? t("That didn’t work. Try again.") : t("Saving settings needs a connection."));
+    }
     finally { setBusy(false); }
   };
-  const v = (s: string) => s.trim() || null; // empty: back to the default
   return (
     <>
       <form className="form" id="tripSettings" onSubmit={(e) => {
         e.preventDefault();
-        save(() => saveTripConfig({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "walk" ? null : f.travel, units: f.units === "mi" ? "mi" : null, mapStyle: f.mapStyle === "topo" ? "topo" : null,
-          idleDays: f.idleDays.trim() === "" || Number(f.idleDays) === 0 ? null : Number(f.idleDays) }));
+        if (Object.keys(changed).length) save(changed, false); else toast(t("Saved"));
       }}>
         <label>{t("Trip name")}<input value={f.title} onChange={set("title")} maxLength={60} placeholder={BRAND.name} /></label>
         <label>{t("City")}<input value={f.city} onChange={set("city")} maxLength={60} /></label>
@@ -116,6 +133,7 @@ function TripSettings() {
         <button className="btn primary" disabled={busy}>{t("Save")}</button>
       </form>
       {err && <p className="small warn" role="alert">{err}</p>}
+      {clash && <Clash mine={clash} theirs={() => begin()} />}
       <details className="srcs advanced">
         <summary>{t("All settings (advanced)")}</summary>
         <p className="small">{t("Map area, offline map, categories, filters and names per language. Every change is checked before it’s saved.")}</p>
@@ -125,9 +143,9 @@ function TripSettings() {
             let o: unknown;
             try { o = JSON.parse(json); } catch { setErr(t("That isn’t valid JSON.")); return; }
             if (!o || typeof o !== "object" || Array.isArray(o)) { setErr(t("That isn’t valid JSON.")); return; }
-            save(() => saveTripConfig(o as Record<string, unknown>, true));
+            save(o as Raw, true);
           }}>{t("Save all settings")}</button>
-          <button className="btn" onClick={() => { setJson(JSON.stringify(rawTripConfig(), null, 2)); setErr(null); }}>{t("Undo my edits")}</button>
+          <button className="btn" onClick={() => begin()}>{t("Undo my edits")}</button>
         </div>
       </details>
     </>
@@ -141,13 +159,20 @@ function StatsBody() {
   const t = useT();
   const tick = useApp((s) => s.peopleTick), lastSync = useApp((s) => s.lastSync);
   const [s, setS] = useState<Stats | null>(null), [err, setErr] = useState(false);
-  useEffect(() => { people.stats().then((x) => { setS(x); setErr(false); }).catch(() => setErr(true)); }, [tick, lastSync]);
+  const [room, setRoom] = useState(false), [busy, setBusy] = useState(false), toast = useApp.getState().toast;
+  const load = useCallback(() => people.stats().then((x) => { setS(x); setErr(false); }).catch(() => setErr(true)), []);
+  useEffect(() => { load(); }, [load, tick, lastSync]);
+  const mb = (b: number) => (b / 1048576).toFixed(1);
+  const work = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try { await fn(); setRoom(false); await load(); } catch (e: any) { if (e.code !== "dismissed") toast(t("That didn’t work. Try again.")); } finally { setBusy(false); }
+  };
+  const free = () => work(async () => { const { freed } = await sure(tripKeys(HERE.id), people.freeSpace); toast(t("{n} MB are free again", { n: mb(freed) })); });
   if (err) return <div className="status">{navigator.onLine ? t("That didn’t work. Try again.") : t("People needs a connection.")}</div>;
   if (!s) return <div className="status">{t("Loading…")}</div>;
   const p = s.places, max = Math.max(1, ...s.days.map((d) => d.changes));
   const edits = new Map(s.edits.map((e) => [e.who_id, e]));
   const card = (n: number, l: string) => <div><b>{n ?? 0}</b><span>{l}</span></div>;
-  const mb = (b: number) => (b / 1048576).toFixed(1);
   return (
     <div className="stats">
       <h4>{t("Places")}</h4>
@@ -167,6 +192,19 @@ function StatsBody() {
       <h4>{t("Storage")}</h4>
       <p className="small">{t("This trip uses {used} MB of the {max} MB it may.", { used: mb(s.bytes), max: mb(s.limit) })} {tn(s.photos, "{n} photo", "{n} photos")}</p>
       <div className="meter"><i style={{ width: `${Math.min(100, (s.bytes / s.limit) * 100)}%` }} /></div>
+      {s.bytes > 0.8 * s.limit && <p className="small warn" id="nearlyFull">{t("The trip is nearly full. When it is, the oldest versions in the history make room by themselves, and then nothing new can be added.")}</p>}
+      {room ? (
+        <div className="rollbox">
+          <p>{t("Deleted places, older versions of every place and of the trip info, and the photos only they show are removed for good: they can’t be brought back. What is on the map now stays, and so does the list of who changed what.")}</p>
+          <div className="row"><button className="btn danger" id="roomYes" disabled={busy} onClick={free}>{t("Remove them for good")}</button><button className="btn" onClick={() => setRoom(false)}>{t("Cancel")}</button></div>
+        </div>
+      ) : <button className="btn" id="room" onClick={() => setRoom(true)}>{t("Make room…")}</button>}
+      {s.importing && (
+        <div className="rollbox" id="importing">
+          <p>{t("An import into this trip has not finished, so nothing can be changed. Run it again with the same file, or cancel it: the trip is then as it was before.")}</p>
+          <button className="btn danger" id="importCancel" disabled={busy} onClick={() => work(async () => { await people.cancelImport(); toast(t("The import was cancelled")); })}>{t("Cancel the import")}</button>
+        </div>
+      )}
       <p className="small">{t("Daily requests (free plan: 100,000 a day) are shown in the Cloudflare dashboard, not here.")}</p>
     </div>
   );
@@ -194,6 +232,7 @@ function Languages() {
     try { await people.saveStrings(c, {}, n); toast(t("Added {name}", { name: n })); setAdding(false); setLang(c); setCode(""); setName(""); }
     catch { setErr(t("Use a language code like de or pt-BR, and its name in that language.")); } finally { setBusy(false); }
   };
+  useDraft(Object.keys(edits).length > 0);
   if (adding) return (
     <form className="form langs" onSubmit={(e) => { e.preventDefault(); add(); }}>
       <p className="small">{t("Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here, or ask Claude to.")}</p>

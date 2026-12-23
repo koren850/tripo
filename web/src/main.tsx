@@ -19,7 +19,7 @@ import "@fontsource/bricolage-grotesque/latin-700.css";
 import "@fontsource/bricolage-grotesque/latin-ext-700.css";
 import "./styles.css";
 import App from "./App";
-import { api, findTrip, HERE, known, local, myTrips, remember, wipe } from "./data/here";
+import { api, dropOldEdits, findTrip, HERE, known, local, myTrips, remember, wipeDeleted } from "./data/here";
 import { keepPhotos } from "./data/media";
 import { loadPrefs } from "./data/store";
 import { start } from "./data/sync";
@@ -44,7 +44,7 @@ function Door({ title, text, trips = [], again }: { title: string; text?: string
 }
 async function home() {
   const mine = await myTrips();
-  for (const x of mine || []) if (x.status === "deleted") await wipe(x.id); else if (x.slug) remember(x.id, x.slug, x.name);
+  for (const x of mine || []) if (x.status === "deleted") await wipeDeleted(x.id); else if (x.slug) remember(x.id, x.slug, x.name);
   // Signed in now, or without a connection the ones this phone has kept.
   const trips = mine ? mine.flatMap((x) => (x.slug && x.status !== "deleted" ? [{ slug: x.slug, name: x.name || x.slug }] : []))
     : Object.values(known()).flatMap((x) => (x.slug ? [{ slug: x.slug, name: x.name || x.slug }] : []));
@@ -72,5 +72,6 @@ async function open() {
   else if (found === "trip_deleted") root.render(<Door title={t("This trip was deleted")} />);
   else root.render(<Door title={t("Can’t reach the map right now")} text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")} again />);
 }
+dropOldEdits().catch(() => {});
 open();
 registerSW();

@@ -3,7 +3,7 @@ import { docMessage } from "../../lib/schema.js";
 import { list, write } from "../trip/store.js";
 
 /** What the object gives a route, plus the Worker's env (for the list of the app's texts) and the address that was called.
- *  @typedef {import("../../lib/schema.js").Ctx & {env?: {ASSETS?: {fetch: (r: Request) => Promise<Response>}}, url?: string}} McpCtx */
+ *  @typedef {import("../../lib/schema.js").Ctx & {env?: {ASSETS?: {fetch: (r: Request) => Promise<Response>}}, url?: string, tooMany?: () => boolean}} McpCtx */
 /** @typedef {import("../../lib/schema.js").Actor & {tokenHash?: string}} Assistant */
 /** @typedef {{content: {type: "text", text: string}[], isError?: true}} Answer */
 /** @typedef {{description: string, inputSchema: object, run: (a: any, X: McpCtx) => Answer | Promise<Answer>}} Tool */

@@ -2,7 +2,7 @@
 // the person retries or discards them). Each trip has a database, locks and a tab channel of its own, so an edit can never
 // be sent to another trip, and signing out (which drops the copy of the trip) keeps them.
 // Every read-and-write runs under a Web Lock, so two tabs (or a tab and the installed app) never overwrite each other.
-import { clear, createStore, entries, set, del } from "idb-keyval";
+import { createStore, entries, set, del } from "idb-keyval";
 import { applyPatch, touches, type Patch } from "../../../lib/merge.js";
 
 type Data = Record<string, unknown>;
@@ -189,10 +189,4 @@ export const retry = (key: string, who: string | undefined) => locked(async () =
   if (!r) return;
   await append({ kind: r.kind, col: r.col, id: r.id, body: r.body, at: r.at, who, base: r.now ?? r.base }, ops);
   await drop(REFUSED + key);
-});
-
-/** The trip was deleted: nothing here can be sent any more. */
-export const empty = () => locked(async () => {
-  mem.clear(); unsaved.clear();
-  await clear(store).catch(failed);
 });

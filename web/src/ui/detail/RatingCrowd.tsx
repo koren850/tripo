@@ -1,11 +1,12 @@
 // The rating and crowd block on a place's page.
 import { CROWD, type Place } from "../../lib/places";
 import { field, useT } from "../../i18n";
+import { own } from "../../lib/own";
 import { fmtN } from "../list/badges";
 
 export function RatingCrowd({ p }: { p: Place }) {
   const t = useT();
-  const c = p.crowd && CROWD[p.crowd];
+  const c = own(CROWD, p.crowd);
   if (typeof p.rating !== "number" && !c) return null;
   const full = typeof p.rating === "number" ? Math.round(p.rating * 2) / 2 : 0;
   return (

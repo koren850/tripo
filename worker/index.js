@@ -71,11 +71,12 @@ async function route(req, env) {
     return withCookies(go(at?.slug && at.status !== "deleted" ? `/${at.slug}/` : "/"), [at]);
   }
   if (path === "/api/me/trips" && get) {
-    const ids = cookieTrips(req), slugs = ids.length ? await registry(env).addresses(ids) : {};
+    // Anyone can invent cookies, and every trip asked is a request of the daily limit: only those that exist are.
+    const mine = cookieTrips(req), slugs = mine.length ? await registry(env).addresses(mine) : {}, ids = mine.filter((id) => Object.hasOwn(slugs, id));
     // One trip that fails must not hide the others. It is listed as "unavailable", so that the app doesn't take it for a
     // lost sign-in. Without its address: the cookie was not checked.
     const failed = (id) => (e) => { console.error(`trip ${id}`, e); return { id, status: "unavailable", cookie: null }; };
-    const found = (await Promise.all(ids.map((id) => look(req, env, id, slugs[id] ?? null).catch(failed(id))))).filter((t) => t !== null);
+    const found = (await Promise.all(ids.map((id) => look(req, env, id, slugs[id]).catch(failed(id))))).filter((t) => t !== null);
     return withCookies(answer({ trips: found.map(({ cookie, ...t }) => t) }), found);
   }
   if (top === "api" && second === "at" && get && rest.length === 1) {

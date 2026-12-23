@@ -3,6 +3,7 @@
 // not here any more the one written down at the time.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ASSISTANT_COLOR, personColor } from "../lib/places";
+import { own } from "../lib/own";
 import { mayEdit, nameOf, useRoster } from "../lib/roster";
 import { TRIP } from "../lib/trip";
 import { useApp } from "../data/store";
@@ -23,8 +24,9 @@ const fmt = (v: unknown) => {
 };
 const KIND: [string, string][] = [["", tk("All")], ["access", tk("🔒 Access")], ["places", tk("Places")], ["deleted", tk("Deleted")], ["settings", tk("Settings")]];
 const ACCESS: Record<string, string> = { owner: tk("admin"), member: tk("can mark places done and write notes"), assistant: tk("assistant"), editor: tk("can edit"), viewer: tk("can only view") };
-const when = (ms: number) => new Intl.DateTimeFormat(locale(), { timeZone: TRIP.tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
-const VERB: Record<string, string> = { create: tk("added"), delete: tk("deleted"), upload: tk("uploaded a photo"), restore: tk("restored"), import: tk("original version of"),
+/** An imported row may hold any number: "" when it is not a moment in time. */
+const when = (ms: number) => (!(Math.abs(ms) <= 8.64e15) ? "" : new Intl.DateTimeFormat(locale(), { timeZone: TRIP.tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)));
+const VERB: Record<string, string> = { create: tk("added"), delete: tk("deleted"), upload: tk("uploaded a photo"), restore: tk("restored"), import: tk("original version of"), cleanup: tk("made room in"),
   invite: tk("gave access to"), revoke: tk("removed access for"), "new-link": tk("made a new link for"), signout: tk("signed out"), blocked: tk("blocked a new device for"),
   signin: tk("signed in on a new device"), lockdown: tk("locked everything for"), rename: tk("renamed"), unrevoke: tk("brought back"), role: tk("changed access for"), joined: tk("joined with the group link:"), "end-link": tk("cancelled the link for"), passkey: tk("changed the passkeys of"), update: tk("changed") };
 
@@ -94,9 +96,10 @@ export default function ActivityBody() {
         all.push(...r); if (r.length < 500) break; before = r[r.length - 1].id;
       }
     } catch { toast(t("That didn’t work. Try again.")); return; }
-    const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    // A spreadsheet runs what starts with one of these as a formula, and names are typed by anyone: an apostrophe makes it text.
+    const cell = (v: unknown) => `"${String(v ?? "").replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
     const lines = [["when", "who", "action", "what", "id", "changes"].join(","),
-      ...all.map((e) => [new Date(e.at).toISOString(), author(e), e.action, e.name, e.doc_id, JSON.stringify(e.changes)].map(cell).join(","))];
+      ...all.map((e) => [Math.abs(e.at) <= 8.64e15 ? new Date(e.at).toISOString() : "", author(e), e.action, e.name, e.doc_id, JSON.stringify(e.changes)].map(cell).join(","))];
     const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" }));
     const a = document.createElement("a"); a.href = url; a.download = `activity-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -125,8 +128,8 @@ export default function ActivityBody() {
       {err && <div className="status">{err}</div>}
       {rows && !rows.length && <div className="empty">{t("No changes yet.")}</div>}
       {rows?.map((e) => {
-        const ch = Object.entries(e.changes || {});
-        const verb = t(e.col === "marks" ? (e.action === "delete" ? tk("no longer wants to go to") : tk("wants to go to")) : VERB[e.action] || tk("changed")), place = placeOf(e);
+        const ch = Object.entries(e.changes || {}).filter(([, x]) => Array.isArray(x)); // [before, after]
+        const verb = t(e.col === "marks" ? (e.action === "delete" ? tk("no longer wants to go to") : tk("wants to go to")) : own(VERB, e.action) || tk("changed")), place = placeOf(e);
         return (
           <article key={e.id} className="arow">
             <div className="atop">
@@ -141,10 +144,10 @@ export default function ActivityBody() {
             {e.action === "lockdown" && <p className="small" style={{ margin: "4px 0 0" }}>{tn(Number(e.changes.devices?.[1]) || 0, "{n} device signed out", "{n} devices signed out")}</p>}
             {e.action === "rename" && <p className="small" style={{ margin: "4px 0 0" }}>{String(e.changes.name?.[0])} → {String(e.changes.name?.[1])}</p>}
             {e.col === "people" && (e.changes.device || e.changes.role) && e.action !== "update" && (
-              <p className="small" style={{ margin: "4px 0 0" }}>{e.changes.device ? t("Device: {d}", { d: String(e.changes.device[0]) }) : t("Now: {r}", { r: t(ACCESS[String(e.changes.role![1])] || String(e.changes.role![1])) })}</p>
+              <p className="small" style={{ margin: "4px 0 0" }}>{e.changes.device ? t("Device: {d}", { d: String(e.changes.device[0]) }) : t("Now: {r}", { r: t(own(ACCESS, String(e.changes.role![1])) || String(e.changes.role![1])) })}</p>
             )}
             {(e.action === "update" || e.action === "restore") && e.col !== "marks" && ch.length > 0 && (
-              <ul>{ch.filter(([k]) => k !== "restoredFrom" && k !== "undeleted").map(([k, [a, b]]) => <li key={k}><b>{t(LABEL[k] || k)}</b>: {k === "tr" ? t("updated") : <>{value(k, a)} → {value(k, b)}</>}</li>)}</ul>
+              <ul>{ch.filter(([k]) => k !== "restoredFrom" && k !== "undeleted").map(([k, [a, b]]) => <li key={k}><b>{t(own(LABEL, k) || k)}</b>: {k === "tr" ? t("updated") : <>{value(k, a)} → {value(k, b)}</>}</li>)}</ul>
             )}
             {mayRestore(e) && (
               <button className="btn small-btn" disabled={busy === e.id} onClick={() => restore(e)}>

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Send an archive (an exported trip, or what scripts/legacy-export.mjs made) into a new, empty trip:
 //   node scripts/import-trip.mjs <site> <archive.zip> <token file>
+//   node scripts/import-trip.mjs <site> --cancel <token file>      give up an import that can't be finished
 // The token file holds the import token the trip's owner makes in the app (one import, one hour). It is never given on the
 // command line, where other programs could read it. If it stops half-way, run the same command again: it goes on from there.
 import { openAsBlob, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { importTrip, openArchive } from "../lib/archive.js";
+import { cancelImport, importTrip, openArchive } from "../lib/archive.js";
 import { parseToken } from "../lib/schema.js";
 
 /** request(path, init) for one trip, signed with the import token. No answer in three minutes: lib/archive.js sends it again. */
@@ -23,6 +24,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     if (statSync(tokenFile).mode & 0o077) console.warn(`Others on this computer can read ${tokenFile}: chmod 600 it.`);
     const request = tripRequest(site, readFileSync(tokenFile, "utf8").trim());
+    if (file === "--cancel") {
+      console.log(await cancelImport(request) ? "The import was cancelled. The trip is as it was before it." : "There was no unfinished import.");
+      process.exit(0);
+    }
     const archive = await openArchive(await openAsBlob(file));
     if (archive.skipped.length) console.warn(`${archive.skipped.length} documents in the file can't be imported:\n${archive.skipped.map((s) => `  ${s.col}/${s.id}: ${s.why}`).join("\n")}`);
     const result = await importTrip(request, archive, { onProgress: ({ done, total }) => console.log(`photos: ${done} of ${total}`) });

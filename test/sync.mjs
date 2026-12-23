@@ -1,7 +1,7 @@
 // Edits are never lost and never sent under another name: a failed catch-up is repeated, refused edits are listed with
 // what was typed, unsent edits survive a sign-out and two tabs, and a burst of changes becomes one message.
 //   test/local.sh sync
-import { device, docs, done, get, isOut, ok, open, sampleTrip, signInAs, sleep, tab, until, waiting } from "./helpers.mjs";
+import { BASE, device, docs, done, freshHost, get, must, isOut, ok, open, sampleTrip, signInAs, sleep, tab, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip();
 /** The edits still to be sent, without the ones already refused. */
@@ -14,6 +14,16 @@ const typeNotes = async (d, id, text) => { await d.toList(); await d.openPlace(i
 /** Load the form while there is a connection: without the service worker (blocked in most tests) it isn't on the phone yet. */
 const loadForm = async (d) => { await d.toList(); await d.openPlace("tasca"); await d.click("#edit"); await d.has("#f-notes"); await d.toList(); };
 const signOut = async (d) => { await d.api("DELETE", "me"); return isOut(d); };
+/** The deleted trips this phone keeps edits of, and since when. put: write these first. */
+const goneNotes = (d, put = {}) => d.p.evaluate((put) => new Promise((yes, no) => {
+  const q = indexedDB.open("tm-gone"); q.onupgradeneeded = () => q.result.createObjectStore("trips"); q.onerror = no;
+  q.onsuccess = () => {
+    const x = q.result.transaction("trips", "readwrite"), st = x.objectStore("trips"), out = {};
+    for (const [k, v] of Object.entries(put)) st.put(v, k);
+    st.openCursor().onsuccess = (e) => { const c = /** @type {any} */ (e.target).result; if (c) { out[c.key] = c.value; c.continue(); } };
+    x.oncomplete = () => { q.result.close(); yes(out); }; x.onerror = no;
+  };
+}), put);
 /** The "Not saved" list: open it, read it, and drop what is in it. */
 const listed = async (d) => { await d.click("#notSaved"); await d.has("#notSavedList"); return d.text("#notSavedList"); };
 const discard = (d) => until(async () => (await d.p.evaluate(() => { const list = document.querySelector("#notSavedList"), pill = document.querySelector("#notSaved"); /** @type {any} */ ([...(list?.querySelectorAll("button") || [])].find((b) => b.textContent === "Discard") || pill)?.click(); return !list && !pill; })));
@@ -113,6 +123,7 @@ await wish(A, "tasca"); await until(async () => (await queue(A)).length === 1);
 ok("signed out", await signOut(A));
 ok("the page says that unsent changes are kept", await A.until(() => /not sent yet/i.test(document.body.innerText)), (await A.p.evaluate(() => document.body.innerText)).slice(0, 200));
 ok("the unsent edit is still stored", (await queue(A)).length === 1);
+ok("…and nothing else of the trip, not even its name or address", await until(() => A.p.evaluate(([id, slug]) => !JSON.stringify({ ...localStorage }).includes(id) && !JSON.stringify({ ...localStorage }).includes(slug), [t.id, t.slug])), await A.p.evaluate(() => JSON.stringify({ ...localStorage }).slice(0, 300)));
 block = false;
 await signInAs(A, "anna"); await A.loaded();
 ok("after signing in again it is sent", await until(async () => !!(await place("tasca")).must !== before, 40_000) && await sent(A));
@@ -190,4 +201,24 @@ ok("another epoch: the unsent edit is still sent", await until(async () => !!(aw
 await A.ctx.unroute(DOCS);
 await A.p.reload(); await A.loaded(); await A.toList();
 ok("…and the phone ends with the trip as it is", await until(async () => (await A.cards()).length === (await docs(t)).filter((d) => d.col === "places" && !d.deleted && d.data.cat !== "stay").length), `${(await A.cards()).length}`);
+
+// 14. The host deletes the trip by mistake and brings it back: an edit that waited on a phone is not lost.
+await A.live(); await A.ctx.setOffline(true);
+await wish(A, "sample-10"); const w10 = !!(await place("sample-10")).must;
+await until(async () => (await queue(A)).length === 1);
+const host = await freshHost();
+must(await host.call("DELETE", `/api/trips/${t.id}`));
+await A.ctx.setOffline(false);
+ok("a deleted trip: the phone says so, and that a change was not sent", await A.until(() => /was deleted/.test(document.querySelector(".signedout")?.textContent || "") && /1 change was not sent/.test(document.querySelector(".signedout")?.textContent || ""), undefined, 40_000), (await A.p.evaluate(() => document.body.innerText)).slice(0, 200));
+await A.p.goto(`${BASE}/`); await sleep(500); // the home page hears it too
+ok("…the edit still waits there", (await queue(A)).length === 1);
+must(await host.call("PATCH", `/api/trips/${t.id}`, { status: "active" }));
+await A.p.goto(`${BASE}/${t.slug}/`); await A.loaded();
+ok("…and is sent when the trip is back", await until(async () => !!(await place("sample-10")).must !== w10, 40_000) && await until(async () => !(await queue(A)).length && !Object.keys(await goneNotes(A)).length), JSON.stringify(await waiting(A)));
+// Deleted for longer than it can be brought back: then they go too.
+await A.p.goto("about:blank"); await A.p.goto(`${BASE}/i18n-keys.json`);
+await goneNotes(A, { [t.id]: Date.now() - 38 * 86_400_000, other12: Date.now() });
+await A.p.route(/\/api\//, (r) => r.abort());
+await A.p.goto(`${BASE}/`);
+ok("after 37 days the waiting edits of a deleted trip go, not those of another", await until(async () => await A.p.evaluate(async (id) => !(await indexedDB.databases()).some((d) => d.name === `tm-edits-${id}`), t.id) && Object.keys(await goneNotes(A)).join() === "other12"), JSON.stringify(await goneNotes(A)));
 await done();

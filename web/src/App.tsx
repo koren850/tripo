@@ -69,7 +69,7 @@ function whyNot(r: Rejected) {
   }
   if (r.error === "conflict") return t("Someone else changed the same text after you started.");
   if (r.error === "never_saved") return t("This place was never saved, so there is nothing to change.");
-  if (r.error === "quota") return t("This trip has no space left. Remove some photos, or ask its owner.");
+  if (r.error === "quota") return t("This trip has no space left. An owner can make room: Admin → Stats.");
   if (r.status === 404) return t("That place was deleted on another phone.");
   if (r.error === "owner_only") return t("Only the trip’s owner can do this.");
   if (r.status === 403) return t("You can only view this map.");
@@ -164,7 +164,7 @@ export default function App() {
         <NotSaved />
         {signedOut && <GetIn reason="signed-out" unsent={unsent} />}
         {passkey && !signedOut && !deleted && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}
-        {deleted && <div className="signedout" role="alert"><Tripo big /><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p></div>}
+        {deleted && <div className="signedout" role="alert"><Tripo big /><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p>{unsent > 0 && <p>{tn(unsent, "{n} change was not sent yet. It waits on this phone in case the trip is brought back.", "{n} changes were not sent yet. They wait on this phone in case the trip is brought back.")}</p>}</div>}
       </div>
     </VisibleContext.Provider>
   );

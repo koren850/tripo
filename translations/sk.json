@@ -769,6 +769,20 @@
   "📍 {who} shared where to meet": "📍 {who}: stretneme sa tu",
   "🔒 A link was refused on a new device. See Admin → History.": "🔒 Odkaz bol odmietnutý na novom zariadení. Pozrite Správa → História.",
   "🔒 Access": "🔒 Prístup",
-  "🤫 Not crowded": "🤫 Nie je preplnené"
+  "🤫 Not crowded": "🤫 Nie je preplnené",
+  "An import into this trip has not finished, so nothing can be changed. Run it again with the same file, or cancel it: the trip is then as it was before.": "Import do tejto cesty sa nedokončil, preto sa nedá nič zmeniť. Spustite ho znova s tým istým súborom alebo ho zrušte: cesta potom bude taká ako predtým.",
+  "Cancel the import": "Zrušiť import",
+  "The import was cancelled": "Import bol zrušený",
+  "Deleted places, older versions of every place and of the trip info, and the photos only they show are removed for good: they can’t be brought back. What is on the map now stays, and so does the list of who changed what.": "Odstránené miesta, staršie verzie všetkých miest a informácií o ceste a fotky, ktoré sú len v nich, sa odstránia navždy: nedajú sa vrátiť. To, čo je teraz na mape, zostane, rovnako aj zoznam, kto čo zmenil.",
+  "Make room…": "Uvoľniť miesto…",
+  "Remove them for good": "Odstrániť navždy",
+  "The trip is nearly full. When it is, the oldest versions in the history make room by themselves, and then nothing new can be added.": "Miesto pre cestu je takmer plné. Keď sa zaplní, najprv sa samy odstránia najstaršie verzie z histórie a potom sa už nebude dať pridať nič nové.",
+  "This trip has no space left. An owner can make room: Admin → Stats.": "Táto cesta už nemá voľné miesto. Vlastník ho môže uvoľniť: Admin → Štatistiky.",
+  "{n} MB are free again": "Uvoľnilo sa {n} MB",
+  "made room in": "uvoľnenie miesta:",
+  "{n} change was not sent yet. It waits on this phone in case the trip is brought back.|{n} changes were not sent yet. They wait on this phone in case the trip is brought back.": "Zatiaľ neodoslané zmeny: {n}. Počkajú v tomto telefóne pre prípad, že sa cesta vráti.|Zatiaľ neodoslané zmeny: {n}. Počkajú v tomto telefóne pre prípad, že sa cesta vráti.|Zatiaľ neodoslané zmeny: {n}. Počkajú v tomto telefóne pre prípad, že sa cesta vráti.|Zatiaľ neodoslané zmeny: {n}. Počkajú v tomto telefóne pre prípad, že sa cesta vráti.",
+  "Someone else changed these settings after you opened them, so yours are not saved. You can see theirs, without your edits, or save yours over them.": "Niekto iný zmenil tieto nastavenia po tom, ako ste ich otvorili, preto sa vaše neuložili. Môžete zobraziť jeho nastavenia bez vašich úprav alebo uložiť vaše namiesto nich.",
+  "Show theirs": "Zobraziť jeho",
+  "Save mine over theirs": "Uložiť moje namiesto nich"
  }
 }

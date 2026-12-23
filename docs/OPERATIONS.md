@@ -6,7 +6,9 @@ Everything is in the app, in **Admin** (the cog button, only admins see it):
 - **Devices**: every signed-in device, and who is online now.
 - **History**: every change and sign-in. Filter by kind (🔒 Access, Places, Deleted, Settings), search, export as CSV;
   anything can be brought back.
-- **Stats**: places, who is active and how much they changed, the last 14 days, database size.
+- **Stats**: places, who is active and how much they changed, the last 14 days, and the space used (250 MB a trip). A full
+  trip drops the oldest versions in its history by itself. **Make room** removes deleted places, all older versions and
+  their photos for good (it asks for your passkey). An import that stopped half-way is cancelled here too.
 - **Categories**: start from a template, and edit categories, sub-categories, icons, colours, place fields, quick
   filters and search ideas ([BUILD-A-MAP.md](BUILD-A-MAP.md)).
 - **Languages**: translate the interface, add a language.
@@ -143,11 +145,12 @@ about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there t
 | `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
+| `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
 | `people`, `admin` | Access, links, devices, roles, every Admin tab. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. |
-| `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
+| `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out, another person, and a trip that was deleted and brought back. |
 
 `perf`, `latency` and `shots` are measurements, run only by name: `test/local.sh shots` writes pictures of every screen to
 `test/shots/`.
