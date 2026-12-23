@@ -99,6 +99,8 @@ function pageOf(p, who) {
  */
 export async function device({ model = "Pixel 7", worker = false, who = "a stranger", ...options } = {}) {
   const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ignoreHTTPSErrors: WEBKIT, ...options });
+  const close = ctx.close.bind(ctx);
+  ctx.close = async (o) => { await pictures; return close(o); }; // not before the pictures of a failed check are taken
   const about = { ctx, outside: await stubOutside(ctx, BASE), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
   opened.push({ who, ...about });
   return tab({ who, ...about });

@@ -14,9 +14,9 @@ export const app = () => files("./").filter((n) => not(PARTS, n) && not(BY_NAME,
 export const api = () => files("./api/").filter((n) => n !== "helpers" && !n.endsWith("-harness"));
 
 /** Seconds on GitHub, only to make the parts even; a test that isn't here counts as 20. */
-const SECONDS = { "api client": 105, "api import": 38, "api isolation": 16, "api data": 12, "api setup": 4, "api mcp": 7, "webkit webkit": 100,
-  drawer: 75, sync: 48, slow: 45, locate: 25, people: 25, "two-trips": 21, requests: 21, pins: 20, passkeys: 17, edit: 15, e2e: 14, address: 14, pinch: 14, categories: 13, "offline-map": 11, "stays-lang": 11,
-  templates: 10, admin: 10, "new-trip": 8, meet: 7, ratings: 5, "trip-config": 4, "action-cat": 4, "photo-blob": 4 };
+const SECONDS = { "api client": 100, "api import": 34, "api isolation": 16, "api data": 10, "api mcp": 5, "api setup": 2, "webkit webkit": 50, // (with its download)
+  drawer: 75, sync: 45, slow: 27, requests: 22, people: 19, "two-trips": 18, pins: 15, locate: 15, address: 14, passkeys: 14, edit: 11, pinch: 11, admin: 9, e2e: 9, "stays-lang": 9,
+  categories: 7, "offline-map": 7, "new-trip": 6, ratings: 6, templates: 5, meet: 4, "photo-blob": 4, "trip-config": 4, "action-cat": 2 };
 /** Every test once, in n parts: the longest first, each into the part that is shortest so far. */
 export function shards(n) {
   const all = [...api().map((name) => ["api", name]), ...app().map((name) => ["app", name]), ["webkit", "webkit"]]
