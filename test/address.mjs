@@ -1,0 +1,63 @@
+// A trip's page is /<name>/: the same page for everyone who isn't signed in, whether or not the trip exists; a new name
+// loses nothing on the phones; the installed app stays one app.   test/local.sh address
+import { BASE, device, done, invite, must, ok, open, press, sampleTrip, savedPhotos, sleep, until } from "./helpers.mjs";
+
+const t = await sampleTrip(), old = t.slug, slug = `lisbon-${Date.now().toString(36)}`;
+const path = (d) => new URL(d.p.url()).pathname;
+
+// Someone without a sign-in: a real trip's address and an invented one look and answer the same.
+const S = await device(), looks = [];
+for (const name of [old, "no-such-trip-here"]) {
+  const asked = []; const note = (r) => { const u = new URL(r.url()); if (/^\/(api|t)\//.test(u.pathname)) r.text().then((x) => asked.push(`${u.pathname.replace(name, "…")} ${r.status()} ${x}`)).catch(() => {}); };
+  S.p.on("response", note);
+  const r = await S.p.goto(`${BASE}/${name}/`);
+  await S.p.waitForLoadState("networkidle"); await sleep(500);
+  looks.push({ status: r.status(), text: (await S.p.evaluate(() => document.body.innerText)).replaceAll(name, "…"), title: await S.p.title(), asked: asked.sort().join("\n") });
+  S.p.off("response", note);
+}
+ok("a stranger can't tell a trip's address from an invented one", JSON.stringify(looks[0]) === JSON.stringify(looks[1]), looks[0].status === looks[1].status ? "" : JSON.stringify(looks));
+ok("the page says how to get in", await S.has(".getin") || /invitation/i.test(looks[0].text), looks[0].text.slice(0, 150));
+await S.p.goto(`${BASE}/t/${t.id}/`);
+ok("the fixed address gives a stranger nothing either", path(S) === "/", S.p.url());
+await S.ctx.close();
+
+const K = await open(t, "anna", { worker: true }), B = await open(t, "ben");
+await K.p.goto(`${BASE}/t/${t.id}/`); await K.loaded();
+ok("the fixed address leads to the trip's page", path(K) === `/${old}/`, K.p.url());
+const manifest = async (d) => { // as the browser fetches it: the address in the page, with the cookie
+  const href = await d.p.evaluate(() => { const l = document.querySelector('link[rel="manifest"]'); return l && { href: /** @type {any} */ (l).href, with: l.getAttribute("crossorigin") }; });
+  return href && { with: href.with, ...await d.p.evaluate(async (u) => (await fetch(u, { credentials: "include" })).json(), href.href) };
+};
+let m = await manifest(K);
+ok("the installed app: the trip's name, its page, and an id that never changes", m && m.with === "use-credentials" && m.name === "Sample trip" && m.id === `/t/${t.id}/` && m.start_url === `/${old}/` && m.scope === `/${old}/`, JSON.stringify(m)?.slice(0, 200));
+
+// The owner gives the trip another address.
+const { media } = must(await t.api(t.owner, "GET", "media"));
+await until(async () => await savedPhotos(K) >= media.length, 120_000);
+ok("an editor can't change the address", (await B.api("PUT", "slug", { slug })).status === 403);
+for (const bad of ["api", "join", "setup", "A b", "x"]) if ((await K.api("PUT", "slug", { slug: bad })).status !== 400) ok(`"${bad}" is refused as an address`, false);
+must(await t.api(t.owner, "PUT", "slug", { slug }));
+await K.p.goto(`${BASE}/${old}/`); await K.loaded();
+ok("the old address still leads there, and the new one is shown", await until(() => path(K) === `/${slug}/`), K.p.url());
+ok("nothing was lost or fetched again: the photos are still on the phone", await savedPhotos(K) >= media.length);
+m = await manifest(K);
+ok("the installed app is still the same one, at the new address", m?.id === `/t/${t.id}/` && m.start_url === `/${slug}/`);
+await K.ctx.setOffline(true);
+await K.p.goto(`${BASE}/${slug}/`).catch(() => {});
+ok("offline, the new address opens the trip", await K.loaded());
+await K.p.goto(`${BASE}/${old}/`).catch(() => {});
+ok("offline, so does the old one", await K.loaded());
+await K.ctx.setOffline(false);
+
+// With the service worker in charge, the pages the Worker makes are still its own.
+const link = await invite(t, "mia");
+await K.p.goto(link);
+ok("an invitation is the Worker's page, not the saved app", await K.count("form button") === 1 && !await K.count("#root"), (await K.p.evaluate(() => document.body.innerText)).slice(0, 80));
+await K.p.goto(`${BASE}/setup`);
+ok("…and so is /setup", !await K.count("#root") && await K.p.title() !== "");
+await B.p.goto(`${BASE}/`);
+ok("the first page offers this phone's trip", await B.until((s) => [...document.querySelectorAll("a")].some((a) => new URL(a.href).pathname === `/${s}/`) || location.pathname === `/${s}/`, slug), B.p.url());
+const M = await device({ who: "mia" });
+await press(M, link);
+ok("an invitation ends at the trip's page", path(M) === `/${slug}/` && await M.loaded(), M.p.url());
+await done();

@@ -1,0 +1,225 @@
+// For the app's tests (test/*.mjs, run by test/local.sh): a trip of the test's own, phones signed in the way people do
+// it, waiting instead of sleeping, and the outside map and search services answered here (test/stubs.mjs).
+import { existsSync, openAsBlob, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { join as path } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { chromium, devices } from "playwright";
+import sharp from "sharp";
+import { importTrip, openArchive } from "../lib/archive.js";
+import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
+import { sampleArchive } from "./fixtures/sample.mjs";
+import { stubOutside } from "./stubs.mjs";
+
+export { BASE, addPerson, must, phone };
+const STATE = process.env.STATE || "";
+
+/* ---------- checks ---------- */
+let fails = 0;
+/** One line per check; a failed one makes the test fail at done(). */
+export const ok = (name, yes, info = "") => { console.log(`${yes ? "  ✓" : "  ✗"} ${name}${info !== "" ? ` — ${info}` : ""}`); if (!yes) fails++; };
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A test that hangs says so and fails, instead of holding up the others.
+setTimeout(() => { console.log("  ✗ not finished after 15 minutes"); process.exit(1); }, 15 * 60_000).unref();
+/** Ask again until fn (may be async, may throw) answers something true. false after ms: the check that uses it fails. A
+ *  question that gets no answer in 30 s is dropped and asked again. */
+export async function until(fn, ms = 20_000) {
+  for (const end = Date.now() + ms; ;) {
+    let timer; const late = new Promise((r) => { timer = setTimeout(() => r(false), 30_000); });
+    const r = await Promise.race([Promise.resolve().then(fn).catch(() => false), late]); clearTimeout(timer);
+    if (r) return r;
+    if (Date.now() > end) return false;
+    await sleep(100);
+  }
+}
+
+/* ---------- the browser ---------- */
+// Whatever is not answered by the stubs must not get out either: in this browser only the site under test has an address
+// (test/trip-config.mjs also runs against a real one).
+export const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
+const opened = [];
+/** Close, report, and end the process. Errors on a page and requests to unknown outside hosts count as failures. */
+export async function done() {
+  for (const d of opened) {
+    if (d.errors.length) ok(`no errors on ${d.who}'s page`, false, d.errors.join(" | ").slice(0, 600));
+    if (d.outside.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(d.outside.escaped)].join(" ").slice(0, 400));
+  }
+  await browser.close();
+  console.log(fails ? `${fails} FAILED` : "all passed");
+  process.exit(fails ? 1 : 0);
+}
+
+/** Shortcuts for one page. */
+function pageOf(p, who) {
+  const d = {
+    p, who,
+    /** Poll in the page. (waitForFunction needs eval, which the app's security policy forbids.) */
+    until: (fn, arg, ms) => until(() => p.evaluate(fn, arg), ms),
+    has: (sel, ms) => d.until((s) => !!document.querySelector(s), sel, ms),
+    gone: (sel, ms) => d.until((s) => !document.querySelector(s), sel, ms),
+    says: (sel, text, ms) => d.until(([s, x]) => (document.querySelector(s)?.textContent || "").includes(x), [sel, text], ms),
+    text: (sel) => p.evaluate((s) => document.querySelector(s)?.textContent || "", sel),
+    texts: (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((x) => (x.textContent || "").trim()), sel),
+    count: (sel) => p.evaluate((s) => document.querySelectorAll(s).length, sel),
+    /** A click by script, also on what the drawer covers. Waits for it to be there, and not greyed out. */
+    async click(sel) {
+      if (!await d.until((s) => { const x = /** @type {any} */ (document.querySelector(s)); if (!x || x.disabled) return false; x.click(); return true; }, sel)) throw new Error(`${who}: no ${sel} to click`);
+    },
+    /** Click the one of these whose text fits. @param {string} sel @param {RegExp} re */
+    async clickText(sel, re) {
+      const hit = await d.until(([s, r, f]) => { const x = [...document.querySelectorAll(s)].find((e) => new RegExp(r, f).test((e.textContent || "").trim()) && !(/** @type {any} */ (e).disabled)); /** @type {any} */ (x)?.click(); return !!x; }, [sel, re.source, re.flags]);
+      if (!hit) throw new Error(`${who}: no ${sel} saying ${re}`);
+    },
+    /** The ids of the places in the list, in order. */
+    cards: () => p.evaluate(() => [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id)),
+    loaded: (n = 100, ms = 60_000) => d.until((n) => document.querySelectorAll("#scroll .card").length >= n, n, ms),
+    live: () => d.has(".livedot.on", 30_000),
+    openPlace: async (id) => { await d.click(`[data-id="${id}"]`); if (!await d.has(".dtitle")) throw new Error(`${who}: ${id} didn't open`); },
+    back: () => p.evaluate(() => /** @type {any} */ (document.querySelector("#back"))?.click()),
+    /** Leave whatever is open, back to the list. */
+    async toList() { for (let i = 0; i < 5 && await d.count("#back"); i++) { await d.back(); await sleep(50); } },
+    toast: () => d.text("#toast"),
+  };
+  return d;
+}
+/**
+ * A new phone with nothing on it: {ctx, outside, errors} and the shortcuts for its page. worker: true lets the service
+ * worker run (offline tests); otherwise it is blocked, which keeps tests light.
+ */
+export async function device({ model = "Pixel 7", worker = false, who = "a stranger", ...options } = {}) {
+  const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ...options });
+  const about = { ctx, outside: await stubOutside(ctx, BASE), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
+  opened.push({ who, ...about });
+  return tab({ who, ...about });
+}
+// The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.
+const NO_WORKER = /Worker failed to load/;
+/** Another tab of the same phone. */
+export async function tab(d) {
+  const p = await d.ctx.newPage();
+  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what)) d.errors.push(what); });
+  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text()) && !NO_WORKER.test(m.text())) d.errors.push(m.text()); });
+  /** What came in over the live connection. */
+  const news = /** @type {any[]} */ ([]);
+  p.on("websocket", (ws) => ws.on("framereceived", ({ payload }) => { try { news.push(JSON.parse(String(payload))); } catch { /* pong */ } }));
+  /** Until this page has heard of a document's version (with its form open, nothing on the screen tells). */
+  const heard = async (col, id, version) => { const r = await until(() => news.some((m) => m.type === "doc" && m.col === col && m.id === id && m.version >= version)); await sleep(100); return r; };
+  return { ...d, ...pageOf(p, d.who), news, heard };
+}
+
+/* ---------- trips ---------- */
+let host;
+/** The host's phone: the one test/local.sh made, or (run by hand on an empty server) a new one. */
+export async function theHost() {
+  const file = path(STATE, "host.json");
+  return host ||= STATE && existsSync(file) ? phone(JSON.parse(readFileSync(file, "utf8"))) : await newHost();
+}
+/* A passkey check counts for five minutes. These two write the time of the last check straight into the local server's
+   databases, only for one trip or the host, since other tests may be running on the same server. */
+function setChecked(kind, mine, at) {
+  let n = 0;
+  for (const f of readdirSync(STATE, { recursive: true }).map(String).filter((x) => x.includes(kind) && x.endsWith(".sqlite"))) {
+    const db = new DatabaseSync(path(STATE, f), { timeout: 10_000 });
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'passkeys'").get() && mine(db)) n += Number(db.prepare("UPDATE sessions SET passkey_at = ? WHERE passkey_at IS NOT NULL").run(at).changes);
+    db.close();
+  }
+  if (!n) throw new Error("no passkey check found to change");
+}
+/** All passkey checks of this trip now happened ms ago. */
+export const checkedAgo = (t, ms) => setChecked("Trip", (db) => db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(t.owner.key.id), Date.now() - ms);
+/** The host, as if they had just shown the passkey. */
+export async function freshHost() { const h = await theHost(); setChecked("Registry", () => true, Date.now() - 1000); return h; }
+
+/** An empty trip with its owner's phone (no browser): what test/api/helpers.mjs newTrip gives. */
+export const emptyTrip = async (body) => newTrip(await theHost(), body);
+
+/** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. */
+export async function sampleTrip(name = "Sample trip") {
+  const file = path(STATE, "sample.zip");
+  if (STATE && !existsSync(file)) { const part = `${file}.${process.pid}`; writeFileSync(part, new Uint8Array(await (await sampleArchive()).arrayBuffer())); renameSync(part, file); }
+  const t = await emptyTrip({ name, owner: "Me" });
+  await importTrip((p, init = {}) => fetch(`${BASE}/t/${t.id}/api/${p}`, { ...init, headers: { ...init.headers, Cookie: t.owner.cookie(), Origin: BASE } }), await openArchive(STATE ? await openAsBlob(file) : await sampleArchive()));
+  for (const id of ["anna", "ben"]) must(await t.api(t.owner, "PATCH", `people/${id}`, { max_devices: 5 })); // the tests open several phones each
+  return t;
+}
+/** Every document of a trip, asked with its owner's phone: get(t, "places", "tasca") → {id, data, version, …}. */
+export const docs = async (t) => must(await t.api(t.owner, "GET", "docs")).docs;
+export const get = async (t, col, id) => (await docs(t)).find((d) => d.col === col && d.id === id && !d.deleted);
+
+/* ---------- signing in ---------- */
+/** A one-time invitation for a person, made by the trip's owner. */
+export const invite = async (t, id) => must(await t.api(t.owner, "POST", "invites", { person: id })).join;
+/** Open an invitation as people do: look at the page, press its button. */
+export async function press(d, link) {
+  await d.p.goto(link);
+  await Promise.all([d.p.waitForURL((u) => !u.pathname.startsWith("/join/"), { timeout: 60_000 }), d.p.click("form button")]);
+}
+/** Sign an owner in on this device with the passkey alone (made in software; test/passkeys.mjs uses the browser's own). */
+export async function withPasskey(d, key) {
+  if (!d.p.url().startsWith(BASE)) await d.p.goto(`${BASE}/i18n-keys.json`); // any page of the site that isn't the app
+  const post = (url, body) => d.p.evaluate(async ([u, b]) => { const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: b }); return { status: r.status, body: await r.json() }; }, [url, JSON.stringify(body)]);
+  const options = await post("/api/passkey/options", {}), r = await post("/api/passkey", { response: key.get(options.body, { userHandle: key.handle }) });
+  if (r.status !== 200) throw new Error(`passkey sign-in: ${JSON.stringify(r)}`);
+}
+/**
+ * A new phone signed in to a trip, with the app open. who: "anna" (the owner, by passkey), or the id of anyone else (by a
+ * new invitation). cards: how many places to wait for. Adds api(method, path, body?, headers?): a request of that phone
+ * outside the app, as {status, body}.
+ */
+export async function open(t, who = "anna", { cards = 100, ...options } = {}) {
+  const d = await device({ who, ...options });
+  d.trip = t;
+  d.api = async (method, url, body, headers = {}) => {
+    const r = await d.ctx.request.fetch(`${BASE}/t/${t.id}/api/${url}`, { method, headers: { ...(method === "GET" ? {} : { Origin: BASE }), ...headers }, ...(body === undefined ? {} : { data: body }) });
+    const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
+    return { status: r.status(), body: json, text, headers: r.headers() };
+  };
+  await signInAs(d, who);
+  if (!await d.loaded(cards)) throw new Error(`${who}: the trip didn't load at ${d.p.url()}: ${(await d.p.evaluate(() => document.body.innerText).catch(() => "")).slice(0, 300)}`);
+  return d;
+}
+/** Sign a phone in (again) and go to the trip. */
+export async function signInAs(d, who) {
+  if (who === "anna" || who === "owner") { await withPasskey(d, d.trip.owner.key); await d.p.goto(`${BASE}/${d.trip.slug}/`); } else await press(d, await invite(d.trip, who));
+}
+/** Whether this phone soon shows that it is signed out. */
+export const isOut = (d, ms) => d.has(".signedout, .getin", ms);
+/** The trip's queue of unsent edits on this phone, as [[key, record]]. They have a database of their own (web/src/data/here.ts). */
+export const waiting = (d) => d.p.evaluate(async (id) => {
+  const out = [];
+  for (const { name } of await indexedDB.databases()) {
+    if (name !== `tm-edits-${id}`) continue;
+    const db = await new Promise((r) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); });
+    if (db.objectStoreNames.contains("ops")) await new Promise((r) => { const st = db.transaction("ops").objectStore("ops"), k = st.getAllKeys(), v = st.getAll(); st.transaction.oncomplete = () => { k.result.forEach((x, i) => out.push([String(x), v.result[i]])); r(0); }; });
+    db.close();
+  }
+  return out;
+}, d.trip.id);
+/** How many photos this phone keeps for this trip. */
+export const savedPhotos = (d) => d.p.evaluate(async (id) => { let n = 0; for (const name of await caches.keys()) if (name.includes(`media-${id}`)) n += (await (await caches.open(name)).keys()).length; return n; }, d.trip.id);
+/** The map this phone saved for this trip: its files, and the note of what it holds (web/src/map/offline.ts); [] when none. */
+export const savedMapFiles = (d) => d.p.evaluate(async (id) => {
+  const name = `tm-map-${id}`, out = /** @type {string[]} */ ([]);
+  if (!await caches.has(name)) return out;
+  const c = await caches.open(name);
+  for (const r of await c.keys()) { const path = new URL(r.url).pathname; out.push(path.endsWith("/saved") ? `${path} ${await (await c.match(r))?.text()}` : path); }
+  return out;
+}, d.trip.id);
+/** Save the map with the app's own button. */
+export async function saveMap(d) {
+  if (!await d.count("#offPanel")) await d.click("#offBtn");
+  await d.click("#mapSave");
+  return await d.has("#mapRemove", 120_000) && d.gone("#mapStop", 120_000);
+}
+
+/** How the map looks now, without pins and buttons: the share of the picture each colour has, largest first. A map that is
+ *  not drawn is one plain colour; the stub's tiles are half water. */
+export async function mapColours(d) {
+  const style = await d.p.addStyleTag({ content: "body *{visibility:hidden!important} #map .leaflet-tile-pane, #map .leaflet-tile-pane *, #map .maplibregl-canvas{visibility:visible!important}" });
+  const box = await d.p.locator("#map").boundingBox();
+  const png = await d.p.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 400) } });
+  await style.evaluate((e) => /** @type {any} */ (e).remove());
+  const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true }), n = new Map();
+  for (let i = 0; i < data.length; i += info.channels) { const c = `${data[i] >> 3},${data[i + 1] >> 3},${data[i + 2] >> 3}`; n.set(c, (n.get(c) || 0) + 1); }
+  return [...n.values()].map((x) => x / (data.length / info.channels)).sort((a, b) => b - a);
+}
+export const mapDrawn = (d, ms) => until(async () => (await mapColours(d))[1] > 0.05, ms);
