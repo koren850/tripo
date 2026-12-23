@@ -81,6 +81,7 @@ npm test                          # unit tests
 test/local.sh                     # every test, on this computer (free: no Cloudflare requests)
 test/local.sh e2e drawer          # just some of them
 TEST_SHARDS=3 test/local.sh       # the same tests in 3 groups at the same time
+test/api.sh                       # the tests of the new one-Worker version (worker/)
 scripts/deploy.sh <trip>          # a preview on the trip's test database (https://v2.<address>)
 scripts/deploy.sh <trip> main     # the live site (pushing to git deploys nothing)
 ```

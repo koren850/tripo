@@ -109,7 +109,24 @@ the city and map area in the code). To move such a trip:
 4. Sign out the device the script used (People screen). Phones pick up the new version by themselves and keep their offline
    copy and unsent edits (`moveOldCopy` in `web/src/data/sync.ts`).
 
+## Moving an old trip into the new Worker
+For the one-Worker version (docs/CONTRACTS.md), from a backup of an old trip:
+1. `node scripts/legacy-export.mjs <backup folder> <out.zip> [owner's name]` makes the archive (the folder's contents are
+   described in the script; the name is needed when the trip had several owners). It prints counts and field names only.
+   Exit code 2: something is not in the zip. Read `<out.zip>.refused.txt`, which lists each by document and field, and
+   decide before the old trip is deleted.
+2. Make an empty trip on the site, create the owner's passkey, and get an import token (`POST import/token`; one import, one
+   hour). Save it in a file only you can read.
+3. `node scripts/import-trip.mjs <site> <out.zip> <token file>` sends it and compares the counts. If it stops, run it again:
+   it goes on from there. Run once more after it finished, it sends nothing and says so; its counts are then from the first time.
+
+The zip and the list are as private as the trip: keep both out of the repo.
+
 ## Tests that cost no Cloudflare requests
+`test/api.sh` tests the one Worker (`worker/`) with `wrangler dev`: trips kept apart, invitations, passkeys, sockets, the data
+routes, an import with the two scripts, the connector and the `/setup` page (`test/api.sh <name> …` runs some). It needs
+port 8788, or set `TEST_PORT`. The rest of this section is about the app and the site it still runs on.
+
 `test/local.sh` runs everything on this computer (`wrangler pages dev`): a brand-new trip set up through Claude's
 connector, an old-version phone upgrading, then the whole app on a fictional sample trip. Run it after any change
 (`test/local.sh <name> …` runs some of the sample-trip tests). It works in a temporary copy of the repo with its own

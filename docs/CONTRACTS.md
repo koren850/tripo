@@ -11,7 +11,8 @@ sessions and sockets in SQLite. One `Registry` object (trip list, page addresses
 Tables: `TABLES_SQL` (a trip) and `REGISTRY_SQL`.
 
 An object has one alarm. `worker/trip/object.js` owns it and runs one daily `purge(db, now)` made of functions the modules
-export (old `ops`, expired pins, challenges and invitations, old sign-in rows, unused uploads, a trashed trip). No other
+export (old `ops`, expired pins, challenges and invitations, old sign-in rows, photos nothing has used for
+`LIMITS.opDays` (30) days: as long as an edit that names one may wait on a phone; a trashed trip). No other
 file calls `setAlarm`.
 
 ## Page address
@@ -120,7 +121,8 @@ restore(db, {actor, entry, opId?}) -> like write, plus {col, id}   // a history 
 ```
 `write`, in one transaction:
 1. A known `opId`: write nothing, and answer `ok` with the action it had and the document as it is now. (`ops.result` holds
-   `{action, col, id}`, not a copy of the document.) Refused writes are not remembered.
+   `{action, col, id}`, not a copy of the document.) Refused writes are not remembered. An `opId` already used for
+   another document is a 400 `invalid_argument`, so every edit needs its own.
 2. `checkWrite` (places: with `placeContext(config)`).
 3. `canWrite` with the cleaned body, `allow: config.assistant`, and `deleted: true` whenever the document is deleted now,
    **in every mode**: an editor's create or set must not undo a delete.
@@ -131,7 +133,7 @@ restore(db, {actor, entry, opId?}) -> like write, plus {col, id}   // a history 
    translations in the languages sent), so someone marking a place done never blocks an edit of its notes.
 6. Apply (`applyPatch`), then `checkDoc`.
 7. Nothing changed: `ok` with `action: "none"`; nothing is logged or broadcast.
-8. Document, history, `seq`, `bytes`, `ops`.
+8. Document, history, `seq`, `bytes`, `ops`. The history cuts long values in `changes`, but keeps `for` and `guests` whole.
 
 When an edit of a guarded field is saved, the app gives the version it got back to its later waiting edits of the same
 field; otherwise its own first edit would refuse its second.
@@ -147,24 +149,32 @@ Each module in `worker/routes/` exports `routes`, e.g. `{"PATCH doc/:col/:id": h
 `/t/<tripId>/api/`; `:name` matches one segment and arrives decoded in `params`, as does `tripId`. The router answers 404
 for no match and enforces the trip's status.
 
+**Who is asking is checked again after every wait.** Reading a body takes as long as the sender likes, and meanwhile the
+person may have been removed, signed out or given another role. A handler that awaits anything calls `callerNow(ctx)`
+(`doc.js`) after the last await, in the same synchronous stretch as the write; an owner's route `ownerCheck`, an import
+`importer`, the connector `stillHere`.
+
 | module | routes |
 |---|---|
 | `docs.js` | `GET docs` |
 | `doc.js` | `PUT`, `PATCH`, `DELETE doc/:col/:id`, for `DOC_COLLECTIONS` only (pins and languages have their own routes) |
 | `activity.js`, `restore.js` | `GET activity`, `POST restore {entry}` |
 | `media.js` | `POST upload`, `GET blob/:id`, `POST pack`, `GET media`, `POST resolve-link {url}` → `{url}` |
-| `meet.js` | `POST meet {lat, lng, note?, hours?}`, `DELETE meet` |
+| `meet.js` | `POST meet {lat, lng, note?, hours?}`, `DELETE meet`, `DELETE meet?id=<personId>` (an owner, anyone's) |
 | `me.js` | `POST me {lang}`, `DELETE me` |
 | `people.js`, `invites.js` | under `people`, `invites` |
 | `passkeys.js` | `POST passkeys/options {purpose: "create"\|"confirm"}`, `POST passkeys {response, label?}` (create), `POST passkeys/confirm {response}`, `GET passkeys`, `DELETE passkeys/:id` |
 | `slug.js` | `PUT slug {slug}` (owner) |
 | `archive.js` | `GET export`, `POST import` (batched, resumable), `POST import/token` |
-| `admin.js` | `GET stats`, `GET\|POST admin/strings`, `POST admin/lockdown` |
+| `admin.js` | `GET stats`, `GET\|POST admin/strings` (every English text: `/i18n-keys.json`, a file), `POST admin/lockdown {assistants?}` |
 | `live.js` | `GET live` (the socket; the object's own) |
 
 `broadcast(msg, filter)`: `filter(client)` picks sockets, `client = {personId, role, sessionId, people}` (`people`: it
 shows people, so it wants `{type: "people"}`). Messages: `docMessage(…)` after a document write, `{type: "people"}`,
 `{type: "epoch"}`, and `{type: "kick", sids}`, which is not sent: the object closes those sessions' sockets.
+On a socket the app first gets `{type: "hello", epoch, seq, status, me, sid, lang}`, later also `{type: "status", status}`,
+`{type: "presence", online, devices}` (clients that show people) and, before it closes, `signedout` (4001) or `deleted`
+(4010). It may send `ping`, `people:on` and `people:off`.
 
 Auth, between `worker/auth.js` and the object:
 ```js
@@ -187,7 +197,8 @@ What keeps a person signed in is the device's session, never a link. How someone
 - Someone else's invitation opened on a signed-in device ends the session that was there, only after the new one exists.
 - A used, expired, revoked or unknown link gives one and the same page, which says how to get in again: the "add this
   phone" code from a signed-in device, or a new invitation from an owner.
-- `POST /t/<id>/api/me/code` makes that code (`CODE`: 8 characters, 10 minutes, once). It signs in as the same person.
+- `POST /t/<id>/api/me/code` makes that code (`CODE`: 8 characters, 10 minutes, once). It signs in as the same person, and
+  stops working when the device that made it is signed out: use it before signing the old phone out.
 
 **Owners and the host need a passkey** (WebAuthn, user verification required). Nobody else is asked for one.
 - Someone who is to be an owner has `people.owner_until` (7 days). They become `owner` when they create their passkey, and
@@ -199,6 +210,8 @@ What keeps a person signed in is the device's session, never a link. How someone
   ordinary session of an owner, is not enough. An owner's invitation also renews `owner_until` for someone not an owner yet.
 - `me.passkey` in `GET docs` tells the app what to ask for: `create`, or `confirm` (an owner on a session without
   `passkey_at`). No field: nothing.
+- Options for a new passkey exclude the ones there are, except for an `enroll` session: its passkey replaces them, also on a
+  device that still has the old one.
 - Several per owner, listed and removable, but never an owner's last one. A trip always keeps one owner with a passkey.
 - **Asked for again** (`isFresh`, else 403 `passkey_needed`; the app confirms and repeats the request): deleting the trip,
   importing over a trip, a full export, making or removing an owner, removing a person, raising a person's role, creating a
@@ -222,9 +235,11 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
 - Host: `GET /setup`, `POST /setup {secret}` sets `__Host-tm_host`; `/api/host/passkeys…` as in a trip. With a host session
   that has checked its passkey: `GET|POST /api/trips`, `PATCH /api/trips/:id {status}`, `DELETE /api/trips/:id` (fresh),
   `POST /api/trips/:id/owner-link` (fresh; an owner's invitation).
-  Import and duplicate: `POST /api/trips {name, slug?}` makes an empty trip and answers `{id, slug, join}`, `join` being its
+  `PATCH` answers 410 `trip_deleted` when a deleted trip's 30 days are over and it is being erased.
+  Import and duplicate: `POST /api/trips {name, slug?, owner?, lang?, config?}` makes an empty trip and answers `{id, slug, join}`, `join` being its
   first owner's invitation; then the browser sends the zip to its `import`.
-- Device: `GET /api/me/trips` (all trip cookies here), `GET /api/at/:slug`, `POST /api/passkey/options`, `POST /api/passkey`.
+- Device: `GET /api/me/trips` (all trip cookies here; a trip that can't answer now is `{id, status: "unavailable"}`: only a
+  trip missing from a 200 is a lost sign-in), `GET /api/at/:slug`, `POST /api/passkey/options`, `POST /api/passkey`.
   `POST /api/code {code}` redeems an "add this phone" code, also for installed iPhone apps.
 - Join: `GET /join/<tripId>~<secret>` shows a page; `POST` creates the session, sets `__Host-tm_<tripId>`, redirects to
   `/<slug>/`.
@@ -238,7 +253,8 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
 
 Errors: `{error, message?, current?}`; statuses in `ERRORS`: 400 `invalid_field|invalid_config|invalid_argument|bad_path`,
 401 `unauthorized`, 403 `read_only|owner_only|bad_origin|passkey_needed|forbidden`, 404 `not_found`, 409 `exists|conflict`,
-410 `trip_deleted`, 413 `too_large`, 429 `rate_limited`, 507 `quota`.
+410 `trip_deleted`, 413 `too_large`, 429 `rate_limited`, 507 `quota`. 503 `unavailable`: Cloudflare could not reach the
+object; it says nothing about the trip, so try again later.
 
 Tokens are `<tripId>~<secret>` (`parseToken`): invitations, session cookies and a trip's connector tokens. Each trip has its
 own cookie and checks it itself; the cookie is renewed while it is used. Devices: 3 per person by default (`LIMITS.devices`); idle expiry is off unless
@@ -248,6 +264,8 @@ Import: the empty trip and the archive each have an owner; they become one perso
 owner's id and name, and their sessions, passkeys and invitations move to it, so stays, marks and history still point at
 them. The others arrive without a way in; the owner invites each. A repeated batch changes nothing and is not counted twice.
 The epoch changes once, in the last step. History keeps its ids and never moves `seq`.
+The same archive can be imported again once the trip has no places. Until then `begin` sends nothing and answers
+`alreadyImported` (when) with the counts of that time.
 A script has no passkey, so `POST import/token` (owner, fresh, only while the trip has no places) makes a credential for
 `scripts/import-trip.mjs`: a Bearer token for this trip's `import` only, for one import, valid `LIMITS.importMs`, stored
 hashed in `meta`, shown once, gone when the import ends. It may finish the import it began, and never starts a second one.
