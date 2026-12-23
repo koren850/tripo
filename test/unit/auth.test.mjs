@@ -7,7 +7,7 @@ import { CODE, LIMITS, REGISTRY_SQL, cookieName } from "../../lib/schema.js";
 import { SERVER_KEYS, authenticate, deviceName, join, renewCookie, signInWithCode, signInWithPasskey } from "../../worker/auth.js";
 import { getOptions, passkeyHome, takeChallenge } from "../../worker/passkeys.js";
 import { newToken, readCode } from "../../worker/tokens.js";
-import { countBytes, getMeta } from "../../worker/trip/db.js";
+import { countBytes, getMeta, setMeta } from "../../worker/trip/db.js";
 import * as P from "../../worker/trip/people.js";
 import * as people from "../../worker/routes/people.js";
 import * as invites from "../../worker/routes/invites.js";
@@ -350,7 +350,8 @@ test("a new owner: the old role until the passkey is there; the last owner stays
   assert.equal((await ann.actor()).role, "viewer", "their other device has not checked the passkey");
   assert.equal(P.passkeyNeed(s.db, await ann.actor(), s.now), "confirm");
   assert.equal((await d2.api("PATCH", `people/${olga}`, { role: "editor" })).status, 200);
-  assert.equal((await o.actor()).role, "editor");
+  assert.equal((await o.actor()).role, "editor", "still signed in, without an owner's rights");
+  assert.equal((await o.api("GET", "invites")).error, "owner_only");
   assert.equal(s.db.all("SELECT * FROM passkeys WHERE person_id = ?", olga).length, 0);
 });
 
@@ -487,26 +488,17 @@ test("sign everyone out: other devices, all invitations, and tokens when asked",
   assert.equal(await mcp(), null);
 });
 
-test("the import token: this trip's import only, an hour, gone when it ends; the two owners become one", async () => {
-  const s = site(), key = softPasskey(), o = await s.owner(key), { token, hash } = await newToken(TRIP), olga = s.person("Olga").id;
-  P.saveImportToken(s.db, { now: s.now, tokenHash: hash, person: olga });
-  const ask = (path, t = token) => authenticate(s.db, new Request(SITE + path, { headers: { Authorization: `Bearer ${t}` } }), { tripId: TRIP, now: s.now }), IMPORT = `/t/${TRIP}/api/import`;
+test("the import token (made by archive.js): POST import of this trip only, until it expires", async () => {
+  const s = site(), o = await s.owner(), { token, hash } = await newToken(TRIP), olga = s.person("Olga").id, IMPORT = `/t/${TRIP}/api/import`;
+  setMeta(s.db, "import_token", JSON.stringify({ hash, person: olga, until: s.now + LIMITS.importMs }));
+  const ask = (path, { method = "POST", tripId = TRIP, t = token } = {}) => authenticate(s.db, new Request(SITE + path, { method, headers: { Authorization: `Bearer ${t}`, Cookie: o.cookie } }), { tripId, now: s.now });
   assert.deepEqual(await ask(IMPORT), { id: olga, name: "Olga", role: "owner", passkeyAt: null, importOnly: true });
-  for (const path of [`/t/${TRIP}/api/docs`, `/t/${TRIP}/api/importx`, `${IMPORT}/token`, "/mcp", `/t/trip02/api/import`]) assert.equal(await ask(path), null, path);
-  const a = await ask(IMPORT);
-  assert.equal(P.ownerCheck(s.db, a, s.now).error, "owner_only", "no rights over people");
-  assert.deepEqual(P.takeIdentity(s.db, olga, { id: "p-old", name: "Olga Old" }), { ok: true, id: "p-old" });
-  assert.deepEqual(P.takeIdentity(s.db, olga, { id: "p-old", name: "Olga Old" }), { ok: true, id: "p-old" }, "repeated");
-  assert.deepEqual([(await o.actor()).id, (await o.actor()).role, (await o.actor()).name], ["p-old", "owner", "Olga Old"]);
-  assert.equal((await o.confirm(key)).status, 200);
-  assert.equal((await ask(IMPORT)).id, "p-old");
-  await guest(s, o, "Ann");
-  assert.deepEqual(P.takeIdentity(s.db, "p-old", { id: s.person("Ann").id, name: "Ann" }), { ok: true, id: "p-old" }, "never takes over someone who is here");
+  for (const path of [`/t/${TRIP}/api/docs`, `/t/${TRIP}/api/importx`, `${IMPORT}/token`, `${IMPORT}/`, "/mcp"]) assert.equal(await ask(path), null, path);
+  assert.equal(await ask(IMPORT, { method: "GET" }), null);
+  assert.equal(await ask("/t/trip02/api/import", { tripId: "trip02" }), null);
+  assert.equal(await ask(IMPORT, { t: `${token}x` }), null);
+  assert.equal(P.ownerCheck(s.db, await ask(IMPORT), s.now).error, "owner_only", "no rights over people");
   s.now += LIMITS.importMs;
-  assert.equal(await ask(IMPORT), null);
-  P.saveImportToken(s.db, { now: s.now, tokenHash: hash, person: "p-old" });
-  assert.ok(await ask(IMPORT));
-  P.endImportToken(s.db);
   assert.equal(await ask(IMPORT), null);
 });
 

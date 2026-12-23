@@ -22,7 +22,7 @@ const TOUCH_MS = 15 * 60_000; // how often a device's last use is written down
 /**
  * The person behind a request, or null.
  * - /mcp and /mcp/<token>: an assistant's connector token, which works nowhere else; nothing else works there.
- * - /t/<id>/api/import with a Bearer token: the import credential. The actor has `importOnly` and no fresh passkey.
+ * - POST /t/<id>/api/import with a Bearer token: the import credential. The actor has `importOnly` and no fresh passkey.
  * - everything else: this trip's session cookie. `renew` is set now and then: answer with renewCookie().
  * @param {DB} db @param {Request} req @param {{tripId: string, now: number}} o
  * @returns {Promise<(Actor & {renew?: boolean, importOnly?: boolean}) | null>}
@@ -36,7 +36,7 @@ export async function authenticate(db, req, { tripId, now }) {
     return p ? { id: p.id, name: p.name, role: "assistant" } : null;
   }
   if (bearer) {
-    const secret = new RegExp(`^/t/${tripId}/api/import(/(?!token(/|$)).*)?$`).test(pathname) && secretOf(bearer);
+    const secret = req.method === "POST" && pathname === `/t/${tripId}/api/import` && secretOf(bearer);
     const p = secret && importOwner(db, await sha256(secret), now);
     return p ? { id: p.id, name: p.name, role: "owner", passkeyAt: null, importOnly: true } : null;
   }
@@ -88,7 +88,7 @@ function openSession(db, req, { person, hash, here, now, passkeyAt = null, enrol
   logAccess(db, { now, by: person, action: "signin", person, changes: { device: [device, null] } });
   return here ? endSessions(db, here.person.id, now, { sessionId: here.session.id }) : [];
 }
-const devicesOf = (db, id) => /** @type {any[]} */ (db.all("SELECT id FROM sessions WHERE person_id = ? AND revoked_at IS NULL ORDER BY COALESCE(last_seen, created_at)", id));
+const devicesOf = (db, id) => /** @type {any[]} */ (db.all("SELECT id FROM sessions WHERE person_id = ? AND revoked_at IS NULL ORDER BY COALESCE(last_seen, created_at), rowid", id)); // rowid: of two used at the same moment, the newer one stays
 /** Whether the person can't add this device. One of their own that is being replaced doesn't count. */
 const isFull = (db, person, here) => devicesOf(db, person.id).filter((s) => s.id !== here?.session.id).length >= person.max_devices;
 /** Note a refused device for the owner, at most every ten minutes. */

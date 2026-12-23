@@ -1,7 +1,7 @@
 // The people of a trip and their access: roles, devices, invitations, connector tokens, and the history rows about them.
 // Synchronous, no I/O besides db. The rules are in docs/CONTRACTS.md ("Roles", "Signing in"). Every function that
 // changes something returns its result or a Failure, and does it all in one transaction or not at all.
-import { LIMITS, PERSON_ID, ROLES, fail, isFresh } from "../../lib/schema.js";
+import { LIMITS, ROLES, fail, isFresh } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { addBytes, byteLength, getMeta, setMeta } from "./db.js";
 /**
@@ -46,8 +46,6 @@ export function purgeAccess(db, now) {
     db.run("DELETE FROM sessions WHERE revoked_at < ? OR COALESCE(last_seen, created_at) < ?", now - 30 * DAY, now - 400 * DAY); // no browser keeps a cookie longer than 400 days
     db.run("DELETE FROM invites WHERE revoked_at < ?1 OR expires_at < ?1", now - 30 * DAY);
     db.run("DELETE FROM challenges WHERE expires_at < ?", now);
-    const token = getMeta(db, IMPORT);
-    if (token && JSON.parse(token).until < now) setMeta(db, IMPORT, null);
   });
 }
 
@@ -128,7 +126,7 @@ export function changeIsGuarded(db, id, patch) {
 
 /**
  * Change someone: name, role, lang, max_devices. A new owner keeps the old role until the passkey is there (becomeOwner).
- * @param {DB} db @param {{by: Who, now: number, id: string, patch: any}} o @returns {{ok: true, sids: string[]} | Failure}
+ * @param {DB} db @param {{by: Who, now: number, id: string, patch: any}} o @returns {{ok: true} | Failure}
  */
 export function changePerson(db, { by, now, id, patch }) {
   const p = personOf(db, id), known = ["name", "role", "lang", "max_devices"];
@@ -143,7 +141,6 @@ export function changePerson(db, { by, now, id, patch }) {
   const setsRole = patch.role !== undefined && (role !== p.role || (role !== "owner" && !!p.owner_until)); // the same role again: no longer to be an owner
   if (p.role === "owner" && role !== "owner" && !otherOwner(db, p.id)) return fail("invalid_argument", LAST_OWNER);
   return db.tx(() => {
-    /** @type {string[]} */ let sids = [];
     const log = (action, changes) => logAccess(db, { now, by, action, person: { id: p.id, name }, changes });
     if (name !== p.name) log("rename", { name: [p.name, name] });
     if (max !== p.max_devices) log("update", { max_devices: [p.max_devices, max] });
@@ -153,20 +150,18 @@ export function changePerson(db, { by, now, id, patch }) {
     } else if (setsRole) {
       db.run("UPDATE people SET role = ?, owner_until = NULL WHERE id = ?", role, p.id);
       if (p.role === "owner" || p.owner_until) endInvites(db, p.id, now); // they were an owner's
-      if (p.role === "owner") sids = dropPasskeys(db, p.id);
+      if (p.role === "owner") dropPasskeys(db, p.id);
       log("role", { role: [p.role, role] });
     }
     db.run("UPDATE people SET name = ?, lang = ?, max_devices = ? WHERE id = ?", name, lang, max, p.id);
-    return { ok: true, sids };
+    return { ok: true };
   });
 }
 
-/** Someone who is no longer an owner: no passkeys, and sessions like anyone's. Returns the sessions, whose open sockets
- *  still have the old role. */
+/** Someone who is no longer an owner: no passkeys, and sessions like anyone's, which go on. */
 function dropPasskeys(db, id) {
   db.run("DELETE FROM passkeys WHERE person_id = ?", id);
   db.run("UPDATE sessions SET passkey_at = NULL, enroll = 0 WHERE person_id = ?", id);
-  return db.all("SELECT id FROM sessions WHERE person_id = ? AND revoked_at IS NULL", id).map((s) => s.id);
 }
 
 /**
@@ -377,44 +372,9 @@ export function ownerInvite(db, { now, tokenHash, person, days }) {
 }
 
 /* ---------- import ---------- */
-const IMPORT = "import_token";
-/** Keep the credential of scripts/import-trip.mjs; an earlier one stops working. The route (archive.js) checks that the
- *  trip has no places and asks for a fresh passkey. @param {DB} db @param {{now: number, tokenHash: string, person: string}} o */
-export function saveImportToken(db, { now, tokenHash, person }) {
-  const until = now + LIMITS.importMs;
-  setMeta(db, IMPORT, JSON.stringify({ hash: tokenHash, person, until }));
-  return { expires_at: until };
-}
+const IMPORT = "import_token"; // {hash, person, until}; made, ended and purged by worker/routes/archive.js
 /** The owner an import token stands for, or null. @param {DB} db @param {string} hash @param {number} now @returns {Person | null} */
 export function importOwner(db, hash, now) {
   const t = JSON.parse(getMeta(db, IMPORT) || "null"), p = t && t.hash === hash && t.until > now && personOf(db, t.person);
   return p?.role === "owner" ? p : null;
-}
-/** The import has ended. @param {DB} db */
-export const endImportToken = (db) => setMeta(db, IMPORT, null);
-
-/**
- * Import: the owner of this trip and the archive's owner are one person. They keep their devices and passkeys and get the
- * archive's id and name. Returns the id they have from now on. When the archive's owner is someone who already uses this
- * trip (importing over it), both stay who they are. Repeating it changes nothing. Call it in the import's transaction.
- * @param {DB} db @param {string} from the person's id now @param {{id: string, name: string, lang?: string}} to @returns {{ok: true, id: string} | Failure}
- */
-export function takeIdentity(db, from, to) {
-  const p = personOf(db, from);
-  if (!p) return personOf(db, to.id)?.role === "owner" ? { ok: true, id: to.id } : fail("not_found");
-  if (!PERSON_ID.test(to.id)) return fail("invalid_argument", "a person's id");
-  if (to.id !== from && ["sessions", "passkeys"].some((t) => db.all(`SELECT 1 FROM ${t} WHERE person_id = ? LIMIT 1`, to.id).length)) return { ok: true, id: from };
-  return db.tx(() => {
-    if (to.id !== from) {
-      db.run("DELETE FROM people WHERE id = ?", to.id); // the archive's own row, if it is already here
-      db.run("UPDATE people SET id = ? WHERE id = ?", to.id, from);
-      for (const table of ["sessions", "passkeys", "invites"]) db.run(`UPDATE ${table} SET person_id = ? WHERE person_id = ?`, to.id, from);
-      db.run("UPDATE activity SET who_id = ? WHERE who_id = ?", to.id, from);
-      db.run("UPDATE activity SET doc_id = ? WHERE col = 'people' AND doc_id = ?", to.id, from);
-      const t = JSON.parse(getMeta(db, IMPORT) || "null");
-      if (t?.person === from) setMeta(db, IMPORT, JSON.stringify({ ...t, person: to.id }));
-    }
-    db.run("UPDATE people SET name = ?, lang = ? WHERE id = ?", to.name, to.lang ?? p.lang, to.id);
-    return { ok: true, id: to.id };
-  });
 }
