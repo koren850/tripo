@@ -9,12 +9,12 @@ import { fileURLToPath } from "node:url";
 import { importTrip, openArchive } from "../lib/archive.js";
 import { parseToken } from "../lib/schema.js";
 
-/** request(path, init) for one trip, signed with the import token. */
+/** request(path, init) for one trip, signed with the import token. No answer in three minutes: lib/archive.js sends it again. */
 export function tripRequest(site, token) {
   const url = new URL(site), trip = parseToken(token);
   if (!trip) throw new Error("the token file does not hold an import token");
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error("the site's address must start with https://");
-  return (path, init = {}) => fetch(`${url.origin}/t/${trip.tripId}/api/${path}`, { ...init, redirect: "error", headers: { ...init.headers, authorization: `Bearer ${token}` } });
+  return (path, init = {}) => fetch(`${url.origin}/t/${trip.tripId}/api/${path}`, { ...init, redirect: "error", signal: AbortSignal.timeout(180_000), headers: { ...init.headers, authorization: `Bearer ${token}` } });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
