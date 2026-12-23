@@ -1,9 +1,10 @@
 // Place search: a name or address → places with their positions. Call it when the user submits, never while they type
 // (the public server is for light use). The server is set in lib/geo.js (GEOCODER); setGeocoder swaps the provider.
-import { GEOCODER, type LatLng } from "../../../lib/geo.js";
+import { GEOCODER, type Bounds, type LatLng } from "../../../lib/geo.js";
 
-/** kind: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
-export type Found = { name: string; address: string; lat: number; lng: number; kind?: string };
+/** bounds: how far a town, region or country reaches (a single address has none). kind: "city", "state", "country", "house"…
+ *  tag: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
+export type Found = { name: string; address: string; lat: number; lng: number; bounds?: Bounds; kind?: string; tag?: string };
 export type Geocoder = (q: string, near?: LatLng) => Promise<Found[]>;
 /** Thrown by search: "offline" (no connection), "busy" (asked to slow down), "failed" (anything else). */
 export class GeocodeError extends Error {
@@ -28,7 +29,8 @@ const photon: Geocoder = async (q, near) => {
     const street = [p.street, p.housenumber].filter(Boolean).join(" "), name = String(p.name || street || p.city || "");
     if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
     const parts = [street, [p.postcode, p.city].filter(Boolean).join(" "), p.country].filter((x) => x && x !== name);
-    return [{ name, address: parts.join(", "), lat, lng, ...(p.osm_key && p.osm_value ? { kind: `${p.osm_key}=${p.osm_value}` } : {}) }];
+    const [w, n, e, s] = Array.isArray(p.extent) ? p.extent.map(Number) : [], box = [s, w, n, e].every(Number.isFinite) && s < n && w < e; // (not across the 180° meridian)
+    return [{ name, address: parts.join(", "), lat, lng, ...(box ? { bounds: [[s, w], [n, e]] as Bounds } : {}), ...(typeof p.type === "string" ? { kind: p.type } : {}), ...(p.osm_key && p.osm_value ? { tag: `${p.osm_key}=${p.osm_value}` } : {}) }];
   });
 };
 

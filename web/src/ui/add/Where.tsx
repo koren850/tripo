@@ -15,7 +15,7 @@ import { DropPin, type At } from "./DropPin";
 import { isLink, readLink, shortLink } from "./link";
 
 /** What was chosen. label: how, when it has no name of its own. */
-export type Chosen = At & { name?: string; address?: string; kind?: string; label: string };
+export type Chosen = At & { name?: string; address?: string; tag?: string; label: string };
 
 /** Whether the phone has a connection, as far as it knows. */
 export function useOnline() {

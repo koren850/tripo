@@ -21,10 +21,3 @@ export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 const onResize = (f: () => void) => { addEventListener("resize", f); return () => removeEventListener("resize", f); };
 /** isWide() for a component, drawn again when it changes. */
 export const useWide = () => useSyncExternalStore(onResize, isWide);
-/** Slide a row that scrolls sideways (tabs, chips) so that the chosen button in it is in the middle. The page never moves. */
-export function showChosen(row: HTMLElement | null) {
-  const on = row?.querySelector<HTMLElement>('[aria-pressed="true"],[aria-current]:not([aria-current="false"])');
-  if (!row || !on) return;
-  const a = row.getBoundingClientRect(), b = on.getBoundingClientRect();
-  row.scrollBy({ left: b.left + b.width / 2 - a.left - a.width / 2, behavior: still() ? "auto" : "smooth" });
-}

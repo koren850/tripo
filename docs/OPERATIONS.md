@@ -12,7 +12,7 @@ get in. `/setup` does the most important of these too, and works even when nothi
 - **Change the setup secret:** `npx wrangler secret put SETUP_SECRET`, at least 20 characters.
 
 ## People, invitations and devices
-All in the app, under **People**. Owners can:
+All in the app: the **⋯** button at the top of the list → **People**. Trip info, Activity and Settings are in the same menu. Owners can:
 - **invite someone** (works once, 1 to 30 days) or **make a group link** (what they may do, an end, a largest number);
 - change what someone may do, their name, language, and how many devices they may use (1 to 5, normally 3);
 - **sign out** one device or all of someone's, or **remove** a person. What they added stays, with their name. They can be brought back;
@@ -100,6 +100,7 @@ import (`big-trip.mjs` makes an invented one).
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
 | `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
+| `home` | The home screen for a stranger, a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
@@ -109,11 +110,11 @@ import (`big-trip.mjs` makes an invented one).
 | `slow` | What goes wrong only on a slow phone or with quick fingers, made slow on purpose: Back twice, a screen still loading, a better position while the map moves, two messages at once. |
 | `requests` | The free-plan request budget per phone. |
 | `crowd` | 1,000 places in one city: which keep a pin and which are dots, what a tap opens, the stay and the open place always in sight, drawing time. |
-| `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, less motion, Admin's tabs, and a wide road trip on a saved map with no connection. |
+| `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, choosing a point, less motion, the rows of the settings, and a wide road trip on a saved map with no connection. |
 | `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
-| `people`, `admin` | Access, links, devices, roles, every screen of the settings. |
+| `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. |
@@ -122,4 +123,4 @@ import (`big-trip.mjs` makes an invented one).
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
 
 `perf`, `latency` and `shots` are measurements and pictures, run only by name: `test/local.sh shots` writes pictures of every screen to
-`test/shots/`.
+`test/shots/`, `shots-home` those of the home screen and the settings.

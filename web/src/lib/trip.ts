@@ -1,6 +1,6 @@
 // Trip settings: everything that makes this map about one particular trip lives in the database (doc trip/config),
 // so the same code serves any trip. Claude edits it with the connector (update_trip_config); the owner can also write it
-// in Admin. The server checks every change (checkTripConfig in lib/shared.js).
+// in Settings. The server checks every change (checkTripConfig in lib/shared.js).
 import { lang } from "../i18n";
 import { BRAND } from "../../../lib/brand.js";
 import { isLangCode } from "../../../lib/shared.js";
@@ -27,6 +27,12 @@ export type TripCfg = {
 /** A trip with no settings yet: the whole world. */
 export const DEFAULT_CFG: TripCfg = { title: BRAND.name, city: "", center: { lat: 20, lng: 0 }, bounds: [[-85, -180], [85, 180]] };
 
+/** `local` without the names that a new title or place has made wrong. null: nothing is left of it. */
+export function localWithout(local: unknown, gone: { title?: boolean; city?: boolean }): Record<string, Record<string, unknown>> | null {
+  const left = Object.entries((local || {}) as Record<string, Record<string, unknown> | null>)
+    .map(([l, v]) => [l, Object.fromEntries(Object.entries(v || {}).filter(([k]) => !gone[k as "title" | "city"]))] as const).filter(([, v]) => Object.keys(v).length);
+  return left.length ? Object.fromEntries(left) : null;
+}
 /** Validated config (bad or missing fields fall back to the defaults). */
 export function readCfg(d: unknown): TripCfg {
   const o = (d && typeof d === "object" ? d : {}) as Record<string, any>;

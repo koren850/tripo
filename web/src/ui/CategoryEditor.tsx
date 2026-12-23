@@ -1,11 +1,11 @@
-// Admin → Categories: shape the map for this kind of trip without code. Start from a template (city, nature, road trip,
+// Settings → Categories and filters: shape the map for this kind of trip without code. Start from a template (city, nature, road trip,
 // beach & family, ski), then rename, reorder, recolour, change icons (a drawing or any emoji), add or remove categories and
 // sub-categories, choose the quick filters and the search ideas. Saved into the trip's settings (trip/config, base
 // "none": only these categories), checked by the server like every settings change.
-import { useUnsaved } from "../lib/unsaved";
 import { useMemo, useState } from "react";
 import { useApp } from "../data/store";
-import { rawTripConfig, saveTripConfig } from "../data/sync";
+import { rawTripConfig } from "../data/sync";
+import { Trouble, useSave, useUnsaved } from "./admin/save";
 import { ICON_KEYS, iconSvg } from "../lib/places";
 import { BUILT_IN_QUICK, isEmoji, tripCategories, tripFields, type FieldRule, type Sub, type TripField } from "../../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../../lib/presets.js";
@@ -40,37 +40,30 @@ function fromConfig(raw: Record<string, unknown>): Draft {
 
 export default function CategoryEditor() {
   const t = useT();
-  const places = useApp((s) => s.places), toast = useApp.getState().toast;
-  const [d, setD] = useState<Draft>(() => fromConfig(rawTripConfig()));
+  const places = useApp((x) => x.places);
+  const s = useSave(), { busy } = s, [d, setD] = useState<Draft>(() => fromConfig(s.data));
   const [open, setOpen] = useState<string | null>(null), [dirty, setDirty] = useState(false);
+  const [tpl, setTpl] = useState<string | null>(null);
   useUnsaved(dirty);
-  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [tpl, setTpl] = useState<string | null>(null);
   const counts = useMemo(() => { const n: Record<string, number> = {}; for (const p of places.values()) { const k = p.cat === "trip" ? "stay" : p.cat; n[k] = (n[k] || 0) + 1; } return n; }, [places]);
   const change = (fn: (x: Draft) => void) => { setD((x) => { const y = structuredClone(x); fn(y); return y; }); setDirty(true); };
   const allSubs = d.cats.flatMap((c) => c.subs.map((s) => [s[0], `${s[1]} · ${c.name}`] as [string, string]));
 
   const save = async () => {
-    setBusy(true); setErr(null);
-    const raw = rawTripConfig(), stay = (raw.categories as Record<string, unknown> | undefined)?.stay;
+    const raw = s.data, stay = (raw.categories as Record<string, unknown> | undefined)?.stay;
     const categories: Record<string, unknown> = {};
     for (const c of d.cats) categories[c.key] = { name: c.name.trim() || c.key, icon: c.icon, color: c.color, indoor: c.indoor, subs: c.subs.filter((s) => s[1].trim()), ...(c.about ? { about: c.about } : {}), ...(c.tr ? { tr: c.tr } : {}) };
     if (stay) categories.stay = stay;
-    try {
-      const fields = d.fields.filter((f) => f.label.trim()).map((f) => ({ ...f, label: f.label.trim(), ...(f.type === "choice" ? { options: (f.options || []).filter((o) => o[1].trim()) } : { options: undefined }), ...(f.type === "number" ? {} : { unit: undefined }), ...(f.cats?.length ? {} : { cats: undefined }) }));
-      const fkeys = new Set(fields.map((f) => f.key));
-      const empty = (r: FieldRule) => (r.eq === undefined || r.eq === "") && r.min === undefined && r.max === undefined;
-      const filters = d.filters.map((f) => (f.field && (!fkeys.has(f.field.key) || empty(f.field)) ? { ...f, field: undefined } : f))
-        .filter((f) => f.label.trim() && ((f.tags || []).length || (f.subs || []).length || f.field));
-      await saveTripConfig({ base: "none", categories, filters: JSON.parse(JSON.stringify(filters)), quick: d.quick, ideas: d.ideas.filter(([e, w]) => e.trim() && w.trim()), fields: JSON.parse(JSON.stringify(fields)) });
-      toast(t("Saved")); setDirty(false); setD(fromConfig(rawTripConfig()));
-    } catch (e: any) { setErr(e.detail ? t("Not saved: {why}", { why: e.detail }) : t("That didn’t work. Try again.")); }
-    finally { setBusy(false); }
+    const fields = d.fields.filter((f) => f.label.trim()).map((f) => ({ ...f, label: f.label.trim(), ...(f.type === "choice" ? { options: (f.options || []).filter((o) => o[1].trim()) } : { options: undefined }), ...(f.type === "number" ? {} : { unit: undefined }), ...(f.cats?.length ? {} : { cats: undefined }) }));
+    const fkeys = new Set(fields.map((f) => f.key));
+    const empty = (r: FieldRule) => (r.eq === undefined || r.eq === "") && r.min === undefined && r.max === undefined;
+    const filters = d.filters.map((f) => (f.field && (!fkeys.has(f.field.key) || empty(f.field)) ? { ...f, field: undefined } : f))
+      .filter((f) => f.label.trim() && ((f.tags || []).length || (f.subs || []).length || f.field));
+    const saved = await s.save({ base: "none", categories, filters: JSON.parse(JSON.stringify(filters)), quick: d.quick, ideas: d.ideas.filter(([e, w]) => e.trim() && w.trim()), fields: JSON.parse(JSON.stringify(fields)) });
+    if (saved) show(saved);
   };
-  const applyTemplate = async (name: string) => {
-    setBusy(true); setErr(null);
-    try { await saveTripConfig(presetConfig(name)!); toast(t("Template applied")); setTpl(null); setDirty(false); setD(fromConfig(rawTripConfig())); }
-    catch (e: any) { setErr(e.detail || t("That didn’t work. Try again.")); } finally { setBusy(false); }
-  };
+  const show = (data: Record<string, unknown>) => { setDirty(false); setTpl(null); setD(fromConfig(data)); };
+  const applyTemplate = async (name: string) => { const saved = await s.save(presetConfig(name)!, { all: true }); if (saved) show(saved); };
 
   const tplCats = (name: string) => Object.keys(name === "city" ? tripCategories({}) : PRESETS[name].categories || {});
   const lost = (name: string) => { const keep = new Set([...tplCats(name), "stay"]); return [...places.values()].filter((p) => !keep.has(p.cat === "trip" ? "stay" : p.cat)).length; };
@@ -202,10 +195,10 @@ export default function CategoryEditor() {
       ))}
       {d.ideas.length < 16 && <button className="btn small-btn" onClick={() => change((x) => { x.ideas.push(["🔎", ""]); })}>+ {t("Idea")}</button>}
 
-      {err && <p className="small warn" role="alert">{err}</p>}
+      <Trouble s={s} onData={(x, over) => { show(x); setDirty(!over && JSON.stringify(x) !== JSON.stringify(s.conflict?.theirs.data)); }} />
       <div className="savebar">
         <button className="btn primary" id="catSave" disabled={!dirty || busy} onClick={save}>{t("Save categories")}</button>
-        {dirty && <button className="btn" onClick={() => { setD(fromConfig(rawTripConfig())); setDirty(false); setErr(null); }}>{t("Undo my edits")}</button>}
+        {dirty && <button className="btn" onClick={() => { show(s.data); s.setProblem(null); }}>{t("Undo my edits")}</button>}
       </div>
     </div>
   );

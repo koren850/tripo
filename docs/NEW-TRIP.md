@@ -51,11 +51,11 @@ Then you create a passkey once more: each trip has its own. **You should see** t
 - **Places:** **+**, then search, **Here**, **Drop pin**, or paste a Google Maps link.
 - **From a file:** **+ → Import places from a file** takes GeoJSON, KML, KMZ, GPX waypoints or a spreadsheet saved as CSV. From Google My Maps:
   the map's menu, *Export to KML/KMZ*. You see the list before anything is added.
-- **Trip info** (the bag): flights, bookings, to-dos.
+- **Trip info** (the **⋯** button at the top of the list): flights, bookings, to-dos.
 - **With Claude:** [below](#7-let-claude-help).
 
 ## 5. Invite the others
-**Settings → People** (the cog).
+The **⋯** button at the top of the list → **People**.
 - **One person:** *Invite someone*, their name, what they may do, then **Share** or let them scan the code. It works once, for 7 days
   (you can choose 1 to 30). Looking at the link doesn't use it up; pressing **Join the trip** does.
 - **A group:** *Make a group link*, with what they may do, an end, and a largest number of people. Turn it off when all are in.

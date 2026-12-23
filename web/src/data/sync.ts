@@ -208,11 +208,11 @@ async function ended(r: Response, body: { error?: unknown } | null) {
 const waitsForPasskey = () => { const { role, passkey } = useApp.getState(); return role === "viewer" && !!passkey; };
 /** Id, name, role and language of the signed-in person. Returns true when their language changed on another device (this
  *  one then switches and fetches the texts in it). */
-function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string }): boolean {
+function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
   const { me } = j, first = !meConfirmed, st = useApp.getState();
   meConfirmed = true;
   const changed = st.meId !== me.id || st.me !== me.name, may = st.role !== me.role || st.passkey !== (me.passkey || null);
-  useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active" });
+  useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active", importing: !!j.importing });
   if (me.role === "owner" && st.role !== "owner") checkSecurity();
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (changed) publish();
@@ -410,6 +410,12 @@ async function flush() {
   }
 }
 
+/** Whether the trip takes no edits now, whoever asks; says so. A form asks before it closes, so that nothing typed is lost. */
+export function closedNow(): boolean {
+  const st = useApp.getState(), why = st.status === "archived" ? t("This trip is archived, so nothing can be changed.") : st.importing ? t("Places are still being brought into this trip, so nothing can be changed yet.") : null;
+  if (why) st.toast(why);
+  return !!why;
+}
 /** changed: someone else has changed the text this edit started from since the person began to write. */
 function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) { return queueAll([edit], changed); }
 /** Several edits at once (an import): one look at the screen and one at the storage for all of them. false: not allowed
@@ -417,7 +423,7 @@ function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) 
 function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = false) {
   const st = useApp.getState();
   if (over) return false;
-  if (st.status === "archived") { st.toast(t("This trip is archived, so nothing can be changed.")); return false; }
+  if (closedNow()) return false;
   if (st.role === "viewer") { st.toast(t("You can only view this map.")); return false; }
   const ops = edits.map((edit) => {
     if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
@@ -481,8 +487,9 @@ export const db = {
 };
 
 /** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
-export const rawTripConfig = (): Data => ({ ...(docs.get(pathOf("trip", "config"))?.data || {}) });
-export const tripConfigVersion = () => docs.get(pathOf("trip", "config"))?.version || 0;
+export const rawTripConfig = (): Data => rawTripDoc().data;
+/** …with their version, which a save sends along. */
+export const rawTripDoc = (): { data: Data; version: number } => { const d = docs.get(pathOf("trip", "config")); return { data: { ...(d?.data || {}) }, version: d?.version ?? 0 }; };
 
 /* ---------- live socket ---------- */
 /** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */
@@ -551,7 +558,7 @@ function connect() {
     if (m.type === "presence") { if (showsPeople(useApp.getState().view)) useApp.setState({ online: m.online, onlineDevices: m.devices || [] }); return; }
     if (m.type === "signedout") { signedOut(); return; }
     if (m.type === "deleted") { tripDeleted(); return; }
-    if (m.type === "status") { useApp.setState({ status: m.status === "archived" ? "archived" : "active" }); return; }
+    if (m.type === "status") { useApp.setState({ status: m.status === "archived" ? "archived" : "active", ...(m.importing ? { importing: true } : {}) }); return; }
     // The whole trip was replaced (an import). Until everything has come again, single changes say nothing here.
     if (m.type === "epoch") { epoch = ""; pull().catch(() => {}); return; }
     // Someone joined, left or changed (maybe us): the catch-up brings the names and "who am I".

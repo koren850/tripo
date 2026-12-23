@@ -5,7 +5,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp } from "../data/store";
-import { db, uploadPhoto } from "../data/sync";
+import { closedNow, db, uploadPhoto } from "../data/sync";
 import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
@@ -119,7 +119,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   latest.current = f;
   const choose = (c: Chosen) => {
     setLL({ lat: c.lat, lng: c.lng }); setSpot(c.label);
-    const was = filled.current, o = latest.current, n = { ...o }, g = id || was.catChosen ? null : guessCat(c.kind);
+    const was = filled.current, o = latest.current, n = { ...o }, g = id || was.catChosen ? null : guessCat(c.tag);
     if (c.name && (!o.name.trim() || o.name === was.name)) { n.name = was.name = c.name.slice(0, 120); setNameless(false); }
     // In an edit a result's address replaces the old one: it is the same place, found again. A bare point has none to give.
     if (c.address ? id || !o.address.trim() || o.address === was.address : was.address && o.address === was.address) n.address = was.address = (c.address || "").slice(0, 200);
@@ -187,6 +187,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (uploading) return; // a photo is still uploading: saving now would leave it out
+    if (closedNow()) return;
     if (!f.name.trim()) { setNameless(true); document.getElementById("f-name")?.focus(); return; }
     if (stay && mayEdit(role)) {
       // A date that is only half typed reads as empty: only the field itself knows.

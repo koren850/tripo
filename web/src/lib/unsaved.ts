@@ -1,5 +1,6 @@
 // Work on the open screen that would be gone if it closed. Escape is easy to press by accident, so it then doesn't close
-// the screen (lib/focus.ts); the button at its top still does.
+// the screen (lib/focus.ts); the button at its top still does. (The settings
+// ask "Leave without saving?" whichever way they are left: ui/admin/save.tsx.)
 import { useEffect } from "react";
 let open = 0;
 /** yes: this form holds something that was typed or chosen and not saved. */

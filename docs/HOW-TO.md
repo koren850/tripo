@@ -35,7 +35,7 @@ Inviting, roles, devices, a lost phone: [OPERATIONS.md](OPERATIONS.md#people-inv
 Everyone chooses their own language under **Trip info**; it follows them to all their devices.
 
 ## Trip settings
-In the app: **Settings** (the cog). By connector: `get_trip_config`, then `update_trip_config` with only what changes (`null` removes one):
+In the app: the **⋯** button at the top of the list → **Settings**. By connector: `get_trip_config`, then `update_trip_config` with only what changes (`null` removes one):
 ```json
 { "title": "Lisbon trip", "city": "Lisbon", "start": "2027-04-10", "end": "2027-04-15", "tz": "Europe/Lisbon",
   "center": { "lat": 38.711, "lng": -9.139 }, "bounds": [[38.65, -9.25], [38.80, -9.05]],

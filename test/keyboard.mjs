@@ -1,5 +1,5 @@
 // The map and the drawer without a finger or a mouse: the handle, where the focus goes when a screen opens and closes,
-// Escape, less motion, the row of tabs in Admin, and a road trip on a saved map with no connection.   test/local.sh keyboard
+// Escape, less motion, the rows of the settings, and a road trip on a saved map with no connection.   test/local.sh keyboard
 import { done, emptyTrip, must, ok, open, sampleTrip, saveMap, sleep, until } from "./helpers.mjs";
 
 const D = await open(await sampleTrip("Sample trip", [["flat-below", { name: "The flat below", cat: "stay", stayType: "apartment", guests: [], lat: 38.7205, lng: -9.1450 }]]), "anna", { viewport: { width: 390, height: 844 } }), p = D.p, key = (k) => p.keyboard.press(k);
@@ -51,7 +51,7 @@ await p.evaluate(() => /** @type {any} */ (document.querySelector("#handle")).fo
 /** While a point is chosen: the plain cross, what the keys do, and the hint of the crosshair (a new place) or of a tap (meet here). */
 const hints = () => p.evaluate(() => { const c = (/** @type {string} */ q) => { const e = document.querySelector(q); return e ? getComputedStyle(e) : null; };
   return [c("#aim")?.visibility === "visible" && c("#aim")?.display !== "none" ? "visible" : "hidden", c(".pick-hint.bykey")?.display, (c(".crosshint") || c("#pickHint"))?.display].join(); });
-for (const [button, what] of [["tripBtn2", "trip info"], ["meetBtn", "meet here"], ["adminBtn", "admin"], ["addBtn", "a new place"]]) {
+for (const [button, what] of [["tripBtn2", "trip info"], ["meetBtn", "meet here"], ["adminBtn", "settings"], ["addBtn", "a new place"]]) {
   if (button !== "addBtn") { await p.focus("#menuBtn"); await key("Enter"); }
   await until(async () => { await p.focus(`#${button}`); return await at() === button; }); await key("Enter"); // (it fades in with the drawer half open)
   ok(`${what}: the focus is on its heading`, await until(() => p.evaluate(() => !!document.activeElement?.matches("#sheet h2"))), await at());
@@ -121,14 +121,15 @@ for (let i = 0; i < 3; i++) { // tapped where they are, with whatever lies on to
 ok("…and a tap on the open one opens the other, round and round", met.size === 2, [...met].join(", "));
 await D.toList();
 
-// Admin's tabs
-await D.click("#adminBtn");
-if (await D.has(".admintabs", 5000)) {
-  await D.click("#at-trip");
-  ok("Admin: the row slides to the chosen tab", await until(() => p.evaluate(() => { const r = document.querySelector("#at-trip").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), await p.evaluate(() => JSON.stringify(document.querySelector("#at-trip").getBoundingClientRect())));
-  await D.toList(); await D.click("#adminBtn"); await D.has(".admintabs");
-  ok("…also when Admin opens on it", await until(() => p.evaluate(() => { const r = document.querySelector("#at-trip")?.getBoundingClientRect(); return !!r && r.left >= 0 && r.right <= innerWidth; })));
-}
+// The settings: a list of rows, and a screen behind each
+await p.focus("#menuBtn"); await key("Enter"); await until(async () => { await p.focus("#adminBtn"); return await at() === "adminBtn"; }); await key("Enter"); await D.has("#at-trip");
+await p.focus("#at-trip"); await key("Enter");
+ok("settings: a screen opens with the focus on its title", await D.has("#tripSettings") && await isAt("adminTitle"), await at());
+await p.locator("#tripSettings input").first().fill("Half a name"); await p.focus("#back"); await key("Escape");
+ok("…Escape asks before what isn't saved is lost", await D.says(".pdialog", "Leave without saving?") && await D.count("#tripSettings") === 1);
+await key("Escape"); ok("…a second one stays", await D.gone(".pdialog") && await p.locator("#tripSettings input").first().inputValue() === "Half a name");
+await p.focus("#back"); await key("Escape"); await D.click("#leaveUnsaved");
+ok("…and on the way back the focus is on its row", await D.gone("#tripSettings") && await isAt("at-trip"), await at());
 await D.toList();
 
 // Names for a screen reader

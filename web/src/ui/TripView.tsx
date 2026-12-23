@@ -2,7 +2,7 @@
 // People and Activity.
 import { useState, type ReactNode } from "react";
 import { useApp } from "../data/store";
-import { db, chooseLang } from "../data/sync";
+import { closedNow, db, chooseLang } from "../data/sync";
 import { BackBtn } from "./views";
 import { mayEdit } from "../lib/roster";
 import { useUnsaved } from "../lib/unsaved";
@@ -67,6 +67,7 @@ export function TripBody() {
         e.preventDefault();
         // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
         const changed = editing.draft !== editing.was;
+        if (changed && closedNow()) return;
         if (changed) db.setBrief(editing.draft, inBase ? null : lang(), editing.was);
         setEditing(null); useApp.getState().toast(changed ? t("Saved") : t("No changes"));
       }}>
@@ -85,6 +86,7 @@ export function TripBody() {
         {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text })}>{t("Edit")}</button>}
         <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>{t("History")}</button>
         <button className="btn" id="peopleBtn" onClick={() => { const s = useApp.getState(); if (s.role === "owner") s.openAdmin("people"); else s.setView("people"); }}>{t("People")}</button>
+        <a className="btn" href="/#trips">{t("All your trips")}</a>
       </div>
     </>
   );

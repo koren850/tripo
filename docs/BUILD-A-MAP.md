@@ -10,7 +10,7 @@ the map good. It ends with a full worked example.
 ## The three ways in
 | Way | Who | Notes |
 |---|---|---|
-| The app, **Settings** (the cog) | the trip's owners | name and dates, map area, map style and distances, **categories and filters** (with templates, place fields and search ideas), languages, people, history |
+| The app: **⋯** at the top of the list → **Settings** | the trip's owners | name and dates, map area, map style and distances, **categories and filters** (with templates, place fields and search ideas), languages, people, history |
 | The **connector** (MCP), `<site>/mcp/<token>` | Claude, or any MCP client | Call `get_instructions` first: it returns the place schema, **this trip's** categories, sub-categories, tags and fields, and the research rules |
 | `node scripts/mcp.mjs <site> <token file> <tool> '<json>'` | scripts, and LLMs without MCP | the same tools; `--batch jobs.json` runs a list of `{tool, args}` |
 

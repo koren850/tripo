@@ -23,12 +23,12 @@ export class Problem extends Error {
   constructor(public code: string, message = code) { super(message); }
 }
 
-export async function call<T = { ok: true }>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T = { ok: true }>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   let r: Response;
   try {
     r = await fetch(path, {
       method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20_000),
-      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }),
     });
   } catch { throw new Problem("offline"); }
   const j = await r.json().catch(() => null);

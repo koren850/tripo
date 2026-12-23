@@ -1,0 +1,80 @@
+// What the home screen asks the server, and what this phone remembers of its trips for a start without a connection.
+import { copyDb, known, myTrips, remember, wipe, type MyTrip } from "../../data/here";
+import { savedMap } from "../../map/offline";
+import { t } from "../../i18n";
+import type { CopyOptions } from "../../data/archive";
+import { Problem, call } from "../people/api";
+
+/** A trip as the site's host sees it. */
+export type SiteTrip = { id: string; slug: string; name: string; status: string; created_at: number; deleted_at: number | null };
+export type Made = { id: string; slug: string; join: string; expires_at: number };
+/** A deleted trip can be brought back this long (TRASH_DAYS in worker/trip/object.js). */
+export const TRASH_DAYS = 30;
+
+const late = (e: unknown) => { throw e instanceof Problem && e.code === "trip_deleted" ? new Problem("said", t("It’s too late: this trip’s 30 days are over and it is being erased.")) : e; };
+/** For the host, with a checked passkey. Deleting asks for it again: wrap it in sure(hostKeys, …). */
+export const site = {
+  trips: () => call<{ trips: SiteTrip[] }>("GET", "/api/trips").then((r) => r.trips),
+  create: (trip: { name: string; owner: string; slug?: string; config: Record<string, unknown> }, op: string) => call<Made>("POST", "/api/trips", trip, { "x-op-id": op }),
+  setStatus: (id: string, status: "active" | "archived") => call("PATCH", `/api/trips/${id}`, { status }).catch(late),
+  remove: (id: string) => call("DELETE", `/api/trips/${id}`),
+};
+/* The request id of the trip being made. Asked again for the same trip (the answer got lost, the page was reloaded), the
+   server finds the trip it made by it and answers with a new invitation, instead of making a second one. */
+const MAKING = "tm-making";
+export function makingId(trip: object): string {
+  const what = JSON.stringify(trip);
+  try { const m = JSON.parse(sessionStorage.getItem(MAKING) || "null"); if (m?.what === what && m.op) return m.op; } catch {}
+  const op = crypto.randomUUID();
+  try { sessionStorage.setItem(MAKING, JSON.stringify({ what, op })); } catch {}
+  return op;
+}
+export const madeIt = () => { try { sessionStorage.removeItem(MAKING); } catch {} };
+/** Use an invitation on this device, as the button on its page does. */
+export async function joinHere(link: string) {
+  let r: Response;
+  // Not followed: the answer sends to the trip's page, which isn't wanted here. The sign-in has arrived with it.
+  try { r = await fetch(new URL(link).pathname, { method: "POST", body: new URLSearchParams(), credentials: "same-origin", redirect: "manual", signal: AbortSignal.timeout(20_000) }); }
+  catch { throw new Problem("offline"); }
+  if (r.type !== "opaqueredirect" && !r.ok) throw new Problem("unavailable");
+}
+
+/* ---------- the trips of this phone ---------- */
+/** offline: this phone has the trip's places, and maybe its map. */
+export type HomeTrip = MyTrip & { offline?: { copy: boolean; map: boolean } };
+const CARD = (id: string) => `tm.${id}.card`; // goes with everything else of the trip (wipe in data/here.ts)
+const saved = (id: string): Partial<MyTrip> => { try { const c = JSON.parse(localStorage.getItem(CARD(id)) || "{}"); return c && typeof c === "object" ? c : {}; } catch { return {}; } };
+/** What is known here without asking anyone. */
+export const tripsHere = (): HomeTrip[] => Object.entries(known()).flatMap(([id, k]) => (k.slug ? [{ status: "active", ...saved(id), id, slug: k.slug, name: k.name || k.slug }] : []));
+
+async function offlineOf(list: MyTrip[]): Promise<HomeTrip[]> {
+  let names: Set<string> | null = null;
+  try { names = new Set((await indexedDB.databases()).map((d) => d.name || "")); } catch { /* an older browser: not shown */ }
+  return Promise.all(list.map(async (x) => ({ ...x, offline: { copy: !!names?.has(copyDb(x.id)), map: (await savedMap(x.id).catch(() => null))?.state === "saved" } })));
+}
+/** online false: no answer, so these are the ones this phone has kept. */
+export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] }> {
+  const mine = await myTrips();
+  if (!mine) return { online: false, trips: await offlineOf(tripsHere()) };
+  const here = known(), out: MyTrip[] = [];
+  for (const x of mine) {
+    if (x.status === "deleted") { await wipe(x.id); continue; }
+    if (x.status === "unavailable") { const k = here[x.id]; out.push({ ...saved(x.id), id: x.id, slug: k?.slug || null, name: k?.name, status: "unavailable" }); continue; }
+    if (!x.slug) continue;
+    remember(x.id, x.slug, x.name);
+    try { const { city, start, end, color, preset, local, role, person, status } = x; localStorage.setItem(CARD(x.id), JSON.stringify({ city, start, end, color, preset, local, role, person, status })); } catch {}
+    out.push(x);
+  }
+  return { online: true, trips: await offlineOf(out) };
+}
+/** Which trip a new one is a copy of, until all of it has arrived: a copy that stopped can then be finished (Unfinished.tsx). */
+export type CopyFrom = CopyOptions & { id: string };
+export const copyNote = {
+  set: (id: string, from: CopyFrom) => { try { localStorage.setItem(`tm.${id}.copy`, JSON.stringify(from)); } catch {} },
+  get: (id: string): CopyFrom | null => { try { const c = JSON.parse(localStorage.getItem(`tm.${id}.copy`) || "null"); return c?.id ? c : null; } catch { return null; } },
+  drop: (id: string) => { try { localStorage.removeItem(`tm.${id}.copy`); } catch {} },
+};
+/** An owner gives up an import that stopped: what came of it goes, and the trip takes edits again. */
+export const abandonImport = (id: string) => call("POST", `/t/${id}/api/import`, { step: "abandon" });
+/** The trip was made on this phone: its list shows the first steps (Checklist.tsx). */
+export const markNew = (id: string) => { try { localStorage.setItem(`tm.${id}.start`, "1"); } catch {} };

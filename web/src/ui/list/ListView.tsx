@@ -1,6 +1,6 @@
 // The list: its heading, meeting points, filters, the order, the cards, and the done places folded at its end.
 import { Tripo } from "../Tripo";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useState, type KeyboardEvent } from "react";
 import { useApp, prefs, fxCount, NO_FX, type Sort } from "../../data/store";
 import { pull } from "../../data/sync";
 import { useVisible, type Row } from "../../lib/visible";
@@ -10,11 +10,14 @@ import { mayEdit, nameOf, useGroup, useMyId, useRoster } from "../../lib/roster"
 import { tripTitle } from "../../lib/trip";
 import { tn, useT, useLangKey } from "../../i18n";
 import { when } from "../home/when";
+import { Checklist, useStarting, useUnfinished } from "../home/Checklist";
 import { Card } from "./Card";
 import { FilterPanel } from "./FilterPanel";
 import { useFrom } from "./from";
 import { listTitle } from "./title";
 import { TripMenu } from "./TripMenu";
+
+const Unfinished = lazy(() => import("../home/Unfinished"));
 
 export function ListHead() {
   const t = useT();
@@ -104,9 +107,9 @@ export function ListBody() {
   const t = useT();
   const { rows, query } = useVisible();
   const q = useApp((s) => s.q), cat = useApp((s) => s.cat), filtersOpen = useApp((s) => s.filtersOpen), doneOpen = useApp((s) => s.doneOpen);
-  const hintOff = useApp((s) => s.hintOff), loaded = useApp((s) => s.loaded), lang = useLangKey();
+  const hintOff = useApp((s) => s.hintOff), loaded = useApp((s) => s.loaded), anyPlace = useApp((s) => s.places.size > 0), lang = useLangKey();
   const marks = useApp((s) => s.marks), group = useGroup(), me = useMyId();
-  const at = origin(), atKey = `${at.lat},${at.lng}`;
+  const starting = useStarting(), unfinished = useUnfinished(), at = origin(), atKey = `${at.lat},${at.lng}`;
   const card = ([id, p]: Row) => {
     const who = group ? marks.get(id) : undefined;
     return <Card key={id} id={id} p={p} q={query} bookMode={cat === "book"} wants={who?.length || 0} mine={!!me && !!who?.includes(me)} lang={lang} from={atKey} />;
@@ -120,7 +123,8 @@ export function ListBody() {
       {!loaded ? <Waiting /> : (
         <>
           {rows.length > 0 && <SortLine />}
-          {!hintOff && (
+          {unfinished ? <Suspense fallback={null}><Unfinished /></Suspense> : starting && <Checklist />}
+          {!hintOff && !starting && !unfinished && (
             <div className="hint" id="hint"><b>{t("How it works")}</b><br />{t("Tap a pin or a place for photos, tips and directions. Drag this panel up or down. The buttons at the top search and filter.")}
               <br /><button className="btn" id="hintx" onClick={prefs.hintOff}>{t("Got it")}</button></div>
           )}
@@ -132,7 +136,7 @@ export function ListBody() {
               {doneOpen && <div className="list" id="doneList">{done.map(card)}</div>}
             </section>
           )}
-          {!rows.length && <Empty />}
+          {!rows.length && !((starting || unfinished) && !anyPlace) && <Empty />}
         </>
       )}
     </>

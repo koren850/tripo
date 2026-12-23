@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { memoryStorage } from "./workers-stub.mjs";
 const { Registry } = await import("../../worker/registry.js");
+const { Trip } = await import("../../worker/trip/object.js");
+const { sha256 } = await import("../../worker/tokens.js");
 
 const SECRET = "x".repeat(24), SITE = "https://trips.example";
 const install = (env = {}) => new Registry({ storage: memoryStorage() }, env);
@@ -31,6 +33,29 @@ test("tries count per address, an IPv6 network as one, and end with time", async
   assert.ok(!JSON.stringify(r.db.all("SELECT * FROM tries")).includes("2001"), "no addresses are kept");
   r.db.run("UPDATE tries SET reset_at = 1");
   assert.equal((await setup(r, SECRET, from("2001:db8:0:7::1"))).status, 200);
+});
+
+test("making a trip can be repeated when the answer got lost: one trip, and only the newest invitation", async () => {
+  const trips = new Map(), env = { SETUP_SECRET: SECRET }, r = install(env);
+  const registry = { idFromName: () => 1, get: () => r };
+  Object.assign(r.vars, { TRIP: { idFromName: (name) => name, get: (name) => { if (!trips.has(name)) trips.set(name, new Trip({ storage: memoryStorage(), id: { name }, getWebSockets: () => [], setWebSocketAutoResponse() {} }, { REGISTRY: registry })); return trips.get(name); } } });
+  const cookie = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0];
+  r.db.run("UPDATE sessions SET passkey_at = 1, enroll = 0");
+  const make = async (op, body = {}) => { const res = await r.fetch(new Request(`${SITE}/api/trips`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, ...(op ? { "x-op-id": op } : {}) }, body: JSON.stringify({ name: "Lisbon", owner: "Anna", ...body }) })); return { status: res.status, ...await res.json() }; };
+  const works = async (link) => { const [id, secret] = decodeURIComponent(new URL(link).pathname.split("/")[2]).split("~"); return trips.get(id).db.all("SELECT 1 FROM invites WHERE token_hash = ? AND revoked_at IS NULL", await sha256(secret)).length === 1; };
+
+  const one = await make("request-1", { slug: "lisbon-2027" }), two = await make("request-1", { slug: "lisbon-2027" });
+  assert.deepEqual([one.status, two.status, two.id, two.slug, r.trips().length], [200, 200, one.id, "lisbon-2027", 1]);
+  assert.match(one.id, /^[a-z2-7]{16}$/);
+  assert.deepEqual([await works(one.join), await works(two.join)], [false, true]);
+  const both = await Promise.all([make("request-2"), make("request-2")]);
+  assert.deepEqual([both[0].id === both[1].id, r.trips().length], [true, 2], "two at the same moment");
+  assert.notEqual((await make("request-3")).id, one.id);
+  assert.notEqual((await make()).id, (await make()).id, "without an id each is a trip of its own");
+  assert.equal((await make("no")).error, "invalid_argument");
+
+  trips.get(one.id).db.run("INSERT INTO passkeys (id, person_id, handle, public_key, alg, counter, created_at) VALUES ('k', (SELECT id FROM people), 'h', x'00', -7, 0, 1)");
+  assert.equal((await make("request-1")).error, "exists", "its owner is there: no way to take it over");
 });
 
 test("addresses: one trip each, old ones lead on until taken, forgotten with the trip", () => {

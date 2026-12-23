@@ -1,6 +1,6 @@
 // People, in the open trip: the screen itself is in ui/people/; here it gets who is signed in, and where everyone sleeps.
 import { useApp } from "../data/store";
-import { db, rawTripConfig, refresh, signedOut, tripConfigVersion } from "../data/sync";
+import { db, rawTripConfig, rawTripDoc, refresh, signedOut } from "../data/sync";
 import { HERE } from "../data/here";
 import { isStay, listChanges, stayLabel } from "../lib/places";
 import { useRoster } from "../lib/roster";
@@ -37,7 +37,7 @@ export default function PeopleBody() {
   const id = useApp((s) => s.meId), name = useApp((s) => s.me), role = useApp((s) => s.role), passkey = useApp((s) => s.passkey), session = useApp((s) => s.mySession);
   const places = useApp((s) => s.places);
   // What assistants may do. The app itself doesn't use this setting, so `trip` leaves it out: it is read as saved, whenever something arrives.
-  const allowAt = useApp(() => tripConfigVersion()), allow = useApp(() => JSON.stringify(rawTripConfig().assistant || {}));
+  const allowAt = useApp(() => rawTripDoc().version), allow = useApp(() => JSON.stringify(rawTripConfig().assistant || {}));
   useRoster(); // the stays are called by their guests
   const stays = [...places].filter(([, p]) => isStay(p)).map(([id, p]) => [id, stayLabel(p, null)] as [string, string]);
   const stayOf = (person: string) => stays.find(([id]) => places.get(id)?.guests?.includes(person))?.[0] || "";

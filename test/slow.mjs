@@ -9,7 +9,7 @@ const screen = (d) => d.p.evaluate(() => (document.querySelector(".dtitle") ? "p
 const opens = (d, name) => until(async () => await screen(d) === name);
 
 // 1. The phone's history is slow: every step back takes 0.4 s (the phone's own Back button is d.p.goBack()).
-const A = await open(t, "ben"); // (for an owner, People is a tab of Admin)
+const A = await open(t, "ben"); // (for an owner, People is a screen of the settings)
 const slowHistory = () => A.p.evaluate(() => { const back = History.prototype.back; History.prototype.back = function () { setTimeout(() => back.call(this), 400); }; });
 await slowHistory();
 await A.openPlace("tasca");

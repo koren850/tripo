@@ -19,7 +19,7 @@ async function shots(tag, options) {
   await D.click("#peopleBtn"); await D.has(".prow"); await shot("05-people");
   await D.p.locator(".phead", { hasText: "Ben" }).click(); await shot("06-person");
   await D.toList(); await D.click("#adminBtn"); await D.click("#at-history"); await D.has(".arow"); await shot("07-history");
-  for (const [n, tab, sel] of [["08-settings", "trip", "#tripSettings"], ["09-categories", "cats", ".catrow"], ["10-stats", "stats", ".stats"]]) { await D.click(`#at-${tab}`); await D.has(sel); await shot(n); }
+  for (const [n, tab, sel] of [["08-settings", "trip", "#tripSettings"], ["09-categories", "cats", ".catrow"], ["10-stats", "stats", ".stats"]]) { await D.click("#back"); await D.click(`#at-${tab}`); await D.has(sel); await shot(n); }
   await D.toList(); await D.click("#sOpen"); await D.p.fill("#tq", "museum"); await sleep(2000); await shot("11-search");
   await D.p.fill("#tq", ""); await D.loaded(); await D.click("#offBtn"); await D.has("#offPanel"); await shot("12-save-the-map");
   await D.ctx.close();
