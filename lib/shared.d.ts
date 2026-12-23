@@ -14,13 +14,17 @@ export const CONFIG_KEYS: string[];
 export function checkTripConfig(c: unknown): string | null;
 export function checkTripConfigWhole(c: unknown): string | null;
 export function checkPlace(p: unknown, cats?: string[], fields?: TripField[]): string | null;
+/** One of the trip's own place fields (trip/config.fields). options of a choice: [key, label]. cats: only for places of these categories. */
 export type TripField = { key: string; label: string; type: "number" | "text" | "choice" | "yesno"; unit?: string; options?: [string, string][]; cats?: string[]; tr?: Record<string, { label?: string; options?: Record<string, string> }> };
 export const FIELD_TYPES: string[];
 /** The trip's own place fields (trip/config.fields). Damaged ones are left out. */
 export function tripFields(cfg: unknown): TripField[];
 export function checkExtra(x: unknown, fields?: TripField[]): string | null;
+/** What a quick filter asks of one of the trip's own fields: a value (eq), or a number from min to max. */
 export type FieldRule = { key: string; eq?: string | boolean; min?: number; max?: number };
+/** A sub-category: [key, name], and whether it is indoors or outdoors when that differs from its category. */
 export type Sub = [string, string] | [string, string, "in" | "out"];
+/** The categories the app has built in. What a trip really shows: tripCategories. */
 export const CATEGORIES: Record<string, { name: string; about?: string; color?: string; indoor: boolean; subs: Sub[] }>;
 export const ICON_NAMES: string[];
 /** A category icon may also be one emoji (drawn as text, never as markup). */

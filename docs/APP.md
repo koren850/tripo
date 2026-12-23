@@ -31,6 +31,8 @@ Many trips share one address, so everything has the trip's id in its name. An ed
 
 The name `tm-edits-<id>` is also the name of the channel between tabs, and with `.edit` and `.send` that of the locks.
 
+The lock `tm-map-save` has no trip in its name on purpose: this phone saves one map at a time, for whatever trip or tab, because the limit of 4 requests at once to the map's host is for all of them together.
+
 **Caches**
 
 | Name | Holds | Code |

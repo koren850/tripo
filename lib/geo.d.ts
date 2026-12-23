@@ -1,5 +1,6 @@
 // Types for lib/geo.js (used by the app).
 export type Bounds = [[number, number], [number, number]]; // [[south, west], [north, east]]
+/** A point on the map, in degrees. */
 export type LatLng = { lat: number; lng: number };
 /** Vector map: OpenFreeMap (terms: https://openfreemap.org/tos/). Styles, tiles, glyphs and sprites all come from here. */
 export const TILE_HOST: string;

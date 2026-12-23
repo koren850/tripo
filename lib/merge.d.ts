@@ -1,5 +1,7 @@
 // Types for lib/merge.js (used by the app).
 export type ListField = "tags" | "for" | "guests" | "imgs" | "links" | "reels";
+/** A change that holds only the fields that were touched; null removes one. $add and $remove change single items of a list, so that two
+ *  people who change the same list both win. More: docs/CONTRACTS.md, "What a patch can say". */
 export type Patch = Record<string, unknown> & {
   $add?: Partial<Record<ListField, unknown[]>>; $remove?: Partial<Record<ListField, unknown[]>>;
   extra?: Record<string, string | number | boolean | null> | null;

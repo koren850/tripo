@@ -4,7 +4,7 @@ Every address the Worker answers, who may use it, and what comes back. The rules
 way in: [CONNECTOR.md](CONNECTOR.md).
 
 **On this page:** [How a request is answered](#how-a-request-is-answered) · [Errors](#errors) · [Routes of the site](#routes-of-the-site) · [Routes of a trip](#routes-of-a-trip) ·
-[Adding a route](#adding-a-route) · [The live connection](#the-live-connection) · [The steps of an import](#the-steps-of-an-import)
+[Answers](#answers) · [Adding a route](#adding-a-route) · [The live connection](#the-live-connection) · [The steps of an import](#the-steps-of-an-import)
 
 ## How a request is answered
 - **Which addresses run the Worker:** `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp` and `/mcp/*` (`run_worker_first` in `wrangler.jsonc`). Everything else is a static file, or the app page. Static files cost nothing of the daily limit.
@@ -53,7 +53,7 @@ one that did so in the last five minutes.
 | `GET /t/:id/manifest.webmanifest` | everyone in the trip | For installing the trip as an app. Its `id` never changes, so a new address is not a second app. It holds the trip's name, so it needs the cookie |
 | `GET /api/me/trips` | anyone | The trips of this device: `{trips: [{id, slug, name, status, city, start, end, color, preset, local, role, person}]}`. One that can't answer now is `{id, status: "unavailable"}`. So only a trip that is *missing* from a 200 is a lost sign-in |
 | `GET /api/at/:slug` | who has a session of that trip | `{id, slug, name}`. `slug` is the current address. Everyone else gets 404, also for trips that exist |
-| `POST /api/code` | anyone | `{code}` from *Add a phone* → `{id, slug}` and the session. Installed iPhone apps need it, because a link opens in the browser and not in them |
+| `POST /api/code` | anyone | `{code}` from *Add a phone* → `{id, slug}` and the session. 401 for a wrong code; 403 `forbidden` when the person has no device left ([the code is used up then](CONTRACTS.md#add-a-phone)). Installed iPhone apps need it, because a link opens in the browser and not in them |
 | `POST /api/passkey/options` | anyone | The challenge for signing in with only a passkey. The same for everyone |
 | `POST /api/passkey` | anyone | `{response}` → `{id, slug}`, or `{host: true}`, and the session |
 | `GET /api/host` | any host session | `{log, fresh}`: the host's newest 50 log rows. Or `{passkey: "create"}` or `{passkey: "confirm"}`, plus `fresh`, when that must come first |
@@ -86,14 +86,16 @@ passkey and so counts as a viewer. *Fresh*: the passkey was checked in the last 
 | `PUT doc/:col/:id` | as in [Roles](CONTRACTS.md#roles) | `doc` | Replaces a document. With `If-None-Match: *` it only creates (409 `exists`) |
 | `PATCH doc/:col/:id` | the same | `doc` | Changes only [what is sent](CONTRACTS.md#what-a-patch-can-say) |
 | `DELETE doc/:col/:id` | the same | `doc` | |
-| `POST restore` | who may write that document | `restore` | `{entry}`: writes the version in a row of the history again. For a deleted place: an owner |
-| `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted`, `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only |
+| `POST restore` | who may write that document | `restore` | `{entry}`, the `id` of a row of the history: writes the version in that row again. 404 when the row has none (`restorable: false`). For a deleted place: an owner |
+| `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted`, `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only. [A row](#answers) |
 
 For `PUT`, `PATCH` and `DELETE`:
 - `:col` is `trip`, `places` or `marks`. Pins and languages have routes of their own.
 - `x-op-id`: a random id of this edit (8 to 64 letters, digits, `-` or `_`). With it, an edit can be [sent again](CONTRACTS.md#the-steps-of-write).
 - `x-base-version`: the version the edit started from, for [texts that two people may change](CONTRACTS.md#two-people-change-the-same-text).
 - Answer: `{ok, action, seq, version, data, changes, replayed?}`. `action` is `create`, `update`, `delete`, `restore` or `none`. `replayed`: this edit was here before.
+
+`POST restore`, `POST meet`, `DELETE meet` and `POST admin/strings` write a document too. They take `x-op-id` and give the same answer; `POST restore` adds `col` and `id`, which say what was restored.
 
 ### Photos and links
 
@@ -110,7 +112,7 @@ For `PUT`, `PATCH` and `DELETE`:
 | Route | Who | File | What |
 |---|---|---|---|
 | `POST meet` | owner, editor, member | `meet` | `{lat, lng, note?, hours?}`: your pin, in place of the one before |
-| `DELETE meet?id` | the person; an owner for anyone | `meet` | |
+| `DELETE meet?id` | the person; an owner for anyone | `meet` | Removes your pin, or that of the person `id` |
 | `POST me` | everyone | `me` | `{lang}`: your language, on all your devices |
 | `DELETE me` | everyone | `me` | Sign this device out |
 | `POST me/code` | everyone | `me` | → `{code, expires_at}` for [another phone](CONTRACTS.md#add-a-phone) |
@@ -125,14 +127,14 @@ For `PUT`, `PATCH` and `DELETE`:
 
 | Route | Who | File | What |
 |---|---|---|---|
-| `GET people` | everyone | `people` | The people. An owner also gets devices, passkeys, invitations, assistants and removed people |
+| `GET people` | everyone | `people` | The people. An owner also gets devices, passkeys, invitations, assistants and removed people. [A person](#answers) |
 | `POST people` | owner; fresh for an owner or an assistant | `people` | `{name, role, lang?, max_devices?, days?}` → `{person, join, expires_at}`, or for an assistant `{person, token}` |
 | `PATCH people/:id` | owner; fresh to give more rights, or to change an owner's role | `people` | `{name?, role?, lang?, max_devices?}` |
 | `DELETE people/:id` | owner, fresh | `people` | Removes a person: their devices are signed out, what they wrote stays. Not yourself, and not the last owner with a passkey |
 | `POST people/:id/restore` | owner | `people` | Brings a removed person back. They need a new invitation |
 | `POST people/:id/signout` | owner | `people` | `{device?}`: signs out one device, or all of them. Never the one that asks |
 | `POST people/:id/token` | owner, fresh | `people` | A new address for an assistant → `{person, token}`. The old one stops working |
-| `GET invites` | owner | `invites` | A list of those that still work |
+| `GET invites` | owner | `invites` | A list of those that still work. [An invitation](#answers) |
 | `POST invites` | owner; fresh when it is for an owner | `invites` | `{person, days?}` for one person, or `{role, days?, max_uses?}` for the group link → `{id, join, expires_at}`. The earlier one stops working |
 | `DELETE invites/:id` | owner | `invites` | |
 
@@ -141,12 +143,12 @@ For `PUT`, `PATCH` and `DELETE`:
 | Route | Who | File | What |
 |---|---|---|---|
 | `PUT slug` | owner | `slug` | `{slug}` → `{slug}`: the trip's [page address](CONTRACTS.md#page-address) |
-| `GET stats` | owner | `admin` | Counts for *Numbers and storage*, with `bytes` and `limit` |
+| `GET stats` | owner | `admin` | Counts for *Numbers and storage*, with `bytes` and `limit`. [The answer](#answers) |
 | `GET admin/strings?lang` | owner | `admin` | `{lang, name, strings}`: a language of the trip. All English texts are in the file `/i18n-keys.json` |
 | `POST admin/strings` | owner | `admin` | `{lang, name?, strings}`: adds a language, or changes texts of one. `""` removes a text |
 | `POST admin/lockdown` | owner, fresh | `admin` | `{assistants?}` → `{ok, signedOut}`: signs out every other device and ends all invitations; with `assistants` also their addresses |
 | `POST admin/free-space` | owner, fresh | `admin` | → `{ok, freed, bytes}`: [makes room](CONTRACTS.md#limits) |
-| `GET export?history&to&media` | owner, fresh | `archive` | The documents, people and lists of history and photos. `?history=<after>&to=<last>`: history rows, one JSON object a line. `?media=<ids>`: photos, as in `POST pack`. After the first request, the same session can fetch the rest for 60 minutes without asking for the passkey again |
+| `GET export?history&to&media` | owner, fresh | `archive` | The documents and people, a list of the photos, and how long the history is ([the answer](#answers)). `?history=<after>&to=<last>`: history rows, one JSON object a line. `?media=<ids>`: photos, as in `POST pack`. After the first request, the same session can fetch the rest for 60 minutes without asking for the passkey again |
 | `POST import` | owner, or the import token | `archive` | [One step of an import](#the-steps-of-an-import) |
 | `POST import/token` | owner, fresh | `archive` | → `{token, until}`: the [script's token](CONTRACTS.md#import-and-export) |
 
@@ -161,6 +163,59 @@ For `PUT`, `PATCH` and `DELETE`:
 - An id in `for`, `guests`, a mark or a pin that isn't in `roster` belongs to someone who left. It is not shown, and stays in the data in case they come back.
 - Translations are only sent in the language asked for, and only that language's dictionary comes with its texts. This keeps the answer small.
 - An expired pin is sent as deleted.
+
+## Answers
+The answers that the tables above only name. The people and places are invented. A field with `?` in the text can be missing.
+
+**`GET activity`**: a list of rows.
+```js
+[{ id: 412, at: 1790000000000, who_id: "ana", who: "Ana", action: "update", col: "places", doc_id: "tile-museum", name: "Tile Museum",
+   changes: { must: [null, true] }, version: 3, restorable: true }]
+```
+- `id` is the `entry` for `POST restore`, and the `before` for the next page. `restorable`: the row has a snapshot of the document.
+- `changes`: `{<field>: [before, after]}`. What `action` and `col` can be: [the history](CONTRACTS.md#the-history).
+- `who_id`, `name` and `version` can be `null`.
+
+**`GET people`**: a list. Everyone gets this, for the people who are in the trip now, without assistants:
+```js
+[{ id: "ana", name: "Ana", role: "owner", lang: "en" }]
+```
+An owner gets everyone, also assistants and removed people, with more fields:
+```js
+[{ id: "ben", name: "Ben", role: "editor", lang: "pt", max_devices: 3, created_at: 1790000000000, revoked_at: null, owner_until: null, passkeys: 0,
+   invite: null,   // or the invitation that still works, as in GET invites
+   devices: [{ id: "<session id>", device: "iPhone · Safari", created_at: 1790000000000, last_seen: 1790000000000 }] }]
+```
+- `revoked_at`: when the person was removed. `owner_until`: until then they become an owner by creating a passkey. `passkeys`: how many they have.
+- `connected?`: only for an assistant. Whether its address works.
+- The `id` of a device is the `device` for `POST people/:id/signout`.
+
+**`GET invites`**: a list. The link itself is never in it, because only its hash is stored.
+```js
+[{ id: "<id>", person_id: "ben", role: null, created_at: 1790000000000, expires_at: 1790600000000, max_uses: 1, uses: 0 },
+ { id: "<id>", person_id: null, role: "member", created_at: 1790000000000, expires_at: 1790600000000, max_uses: 20, uses: 4 }]   // the group link
+```
+
+**`GET stats`**
+```js
+{ people: [{ id, name, role, max_devices, devices, last_active }],      // devices: how many. Without removed people
+  edits: [{ who_id, who, changes, added, deleted, last }],              // per person, the most changes first
+  places: { total, done, must, booked, to_book, assistant, photos },    // numbers, without stays. assistant: added by one
+  cats: [{ cat, n, done }],
+  days: [{ day: "2027-05-14", changes, signins, blocked }],             // the last 14 days (UTC). Days without a row are missing
+  photos, bytes, limit, importing }                                     // importing: true or false
+```
+
+**`GET export`**, the first request:
+```js
+{ exportedAt: 1790000000000,
+  docs: [{ col, id, version, updated_at, deleted?: true, data }],
+  people: [{ id, name, role, lang, created_at, removed?: 1790000000000 }],   // whoever asks comes first
+  media: [{ id, type, size, created_at }],                                   // photos, and their small versions (<id>-s)
+  history: { count, last } }                                                 // last: the highest id, for ?to=
+```
+A line of `?history=`: `{id, at, who_id, who, action, col, doc_id, name, version, changes, data}`. `data` is the snapshot, or `null`. Rows about people are not in it. The next page starts after the last `id` that came;
+an answer without lines is the end. Of `?media=`, up to 200 ids, ask again for those that didn't fit. How all of it becomes a file is in `lib/archive.js`.
 
 ## Adding a route
 Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}`. The key is the method, a space, and the path after `/api/`. `:name` stands for one part of the path. A new file is added to `ROUTES` in
@@ -187,7 +242,7 @@ Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}
 | `hello` | `epoch`, `seq`, `status`, `importing?`, `me: {id, name, role}`, `sid`, `lang` | First of all. `sid` is this device's session |
 | `doc` | `col`, `id`, `seq`, `version`, `deleted`, `data`, `by`, `byId`, `at`, `action` | A document changed |
 | `epoch` | | An import finished or was cancelled: fetch everything again |
-| `status` | `status`, `importing?` | The trip was archived or opened again, or an import began or ended |
+| `status` | `status`, `importing?` | The trip was archived or opened again, or an import began (`importing: true`). The end of an import is not a `status` but an `epoch`: `GET docs` then comes without `importing` |
 | `people` | | Something about people changed: fetch it again. Only to clients that show people |
 | `presence` | `online`: person ids, `devices`: session ids | Who is connected now. Only to clients that show people |
 | `signedout` | | This device was signed out. Then the socket closes with 4001 |

@@ -10,8 +10,9 @@ export work. Read [ARCHITECTURE.md](ARCHITECTURE.md) first: it shows the parts, 
 | [CONNECTOR.md](CONNECTOR.md) | The connector for assistants (MCP): its tools and their answers |
 | [APP.md](APP.md) | Inside the app: from an edit to the server, what a phone keeps, names you meet in the code |
 
-**If a page and the code disagree, the code is right.** Please report it or correct the page. `test/unit/docs.test.mjs` compares the tables here
-with the code (fields, settings, limits, database tables, routes, tools), so a change of one needs a change of the other.
+**If a page and the code disagree, the code is right.** Please report it or correct the page. `test/unit/docs.test.mjs` compares parts of these pages
+with the code, so a change of one needs a change of the other. It compares: the fields of a place with their types, the names of the settings (not their values), the limits, the
+database tables and `meta` keys, the routes, the error codes, the names of the tools, and the variables of the Worker. It does not compare who may call a route of a trip, or what a text says.
 
 **On this page:** [Words](#words) · [Page address](#page-address) · [Documents](#documents) · [Fields of a place](#fields-of-a-place) ·
 [Settings](#settings) · [Roles](#roles) · [Writing](#writing) · [Signing in](#signing-in) · [Life of a trip](#life-of-a-trip) ·
@@ -67,6 +68,8 @@ All data that people see and change is in documents. They are JSON, in the table
 
 - `updatedAt` (ms) and `updatedBy` (a name) are set by the store. What a caller sends for them is ignored.
 - A text that was cut in the middle of an emoji holds half a character. It is stored as "�", because an address made from half a character throws an error.
+- **Ids.** Whoever creates a place chooses its id: 1 to 200 letters, digits or `_ - . ~ : @ +` (`DOC_ID`). A person's id has 1 to 64 letters, digits, `_` or `-` (`PERSON_ID`). It has no dot, so that
+  the last dot in a mark's id is always the one between place and person.
 - No key may be `constructor`, because every JavaScript object already has something by that name.
 
 **New writes are strict, restores are not.** A new write with an unknown or removed field, a wrong type or a value that is too long is refused, and the error says
@@ -266,7 +269,11 @@ nobody in. Each is shown once.
 - Each trip has a cookie of its own, `__Host-tm_<tripId>`, and checks it itself. The host's is `__Host-tm_host`. A cookie of one trip opens nothing in another.
 - A cookie lasts one year from its last renewal, and is renewed while the device is used (at most every 15 minutes). So a device that nobody uses for a year is signed out.
   An owner can make this shorter with `idleDays`.
-- A person has at most `max_devices` devices (`LIMITS.devices`).
+- A person has at most `max_devices` devices (`LIMITS.devices`). Signing in again on a device takes no second place. When there is no place left:
+  - **An invitation** shows a page that says so, and is not used up. After signing one device out, the same link still works.
+  - **An owner's invitation** is not stopped by the limit, because it is there for phones that were lost. The other devices end when the new passkey is made.
+  - **An owner who signs in with a passkey** is never locked out: the device unused longest is signed out instead.
+  - **An "add a phone" code** is refused with 403 `forbidden`, and is used up. Sign one device out, and make a new code.
 
 ### Invitations
 - **A personal one** is for one person, works once, and expires. Making a new one ends the one before.
@@ -274,7 +281,6 @@ nobody in. Each is shown once.
 - Neither can make an assistant. The group link can't make an owner.
 - **Looking uses nothing.** GET and HEAD show a page and change nothing, because chat apps open links to make a preview. Only the button (POST) uses the invitation. It counts the use and makes
   the session in one transaction.
-- When the person has no device left, nothing is used up. After signing one out, the same link still works.
 - Someone who is in the trip already and opens the group link, or their own personal one, just goes to the trip. Someone else's personal invitation signs them in as that person: the
   session that was there ends, after the new one exists.
 - An invitation that was used, has expired, was cancelled or never existed gives one and the same page. It says how to get in again.
@@ -374,7 +380,7 @@ passkeys, sign-in history or pins.
 - **Giving up:** `{step: "cancel"}`, in the app *Start with an empty trip*. What the import brought goes, and what it replaced comes back. `importTrip` does this by itself when the server refuses something in the
   file. Cancelling in the app also ends the script's token, so that a script that still runs can't begin again.
 
-**The script's token** (the app calls it the *import key*). `scripts/import-trip.mjs` has no passkey. So an owner makes a token for it (`POST import/token`, only while the trip has no places). It opens only this trip's import, for one
+**The script's token** (the app calls it the *import key*). `scripts/import-trip.mjs` has no passkey. So an owner makes a token for it (`POST import/token`, only while the trip has no places, or to finish an import that is running). It opens only this trip's import, for one
 import, for `LIMITS.importMs`. It can finish the import that it began, and never starts a second one.
 
 ## Limits
@@ -404,10 +410,10 @@ In `lib/schema.js` unless another file is named.
 | `HOURS` (`worker/routes/meet.js`) | 1 to 12, normally 3 | Hours a pin stays |
 | `RATES.device` (`worker/trip/object.js`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
 | `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant |
-| `RATES.search` (the same) | 60 a minute, 1,000 a day | Searches of the history, because each may read all of it |
+| `RATES.search` (the same) | 60 a minute, 1,000 a day | Requests for the history with `q`, `who` or `kind`, because each may read all of it |
 | `TRIES.setup` (`worker/routes/setup.js`) | 10 in 15 minutes | Wrong setup secrets from one internet address |
 | `TRIES.code` (the same) | 10 in 10 minutes | Wrong "add a phone" codes |
-| `TRIES.passkey` (the same) | 30 in 10 minutes | Sign-ins with a passkey that fail |
+| `TRIES.passkey` (the same) | 30 in 10 minutes | Requests for signing in with a passkey. One sign-in makes two (options and answer), so this is 15 sign-ins that fail or are given up |
 
 - Over a rate the answer is 429 `rate_limited`. The app keeps the edit and sends it later. The rates protect the free plan's daily limits, which all trips of a site share.
 - `TRIES` are counted per internet address, as a hash; for IPv6 per network. A right answer resets the count.

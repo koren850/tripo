@@ -1,6 +1,7 @@
 // Types for lib/archive.js: a whole trip as one zip file.
 import type { Collection, Doc, Failure, Role } from "./schema.js";
 
+/** A document in an archive (trip.json). A deleted one is there too, with `deleted`. */
 export type ArchivedDoc = { col: Collection; id: string; version: number; updated_at: number; deleted?: true; data: Doc | null };
 /** id: a blob id (…-s: the small photo). size in bytes; sha256 as hex. */
 export type ArchivedPhoto = { id: string; type: string; size: number; created_at: number; sha256?: string };
