@@ -1,7 +1,7 @@
 // The connector's tools on the real store, over HTTP. Invented trip and people. Two ways to run it:
 //   node test/api/mcp.mjs                      here: the handler on node:sqlite, with a small HTTP server in front
-//   BASE=<site> MCP_TOKEN_FILE=<file> node test/api/mcp.mjs     a running Worker: an empty trip with the people Anna (owner)
-//     and Ben, whose assistant may delete and change settings. Skips what needs a look inside, and leaves its places there.
+//   test/api.sh mcp                            a running Worker (BASE, SETUP_SECRET): makes its own trip there with the people
+//     Anna (owner) and Ben, whose assistant may delete and change settings. Skips what needs a look inside.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,9 @@ const inside = !process.env.BASE; // the test can look into the database and cha
 const KEYS = ["Save", "Cancel", "{n} place|{n} places"];
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2000, 7)]);
 const TOKEN = `sampletrip~${"s".repeat(32)}`;
-let base = process.env.BASE, tokenFile = process.env.MCP_TOKEN_FILE, db, ctx, sent = [], web = {};
+const dir = mkdtempSync(join(tmpdir(), "tm-mcp-")), tokenFile = join(dir, "token");
+after(() => rmSync(dir, { recursive: true }));
+let base = process.env.BASE, db, ctx, sent = [], web = {};
 
 if (inside) {
   const { sqliteDb } = await import("../../worker/trip/db.js");
@@ -43,9 +45,14 @@ if (inside) {
   });
   await new Promise((r) => server.listen(Number(process.env.PORT) || 0, "127.0.0.1", () => r(null)));
   base = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
-  const dir = mkdtempSync(join(tmpdir(), "tm-mcp-"));
-  tokenFile = join(dir, "token"); writeFileSync(tokenFile, TOKEN + "\n", { mode: 0o600 });
-  after(() => { server.close(); server.closeAllConnections(); rmSync(dir, { recursive: true }); });
+  writeFileSync(tokenFile, TOKEN + "\n", { mode: 0o600 });
+  after(() => { server.close(); server.closeAllConnections(); });
+} else {
+  const { addPerson, newHost, newTrip, ok } = await import("./helpers.mjs");
+  const trip = await newTrip(await newHost(), { name: "Sample trip" });
+  await addPerson(trip, "Ben", "editor");
+  ok(await trip.api(trip.owner, "PATCH", "doc/trip/config", { assistant: { delete: true, settings: true } }));
+  writeFileSync(tokenFile, (await addPerson(trip, "Claude", "assistant")).token, { mode: 0o600 });
 }
 const call = connector(base, tokenFile);
 const refused = (p, re) => assert.rejects(p, (e) => (assert.match(e.message, re), true));
@@ -112,8 +119,7 @@ test("a long list of people is still named in the history", only, async () => {
   const r = await call("update_place", { id: "hostel", fields: { guests: many.map((p) => p.name) } });
   assert.deepEqual(r.data.guests, many.map((p) => p.name), "the place has them all");
   const [before, after] = r.changes.guests;
-  assert.equal(before, null); assert.equal(after.at(-1), "…");
-  assert.ok(after.length > 5); assert.deepEqual(after.slice(0, -1), many.slice(0, after.length - 1).map((p) => p.name));
+  assert.equal(before, null); assert.deepEqual(after, many.map((p) => p.name), "whole: the last ones can be the ones who were added");
   assert.deepEqual((await call("get_history", { id: "hostel" }))[0].changes.guests, [before, after]);
   assert.deepEqual((await call("get_activity", { limit: 1 }))[0].changes.guests, [before, after]);
   ctx.write(db, { actor: ctx.owner, col: "places", id: "hostel", mode: "delete" });
@@ -196,6 +202,15 @@ test("photos: main, gallery, limits", only, async () => {
   await meanwhile(() => setMeta(db, "status", "deleted"), () => setMeta(db, "status", "active"), /trip_deleted/);
   await meanwhile(() => setMeta(db, "importing", 1), () => setMeta(db, "importing", null), /read_only/);
   await meanwhile(() => db.run("UPDATE people SET revoked_at = 5 WHERE id = 'p-bot'"), () => db.run("UPDATE people SET revoked_at = NULL WHERE id = 'p-bot'"), /unauthorized/);
+  // a new token while an earlier call of the same request waits: nothing after that is done
+  const bot = ctx.actor; ctx.actor = { ...bot, tokenHash: "old" };
+  db.run("UPDATE people SET token_hash = 'old' WHERE id = 'p-bot'");
+  web["slow.jpg"] = () => { db.run("UPDATE people SET token_hash = 'new' WHERE id = 'p-bot'"); return jpeg(); };
+  const calls = [["set_place_photo", { id: "cafe", url: u("slow.jpg") }], ["update_place", { id: "cafe", fields: { notes: "late" } }]];
+  const late = await (await post(calls.map(([name, args], id) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })))).json();
+  assert.ok(late.length === 2 && late.every((r) => r.result.isError && /unauthorized/.test(r.result.content[0].text)), JSON.stringify(late));
+  assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "tools/list" })).status, 401);
+  db.run("UPDATE people SET token_hash = NULL WHERE id = 'p-bot'"); ctx.actor = bot; nothing();
   // the photo fits, but the change to its place doesn't: the photo goes again, with its history row and its bytes
   const counted = getMeta(db, "bytes"), nearly = 250 * 1024 * 1024 - JPEG.length - 150;
   setMeta(db, "bytes", nearly);

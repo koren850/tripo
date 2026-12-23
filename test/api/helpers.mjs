@@ -1,6 +1,9 @@
 // For test/api/*.mjs: a phone (its cookies and headers), the host, and trips with an owner who has a passkey, all over HTTP
 // as the app does it. Invented people only.
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { join as path } from "node:path";
 import { softPasskey } from "../unit/auth-helpers.mjs";
 
 export const BASE = process.env.BASE || "http://localhost:8788";
@@ -38,6 +41,21 @@ export async function createPasskey(p, at, key = passkey()) {
   key.handle = options.user.id;
   ok(await p.post(`${at}/passkeys`, { response: key.create(options) }));
   return key;
+}
+/** The passkey asked for again, before something only an owner or the host may do. */
+export async function confirm(p, at, key) {
+  const options = ok(await p.post(`${at}/passkeys/options`, { purpose: "confirm" }));
+  return p.post(`${at}/passkeys/confirm`, { response: key.get(options, { userHandle: key.handle }) });
+}
+/** Every passkey check so far happened this much earlier: written straight into the local server's databases (STATE). */
+export function ageChecks(ms) {
+  let n = 0;
+  for (const f of readdirSync(process.env.STATE, { recursive: true }).map(String).filter((x) => /(Trip|Registry).*\.sqlite$/.test(x))) {
+    const db = new DatabaseSync(path(process.env.STATE, f), { timeout: 5000 });
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sessions'").get()) n += Number(db.prepare("UPDATE sessions SET passkey_at = passkey_at - ? WHERE passkey_at IS NOT NULL").run(ms).changes);
+    db.close();
+  }
+  return n;
 }
 /** Sign in with a passkey alone, as on a new device. */
 export async function signIn(p, key) {

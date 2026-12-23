@@ -67,6 +67,7 @@ fresh() { [ ! -e "$1" ] || [ -f "$1/.test-copy" ] || die "$1 exists and is not a
 BASE_COPY="$STATE/base"; fresh "$BASE_COPY"; mkdir -p "$BASE_COPY"; : > "$BASE_COPY/.test-copy"
 git ls-files -z -co --exclude-standard | xargs -0 sh -c 'for f; do if [ -e "$f" ]; then printf "%s\0" "$f"; fi; done' _ \
   | tar --null -T - -cf - | tar -xf - -C "$BASE_COPY"
+rm -f "$BASE_COPY/wrangler.jsonc"   # the new Worker's: these tests run the old site, whose settings are in wrangler.toml
 ln -s "$ROOT/node_modules" "$BASE_COPY/node_modules"
 (cd "$BASE_COPY" && npx vite build --logLevel error)
 

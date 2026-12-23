@@ -5,7 +5,7 @@ import { cpSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join as path } from "node:path";
 import test, { after, before } from "node:test";
-import { BASE, addPerson, closeSockets, createPasskey, join, newHost, newTrip, ok, passkey, phone, signIn, socket } from "./helpers.mjs";
+import { BASE, addPerson, ageChecks, closeSockets, confirm, createPasskey, join, newHost, newTrip, ok, passkey, phone, signIn, socket } from "./helpers.mjs";
 
 const SECRET = process.env.SETUP_SECRET, STATE = process.env.STATE;
 const says = (r, status, error) => assert.deepEqual([r.status, r.body?.error], [status, error], r.text.slice(0, 300));
@@ -198,6 +198,43 @@ test("the host lets an owner back in", async () => {
   assert.equal(ok(await t.api(p, "GET", "docs")).me.role, "owner");
   says(await t.api(t.owner, "GET", "docs"), 401, "unauthorized");
   says(await host.post("/api/trips/nosuchtrip/owner-link"), 404, "not_found");
+});
+
+test("an invitation works once, a group link until it is full, and neither when opened, ended or on another trip", async () => {
+  const t = await newTrip(host, { name: "Invitations" }), { join: link } = ok(await t.api(t.owner, "POST", "people", { name: "Cleo", role: "editor" })), at = new URL(link).pathname;
+  for (const m of ["GET", "HEAD", "GET"]) assert.equal((await phone().call(m, at)).status, 200, "a preview uses nothing up");
+  assert.equal((await phone().call("POST", at, new URLSearchParams(), { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await phone().call("POST", at.replace(t.id, A.id), new URLSearchParams())).status, 404, "another trip's address");
+  const all = await Promise.all(Array.from({ length: 6 }, () => phone().call("POST", at, new URLSearchParams())));
+  assert.deepEqual(all.map((r) => r.status).sort(), [303, 404, 404, 404, 404, 404], "six phones at the same moment: one gets in");
+  assert.equal((await phone().get(at)).status, 404);
+  const group = ok(await t.api(t.owner, "POST", "invites", { role: "viewer", max_uses: 2 })).join;
+  for (const name of ["Dan", "Eva"]) assert.equal(ok(await t.api(await join(phone(), group, name), "GET", "docs")).me.role, "viewer");
+  assert.equal((await phone().call("POST", new URL(group).pathname, new URLSearchParams({ name: "Finn" }))).status, 404);
+  const next = ok(await t.api(t.owner, "POST", "people", { name: "Gus", role: "member" })), [i] = ok(await t.api(t.owner, "GET", "invites")).filter((x) => x.person_id === next.person.id);
+  ok(await t.api(t.owner, "DELETE", `invites/${i.id}`));
+  assert.equal((await phone().call("POST", new URL(next.join).pathname, new URLSearchParams())).status, 404);
+});
+
+test("an owner's and the host's serious actions ask for the passkey again after a few minutes", { skip: !STATE }, async () => {
+  const t = await newTrip(host, { name: "Fresh" }), at = `/t/${t.id}/api`, cleo = await addPerson(t, "Cleo", "editor"), bot = await addPerson(t, "Helper", "assistant"), eva = await addPerson(t, "Eva", "owner");
+  eva.key = await createPasskey(eva, at);
+  const [key] = ok(await t.api(t.owner, "GET", "passkeys"));
+  assert.ok(ageChecks(6 * 60_000) >= 3);
+  const guarded = [["POST", "people", { name: "Zoe", role: "owner" }], ["POST", "people", { name: "Bot", role: "assistant" }], ["PATCH", `people/${cleo.id}`, { role: "owner" }], ["PATCH", `people/${eva.id}`, { role: "editor" }],
+    ["DELETE", `people/${cleo.id}`], ["POST", `people/${bot.id}/token`], ["POST", "invites", { person: eva.id }], ["GET", "export"], ["GET", "export?history=0&to=9"], ["POST", "import/token"],
+    ["POST", "admin/lockdown", {}], ["POST", "passkeys/options", { purpose: "create" }], ["DELETE", `passkeys/${key.id}`]];
+  const before = ok(await t.api(t.owner, "GET", "people"));
+  for (const [m, path, body] of guarded) says(await t.api(t.owner, m, path, m === "GET" ? undefined : body || {}), 403, "passkey_needed");
+  assert.deepEqual(ok(await t.api(t.owner, "GET", "people")), before, "nothing changed");
+  for (const [m, url] of [["DELETE", `/api/trips/${t.id}`], ["POST", `/api/trips/${t.id}/owner-link`]]) says(await host.call(m, url, {}), 403, "passkey_needed");
+  ok(await t.api(t.owner, "PATCH", "doc/trip/config", { city: "Porto" })); // everyday work goes on
+  says(await confirm(t.owner, at, eva.key), 403, "forbidden"); // someone else's key
+  ok(await confirm(t.owner, at, t.owner.key)); ok(await confirm(host, "/api/host", host.key));
+  ok(await t.api(t.owner, "GET", "export"));
+  ok(await t.api(t.owner, "DELETE", `people/${cleo.id}`));
+  says(await t.api(cleo, "GET", "docs"), 401, "unauthorized");
+  ok(await host.call("DELETE", `/api/trips/${t.id}`));
 });
 
 /* ---------- live ---------- */

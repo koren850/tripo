@@ -25,6 +25,10 @@ export BASE="http://localhost:$PORT" SETUP_SECRET="only-for-tests-$(node -p 'cry
 FAILED=""
 [ $# -gt 0 ] || set -- $(ls test/api/*.mjs | sed 's/.*\///; s/\.mjs$//' | grep -vE '^helpers$|-harness$')
 for t in "$@"; do
+  # These two also look inside the store, which a running Worker doesn't let them: first on node:sqlite. data.mjs then
+  # starts a small Worker of its own, with a real Durable Object.
+  case $t in data|mcp) echo "── $t, on node:sqlite"; (unset BASE; node "test/api/$t.mjs") || FAILED="$FAILED $t(node:sqlite)";; esac
+  if [ "$t" = data ]; then echo "── $t, in a Durable Object"; (unset BASE; PORT=$PORT node test/api/data.mjs) || FAILED="$FAILED $t"; continue; fi
   export STATE="$TEMP/$t"
   node_modules/.bin/wrangler dev -c wrangler.jsonc --port "$PORT" --inspector-port "$((PORT + 1000))" --persist-to "$STATE" --var "SETUP_SECRET:$SETUP_SECRET" > "$TEMP/$t.log" 2>&1 &
   PID=$!
@@ -33,8 +37,7 @@ for t in "$@"; do
     sleep 0.5
   done
   echo "── $t"
-  # mcp.mjs needs people it can't make itself: it runs on its own copy of the store
-  if [ "$t" = mcp ]; then (unset BASE; node "test/api/$t.mjs"); else node "test/api/$t.mjs"; fi || { FAILED="$FAILED $t"; tail -40 "$TEMP/$t.log"; }
+  node "test/api/$t.mjs" || { FAILED="$FAILED $t"; tail -40 "$TEMP/$t.log"; }
   stop
 done
 [ -z "$FAILED" ] && echo "ALL API TESTS PASSED" || { echo "FAILED:$FAILED"; exit 1; }
