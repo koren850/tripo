@@ -4,7 +4,7 @@
 //   POST admin/lockdown {assistants?} → {ok, signedOut}      every device but this one, every invitation; asks for the passkey
 //   POST admin/free-space → {ok, freed, bytes}      deleted places and old versions go for good; asks for the passkey
 //   GET  stats
-import { LIMITS } from "../../lib/schema.js";
+import { LIMITS, fail } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { getMeta } from "../trip/db.js";
 import { signOutEveryone } from "../trip/people.js";
@@ -54,7 +54,8 @@ const lockdown = ownerRoute({
   },
 });
 
-const clean = ownerRoute({ fresh: true, change: ({ db, actor, now }) => freeSpace(db, { by: actor, now }) });
+const clean = ownerRoute({ fresh: true, change: ({ db, actor, now }) =>
+  (getMeta(db, "status") !== "active" || getMeta(db, "importing") ? fail("read_only") : freeSpace(db, { by: actor, now })) }); // (asked again: an import may have begun while the request was read)
 
 /** Per person (devices, last active, changes), places, changes per day (two weeks), storage. @type {Handler} */
 function stats(_req, { db, actor, now }) {
