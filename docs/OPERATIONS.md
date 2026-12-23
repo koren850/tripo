@@ -110,17 +110,9 @@ the city and map area in the code). To move such a trip:
    copy and unsent edits (`moveOldCopy` in `web/src/data/sync.ts`).
 
 ## Moving an old trip into the new Worker
-For the one-Worker version (docs/CONTRACTS.md), from a backup of an old trip:
-1. `node scripts/legacy-export.mjs <backup folder> <out.zip> [owner's name]` makes the archive (the folder's contents are
-   described in the script; the name is needed when the trip had several owners). It prints counts and field names only.
-   Exit code 2: something is not in the zip. Read `<out.zip>.refused.txt`, which lists each by document and field, and
-   decide before the old trip is deleted.
-2. Make an empty trip on the site, create the owner's passkey, and get an import token (`POST import/token`; one import, one
-   hour). Save it in a file only you can read.
-3. `node scripts/import-trip.mjs <site> <out.zip> <token file>` sends it and compares the counts. If it stops, run it again:
-   it goes on from there. Run once more after it finished, it sends nothing and says so; its counts are then from the first time.
-
-The zip and the list are as private as the trip: keep both out of the repo.
+For the one-Worker version (docs/CONTRACTS.md): [MIGRATE.md](MIGRATE.md), step by step. The scripts are `legacy-backup.mjs`
+(the old database into a folder; `--check`: has it changed since?), `legacy-export.mjs` (the folder into an archive),
+`import-token.console.js` (the import token, made in the owner's browser) and `import-trip.mjs` (the archive into an empty trip).
 
 ## Tests that cost no Cloudflare requests
 `test/api.sh` tests the server (`worker/`) with `wrangler dev`: trips kept apart, invitations, passkeys, sockets, the data
@@ -131,6 +123,12 @@ databases in a temporary folder, so your `.wrangler` state and secrets stay as t
 started. `TEST_JOBS=3 test/local.sh` runs three tests at a time; what fails is run once more on its own, because `drawer` and
 `pinch` measure time and can fail on a busy computer. After deploying, run the light smoke test `test/trip-config.mjs`
 against the site (README → Development).
+
+**On a deployed Worker** (one of its own, under another name and with its own `SETUP_SECRET`, never one with a real trip):
+`BASE=https://… SETUP_SECRET=… node test/cloud/<name>.mjs`. Each run ends the host's older passkeys there and leaves its trips.
+`browsers` has passkeys in Chromium and cookies in WebKit over https; `live` has sockets after a long silence, many phones joining
+at once and a passkey check that gets old; `import` times the import of an archive (`big-trip.mjs` makes an invented one of 80 MB:
+about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there too, once: it skips what looks into the databases.
 
 | Test | Checks |
 |---|---|

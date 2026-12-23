@@ -17,6 +17,7 @@ import { BLOB_ID, PERSON_ID, REMOVED_FIELDS } from "../lib/schema.js";
 const ROLE = { owner: "owner", editor: "editor", viewer: "viewer", claude: "assistant" };
 const LISTS = ["for", "guests"]; // people by name, in the old version
 const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
+const FILE = /^(photos\/[\w.-]+\.jpg)(\?v=\d+)?$/; // how the first, file-based version named a photo
 const same = (name) => name.trim().toLowerCase();
 const madeId = (kind, text) => `${kind}-${createHash("sha256").update(text).digest("hex").slice(0, 16)}`;
 export const reelUrl = (code) => (/^https?:\/\//i.test(code) ? code : `https://www.instagram.com/p/${encodeURIComponent(code)}/`);
@@ -62,7 +63,7 @@ const countedAs = (col, path) => (col === "places" ? "" : `${col}.`) + path
  * rows: {docs, activity, people, blobs}, as in the backup. owner: the name of the one who will import, if there are several.
  */
 export function convertLegacy({ docs, activity, people, blobs }, { owner } = {}) {
-  const report = { docs: {}, history: 0, people: 0, photos: blobs.length, removedPeople: 0, signInRowsLeftOut: 0, meetPinsLeftOut: 0, creditsFound: 0, photoSourcesCutShort: 0, photosReferredToButMissing: 0, fieldsDropped: {}, oldFieldsDropped: {}, dropped: [], refused: [] };
+  const report = { docs: {}, history: 0, people: 0, photos: blobs.length, removedPeople: 0, signInRowsLeftOut: 0, meetPinsLeftOut: 0, creditsFound: 0, namedPhotosFound: 0, assistantRightsKept: false, photoSourcesCutShort: 0, photosReferredToButMissing: 0, fieldsDropped: {}, oldFieldsDropped: {}, dropped: [], refused: [] };
 
   /* people: names become ids */
   const byName = new Map(), idOf = new Map(), out = [];
@@ -83,6 +84,8 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
     if (typeof old === "string" && id && !byName.has(same(old))) byName.set(same(old), id);
   }
   const first = Math.min(...activity.map((r) => r.at), ...people.map((p) => p.created_at));
+  /** What the old importer wrote is nobody's: the history says "Import", without a person. */
+  const byImport = (r) => r.action === "import" && same(r.who) === "import";
   /** Someone no longer in the table (renamed or removed long ago) becomes a removed person: never silently dropped. */
   const personId = (name) => {
     const known = byName.get(same(name));
@@ -102,6 +105,13 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
     const url = JSON.parse(r.changes || "{}").source?.[1];
     if (typeof url !== "string" || !/^https?:\/\/\S+$/.test(url)) continue;
     if (url.length < 200) source.set(r.doc_id, url); else report.photoSourcesCutShort++; // the old version kept 200 characters
+  }
+  // Photos were files once, and got an id later: the history says which. Older versions still name the file.
+  const moved = new Map();
+  for (const r of activity) {
+    if (r.col !== "places") continue;
+    const img = JSON.parse(r.changes || "{}").img, file = Array.isArray(img) && FILE.exec(img[0])?.[1];
+    if (file && /^asset:[0-9a-f]{32}$/.test(img[1])) moved.set(file, moved.has(file) && moved.get(file) !== img[1] ? null : img[1]); // null: two answers, so none
   }
   const photosOf = (p) => [p.img, ...(Array.isArray(p.imgs) ? p.imgs : [])].map((x) => /^asset:([0-9a-f]{32})$/.exec(x)?.[1]).filter(Boolean);
 
@@ -123,6 +133,8 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
       if (all.length) p.links = all;
       delete p.reels;
     }
+    const file = typeof p.img === "string" && FILE.exec(p.img)?.[1], found = file && moved.get(file);
+    if (found && have.has(found.slice(6))) { p.img = found; report.namedPhotosFound++; }
     for (const id of photosOf(p)) {
       if (live && !have.has(id)) missing.add(id);
       if (!source.has(id)) continue;
@@ -156,6 +168,11 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
     if (d.deleted && !d.data) { newDocs.push({ ...row, data: null }); continue; }
     const r = ARCHIVED.includes(d.col) ? convert(d.col, d.id, JSON.parse(d.data), !d.deleted, `${d.col}/${d.id}${d.deleted ? " (deleted)" : ""}`) : { error: "not a collection" };
     if (r.error) { report.refused.push(`${d.col}/${d.id}: ${r.message || r.error}`); continue; }
+    // The old connector could always delete, and change settings and languages. Now a setting allows it, off by default.
+    if (d.col === "trip" && d.id === "config" && !r.data.assistant && people.some((p) => p.role === "claude" && !p.revoked_at)) {
+      r.data.assistant = { delete: true, settings: true };
+      report.assistantRightsKept = true;
+    }
     newDocs.push({ ...row, data: r.data });
     report.docs[d.col] = (report.docs[d.col] || 0) + 1;
   }
@@ -174,7 +191,7 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
       const c = ARCHIVED.includes(r.col) ? convert(r.col, r.doc_id, JSON.parse(r.data), false, `history row ${r.id} (${r.col}/${r.doc_id})`) : { error: "not a collection" };
       if (c.error) report.refused.push(`history row ${r.id}: ${c.message || c.error}`); else data = c.data;
     }
-    history.push({ id: r.id, at: r.at, who_id: r.who ? personId(r.who) : null, who: r.who, action: r.action, col: r.col, doc_id: r.doc_id, name: r.name, changes: r.col === "meet" ? {} : changes, version: r.version ?? null, data });
+    history.push({ id: r.id, at: r.at, who_id: r.who && !byImport(r) ? personId(r.who) : null, who: r.who, action: r.action, col: r.col, doc_id: r.doc_id, name: r.name, changes: r.col === "meet" ? {} : changes, version: r.version ?? null, data });
   }
 
   const media = blobs.map((b) => {
