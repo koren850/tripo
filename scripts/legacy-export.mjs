@@ -2,7 +2,7 @@
 // Turn a backup of an old trip (one Cloudflare Pages project with its own D1 database) into the archive the new version
 // imports (lib/archive.js):
 //   node scripts/legacy-export.mjs <backup folder> <out.zip> [owner's name]
-// The folder holds the raw rows of the old tables (schema.sql) as JSON lists, docs.json, activity.json, people.json and
+// The folder holds the raw rows of the old tables as JSON lists, docs.json, activity.json, people.json and
 // blobs.json ({id, type, created_at, n, sha256}), and each photo as blobs/<id>.
 // Whoever imports the zip becomes the old trip's owner. If it had several, say which one.
 // The zip is as private as the trip: keep it out of the repo. Only counts and field names are printed. Everything
