@@ -24,7 +24,7 @@ export type Place = {
   [k: string]: unknown;
 };
 
-import { t, tk, names, lang, locale } from "../i18n";
+import { t, tk, tn, names, lang, locale } from "../i18n";
 import { wholeText } from "../../../lib/schema.js";
 import { own } from "./own";
 import { TRIP } from "./trip";
@@ -296,6 +296,12 @@ const isAsset = (a: unknown): a is string => typeof a === "string" && /^asset:[0
 /** The gallery: up to MAX_GALLERY more photos besides the main one (place.imgs). */
 export const MAX_GALLERY = 6;
 export const galleryOf = (p: Place) => (Array.isArray(p.imgs) ? p.imgs.filter(isAsset).slice(0, MAX_GALLERY) : []);
+/** A change of a place's photos in words ("2 photos added"): their ids say nothing to people. Each side is a photo, a list or nothing. */
+export function photosSaid(before: unknown, after: unknown): string {
+  const list = (v: unknown) => [...new Set((Array.isArray(v) ? v : [v]).filter((x) => x && typeof x === "string"))], a = list(before), b = list(after);
+  const added = b.filter((x) => !a.includes(x)).length, removed = a.filter((x) => !b.includes(x)).length;
+  return [added && tn(added, "{n} photo added", "{n} photos added"), removed && tn(removed, "{n} photo removed", "{n} photos removed")].filter(Boolean).join(", ") || t("in a new order");
+}
 /** Full-size and small image URLs. Uploaded photos (asset:<id>) have unique ids, so they never get stuck in a cache. */
 export function imgSrc(p: Place, small = false): string {
   const i = p.img;

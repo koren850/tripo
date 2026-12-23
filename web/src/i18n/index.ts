@@ -1,11 +1,13 @@
-// Translations. English text is the key: t("Mark done"). The code holds only English: every other language, and its
-// dictionary (English → text), belongs to the trip and lives in its database (docs i18n/<code>: { name, strings }).
+// Translations. English text is the key: t("Mark done"). The code holds only English. Which other languages there are, and
+// a dictionary for each (English → text), belongs to the trip and lives in its database (docs i18n/<code>: { name, strings }).
+// A text that dictionary lacks comes from the app's ready-made one (packs.ts), and only then stays English.
 // Placeholders: t("{n} min walk", { n: 5 }). Plurals: tn(n, "{n} device", "{n} devices"); a dictionary value for a
 // plural key lists the language's forms separated by "|" in Intl.PluralRules order: one|few|many|other.
 // Place and brief text: Place.tr = { ru: { about: "…" }, … }; see field() below.
 import { useApp } from "../data/store";
 import { HERE, local } from "../data/here";
 import { own } from "../lib/own";
+import { hasPack, newPack, savedPack } from "./packs";
 import { TR_FIELDS, isLangCode, isRtl } from "../../../lib/shared.js";
 
 export type Lang = string; // "en", or a language this trip has (two letters)
@@ -15,7 +17,8 @@ export const isLang = (l: unknown): l is Lang => isLangCode(l);
 // The text fields of a place (and the brief) that have translations.
 export { TR_FIELDS };
 
-let dict: Record<string, string> = {};
+let dict: Record<string, string> = {}, pack: Record<string, string> = {}; // the trip's own, and the ready-made
+const text = (key: string) => own(dict, key) || own(pack, key);
 let cur: Lang = "en";
 let plural = new Intl.PluralRules("en");
 /** The page's language, direction (right to left for Hebrew, Arabic…) and script. Called again when the trip's
@@ -36,9 +39,9 @@ export const dictSource = (f: typeof source) => { source = f; };
 const fill = (s: string, v?: Record<string, string | number>) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
 /** Marks English text that is shown later through t() (in tables, maps, ternaries), so the build lists it for translation. */
 export const tk = <S extends string>(en: S): S => en;
-export function t(en: string, v?: Record<string, string | number>) { return fill(own(dict, en) || en, v); }
+export function t(en: string, v?: Record<string, string | number>) { return fill(text(en) || en, v); }
 export function tn(n: number, one: string, other: string, v?: Record<string, string | number>) {
-  const key = `${one}|${other}`, val = own(dict, key);
+  const key = `${one}|${other}`, val = text(key);
   const vars = { n, ...v };
   if (!val) return fill(n === 1 ? one : other, vars);
   const forms = val.split("|"), cat = plural.select(n);
@@ -51,13 +54,25 @@ export const locale = () => (cur === "en" ? "en-GB" : cur);
 /** Switch language. The dictionary comes from the trip's data (or this phone's saved copy, for an instant start). */
 export async function setLang(l: Lang) {
   if (!isLang(l)) l = "en";
+  const turn = ++turns, kept = l === "en" ? null : await savedPack(l);
+  if (turn !== turns) return; // another language was chosen meanwhile
   const saved = l === "en" ? null : source(l) || readCache(l);
-  if (!saved && !HERE.id) l = "en"; // a page without a trip, in a language no trip here has brought texts for
+  if (!saved && !hasPack(l) && !HERE.id) l = "en"; // a page without a trip, in a language there are no texts for
+  pack = kept || {};
   cur = l; plural = new Intl.PluralRules(l);
   dict = saved || {};
   markPage();
   if (HERE.id) try { localStorage.setItem("pt.lang", l); } catch {} // for the next trip, and the pages without one
   useApp.setState({ lang: l, dictTick: useApp.getState().dictTick + 1 });
+  if (l !== "en") getPack(l);
+}
+let turns = 0;
+/** The ready-made texts this phone doesn't have yet. Nothing waits for them; without a connection, it is tried again with one. */
+async function getPack(l: Lang) {
+  const turn = turns, got = await newPack(l);
+  if (turn !== turns) return;
+  if (got) { pack = got; useApp.setState({ dictTick: useApp.getState().dictTick + 1 }); }
+  else if (!navigator.onLine) addEventListener("online", () => { if (turn === turns) getPack(l); }, { once: true });
 }
 /** The texts this trip had last time. The pages before a trip is open take those of any trip on this phone. */
 const readCache = (l: string) => { try { const s = HERE.id ? local.get(`dict.${l}`) : localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("tm.") && k.endsWith(`.dict.${l}`)) || ""); return s ? JSON.parse(s) as Record<string, string> : null; } catch { return null; } };

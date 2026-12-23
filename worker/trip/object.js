@@ -64,7 +64,7 @@ export class Trip extends DurableObject {
     const exists = this.open(), status = exists && getMeta(db, "status");
     if (top === "join") {
       const r = { tripId, secret: (pathname.split("/")[2] || "").split(/~|%7e/i)[1] || "", now, broadcast: this.broadcast };
-      return join(req, { db: exists && status !== "deleted" ? db : null, ...r });
+      return join(req, { db: exists && status !== "deleted" ? db : null, env: this.env, ...r });
     }
     if (!exists) return answer(fail("not_found"));
     if (status === "deleted") return answer(fail("trip_deleted"));

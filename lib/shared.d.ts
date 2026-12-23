@@ -3,6 +3,7 @@ export const LANG_RE: RegExp;
 export function isLangCode(l: unknown): l is string;
 export const RTL: Set<string>;
 export function isRtl(l: string): boolean;
+export function packFor(l: string, codes: string[]): string | undefined;
 export const TR_FIELDS: readonly ["name", "about", "tips", "hours", "bookHow", "why", "whyFrom", "short", "notes", "note", "text", "vegDish", "crowdTimes"];
 export function acceptedLangs(header: string | null | undefined): string[];
 export function bestLang(header: string | null | undefined, have: string[]): string;

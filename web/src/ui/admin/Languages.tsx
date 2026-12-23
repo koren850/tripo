@@ -3,20 +3,23 @@ import { useEffect, useState } from "react";
 import { useApp } from "../../data/store";
 import { people } from "../../data/sync";
 import { tn, useT } from "../../i18n";
+import { packTexts } from "../../i18n/packs";
+import { own } from "../../lib/own";
 import { useUnsaved } from "./save";
 
-/** The interface in other languages: translate missing texts, fix any, or add a language. */
+/** The interface in other languages: translate missing texts, fix any, or add a language. Texts of the app's ready-made
+ *  translation (ready) aren't missing: they are shown in the empty field, and what is typed there goes before them. */
 export function Languages() {
   const t = useT();
   const LANGS = useApp((s) => s.langs).filter((l) => l.code !== "en");
   const [lang, setLang] = useState(LANGS[0]?.code || ""), [adding, setAdding] = useState(LANGS.length === 0);
   const [code, setCode] = useState(""), [name, setName] = useState("");
-  const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null);
+  const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null), [ready, setReady] = useState<Record<string, string>>({});
   const [edits, setEdits] = useState<Record<string, string>>({}), [onlyMissing, setOnlyMissing] = useState(true), [q, setQ] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
   useUnsaved(adding ? !!(code || name) : Object.keys(edits).length > 0);
-  useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); people.strings(lang).then((d) => { if (live) setData(d); }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); Promise.all([people.strings(lang), packTexts(lang)]).then(([d, texts]) => { if (live) { setReady(texts); setData(d); } }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     const sent = edits;
     setBusy(true); setErr(null);
@@ -38,9 +41,10 @@ export function Languages() {
       <div className="row"><button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>{t("Add language")}</button>{LANGS.length > 0 && <button type="button" className="btn" onClick={() => setAdding(false)}>{t("Cancel")}</button>}</div>
     </form>
   );
+  const textOf = (k: string) => data?.strings[k] || own(ready, k) || "";
   const nq = q.trim().toLowerCase();
-  const keys = data ? data.keys.filter((k) => (!onlyMissing || !data.strings[k] || k in edits) && (!nq || k.toLowerCase().includes(nq) || (data.strings[k] || "").toLowerCase().includes(nq))) : [];
-  const missing = data ? data.keys.filter((k) => !data.strings[k]).length : 0;
+  const keys = data ? data.keys.filter((k) => (!onlyMissing || !textOf(k) || k in edits) && (!nq || k.toLowerCase().includes(nq) || textOf(k).toLowerCase().includes(nq))) : [];
+  const missing = data ? data.keys.filter((k) => !textOf(k)).length : 0;
   return (
     <div className="langs">
       <div className="row">
@@ -54,9 +58,9 @@ export function Languages() {
           <label className="small"><input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> {t("Missing only")}</label>
         </div>
         {keys.slice(0, 200).map((k) => (
-          <div key={k} className={`srow${data.strings[k] ? "" : " miss"}`}>
+          <div key={k} className={`srow${textOf(k) ? "" : " miss"}`}>
             <span className="en">{k}</span>
-            <input value={k in edits ? edits[k] : data.strings[k] || ""} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} lang={lang} />
+            <input value={k in edits ? edits[k] : data.strings[k] || ""} placeholder={own(ready, k)} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} lang={lang} />
           </div>
         ))}
         {keys.length > 200 && <p className="small">{t("Showing 200 of {n}: search to find others.", { n: String(keys.length) })}</p>}

@@ -65,8 +65,8 @@
 .incoming li{border-top:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 56px}
 .form .incoming label{flex-direction:row;align-items:flex-start;gap:var(--s-3);min-height:44px;padding:var(--s-2) 0;color:var(--ink);cursor:pointer}
 .incoming input{width:20px;height:20px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--accent)}
-.what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}.what b{font-size:var(--t-16);font-weight:600}
-.what .sub{font-size:var(--t-14);color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.import .what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}.import .what b{font-size:var(--t-16);font-weight:600}
+.import .what .sub{font-size:var(--t-14);color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .marks{display:flex;flex-wrap:wrap;gap:var(--s-1)}.marks:empty{display:none}
 .earlier{margin-top:var(--s-4)}.earlier li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);padding:var(--s-2) 0;border-top:1px solid var(--line)}.earlier .note{flex:1 0 100%}.earlier .note .row{margin-top:var(--s-2)}
 /* what gets the focus is never left under the bar with Save */

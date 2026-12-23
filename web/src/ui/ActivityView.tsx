@@ -2,7 +2,7 @@
 // place or the brief can be brought back. Entries hold person ids: people have the name they have now, and someone who is
 // not here any more the one written down at the time.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ASSISTANT_COLOR, personColor } from "../lib/places";
+import { ASSISTANT_COLOR, personColor, photosSaid } from "../lib/places";
 import { own } from "../lib/own";
 import { mayEdit, nameOf, useRoster } from "../lib/roster";
 import { TRIP } from "../lib/trip";
@@ -14,7 +14,7 @@ import { field, locale, names, useT, t as tt, tk, tn } from "../i18n";
 
 type Entry = SyncEntry & { who_id?: string | null };
 const LABEL: Record<string, string> = { device: tk("device"), role: tk("access"), must: tk("★ wishlist"), done: tk("✓ done"), fav: tk("♥ favourite"), booked: tk("booked"), img: tk("photo"), text: tk("text"), restoredFrom: tk("restored from"),
-  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language"), max_devices: tk("devices allowed"), links: tk("links"), for: tk("good for"), sub: tk("sub-category"), book: tk("book ahead"), bookHow: tk("how to book"), bookUrl: tk("booking link"), imgs: tk("more photos"), extra: tk("details"), from: tk("check-in"), to: tk("check-out"), gmaps: tk("map link"), lat: tk("position"), lng: tk("position"), devices: tk("devices signed out") };
+  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language"), max_devices: tk("devices allowed"), links: tk("links"), for: tk("good for"), sub: tk("sub-category"), book: tk("book ahead"), bookHow: tk("how to book"), bookUrl: tk("booking link"), imgs: tk("more photos"), credits: tk("photo credits"), extra: tk("details"), from: tk("check-in"), to: tk("check-out"), gmaps: tk("map link"), lat: tk("position"), lng: tk("position"), devices: tk("devices signed out") };
 const fmt = (v: unknown) => {
   if (v === null || v === undefined || v === "") return <i>{tt("empty")}</i>;
   if (v === true) return tt("yes");
@@ -147,7 +147,7 @@ export default function ActivityBody() {
               <p className="small" style={{ margin: "4px 0 0" }}>{e.changes.device ? t("Device: {d}", { d: String(e.changes.device[0]) }) : t("Now: {r}", { r: t(own(ACCESS, String(e.changes.role![1])) || String(e.changes.role![1])) })}</p>
             )}
             {(e.action === "update" || e.action === "restore") && e.col !== "marks" && ch.length > 0 && (
-              <ul>{ch.filter(([k]) => k !== "restoredFrom" && k !== "undeleted").map(([k, [a, b]]) => <li key={k}><b>{t(own(LABEL, k) || k)}</b>: {k === "tr" ? t("updated") : <>{value(k, a)} → {value(k, b)}</>}</li>)}</ul>
+              <ul>{ch.filter(([k]) => k !== "restoredFrom" && k !== "undeleted").map(([k, [a, b]]) => <li key={k}><b>{t(own(LABEL, k) || k)}</b>: {k === "tr" || k === "credits" ? t("updated") : k === "img" || k === "imgs" ? photosSaid(a, b) : <>{value(k, a)} → {value(k, b)}</>}</li>)}</ul>
             )}
             {mayRestore(e) && (
               <button className="btn small-btn" disabled={busy === e.id} onClick={() => restore(e)}>

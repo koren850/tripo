@@ -19,7 +19,8 @@ function offlineManifest(): Plugin {
     closeBundle() {
       const dist = join(import.meta.dirname, "dist");
       const files = walk(dist).map((f) => "/" + relative(dist, f).split("\\").join("/"));
-      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff")) || /^\/(icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|tripo\.svg)$/.test(u))];
+      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff") && !/^\/assets\/lang(s|-[\w-]+)\.json$/.test(u)) || /^\/(icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|tripo\.svg)$/.test(u))];
+      // (The ready-made translations, /assets/lang…: each phone keeps only its own, see web/src/i18n/packs.ts.)
       // (Photos and the map belong to the trips, not the code: web/src/data/media.ts and web/src/map/ keep those.)
       const version = createHash("sha256").update(JSON.stringify(shell.map((u) => u === "/" ? hash(join(dist, "index.html")) : u))).digest("hex").slice(0, 12);
       writeFileSync(join(dist, "precache.json"), JSON.stringify({ version, shell }));
@@ -28,6 +29,21 @@ function offlineManifest(): Plugin {
       if (!existsSync(join(dist, "index.html"))) throw new Error("index.html missing");
       console.log(`offline manifest: ${shell.length} shell files, version ${version}`);
     },
+  };
+}
+
+/** The ready-made translations: translations/<code>.json → /assets/lang-<code>.json (the texts alone), their codes in
+ *  /assets/langs.json, and for the app __PACKS__, {code: version}. */
+function packs(): Plugin {
+  const dir = join(import.meta.dirname, "translations"), codes = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+  const files: Record<string, string> = { "langs.json": JSON.stringify(codes) };
+  for (const c of codes) files[`lang-${c}.json`] = JSON.stringify(JSON.parse(readFileSync(join(dir, `${c}.json`), "utf8")).strings);
+  const version = (c: string) => createHash("sha256").update(files[`lang-${c}.json`]).digest("hex").slice(0, 8);
+  return {
+    name: "packs",
+    config: () => ({ define: { __PACKS__: JSON.stringify(Object.fromEntries(codes.map((c) => [c, version(c)]))) } }),
+    buildStart() { if (!this.meta.watchMode) for (const [name, source] of Object.entries(files)) this.emitFile({ type: "asset", fileName: `assets/${name}`, source }); },
+    configureServer: (server) => { server.middlewares.use("/assets", (req, res, next) => { const f = files[(req.url || "").slice(1).split("?")[0]]; if (!f) return next(); res.setHeader("content-type", "application/json"); res.end(f); }); },
   };
 }
 
@@ -76,7 +92,7 @@ const brand: Plugin = { name: "brand", transformIndexHtml: (html) => html.replac
 export default defineConfig({
   root: "web",
   publicDir: "../static",
-  plugins: [react(), brand, offlineManifest(), i18nKeys(), licences],
+  plugins: [react(), brand, packs(), offlineManifest(), i18nKeys(), licences],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

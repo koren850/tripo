@@ -7,6 +7,7 @@ import { LIMITS, actingRole, cookieName, fail, parseToken } from "../lib/schema.
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
 import { checkAnswer } from "./passkeys.js";
 import { clearCookie, newToken, readCookie, sameSite, setCookie, sha256 } from "./tokens.js";
+import { packOf } from "./packs.js";
 import { OWNER_MS, addPerson, endSessions, importOwner, liveInvite, logAccess, personOf, sessionOf, takeCode } from "./trip/people.js";
 /**
  * @typedef {import("../lib/schema.js").DB} DB
@@ -148,11 +149,11 @@ export async function signInWithPasskey(req, { db, tripId, response, challenge, 
  * GET and HEAD show a page and change nothing, so a preview uses nothing up. POST (the page's button) counts the use and
  * makes the session in one transaction, then goes to the trip. `db: null` stands for a trip that doesn't exist, which
  * answers like any link that doesn't work. @param {Request} req
- * @param {{db: DB | null, tripId: string, secret: string, now: number, broadcast?: Broadcast}} o
+ * @param {{db: DB | null, tripId: string, secret: string, now: number, broadcast?: Broadcast, env?: any}} o
  */
-export async function join(req, { db, tripId, secret, now, broadcast }) {
+export async function join(req, { db, tripId, secret, now, broadcast, env }) {
   if (!["GET", "HEAD", "POST"].includes(req.method)) return new Response(null, { status: 405, headers: { Allow: "GET, HEAD, POST" } });
-  const hash = await sha256(secret), show = (kind, o) => joinPage(req, db, kind, o);
+  const hash = await sha256(secret), show = async (kind, o) => joinPage(req, db, kind, o, db && o.known !== false ? await packOf(env, visitorLang(db, req)) : {});
   if (!db || !liveInvite(db, hash, now)) return show("dead", { known: !!db?.all("SELECT 1 FROM invites WHERE token_hash = ?", hash).length });
   if (req.method !== "POST") return show("invite", { invite: liveInvite(db, hash, now) });
   if (!sameSite(req)) return Response.json(fail("bad_origin"), { status: 403 });
@@ -200,11 +201,11 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** kind: "invite" (with the button), "full" or "dead". A dead link says the same whatever the reason; only one that was
  *  once real (known) speaks the trip's languages, so an address tells nobody whether a trip exists. */
-function joinPage(req, db, kind, { invite, known = true, problem, typed } = /** @type {any} */ ({})) {
+function joinPage(req, db, kind, { invite, known = true, problem, typed } = /** @type {any} */ ({}), ready = {}) {
   const lang = db && known ? visitorLang(db, req) : "en";
   let strings = {}, config = {};
   if (lang !== "en") strings = JSON.parse(/** @type {any} */ (db.all("SELECT data FROM docs WHERE col = 'i18n' AND id = ? AND deleted = 0", lang)[0])?.data || "{}").strings || {};
-  const t = (s, v = {}) => esc((Object.hasOwn(strings, s) && strings[s]) || s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? esc(v[k]) : m));
+  const t = (s, v = {}) => esc((Object.hasOwn(strings, s) && strings[s]) || ready[s] || s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? esc(v[k]) : m));
   let body = `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p>`;
   if (kind === "full") body = `<h1>${t(FULL)}</h1><p>${t(FULL_HOW)}</p>`;
   if (kind === "invite") {
