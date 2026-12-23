@@ -16,7 +16,7 @@ const loadForm = async (d) => { await d.toList(); await d.openPlace("tasca"); aw
 const signOut = async (d) => { await d.api("DELETE", "me"); return isOut(d); };
 /** The "Not saved" list: open it, read it, and drop what is in it. */
 const listed = async (d) => { await d.click("#notSaved"); await d.has("#notSavedList"); return d.text("#notSavedList"); };
-const discard = async (d) => { for (let i = 0; i < 5 && await d.count("#notSavedList"); i++) { const b = d.p.getByRole("button", { name: "Discard" }).first(); if (!await b.count()) break; await b.click(); await sleep(200); } return d.gone("#notSaved"); };
+const discard = (d) => until(async () => (await d.p.evaluate(() => { const list = document.querySelector("#notSavedList"), pill = document.querySelector("#notSaved"); /** @type {any} */ ([...(list?.querySelectorAll("button") || [])].find((b) => b.textContent === "Discard") || pill)?.click(); return !list && !pill; })));
 
 const B = await open(t, "ben"), A = await open(t);
 await A.live(); await B.live();
