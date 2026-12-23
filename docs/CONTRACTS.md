@@ -300,3 +300,12 @@ a second app), `start_url` and `scope` `/<slug>/`. It holds the trip's name, so 
 Many trips share one address, so everything the app keeps is per trip: its databases, photo cache and local keys, and the
 edit queue's database, locks and tab channel. An edit made in one trip must never be sent to another. The queue keeps the
 person's id, not the name.
+
+## What a phone keeps
+By trip id, so that trips on one site never mix: the databases `tm-<id>` (the copy) and `tm-edits-<id>` (unsent edits and the
+"Not saved" list), the caches `tm-media-<id>` (photos) and `tm-map-<id>` (the saved map), and settings `tm.<id>.*` in
+localStorage. For the whole phone only: `tm.trips` (addresses of the known trips) and `pt.lang` (the language of pages
+without a trip). Signing out removes the copy, photos and map but not unsent edits; a deleted trip (410) takes those too.
+- `x-base-version: 0` on an edit of a guarded text says: someone changed it since this person began to write.
+- The app takes a 404 `not_found` from `GET docs` as the end of the trip on that phone. The server must never give that
+  answer for a trip that exists.
