@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, openAsBlob, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openAsBlob, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as path } from "node:path";
 import test, { after, before } from "node:test";
@@ -105,6 +105,34 @@ test("an old trip moves in with the two scripts: converted, sent, counted", asyn
   assert.equal(ok(await T.api(await reSignedIn(), "GET", "docs")).me.name, "Anna", "the passkey works under the new id");
 });
 async function reSignedIn() { const p = phone(); ok(await signIn(p, T.owner.key)); return p; }
+
+test("the old trip's database becomes the folder the export reads, and a later change is noticed", async () => {
+  const at = (f) => path(dir, "old", f), toml = at("trip.toml"), copy = at("backup"), text = (v) => (v === null ? "NULL" : typeof v === "number" ? String(v) : `'${String(v).replaceAll("'", "''")}'`);
+  mkdirSync(at("state"), { recursive: true });
+  writeFileSync(toml, 'name = "old"\ncompatibility_date = "2026-11-01"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "old"\ndatabase_id = "00000000-0000-0000-0000-000000000000"\n');
+  const small = docs.slice(0, 20), log = activity.slice(0, 200), two = blobs.filter((b) => b.n === 20_000).slice(0, 3), people = [person("anna", "Anna", "owner")];
+  const table = (name, list) => [`CREATE TABLE ${name} (${Object.keys(list[0]).join(", ")});`, ...list.map((r) => `INSERT INTO ${name} VALUES (${Object.values(r).map(text).join(", ")});`)];
+  writeFileSync(at("seed.sql"), [...table("docs", small), ...table("activity", log), ...table("people", people), "CREATE TABLE blobs (id, type, created_at, data);",
+    ...two.map((b) => `INSERT INTO blobs VALUES ('${b.id}', '${b.type}', ${b.created_at}, X'${files.get(b.id).toString("hex")}');`)].join("\n"));
+  const d1 = async (...args) => { const r = await run("node_modules/wrangler/bin/wrangler.js", "d1", "execute", "old", "--local", "--persist-to", at("state"), "-c", toml, "--yes", ...args); assert.equal(r.code, 0, r.out); };
+  await d1("--file", at("seed.sql"));
+  process.env.LOCAL = at("state");
+  try {
+    const made = await run("scripts/legacy-backup.mjs", toml, "old", copy);
+    assert.equal(made.code, 0, made.out); assert.match(made.out, /The backup is complete/);
+    const rows = (f) => JSON.parse(readFileSync(path(copy, `${f}.json`), "utf8"));
+    assert.deepEqual([rows("docs"), rows("activity"), rows("people")], [small, log, people]);
+    assert.deepEqual(rows("blobs"), [...two].sort((a, b) => (a.id < b.id ? -1 : 1)));
+    for (const b of two) assert.equal(hash(readFileSync(path(copy, "blobs", b.id))), b.sha256);
+    assert.equal((await run("scripts/legacy-backup.mjs", toml, "old", copy)).code, 1, "never over a backup");
+    // a sign-in is no change; an edit is
+    await d1("--command", "INSERT INTO activity (id, at, who, action, col, doc_id, changes) VALUES (9000, 1, 'Anna', 'signin', 'people', 'anna', '{}')");
+    assert.equal((await run("scripts/legacy-backup.mjs", toml, "old", copy, "--check")).code, 0);
+    await d1("--command", "UPDATE docs SET version = version + 1, seq = 9001 WHERE id = 'place-1'");
+    const later = await run("scripts/legacy-backup.mjs", toml, "old", copy, "--check");
+    assert.equal(later.code, 2); assert.match(later.out, /^NOT versions/m);
+  } finally { delete process.env.LOCAL; }
+});
 
 test("every version of every place can be put back", async () => {
   const people = ok(await T.api(T.owner, "GET", "people")), ben = people.find((p) => p.name === "Ben");
