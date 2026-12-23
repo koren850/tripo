@@ -23,7 +23,7 @@ const H = listen(await keyDevice("the host", { model: "Desktop Chrome" }));
 await H.p.goto(`${BASE}/setup`);
 await H.p.fill("#s", process.env.SETUP_SECRET || ""); await H.p.click("#secret button"); await H.p.click("#make");
 ok("the setup secret, then a passkey: the host is in", await H.until(() => !(/** @type {any} */ (document.querySelector("#home")).hidden)));
-await H.p.fill("#name", "Journey trip"); await H.p.fill("#owner", "Anna"); await H.p.fill("#slug", slug); await H.p.click("#new button");
+await H.p.click("#home summary"); await H.p.fill("#name", "Journey trip"); await H.p.fill("#owner", "Anna"); await H.p.fill("#slug", slug); await H.p.click("#new button");
 const link = await (await H.p.waitForSelector("#link a")).getAttribute("href");
 ok("a new trip, with its owner's invitation", !!link?.startsWith(`${BASE}/join/`));
 
