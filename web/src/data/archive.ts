@@ -2,6 +2,7 @@
 // and giving someone a file. The reading and writing of zips loads only when it is needed.
 import type { Archive, ArchivedDoc, ImportResult } from "../../../lib/archive.js";
 import { t } from "../i18n";
+import { localWithout } from "../lib/trip";
 
 const lib = () => import("../../../lib/archive.js");
 type Progress = (p: { done: number; total: number }) => void;
@@ -39,8 +40,8 @@ export async function copyOf(from: Archive, { places, title, start, end }: CopyO
     if (d.col === "places") return places && !isStay(data) ? fresh(placeAgain(data)) : [];
     if (d.col !== "trip" || d.id !== "config") return [];
     const { local, ...rest } = strip(data, [...STAMPS, "title", "start", "end", "assistant"]) as Data;
-    const cities = Object.entries((local || {}) as Data).filter(([, v]) => v?.city).map(([l, v]) => [l, { city: v.city }]); // the old name in other languages is not this trip's
-    return fresh({ ...rest, title, ...(start ? { start } : {}), ...(end ? { end } : {}), ...(cities.length ? { local: Object.fromEntries(cities) } : {}) });
+    const names = localWithout(local, { title: true }); // the old name in other languages is not this trip's
+    return fresh({ ...rest, title, ...(start ? { start } : {}), ...(end ? { end } : {}), ...(names ? { local: names } : {}) });
   });
   const used = new Set(docs.flatMap(({ data }) => { const p = data as Data; return [p.img, ...(Array.isArray(p.imgs) ? p.imgs : [])]; }).map((v) => /^asset:([0-9a-f]{32})$/.exec(String(v))?.[1]));
   const media = from.media.filter((m) => used.has(m.id.replace(/-s$/, "")));

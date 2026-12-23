@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../data/store";
 import { rawTripConfig } from "../data/sync";
-import { Trouble, useSave } from "./admin/save";
+import { Trouble, useSave, useUnsaved } from "./admin/save";
 import { ICON_KEYS, iconSvg } from "../lib/places";
 import { BUILT_IN_QUICK, isEmoji, tripCategories, tripFields, type FieldRule, type Sub, type TripField } from "../../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../../lib/presets.js";
@@ -44,6 +44,7 @@ export default function CategoryEditor() {
   const s = useSave(), { busy } = s, [d, setD] = useState<Draft>(() => fromConfig(s.data));
   const [open, setOpen] = useState<string | null>(null), [dirty, setDirty] = useState(false);
   const [tpl, setTpl] = useState<string | null>(null);
+  useUnsaved(dirty);
   const counts = useMemo(() => { const n: Record<string, number> = {}; for (const p of places.values()) { const k = p.cat === "trip" ? "stay" : p.cat; n[k] = (n[k] || 0) + 1; } return n; }, [places]);
   const change = (fn: (x: Draft) => void) => { setD((x) => { const y = structuredClone(x); fn(y); return y; }); setDirty(true); };
   const allSubs = d.cats.flatMap((c) => c.subs.map((s) => [s[0], `${s[1]} · ${c.name}`] as [string, string]));
@@ -62,7 +63,7 @@ export default function CategoryEditor() {
     if (saved) show(saved);
   };
   const show = (data: Record<string, unknown>) => { setDirty(false); setTpl(null); setD(fromConfig(data)); };
-  const applyTemplate = async (name: string) => { const saved = await s.save(presetConfig(name)!); if (saved) show(saved); };
+  const applyTemplate = async (name: string) => { const saved = await s.save(presetConfig(name)!, { all: true }); if (saved) show(saved); };
 
   const tplCats = (name: string) => Object.keys(name === "city" ? tripCategories({}) : PRESETS[name].categories || {});
   const lost = (name: string) => { const keep = new Set([...tplCats(name), "stay"]); return [...places.values()].filter((p) => !keep.has(p.cat === "trip" ? "stay" : p.cat)).length; };
@@ -194,7 +195,7 @@ export default function CategoryEditor() {
       ))}
       {d.ideas.length < 16 && <button className="btn small-btn" onClick={() => change((x) => { x.ideas.push(["🔎", ""]); })}>+ {t("Idea")}</button>}
 
-      <Trouble s={s} onData={show} />
+      <Trouble s={s} onData={(x, over) => { show(x); setDirty(!over && JSON.stringify(x) !== JSON.stringify(s.conflict?.theirs.data)); }} />
       <div className="savebar">
         <button className="btn primary" id="catSave" disabled={!dirty || busy} onClick={save}>{t("Save categories")}</button>
         {dirty && <button className="btn" onClick={() => { show(s.data); s.setProblem(null); }}>{t("Undo my edits")}</button>}

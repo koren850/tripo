@@ -1,6 +1,6 @@
 // Settings (the trip's owner only): a list of rows, each with what is set now, and a screen behind each (ui/admin/). The
 // server checks the owner role on every one of these actions.
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useApp, type AdminTab } from "../data/store";
 import { HERE } from "../data/here";
 import { rawTripConfig } from "../data/sync";
@@ -20,6 +20,7 @@ import { Devices } from "./admin/Devices";
 import { Export, Import, Raw } from "./admin/Files";
 import { Languages } from "./admin/Languages";
 import { StatsBody } from "./admin/Stats";
+import { Dialog } from "./people/sure";
 import { AssistantRights, Basics, Cover, Look } from "./admin/Trip";
 
 type Screen = Exclude<AdminTab, "menu">;
@@ -40,7 +41,7 @@ const ICONS: Record<Screen, string> = {
 
 export function AdminHead() {
   const t = useT(), tab = useApp((s) => s.adminTab);
-  return <><BackBtn label={tab === "menu" ? t("Places") : t("Settings")} /><h2 style={{ textAlign: "end" }}>{tab === "menu" ? t("Settings") : t(TITLES[tab])}</h2></>;
+  return <><BackBtn label={tab === "menu" ? t("Places") : t("Settings")} /><h2 id="adminTitle" tabIndex={-1} style={{ textAlign: "end" }}>{tab === "menu" ? t("Settings") : t(TITLES[tab])}</h2></>;
 }
 
 /** What is set now, in a few words. */
@@ -82,10 +83,28 @@ const SCREENS: Record<Screen, () => ReactNode> = {
   people: () => <PeopleBody />, online: () => <Devices />, assist: () => <AssistantRights />, history: () => <ActivityBody />, stats: () => <StatsBody />,
   export: () => <Export />, import: () => <Import />, raw: () => <Raw />, danger: () => <Danger />, about: () => <About />,
 };
+/** Some of these forms take many minutes to fill in: one stray press must not empty them. */
+function Leaving() {
+  const t = useT(), go = useApp((s) => s.leaving), stay = () => useApp.setState({ leaving: null });
+  if (!go) return null;
+  return (
+    <Dialog title={t("Leave without saving?")} onClose={stay}>
+      <p>{t("Your changes on this screen are not saved yet.")}</p>
+      <div className="row"><button type="button" className="btn primary" autoFocus onClick={stay}>{t("Stay here")}</button>
+        <button type="button" className="btn danger" id="leaveUnsaved" onClick={() => { useApp.setState({ leaving: null, unsaved: false }); go(); }}>{t("Leave without saving")}</button></div>
+    </Dialog>
+  );
+}
 export default function AdminBody() {
-  const t = useT(), role = useApp((s) => s.role), tab = useApp((s) => s.adminTab), loaded = useApp((s) => s.loaded);
+  const t = useT(), role = useApp((s) => s.role), tab = useApp((s) => s.adminTab), loaded = useApp((s) => s.loaded), last = useRef(tab);
+  // What was pressed is gone with its screen: the focus goes to the new one's title, and on the way back to its row.
+  useEffect(() => {
+    const was = last.current;
+    last.current = tab;
+    if (was !== tab) document.getElementById(tab === "menu" ? `at-${was}` : "adminTitle")?.focus({ preventScroll: tab !== "menu" });
+  }, [tab]);
   if (role !== "owner") return <div className="status">{t("Only the trip owner can open this.")}</div>;
   // The forms start from the settings as they are: not before those are here.
   if (!loaded) return <div className="status">{t("Loading…")}</div>;
-  return <div className={`admin${tab === "menu" ? "" : ` a-${tab}`}`}>{tab === "menu" ? <Rows /> : SCREENS[tab]()}</div>;
+  return <div className={`admin${tab === "menu" ? "" : ` a-${tab}`}`}>{tab === "menu" ? <Rows /> : SCREENS[tab]()}<Leaving /></div>;
 }

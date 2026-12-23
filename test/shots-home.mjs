@@ -1,7 +1,7 @@
 // Pictures of the home screen, making a trip and the trip's settings, on a phone and a laptop, light and dark, for looking
 // at.   test/local.sh shots-home   → test/shots/ (never committed), or the folder in SHOTS. Invented trips only.
 import { mkdirSync } from "node:fs";
-import { BASE, device, done, freshHost, invite, must, ok, open, press, sampleTrip, signInAs, sleep } from "./helpers.mjs";
+import { BASE, device, done, emptyTrip, freshHost, invite, must, ok, open, press, sampleTrip, signInAs, sleep } from "./helpers.mjs";
 
 const dir = process.env.SHOTS || "test/shots", only = process.env.ONLY;
 mkdirSync(dir, { recursive: true });
@@ -56,7 +56,14 @@ async function shots(tag, options) {
   // two people change the name at once
   await H.click("#at-trip"); await H.has("#tripSettings"); await H.p.locator("#tripSettings input").first().fill("Lisbon, all of us");
   must(await trips[0].api(trips[0].owner, "PATCH", "doc/trip/config", { title: `Lisbon ${tag}` })); await H.click("#tripSettings button.primary"); await H.has(".clash"); await H.p.evaluate(() => document.querySelector(".clash")?.scrollIntoView({ block: "center" })); await shot(H, "32-conflict");
-  await H.clickText(".clash button", /Take theirs/);
+  await H.clickText(".clash button", /Take theirs/); await H.gone(".clash");
+  await H.p.locator("#tripSettings input").first().fill("Not saved yet"); await H.click("#back"); await H.has(".pdialog"); await shot(H, "33-leave", false); await H.click("#leaveUnsaved"); await H.has("#at-trip");
+  // making a trip when the connection goes: before it is made, and before this phone is in it
+  await H.ctx.route("**/join/**", (r) => r.abort()); await H.p.goto(`${BASE}/#new/name`); await H.p.reload(); await H.has("#newname"); await H.p.fill("#newname", `Broken off ${tag}`); await H.p.fill("#newowner", "Nora"); await H.click(".btn.big"); await H.has(".pwrong"); await shot(H, "34-not-joined"); await H.ctx.unroute("**/join/**");
+  // a copy that stopped, as its owner and as someone else would see it
+  const E = await emptyTrip({ name: "Half a copy", owner: "Olga" }); must(await E.api(E.owner, "POST", "import", { key: "b".repeat(64), step: "begin", last: 0, bytes: 0 }));
+  const O = await open(E, "owner", { cards: 0, ...options }); await O.has("#unfinished"); await O.live(); await shot(O, "35-unfinished-file");
+  await O.p.evaluate(([id, from]) => localStorage.setItem(`tm.${id}.copy`, JSON.stringify({ id: from, places: true, title: "x" })), [E.id, trips[0].id]); await O.p.reload(); await O.has("#unfinished"); await O.live(); await shot(O, "36-unfinished-copy"); await O.ctx.close();
   await H.ctx.close();
 }
 const phone = { model: "iPhone 15", viewport: { width: 390, height: 844 } }, wide = { model: "Desktop Chrome", viewport: { width: 1280, height: 860 } };

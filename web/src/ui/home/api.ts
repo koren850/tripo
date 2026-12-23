@@ -2,6 +2,7 @@
 import { copyDb, known, myTrips, remember, wipe, type MyTrip } from "../../data/here";
 import { savedMap } from "../../map/offline";
 import { t } from "../../i18n";
+import type { CopyOptions } from "../../data/archive";
 import { Problem, call } from "../people/api";
 
 /** A trip as the site's host sees it. */
@@ -14,10 +15,21 @@ const late = (e: unknown) => { throw e instanceof Problem && e.code === "trip_de
 /** For the host, with a checked passkey. Deleting asks for it again: wrap it in sure(hostKeys, …). */
 export const site = {
   trips: () => call<{ trips: SiteTrip[] }>("GET", "/api/trips").then((r) => r.trips),
-  create: (trip: { name: string; owner: string; slug?: string; config: Record<string, unknown> }) => call<Made>("POST", "/api/trips", trip),
+  create: (trip: { name: string; owner: string; slug?: string; config: Record<string, unknown> }, op: string) => call<Made>("POST", "/api/trips", trip, { "x-op-id": op }),
   setStatus: (id: string, status: "active" | "archived") => call("PATCH", `/api/trips/${id}`, { status }).catch(late),
   remove: (id: string) => call("DELETE", `/api/trips/${id}`),
 };
+/* The request id of the trip being made. Asked again for the same trip (the answer got lost, the page was reloaded), the
+   server finds the trip it made by it and answers with a new invitation, instead of making a second one. */
+const MAKING = "tm-making";
+export function makingId(trip: object): string {
+  const what = JSON.stringify(trip);
+  try { const m = JSON.parse(sessionStorage.getItem(MAKING) || "null"); if (m?.what === what && m.op) return m.op; } catch {}
+  const op = crypto.randomUUID();
+  try { sessionStorage.setItem(MAKING, JSON.stringify({ what, op })); } catch {}
+  return op;
+}
+export const madeIt = () => { try { sessionStorage.removeItem(MAKING); } catch {} };
 /** Use an invitation on this device, as the button on its page does. */
 export async function joinHere(link: string) {
   let r: Response;
@@ -55,5 +67,14 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
   }
   return { online: true, trips: await offlineOf(out) };
 }
+/** Which trip a new one is a copy of, until all of it has arrived: a copy that stopped can then be finished (Unfinished.tsx). */
+export type CopyFrom = CopyOptions & { id: string };
+export const copyNote = {
+  set: (id: string, from: CopyFrom) => { try { localStorage.setItem(`tm.${id}.copy`, JSON.stringify(from)); } catch {} },
+  get: (id: string): CopyFrom | null => { try { const c = JSON.parse(localStorage.getItem(`tm.${id}.copy`) || "null"); return c?.id ? c : null; } catch { return null; } },
+  drop: (id: string) => { try { localStorage.removeItem(`tm.${id}.copy`); } catch {} },
+};
+/** An owner gives up an import that stopped: what came of it goes, and the trip takes edits again. */
+export const abandonImport = (id: string) => call("POST", `/t/${id}/api/import`, { step: "abandon" });
 /** The trip was made on this phone: its list shows the first steps (Checklist.tsx). */
 export const markNew = (id: string) => { try { localStorage.setItem(`tm.${id}.start`, "1"); } catch {} };

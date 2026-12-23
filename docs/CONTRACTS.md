@@ -172,7 +172,7 @@ person may have been removed, signed out or given another role. A handler that a
 `broadcast(msg, filter)`: `filter(client)` picks sockets, `client = {personId, role, sessionId, people}` (`people`: it
 shows people, so it wants `{type: "people"}`). Messages: `docMessage(…)` after a document write, `{type: "people"}`,
 `{type: "epoch"}`, and `{type: "kick", sids}`, which is not sent: the object closes those sessions' sockets.
-On a socket the app first gets `{type: "hello", epoch, seq, status, me, sid, lang}`, later also `{type: "status", status}`,
+On a socket the app first gets `{type: "hello", epoch, seq, status, importing?, me, sid, lang}`, later also `{type: "status", status, importing?}`,
 `{type: "presence", online, devices}` (clients that show people) and, before it closes, `signedout` (4001) or `deleted`
 (4010). It may send `ping`, `people:on` and `people:off`.
 
@@ -237,7 +237,9 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
   `POST /api/trips/:id/owner-link` (fresh; an owner's invitation).
   `PATCH` answers 410 `trip_deleted` when a deleted trip's 30 days are over and it is being erased.
   Import and duplicate: `POST /api/trips {name, slug?, owner?, lang?, config?}` makes an empty trip and answers `{id, slug, join}`, `join` being its
-  first owner's invitation; then the browser sends the zip to its `import`.
+  first owner's invitation; then the browser sends the zip to its `import`. With `x-op-id` the request can be repeated when
+  its answer got lost: the same id finds the trip it made and answers with a new invitation in place of the first (409
+  `exists` once its owner has a passkey), so there is never a second trip.
 - Device: `GET /api/me/trips` (all trip cookies here; a trip that can't answer now is `{id, status: "unavailable"}`: only a
   trip missing from a 200 is a lost sign-in), `GET /api/at/:slug`, `POST /api/passkey/options`, `POST /api/passkey`.
   `POST /api/code {code}` redeems an "add this phone" code, also for installed iPhone apps.
@@ -245,7 +247,7 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
   `/<slug>/`.
 - `run_worker_first`: `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp`, `/mcp/*`. Everything else is a static file, or the app page.
 - Trip: `/t/<tripId>/api/…` (above).
-  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], lang, status,
+  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], lang, status, importing?: true,
     docs:[{col,id,version,seq,deleted,data}]}`. `roster`: the people of the trip now, without removed ones and assistants;
     an id that isn't in it (`for`, `guests`, marks, pins) is not shown.
   - `PUT|PATCH|DELETE doc/:col/:id`: header `x-op-id`; `PUT` with `If-None-Match: *` is create-only, otherwise it replaces;
@@ -266,6 +268,9 @@ them. The others arrive without a way in; the owner invites each. A repeated bat
 The epoch changes once, in the last step. History keeps its ids and never moves `seq`.
 The same archive can be imported again once the trip has no places. Until then `begin` sends nothing and answers
 `alreadyImported` (when) with the counts of that time.
+While an import is unfinished every edit is refused (403 `read_only`) and `GET docs` says `importing: true`. An owner can finish it
+(the same archive again; a copy of an unchanged trip is the same archive), or give it up: `POST import {step: "abandon"}` removes
+what came, but for the settings, ends the script's token and changes the epoch. A repeat changes nothing.
 A script has no passkey, so `POST import/token` (owner, fresh, only while the trip has no places) makes a credential for
 `scripts/import-trip.mjs`: a Bearer token for this trip's `import` only, for one import, valid `LIMITS.importMs`, stored
 hashed in `meta`, shown once, gone when the import ends. It may finish the import it began, and never starts a second one.

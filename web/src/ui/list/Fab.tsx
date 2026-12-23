@@ -17,7 +17,7 @@ export function Fab() {
         const s = useApp.getState();
         if (homeId && s.places.has(homeId)) s.openDetail(homeId); else dispatchEvent(new Event("pt:home"));
       }}><Icon n="home" /></button>
-      {!viewer && <button className="iconbtn" id="meetBtn" aria-label={t("Meet here: share a pin for everyone")} onClick={() => useApp.setState({ view: "meet", meetSel: null, sel: null, snap: 2 })}><Icon n="pin" /></button>}
+      {!viewer && <button className="iconbtn" id="meetBtn" aria-label={t("Meet here: share a pin for everyone")} onClick={() => { useApp.setState({ meetSel: null }); useApp.getState().setView("meet"); }}><Icon n="pin" /></button>}
       <button className="iconbtn" id="tripBtn2" aria-label={t("Trip info: flights, stays, to-dos")} onClick={() => useApp.getState().setView("trip")}><Icon n="bag" /></button>
       {/* Activity: admins have it inside Admin (History tab), so they get one button, not two. */}
       {!owner && <button className="iconbtn" id="actBtn" aria-label={t("Activity: who changed what")} onClick={() => useApp.getState().setView("activity")}><Icon n="clock" /></button>}

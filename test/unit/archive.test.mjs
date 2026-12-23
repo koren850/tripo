@@ -100,7 +100,7 @@ test("round trip: documents, versions, history ids and every photo come back the
   assert.notEqual(getMeta(b.db, "epoch"), oldEpoch);
   assert.equal(Number(getMeta(b.db, "seq")), seq + archive.docs.length, "history never moves seq");
   assert.equal(Number(getMeta(b.db, "bytes")), countBytes(b.db));
-  assert.deepEqual(b.sent.map((m) => m.type), ["epoch", "people"]);
+  assert.deepEqual(b.sent.map((m) => m.type), ["status", "epoch", "people"]);
   assert.deepEqual({ ...result, epoch: 0, bytes: 0 }, { epoch: 0, bytes: 0, owner: { id: "olga", name: "Olga" }, places: 39, marks: 1, languages: 1, docs: 44, history: archive.history.length, media: 12, people: 5 });
   // what happened in the new trip before is kept, behind the archive's history
   assert.equal(count(b.db, "activity WHERE id > ? AND col = 'trip' AND action IN ('create', 'update')", archive.last), 2);
@@ -161,6 +161,43 @@ test("an import that stops goes on; repeating changes nothing and counts nothing
   assert.equal(b.requests, 1);
   assert.equal(state(), before);
   b.write("places/mine", { name: "Mine" });
+});
+
+test("an import that will not be finished is given up: the trip is empty, takes edits, and another file can come", async () => {
+  const archive = await openArchive(await exportTrip(sample().request)), b = trip("target");
+  b.write("trip/config", { title: "Mine" });
+  const stopAfter = (n) => async (path, init) => { if (n-- <= 0) throw new Error("connection lost"); return b.request(path, init); };
+  await assert.rejects(importTrip(stopAfter(4), archive, { wait: noWait }), { code: "offline" });
+  assert.ok(list(b.db, "places").length && count(b.db, "blobs"), "a part of it is here");
+  const epoch = getMeta(b.db, "epoch");
+  b.role = "editor"; assert.equal((await b.post({ step: "abandon" })).error, "owner_only");
+  b.role = "owner";
+  b.token = (await (await b.request("import/token", { method: "POST" })).json()).token;
+  assert.equal((await b.post({ step: "abandon" })).error, "owner_only", "the script's token only imports");
+  const script = b.token; b.token = null;
+  assert.equal((await b.post({ step: "abandon" })).ok, true);
+  assert.deepEqual([list(b.db, "places").length, count(b.db, "blobs"), count(b.db, "docs"), getMeta(b.db, "importing"), getMeta(b.db, "import_token")], [0, 0, 1, null, null]);
+  assert.equal(Number(getMeta(b.db, "bytes")), countBytes(b.db));
+  assert.notEqual(getMeta(b.db, "epoch"), epoch, "phones that fetched a part of it start again");
+  assert.deepEqual(b.db.all("SELECT action, col FROM activity ORDER BY id").map((r) => `${r.action} ${r.col}`), ["signin people", "create trip", "import trip"]);
+  b.token = script; assert.equal((await b.post({ key: archive.key, step: "begin", last: archive.last, bytes: 1 })).error, "unauthorized"); b.token = null;
+  // a repeat changes nothing; then the trip is used, or filled from another file
+  const now = getMeta(b.db, "epoch");
+  assert.equal((await b.post({ step: "abandon" })).ok, true);
+  assert.equal(getMeta(b.db, "epoch"), now);
+  b.write("places/mine", { name: "Mine" }); b.write("places/mine", null, "delete");
+  const other = await openArchive(await exportTrip(sample({ photos: 2, places: 5 }).request)), r = await importTrip(b.request, other);
+  assert.deepEqual([r.places, r.media, count(b.db, "blobs")], [4, 4, 4]);
+  assert.equal(Number(getMeta(b.db, "bytes")), countBytes(b.db));
+
+  // given up the second time this file was coming: its history from the first time stays, and is not doubled later
+  for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete");
+  const rows = historyOf(b.db, other.last).length;
+  await assert.rejects(importTrip(stopAfter(2), other, { wait: noWait }), { code: "offline" });
+  assert.equal((await b.post({ step: "abandon" })).ok, true);
+  assert.equal(historyOf(b.db, other.last).length, rows);
+  assert.equal((await importTrip(b.request, other)).places, 4);
+  assert.equal(historyOf(b.db, other.last).length, rows);
 });
 
 test("the same file again after its places were deleted: they come back, and history is not doubled", async () => {

@@ -14,8 +14,10 @@ import { sure } from "../people/sure";
 import { Wrong, until, useWork } from "../people/ui";
 import { LinkBox } from "../people";
 import { Bar } from "../home/Build";
+import { copyNote } from "../home/api";
+import Unfinished from "../home/Unfinished";
 import { ChooseFile, ExportTrip, Inside, said } from "../home/Move";
-import { Trouble, useSave } from "./save";
+import { Trouble, useSave, useUnsaved } from "./save";
 
 export function Export() {
   const t = useT(), places = useApp((s) => s.places), [stays, setStays] = useState(false);
@@ -39,9 +41,9 @@ export function Export() {
 
 /** Into this trip, while it is empty; or a key for scripts/import-trip.mjs, for a file that is too big for a phone. */
 export function Import() {
-  const t = useT(), full = useApp((s) => s.places.size > 0), { busy, problem, run } = useWork(), key = useWork();
+  const t = useT(), importing = useApp((s) => s.importing), full = useApp((s) => s.places.size > 0) && !importing, { busy, problem, run } = useWork(), key = useWork();
   const [file, setFile] = useState<Archive | null>(null), [photos, setPhotos] = useState({ done: 0, total: 0 }), [result, setResult] = useState<ImportResult | null>(null), [token, setToken] = useState<{ token: string; until: number } | null>(null);
-  const bring = async () => { const r = await run(() => importTrip(HERE.id, file!, setPhotos).catch(said)); if (r) { setResult(r); refresh(); } };
+  const bring = async () => { const r = await run(() => importTrip(HERE.id, file!, setPhotos).catch(said)); if (r) { copyNote.drop(HERE.id); setResult(r); refresh(); } };
   const makeToken = async () => setToken(await key.run(() => sure(tripKeys(HERE.id), () => call<{ token: string; until: number }>("POST", `/t/${HERE.id}/api/import/token`, {})).catch((e) => {
     throw e instanceof Problem && e.code === "exists" ? new Problem("said", t("This trip has places already. A file can only go into an empty trip.")) : e;
   })));
@@ -57,6 +59,7 @@ export function Import() {
   return (
     <>
       <p className="small">{t("An exported trip can fill this one while it has no places. It brings its settings, places, photos and history along. If it stops half-way, choose the same file again and it goes on.")}</p>
+      {importing && !busy && <Unfinished settings />}
       {full && <p className="note">{t("This trip has places already, so only a file that was brought in here before can be checked. For another file, start a new trip.")} <a href="/#import">{t("Bring in as a new trip")}</a></p>}
       <ChooseFile onFile={setFile} />
       {file && <><Inside file={file} />{busy && <div role="status"><p>{photos.total ? t("Photos: {done} of {total}", photos) : t("Places…")}</p><Bar {...photos} label={t("Photos")} /><p className="small">{t("Keep this page open until it is done.")}</p></div>}
@@ -73,6 +76,7 @@ export function Import() {
 
 export function Raw() {
   const t = useT(), s = useSave(), write = (d: Record<string, unknown>) => JSON.stringify(d, null, 2), [json, setJson] = useState(() => write(s.data));
+  useUnsaved(json !== write(s.data));
   const save = async () => {
     let o: unknown;
     try { o = JSON.parse(json); } catch { o = null; }

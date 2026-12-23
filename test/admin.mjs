@@ -38,17 +38,38 @@ await A.click("#cfgJson ~ .row .primary");
 ok("a bad setting is refused, and says why", await A.until(() => [...document.querySelectorAll(".admin .warn")].some((x) => /units/.test(x.textContent))), await A.text(".admin .warn"));
 ok("an editor can't change settings", (await B.api("PATCH", "doc/trip/config", { title: "Hacked" })).status === 403);
 
+// leaving with unsaved edits asks first: with the app's button, the phone's, and by going elsewhere
+await A.click("#back");
+ok("leaving unsaved settings asks first", await A.says(".pdialog", "Leave without saving?") && await A.count("#cfgJson") === 1);
+await A.clickText(".pdialog button", /Stay here/);
+ok("…and staying keeps what was typed", await A.gone(".pdialog") && /miles/.test(await A.p.inputValue("#cfgJson")));
+await A.p.goBack(); ok("…the phone's back button asks too", await A.has(".pdialog"));
+await A.p.keyboard.press("Escape"); ok("…Escape stays", await A.gone(".pdialog") && await A.count("#cfgJson") === 1);
+await A.click("#back"); await A.click("#leaveUnsaved");
+ok("…or they are dropped", await A.has("#at-raw") && await A.gone(".pdialog"));
+await A.click("#at-cats"); await A.has(".catrow"); await A.click("#back");
+ok("nothing changed, nothing asked", await A.has("#at-cats") && !await A.count(".pdialog"));
+
+// a new name takes the old one in other languages along
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { local: { pt: { title: "Nome antigo", city: "Lisboa" }, ru: { title: "Старое имя" } } })); await sleep(1500);
+await tab("trip"); await A.has("#tripSettings"); await A.p.fill("#tripSettings input", "Another name");
+ok("the names in other languages that will go are shown", await A.says("#tripSettings", "Nome antigo, Старое имя"));
+await A.click("#tripSettings button.primary");
+ok("…and go when the trip is renamed; the place's stay", await until(async () => { const c = await config(); return c.title === "Another name" && JSON.stringify(c.local) === JSON.stringify({ pt: { city: "Lisboa" } }); }), JSON.stringify((await config()).local));
+
 // two people change the same setting at once: nothing is overwritten unseen
 await tab("trip"); await A.has("#tripSettings"); await A.p.fill("#tripSettings input", "Mine");
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { units: "mi" }));
 await A.click("#tripSettings button.primary");
 ok("someone else's change of another setting is no conflict", await until(async () => { const c = await config(); return c.title === "Mine" && c.units === "mi"; }));
-await A.p.fill("#tripSettings input", "Mine again");
+await A.p.fill("#tripSettings input", "Mine again"); await A.p.locator("#tripSettings input").nth(1).fill("My typed place");
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Theirs" }));
 await A.click("#tripSettings button.primary");
 ok("the same setting: both are shown, and nothing is saved", await A.says(".clash", "Theirs") && /Mine again/.test(await A.text(".clash")) && (await config()).title === "Theirs", await A.text(".clash"));
 await A.clickText(".clash button", /Take theirs/);
-ok("taking theirs fills the form with it", await A.gone(".clash") && await A.p.inputValue("#tripSettings input") === "Theirs");
+ok("taking theirs fills the form with it, and keeps what else was typed", await A.gone(".clash") && await A.p.inputValue("#tripSettings input") === "Theirs" && await A.p.locator("#tripSettings input").nth(1).inputValue() === "My typed place");
+await A.click("#tripSettings button.primary");
+ok("…which can then be saved", await until(async () => { const c = await config(); return c.title === "Theirs" && c.city === "My typed place"; }), JSON.stringify(await config()).slice(0, 120));
 await A.p.fill("#tripSettings input", "Mine at last"); must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Theirs 2" }));
 await A.click("#tripSettings button.primary"); await A.clickText(".clash button", /Save mine/);
 ok("saving mine replaces it", await until(async () => (await config()).title === "Mine at last") && await A.gone(".clash"));
@@ -58,6 +79,24 @@ must(await t.api(t.owner, "PUT", "doc/places/hut", { name: "Hut", cat: "stay", s
 await A.p.locator("#tripSettings input[type=date]").first().fill("2027-04-12"); await A.p.locator("#tripSettings input[type=date]").last().fill("2027-04-17");
 await A.click("#tripSettings button.primary"); await A.has("#shiftStays"); await A.clickText("#shiftStays button", /Move them/);
 ok("moving the trip's dates moves the stays when asked", await until(async () => { const d = (await get(t, "places", "hut")).data; return d.from === "2027-04-12" && d.to === "2027-04-14"; }), JSON.stringify((await get(t, "places", "hut")).data));
+
+// a date corrected twice before answering: both steps count
+const first = A.p.locator("#tripSettings input[type=date]").first(), start = async (day) => { await first.fill(day); await A.click("#tripSettings button.primary"); await until(async () => (await config()).start === day); };
+await start("2027-04-22"); ok("the offer to move the stays says how far", await A.says("#shiftStays", "10 days later"));
+await start("2027-04-23"); ok("…and adds up when the date is corrected", await A.says("#shiftStays", "11 days later"), await A.text("#shiftStays b"));
+await A.clickText("#shiftStays button", /Move them/);
+ok("…so the stay follows the trip", await until(async () => (await get(t, "places", "hut")).data.from === "2027-04-23"), JSON.stringify((await get(t, "places", "hut")).data));
+await start("2027-04-25"); await A.has("#shiftStays"); await start("2027-04-23");
+ok("back to the old date: nothing to move", await A.gone("#shiftStays"));
+
+// the category editor: taking theirs keeps the other lists, and a stray Back asks
+await tab("cats"); await A.has(".catrow"); await A.click("#fieldAdd"); await A.p.locator(".fieldrow input").first().fill("Ascent");
+await A.click("#back"); ok("the category editor asks before its edits are lost", await A.has(".pdialog")); await A.clickText(".pdialog button", /Stay here/);
+await A.click(".catrow .cattop"); await A.p.locator(".catbody input").first().fill("My food");
+const cats = { food: { name: "Their food", icon: "food", color: "#c2461f" } }; must(await t.api(t.owner, "PATCH", "doc/trip/config", { categories: { ...(await config()).categories, ...cats } }));
+await A.click("#catSave"); await A.has(".clash"); await A.clickText(".clash button", /Take theirs/);
+ok("taking their categories keeps my new field", await A.gone(".clash") && await A.has(".fieldrow") && await A.until(() => [...document.querySelectorAll(".fieldrow input")].some((x) => /** @type {any} */ (x).value === "Ascent")) && /Their food/.test(await A.text(".cated")) && !/My food/.test(await A.text(".cated")), JSON.stringify([await A.texts(".catrow b"), await A.p.evaluate(() => [...document.querySelectorAll(".fieldrow input")].map((x) => /** @type {any} */ (x).value)), await A.text(".clash")]));
+await A.click("#catSave"); ok("…to be saved", await until(async () => (await config()).fields?.some((f) => f.label === "Ascent") && (await config()).categories.food.name === "Their food"), JSON.stringify([await A.text(".cated .warn"), await A.text(".clash"), await A.p.locator("#catSave").isDisabled(), (await config()).fields]));
 
 // the map area: places outside are named before anything is saved
 must(await t.api(t.owner, "PUT", "doc/places/far", { name: "Far tower", cat: "sight", lat: 38.79, lng: -9.24 }));

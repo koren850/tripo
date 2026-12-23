@@ -191,6 +191,15 @@ export class Trip extends DurableObject {
     await this.ctx.storage.setAlarm(now + DAY);
     return { ok: true, expires_at: invite.expires_at };
   }
+  /** The first owner's invitation once more, when the answer of create() got lost: the earlier one stops working. Not
+   *  once an owner has a passkey here. @param {{tokenHash: string}} o @returns {{ok: true, expires_at: number} | Failure} */
+  firstLink({ tokenHash }) {
+    if (!this.open()) return fail("not_found");
+    if (getMeta(this.db, "status") === "deleted") return fail("trip_deleted");
+    if (this.db.all("SELECT 1 FROM passkeys LIMIT 1").length) return fail("exists", "this trip was made and has its owner already");
+    const r = ownerInvite(this.db, { tokenHash, now: Date.now() });
+    return "error" in r ? r : { ok: true, expires_at: r.expires_at };
+  }
   /** @param {{person?: string, tokenHash: string}} o */
   ownerLink(o) {
     if (!this.open()) return fail("not_found");

@@ -30,7 +30,7 @@ function docs(req, { db, actor, now }) {
   const passkey = passkeyNeed(db, actor, now);
   return answer({
     epoch, seq: Number(getMeta(db, "seq")) || 0, me: { id: actor.id, name: actor.name, role: actor.role, ...(passkey ? { passkey } : {}) },
-    roster, lang: own, status: getMeta(db, "status"),
+    roster, lang: own, status: getMeta(db, "status"), ...(getMeta(db, "importing") ? { importing: true } : {}),
     docs: rows.map((r) => {
       const d = r.deleted ? null : data(r), gone = !d || (r.col === "meet" && d.until <= now); // an expired pin is not sent any more
       return { col: r.col, id: r.id, version: r.version, seq: r.seq, deleted: gone, data: gone ? null : d };

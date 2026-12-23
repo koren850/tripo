@@ -7,12 +7,13 @@
 //   POST import/token               → {token, until}: for scripts/import-trip.mjs
 //   POST import {key, step}         → "begin", "docs", "history", "finish"; key: the archive's fingerprint
 //   POST import?key= (binary)       → photos, packed
+//   POST import {step: "abandon"}   → an owner gives up an import that stopped
 //
 // From "begin" to "finish" the store refuses every edit (meta.importing), so nothing takes the archive's place.
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
- * @typedef {{key: string, seq: number, last: number, again?: boolean}} Running  seq: documents above it came with the import.
- *   again: this archive was imported here before, so its history may be here already
+ * @typedef {{key: string, seq: number, last: number, again?: boolean, before?: object}} Running  seq: documents above it came with the import.
+ *   again: this archive was imported here before, so its history may be here already (before: what meta.imported said)
  */
 import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh, parseToken } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
@@ -20,6 +21,7 @@ import { ARCHIVED, BATCH, MAX_FILE, cleanDoc, imageType, pack, sha256, unpack } 
 import { addBytes, byteLength, countBytes, getMeta, inBudget, newEpoch, setMeta } from "../trip/db.js";
 import { importOwner } from "../trip/people.js";
 import { callerNow } from "./doc.js";
+import { purgeUploads } from "./media.js";
 
 const MAX_BODY = 12_000_000;
 const KEY = /^[0-9a-f]{64}$/;
@@ -139,8 +141,17 @@ async function importTrip(req, ctx) {
 
   let b;
   try { b = JSON.parse(new TextDecoder().decode(body)); } catch { b = null; }
+  if (plain(b) && b.step === "abandon") {
+    if (bearer(req)) return answer(fail("owner_only")); // the script's token only imports
+    if (abandon(db)) ctx.broadcast({ type: "epoch" });
+    return answer({ ok: true });
+  }
   if (!plain(b) || typeof b.key !== "string" || !KEY.test(b.key)) return answer(fail("invalid_argument", "key: the archive's fingerprint"));
-  if (b.step === "begin") return answer(begin(db, actor, b, !!bearer(req), ctx.now));
+  if (b.step === "begin") {
+    const was = getMeta(db, "importing"), r = begin(db, actor, b, !!bearer(req), ctx.now);
+    if (!was && getMeta(db, "importing")) ctx.broadcast({ type: "status", status: "active", importing: true }); // other phones stop offering edits
+    return answer(r);
+  }
   if (b.step === "docs") return answer(takeDocs(db, b, ctx.now));
   if (b.step === "history") return answer(takeHistory(db, b));
   if (b.step !== "finish") return answer(fail("invalid_argument", "unknown step"));
@@ -178,7 +189,7 @@ function begin(db, actor, { key, last, bytes }, byToken, at) {
       // Its id also makes sure that a row added during the import (a sign-in) lands behind the archive's.
       db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", (again ? 0 : max) + Math.max(last, max) + 1, at, actor.id, actor.name);
       addBytes(db, byteLength("{}")); // its empty list of changes
-      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, ...(again ? { again } : {}) }));
+      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, ...(again ? { again, before } : {}) }));
       setMeta(db, "imported", null);
     });
   } else if (run.key !== key) return fail("exists", "an import of another file was begun here: finish that one, or use a new trip");
@@ -265,6 +276,27 @@ async function takePhotos(db, key, body, who) {
     addBytes(db, added);
     return { ok: true };
   }));
+}
+
+/**
+ * An import that will not be finished (a copy whose page was closed, a file that is gone): what came of it goes and the
+ * trip takes edits, or another import, again. Only the settings stay as they came, and the history says that it was begun.
+ * @param {DB} db @returns {boolean} false: none was running
+ */
+function abandon(db) {
+  const run = /** @type {Running | null} */ (getJson(db, "importing"));
+  if (!run) return false;
+  db.tx(() => {
+    db.run("DELETE FROM docs WHERE seq > ? AND NOT (col = 'trip' AND id = 'config')", run.seq);
+    if (!run.again) db.run("DELETE FROM activity WHERE id <= ?", run.last);
+    setMeta(db, "importing", null);
+    if (run.before) setMeta(db, "imported", JSON.stringify(run.before));
+    setMeta(db, "import_token", null); // a script that still runs must not begin it anew
+    newEpoch(db); // phones may have fetched a part of it
+  });
+  purgeUploads(db, 0, Infinity); // its photos too, whatever their date: they would count against the next file
+  setMeta(db, "bytes", countBytes(db));
+  return true;
 }
 
 /** Check that everything arrived, bring in the people, and open the trip. */

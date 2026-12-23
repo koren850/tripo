@@ -21,6 +21,8 @@ const { byDate, dates, dayAfter, daysBetween, when } = await import("../../web/s
 const { areaOf, around, boxAround, common, offlineSize, outside } = await import("../../web/src/ui/home/area.ts");
 const { geoJson, kml } = await import("../../web/src/data/geofiles.ts");
 const { copyOf, whyArchive } = await import("../../web/src/data/archive.ts");
+const { localWithout } = await import("../../web/src/lib/trip.ts");
+const { changes, clashes, theirsAndMine } = await import("../../web/src/ui/admin/merge.ts");
 
 test("when: soon, under way, over, without dates", () => {
   const trip = { start: "2027-04-10", end: "2027-04-15" };
@@ -60,6 +62,39 @@ test("a destination gives a map area the server takes, with an offline part that
   }
   const [[s], [n]] = areaOf(places[1]).bounds;
   assert.ok(n - s < 2, "far islands don't make a town's map a continent's");
+});
+test("a region keeps its whole extent, whatever the search calls it; a town doesn't", () => {
+  const holds = (p) => { const [[s, w], [n, e]] = areaOf(p).bounds, [[S, W], [N, E]] = p.bounds; return s <= S && w <= W && n >= N && e >= E; };
+  const range = { lat: 46.2, lng: 10.2, kind: "other", bounds: [[43.4, 5], [48.4, 16.6]] };
+  for (const p of [range, { ...range, kind: undefined }, { lat: 60.5, lng: 24, kind: "county", bounds: [[59.8, 21.5], [61.2, 26.5]] }, { lat: 40, lng: 9, kind: "other", bounds: [[38.8, 8.1], [41.3, 9.9]] }]) {
+    assert.ok(holds(p), JSON.stringify([p, areaOf(p)]));
+    assert.equal(areaOf(p).offline, undefined);
+    assert.equal(checkTripConfig(areaOf(p)), null);
+  }
+  const lake = { lat: 46, lng: 8.7, kind: "other", bounds: [[45.8, 8.5], [46.2, 8.9]] };
+  assert.ok(holds(lake) && areaOf(lake).offline, "a small one can also be saved whole");
+  for (const kind of ["city", "district", "locality"]) assert.ok(!holds({ ...range, kind }), kind);
+});
+test("two people change the settings at once: only what both changed is lost to the other", () => {
+  const base = { title: "A", city: "Lisbon", start: "2027-04-10", units: "mi", updatedAt: 1 }, theirs = { ...base, title: "B", tz: "Europe/Lisbon", updatedAt: 2 };
+  const mine = changes({ title: "C", city: "Porto", start: null, units: "mi" }, base), keys = clashes(mine, base, theirs);
+  assert.deepEqual([mine, keys], [{ title: "C", city: "Porto", start: null }, ["title"]]);
+  assert.deepEqual(theirsAndMine(mine, base, theirs, keys), { title: "B", city: "Porto", units: "mi", tz: "Europe/Lisbon", updatedAt: 2 });
+  // what belongs together goes together: my "only these categories" must not empty their list, nor my centre leave their area
+  const cats = { base: "none", categories: { food: 1, sight: 2 }, quick: ["veg"] }, hers = { categories: { market: 1 } }, both = clashes(cats, {}, hers);
+  assert.deepEqual([both, theirsAndMine(cats, {}, hers, both)], [["base", "categories"], { categories: { market: 1 }, quick: ["veg"] }]);
+  assert.deepEqual(clashes({ center: 1, bounds: 1, offline: 1 }, {}, { bounds: 2 }), ["center", "bounds", "offline"]);
+  // all settings as text: what is missing in mine was removed there
+  const whole = { title: "C", city: "Porto", start: "2027-04-10", color: "#c2461f", updatedAt: 1 }, all = clashes(whole, base, theirs, true);
+  assert.deepEqual(all, ["title", "tz"]);
+  assert.deepEqual(theirsAndMine(whole, base, theirs, all, true), { title: "B", city: "Porto", start: "2027-04-10", color: "#c2461f", tz: "Europe/Lisbon", updatedAt: 2 });
+});
+test("a new title or place takes the old names in other languages along", () => {
+  const local = { pt: { title: "Viagem", city: "Lisboa" }, ru: { title: "Поездка" } };
+  assert.deepEqual(localWithout(local, { title: true }), { pt: { city: "Lisboa" } });
+  assert.deepEqual(localWithout(local, { city: true }), { pt: { title: "Viagem" }, ru: { title: "Поездка" } });
+  assert.equal(localWithout(local, { title: true, city: true }), null);
+  assert.equal(localWithout(undefined, {}), null);
 });
 test("places outside an area, and an area that holds them", () => {
   const b = boxAround({ lat: 38.7, lng: -9.1 }, 5), far = { lat: 39.5, lng: -8 }, places = [{ lat: 38.7, lng: -9.1 }, far, { lat: null, lng: null }];
@@ -110,6 +145,11 @@ test("a copy keeps what was found and leaves people, stays, notes and bookings b
   const only = await copyOf(archive, { places: false, title: "Empty" });
   assert.deepEqual([only.docs.length, only.media.length], [2, 0]);
   assert.notEqual(only.key, c.key);
+});
+test("a copy of an unchanged trip is the same archive, so one that stopped can go on", async () => {
+  const how = { places: true, title: "Again", start: "2028-05-01", end: "" };
+  assert.equal((await copyOf(archive, how)).key, (await copyOf(structuredClone({ ...archive, photo: undefined }), how)).key);
+  assert.notEqual((await copyOf(archive, { ...how, title: "Other" })).key, (await copyOf(archive, how)).key);
 });
 test("a copy goes into a new trip that has a history of its own already", async () => {
   const db = sqliteDb(new DatabaseSync(":memory:")), owner = { id: "nora", name: "Nora", role: "owner", passkeyAt: null };

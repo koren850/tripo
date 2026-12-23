@@ -10,7 +10,7 @@ import { field, t as tt, tn, useT } from "../../i18n";
 import { areaOf, around, boxAround, common, middle, offlineSize, outside, union } from "../home/area";
 import { Destination } from "../home/Destination";
 import { mb } from "../home/Move";
-import { Trouble, useSave } from "./save";
+import { Trouble, useSave, useUnsaved } from "./save";
 
 type Data = Record<string, unknown>;
 type Area = { center: LatLng; bounds: Bounds | null; offline: Bounds | null; city?: string };
@@ -39,6 +39,7 @@ function Picture({ a, places }: { a: Area; places: Place[] }) {
 export function AreaSettings() {
   const t = useT(), s = useSave(), all = useApp((x) => x.places), trip = useApp((x) => x.trip), places = useMemo(() => [...all.values()], [all]);
   const [a, setA] = useState(() => read(s.data)), [pick, setPick] = useState(!s.data.bounds), dirty = !same(a, read(s.data)), left = a.bounds ? outside(places, a.bounds) : [];
+  useUnsaved(dirty);
   const saved = useMemo(() => planAreas(places, trip)[0], [places, trip]);
   /** Choices for the offline part, as long as they may be saved. */
   const sizes = useMemo(() => (!a.bounds ? [] : RADII.flatMap((km) => { const b = common(boxAround(a.center, km), a.bounds!); if (!b) return []; const o = offlineSize(b); return o.fits ? [{ km, b, bytes: o.bytes }] : []; }).filter((o, i, l) => !i || !same(o.b, l[i - 1].b))), [a.bounds, a.center]);
@@ -70,7 +71,7 @@ export function AreaSettings() {
           <span className="small">{t("Each phone saves it only when its owner presses the button.")}</span>
         </label>
       )}
-      <Trouble s={s} onData={(d) => setA(read(d))} />
+      <Trouble s={s} onData={(d, over) => setA((x) => ({ ...read(d), ...(over ? {} : { city: x.city }) }))} />
       <button type="button" className="btn primary" id="areaSave" disabled={s.busy || !dirty || !a.bounds} onClick={save}>{t("Save the area")}</button>
       {!dirty && saved && "caches" in window && <OfflinePanel area={saved} />}
     </div>

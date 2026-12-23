@@ -27,11 +27,14 @@ export function offlineSize(bounds: Bounds) {
 }
 const COMFY = 25_000_000; // a first suggestion, which people download on a phone
 const LAND = new Set(["state", "country"]);
+// What the search calls towns and addresses. Regions, mountains, islands and lakes come as "county" or "other".
+const TOWN = new Set(["city", "district", "locality", "street", "house"]);
 /** wide: a trip by car, which goes further out. */
 export function areaOf(place: Pick<Found, "lat" | "lng" | "bounds" | "kind">, wide = false): { center: LatLng; bounds: Bounds; offline?: { bounds: Bounds } } {
-  const at = { lat: round(place.lat), lng: round(place.lng) }, land = LAND.has(place.kind || "") && !!place.bounds;
+  const at = { lat: round(place.lat), lng: round(place.lng) }, near = boxAround(at, 60), b = place.bounds;
+  const land = !!b && (LAND.has(place.kind || "") || (!TOWN.has(place.kind || "") && (b[0][0] < near[0][0] || b[0][1] < near[0][1] || b[1][0] > near[1][0] || b[1][1] > near[1][1])));
   // Some towns reach far out to sea or hold islands a day away: what is near counts.
-  const reach = place.bounds && (land ? place.bounds : common(place.bounds, boxAround(at, 60)));
+  const reach = b && (land ? b : common(b, near));
   const core = union(reach || boxAround(at, 5), boxAround(at, 3));
   const bounds = union(grow(core, land ? 0.1 : 0.35), boxAround(at, wide ? 80 : 15));
   if (land) return { center: at, bounds }; // too big to save whole: the app then saves the part with places in it

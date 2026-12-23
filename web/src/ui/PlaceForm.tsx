@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp } from "../data/store";
-import { db, uploadPhoto } from "../data/sync";
+import { closedNow, db, uploadPhoto } from "../data/sync";
 import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
@@ -125,6 +125,7 @@ export default function FormBody() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (uploading) return; // a photo is still uploading: saving now would leave it out
+    if (closedNow()) return;
     useApp.setState({ picking: null });
     if (!f.name.trim()) return toast(t("Give it a name"));
     const { text, body, own } = toSave(values);

@@ -3,7 +3,7 @@
 // in the browser; the owner's import key.   test/local.sh home
 import { readFileSync } from "node:fs";
 import { openArchive } from "../lib/archive.js";
-import { BASE, checkedAgo, device, done, freshHost, invite, must, ok, open, press, sampleTrip, until } from "./helpers.mjs";
+import { BASE, checkedAgo, device, done, emptyTrip, freshHost, invite, must, ok, open, press, sampleTrip, until } from "./helpers.mjs";
 
 const path = (d) => new URL(d.p.url()).pathname, hash = (d) => new URL(d.p.url()).hash;
 /** A phone that can make and use passkeys, as in test/passkeys.mjs. */
@@ -102,6 +102,25 @@ ok("the first steps tick themselves off", await H.until(() => document.querySele
 await H.clickText("#starter button", /Invite the others/);
 ok("…and lead to where it is done", await H.has(".addperson, #assistants"));
 
+/* ---------- answers that get lost while a trip is made ---------- */
+const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);
+/** The server does it, but the first answer never arrives. */
+const loseFirst = async (d, url, method = "POST") => { let n = 0; await d.ctx.route(url, async (r) => { if (r.request().method() === method && n++ === 0) { await r.fetch({ maxRedirects: 0 }); await r.abort(); } else await r.continue(); }); };
+const newTripUpTo = async (d, name) => { await d.p.goto(`${BASE}/#new/name`); await d.p.reload(); await d.has("#newname"); await d.p.fill("#newname", name); await d.p.fill("#newowner", "Nora"); await d.click(".step .btn.big"); };
+await loseFirst(H, "**/api/trips"); await newTripUpTo(H, "Lost answer"); await H.has(".pwrong"); await H.ctx.unroute("**/api/trips");
+await H.p.reload(); await H.has("#newname"); await H.click(".step .btn.big"); // also after a reload: the same trip
+ok("the answer to making a trip got lost: trying again goes on with it", await H.has(".pkcard") && (await siteTrips("Lost answer")).length === 1, `${(await siteTrips("Lost answer")).length} trips · ${await errorText(H)}`);
+ok("…and the step's heading has the focus", await H.until(() => document.activeElement?.tagName === "H1"));
+await loseFirst(H, "**/join/**"); await newTripUpTo(H, "Lost join"); await H.has(".pwrong");
+ok("the answer to joining got lost: it says that the trip is made, with a way home", await H.says(".step", "The trip is made") && (await H.texts(".step button")).includes("All your trips"), await H.text(".step"));
+await H.clickText(".step button", /Try again/);
+ok("…and trying again gets in", await H.has(".pkcard") && (await siteTrips("Lost join")).length === 1, await errorText(H));
+await H.ctx.unroute("**/join/**");
+let blocked = 0; await H.ctx.route("**/join/**", (r) => (blocked++ ? r.continue() : r.abort())); await newTripUpTo(H, "Join never arrived"); await H.has(".pwrong"); await H.clickText(".step button", /Try again/);
+ok("…also when the request never arrived", await H.has(".pkcard") && (await siteTrips("Join never arrived")).length === 1, await errorText(H));
+await H.ctx.unroute("**/join/**");
+for (const name of ["Lost answer", "Lost join", "Join never arrived"]) must(await (await freshHost()).call("DELETE", `/api/trips/${(await siteTrips(name))[0].id}`));
+
 /* ---------- copy ---------- */
 await H.p.goto(`${BASE}/`);
 ok("the host stays on the home screen, also with one trip", await H.has(`.tcard${card(at.id)}`) && hash(H) === "");
@@ -114,6 +133,37 @@ ok("…and filled", await H.says("h1", "Everything is in", 40_000), await errorT
 await H.clickText(".btn.big", /Open the trip/); await H.has("#sheet");
 const copyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body, copy = await docsOf(H, copyAt.id), copied = copy.docs.filter((x) => x.col === "places");
 ok("the copy has the places and settings, not the stay, notes or ticks", copied.length === 3 && copied.every((x) => !x.data.notes && !x.data.done) && copy.docs.find((x) => x.id === "config").data.preset === "nature" && copy.docs.find((x) => x.id === "config").data.title === "Vila Exemplo 2030 again" && !copy.docs.find((x) => x.id === "config").data.start, JSON.stringify(copied.map((x) => x.data)).slice(0, 300));
+
+/* ---------- a copy that stops half-way ---------- */
+const importStep = (r, step) => (r.request().postData() || "").includes(`"step":"${step}"`);
+let stopped = 0; await H.ctx.route("**/api/import", (r) => (importStep(r, "finish") ? (stopped++, r.abort()) : r.continue()));
+await H.p.goto(`${BASE}/#copy/${at.id}`); await H.p.reload(); await H.has(".choices"); await H.p.locator(".step .form input:not([type])").first().fill("Half a copy"); await H.clickText(".step .btn.big", /Copy the trip/);
+await H.has(".pkcard", 40_000); await H.clickText(".pkcard button", /Create my passkey/); await until(() => stopped, 60_000);
+H.p.once("dialog", (x) => x.accept().catch(() => {})); await H.p.goto("about:blank"); await H.ctx.unroute("**/api/import"); // the phone closes the page
+const half = (await siteTrips("Half a copy"))[0];
+await H.p.goto(`${BASE}/${half.slug}/`);
+ok("a copy that stopped says so on its page, in place of the first steps", await H.has("#unfinished") && !await H.count("#starter") && await H.says("#unfinished", "isn’t complete"), await H.text("#unfinished"));
+await H.p.evaluate(() => { const f = document.createElement("i"); f.id = "still"; document.body.append(f); });
+must({ ...await call(H, "PATCH", `${api}/doc/places/p-1`, { about: "Changed since" }), text: "" }); // so this is not the same copy any more
+await H.clickText("#unfinished button", /Finish the copy/);
+if (await H.has(".pdialog", 1500)) await H.clickText(".pdialog button", /Check my passkey/);
+ok("…and is finished with one press, also when the other trip has changed since", await H.gone("#unfinished", 60_000) && await H.until(() => document.querySelectorAll("#scroll .card").length === 3), await errorText(H));
+ok("…with what is there now, and it takes edits", (await docsOf(H, half.id)).docs.find((x) => x.id === "p-1")?.data.about === "Changed since" && (await call(H, "PUT", `/t/${half.id}/api/doc/places/new-1`, { name: "New", cat: "trail" })).status === 200 && await H.count("#still") === 1);
+must(await (await freshHost()).call("DELETE", `/api/trips/${half.id}`)); await H.forgetKeys();
+
+// a file that stopped, whose owner no longer has it
+const E = await emptyTrip({ name: "Half a file", owner: "Olga" }), send = (step, more) => E.api(E.owner, "POST", "import", { key: "b".repeat(64), step, ...more });
+const O = await open(E, "owner", { cards: 0 });
+await O.has("#scroll .empty");
+must(await send("begin", { last: 0, bytes: 0 })); must(await send("docs", { docs: [{ col: "places", id: "half", version: 1, updated_at: 1, data: { name: "Half", cat: "food", lat: 38.7, lng: -9.1 } }] }));
+ok("while a file is being brought in, an open phone says so", await O.has("#unfinished"));
+await O.click("#addBtn"); await O.has("form"); await O.p.locator("form input").first().fill("Mine"); await O.click("form button[type=submit]");
+ok("…and an edit is refused with the reason, and stays in its form", await O.says("#toast", "still being brought") && !await O.count("#notSaved") && await O.p.inputValue("#f-name") === "Mine", await O.text("#toast"));
+await O.toList(); await O.clickText("#unfinished button", /Choose the file/);
+ok("it leads to where the file is chosen", await O.has("#tripfile") && await O.has("#unfinished"));
+await O.clickText("#unfinished button", /empty trip/);
+ok("or the owner starts with an empty trip, which takes edits", await O.gone("#unfinished") && !(await O.api("GET", "docs")).body.docs.some((x) => x.col === "places" && !x.deleted) && (await O.api("PUT", "doc/places/mine", { name: "Mine", cat: "food" })).status === 200, await errorText(O));
+await O.ctx.close(); must(await (await freshHost()).call("DELETE", `/api/trips/${E.id}`));
 
 /* ---------- archive, delete, bring back ---------- */
 await H.p.goto(`${BASE}/`); await H.has(card(copyAt.id));
@@ -188,6 +238,10 @@ const key = (await H.texts("#importKey .linkbox code")).find((x) => x.startsWith
 const byKey = (p) => fetch(`${BASE}/t/${emptyAt.id}/api/${p}`, { method: p === "import" ? "POST" : "GET", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, ...(p === "import" ? { body: JSON.stringify({ key: archive.key, step: "nonsense" }) } : {}) }).then((r) => r.status);
 ok("…which opens the import of this trip and nothing else", await byKey("import") === 400 && [401, 403].includes(await byKey("docs")), `${await byKey("import")} ${await byKey("docs")}`);
 ok("the key isn't printed anywhere but in its box", (await H.p.evaluate((k) => document.body.innerText.split(k).length - 1, key)) === 1);
+
+await H.click("#back"); await H.click("#at-trip"); await H.has("#tripSettings");
+ok("a settings screen takes the focus to its title", await H.until(() => document.activeElement?.id === "adminTitle"));
+await H.click("#back"); ok("…and Back returns it to the row", await H.until(() => document.activeElement?.id === "at-trip"));
 
 /* ---------- a trip deleted while it is open; the keyboard ---------- */
 must(await (await freshHost()).call("DELETE", `/api/trips/${emptyAt.id}`));

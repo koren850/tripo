@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Archive } from "../../../../lib/archive.js";
 import { copyOf, exportTrip, fileName, importTrip, openArchive, saveFile, whyArchive } from "../../data/archive";
+import { localWithout } from "../../lib/trip";
 import { locale, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Problem, call, tripKeys } from "../people/api";
@@ -41,7 +42,7 @@ export function ExportTrip({ trip }: { trip: { id: string; slug: string | null }
 }
 
 const count = (a: Archive, col: string) => a.docs.filter((d) => d.col === col && !d.deleted).length;
-const settingsOf = (a: Archive) => (a.docs.find((d) => d.col === "trip" && d.id === "config")?.data || {}) as { title?: string; city?: string; start?: string; end?: string };
+const settingsOf = (a: Archive) => (a.docs.find((d) => d.col === "trip" && d.id === "config")?.data || {}) as { title?: string; city?: string; start?: string; end?: string; local?: unknown };
 
 /** What a file holds, in one line, and what of it can't come along. */
 export function Inside({ file }: { file: Archive }) {
@@ -79,7 +80,7 @@ export function BringIn({ onHome }: { onHome: () => void }) {
         <form className="form" onSubmit={(e) => { e.preventDefault(); const { city, start, end } = settingsOf(file);
           setPlan({ trip: { name: title.trim(), owner: (owner || t("Owner")).slice(0, 40), config: { ...(city ? { city } : {}), ...(start && !(end && end < start) ? { start } : {}) } }, fill: async (id, on) => {
             const r = await importTrip(id, file, on);
-            if (title.trim() !== settingsOf(file).title) await call("PATCH", `/t/${id}/api/doc/trip/config`, { title: title.trim() }); // the file brought its own name along
+            if (title.trim() !== settingsOf(file).title) await call("PATCH", `/t/${id}/api/doc/trip/config`, { title: title.trim(), local: localWithout(settingsOf(file).local, { title: true }) }); // the file brought its own name along
             return r;
           } }); }}>
           <Inside file={file} />
@@ -100,7 +101,7 @@ export function CopyTrip({ trip, onHome }: { trip: HomeTrip; onHome: () => void 
     const name = title.trim();
     const copy = await run(() => sure(tripKeys(trip.id), async () => copyOf(await openArchive(await exportTrip(trip.id, setPhotos)), { places, title: name, ...days })).catch(said));
     setPhotos(null);
-    if (copy) setPlan({ trip: { name, owner: trip.person || t("Owner"), config: { ...(trip.city ? { city: trip.city } : {}), ...(days.start ? { start: days.start } : {}) } }, fill: (id, on) => importTrip(id, copy, on) });
+    if (copy) setPlan({ copy: { id: trip.id, places, title: name, ...days }, trip: { name, owner: trip.person || t("Owner"), config: { ...(trip.city ? { city: trip.city } : {}), ...(days.start ? { start: days.start } : {}) } }, fill: (id, on) => importTrip(id, copy, on) });
   };
   return (
     <Step title={t("Copy “{title}”", { title: trip.name || "" })} lead={t("A new trip that starts from this one. People, stays, notes, bookings and the history stay behind.")} onBack={onHome}>

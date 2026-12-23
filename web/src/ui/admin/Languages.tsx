@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../../data/store";
 import { people } from "../../data/sync";
 import { tn, useT } from "../../i18n";
+import { useUnsaved } from "./save";
 
 /** The interface in other languages: translate missing texts, fix any, or add a language. */
 export function Languages() {
@@ -14,6 +15,7 @@ export function Languages() {
   const [edits, setEdits] = useState<Record<string, string>>({}), [onlyMissing, setOnlyMissing] = useState(true), [q, setQ] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
+  useUnsaved(!adding && Object.keys(edits).length > 0);
   useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); people.strings(lang).then((d) => { if (live) setData(d); }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     setBusy(true); setErr(null);

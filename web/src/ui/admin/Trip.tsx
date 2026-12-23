@@ -6,16 +6,18 @@ import { HERE, remember, show } from "../../data/here";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { isStay, stayLabel } from "../../lib/places";
+import { localWithout } from "../../lib/trip";
 import { locale, tn, useT } from "../../i18n";
 import { Problem, call } from "../people/api";
 import { Wrong, copy, useWork } from "../people/ui";
 import { COLORS, Scene, colorOf } from "../home/Scene";
 import { DateFields } from "../home/NewTrip";
 import { dates, dayAfter, daysBetween } from "../home/when";
-import { Trouble, useSave } from "./save";
+import { Trouble, useSave, useUnsaved } from "./save";
 
 type Data = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : ""), v = (s: string) => s.trim() || null; // empty: back to the default
+const differ = (a: object, b: object) => JSON.stringify(a) !== JSON.stringify(b);
 const ZONES: string[] = (() => { try { return (Intl as any).supportedValuesOf("timeZone"); } catch { return []; } })();
 
 /* ---------- name and dates ---------- */
@@ -41,24 +43,32 @@ export function Basics() {
   const t = useT(), s = useSave(), read = (d: Data) => ({ title: str(d.title), city: str(d.city), start: str(d.start), end: str(d.end), tz: str(d.tz) });
   const [f, setF] = useState(() => read(s.data)), [shift, setShift] = useState(0), set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const wrong = !!f.start && !!f.end && f.end < f.start;
-  const save = async () => {
-    const was = str(s.data.start), d = await s.save({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz) });
-    if (!d) return;
+  useUnsaved(differ(f, read(s.data)));
+  // Names in other languages come before these two, so the old ones would stay for whoever reads the map in one of them.
+  const gone = { title: v(f.title) !== v(str(s.data.title)), city: v(f.city) !== v(str(s.data.city)) }, local = (s.data.local || {}) as Record<string, { title?: string; city?: string }>;
+  const old = [...new Set(Object.values(local).flatMap((x) => [gone.title && x?.title, gone.city && x?.city]).filter(Boolean))].join(", ");
+  /** Saved in place of `was`. Days not moved yet add up: a date corrected twice moves the stays by both steps. */
+  const saved = (d: Data, was: Data) => {
     setF(read(d));
-    const by = was && d.start ? daysBetween(was, str(d.start)) : 0;
-    if (by && [...useApp.getState().places.values()].some((p) => (isStay(p) ? p.from || p.to : p.day))) setShift(by);
+    const by = was.start && d.start ? daysBetween(str(was.start), str(d.start)) : 0;
+    if ([...useApp.getState().places.values()].some((p) => (isStay(p) ? p.from || p.to : p.day))) setShift((n) => n + by);
+  };
+  const save = async () => {
+    const was = s.data, d = await s.save({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), ...(old ? { local: localWithout(local, gone) } : {}) });
+    if (d) saved(d, was);
   };
   return (
     <>
       <form className="form" id="tripSettings" onSubmit={(e) => { e.preventDefault(); if (!wrong) save(); }}>
         <label>{t("Trip name")}<input value={f.title} onChange={set("title")} maxLength={60} required /></label>
         <label>{t("Place")}<input value={f.city} onChange={set("city")} maxLength={60} placeholder={t("A town, region or country")} /></label>
+        {old && <p className="small">{t("Its names in other languages go too: {names}.", { names: old })}</p>}
         <DateFields start={f.start} end={f.end} onChange={(d) => setF({ ...f, ...d })} />
         {wrong && <p className="small warn" role="alert">{t("The last day is before the first.")}</p>}
         <label>{t("Time zone")}<input value={f.tz} onChange={set("tz")} list="zones" placeholder="Europe/Lisbon" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           <span className="small">{t("For the times in the history. Empty: that of each phone.")}</span></label>
         <datalist id="zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
-        <Trouble s={s} onData={(d) => setF(read(d))} />
+        <Trouble s={s} onData={(d, over) => (over ? saved(d, over) : setF(read(d)))} />
         <button className="btn primary" disabled={s.busy || wrong || !f.title.trim()}>{t("Save")}</button>
       </form>
       {shift !== 0 && <ShiftStays by={shift} onDone={() => setShift(0)} />}
@@ -70,6 +80,7 @@ export function Basics() {
 export function Cover() {
   const t = useT(), s = useSave(), trip = useApp((x) => x.trip), [color, setColor] = useState(() => str(s.data.color));
   const { busy, problem, run } = useWork(), [slug, setSlug] = useState(HERE.slug), [now, setNow] = useState(HERE.slug), good = okSlug(slug), shown = colorOf({ id: HERE.id, color });
+  useUnsaved((!!color && color !== str(s.data.color)) || slug !== now);
   const idea = suggestSlug(trip.city || trip.title, trip.start);
   const saveSlug = async () => {
     const r = await run(() => call<{ slug: string }>("PUT", `/t/${HERE.id}/api/slug`, { slug }).catch((e) => {
@@ -102,6 +113,7 @@ export function Cover() {
 export function Look() {
   const t = useT(), s = useSave(), read = (d: Data) => ({ travel: d.travel === "drive" || d.travel === "hike" ? d.travel : "walk", units: d.units === "mi" ? "mi" : "km", mapStyle: d.mapStyle === "topo" ? "topo" : "streets" });
   const [f, setF] = useState(() => read(s.data));
+  useUnsaved(differ(f, read(s.data)));
   const choice = (k: keyof typeof f, title: string, options: [string, string, string?][]) => (
     <fieldset className="choices"><legend>{title}</legend>{options.map(([value, text, more]) => <label key={value}><input type="radio" name={k} value={value} checked={f[k] === value} onChange={() => setF({ ...f, [k]: value })} /><span><b>{text}</b>{more && <small>{more}</small>}</span></label>)}</fieldset>
   );
@@ -120,6 +132,7 @@ export function Look() {
 export function AssistantRights() {
   const t = useT(), s = useSave(), read = (d: Data) => { const a = (d.assistant || {}) as { delete?: boolean; settings?: boolean }; return { delete: !!a.delete, settings: !!a.settings }; };
   const [f, setF] = useState(() => read(s.data));
+  useUnsaved(differ(f, read(s.data)));
   return (
     <form className="form" id="assistForm" onSubmit={async (e) => { e.preventDefault(); const d = await s.save({ assistant: f.delete || f.settings ? f : null }); if (d) setF(read(d)); }}>
       <p className="small">{t("An assistant you connected under People can always read the trip and add or change places. It never manages people, invitations or passkeys.")}</p>

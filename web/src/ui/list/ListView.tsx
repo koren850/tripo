@@ -1,17 +1,19 @@
 // The list: its heading, the meet banner, filters, sort and the cards.
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useApp, prefs, fxCount, NO_FX } from "../../data/store";
 import { useVisible, type Row } from "../../lib/visible";
 import { quickLabel, origin } from "../../lib/places";
 import { hhmm, liveMeets } from "../../lib/meets";
 import { nameOf, useRoster } from "../../lib/roster";
 import { tn, useT, useLangKey } from "../../i18n";
-import { Checklist, useStarting } from "../home/Checklist";
+import { Checklist, useStarting, useUnfinished } from "../home/Checklist";
 import { Icon } from "../icons";
 import { Card } from "./Card";
 import { FilterPanel, useQuick } from "./FilterPanel";
 import { useFrom } from "./from";
 import { listTitle } from "./title";
+
+const Unfinished = lazy(() => import("../home/Unfinished"));
 
 export function ListHead() {
   const t = useT();
@@ -49,7 +51,7 @@ export function ListBody() {
   const nOn = useApp((s) => fxCount(s.fx) + +s.hideDone + +s.hideClaude), sortBy = useApp((s) => s.sort);
   const quick = useQuick(), quickSummary = [t("who it’s for"), ...quick.map((q) => quickLabel(q).toLowerCase())].join(", ");
   const hintOff = useApp((s) => s.hintOff), loaded = useApp((s) => s.loaded), error = useApp((s) => s.error), lang = useLangKey();
-  const starting = useStarting(), from = useFrom(), at = origin(), atKey = `${at.lat},${at.lng}`;
+  const starting = useStarting(), unfinished = useUnfinished(), from = useFrom(), at = origin(), atKey = `${at.lat},${at.lng}`;
   return (
     <>
       <MeetBanner />
@@ -65,8 +67,8 @@ export function ListBody() {
         </div>}
         {rows.length > 0 && <span className="small" id="distFrom">{from.phone ? t("Distances from you") : from.stay ? t("Distances from {stay}", { stay: from.stay }) : t("Distances from the centre")}</span>}
       </div>
-      {starting && <Checklist />}
-      {!hintOff && !starting && (
+      {unfinished ? <Suspense fallback={null}><Unfinished /></Suspense> : starting && <Checklist />}
+      {!hintOff && !starting && !unfinished && (
         <div className="hint" id="hint"><b>{t("How it works")}</b><br />{t("Tap a pin or a place to see photos, tips and directions. Drag this panel up or down. Use the buttons at the top to filter: ★ is our wishlist, 📅 needs booking. Changes show up on every phone instantly.")}
           <br /><button className="btn" id="hintx" style={{ marginTop: 8 }} onClick={prefs.hintOff}>{t("Got it")}</button></div>
       )}

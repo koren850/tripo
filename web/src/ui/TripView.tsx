@@ -2,7 +2,7 @@
 // People and Activity.
 import { useState, type ReactNode } from "react";
 import { useApp } from "../data/store";
-import { db, chooseLang } from "../data/sync";
+import { closedNow, db, chooseLang } from "../data/sync";
 import { BackBtn } from "./views";
 import { mayEdit } from "../lib/roster";
 import { field, lang, useT } from "../i18n";
@@ -65,6 +65,7 @@ export function TripBody() {
         e.preventDefault();
         // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
         const changed = editing.draft !== editing.was;
+        if (changed && closedNow()) return;
         if (changed) db.setBrief(editing.draft, inBase ? null : lang(), editing.was);
         setEditing(null); useApp.getState().toast(changed ? t("Saved") : t("No changes"));
       }}>
