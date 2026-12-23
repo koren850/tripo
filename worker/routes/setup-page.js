@@ -1,0 +1,95 @@
+// GET /setup: the host's own small page. It works on a new install, before there is any trip, and is the way back in with
+// the setup secret. Plain HTML with one script; the policy below allows that script and nothing else.
+import { BRAND } from "../../lib/brand.js";
+import { SECURITY } from "../headers.js";
+
+const STYLE = `:root{color-scheme:light dark;--bg:#fbf9f4;--ink:#14202b;--muted:#52606d;--line:#7f8c99;--accent:#0f6e5c;--on:#fff;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f161c;--ink:#e7edf2;--muted:#98a6b3;--line:#6b7b89;--accent:#3cc2a6;--on:#06231d;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:28rem;margin:0 auto;padding:8vh 20px 40px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 8px}p{margin:0 0 16px;color:var(--muted)}label{display:block;font-weight:600;margin:12px 0 4px}
+input,button{box-sizing:border-box;width:100%;min-height:48px;font:inherit;border-radius:14px}input{padding:0 14px;border:1px solid var(--line);background:none;color:inherit}
+button{margin-top:16px;border:0;background:var(--accent);color:var(--on);font-weight:600}button.quiet{background:none;color:var(--accent);border:1px solid var(--line)}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}li{margin:0 0 20px}ul{list-style:none;padding:0}a{color:var(--accent)}#msg{color:var(--bad);min-height:1.5em}[hidden]{display:none}output{display:block;margin-top:16px;overflow-wrap:anywhere}`;
+
+const BODY = `<h1>Host</h1><p id="msg" role="alert"></p>
+<section id="in" hidden><p>For whoever runs this site. Friends join with an invitation instead.</p>
+<button id="signin">Sign in with your passkey</button>
+<form id="secret"><h2>First time, or lost your passkey?</h2><label for="s">Setup secret</label><input id="s" type="password" autocomplete="off" required>
+<p>It is the SETUP_SECRET of the Worker. A new passkey replaces the older ones.</p><button class="quiet">Continue</button></form></section>
+<section id="create" hidden><p>Your passkey is your face, fingerprint or device PIN. It is what opens this page from now on.</p><button id="make">Create your passkey</button></section>
+<section id="home" hidden><h2>Trips</h2><ul id="trips"></ul>
+<form id="new"><h2>New trip</h2><label for="name">Trip name</label><input id="name" required maxlength="60"><label for="owner">Your name</label><input id="owner" required maxlength="40" autocomplete="given-name">
+<label for="slug">Page address (optional)</label><input id="slug" pattern="[a-z0-9][a-z0-9\\-]{1,38}[a-z0-9]" autocapitalize="none" placeholder="lisbon-2027"><button>Create the trip</button></form>
+<button id="out" class="quiet">Sign out</button></section>
+<output id="link" hidden></output>`;
+
+const SCRIPT = `"use strict";
+const $ = (id) => document.getElementById(id), say = (text) => { $("msg").textContent = text; };
+const PROBLEMS = { unauthorized: "That didn't work. Check it and try again.", rate_limited: "Too many tries. Wait 15 minutes.", exists: "Another trip has this address." };
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.message || PROBLEMS[j.error] || "Something went wrong (" + r.status + ")."), { code: j.error });
+  return j;
+}
+const key = async (options, how) => {
+  if (!window.PublicKeyCredential?.parseCreationOptionsFromJSON) throw new Error("This browser is too old for passkeys. Update it, or use another one.");
+  const c = how === "create" ? await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })
+    : await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
+  return c.toJSON();
+};
+const confirmKey = async () => api("POST", "/api/host/passkeys/confirm", { response: await key(await api("POST", "/api/host/passkeys/options", { purpose: "confirm" })) });
+async function sure(work) { try { return await work(); } catch (e) { if (e.code !== "passkey_needed") throw e; await confirmKey(); return work(); } }
+function on(el, event, work) {
+  el.addEventListener(event, async (e) => {
+    e.preventDefault(); say("");
+    const button = event === "submit" ? el.querySelector("button") : el;
+    button.disabled = true;
+    try { await work(); } catch (x) { say(x.name === "NotAllowedError" ? "Cancelled, or no passkey for this site here." : x.message); }
+    button.disabled = false;
+  });
+}
+function showLink(who, join) {
+  const o = $("link"), a = document.createElement("a");
+  a.href = join; a.textContent = join;
+  o.replaceChildren(who + " It works once, for 7 days, and is shown only now: ", a);
+  o.hidden = false; o.scrollIntoView();
+}
+async function show() {
+  let me = null;
+  try { me = await api("GET", "/api/host"); } catch (e) { if (e.code !== "unauthorized") throw e; }
+  $("in").hidden = !!me && me.passkey !== "confirm"; $("create").hidden = me?.passkey !== "create"; $("home").hidden = !me || !!me.passkey;
+  if (!me || me.passkey) return;
+  $("trips").replaceChildren(...(await api("GET", "/api/trips")).trips.map((t) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    li.append(t.name + " \\u00b7 /" + t.slug + "/" + (t.status === "active" ? "" : " \\u00b7 " + t.status));
+    b.className = "quiet"; b.textContent = "New invitation for its owner";
+    on(b, "click", async () => { const r = await sure(() => api("POST", "/api/trips/" + t.id + "/owner-link", {})); showLink("For " + r.person.name + ", to make a new passkey (this replaces the older ones).", r.join); });
+    if (t.status !== "deleted") li.append(b);
+    return li;
+  }));
+}
+on($("secret"), "submit", async () => { await api("POST", "/setup", { secret: $("s").value.trim() }); $("s").value = ""; await show(); });
+on($("make"), "click", async () => { await api("POST", "/api/host/passkeys", { response: await key(await api("POST", "/api/host/passkeys/options", { purpose: "create" }), "create") }); await show(); });
+on($("signin"), "click", async () => {
+  const r = await api("POST", "/api/passkey", { response: await key(await api("POST", "/api/passkey/options")) });
+  if (r.host) await show(); else location.href = r.slug ? "/" + r.slug + "/" : "/";
+});
+on($("new"), "submit", async () => {
+  const r = await api("POST", "/api/trips", { name: $("name").value, owner: $("owner").value, slug: $("slug").value.trim() || undefined });
+  $("new").reset(); await show(); showLink("Your trip is ready. Open this link to join it as its owner.", r.join);
+});
+on($("out"), "click", async () => { await api("DELETE", "/api/host"); $("link").hidden = true; await show(); });
+show().catch((e) => say(e.message));`;
+
+let hash; // of SCRIPT, for the policy
+/** @param {Request} req @param {boolean} open whether the install has its setup secret */
+export async function page(req, open) {
+  hash ||= btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SCRIPT)))));
+  const closed = `<h1>Setup is closed</h1><p>This site has no setup secret yet. Whoever runs it sets one (at least 20 random characters) with <code>npx wrangler secret put SETUP_SECRET</code>, then opens this page again.</p>`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Host · ${BRAND.name}</title><style>${STYLE}</style><main>${open ? BODY : closed}</main>${open ? `<script>${SCRIPT}</script>` : ""}</html>`;
+  return new Response(req.method === "HEAD" ? null : html, {
+    headers: { ...SECURITY, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+      "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` },
+  });
+}

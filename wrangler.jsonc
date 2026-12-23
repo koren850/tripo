@@ -1,0 +1,25 @@
+// The whole app: one Worker (pages, API, live sockets, connector). See docs/CONTRACTS.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "trip-map",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01", // 2026-02-24 or later: deleteAll() then also removes the alarm
+  "workers_dev": true,
+  "preview_urls": false, // passkeys and cookies belong to one address
+  "observability": { "enabled": false }, // logs would hold invitation links (/join/…) and connector links (/mcp/…)
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    // every page address (/, /<slug>/) is the same app page; only these paths run the Worker
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/t/*", "/join/*", "/setup", "/mcp", "/mcp/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "TRIP", "class_name": "Trip" },        // one object per trip, named by the trip's id
+      { "name": "REGISTRY", "class_name": "Registry" } // one object, named "registry"
+    ]
+  },
+  // "migrations", not the newer "exports": exports can't be used with preview uploads and can't be undone
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Trip", "Registry"] }]
+}

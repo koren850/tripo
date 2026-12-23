@@ -1,23 +1,20 @@
-# Headers for files served without a Function (see _routes.json). Everything else gets its headers in _middleware.js.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Headers of the static files and the app page, which are served without running the Worker. The first block is the list in
+# worker/headers.js (a unit test checks that they are equal). No long caching of /assets/*: a file that is missing (an old
+# page after a new version) is answered with the app page, which must not be kept under that name. The service worker
+# keeps the real ones.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org https://photon.komoot.io; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   X-Robots-Tag: noindex, nofollow
 /icon-*
+  ! Cache-Control
   Cache-Control: public, max-age=86400
-  X-Content-Type-Options: nosniff
-  X-Robots-Tag: noindex, nofollow
 /favicon*
+  ! Cache-Control
   Cache-Control: public, max-age=86400
-  X-Content-Type-Options: nosniff
-  X-Robots-Tag: noindex, nofollow
-/sw.js
-  Cache-Control: no-cache
-  Content-Security-Policy: default-src 'self'; connect-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'
-  X-Content-Type-Options: nosniff
-  X-Robots-Tag: noindex, nofollow
-/precache.json
-  Cache-Control: no-cache
-  X-Content-Type-Options: nosniff
-  X-Robots-Tag: noindex, nofollow
