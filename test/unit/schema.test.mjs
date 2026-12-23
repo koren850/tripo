@@ -116,6 +116,9 @@ test("$add, $remove and per-key merges", () => {
   assert.deepEqual(applyPatch(prev, { about: "y" }).tr, { ru: { name: "А" } }, "a changed text drops its old translation");
   assert.deepEqual(applyPatch(prev, { about: "y", tr: { ru: { about: "у" } } }).tr, { ru: { name: "А", about: "у" } });
   assert.equal("tr" in applyPatch(prev, { tr: { ru: null } }), false);
+  // two owners, each with one switch: neither undoes the other's
+  assert.deepEqual(applyPatch({ assistant: { delete: false, settings: false } }, { assistant: { settings: true } }).assistant, { delete: false, settings: true });
+  assert.deepEqual([applyPatch({}, { assistant: { delete: true } }), applyPatch({ assistant: { delete: true } }, { assistant: null })], [{ assistant: { delete: true } }, {}]);
   bad(place({ tags: [], $add: { tags: ["x"] } }, "patch"), /not both/);
   bad(place({ $add: { name: ["x"] } }, "patch"), /not a list/);
   bad(place({ $add: { tags: [1] } }, "patch"), /\$add\.tags/);

@@ -16,10 +16,10 @@ Raw SQL (`npx wrangler d1 execute`) is only for maintenance: it skips the histor
 ## Places
 | Task | In the app | Connector tool (args) |
 |---|---|---|
-| Add a place | **+** → fill in → Save (tap the map or paste a Google Maps link for the pin) | `create_place {id, place: {name, cat, lat, lng, …}}` |
+| Add a place | **+** → fill in → Save (tap the map or paste a Google Maps link for the pin) | `create_place {id, place: {name, cat, lat, lng, …}}`; several at once, new or changed: `upsert_places {places: [{id, name, …}]}` (up to 25) |
 | Change fields | open it → **Edit** | `update_place {id, fields: {about: "…", hours: "…"}}` (`null` removes a field) |
 | Wishlist / done / booked | the buttons on the place | `update_place {id, fields: {must: true}}` / `{done: true}` / `{booked: true}` |
-| Photo | Edit → **Upload photo** (resized on the phone to 1600 px WebP) | `set_place_photo {id, url: "https://…jpg"}` (the server downloads and stores it as it is; ≤ 1.8 MB) |
+| Photo | Edit → **Upload photo** (resized on the phone to 1600 px WebP) | `set_place_photo {id, url: "https://commons.wikimedia.org/wiki/File:…"}` (a file of Wikimedia Commons, by its page or address; the server stores it with its author and licence; ≤ 1.8 MB. Other sites: [OPERATIONS.md](OPERATIONS.md#photos-and-map-tiles)) |
 | Gallery (up to 6 more photos: inside, a dish, the view) | Edit → **More photos** → Add photos | `set_place_photo {id, url, add: true}` (one per photo); reorder or remove: `update_place {id, fields: {imgs: [...]}}` |
 | Delete | Edit → Delete | `delete_place {id}` |
 | Undo anything | **Activity** or the place's **History** → Restore | `get_history {id}` → `restore_version {entry}` |
@@ -142,9 +142,9 @@ Categories: `tr: {<code>: {name, subs: {<key>: name}}}`. Fields: `tr: {<code>: {
   with `<dir>/tiles/<z>/<x>/<y>.jpg`. It uploads only what the trip doesn't have.
 
 ## Trip brief (flights, stays, to-dos)
-In the app: **Trip info**. By connector: `get_trip_brief`, then `update_trip_brief {text}` with the full new text
+In the app: **Trip info**. By connector: `get_trip_brief`, then `update_trip_brief {append}` for one more line, or `{text}` with the full new text
 (Markdown: `**bold**`, `## heading`, `- list`, `[link](https://…)`). Translations: `update_trip_brief {tr: {he: {text}}}`.
-Changing the English text without `tr` drops its old translations.
+Replacing the English text without `tr` drops its old translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (about 740

@@ -53,8 +53,37 @@ await flip("Delete places"); await until(async () => (await rights()).delete ===
 await flip("Change the trip’s settings");
 ok("two quick changes are both kept", await until(async () => { const r = await rights(); return r.delete === true && r.settings === true; }), JSON.stringify(await rights()));
 await A.p.unroute("**/api/docs?*");
-must(await t.api(t.owner, "PATCH", "doc/trip/config", { assistant: {} }));
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { assistant: { delete: false, settings: false } }));
 ok("both off again from another phone", await until(async () => !await box("Delete places").isChecked() && !await box("Change the trip’s settings").isChecked()), JSON.stringify([await rights(), await box("Delete places").isChecked(), await box("Change the trip’s settings").isChecked(), await A.text(".livedot"), await A.text(".pmay")]));
+
+// a second tap while the first is still being saved: sent after it, also when it takes a right away
+let slow = 0;
+await A.p.route("**/doc/trip/config", async (r) => { slow++; await sleep(1500); await r.continue().catch(() => {}); });
+await flip("Delete places"); await until(() => slow === 1);
+await flip("Change the trip’s settings"); await flip("Delete places");
+ok("taps during a save show at once", await box("Change the trip’s settings").isChecked() && !await box("Delete places").isChecked());
+ok("…and are saved after it", await until(async () => { const r = await rights(); return slow === 2 && r.settings === true && r.delete === false; }), JSON.stringify([slow, await rights()]));
+ok("…and stay as they are", await until(async () => await A.p.locator(".pmay").getAttribute("aria-busy") === "false") && await box("Change the trip’s settings").isChecked() && !await box("Delete places").isChecked());
+await A.p.unroute("**/doc/trip/config");
+
+// a phone that is behind (its live connection says nothing and its catch-up is slow): another owner took deleting away,
+// and this one only ticks the other switch
+let deaf = false;
+await A.p.routeWebSocket(/\/t\//, (ws) => { const server = ws.connectToServer(); server.onMessage((m) => { if (!deaf) ws.send(m); }); });
+await A.p.reload({ waitUntil: "commit", timeout: 90_000 }); await A.live(); await people(A); await box("Delete places").waitFor();
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { assistant: { delete: true, settings: false } }));
+await until(async () => await box("Delete places").isChecked() && !await box("Change the trip’s settings").isChecked());
+let letGo = () => {}; const held = new Promise((r) => { letGo = () => r(null); });
+await A.p.route("**/api/docs?*", async (r) => { await held; await r.continue().catch(() => {}); });
+deaf = true;
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { assistant: { delete: false } }));
+await sleep(500);
+ok("this phone still shows the old rights", await box("Delete places").isChecked());
+await flip("Change the trip’s settings");
+ok("the right taken away stays away", await until(async () => (await rights()).settings === true) && (await rights()).delete === false, JSON.stringify(await rights()));
+ok("…and the phone shows what is saved, before the settings came", await until(async () => !await box("Delete places").isChecked() && await box("Change the trip’s settings").isChecked()));
+deaf = false; letGo(); await A.p.unroute("**/api/docs?*");
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { assistant: { settings: false } }));
 
 // a place it adds: now the filter is there, on every phone
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { assistant: { delete: false, settings: true } }));

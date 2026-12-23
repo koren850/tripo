@@ -37,7 +37,7 @@ export const trip = {
   },
   update_trip_brief: {
     kind: { title: "Change the brief" },
-    description: "Add to the trip brief with append (best for a new decision or booking: nothing else is touched), or replace its text (read it first and send the full new text: keep what's there). tr: {<language code>: {text}, …} brings the translations (one entry per language from list_languages; with append, each language's translation of the added part). Changing the English text without tr drops the old translations.",
+    description: "Add to the trip brief with append (best for a new decision or booking: the text there stays, and so do its translations), or replace its text (read it first and send the full new text: keep what's there). tr: {<language code>: {text}, …} brings the translations (one entry per language from list_languages; with append, each language's translation of the added part; a language you leave out gets the added part in English). Replacing the English text without tr drops the old translations.",
     inputSchema: { type: "object", properties: { append: { type: "string", description: "text to add at the end, on a new line" }, text: { type: "string", description: "the whole new text" }, tr: { type: "object", additionalProperties: { type: "object", properties: { text: { type: "string" } } } }, base_version: BASE_VERSION } },
     run(a, X) {
       if (a.text !== undefined && (typeof a.text !== "string" || !a.text.trim())) return failed("text can't be empty");
@@ -51,7 +51,13 @@ export const trip = {
         // only a translation that is there can go on; a language without one would get the added part alone
         const has = (l) => !before.text || !!before.tr?.[l]?.text, without = Object.keys(plain(a.tr) ? a.tr : {}).filter((l) => !has(l));
         if (without.length) notes.push(`Not added in ${without.join(", ")}: the brief has no translation there yet. Send the whole text in tr.`);
-        if (plain(a.tr)) body.tr = Object.fromEntries(Object.entries(a.tr).filter(([l]) => has(l)).map(([l, v]) => [l, typeof v?.text === "string" ? { ...v, text: join(before.tr?.[l]?.text, v.text) } : v]));
+        // a translation nobody sent the added part for gets it in English: one more line must not cost the whole text
+        const there = Object.keys(plain(before.tr) ? before.tr : {}).filter((l) => before.tr[l]?.text), english = there.filter((l) => a.tr?.[l] === undefined || (plain(a.tr[l]) && a.tr[l].text === undefined));
+        if (english.length) notes.push(`The added part is in English in ${english.join(", ")}: translate it there (get_trip_brief {lang}, then send that language's whole text in tr, without text or append).`);
+        if (plain(a.tr) || (english.length && !a.tr)) body.tr = {
+          ...Object.fromEntries(Object.entries(a.tr || {}).filter(([l]) => has(l)).map(([l, v]) => [l, typeof v?.text === "string" ? { ...v, text: join(before.tr?.[l]?.text, v.text) } : v])),
+          ...Object.fromEntries(english.map((l) => [l, { text: join(before.tr[l].text, a.append) }])),
+        };
       }
       return done(X, "brief", change(X, { col: "trip", id: "brief", mode: "patch", body, ...based(a) }), { before, notes });
     },
@@ -59,13 +65,19 @@ export const trip = {
   get_trip_config: {
     kind: { title: "Read the settings", reads: true },
     description: "The trip's settings: title, city, start/end dates (YYYY-MM-DD), time zone, map area (bounds [[south,west],[north,east]], center {lat,lng}) and the offline map area (offline {bounds}: what each person can save on their phone), categories, filters and fields. The answer ends with their version.",
-    inputSchema: { type: "object", properties: { keys: { type: "array", items: { type: "string" }, description: "only these settings, e.g. [\"title\", \"categories\"]" } } },
+    inputSchema: { type: "object", properties: { keys: { type: "array", items: { type: "string" }, description: "only these settings, e.g. [\"title\", \"categories\"]" }, from: { type: "integer", minimum: 0, description: "with one key whose value is too long for one answer: start at this item of it" } } },
     run(a, { db }) {
-      const d = read(db, "trip", "config"), c = /** @type {any} */ (d?.data || {});
-      const all = Object.entries(c), some = Array.isArray(a.keys) ? all.filter(([k]) => a.keys.includes(k)) : null;
+      const d = read(db, "trip", "config"), c = /** @type {any} */ (d?.data || {}), version = `Version ${d?.version ?? 0} of the settings: send it as base_version when you change them.`;
+      const all = Object.entries(c).filter(([k]) => !Array.isArray(a.keys) || a.keys.includes(k)), size = (x) => JSON.stringify(x).length;
+      const [key, value] = all.length === 1 ? all[0] : [], items = value && typeof value === "object" ? Object.entries(value) : [];
+      if (items.length && (a.from || size(value) > MAX_CHARS)) { // one long setting, some of its items at a time
+        const from = within(a.from, 0, items.length, 0), part = fit(items.slice(from), Infinity), end = from + part.length;
+        return stored({ [key]: Array.isArray(value) ? part.map(([, v]) => v) : Object.fromEntries(part) },
+          `Items ${from} to ${end} of ${items.length} of ${key}.${end < items.length ? ` For more, call this again with from: ${end}.` : ""} It is replaced as a whole: put all the parts together before you send it back.`, version);
+      }
       // the short ones first, so that one long list doesn't push out the rest
-      const fits = new Set((some || fit([...all].sort((x, y) => JSON.stringify(x).length - JSON.stringify(y).length), Infinity)).map(([k]) => k)), left = all.map(([k]) => k).filter((k) => !fits.has(k));
-      return stored(Object.fromEntries(all.filter(([k]) => fits.has(k))), !some && left.length > 0 && `Too long for one answer, so not here: ${left.join(", ")}. Ask for each with keys.`, `Version ${d?.version ?? 0} of the settings: send it as base_version when you change them.`);
+      const fits = new Set(fit([...all].sort((x, y) => size(x) - size(y)), Infinity).map(([k]) => k)), left = all.map(([k]) => k).filter((k) => !fits.has(k));
+      return stored(Object.fromEntries(all.filter(([k]) => fits.has(k))), left.length > 0 && `Too long for one answer, so not here: ${left.join(", ")}. Ask for each on its own with keys.`, version);
     },
   },
   update_trip_config: {

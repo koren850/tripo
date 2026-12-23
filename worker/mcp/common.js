@@ -157,11 +157,18 @@ export function outcome(X, id, r, { before, max = 300 } = {}) {
     ...(lost.length ? { translationsRemoved: lost } : {}),
   };
 }
-/** A write's answer: an error is reported as one, so the model sees that it failed.
+/** What a write did, within one answer's limit: values are cut shorter when a write changed very much. */
+function outcomeThatFits(X, id, r, before) {
+  const whole = outcome(X, id, r, { before });
+  return JSON.stringify(whole).length > MAX_CHARS ? outcome(X, id, r, { before, max: 80 }) : whole;
+}
+/** A write's answer. The values it shows (before and after, a photo's credit) are the trip's or the web's, so it ends with
+ *  the note on data. An error is reported as one, so the model sees that it failed.
  *  @param {McpCtx} X @param {string} id @param {any} r @param {{before?: any, more?: object, notes?: string[]}} [o] */
 export function done(X, id, r, { before, more, notes = [] } = {}) {
   if (r.error) return failed(problem(r));
-  return text({ ...outcome(X, id, r, { before }), ...more }, ...notes);
+  const what = { ...outcomeThatFits(X, id, r, before), ...more };
+  return "changes" in what || more ? stored(what, ...notes) : text(what, ...notes);
 }
 /** The base_version a tool was sent: {baseVersion}, or {} without one (the store checks that it is a version). */
 export const based = (a) => (a.base_version === undefined || a.base_version === null ? {} : { baseVersion: a.base_version });

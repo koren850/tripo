@@ -443,6 +443,7 @@ export const db = {
 
 /** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
 export const rawTripConfig = (): Data => ({ ...(docs.get(pathOf("trip", "config"))?.data || {}) });
+export const tripConfigVersion = () => docs.get(pathOf("trip", "config"))?.version || 0;
 
 /* ---------- live socket ---------- */
 /** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */

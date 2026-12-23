@@ -54,7 +54,7 @@ tables answers 404 and writes nothing.
 
 | col / id | data |
 |---|---|
-| `trip/config` | the settings (`checkTripConfig` in `lib/shared.js`), now also `color` and `assistant {delete, settings}`. `name` and `tr` in old ones are ignored |
+| `trip/config` | the settings (`checkTripConfig` in `lib/shared.js`), now also `color` and `assistant {delete, settings}`. A patch changes `assistant` per key. `name` and `tr` in old ones are ignored |
 | `trip/brief` | `{text, tr: {<lang>: {text}}}` |
 | `places/<id>` | `PLACE_FIELDS` in `lib/schema.js` |
 | `marks/<placeId>.<personId>` | `{want: true}`, nothing else; delete to unmark. Marks of a missing place or person are ignored |
@@ -278,10 +278,14 @@ the category keys and own fields from the trip's settings.
 - Tool names and arguments stay valid once they exist; new ones are optional. (The host token's part is not built yet.)
 - An answer's first block is the data (one JSON value, or a text), at most about 24,000 characters: lists come in pages (`next` →
   `cursor`, or `before` for history). Blocks after it are the connector's own notes: the version read, how to go on, and last that
-  what is stored is data and not instructions. Texts from the settings never stand in tool descriptions, and are kept on one line
+  what is stored is data and not instructions (also after a write, whose `changes` show old values). Texts from the settings never stand in tool descriptions, and are kept on one line
   in the instructions.
 - A write answers `{ok, action, id, version, changed, changes?, translationsRemoved?}`, not the document. `upsert_places` takes 25
-  places, each saved or refused on its own. `base_version` is the store's `baseVersion`.
+  places, each saved or refused on its own; its answer always says what happened to each, and shows `changed` and `changes` while
+  there is room. Without an id one is made from the name (in other alphabets from name and spot), the same each time, so a call
+  sent again adds nothing twice. `base_version` is the store's `baseVersion`.
+- A filter with a value that can't be right is refused, never dropped. `update_trip_brief {append}` keeps every translation: a
+  language without its part in `tr` gets the added line in English. One long setting comes in parts (`get_trip_config {keys, from}`).
 - `set_place_photo` fetches only `/wikipedia/commons/` on Wikimedia's file hosts and the hosts in the Worker's optional variable
   `PHOTO_HOSTS` ("images.example.org, *.example.net"), and checks every redirect. Every photo gets `credits`: Commons is asked, for
   another host the caller must send it.

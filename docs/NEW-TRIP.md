@@ -98,7 +98,7 @@ and match. Then paste something like this into a chat with the connector on (edi
 >    and add the Portuguese names of the trip (local).
 > 3. Write the trip brief: flights, stay, to-dos, our taste (<what you like>).
 > 4. Add our stay (cat "stay", guests ["Anna","Ben"]), then research and add 30 places we'd love, with photos
->    (set_place_photo with an https image, e.g. a Wikimedia Commons ~1280px thumbnail) and translations.
+>    (set_place_photo with a Wikimedia Commons file; other sites are refused) and translations.
 
 **Then fill the test copy too** (previews use it; otherwise it stays empty):
 ```sh

@@ -2,8 +2,9 @@
 // Every answer fits a client's limits: rows are short, and what doesn't fit comes with the next call.
 import { PLACE_FIELDS, PLACE_TR_FIELDS, byAssistant } from "../../../lib/schema.js";
 import { distanceM } from "../../../lib/geo.js";
-import { activity, read } from "../../trip/store.js";
-import { MAX_CHARS, allPlaces, changeNamer, failed, fit, placeNamer, plain, stored, withIds, withNames, within } from "../common.js";
+import { tripCategories } from "../../../lib/shared.js";
+import { activity, list, read } from "../../trip/store.js";
+import { MAX_CHARS, allPlaces, changeNamer, failed, fit, placeNamer, plain, settings, stored, withIds, withNames, within } from "../common.js";
 
 /** What a row shows unless `fields` says otherwise. Values that are false or empty are left out. */
 const ROW = ["name", "cat", "sub", "short", "lat", "lng", "must", "done", "book", "booked", "status", "confidence", "day", "guests", "stayType", "from", "to", "srcLang"];
@@ -52,6 +53,31 @@ const BEFORE = { type: "integer", minimum: 1, description: "only entries older t
 const untranslated = (p, l) => (p.srcLang || "en") !== l && PLACE_TR_FIELDS.some((f) => p[f] && !p.tr?.[l]?.[f]);
 const YES_NO = ["must", "done", "book", "booked"];
 
+const BY = ["assistant", "people"], KINDS = ["places", "deleted", "settings"];
+/** What is wrong with the values of list_places' filters, or null: a filter that is dropped or misread would look like one
+ *  that found everything, or nothing. a: the arguments without empty ones. */
+function wrongFilter(db, a, places) {
+  const one = (k, allowed) => (a[k] === undefined || allowed.includes(a[k]) ? null : `${k}: one of ${allowed.join(", ")}`);
+  for (const k of YES_NO) if (a[k] !== undefined && typeof a[k] !== "boolean") return `${k}: true or false (not as a text)`;
+  for (const k of ["cat", "sub", "tag", "for", "day", "untranslated"]) if (a[k] !== undefined && typeof a[k] !== "string") return `${k}: a text`;
+  const bad = one("status", PLACE_FIELDS.status.values) || one("confidence", PLACE_FIELDS.confidence.values) || one("by", BY) || one("missing", Object.keys(PLACE_FIELDS));
+  if (bad) return bad;
+  // also what only places have: a category the trip no longer has, a language it stopped using
+  const cats = tripCategories(settings(db)), used = (k) => places.some((p) => p[k] === a[k]);
+  if (a.cat && a.cat !== "trip" && !Object.hasOwn(cats, a.cat) && !used("cat")) return `cat: one of ${Object.keys(cats).join(", ")}`;
+  if (a.sub && !used("sub")) {
+    const subs = Object.entries(cats).filter(([k]) => !a.cat || k === a.cat || (k === "stay" && a.cat === "trip")).flatMap(([, c]) => c.subs.map(([s]) => s));
+    if (!subs.includes(a.sub)) return `sub: ${subs.length ? `one of ${subs.join(", ")}` : "this category has none"}`;
+  }
+  if (a.day && !/^\d{4}-\d{2}-\d{2}$/.test(a.day)) return "day: YYYY-MM-DD";
+  if (a.untranslated) {
+    const langs = ["en", ...list(db, "i18n").map((l) => l.id)];
+    if (!langs.includes(a.untranslated) && !places.some((p) => p.srcLang === a.untranslated || p.tr?.[a.untranslated])) return `untranslated: a language of this trip: ${langs.join(", ")}`;
+  }
+  if (a.near !== undefined && !(Number.isFinite(a.near.lat) && Number.isFinite(a.near.lng) && (a.near.km === undefined || a.near.km === null || (Number.isFinite(a.near.km) && a.near.km > 0)))) return "near: {lat, lng} as numbers, and km (a number above 0) if you want a limit";
+  return null;
+}
+
 /** @type {Record<string, import("../common.js").Tool>} */
 export const reading = {
   list_places: {
@@ -65,22 +91,25 @@ export const reading = {
       done: { type: "boolean" }, book: { type: "boolean", description: "needs booking" }, booked: { type: "boolean" },
       status: { type: "string", enum: PLACE_FIELDS.status.values }, confidence: { type: "string", enum: PLACE_FIELDS.confidence.values },
       for: { type: "string", description: "the name of a person it suits" },
-      by: { type: "string", enum: ["assistant", "people"], description: "who added it" },
+      by: { type: "string", enum: BY, description: "who added it" },
       day: { type: "string", description: "planned for this day, YYYY-MM-DD" },
       near: { type: "object", description: "nearest first, with the distance in metres (a straight line)", properties: { lat: { type: "number" }, lng: { type: "number" }, km: { type: "number", description: "no further than this" } }, required: ["lat", "lng"] },
       missing: { type: "string", enum: Object.keys(PLACE_FIELDS), description: "only places without this field, e.g. short, img or hours" },
       untranslated: { type: "string", description: "a language code of this trip (see list_languages): only places missing a translation in that language (for any translated text field)" },
       ...PAGING } },
-    run(a, { db }) {
+    run(sent, { db }) {
+      const a = Object.fromEntries(Object.entries(sent).filter(([, v]) => v !== undefined && v !== null && v !== "")), places = allPlaces(db);
+      if (a.by === "claude") a.by = "assistant"; // its old name
+      const wrong = wrongFilter(db, a, places);
+      if (wrong) return failed(wrong);
       let who = null;
       if (a.for) {
         const { body, message } = withIds(db, { for: [a.for] });
         if (message) return failed(message);
         who = body.for[0];
       }
-      if (a.near !== undefined && a.near !== null && !(Number.isFinite(a.near?.lat) && Number.isFinite(a.near?.lng))) return failed("near: {lat, lng} as numbers, and km if you want a limit");
-      const near = a.near || null, max = near && Number.isFinite(near.km) ? near.km * 1000 : null;
-      return page(db, allPlaces(db).filter((p) => (!a.cat || p.cat === a.cat || (a.cat === "stay" && p.cat === "trip"))
+      const near = a.near || null, max = near?.km ? near.km * 1000 : null;
+      return page(db, places.filter((p) => (!a.cat || p.cat === a.cat || (a.cat === "stay" && p.cat === "trip"))
         && ["sub", "status", "confidence", "day"].every((k) => !a[k] || p[k] === a[k])
         && (!a.tag || (Array.isArray(p.tags) && p.tags.some((t) => String(t).toLowerCase() === String(a.tag).toLowerCase())))
         && (!who || (Array.isArray(p.for) && p.for.includes(who)))
@@ -133,9 +162,10 @@ export const reading = {
     kind: { title: "Recent changes", reads: true },
     description: "Recent change log: who (each person, or an assistant) changed what and when, newest first.",
     inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 500, description: "default 50, max 500" }, who: { type: "string", description: "a person's (or assistant's) name as in the app" }, place_id: { type: "string" },
-      kind: { type: "string", enum: ["places", "deleted", "settings"], description: "only changes of places, only deletions, or only settings, brief and languages" }, before: BEFORE } },
+      kind: { type: "string", enum: KINDS, description: "only changes of places, only deletions, or only settings, brief and languages" }, before: BEFORE } },
     run(a, { db }) {
-      const named = changeNamer(db), limit = within(a.limit, 1, 500, 50), kind = ["places", "deleted", "settings"].includes(a.kind) ? a.kind : undefined;
+      const named = changeNamer(db), limit = within(a.limit, 1, 500, 50), kind = a.kind || undefined;
+      if (kind && !KINDS.includes(kind)) return failed(`kind: one of ${KINDS.join(", ")}`);
       return history(activity(db, { limit, before: a.before, kind, ...(a.who ? { who: String(a.who) } : {}), ...(a.place_id ? { doc: String(a.place_id) } : {}) }), limit,
         (r) => ({ entry: r.id, when: day(r.at), who: r.who, action: r.action, id: r.doc_id, name: r.name, changes: named(r.changes) }));
     },

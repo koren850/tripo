@@ -18,11 +18,12 @@ export type PeopleProps = {
   onAccess: () => void;                 // the person's rights may have changed: GET docs again
   onLeft: () => void;                   // signed out here: remove the trip from this device
   watch?: (on: boolean) => void;        // tell the socket "people:on" / "people:off", so that `tick` moves while this is open
-  allow?: Allow;                        // what the trip's settings let assistants do
+  allow?: Allow;                        // what the trip's settings let assistants do,
+  allowAt?: number;                     // …as of this version of the settings
   stay?: (p: Person) => ReactNode;      // where someone sleeps (owners), if the trip has stays
 };
 
-export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, allow, stay }: PeopleProps) {
+export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, allow, allowAt, stay }: PeopleProps) {
   const t = useT(), tick = useApp((s) => s.peopleTick), owner = me.role === "owner", keys = useMemo(() => tripKeys(tripId), [tripId]);
   const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));
   const [link, setLink] = useState<(Shown & { asked: number }) | null>(null), onLink = (l: Shown) => setLink({ ...l, asked: asked() });
@@ -56,7 +57,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
       {owner && list && (
         <>
           <Passkeys keys={keys} />
-          <Assistants tripId={tripId} list={here.filter((p) => p.role === "assistant")} got={got} asked={asked} allow={allow} changed={changed} />
+          <Assistants tripId={tripId} list={here.filter((p) => p.role === "assistant")} got={got} asked={asked} allow={allow} allowAt={allowAt} changed={changed} />
           {gone.length > 0 && <Removed tripId={tripId} list={gone} changed={changed} />}
           <EveryoneOut tripId={tripId} changed={changed} />
         </>

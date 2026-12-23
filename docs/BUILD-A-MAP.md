@@ -135,7 +135,8 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 - Always set `short` (3–8 plain words), `sub`, `for` (who it suits), and the trip's `extra` fields.
 - **Hikes and routes** are one pin, at the trailhead or start. Put the route page (e.g. a hiking portal or an
   OpenStreetMap relation) in `sources`. Put the parking or lift in `tips`. Put the timing in `hours`.
-- Photos: `set_place_photo` with an https image ≤ 1.8 MB, freely licensed (Wikimedia Commons). Up to 6 more per place
+- Many places: `upsert_places`, up to 25 in one call.
+- Photos: `set_place_photo` with the page or address of a Wikimedia Commons file, ≤ 1.8 MB (other sites are refused). Up to 6 more per place
   with `add: true`. Total photo space: 240 MB per trip.
 - `list_places` returns the main fields incl. `short`, `extra`, `from` and `to`. `get_place` returns everything.
 

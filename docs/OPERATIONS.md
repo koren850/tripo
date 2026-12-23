@@ -59,7 +59,9 @@ npx wrangler d1 export <trip database> --remote --output backups/<trip>-$(date +
 D1 also keeps 30 days of point-in-time recovery: `npx wrangler d1 time-travel info <trip database>`.
 
 ## Photos and map tiles
-Photos: Claude sets them with `set_place_photo` (it downloads the picture into the trip), people upload them in the app;
+Photos: Claude sets them with `set_place_photo` (it downloads the picture into the trip, only from Wikimedia Commons, with author
+and licence). To allow more sites, set the Worker's variable `PHOTO_HOSTS`, e.g. `images.example.org, *.example.net`; for those the
+assistant must send the `credit` itself, so add only sites whose photos you may use. People upload them in the app;
 both are stored in the trip's database (table `blobs`, up to 240 MB of photos per trip; each ≤ 1.8 MB). Map tiles (table
 `tiles`, up to 2,500 kept) are drawn by Esri World Street Map (or World Topo Map, `mapStyle: "topo"`) the first time they
 are looked at inside the trip's area, then kept. Photos and tiles from files on this

@@ -2,6 +2,7 @@
 // the trip's own fields from its settings. Only keys: names and descriptions people wrote stay out of the tools' texts.
 import { PLACE_TR_FIELDS, placeJsonSchema } from "../../lib/schema.js";
 import { tripCategories, tripFields } from "../../lib/shared.js";
+import { BASE_VERSION } from "./common.js";
 
 const NAMES = "names as in the app (get_instructions lists the people)";
 const ABOUT = {
@@ -21,12 +22,12 @@ const orNull = (s) => ({ ...s, type: [s.type, "null"], ...(s.enum ? { enum: [...
 
 /**
  * A place's fields. patch: null removes a field. Without additionalProperties: the server refuses unknown fields itself,
- * and says which. @param {any} config @param {{patch?: boolean, id?: boolean}} [o]
+ * and says which. @param {any} config @param {{patch?: boolean, id?: boolean}} [o] id: an item of upsert_places, which names its place itself
  */
 export function placeSchema(config, { patch = false, id = false } = {}) {
   const { properties } = placeJsonSchema(Object.keys(tripCategories(config)));
   const all = { ...properties, extra: extra(config), tr: { type: "object", description: `translations: {<language code>: {<field>: text}}, for ${PLACE_TR_FIELDS.join(", ")}`, additionalProperties: { type: "object" } } };
   const fields = Object.entries(all).filter(([k]) => !OLD.includes(k)).map(([k, s]) => [k, { ...(patch && k !== "name" ? orNull(s) : s), ...(ABOUT[k] ? { description: ABOUT[k] } : {}) }]);
-  return { type: "object", properties: { ...(id ? { id: ID } : {}), ...Object.fromEntries(fields) } };
+  return { type: "object", properties: { ...(id ? { id: ID } : {}), ...Object.fromEntries(fields), ...(id ? { base_version: { ...BASE_VERSION, description: "for a place the trip has: the version you read; guards its notes" } } : {}) } };
 }
 export const ID = { type: "string", description: "short lowercase slug (a-z, 0-9, dashes), e.g. \"blue-door-cafe\"" };
