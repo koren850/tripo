@@ -160,7 +160,7 @@ export default function App() {
         <Boundary><MapView /></Boundary>
         <TopBar />
         <Fab />
-        <Sheet head={<Boundary><Suspense fallback={<BackBtn label={t("Back")} />}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
+        <Sheet head={<Boundary><Suspense fallback={<span data-loading="" style={{ display: "contents" }}><BackBtn label={t("Back")} /></span>}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
           <Boundary><Suspense fallback={<div className="status">{t("Loading…")}</div>}>{body}</Suspense></Boundary>
         </Sheet>
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}

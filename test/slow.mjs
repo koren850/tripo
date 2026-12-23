@@ -48,6 +48,7 @@ ok("…and it works", await opens(B, "list"));
 await B.click("#addBtn");
 const first = await B.p.evaluate(async () => { for (;;) { if (document.querySelector("#f")) return !!document.querySelector("#back"); await new Promise((r) => requestAnimationFrame(r)); } });
 ok("the form never shows without its Back button", first);
+ok("the focus waits for the form's heading, and isn't lost with the first Back button", await until(() => B.p.evaluate(() => !!document.activeElement?.matches("#sheet h2"))));
 await B.ctx.close();
 
 // 3. The phone finds a better position while the map is still moving to the first one.

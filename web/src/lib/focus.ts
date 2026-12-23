@@ -79,8 +79,9 @@ export function useFocusOnView(key: string, sheet: RefObject<HTMLElement | null>
       }
       // A field that took the focus itself, or a tab of this screen that was pressed.
       if (!lost && box.contains(at) && !at.matches(".dtitle, #sheethead *, .card")) return;
-      // (While a screen's file loads, React keeps the old screen, hidden: only what shows counts.)
-      const to = ["#scroll .dtitle", "#sheethead h2", "#back"].map((x) => box.querySelector(x)).find(shown);
+      // (While a screen's file loads, React keeps the old screen, hidden: only what shows counts. The Back button shown
+      // meanwhile goes away again, and would take the focus with it.)
+      const to = ["#scroll .dtitle", "#sheethead h2", "#back:not([data-loading] *)"].map((x) => box.querySelector(x)).find(shown);
       if (to) focusHeading(to); else if (tries++ < 600) raf = requestAnimationFrame(move);
     };
     move();

@@ -81,6 +81,8 @@ for (const [button, what] of [["tripBtn2", "trip info"], ["meetBtn", "meet here"
     await settled(); await p.locator("#meetPick").click(); await D.has("#pickHint"); await isAt("map");
     ok("…by tap: neither", await hints() === "hidden,none,block", await hints());
     await key("Escape"); await D.gone("#pickHint"); await isAt("meetPick"); await settled();
+    await key("Escape"); ok("…Escape doesn't throw the chosen point away", await D.says("#toast", "Not saved yet") && await D.count("#meetPick") === 1);
+    await D.back(); ok(`${what}: the button at the top closes it`, await D.gone("#back")); await p.focus("#handle"); await key("ArrowDown"); await settled(); continue;
   }
   await key("Escape"); ok(`${what}: Escape closes it`, await D.gone("#back"));
   ok("…and the focus is not lost", await until(() => p.evaluate(() => document.activeElement !== document.body)), await at());
