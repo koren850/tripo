@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { useApp } from "../data/store";
+import { fxCount, useApp } from "../data/store";
 import { useVisible } from "../lib/visible";
 import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, personColor, stayLabel, type Place } from "../lib/places";
 import { field, lang, locale, t, useLangKey } from "../i18n";
@@ -15,6 +15,7 @@ import { resumeLocating, useLoc } from "../lib/locate";
 import { TRIP, tripCity, type TripCfg } from "../lib/trip";
 import { OFFLINE } from "../../../lib/geo.js";
 import { arrange, hit, importance, type Mark, type Taken } from "./declutter";
+import { firstLook } from "./firstlook";
 import type { Look, addBaseMap } from "./base";
 import MapFoot, { useSavedMap } from "./OfflineMap";
 
@@ -69,7 +70,8 @@ function palette() {
 
 /** How far out you can zoom: a city trip stays at city level; with no trip area yet, the whole world. */
 const isWorld = (t: TripCfg) => t.bounds[1][0] - t.bounds[0][0] > 20;
-/** Where the map starts before it zooms to the places: street level in the trip's city, the whole world without one. */
+/** Where the map starts before the places are there (firstlook.ts then says where to look): the middle of the trip's area,
+ *  the whole world without one. */
 const startZoom = (t: TripCfg) => (isWorld(t) ? 2 : Math.max(minZoomFor(t), Math.min(15, fitZoom(t) + 2)));
 /** The zoom at which the whole trip area fits on the free part of this screen (a road trip spans far more than a city). */
 const fitZoom = (t: TripCfg) => {
@@ -375,8 +377,17 @@ export default function MapView() {
     });
   }, [sel, view]);
 
-  /* fit visible places after a filter change, a search pause, or first load */
+  /* the first look at the places, and again when no filter or search is left; fit the visible ones after a filter change or
+     a search pause */
+  const look = () => {
+    const map = mapRef.current!, { left, top, right, bottom } = edges(), size = map.getSize(), stay = homeId ? places.get(homeId) : null;
+    const to = firstLook(rows.map(([, p]) => p).filter(hasPos), hasPos(stay) ? stay : null,
+      { w: Math.max(80, size.x - left - right), h: Math.max(80, size.y - top - bottom), min: minZoomFor(TRIP), max: 15 }); // 15: with the streets around it
+    if (to) go(map, map.unproject(map.project([to.lat, to.lng], to.zoom).add([(right - left) / 2, (bottom - top) / 2]), to.zoom), to.zoom);
+  };
   const fit = () => {
+    const { cat, sub, fx, q } = useApp.getState();
+    if (cat === "all" && !sub && !q && !fxCount(fx)) return look();
     const map = mapRef.current!;
     const pts = rows.filter(([, p]) => hasPos(p)).map(([, p]) => [p.lat, p.lng] as [number, number]);
     if (!pts.length) return;
@@ -388,9 +399,15 @@ export default function MapView() {
     const mid = map.project(bb.getSouthWest(), z).add(map.project(bb.getNorthEast(), z)).divideBy(2).add(br.subtract(tl).divideBy(2));
     go(map, map.unproject(mid, z), z);
   };
-  const firstFit = useRef(false);
+  const firstFit = useRef(false), moved = useRef(false); // moved: by the person; from then on only what they do moves the map
+  useEffect(() => {
+    const map = mapRef.current!, box = map.getContainer(), byHand = () => { moved.current ||= !isWorld(TRIP); }; // (the whole world is no place to stay at)
+    map.on("dragstart", byHand);
+    for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.addEventListener(e, byHand, { passive: true });
+    return () => { for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.removeEventListener(e, byHand); };
+  }, []);
   useEffect(() => { if (fitTick) fit(); }, [fitTick]);
-  useEffect(() => { if (loaded && !firstFit.current && rows.length) { firstFit.current = true; fit(); } }, [loaded, rows.length]);
+  useEffect(() => { if (loaded && !firstFit.current && (rows.length || homeId)) { firstFit.current = true; if (!moved.current) fit(); } }, [loaded, rows.length, homeId]);
   useEffect(() => { if (!q) return; const t = setTimeout(fit, 450); return () => clearTimeout(t); }, [q]);
 
   /* recentre on the viewer's stay */
@@ -449,7 +466,7 @@ export default function MapView() {
     const map = mapRef.current!;
     pal = null; layerRef.current?.paint(); // the trip's own category colours came with its settings
     map.setMinZoom(minZoomFor(trip)); map.setMaxBounds(trip.bounds);
-    if (tripKey !== firstTrip.current) { firstTrip.current = tripKey; if (!useApp.getState().places.size) map.setView([trip.center.lat, trip.center.lng], startZoom(trip)); }
+    if (tripKey !== firstTrip.current) { firstTrip.current = tripKey; if (!useApp.getState().places.size && !moved.current) map.setView([trip.center.lat, trip.center.lng], startZoom(trip)); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripKey]);
 

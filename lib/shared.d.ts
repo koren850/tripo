@@ -5,6 +5,8 @@ export function isLangCode(l: unknown): l is string;
 export const RTL: Set<string>;
 /** Whether a language is written right to left. */
 export function isRtl(l: string): boolean;
+/** The ready-made translation for a language, out of the codes there are; undefined when there is none. */
+export function packFor(l: string, codes: string[]): string | undefined;
 /** Text fields of a place (and the brief: text) that have translations in data.tr[<code>]. */
 export const TR_FIELDS: readonly ["name", "about", "tips", "hours", "bookHow", "why", "whyFrom", "short", "notes", "note", "text", "vegDish", "crowdTimes"];
 export function acceptedLangs(header: string | null | undefined): string[];

@@ -48,7 +48,7 @@ One Cloudflare Worker is the whole site. This page is the overview: the parts, w
 | `web/src/ui/`, `web/src/styles/`, `web/src/i18n/` | Screens, styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
 | `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-export` (moving an old trip) |
-| `translations/` | Ready-made Russian, Slovak and Ukrainian |
+| `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
 ### The shared files in lib
@@ -134,7 +134,7 @@ A stay is a place with `cat: "stay"`, the people who sleep there (`guests`) and 
 `web/src/lib/places.ts`: of the stays that list them (else all), the dated one they are in today, else one without dates, else the next one, else the last.
 
 ## Languages
-English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`. Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. Texts of places are written in one
+English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`. Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. What that dictionary lacks comes from the app's ready-made one (`translations/`, `web/src/i18n/packs.ts`), of which a phone also keeps only its own language's, and then stays English. Texts of places are written in one
 language, with translations in `tr`; when the original changes, its old translations are dropped, so nobody reads something outdated.
 
 ## Speed

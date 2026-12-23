@@ -10,7 +10,7 @@ await import("../../web/src/data/store.ts"); // first, as in the app: these file
 const { openState, tripClock, dayName, hoursText, weekOf, allDay } = await import("../../web/src/lib/open.ts");
 const { statusOf } = await import("../../web/src/ui/list/status.ts");
 const { ORDER } = await import("../../web/src/lib/visible.ts");
-const { creditOf } = await import("../../web/src/lib/places.ts");
+const { creditOf, photosSaid } = await import("../../web/src/lib/places.ts");
 const { placeIn } = await import("../../web/src/lib/placelink.ts");
 
 const at = (day, time) => { const [h, m] = time.split(":").map(Number); return { day, min: h * 60 + m }; };
@@ -91,4 +91,14 @@ test("photo credits: only what is known, and only web addresses", () => {
 test("a link to a place: any id comes back as it was, other parts of an address are left alone", () => {
   for (const id of ["tasca", "u-1a", "a:b~c@d+e"]) assert.equal(placeIn(`#place/${encodeURIComponent(id)}`), id);
   for (const hash of ["", "#settings", "#place/", "#place/%E0%A4%A"]) assert.equal(placeIn(hash), null);
+});
+
+test("a change of photos is said in words, never with their ids", () => {
+  const [a, b, c] = ["a", "b", "c"].map((x) => `asset:${x.repeat(32)}`);
+  assert.equal(photosSaid(undefined, [a, b]), "2 photos added");
+  assert.equal(photosSaid([a, b], [b, c]), "1 photo added, 1 photo removed");
+  assert.equal(photosSaid([a, b, c], []), "3 photos removed");
+  assert.equal(photosSaid([a, b], [b, a]), "in a new order");
+  assert.equal(photosSaid("", a), "1 photo added"); // the main photo is one, not a list
+  assert.equal(photosSaid(a, null), "1 photo removed");
 });

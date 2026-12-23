@@ -343,7 +343,7 @@
   "Map": "Карта",
   "Map of {city}": "Карта · {city}",
   "Mark as booked": "Отметить как забронированное",
-  "Mark done": "Отметить выполненным",
+  "Mark done": "Посещено",
   "Markets": "Рынки",
   "Marks what they want to see and what is done, writes notes, and shares where to meet.": "Отмечает, что хочет увидеть и что уже сделано, пишет заметки и сообщает, где встретиться.",
   "Me": "Я",
@@ -1350,6 +1350,10 @@
   "“{title}” is back": "«{title}» возвращена",
   "“{title}” is deleted": "«{title}» удалена",
   "“{title}” is ready": "«{title}» готова",
-  "✨ Assistant’s picks": "✨ Выбор ассистента"
+  "✨ Assistant’s picks": "✨ Выбор ассистента",
+  "in a new order": "в новом порядке",
+  "photo credits": "авторы фото",
+  "{n} photo added|{n} photos added": "добавлено {n} фото|добавлено {n} фото|добавлено {n} фото|добавлено {n} фото",
+  "{n} photo removed|{n} photos removed": "удалено {n} фото|удалено {n} фото|удалено {n} фото|удалено {n} фото"
  }
 }

@@ -117,13 +117,14 @@ Replacing the English text without `tr` drops its old translations; `append` kee
 ## Languages
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (about a
   thousand the first time, so in several calls); translate them (Claude does it) → `set_ui_strings {lang: "he", name: "עברית", strings: {…}}`
-  (the name in that language). It appears in every phone's language picker at once; no deploy. Ready-made Russian, Slovak
-  and Ukrainian, and how to put them into a trip: [translations/](../translations/README.md).
+  (the name in that language). It appears in every phone's language picker at once; no deploy. Hebrew, Russian, Slovak
+  and Ukrainian come with the app and fill whatever the trip hasn't translated: there it is enough to add the language
+  ([translations/](../translations/README.md)).
 - **The trip's name in it:** `update_trip_config {local: {…, he: {title, city}}}`.
 - **Places:** `list_places {untranslated: "he"}` lists what's missing; then `update_place {id, fields: {tr: {he: {name, about, tips, …}}}}`
   (the translatable fields are `TR_FIELDS` in `lib/shared.js`).
 - **Brief:** `update_trip_brief {tr: {he: {text}}}`.
-- **Plurals:** a text like `{n} device|{n} devices` takes the language's forms in the order one|few|many|other
+- **Plurals:** a text like `{n} device|{n} devices` takes the language's forms in the order zero|one|two|few|many|other
   (only those the language has, e.g. Hebrew `מכשיר אחד|{n} מכשירים`).
 - English is always there. A language can't be removed yet; nobody has to use it.
 

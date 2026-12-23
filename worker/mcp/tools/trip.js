@@ -3,14 +3,14 @@ import { ICONS, TEMPLATES } from "../../../lib/schema.js";
 import { OFFLINE, countTiles } from "../../../lib/geo.js";
 import { presetConfig } from "../../../lib/presets.js";
 import { checkTripConfig, isLangCode, tripCategories } from "../../../lib/shared.js";
+import { assetJson, packOf } from "../../packs.js";
 import { list, read } from "../../trip/store.js";
 import { BASE_VERSION, MAX_CHARS, based, change, done, failed, fit, outcome, plain, settings, stored, text, travellers, within } from "../common.js";
 import { instructions } from "../instructions.js";
 
 /** Every English text of the app (the build writes the list), or [] when it can't be read now. */
 async function uiKeys(X) {
-  const r = await X.env?.ASSETS?.fetch(new Request("https://assets/i18n-keys.json")).catch(() => null);
-  const keys = r?.ok && (r.headers.get("content-type") || "").includes("json") ? await r.json().catch(() => null) : null;
+  const keys = await assetJson(X.env, "/i18n-keys.json");
   return Array.isArray(keys) ? keys : [];
 }
 
@@ -125,24 +125,24 @@ export const trip = {
   },
   list_languages: {
     kind: { title: "List languages", reads: true },
-    description: "The languages this trip's app offers (English is built in), with how much of the app's text each has translated.",
+    description: "The languages this trip's app offers (English is built in), with how much of the app's text each has translated (by the trip, or ready-made with the app).",
     inputSchema: { type: "object", properties: {} },
     async run(a, X) {
       const keys = await uiKeys(X);
-      const langs = list(X.db, "i18n").map(({ id, data }) => ({ code: id, name: data.name, translated: keys.filter((k) => data.strings?.[k]).length, of: keys.length }));
+      const langs = await Promise.all(list(X.db, "i18n").map(async ({ id, data }) => { const ready = await packOf(X.env, id); return { code: id, name: data.name, translated: keys.filter((k) => data.strings?.[k] || ready[k]).length, of: keys.length }; }));
       return stored({ languages: [{ code: "en", name: "English", builtIn: true }, ...langs] });
     },
   },
   get_ui_strings: {
     kind: { title: "Read interface texts", reads: true },
-    description: "The app's interface texts for one language: English text → translation. missing:true returns only the English texts not translated yet (translate those, then set_ui_strings, and ask again until none are left). Plural texts are \"one|other\" in English; translate them as the language's plural forms joined by | in Intl.PluralRules order one|few|many|other. Keep {placeholders} exactly.",
+    description: "The app's interface texts for one language: English text → translation. missing:true returns only the English texts not translated yet, neither here nor in the app's own ready-made translations, which fill any gap by themselves (translate those, then set_ui_strings, and ask again until none are left). Plural texts are \"one|other\" in English; translate them as the language's plural forms joined by | in Intl.PluralRules order zero|one|two|few|many|other, only those it has (Hebrew: one|two|other). Keep {placeholders} exactly.",
     inputSchema: { type: "object", properties: { lang: { type: "string", description: "a language code, e.g. de or pt-BR" }, missing: { type: "boolean" }, cursor: { type: "string", description: "for the next page: the `next` of the one before" } }, required: ["lang"] },
     async run(a, X) {
       if (!isLangCode(a.lang)) return failed("lang must be a language code, e.g. de or pt-BR");
       if (a.lang === "en") return failed("English is the app's own language: nothing to translate");
-      const keys = a.missing ? await uiKeys(X) : [];
+      const keys = a.missing ? await uiKeys(X) : [], ready = a.missing ? await packOf(X.env, a.lang) : {};
       const d = /** @type {any} */ (read(X.db, "i18n", a.lang)?.data || {}), strings = d.strings || {};
-      const all = (a.missing ? keys.filter((k) => !strings[k]) : Object.keys(strings)).sort(), rest = a.cursor ? all.filter((k) => k > String(a.cursor)) : all;
+      const all = (a.missing ? keys.filter((k) => !strings[k] && !ready[k]) : Object.keys(strings)).sort(), rest = a.cursor ? all.filter((k) => k > String(a.cursor)) : all;
       const shown = fit(rest.map((k) => (a.missing ? [k] : [k, strings[k]])), Infinity), next = shown.length < rest.length ? { next: shown[shown.length - 1][0] } : {};
       return stored(a.missing ? { lang: a.lang, count: all.length, missing: shown.map(([k]) => k), ...next } : { lang: a.lang, name: d.name, count: all.length, strings: Object.fromEntries(shown), ...next },
         shown.length < rest.length && `${shown.length} of ${all.length} texts are here. For more, call this again with cursor: the value of "next".`);

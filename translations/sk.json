@@ -1350,6 +1350,10 @@
   "“{title}” is back": "„{title}“ je späť",
   "“{title}” is deleted": "„{title}“ je odstránený",
   "“{title}” is ready": "„{title}“ je pripravený",
-  "✨ Assistant’s picks": "✨ Tipy asistenta"
+  "✨ Assistant’s picks": "✨ Tipy asistenta",
+  "in a new order": "v novom poradí",
+  "photo credits": "autori fotiek",
+  "{n} photo added|{n} photos added": "pridaná {n} fotka|pridané {n} fotky|pridanej {n} fotky|pridaných {n} fotiek",
+  "{n} photo removed|{n} photos removed": "odstránená {n} fotka|odstránené {n} fotky|odstránenej {n} fotky|odstránených {n} fotiek"
  }
 }

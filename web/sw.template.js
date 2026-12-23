@@ -4,10 +4,12 @@
 //   starts instantly, even on slow internet or none. Every page address (/, /<slug>/) is the same app page.
 // - Photos: from the trip's own cache (tm-media-<trip id>), which the app fills (web/src/data/media.ts); one that isn't
 //   there yet is fetched and kept. Their addresses never change (a new photo gets a new id), so a saved copy is always right.
+// - Ready-made translations: the app keeps the one it needs itself (web/src/i18n/packs.ts), so its requests go to the network.
 // - Live data and the Worker's own pages (/api, /t, /join, /setup, /mcp) are never answered from here.
 const VERSION = "__VERSION__";
 const SHELL_NAME = "tm-shell-", SHELL = SHELL_NAME + VERSION;
 const WORKER = /^\/(api|t|join|setup|mcp)(\/|$)/;
+const PACK = /^\/assets\/lang-[^/]+\.json$/;
 const PHOTO = /^\/t\/([a-z0-9]+)\/api\/blob\/[0-9a-f]{32}(-s)?$/;
 const inflight = new Map(); // photos being fetched right now
 
@@ -50,7 +52,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return;
   const p = url.pathname;
   if (PHOTO.test(p) && req.mode !== "navigate") { e.respondWith(photo(req, p, `tm-media-${PHOTO.exec(p)[1]}`)); return; }
-  if (WORKER.test(p) || p === "/sw.js") return;
+  if (WORKER.test(p) || PACK.test(p) || p === "/sw.js") return;
 
   if (req.mode === "navigate") {
     // Instant start from the saved shell; the network is only needed the very first time.
