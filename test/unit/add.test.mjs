@@ -15,6 +15,9 @@ const { readLink, shortLink } = await import("../../web/src/ui/add/link.ts");
 const { guessCat } = await import("../../web/src/ui/add/guess.ts");
 const { finder } = await import("../../web/src/ui/add/dupes.ts");
 const { plan, toSave, imports } = await import("../../web/src/ui/add/plan.ts");
+const { dateSlip } = await import("../../web/src/ui/add/dates.ts");
+const { draftOf, keepDraft } = await import("../../web/src/ui/add/drafts.ts");
+const { useApp } = await import("../../web/src/data/store.ts");
 const { setCategories } = await import("../../web/src/lib/places.ts");
 const { search, setGeocoder, GeocodeError } = await import("../../web/src/lib/geocode.ts");
 
@@ -63,6 +66,10 @@ test("CSV: separators, quotes, decimal commas, WKT, one column for both, links, 
   assert.deepEqual(read('title,coordinates\nA,"38.71, -9.14"\nB,\n').places, [{ name: "A", lat: 38.71, lng: -9.14 }, { name: "B" }]);
   assert.deepEqual(read("Title,Note,URL\nLua,,\"https://www.google.com/maps/place/Lua/@38.7,-9.1,17z\"\n").places, [{ name: "Lua", lat: 38.7, lng: -9.1, gmaps: "https://www.google.com/maps/place/Lua/@38.7,-9.1,17z" }]);
   assert.equal(readPlaces(new Uint8Array([...file("name,address\nCaf"), 0xe9, ...file(",x\n")])).places[0].name, "Café");
+  // Google My Maps writes lines and areas into the same column
+  const lines = read('WKT,name\n"LINESTRING (-9.14 38.71, -9.15 38.72)",Route\n"POLYGON ((1 2, 3 4, 1 2))",Area\n"POINT (-9.14 38.71)",Mill\n');
+  assert.deepEqual([lines.lines, lines.places.map((p) => p.name)], [2, ["Mill"]]);
+  fails('name,lat,lng\n"A,38.7,-9.1\nB,38.8,-9.2\nC,38.9,-9.3\n', "broken"); // a quote that never closes
   fails("one,two\n1,2\n", "columns"); fails("name,colour\nA,red\n", "columns"); fails("just some words", "unknown"); fails("  ", "empty"); fails("name,lat,lng\n", "empty");
 });
 test("a big file: only so many come in, and the rest is counted; long texts are cut", () => {
@@ -101,10 +108,50 @@ test("already on the map: by name and position together", () => {
   assert.equal(id({ name: "Café do Sol", ...at(38.75, -9.14) }), undefined, "another branch");
   assert.equal(id({ name: "Sol (Café do Sol)", ...at(38.7101, -9.14) }), "a");
   assert.equal(id({ name: "Bookshop", ...at(38.7101, -9.14) }), undefined, "a neighbour");
-  assert.equal(id({ name: "Renamed", ...at(38.71, -9.14) }), "a");
+  assert.equal(id({ name: "Bookshop", ...at(38.71, -9.14) }), undefined, "another shop in the same building");
+  assert.equal(look.beside({ name: "Bookshop", ...at(38.71, -9.14) })?.id, "a");
+  assert.equal(look.beside({ name: "Bookshop", ...at(38.7101, -9.14) }), null);
+  assert.equal(id({ name: "", ...at(38.71, -9.14) }), "a", "only a point");
+  assert.equal(id({ name: "38.71000, -9.14000", ...at(38.71, -9.14) }), "a", "its coordinates for a name");
   assert.equal(id({ name: "bar", ...at(1, 1) }), "b");
   assert.equal(id({ name: "", ...at(1, 1) }), undefined);
   assert.equal(id({ name: "Café do Sol", ...at(38.71, -9.14) }, "a"), undefined);
+});
+
+test("an import: different places at one point all come in", () => {
+  const spot = at(38.72, -9.14), here = new Map([["x", { name: "Tasca", cat: "food", ...spot }]]);
+  const { rows } = plan(["Shoe shop", "Book shop", "Book shop", "Tasca"].map((name) => ({ name, ...spot })), here, "sight");
+  assert.deepEqual(rows.map((r) => [r.on, r.again, r.twin?.id, r.beside]), [[true, false, undefined, "Tasca"], [true, false, undefined, "Tasca"], [false, true, undefined, "Tasca"], [false, false, "x", ""]]);
+});
+
+test("the dates of a stay: what can't be saved is said", () => {
+  const trip = { start: "2027-04-10", end: "2027-04-15" }, none = { from: "", to: "" };
+  const slip = (from, to, was = none, of = trip) => { const s = dateSlip({ from, to }, was, of); return s && `${s.at} ${s.why}`; };
+  assert.equal(slip("2027-04-10", "2027-04-15"), null);
+  assert.equal(slip("2027-04-12", ""), null);
+  assert.equal(slip("2027-04-12", "2027-04-11"), "to order");
+  assert.equal(slip("2027-05-10", "2027-05-07"), "from outside");
+  assert.equal(slip("", "2027-04-12"), "from alone");
+  assert.equal(slip("2030-01-01", "2030-01-02", none, {}), null, "a trip without dates");
+  const old = { from: "2027-04-08", to: "2027-04-12" };
+  assert.equal(slip(old.from, old.to, old), null, "saved earlier: other changes still go");
+  assert.equal(slip(old.from, "2027-04-11", old), null);
+  assert.equal(slip("2027-04-14", old.to, old), "to order", "the check-in moved past the check-out");
+});
+
+test("drafts: two people on one phone keep their own", (c) => {
+  let clock = Date.now(); c.mock.method(Date, "now", () => ++clock); // no two in the same moment
+  const store = new Map(), was = globalThis.localStorage;
+  globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) });
+  const as = (meId) => useApp.setState({ meId }), keep = (id, x) => keepDraft(id, { start: /** @type {any} */ ({}), values: x });
+  try {
+    as("anna"); keep(null, "Anna's");
+    as("ben"); assert.equal(draftOf(null), null);
+    for (let i = 0; i < 12; i++) keep(`p${i}`, i);
+    keep(null, "Ben's"); assert.equal(draftOf(null)?.values, "Ben's"); keepDraft(null, null); assert.equal(draftOf(null), null);
+    assert.deepEqual([draftOf("p0"), draftOf("p11")?.values], [null, 11], "only the latest of one person");
+    as("anna"); assert.equal(draftOf(null)?.values, "Anna's");
+  } finally { as(null); globalThis.localStorage = was; }
 });
 
 test("an import: what is ticked, groups, documents the server takes, and finding it again", () => {
@@ -113,10 +160,10 @@ test("an import: what is ticked, groups, documents the server takes, and finding
   assert.deepEqual(rows.map((r) => [r.twin?.id, r.again, r.on]), [["x", false, false], [undefined, false, true], [undefined, true, false], [undefined, false, true]]);
   assert.deepEqual([cats, count.get("Eat")], [{ "": { cat: "sight", sub: "" }, Eat: { cat: "food", sub: "" }, Museums: { cat: "museum", sub: "museums" } }, 1]);
   const list = toSave(rows.filter((r) => r.on), cats, { batch: "abcde12345", note: "n", lang: "sk", config: {}, at: 1000 });
-  assert.deepEqual(list, [["imp-abcde12345-2", { name: "Lua", cat: "museum", sub: "museums", ...at(38.72, -9.14), links: [{ url: "https://example.com" }], status: "check", note: "n", srcLang: "sk", order: 1001 }],
-    ["imp-abcde12345-4", { name: "Mar", cat: "sight", status: "check", note: "n", srcLang: "sk", order: 1003 }]]);
+  assert.deepEqual(list, [["imp-abcde12345-2-2", { name: "Lua", cat: "museum", sub: "museums", ...at(38.72, -9.14), links: [{ url: "https://example.com" }], status: "check", note: "n", srcLang: "sk", order: 1001 }],
+    ["imp-abcde12345-4-2", { name: "Mar", cat: "sight", status: "check", note: "n", srcLang: "sk", order: 1003 }]]);
   for (const [id, body] of list) assert.equal(checkWrite("places", id, "create", body).error, undefined);
-  assert.deepEqual(imports(new Map([...here, ...list])), [{ batch: "abcde12345", ids: list.map(([id]) => id), names: ["Lua", "Mar"], at: 1001 }]);
+  assert.deepEqual(imports(new Map([...here, ...list])), [{ batch: "abcde12345", of: 2, ids: list.map(([id]) => id), names: ["Lua", "Mar"], at: 1001 }]);
 });
 
 test("the search service: the same question once, never two in a second, and a rest when it says it is busy", async () => {

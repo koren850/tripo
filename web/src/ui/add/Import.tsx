@@ -1,12 +1,14 @@
 // Importing places from a file (lib/importers.ts reads it on this phone): choose the file, look at what is in it, take what
 // fits, and take the whole import back if it was wrong. Nothing is added before the person says so.
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { useApp } from "../../data/store";
+import { NO_FX, useApp } from "../../data/store";
 import { db, rawTripConfig } from "../../data/sync";
-import { ImportError, MAX_PLACES, readPlaces, type Parsed } from "../../lib/importers";
+import { ImportError, MAX_PLACES, readPlaces } from "../../lib/importers";
 import { CATS, SUBS, catName, hasPos, subName, type Place } from "../../lib/places";
 import { inArea } from "../../lib/trip";
 import { lang, locale, t as tt, tk, tn, useT } from "../../i18n";
+import { showAll } from "./DropPin";
+import { usePage, type Open } from "./page";
 import { groupOf, imports, newImport, plan, toSave, type Cat, type Row } from "./plan";
 
 const WRONG: Record<ImportError["code"], string> = {
@@ -24,10 +26,11 @@ function some(names: string[]) {
   return rest > 0 ? tn(rest, "{names} and {n} more", "{names} and {n} more", { names: first }) : first;
 }
 
-type Open = Parsed & { file: string; rows: Row[]; count: Map<string, number> };
 export default function Import() {
   const t = useT();
-  const [open, setOpen] = useState<Open | null>(null), [cats, setCats] = useState<Record<string, Cat>>({});
+  const open = usePage((s) => s.open), cats = usePage((s) => s.cats), here = useRef(true);
+  const setOpen = (open: Open | null) => usePage.setState({ open }), setCats = (cats: Record<string, Cat>) => usePage.setState({ cats });
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const [busy, setBusy] = useState(false), [wrong, setWrong] = useState(""), [over, setOver] = useState(false);
   const [done, setDone] = useState<{ batch: string; n: number } | null>(null);
   const owner = useApp((s) => s.role === "owner"), input = useRef<HTMLInputElement>(null), top = useRef<HTMLDivElement>(null);
@@ -39,9 +42,10 @@ export default function Import() {
     if (!file) return;
     setBusy(true); setWrong("");
     try {
-      const got = readPlaces(new Uint8Array(await file.arrayBuffer())), { cat, places: here } = useApp.getState();
+      const got = readPlaces(new Uint8Array(await file.arrayBuffer())), { cat, places } = useApp.getState();
+      if (!here.current) return; // left meanwhile
       if (!got.places.length) throw new ImportError("empty");
-      const { rows, cats, count } = plan(got.places, here, Object.hasOwn(CATS, cat) && cat !== "stay" ? cat : Object.keys(CATS).find((k) => k !== "stay") || "stay");
+      const { rows, cats, count } = plan(got.places, places, Object.hasOwn(CATS, cat) && cat !== "stay" ? cat : Object.keys(CATS).find((k) => k !== "stay") || "stay");
       setCats(cats); setOpen({ ...got, file: file.name, rows, count });
     } catch (e) { setWrong(t(e instanceof ImportError ? WRONG[e.code] : WRONG.broken)); }
     setBusy(false);
@@ -116,7 +120,7 @@ function Look({ open, cats, owner, setCats, setRows, onAdd, onOther }: { open: O
     </>
   );
 }
-function Line({ r: { p, twin, again, on }, onChange }: { r: Row; onChange: (on: boolean) => void }) {
+function Line({ r: { p, twin, again, beside, on }, onChange }: { r: Row; onChange: (on: boolean) => void }) {
   const t = useT(), at = hasPos(p as Place);
   return (
     <li><label>
@@ -126,6 +130,7 @@ function Line({ r: { p, twin, again, on }, onChange }: { r: Row; onChange: (on: 
         <span className="marks">
           {twin && <span className="badge b-check">{twin.name === p.name ? t("Already on the map") : t("Already on the map as “{name}”", { name: twin.name })}</span>}
           {again && <span className="badge b-check">{t("Twice in this file")}</span>}
+          {beside && !again && <span className="badge b-check">{t("Same spot as “{name}”", { name: beside })}</span>}
           {!at && <span className="badge b-check">{t("No pin")}</span>}
           {at && !inArea(p.lat!, p.lng!) && <span className="badge b-check">{t("Outside the trip’s map")}</span>}
         </span>
@@ -153,7 +158,7 @@ function Done({ batch, n, owner, onMore }: { batch: string; n: number; owner: bo
       <h3 id="i-done" role="status">{undone ? t("The import is taken back.") : tn(n, "{n} place added", "{n} places added")}</h3>
       {!undone && <p>{navigator.onLine ? t("Everyone on the trip sees them now or in a moment.") : t("They are on this phone. Everyone else gets them when you’re back online.")}</p>}
       <div className="row">
-        {!undone && <button type="button" className="btn primary" id="i-show" onClick={() => { const s = useApp.getState(); useApp.setState({ view: "list", sel: null, cat: "all", sub: "", snap: 1, fitTick: s.fitTick + 1 }); }}>{t("Show them on the map")}</button>}
+        {!undone && <button type="button" className="btn primary" id="i-show" onClick={() => { useApp.setState({ view: "list", sel: null, cat: "all", sub: "", q: "", fx: NO_FX, snap: 1 }); showAll(left.map((id) => all.get(id)!).filter(hasPos)); }}>{t("Show them on the map")}</button>}
         {!undone && owner && <button type="button" className="btn danger" id="i-undo" disabled={!left.length} onClick={() => { if (db.deletePlaces(left)) setUndone(true); }}>{t("Undo the import")}</button>}
         <button type="button" className="btn" id="i-more" onClick={onMore}>{t("Import another file")}</button>
       </div>
@@ -170,9 +175,10 @@ function Earlier({ owner }: { owner: boolean }) {
     <section className="earlier" aria-label={t("Earlier imports")}><h3>{t("Earlier imports")}</h3>
       <ul>{list.map((b) => (
         <li key={b.batch}>
-          <span className="what"><b>{places(b.ids.length)}</b> <span className="small">{when(b.at)}</span><span className="sub">{some(b.names)}</span></span>
+          <span className="what"><b>{b.ids.length < b.of ? t("{n} of {places}", { n: b.ids.length, places: places(b.of) }) : places(b.ids.length)}</b> <span className="small">{when(b.at)}</span><span className="sub">{some(b.names)}</span></span>
           {owner && sure !== b.batch && <button type="button" className="btn danger" onClick={() => setSure(b.batch)}>{t("Undo")}</button>}
           {sure === b.batch && <div className="note" role="alert">{tn(b.ids.length, "Remove this place for everyone, with what was written on it since?", "Remove these {n} places for everyone, with what was written on them since?")}
+            {b.ids.length < b.of && <p className="small" id="i-partly">{t("Not all of its places are here. If another phone is still sending some, they come after this, and you can undo again.")}</p>}
             <div className="row">
               <button type="button" className="btn danger" id="i-undo2" onClick={() => { if (db.deletePlaces(b.ids)) useApp.getState().toast(t("The import is taken back.")); setSure(""); }}>{t("Remove them")}</button>
               <button type="button" className="btn" autoFocus onClick={() => setSure("")}>{t("Keep")}</button>

@@ -3,7 +3,6 @@
 // A member of the trip gets only what a member may change: notes and done. What is typed is kept until it is saved or
 // thrown away (ui/add/drafts.ts). The parts of adding a place, and the import, are in ui/add/.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { create } from "zustand";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp } from "../data/store";
 import { db, uploadPhoto } from "../data/sync";
@@ -12,18 +11,17 @@ import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
 import { field, lang, locale, t as tt, useT } from "../i18n";
 import { BackBtn } from "./views";
-import { goBack } from "../lib/nav";
+import { goBack, useBackStep } from "../lib/nav";
 import { CatPick } from "./add/CatPick";
 import { usePinOnMap } from "./add/DropPin";
+import { dateSlip, type Slip } from "./add/dates";
 import { draftOf, keepDraft } from "./add/drafts";
 import { finder } from "./add/dupes";
 import { guessCat } from "./add/guess";
+import { closePage, turnTo, usePage } from "./add/page";
 import { Where, type Chosen } from "./add/Where";
 
 const Import = lazy(() => import("./add/Import"));
-/** The import is a second page of "New place". */
-const usePage = create<{ importing: boolean }>(() => ({ importing: false }));
-const turnTo = (importing: boolean) => { usePage.setState({ importing }); document.getElementById("scroll")?.scrollTo(0, 0); };
 
 export function FormHead() {
   const t = useT();
@@ -50,7 +48,8 @@ export default function FormBody() {
   const t = useT();
   const id = useApp((s) => s.formId), importing = usePage((s) => s.importing);
   const [again, setAgain] = useState(0);
-  useEffect(() => () => usePage.setState({ importing: false }), []);
+  useEffect(() => closePage, []);
+  useBackStep(importing && !id, () => turnTo(false));
   if (importing && !id) return <Suspense fallback={<div className="status">{t("Loading…")}</div>}><Import /></Suspense>;
   return <Editor key={again} id={id} startOver={() => { keepDraft(id, null); setAgain((n) => n + 1); }} />;
 }
@@ -94,13 +93,13 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const [ll, setLL] = useState(first.ll);
   const [img, setImg] = useState(first.img);
   const [photoMsg, setPhotoMsg] = useState(first.img ? t("Has a photo") : t("No photo"));
-  const [confirmDel, setConfirmDel] = useState(false), [discarding, setDiscarding] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false), [discarding, setDiscarding] = useState(false), [restarting, setRestarting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null), galRef = useRef<HTMLInputElement>(null);
   const [imgs, setImgs] = useState(first.imgs);
   const [galMsg, setGalMsg] = useState("");
   const [uploading, setUploading] = useState(0);
   const stay = f.cat === "stay";
-  const [spot, setSpot] = useState(""), [nameless, setNameless] = useState(false);
+  const [spot, setSpot] = useState(""), [nameless, setNameless] = useState(false), [slip, setSlip] = useState<Slip | null>(null);
   const values: Values = { f, guests, forList, ll, img, imgs, extra };
 
   // Kept on this phone with every change, until it is saved or thrown away.
@@ -186,6 +185,12 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     e.preventDefault();
     if (uploading) return; // a photo is still uploading: saving now would leave it out
     if (!f.name.trim()) { setNameless(true); document.getElementById("f-name")?.focus(); return; }
+    if (stay && mayEdit(role)) {
+      // A date that is only half typed reads as empty: only the field itself knows.
+      const half = (["from", "to"] as const).find((k) => document.querySelector<HTMLInputElement>(`#f-${k}`)?.validity.badInput);
+      const wrong: Slip | null = half ? { at: half, why: "half" } : dateSlip(f, opened.f.cat === "stay" ? opened.f : { from: "", to: "" }, TRIP);
+      if (wrong) { setSlip(wrong); document.getElementById(`f-${wrong.at}`)?.focus(); return; }
+    }
     const { text, body, own } = toSave(values);
     if (id) {
       const before = toSave(opened), now = useApp.getState().places.get(id);
@@ -231,7 +236,10 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   // (Someone else's change of the notes meanwhile is noticed by db.patchPlace: "Not saved" then shows both texts.)
   const notesField = <label>{t("Our notes")}<textarea id="f-notes" maxLength={3000} value={f.notes} onChange={up("notes")} placeholder={t("Anything for us: who wants it, what to order, booking ref…")} /></label>;
   const doneField = <label><input type="checkbox" id="f-done" checked={f.done} onChange={up("done")} /> {t("Done")}</label>;
-  const kept = draft && <p className="hint draft" id="f-draft"><span>{t("This is your draft from {when}.", { when: new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(draft.at) })}</span> <button type="button" className="btn" id="f-over" onClick={() => { settle(); startOver(); }}>{t("Start over")}</button></p>;
+  const kept = draft && (restarting ? <p className="hint draft" id="f-draft"><span role="alert">{t("Throw away what you typed?")}</span>
+    <button type="button" className="btn" id="f-over-no" autoFocus onClick={() => setRestarting(false)}>{t("Keep")}</button>
+    <button type="button" className="btn danger" id="f-over2" onClick={() => { settle(); startOver(); }}>{t("Start over")}</button></p>
+    : <p className="hint draft" id="f-draft"><span>{t("This is your draft from {when}.", { when: new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(draft.at) })}</span> <button type="button" className="btn" id="f-over" onClick={() => setRestarting(true)}>{t("Start over")}</button></p>);
   const saveBar: ReactNode = (
     <div className="formbar">
       {discarding ? <>
@@ -270,9 +278,11 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     <>
       <p className="note" id="f-everyone">{t("Everyone on the trip can read this, the address and the notes too. Leave door codes out if that’s not what you want.")}</p>
       <div className="row">
-        <label>{t("Check-in")}<input type="date" id="f-from" value={f.from} min={TRIP.start} max={TRIP.end} onChange={up("from")} /></label>
-        <label>{t("Check-out")}<input type="date" id="f-to" value={f.to} min={f.from || TRIP.start} onChange={up("to")} /></label>
+        <label>{t("Check-in")}<input type="date" id="f-from" value={f.from} min={TRIP.start} max={TRIP.end} aria-invalid={slip?.at === "from"} aria-describedby={slip?.at === "from" ? "f-dates-msg" : undefined} onChange={(e) => { up("from")(e); setSlip(null); }} /></label>
+        <label>{t("Check-out")}<input type="date" id="f-to" value={f.to} min={f.from || TRIP.start} aria-invalid={slip?.at === "to"} aria-describedby={slip?.at === "to" ? "f-dates-msg" : undefined} onChange={(e) => { up("to")(e); setSlip(null); }} /></label>
       </div>
+      {slip && <p className="say wrong" id="f-dates-msg" role="alert">{slip.why === "order" ? t("The check-out is before the check-in.") : slip.why === "alone" ? t("Add the check-in too, or clear the check-out.")
+        : slip.why === "half" ? t("That date isn’t complete.") : t("That day is outside the trip: {dates}.", { dates: [TRIP.start, TRIP.end].filter(Boolean).map((d) => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(d!))).join(" – ") })}</p>}
       <label>{t("Type")}<select id="f-staytype" value={f.stayType} onChange={up("stayType")}>
         {STAY_TYPES.map((k) => <option key={k} value={k}>{stayKind(k)}</option>)}
       </select></label>

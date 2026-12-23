@@ -62,13 +62,21 @@ await p.fill("#f-where", "https://example.com/menu");
 ok("a link without a place says so", await A.says("#f-where-msg", "No pin in that link"));
 
 // --- a stray tap and a reload lose nothing ---
+// Messages go after a moment, and a busy computer can miss one: the page writes them down.
+const said = /** @type {string[]} */ ([]);
+await p.exposeFunction("__said", (x) => { said.push(x); });
+await p.evaluate(() => { new MutationObserver(() => { const x = document.querySelector("#toast")?.textContent; if (x) /** @type {any} */ (window).__said(x); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
 await p.fill("#f-name", "Half typed");
 await p.evaluate(() => /** @type {any} */ (window).__map.fire("click", { latlng: { lat: 0, lng: 0 }, containerPoint: (() => { const m = /** @type {any} */ (window).__map, q = /** @type {any} */ (window).__pinPts()[0], r = m.getContainer().getBoundingClientRect(); return m.latLngToContainerPoint(m.containerPointToLatLng([q.x - r.left, q.y - r.top])); })() }));
-ok("a stray tap on a pin leaves the form, and says the draft is kept", await A.has(".dtitle") && await A.says("#toast", "Kept as a draft"));
+ok("a stray tap on a pin leaves the form, and says the draft is kept", await A.has(".dtitle") && await until(() => said.some((x) => x.includes("Kept as a draft"))), said.join(" | "));
 await p.reload(); await A.loaded();
 await openAdd();
 ok("the draft is back after a reload", await val("#f-name") === "Half typed" && await A.count("#f-draft") === 1 && await A.says("#f-ll", "38.71660"));
 await A.click("#f-over");
+ok("Start over asks first", await A.says("#f-draft", "Throw away") && await val("#f-name") === "Half typed" && (await kept()).length === 1);
+await A.click("#f-over-no");
+ok("…and Keep keeps it", await A.has("#f-over") && await val("#f-name") === "Half typed" && (await kept()).length === 1);
+await A.click("#f-over"); await A.click("#f-over2");
 ok("Start over empties it", await A.until(() => /** @type {any} */ (document.querySelector("#f-name")).value === "" && !document.querySelector("#f-draft")) && (await kept()).length === 0);
 await p.fill("#f-name", "Not this"); await A.click("#f-discard"); await A.click("#f-discard2");
 ok("Discard asks once, then forgets", await A.gone("#f") && (await kept()).length === 0);
@@ -103,6 +111,9 @@ await A.click("#f-pick"); await A.has(".crosshair"); await sleep(400);
 await p.keyboard.press("Escape");
 ok("Escape cancels it and the form is as it was", await A.gone(".crosshair") && await A.count("#f") === 1 && await A.gone("#pickHint"));
 await A.click("#f-pick"); await A.has(".crosshair"); await sleep(400);
+await p.evaluate(() => history.back());
+ok("the phone's back button cancels it too, and the form stays", await A.gone(".crosshair") && await A.count("#f") === 1 && await A.has(".spot.set") && await p.evaluate(() => !!history.state?.pt));
+await A.click("#f-pick"); await A.has(".crosshair"); await sleep(400);
 await p.mouse.click(120, 420);
 ok("a tap on the map works too", await A.gone(".crosshair") && await A.says(".spot b", "Point on the map"));
 await p.fill("#f-name", "Offline find"); await save();
@@ -113,7 +124,19 @@ ok("…and sent when the connection is back", !!await saved("Offline find"));
 // --- a stay: who can read it ---
 await openAdd(); await p.locator("#f-cats input[value=stay]").check({ force: true });
 ok("the stay form says that everyone can read it", await A.says("#f-everyone", "Everyone on the trip can read this") && await A.count("#f-from") === 1);
-await A.click("#f-discard").catch(() => {});
+await p.fill("#f-name", "Casa Datas");
+const { start: S, end: E } = (await get(t, "trip", "config")).data, day = (d, n) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
+const refused = async (from, to, at, says) => { await p.fill("#f-from", from); await p.fill("#f-to", to); await save(); return await A.says("#f-dates-msg", says) && await A.count("#f") === 1 && await p.evaluate((x) => document.activeElement?.id === x && document.activeElement.getAttribute("aria-invalid") === "true", at) && (await kept()).length === 1; };
+ok("a check-out before the check-in is said, and nothing is dropped", await refused(day(S, 2), day(S, 1), "f-to", "before the check-in") && await val("#f-to") === day(S, 1), await A.text("#f-dates-msg"));
+ok("…a check-in outside the trip too", await refused(day(E, 25), day(E, 22), "f-from", "outside the trip"), await A.text("#f-dates-msg"));
+ok("…and a check-out without a check-in", await refused("", day(S, 1), "f-from", "Add the check-in"), await A.text("#f-dates-msg"));
+await p.fill("#f-from", S); ok("correcting it clears the message", await A.gone("#f-dates-msg"));
+await save();
+const casa = await saved("Casa Datas");
+ok("both dates are saved", casa?.data.from === S && casa.data.to === day(S, 1), JSON.stringify(casa?.data));
+await A.has(".dtitle"); await A.click("#edit"); await A.has("#f-from"); await p.fill("#f-from", day(S, 2)); await save();
+ok("an edit that moves the check-in past the check-out is stopped", await A.says("#f-dates-msg", "before the check-in") && (await get(t, "places", casa.id)).data.to === day(S, 1));
+await A.click("#f-discard"); await A.click("#f-discard2"); await A.gone("#f");
 
 // --- import ---
 const features = [["Tasca Exemplo", 38.7100, -9.1350, "Restaurants"], ["Miradouro Novo", 38.7142, -9.1311, "Viewpoints"], ["Livraria Nova", 38.7152, -9.1322, ""], ["Livraria Nova", 38.7152, -9.1322, ""], ["Far away", 10, 10, ""]]
@@ -134,6 +157,10 @@ ok("…also in the preview", await small() === "", await small());
 ok("nothing is added by looking", await places() === n0);
 await p.locator("#i-rows input").nth(4).uncheck();
 await p.locator(".groups select").last().selectOption("shopping/books");
+await p.evaluate(() => history.back());
+ok("back goes from the preview to New place", await A.has("#f-where") && await A.gone("#i-rows"));
+await A.click("#f-import"); await A.has("#i-rows");
+ok("…and the file is still there, as it was left", await p.evaluate(() => [...document.querySelectorAll("#i-rows input")].map((x) => +/** @type {any} */ (x).checked).join("")) === "01100" && await p.locator(".groups select").last().inputValue() === "shopping/books");
 await A.click("#i-add");
 ok("the ticked ones are added", await A.says("#i-done", "2 places added") && await until(async () => await places() === n0 + 2));
 const novo = await saved("Miradouro Novo"), livraria = await saved("Livraria Nova");
@@ -145,7 +172,12 @@ ok("Undo takes the whole import back", await A.says("#i-done", "taken back") && 
 for (const [name, text] of [["m.kml", `<kml><Document><Folder><name>Museums</name><Placemark><name>K one</name><Point><coordinates>-9.131,38.7171</coordinates></Point></Placemark></Folder></Document></kml>`],
   ["m.gpx", `<gpx><wpt lat="38.7181" lon="-9.1321"><name>G one</name></wpt></gpx>`], ["m.csv", "name;latitude;longitude\nC one;38,7191;-9,1331\nC two;;\n"]]) {
   await toImport(); await give(A, name, text); await A.has("#i-rows"); await A.click("#i-add");
-  ok(`${name} comes in`, await A.has("#i-done") && !!await saved(`${name[2].toUpperCase()} one`));
+  const added = await A.has("#i-done"), there = !!await saved(`${name[2].toUpperCase()} one`);
+  ok(`${name} comes in`, added && there, added && there ? "" : `added ${added}, on the server ${there}, waiting ${(await waiting(A)).length}, ${await A.text("#app .sheet")}`);
+  if (name !== "m.gpx") continue;
+  await A.click("#i-show"); await A.gone(".import"); await sleep(600);
+  const { zoom, y } = await p.evaluate(() => { const m = /** @type {any} */ (window).__map; return { zoom: m.getZoom(), y: m.latLngToContainerPoint([38.7181, -9.1321]).y / innerHeight }; });
+  ok("Show them on the map shows the imported ones, above the list", zoom >= 15 && y > 0.1 && y < 0.5, `${zoom} ${y}`);
 }
 const B = await open(t, "ben");
 await toImport(B);
@@ -153,8 +185,14 @@ ok("an editor sees the imports, and that only the owner can take them back", awa
 await give(B, "b.csv", "name,lat,lng\nB one,38.72,-9.135\n");
 ok("…and is told before adding", await B.has("#i-owner"));
 await B.click("#i-add"); await saved("B one");
+// half of an import, as another phone sees it while the rest is being sent
+for (const n of [1, 2]) ok(`half an import, ${n}`, (await A.api("PUT", `doc/places/imp-halfimport-${n}-5`, { name: `H${n}`, cat: "food", order: n })).status === 200);
 const A2 = await tab(A); await p.close(); await A2.p.goto(A2.outside && `${process.env.BASE}/${t.slug}/`); await A2.loaded();
 await toImport(A2);
+ok("an import that isn't all here says so", await A2.until(() => (document.querySelector(".earlier li:last-child")?.textContent || "").includes("2 of 5 places")), await A2.text(".earlier"));
+await A2.click(".earlier li:last-child .danger");
+ok("…also before it is taken back", await A2.says("#i-partly", "Not all of its places are here"));
+await A2.click("#i-undo2");
 ok("the owner finds every import again, an editor's too", await A2.until(() => document.querySelectorAll(".earlier li").length === 4), await A2.text(".earlier"));
 await A2.click(".earlier li:first-child .danger"); await A2.click("#i-undo2");
 ok("…and takes one back", await until(async () => !(await docs(t)).some((d) => d.data?.name === "B one" && !d.deleted)) && await A2.count(".earlier li") === 3);

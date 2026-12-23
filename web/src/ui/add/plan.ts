@@ -1,14 +1,15 @@
 // From a file's places to what is saved, without a screen: which are on the map already, which category each group gets, the
-// documents, and which import a place came from. An import marks its places in their ids ("imp-<import>-<n>"), so the whole
-// of it can be taken back later, on any phone, also after a restart.
+// documents, and which import a place came from. An import marks its places in their ids ("imp-<import>-<n>-<how many>"), so the
+// whole of it can be taken back later, on any phone, also after a restart.
 import { checkWrite, placeContext } from "../../../../lib/schema.js";
 import type { Imported } from "../../lib/importers";
 import { hasPos, type Place } from "../../lib/places";
 import { finder } from "./dupes";
 import { guessCat } from "./guess";
 
-/** twin: the place on the map it looks the same as; again: it is in the file twice. */
-export type Row = { n: number; p: Imported; twin: { id: string; name: string } | null; again: boolean; on: boolean };
+/** twin: the place on the map it looks the same as; again: it is in the file twice;
+ *  beside: another place on the map at the very same point (still ticked). */
+export type Row = { n: number; p: Imported; twin: { id: string; name: string } | null; again: boolean; beside: string; on: boolean };
 export type Cat = { cat: string; sub: string };
 export const GROUPS = 12; // more folders or types than this are one group
 
@@ -17,7 +18,7 @@ export function plan(found: Imported[], places: Map<string, Place>, other: strin
   const rows: Row[] = found.map((p, n) => {
     const twin = here.find(p), again = !twin && !!file.find(p);
     file.add(String(n), p);
-    return { n, p, twin: twin && { id: twin.id, name: twin.name }, again, on: !twin && !again };
+    return { n, p, twin: twin && { id: twin.id, name: twin.name }, again, beside: (!twin && here.beside(p)?.name) || "", on: !twin && !again };
   });
   // The file's folders or types, the biggest first, each with the category that seems to fit.
   const count = new Map<string, number>();
@@ -31,11 +32,11 @@ export function plan(found: Imported[], places: Map<string, Place>, other: strin
 export const groupOf = (p: Imported, cats: Record<string, Cat>) => (p.group && Object.hasOwn(cats, p.group) ? p.group : "");
 
 export const newImport = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
-const FROM = /^imp-([a-z0-9]{10})-\d+$/;
+const FROM = /^imp-([a-z0-9]{10})-\d+-(\d+)$/;
 /** The documents, each checked as the server will. config: the trip's settings as stored. */
 export function toSave(rows: Row[], cats: Record<string, Cat>, { batch, note, lang, config, at = Date.now() }: { batch: string; note: string; lang: string; config: Record<string, unknown>; at?: number }): [string, Record<string, unknown>][] {
   const ctx = placeContext(config);
-  return rows.flatMap(({ p, n }): [string, Record<string, unknown>][] => {
+  const list = rows.flatMap(({ p, n }): [string, Record<string, unknown>][] => {
     const { cat, sub } = cats[groupOf(p, cats)], id = `imp-${batch}-${n + 1}`;
     const body: Record<string, unknown> = {
       name: p.name, cat, ...(sub ? { sub } : {}), ...(hasPos(p as Place) ? { lat: p.lat, lng: p.lng } : {}),
@@ -45,14 +46,16 @@ export function toSave(rows: Row[], cats: Record<string, Cat>, { batch, note, la
     for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
     return checkWrite("places", id, "create", body, ctx).error ? [] : [[id, body]];
   });
+  return list.map(([id, body]) => [`${id}-${list.length}`, body]);
 }
-/** The imports whose places are (partly) still on the map, the latest first. */
+/** of: how many it had. Fewer are here when some were deleted, or are still being sent by the phone that added them.
+ *  The imports whose places are (partly) still on the map, the latest first. */
 export function imports(places: Map<string, Place>) {
-  const by = new Map<string, { batch: string; ids: string[]; names: string[]; at: number }>();
+  const by = new Map<string, { batch: string; of: number; ids: string[]; names: string[]; at: number }>();
   for (const [id, p] of places) {
-    const batch = FROM.exec(id)?.[1];
+    const [, batch, of] = FROM.exec(id) || [];
     if (!batch) continue;
-    const b = by.get(batch) || { batch, ids: [], names: [], at: Infinity };
+    const b = by.get(batch) || { batch, of: Number(of), ids: [], names: [], at: Infinity };
     b.ids.push(id); b.names.push(p.name); b.at = Math.min(b.at, p.order ?? Infinity);
     by.set(batch, b);
   }

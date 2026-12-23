@@ -6,6 +6,7 @@ import { db, refresh } from "./data/sync";
 import { HERE } from "./data/here";
 import type { Rejected } from "./data/outbox";
 import { VisibleContext, useComputeVisible } from "./lib/visible";
+import { stepBack } from "./lib/nav";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
 import { DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
@@ -111,8 +112,9 @@ function NotSaved() {
   );
 }
 
-/* The phone's back button/gesture closes the current screen instead of leaving the app. One history entry is kept
-   while any screen other than the list is open; the in-app Back button uses the same entry. */
+/* The phone's back button/gesture closes the current screen instead of leaving the app. A step inside a screen
+   goes first (lib/nav.ts). One history entry is kept while any screen other than the list is open; the in-app Back button
+   uses the same entry. */
 function useBackButton(view: View) {
   const prev = useRef<View>("list");
   useEffect(() => {
@@ -124,7 +126,7 @@ function useBackButton(view: View) {
     const onPop = () => {
       const s = useApp.getState();
       if (s.view === "list") return;
-      s.back();
+      stepBack();
       if (useApp.getState().view !== "list") history.pushState({ pt: 1 }, ""); // still inside a screen: keep one entry
     };
     addEventListener("popstate", onPop);

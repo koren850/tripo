@@ -167,7 +167,8 @@ function gpx(root: Tag): Parsed {
 }
 
 /* ---------- CSV ---------- */
-/** Rows of cells. Quoted cells may hold the separator, line breaks and "" for a quote. */
+/** Rows of cells. Quoted cells may hold the separator, line breaks and "" for a quote. A quote that
+ *  never closes would swallow the rest of the file: that is a damaged one. */
 export function table(text: string): string[][] {
   const first = text.slice(0, 5000).replace(/"[^"]*"/g, "").split(/\r?\n|\r/).find((l) => l.trim()) || "";
   const sep = ["\t", ";", ","].reduce((a, b) => (first.split(b).length > first.split(a).length ? b : a));
@@ -182,6 +183,7 @@ export function table(text: string): string[][] {
     else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; end(); }
     else cell += c;
   }
+  if (quoted) throw new ImportError("broken");
   end();
   return rows;
 }
@@ -191,7 +193,15 @@ function csv(text: string): Parsed {
   if (cols.length < 2 && !has("name")) throw new ImportError("unknown");
   if (!has("name") && !has("address")) throw new ImportError("columns");
   if (!(has("lat") && has("lng")) && !has("at") && !has("address") && !has("url")) throw new ImportError("columns");
-  return { places: rows.flatMap((r) => { const v: Values = {}; cols.forEach((c, i) => { v[c] ||= r[i] || ""; }); return toPlace(v, null) || []; }), lines: 0, more: 0 };
+  const out: Parsed = { places: [], lines: 0, more: 0 };
+  for (const r of rows) {
+    const v: Values = {};
+    cols.forEach((c, i) => { v[c] ||= r[i] || ""; });
+    if (/^(MULTI)?(LINESTRING|POLYGON)\b/i.test(pick(v, "at"))) { out.lines++; continue; } // (Google My Maps writes them so)
+    const p = toPlace(v, null);
+    if (p) out.places.push(p);
+  }
+  return out;
 }
 
 /* ---------- any file ---------- */

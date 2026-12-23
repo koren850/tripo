@@ -1,5 +1,5 @@
 // Is this place on the map already? By name and position together: two branches of one café are two places, and so are two
-// shops in one building.
+// shops in one building, also when a list gives the whole building one point.
 import { distanceM } from "../../../../lib/geo.js";
 import { hasPos, type Place } from "../../lib/places";
 
@@ -12,9 +12,11 @@ const known = (id: string, p: Candidate & { tr?: Place["tr"] }): Known => ({
   id, name: p.name, at: hasPos(p as Place) ? { lat: p.lat!, lng: p.lng! } : null,
   words: [...new Set([p.name, ...Object.values(p.tr || {}).map((x) => x?.name)].map(norm).filter(Boolean))],
 });
+/** Only a point: no name, or its coordinates for one. */
+const nameless = (k: Known) => !k.words.length || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(k.name.trim());
 function same(a: Known, b: Known) {
   const m = a.at && b.at ? distanceM(a.at, b.at) : null;
-  if (m !== null && m <= SAME_SPOT_M) return true;
+  if (m !== null && m <= SAME_SPOT_M && (nameless(a) || nameless(b))) return true;
   if (a.words.some((x) => b.words.includes(x))) return m === null || m <= SAME_NAME_M;
   return m !== null && m <= ALIKE_M && a.words.some((x) => b.words.some((y) => Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))));
 }
@@ -23,6 +25,8 @@ export function finder(places: Iterable<[string, Place]>) {
   const all = [...places].map(([id, p]) => known(id, p));
   return {
     find: (c: Candidate, except?: string | null) => { const k = known("", c); return all.find((x) => x.id !== except && same(k, x)) || null; },
+    /** Another place at the very same point. */
+    beside: (c: Candidate) => { const k = known("", c); return (k.at && all.find((x) => x.at && distanceM(k.at!, x.at) <= SAME_SPOT_M)) || null; },
     add: (id: string, c: Candidate) => { all.push(known(id, c)); },
   };
 }

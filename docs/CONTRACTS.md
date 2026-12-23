@@ -306,10 +306,11 @@ By trip id, so that trips on one site never mix: the databases `tm-<id>` (the co
 "Not saved" list), the caches `tm-media-<id>` (photos) and `tm-map-<id>` (the saved map), and settings `tm.<id>.*` in
 localStorage. For the whole phone only: `tm.trips` (addresses of the known trips) and `pt.lang` (the language of pages
 without a trip). Signing out removes the copy, photos and map but not unsent edits; a deleted trip (410) takes those too.
-- `tm.<id>.drafts`: what was typed in the place form and not saved, with the place as it was when the edit began. Only the
-  person who wrote a draft gets it back; it goes when it is saved or thrown away, and after 30 days.
-- Places imported from a file have the id `imp-<import>-<n>`, the same `<import>` for all of one file, so the owner can take
-  an import back on any phone (its places are deleted). An editor can import, but not delete.
+- `tm.<id>.drafts`: what was typed in the place form and not saved, with the place as it was when the edit began. Kept per
+  person and place (`<person>|<place>`): only the person who wrote a draft gets it back. It goes when it is saved or thrown
+  away, after 30 days, and when that person has eight newer ones.
+- Places imported from a file have the id `imp-<import>-<n>-<how many>`, the same `<import>` for all of one file, so the
+  owner can take an import back on any phone (its places are deleted) and sees when not all of it is there. An editor can import, but not delete.
 - `x-base-version: 0` on an edit of a guarded text says: someone changed it since this person began to write.
 - The app takes a 404 `not_found` from `GET docs` as the end of the trip on that phone. The server must never give that
   answer for a trip that exists.
