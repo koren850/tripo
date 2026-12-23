@@ -8,8 +8,8 @@ mkdirSync(dir, { recursive: true });
 const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10), host = await freshHost();
 const trips = [];
 for (const [name, config] of [["Lisbon with friends", { start: day(-2), end: day(3) }], ["Alps, hut to hut", { city: "Dolomites", start: day(40), end: day(47), preset: "nature", color: "#237433" }],
-  ["A week by the sea with both families and the grandparents, finally", { city: "Costa Exemplo", start: day(190), end: day(197), preset: "beach", color: "#c2461f" }], ["Winter", { city: "Sankt Exemplo", start: day(-300), end: day(-294), preset: "ski", color: "#2f5fd0" }]]) {
-  const t = await sampleTrip(name); must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: name, preset: "city", color: "#0b7a69", local: null, ...config })); trips.push(t);
+  ["A week by the sea with both families and the grandparents", { city: "Costa Exemplo", start: day(190), end: day(197), preset: "beach", color: "#c2461f" }], ["Winter", { city: "Sankt Exemplo", start: day(-300), end: day(-294), preset: "ski", color: "#2f5fd0" }]]) {
+  const t = await sampleTrip(`shot ${trips.length}`); must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: name, preset: "city", color: "#0b7a69", local: null, ...config })); must(await t.api(t.owner, "PATCH", "people/mia", { max_devices: 5 })); trips.push(t);
 }
 for (const [name, config, status] of [["Road through the north", { preset: "road", color: "#8f6208" }], ["Old weekend", { preset: "city", start: "2024-05-01", end: "2024-05-03" }, "archived"], ["A mistake", {}, "deleted"]]) {
   const r = must(await host.post("/api/trips", { name, owner: "Olga", config })); if (status === "deleted") must(await host.call("DELETE", `/api/trips/${r.id}`)); else if (status) must(await host.call("PATCH", `/api/trips/${r.id}`, { status }));
@@ -48,7 +48,7 @@ async function shots(tag, options) {
   await H.p.goto(`${BASE}/#about`); await H.p.reload(); await H.has(".about"); await shot(H, "17-about");
   await H.p.evaluate((id) => localStorage.setItem(`tm.${id}.start`, "1"), trips[0].id);
   await H.p.goto(`${BASE}/${trips[0].slug}/`); await H.has("#starter"); await H.live(); await shot(H, "20-first-steps");
-  await H.p.goto(`${BASE}/${trips[0].slug}/#settings`); await H.p.reload(); await H.has("#at-trip"); await H.live(); await shot(H, "21-settings");
+  await H.p.goto("about:blank"); await H.p.goto(`${BASE}/${trips[0].slug}/#settings`); await H.has("#at-trip"); await H.live(); await shot(H, "21-settings");
   await H.p.evaluate(() => { const s = document.querySelector("#scroll"); s.scrollTop = s.scrollHeight; }); await shot(H, "22-settings-end");
   for (const [k, sel, n] of [["trip", "#tripSettings", 23], ["cover", ".swatches", 24], ["area", "#areaForm", 25], ["look", "#lookForm", 26], ["cats", ".cated", 27], ["export", "#exportAll", 28], ["import", "#tripfile", 29], ["danger", "#archiveBtn", 30], ["assist", "#assistForm", 31]]) {
     await H.click(`#at-${k}`); if (!await H.has(sel)) ok(`${tag}: ${k} opens`, false); await shot(H, `${n}-${k}`); await H.click("#back"); await H.has("#at-trip");

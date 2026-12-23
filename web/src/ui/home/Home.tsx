@@ -16,7 +16,7 @@ import { About } from "./About";
 import { TRASH_DAYS, loadTrips, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
 import { BringIn, CopyTrip, DeleteTrip, ExportTrip } from "./Move";
 import { NewTrip, Step } from "./NewTrip";
-import { Scene, colorOf } from "./Scene";
+import { COLORS, Scene, colorOf } from "./Scene";
 import { byDate, dates, dayAfter, daysBetween, today, when } from "./when";
 
 type Item = HomeTrip & { deleted_at?: number | null; elsewhere?: boolean }; // elsewhere: the host isn't in it on this device
@@ -128,7 +128,7 @@ export default function Home() {
   const foot = <footer className="homefoot">{isHost ? <a href="/#host">{t("Passkeys and log of this site")}</a> : host.need === "signin" && <a href="/#host">{t("I run this site")}</a>}<a href="/#about">{t("About")}</a></footer>;
 
   if (nothing && !isHost && state && !state.online) return shell(<Step title={t("Can’t reach the site right now")} lead={Object.keys(known()).length ? undefined : t("No trip is saved on this phone yet, so this needs a connection.")} onBack={() => history.back()}><button type="button" className="btn primary big" onClick={() => { setState(null); load(); host.reload(); }}>{t("Try again")}</button></Step>);
-  if (nothing && !isHost) return shell(<>{hostHint && <HostSignIn host={host} />}<GetIn reason="home" />{foot}</>);
+  if (nothing && !isHost) return shell(<>{hostHint && <HostSignIn host={host} />}<Scene kind="city" color={COLORS[3]} className="hello" /><GetIn reason="home" />{foot}</>);
   const more = (x: Item) => (isHost || x.role === "owner" ? () => setMenu(x.id) : undefined);
   const chosen = menu ? lists.byId.get(menu) : undefined;
   return shell(<>
@@ -141,7 +141,7 @@ export default function Home() {
       : isHost && <div className="firsttrip"><Scene color={colorOf({ id: "first" })} /><h2>{others.length ? t("You’re not in a trip on this phone") : t("Where are you going?")}</h2><p>{t("Make a map for your trip, fill it together, and take it along offline.")}</p><a className="btn primary big" href="/#new">{others.length ? t("New trip") : t("Make the first trip")}</a></div>}
     <div className="homeacts">
       {isHost && <a className="btn" href="/#import"><Icon n="bag" size={20} />{t("Bring in a trip")}</a>}
-      <a className="btn" href="/#join"><Icon n="copy" size={20} />{t("Join with a code")}</a>
+      <a className="btn" href="/#join">{t("Join with a code")}</a>
     </div>
     {allFailed && <p className="pwrong" role="alert">{t("The site’s other trips can’t be shown.")} {allFailed} <button type="button" className="linkish" onClick={loadAll}>{t("Try again")}</button></p>}
     {others.length > 0 && <section><h2>{t("Other trips on this site")}</h2><p className="small">{t("You manage them as the host. To open one, ask its owner for an invitation.")}</p><ul className="tlines">{others.map((x) => <Line key={x.id} x={x} note={`/${x.slug}/`} onMore={() => setMenu(x.id)} />)}</ul></section>}

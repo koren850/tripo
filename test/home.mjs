@@ -193,7 +193,7 @@ ok("the key isn't printed anywhere but in its box", (await H.p.evaluate((k) => d
 must(await (await freshHost()).call("DELETE", `/api/trips/${emptyAt.id}`));
 ok("a trip that is deleted closes on the open phone, with a way home", await H.has('.signedout a[href="/#trips"]', 30_000));
 await H.p.goto(`${BASE}/`); await H.has(".tcard .tmore");
-ok("it is gone from this phone's trips", !await H.count(`.tcard${card(emptyAt.id)}`) && await H.has(`#trash ${card(emptyAt.id)}`));
+ok("it is gone from this phone's trips", await H.has(`#trash ${card(emptyAt.id)}`) && await H.gone(`.tcard${card(emptyAt.id)}`));
 await H.p.focus(".tcard .tmore"); await H.p.keyboard.press("Enter"); await H.has(".pdialog .menu");
 ok("the menu opens with the keyboard and takes the focus", await H.until(() => !!document.activeElement?.closest(".pdialog")));
 await H.p.keyboard.press("Escape");
