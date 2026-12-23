@@ -18,10 +18,14 @@ let fails = 0;
 /** One line per check; a failed one makes the test fail at done(). */
 export const ok = (name, yes, info = "") => { console.log(`${yes ? "  ✓" : "  ✗"} ${name}${info !== "" ? ` — ${info}` : ""}`); if (!yes) fails++; };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Ask again until fn (may be async, may throw) answers something true. false after ms: the check that uses it fails. */
+// A test that hangs says so and fails, instead of holding up the others.
+setTimeout(() => { console.log("  ✗ not finished after 15 minutes"); process.exit(1); }, 15 * 60_000).unref();
+/** Ask again until fn (may be async, may throw) answers something true. false after ms: the check that uses it fails. A
+ *  question that gets no answer in 30 s is dropped and asked again. */
 export async function until(fn, ms = 20_000) {
   for (const end = Date.now() + ms; ;) {
-    const r = await Promise.resolve().then(fn).catch(() => false);
+    let timer; const late = new Promise((r) => { timer = setTimeout(() => r(false), 30_000); });
+    const r = await Promise.race([Promise.resolve().then(fn).catch(() => false), late]); clearTimeout(timer);
     if (r) return r;
     if (Date.now() > end) return false;
     await sleep(100);
@@ -177,11 +181,11 @@ export async function signInAs(d, who) {
 }
 /** Whether this phone soon shows that it is signed out. */
 export const isOut = (d, ms) => d.has(".signedout, .getin", ms);
-/** The trip's queue of unsent edits on this phone, as [[key, record]]. Each trip has its own database; its name holds the trip's id. */
+/** The trip's queue of unsent edits on this phone, as [[key, record]]. They have a database of their own (web/src/data/here.ts). */
 export const waiting = (d) => d.p.evaluate(async (id) => {
   const out = [];
   for (const { name } of await indexedDB.databases()) {
-    if (!name?.includes(id)) continue;
+    if (name !== `tm-edits-${id}`) continue;
     const db = await new Promise((r) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); });
     if (db.objectStoreNames.contains("ops")) await new Promise((r) => { const st = db.transaction("ops").objectStore("ops"), k = st.getAllKeys(), v = st.getAll(); st.transaction.oncomplete = () => { k.result.forEach((x, i) => out.push([String(x), v.result[i]])); r(0); }; });
     db.close();

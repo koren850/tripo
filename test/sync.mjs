@@ -4,13 +4,15 @@
 import { device, docs, done, get, isOut, ok, open, sampleTrip, signInAs, sleep, tab, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip();
-/** The queue's edits, without the ones already refused. */
-const queue = async (d) => (await waiting(d)).filter(([k]) => !/^(bad|rejected|refused|no):/.test(k));
+/** The edits still to be sent, without the ones already refused. */
+const queue = async (d) => (await waiting(d)).filter(([k]) => k.startsWith("op:"));
 const place = async (id) => (await get(t, "places", id)).data;
 const PATCHES = (id) => new RegExp(`/api/doc/places/${id}(\\?|$)`), DOCS = /\/api\/docs(\?|$)/;
 const sent = (d) => d.gone(".syncdot.warn", 40_000), unsaved = (d) => d.has("#notSaved");
 const wish = async (d, id) => { await d.toList(); await d.openPlace(id); await d.click("#tMust"); };
 const typeNotes = async (d, id, text) => { await d.toList(); await d.openPlace(id); await d.click("#edit"); await d.has("#f-notes"); await d.p.fill("#f-notes", text); await d.click('#f button[type="submit"]'); await d.gone("#f"); };
+/** Load the form while there is a connection: without the service worker (blocked in most tests) it isn't on the phone yet. */
+const loadForm = async (d) => { await d.toList(); await d.openPlace("tasca"); await d.click("#edit"); await d.has("#f-notes"); await d.toList(); };
 const signOut = async (d) => { await d.api("DELETE", "me"); return isOut(d); };
 /** The "Not saved" list: open it, read it, and drop what is in it. */
 const listed = async (d) => { await d.click("#notSaved"); await d.has("#notSavedList"); return d.text("#notSavedList"); };
@@ -60,6 +62,7 @@ await A.ctx.unroute(PATCHES("pastelaria"));
 
 // 4. Someone else changed the same notes meanwhile (409): nobody's text is overwritten, both are shown.
 await A.p.reload(); await A.loaded(); await A.live();
+await loadForm(A);
 await A.ctx.setOffline(true);
 await typeNotes(A, "tasca", "Anna wrote this offline"); await typeNotes(A, "tasca", "Anna wrote this offline, twice");
 await B.api("PATCH", "doc/places/tasca", { notes: "Ben wrote this meanwhile" });
@@ -70,6 +73,7 @@ ok("…with both texts", both.includes("Anna wrote this offline, twice") && both
 await discard(A);
 // …but a person's own two offline edits of the same notes don't refuse each other.
 await A.p.reload(); await A.loaded(); await A.live();
+await loadForm(A);
 await A.ctx.setOffline(true);
 await typeNotes(A, "tasca", "first"); await typeNotes(A, "tasca", "second");
 await A.ctx.setOffline(false);
