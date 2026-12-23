@@ -64,7 +64,7 @@ export function TripBody() {
         e.preventDefault();
         // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
         const changed = editing.draft !== editing.was;
-        if (changed) db.setBrief(editing.draft, inBase ? null : lang());
+        if (changed) db.setBrief(editing.draft, inBase ? null : lang(), editing.was);
         setEditing(null); useApp.getState().toast(changed ? t("Saved") : t("No changes"));
       }}>
         {!inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>}

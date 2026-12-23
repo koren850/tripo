@@ -6,12 +6,11 @@ import test, { after } from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, devices } from "playwright";
-import { BASE, newHost, newTrip, ok } from "./helpers.mjs";
+import { BASE, confirm, newHost, newTrip, ok, phone } from "./helpers.mjs";
 
 const browser = await chromium.launch();
 after(() => browser.close());
-const problems = [];
-after(() => assert.deepEqual(problems, []));
+const problems = []; // errors on any page: the last test looks
 
 const host = await newHost();
 /** A trip with three places and a person's invitation link: {…trip, invite(name)}. */
@@ -53,6 +52,14 @@ const edits = (page, tripId) => page.evaluate((name) => new Promise((done) => {
     st.transaction.oncomplete = () => { r.result.close(); done(k.result.map((key, i) => [key, v.result[i]])); };
   };
 }), `tm-edits-${tripId}`);
+/** A record of the trip's saved copy: "copy" (documents, roster) or "me". */
+const kept = (page, tripId, key) => page.evaluate(([name, k]) => new Promise((done) => {
+  const r = indexedDB.open(name);
+  r.onupgradeneeded = () => { r.transaction.abort(); };
+  r.onerror = () => done(null);
+  r.onsuccess = () => { const g = r.result.transaction("kv").objectStore("kv").get(k); g.onsuccess = () => { r.result.close(); done(g.result ?? null); }; };
+}), [`tm-${tripId}`, key]);
+const keptDoc = async (page, tripId, id) => (await kept(page, tripId, "copy"))?.docs.find((d) => d.id === id)?.data;
 const goList = (page) => page.evaluate(() => document.querySelector("#back")?.click());
 /** The form's code is fetched when it is first opened, and these browsers have no service worker to keep it. */
 async function warm(page) { await page.locator("#addBtn").evaluate((e) => e.click()); await page.locator("#f").waitFor(); await goList(page); await page.locator("#f").waitFor({ state: "detached" }); }
@@ -119,7 +126,7 @@ test("two edits of the same notes without a connection don't refuse each other; 
 
   await openForm(page, "a3");
   ok(await A.api(A.owner, "PATCH", "doc/places/a3", { notes: "from the owner" }));
-  await until("the owner's text arrives", () => page.evaluate((id) => new Promise((done) => { const r = indexedDB.open(`tm-${id}`); r.onsuccess = () => { const g = r.result.transaction("kv").objectStore("kv").get("copy"); g.onsuccess = () => { r.result.close(); done(g.result.docs.find((d) => d.id === "a3").data.notes === "from the owner"); }; }; }), A.id));
+  await until("the owner's text arrives", async () => (await keptDoc(page, A.id, "a3")).notes === "from the owner");
   await notes(page).fill("mine, begun before"); await save(page);
   await page.locator("#notSaved").click();
   const list = await page.locator("#notSavedList").innerText();
@@ -128,6 +135,109 @@ test("two edits of the same notes without a connection don't refuse each other; 
   await page.getByRole("button", { name: "Use mine instead" }).click();
   await idle(page, A);
   assert.equal((await A.place("a3")).notes, "mine, begun before");
+  await ctx.close();
+});
+
+test("the brief changes while someone is editing it: both texts are shown, and the other person's stays", async () => {
+  ok(await A.api(A.owner, "PATCH", "doc/trip/brief", { text: "old brief" }));
+  const ctx = await device(), page = await join(ctx, (await A.invite("Eve")).join, "a1");
+  const press = (id) => page.locator(id).evaluate((e) => e.click());
+  await press("#tripBtn"); await press("#briefEdit");
+  assert.equal(await page.locator("#bt").inputValue(), "old brief");
+  ok(await A.api(A.owner, "PATCH", "doc/trip/brief", { text: "the owner's long new brief" }));
+  await until("the owner's text arrives", async () => (await keptDoc(page, A.id, "brief"))?.text === "the owner's long new brief");
+  await page.locator("#bt").fill("old brief, plus Eve");
+  await page.evaluate(() => document.querySelector("#bf").requestSubmit());
+  await page.locator("#notSaved").click();
+  const list = await page.locator("#notSavedList").innerText();
+  assert.match(list, /old brief, plus Eve/); assert.match(list, /the owner's long new brief/);
+  const now = async () => ok(await A.api(A.owner, "GET", "docs")).docs.find((d) => d.id === "brief").data.text;
+  assert.equal(await now(), "the owner's long new brief");
+  await page.getByRole("button", { name: "Use mine instead" }).click();
+  await idle(page, A);
+  assert.equal(await now(), "old brief, plus Eve");
+  await ctx.close();
+});
+
+test("an owner back with a code: the edit waits for the passkey, also after a reload, and is then saved", async () => {
+  const ctx = await device(), page = await ctx.newPage(), was = !!(await A.place("a2")).done, tried = [];
+  /** Sign this browser in as the owner, as "add this phone" does. */
+  const withCode = async () => {
+    const { code } = ok(await A.api(A.owner, "POST", "me/code", {}));
+    await page.goto(`${BASE}/setup`);
+    assert.equal(await page.evaluate(async (c) => (await fetch("/api/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: c }) })).status, code), 200);
+    await page.goto(`${BASE}/alpha-2027/`);
+    await shown(page, "a1").waitFor({ state: "attached" });
+  };
+  // This browser's session, used from here: the passkey is not in the browser.
+  const same = async () => phone(Object.fromEntries((await ctx.cookies(BASE)).map((c) => [c.name, c.value])));
+  const usePasskey = async () => ok(await confirm(await same(), `/t/${A.id}/api`, A.owner.key));
+  const me = async () => { const m = await kept(page, A.id, "me"); return m && [m.role, m.passkey ?? null]; };
+  const isNow = (what, role, passkey) => until(what, async () => JSON.stringify(await me()) === JSON.stringify([role, passkey]));
+
+  await withCode();
+  await isNow("a viewer, asked for the passkey", "viewer", "confirm");
+  await usePasskey();
+  await page.reload();
+  await isNow("an owner", "owner", null);
+  let block = true;
+  await ctx.route("**/api/doc/**", (r) => { if (!block) tried.push(r.request().method()); return block ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable"}' }) : r.continue(); });
+  await tap(page, "a2", "#tDone");
+  await until("it waits", async () => (await edits(page, A.id)).length === 1);
+  ok(await (await same()).call("DELETE", `/t/${A.id}/api/me`));
+  await page.locator(".signedout").waitFor();
+
+  block = false;
+  await withCode();
+  await isNow("asked again", "viewer", "confirm");
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await shown(page, "a1").waitFor({ state: "attached" });
+  await page.waitForTimeout(3000); // the live connection has said who this is, and the catch-up is done
+  assert.deepEqual(await me(), ["viewer", "confirm"]);
+  const waiting = await edits(page, A.id);
+  assert.equal(waiting.length, 1); assert.ok(!waiting[0][0].startsWith("no:"), "it is not refused");
+  assert.deepEqual(tried, [], "and was not sent");
+  await usePasskey();
+  await page.reload();
+  await idle(page, A);
+  assert.equal(!!(await A.place("a2")).done, !was);
+  await ctx.close();
+});
+
+test("people who joined or changed their name while the phone was closed are known after the next start", async () => {
+  const ctx = await device(), ben = await A.invite("Benno"), page = await join(ctx, ben.join, "a1");
+  const names = async (p) => (await kept(p, A.id, "copy"))?.roster.map((x) => x.name) || [];
+  await until("a copy is saved", async () => (await names(page)).includes("Benno"));
+  await page.close();
+  await A.invite("Clio");
+  ok(await A.api(A.owner, "PATCH", `people/${ben.person.id}`, { name: "Benjamin" }));
+  const again = await ctx.newPage(), asked = [];
+  again.on("request", (r) => { if (/\/api\/docs/.test(r.url())) asked.push(new URL(r.url()).searchParams.get("since")); });
+  await again.goto(`${BASE}/alpha-2027/`);
+  await until("the new names are there", async () => { const n = await names(again); return n.includes("Clio") && n.includes("Benjamin") && !n.includes("Benno"); });
+  assert.equal(asked.length, 1); assert.notEqual(asked[0], "0");
+  await ctx.close();
+});
+
+test("a person whose language the trip doesn't have: English, and the trip is fetched whole only once", async () => {
+  const who = ok(await A.api(A.owner, "POST", "people", { name: "Noa", role: "editor", lang: "he" }));
+  const ctx = await device(), asked = [];
+  ctx.on("request", (r) => { if (/\/api\/docs/.test(r.url())) asked.push(new URL(r.url()).searchParams.get("since")); });
+  const page = await join(ctx, who.join, "a1");
+  await until("a copy is saved", async () => !!(await kept(page, A.id, "copy")));
+  await page.waitForTimeout(2000);
+  assert.deepEqual(asked, ["0"]);
+  await page.reload();
+  await shown(page, "a1").waitFor({ state: "attached" });
+  await until("the start's catch-up", () => asked.length === 2);
+  await page.waitForTimeout(2000);
+  assert.equal(asked.length, 2); assert.notEqual(asked[1], "0");
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dir]), ["en", "ltr"]);
+  // Once the trip has it, the phone follows.
+  ok(await A.api(A.owner, "POST", "admin/strings", { lang: "he", name: "עברית", strings: { Places: "מקומות" } }));
+  await page.reload();
+  await until("the person's language", () => page.evaluate(() => document.documentElement.lang === "he"));
   await ctx.close();
 });
 
@@ -273,6 +383,31 @@ test("signed out: the copy goes, unsent edits stay and are sent after signing in
   await ctx.close();
 });
 
+test("a trip the server no longer knows goes from the phone; an unsent edit stays and is not called a deleted place", async () => {
+  const ctx = await device(), page = await join(ctx, (await B.invite("Jo")).join, "b1");
+  await until("a copy is saved", async () => !!(await kept(page, B.id, "copy")));
+  // What the server answers after the 30 days, when the trip's object is empty.
+  const gone = (r) => r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not_found"}' });
+  await ctx.route("**/api/docs?**", gone); await ctx.route("**/api/doc/**", gone); await ctx.route("**/api/at/**", gone);
+  await tap(page, "b1", "#tMust");
+  await page.locator(".signedout", { hasText: "deleted" }).waitFor();
+  const left = await edits(page, B.id);
+  assert.equal(left.length, 1); assert.ok(!left[0][0].startsWith("no:"));
+  await until("the copy is gone", async () => (await kept(page, B.id, "copy")) === null);
+  assert.ok(!(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes(B.id));
+  await ctx.close();
+
+  // The same for a phone that only opens its saved copy.
+  const ctx2 = await device(), first = await join(ctx2, (await B.invite("Kit")).join, "b1");
+  await until("a copy is saved", async () => !!(await kept(first, B.id, "copy")));
+  await ctx2.route("**/api/docs?**", gone); await ctx2.route("**/api/at/**", gone);
+  await ctx2.routeWebSocket(/\/api\/live/, (ws) => ws.close());
+  await first.reload();
+  await first.locator(".signedout", { hasText: "deleted" }).waitFor();
+  assert.equal(await shown(first, "b1").count(), 0);
+  await ctx2.close();
+});
+
 test("a deleted trip goes from the phone, with everything of it and nothing of another", async () => {
   const ctx = await device();
   const a = await join(ctx, (await A.invite("Hana")).join, "a1"), b = await join(ctx, (await B.invite("Hana")).join, "b1");
@@ -289,3 +424,5 @@ test("a deleted trip goes from the phone, with everything of it and nothing of a
   assert.equal(new URL(b.url()).pathname, "/beta-new/");
   await ctx.close();
 });
+
+test("no page reported an error", () => assert.deepEqual(problems, []));

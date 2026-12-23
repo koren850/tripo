@@ -23,7 +23,7 @@ export { uploadPhoto } from "./media";
 
 type Data = Record<string, unknown>;
 type Doc = { col: string; id: string; version: number; seq: number; deleted?: boolean; data: Data | null };
-type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" };
+type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" }; // also the saved record ME
 
 // One record, so that the documents and how far they go are always saved together. lang: of the translations in it.
 type Copy = { docs: Doc[]; seq: number; epoch: string; roster: Member[]; lang: string };
@@ -178,6 +178,14 @@ async function signedOut() {
   await clear(idb).catch(() => {});
   if ("caches" in window) await dropFiles();
 }
+/** The server knows no such trip: deleted so long ago that nothing of it is left there. The copy goes; unsent edits stay,
+ *  because this is less certain than the server saying that it was deleted. */
+async function tripGone() {
+  if (over) return;
+  stop({ deleted: true, error: t("This trip was deleted"), pending: outbox.length });
+  await clear(idb).catch(() => {});
+  await wipe(HERE.id, true);
+}
 /** Everything of this trip goes, unsent edits too; other trips on this phone are not touched. */
 async function tripDeleted() {
   if (over) return;
@@ -194,19 +202,22 @@ async function ended(r: Response, body: { error?: unknown } | null) {
 }
 
 /* ---------- who this device is: from a catch-up or the live connection's hello ---------- */
+/** An owner who still has to use their passkey is a viewer until then: their waiting edits would all be refused. (An
+ *  editor who was offered to become an owner also has `passkey`, and goes on editing.) */
+const waitsForPasskey = () => { const { role, passkey } = useApp.getState(); return role === "viewer" && !!passkey; };
 /** Id, name, role and language of the signed-in person. Returns true when their language changed on another device (this
  *  one then switches and fetches the texts in it). */
 function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string }): boolean {
   const { me } = j, first = !meConfirmed, st = useApp.getState();
   meConfirmed = true;
-  const changed = st.meId !== me.id || st.me !== me.name;
-  useApp.setState({ meId: me.id, me: me.name, role: me.role, ...(j.sid ? { mySession: j.sid } : { passkey: me.passkey || null }), ...(me.role === "owner" ? { passkey: null } : {}), status: j.status === "archived" ? "archived" : "active" });
+  const changed = st.meId !== me.id || st.me !== me.name, may = st.role !== me.role || st.passkey !== (me.passkey || null);
+  useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active" });
   if (me.role === "owner" && st.role !== "owner") checkSecurity();
-  set(ME, { id: me.id, name: me.name, role: me.role }, idb).catch(() => {});
+  set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (changed) publish();
-  if (changed || first) flush(); // edits may have been waiting to know who is signed in
-  // The person's language follows them across devices.
-  if (isLang(j.lang) && j.lang !== lang() && !langLocal) {
+  if (changed || may || first) flush(); // edits may have been waiting to know who is signed in, or for the passkey
+  // The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
+  if (isLang(j.lang) && (j.lang === "en" || docs.get(pathOf("i18n", j.lang))?.data) && j.lang !== lang() && !langLocal) {
     local.set("lang", j.lang);
     setLang(j.lang).then(() => pull(true)).catch(() => {});
     return true;
@@ -217,6 +228,11 @@ function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string }): bo
 /* ---------- catch-up over HTTP ---------- */
 let pulling: Promise<void> | null = null, pullAgain = false;
 let needFull = false; // a full catch-up is owed (asked for, and not done yet)
+// Changes of people don't move seq, and only screens that show people hear of them. So the names here, and what is asked
+// of an owner, are fetched once at every start, and again when the app comes back or reconnects after this long.
+const STALE = 30 * 60_000;
+let pulledAt = 0;
+const stale = () => Date.now() - pulledAt > STALE;
 let pullWait = 0, pullT: number | undefined; // > 0: the last catch-up failed and will be tried again
 /** A failed catch-up is repeated until one works; while the app is hidden or offline it waits for wake(). */
 const retryPull = () => { if (navigator.onLine && document.visibilityState === "visible") pull().catch(() => {}); };
@@ -233,6 +249,7 @@ export function pull(full = false): Promise<void> {
     const r = await fetch(api(`docs?since=${since}&epoch=${encodeURIComponent(from)}&lang=${asked}`), { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(since ? 20_000 : 60_000) });
     const j = await r.json().catch(() => null);
     if (over || await ended(r, j)) return;
+    if (r.status === 404 && j?.error === "not_found") { await tripGone(); return; }
     if (!r.ok || !Array.isArray(j?.docs) || !j.me) throw new Error("unavailable");
     if (epoch !== from) { pullAgain = true; return; } // the trip was replaced while this was on its way
     const replace = j.epoch !== from; // the server then sent everything
@@ -247,7 +264,7 @@ export function pull(full = false): Promise<void> {
     if (changed) publish();
     useApp.setState({ loaded: true, error: null, lastSync: Date.now() }); // after publish: "loaded" means the places are there
   })().then(() => {
-    pullWait = 0; clearTimeout(pullT);
+    pullWait = 0; clearTimeout(pullT); pulledAt = Date.now();
   }, (e) => {
     needFull ||= all;
     pullWait = Math.min(pullWait * 2 || 2000, 60_000);
@@ -310,6 +327,8 @@ async function send(op: Op): Promise<boolean> {
   // Busy, or an answer that isn't our API's (captive portal, proxy, firewall page): keep the edit and try again later.
   // A full trip (507) is an answer: waiting would hold back the edits behind it, deletes among them.
   if (r.ok ? !res?.ok : !res?.error || r.status === 401 || r.status === 410 || r.status === 429 || (r.status >= 500 && res.error !== "quota")) return false;
+  // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
+  if (r.status === 404) { try { await pull(); } catch { return false; } if (over) return false; }
   const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
   if (now?.seq && now.data !== undefined) { apply({ col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data }); persist(); }
   if (r.ok) { await box.sent(op.key, res); return true; }
@@ -349,10 +368,10 @@ async function flush() {
   let retry = false;
   try {
     await box.sending(async () => {
-      while (!over) {
+      while (!over && !waitsForPasskey()) { // whoAmI() flushes again
         const op = await box.claim();
         if (!op) break;
-        if (op.who && !(await sureWhoAmI())) break; // whoAmI() flushes again
+        if (op.who && (!(await sureWhoAmI()) || waitsForPasskey())) break; // here too
         if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
         else if (!(await send(op))) { retry = true; break; }
         await boxChanged();
@@ -406,10 +425,11 @@ export const db = {
     const { meId } = useApp.getState(), id = `${placeId}.${meId}`;
     if (meId) queue(on ? { kind: "set", col: "marks", id, body: { want: true } } : { kind: "delete", col: "marks", id });
   },
-  /** l: the language, when it is a translation that was edited. was: the text as it was when editing started. */
-  setBrief: (text: string, l: string | null = null, was?: string) => {
+  /** l: the language, when it is a translation that was edited. was: the text as it was when editing started; if someone
+   *  else has changed it since, theirs is not overwritten. */
+  setBrief: (text: string, l: string | null, was: string) => {
     publish();
-    queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== undefined && was !== field(useApp.getState().brief as Data | null, "text"));
+    queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== field(useApp.getState().brief as Data | null, "text"));
   },
   /* The "Not saved" list */
   retry: (key: string) => { box.retry(key, useApp.getState().meId || undefined).then(boxChanged).then(flush).catch(() => {}); },
@@ -473,7 +493,12 @@ function connect() {
       const behind = () => {
         if (over) return;
         if (m.epoch !== epoch) epoch = "";
-        if (!whoAmI(m) && (!epoch || m.seq > seq)) pull().catch(() => {});
+        // hello doesn't say what an owner still has to do. So another person or role than the one known here is asked
+        // about first (GET docs says it all), and edits wait until then.
+        const { meId, role, passkey } = useApp.getState(), known = m.me.id === meId && m.me.role === role;
+        if (known) { if (whoAmI({ ...m, me: { ...m.me, passkey: passkey || undefined } })) return; }
+        else { meConfirmed = false; useApp.setState({ mySession: m.sid }); }
+        if (!known || !epoch || m.seq > seq || stale()) pull().catch(() => {});
       };
       if (pulling) pulling.then(behind, behind); else behind(); // a catch-up already under way may bring us level
       return;
@@ -519,21 +544,21 @@ export async function start() {
   // Ask the browser not to throw away this site's storage (the saved trip and unsent edits) when space runs low.
   navigator.storage?.persist?.().catch(() => {});
   try {
-    const [c, me] = await Promise.all([get<Copy>(COPY, idb), get<{ id: string; name: string; role: string }>(ME, idb)]);
+    const [c, me] = await Promise.all([get<Copy>(COPY, idb), get<Me>(ME, idb)]);
     if (c?.epoch && Array.isArray(c.docs)) {
       for (const x of c.docs) docs.set(pathOf(x.col, x.id), x);
       ({ seq, epoch, lang: copyLang } = c);
       useApp.setState({ roster: c.roster || [] });
       if (copyLang !== lang()) needFull = true; // it has another language's translations
     }
-    if (me?.id) useApp.setState({ meId: me.id, me: me.name, role: me.role });
+    if (me?.id) useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
   } catch { /* private mode etc.: run from the network only */ }
   await reloadOutbox().catch(() => {});
   if (docs.size) { publish(); useApp.setState({ loaded: true }); }
 
   if (docs.size && !needFull && seq > 0) {
     // A saved copy is on screen already: open the live connection, whose "hello" says whether anything changed
-    // (most starts then cost that one request). If it can't connect, catch up over HTTP.
+    // (and one catch-up brings the names of the people). If it can't connect, catch up over HTTP.
     connect();
     window.setTimeout(() => { if (!useApp.getState().live && !pulling && navigator.onLine) pull().catch(() => {}); }, 8000);
   } else {
@@ -552,7 +577,7 @@ export async function start() {
   const wakeNow = () => {
     if (document.visibilityState !== "visible" || over) return;
     flush();
-    if (pullWait && navigator.onLine) pull().catch(() => {}); // a catch-up failed: now
+    if ((pullWait || stale()) && navigator.onLine) pull().catch(() => {}); // a catch-up failed, or was long ago: now
     if (ws?.readyState === WebSocket.OPEN) { checkAlive(ws); return; }
     connect();
     // The live service unreachable (or the phone offline): catch up over HTTP instead.

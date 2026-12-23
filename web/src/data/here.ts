@@ -39,14 +39,14 @@ export function remember(id: string, slug: string, name?: string) {
   saveKnown(k);
 }
 
-/** Remove everything a trip keeps on this phone, and nothing of any other trip. */
-export async function wipe(id: string) {
+/** Remove everything a trip keeps on this phone, and nothing of any other trip. keepEdits: all but the unsent edits. */
+export async function wipe(id: string, keepEdits = false) {
   const k = known();
   delete k[id];
   saveKnown(k);
   try { for (const key of Object.keys(localStorage)) if (key.startsWith(`tm.${id}.`)) localStorage.removeItem(key); } catch {}
   // A database still open in some tab goes when that tab closes; the open one is emptied first (sync.ts).
-  try { for (const db of [copyDb(id), editsDb(id)]) indexedDB.deleteDatabase(db); } catch {}
+  try { for (const db of keepEdits ? [copyDb(id)] : [copyDb(id), editsDb(id)]) indexedDB.deleteDatabase(db); } catch {}
   if ("caches" in globalThis) await dropFiles(id);
 }
 
