@@ -2,7 +2,8 @@
 // (the public server is for light use). The server is set in lib/geo.js (GEOCODER); setGeocoder swaps the provider.
 import { GEOCODER, type LatLng } from "../../../lib/geo.js";
 
-export type Found = { name: string; address: string; lat: number; lng: number };
+/** kind: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
+export type Found = { name: string; address: string; lat: number; lng: number; kind?: string };
 export type Geocoder = (q: string, near?: LatLng) => Promise<Found[]>;
 /** Thrown by search: "offline" (no connection), "busy" (asked to slow down), "failed" (anything else). */
 export class GeocodeError extends Error {
@@ -19,7 +20,7 @@ const photon: Geocoder = async (q, near) => {
   let res: Response;
   try { res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); }
   catch { throw new GeocodeError(globalThis.navigator?.onLine === false ? "offline" : "failed"); }
-  if (!res.ok) throw new GeocodeError(res.status === 429 ? "busy" : "failed");
+  if (!res.ok) throw new GeocodeError([403, 429, 503].includes(res.status) ? "busy" : "failed");
   const data = await res.json().catch(() => null);
   if (!Array.isArray(data?.features)) throw new GeocodeError("failed");
   return data.features.flatMap((f: any): Found[] => {
@@ -27,11 +28,34 @@ const photon: Geocoder = async (q, near) => {
     const street = [p.street, p.housenumber].filter(Boolean).join(" "), name = String(p.name || street || p.city || "");
     if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
     const parts = [street, [p.postcode, p.city].filter(Boolean).join(" "), p.country].filter((x) => x && x !== name);
-    return [{ name, address: parts.join(", "), lat, lng }];
+    return [{ name, address: parts.join(", "), lat, lng, ...(p.osm_key && p.osm_value ? { kind: `${p.osm_key}=${p.osm_value}` } : {}) }];
   });
 };
 
 let provider = photon;
-export const setGeocoder = (g: Geocoder) => { provider = g; };
+export const setGeocoder = (g: Geocoder) => { provider = g; kept.clear(); restUntil = 0; };
+
+// Easy on the public server: the same question is asked once, two questions never within a second, and after "slow down"
+// nothing for a minute, however often the button is pressed.
+const kept = new Map<string, Found[]>();
+let restUntil = 0, next = 0;
 /** near: results close to this point come first. Fewer than two characters find nothing (and ask nothing). */
-export const search = async (q: string, near?: LatLng): Promise<Found[]> => (q.trim().length < 2 ? [] : provider(q.trim().slice(0, 200), near));
+export async function search(q: string, near?: LatLng): Promise<Found[]> {
+  const words = q.trim().replace(/\s+/g, " ").slice(0, 200);
+  if (words.length < 2) return [];
+  const key = JSON.stringify([words.toLowerCase(), near, globalThis.document?.documentElement.lang]), had = kept.get(key);
+  if (had) return had;
+  if (Date.now() < restUntil) throw new GeocodeError("busy");
+  const wait = next - Date.now();
+  next = Math.max(next, Date.now()) + 1000;
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  try {
+    const found = await provider(words, near);
+    kept.set(key, found);
+    if (kept.size > 30) kept.delete(kept.keys().next().value!);
+    return found;
+  } catch (e) {
+    if (e instanceof GeocodeError && e.code === "busy") restUntil = Date.now() + 60_000;
+    throw e;
+  }
+}

@@ -289,10 +289,11 @@ test("place search (no network: fetch is replaced)", async () => {
     ]);
     assert.equal(asked[0].origin + asked[0].pathname, GEOCODER.url);
     assert.deepEqual(Object.fromEntries(asked[0].searchParams), { q: "cafe", limit: "8", lang: "default", lat: "38.7", lon: "-9.1" });
-    answer = () => new Response("", { status: 429 });
-    await assert.rejects(search("cafe"), (e) => e instanceof GeocodeError && e.code === "busy");
     answer = () => { throw new TypeError("network"); };
     await assert.rejects(search("cafe"), (e) => e.code === "failed");
+    // (last: after "slow down" the app asks nothing for a minute)
+    answer = () => new Response("", { status: 429 });
+    await assert.rejects(search("cafe"), (e) => e instanceof GeocodeError && e.code === "busy");
     setGeocoder(async (q) => [{ name: q, address: "", lat: 0, lng: 0 }]);
     assert.equal((await search("other"))[0].name, "other");
   } finally { globalThis.fetch = real; }

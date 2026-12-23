@@ -390,19 +390,25 @@ async function flush() {
 }
 
 /** changed: someone else has changed the text this edit started from since the person began to write. */
-function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) {
+function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) { return queueAll([edit], changed); }
+/** Several edits at once (an import): one look at the screen and one at the storage for all of them. false: not allowed
+ *  now, and said so. */
+function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = false) {
   const st = useApp.getState();
-  if (over) return;
-  if (st.status === "archived") { st.toast(t("This trip is archived, so nothing can be changed.")); return; }
-  if (st.role === "viewer") { st.toast(t("You can only view this map.")); return; }
-  if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
-  // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
-  const base = !box.guards(edit).length ? undefined : changed ? 0 : docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined);
-  const op = { ...edit, at: Date.now(), who: st.meId || undefined, ...(base === undefined ? {} : { base }) };
-  const now: Op = { ...op, key: "", op: "" };
-  adding = [...adding, now];
-  outbox = [...outbox, now]; publish(); // on screen at once; stored right after
-  box.add(op).then(() => { adding = adding.filter((o) => o !== now); return boxChanged(); }).then(flush).catch(() => {});
+  if (over) return false;
+  if (st.status === "archived") { st.toast(t("This trip is archived, so nothing can be changed.")); return false; }
+  if (st.role === "viewer") { st.toast(t("You can only view this map.")); return false; }
+  const ops = edits.map((edit) => {
+    if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
+    // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
+    const base = !box.guards(edit).length ? undefined : changed ? 0 : docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined);
+    return { ...edit, at: Date.now(), who: st.meId || undefined, ...(base === undefined ? {} : { base }) };
+  });
+  const now = new Set<Op>(ops.map((op) => ({ ...op, key: "", op: "" })));
+  adding = [...adding, ...now];
+  outbox = [...outbox, ...now]; publish(); // on screen at once; stored right after
+  (ops.length === 1 ? box.add(ops[0]) : box.addAll(ops)).then(() => { adding = adding.filter((o) => !now.has(o)); return boxChanged(); }).then(flush).catch(() => {});
+  return true;
 }
 /** The place as it was when its form was opened. If its notes look different by the time the form is saved, someone
  *  else wrote them meanwhile, and saving must not take theirs away unseen. */
@@ -411,11 +417,12 @@ useApp.subscribe((s, was) => {
   if (s.view === was.view && s.formId === was.formId) return;
   opened = s.view === "form" && s.formId ? { id: s.formId, place: s.places.get(s.formId) } : null;
 });
-function patchPlace(id: string, body: Data) {
+/** seen: the place as it was when the edit began, if that was before this form was opened (a kept draft). */
+function patchPlace(id: string, body: Data, seen?: Place) {
   const edit = { kind: "patch" as const, col: "places", id, body };
   publish(); // what is on screen, up to date
-  const now = useApp.getState().places.get(id), from = opened?.id === id ? opened.place : now;
-  queue(edit, box.guards(edit).some((l) => box.guardedText(edit, from, l) !== box.guardedText(edit, now, l)));
+  const now = useApp.getState().places.get(id), from = seen ?? (opened?.id === id ? opened.place : now);
+  return queue(edit, box.guards(edit).some((l) => box.guardedText(edit, from, l) !== box.guardedText(edit, now, l)));
 }
 
 /** A new place's id: random, so that two phones without a connection never choose the same one. */
@@ -424,6 +431,9 @@ export const db = {
   patchPlace,
   createPlace: (id: string, body: Data) => queue({ kind: "create", col: "places", id, body }),
   deletePlace: (id: string) => queue({ kind: "delete", col: "places", id }),
+  /** An import, and taking one back. */
+  createPlaces: (list: [string, Data][]) => queueAll(list.map(([id, body]) => ({ kind: "create", col: "places", id, body }))),
+  deletePlaces: (ids: string[]) => queueAll(ids.map((id) => ({ kind: "delete", col: "places", id }))),
   /** "I want to go here", for the person signed in. */
   want: (placeId: string, on: boolean) => {
     const { meId } = useApp.getState(), id = `${placeId}.${meId}`;

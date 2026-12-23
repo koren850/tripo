@@ -180,3 +180,21 @@ test("the trip was deleted: nothing stays, not even what storage had refused", a
   await box.empty();
   assert.deepEqual([disk.size, (await all()).length], [0, 0]);
 });
+
+test("an import goes in as one, and taking it back drops what never left the phone and deletes the rest", async () => {
+  const op = (kind, id) => ({ kind, col: "places", id, at: 1, who: "p-anna", ...(kind === "create" ? { body: { name: id } } : {}) });
+  await box.addAll(["a", "b", "c", "d"].map((id) => op("create", id)));
+  assert.deepEqual((await all()).map((o) => [o.kind, o.id]), [["create", "a"], ["create", "b"], ["create", "c"], ["create", "d"]]);
+  assert.equal(new Set((await all()).map((o) => o.op)).size, 4);
+  await box.sent((await box.claim()).key);  // a: on the server
+  const b = await box.claim();              // b: on its way
+  await add("c");                           // c: waiting, with an edit
+  await box.addAll(["a", "b", "c"].map((id) => op("delete", id)));
+  assert.deepEqual((await all()).map((o) => [o.kind, o.id]), [["create", "b"], ["create", "d"], ["delete", "a"], ["delete", "b"]]);
+  await box.reject(b, REFUSED);             // b was refused: nothing to delete either
+  assert.deepEqual((await box.snapshot()).rejected, []);
+  await box.reject(await box.claim(), REFUSED); // d refused, then taken back
+  await box.addAll([op("delete", "d"), op("create", "e")]);
+  assert.deepEqual((await box.snapshot()).rejected, []);
+  await empty();
+});
