@@ -1,0 +1,124 @@
+// A trip of real size: about 265 places, most of them in one city, day trips far from it, and languages that the trip has
+// translated only in part. What the map shows first, one line under a name, no English left over, photos in the history.
+//   test/local.sh look                       the checks
+//   SHOTS=<folder> test/local.sh look        also pictures of the main screens (390 and 1280 px, light and dark, three languages)
+import { readFileSync, mkdirSync } from "node:fs";
+import { must, device, done, emptyTrip, invite, mapDrawn, ok, open, press, sampleTrip, sleep, until } from "./helpers.mjs";
+import { photoId } from "./fixtures/sample.mjs";
+
+const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, bell = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+const CATS = [["food", "local"], ["sweets", "coffee"], ["sight", "landmarks"], ["museum", "museums"], ["shopping", ""], ["hidden", "gardens"]];
+const place = (id, i, lat, lng) => [id, { name: `Exemplo ${id}`, cat: CATS[i % 6][0], ...(CATS[i % 6][1] ? { sub: CATS[i % 6][1] } : {}), lat: +lat.toFixed(5), lng: +lng.toFixed(5), about: "A made-up place for the tests.", rating: 3.5 + (i % 15) / 10, tr: { he: { name: `מקום לדוגמה ${i + 1}`, about: "מקום מומצא לבדיקות." } } }];
+const city = Array.from({ length: 118 }, (_, i) => place(`city-${i}`, i, 38.7125 + bell() * 0.03, -9.137 + bell() * 0.04));
+const trips = [[39.36, -9.16], [38.52, -8.89], [39.60, -8.41]].flatMap(([lat, lng], k) => Array.from({ length: 8 }, (_, i) => place(`far-${k}-${i}`, i, lat + bell() * 0.03, lng + bell() * 0.03)));
+const t = await sampleTrip("Big trip", [...city, ...trips]);
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { bounds: [[38.35, -9.6], [39.8, -8.2]] }));
+
+/* languages: Russian as an older trip has it, half of today's texts; Hebrew with nothing but its name and two texts of its own */
+const ru = json("../translations/ru.json").strings, he = json("../translations/he.json").strings;
+const gone = Object.keys(ru).filter((k, i) => i % 2 || ["Trip info", "Directions", "Mark done"].includes(k));
+for (let i = 0; i < gone.length; i += 300) must(await t.api(t.owner, "POST", "admin/strings", { lang: "ru", strings: Object.fromEntries(gone.slice(i, i + 300).map((k) => [k, ""])) }));
+must(await t.api(t.owner, "POST", "admin/strings", { lang: "he", name: "עברית", strings: { "Trip info": "הטיול שלנו" } }));
+const person = async (name, lang) => must(await t.api(t.owner, "POST", "people", { name, role: "editor", lang })).person.id;
+const noa = await person("Noa", "he"), vera = await person("Vera", "ru");
+must(await t.api(t.owner, "PATCH", "doc/places/our-flat", { guests: ["anna", "ben", noa] }));
+const PHONE = { viewport: { width: 390, height: 844 } }, WIDE = { model: "Desktop Chrome", viewport: { width: 1280, height: 800 } };
+
+/* ---------- the first look ---------- */
+/** Which pins are on the free part of the map. */
+const onScreen = (d, wide = false) => d.p.evaluate((w) => /** @type {any} */ (window).__pinPts().filter((m) => (w ? m.x > 440 && m.x < innerWidth - 84 && m.y > 120 && m.y < innerHeight - 40 : m.x > 20 && m.x < innerWidth - 66 && m.y > 106 && m.y < innerHeight / 2 - 80)).map((m) => m.id), wide);
+const A = await open(t, "anna", PHONE), W = await open(t, "anna", WIDE);
+for (const [name, d, wide] of /** @type {[string, any, boolean][]} */ ([["phone", A, false], ["laptop", W, true]])) {
+  await sleep(1200);
+  const all = await d.p.evaluate(() => /** @type {any} */ (window).__pinPts().length), on = await onScreen(d, wide), zoom = await d.p.evaluate(() => /** @type {any} */ (window).__map.getZoom());
+  ok(`${name}: the first look shows where most of the trip is`, on.length > all / 2 - 1 && zoom >= 12, `${on.length} of ${all}, zoom ${zoom}`);
+  ok(`${name}: day trips are off the screen, one's own stay is on it`, !on.some((id) => id.startsWith("far-")) && await d.count(".home.mine") === 1);
+  await d.p.evaluate(() => { const m = /** @type {any} */ (window).__map; m.setZoom(m.getMinZoom(), { animate: false }); });
+  ok(`${name}: zooming out shows them all`, await until(async () => (await onScreen(d, wide)).filter((id) => id.startsWith("far-")).length >= (wide ? 24 : 16)), String((await onScreen(d, wide)).length));
+}
+// The first places of a trip don't move a map that its person has moved already.
+const empty = await emptyTrip({ name: "Empty trip", owner: "Olga" });
+must(await empty.api(empty.owner, "PATCH", "doc/trip/config", { city: "Lisbon", center: { lat: 38.71, lng: -9.139 }, bounds: [[38.35, -9.6], [39.8, -8.2]] }));
+const views = async (moves) => {
+  const d = await open(empty, "owner", { ...PHONE, cards: 0 }); await d.live(); await d.has("#map.leaflet-container"); await sleep(800);
+  if (moves) { await d.p.mouse.move(190, 250); await d.p.mouse.wheel(0, -240); await sleep(900); }
+  return { d, at: () => d.p.evaluate(() => { const m = /** @type {any} */ (window).__map, c = m.getCenter(); return [c.lat, c.lng, m.getZoom()].map((x) => x.toFixed(3)).join(" "); }) };
+};
+const still = await views(false), moved = await views(true), before = [await still.at(), await moved.at()];
+must(await empty.api(empty.owner, "PUT", "doc/places/first", { name: "First place", cat: "sight", lat: 39.6, lng: -8.41 }));
+ok("the first place arrives", await still.d.loaded(1) && await moved.d.loaded(1)); await sleep(1200);
+ok("…and the map goes there", await still.at() !== before[0], `${before[0]} → ${await still.at()}`);
+ok("…but not when its person has moved it", await moved.at() === before[1], `${before[1]} → ${await moved.at()}`);
+await still.d.ctx.close(); await moved.d.ctx.close();
+
+/* ---------- one line under the name ---------- */
+const lines = (d) => d.p.evaluate(() => [...document.querySelectorAll(".dtitle ~ .meta.what > *")].map((x) => { const r = x.getBoundingClientRect(); return { mid: Math.round(r.top + r.height / 2), w: Math.round(r.width) }; }));
+await A.openPlace("tasca"); await A.has(".meta.what .dotted");
+let row = await lines(A);
+ok("category, sub-category and distance stand on one line", row.length === 3 && Math.max(...row.map((x) => x.mid)) - Math.min(...row.map((x) => x.mid)) <= 2, JSON.stringify(row));
+await A.toList(); await A.click("#homeBtn"); await A.has(".staybox");
+row = await lines(A);
+ok("“Where you stay” is as wide as its words", row.length >= 2 && row[1].w < 160 && Math.abs(row[0].mid - row[1].mid) <= 2, JSON.stringify(row));
+await A.toList();
+
+/* ---------- photos in the history ---------- */
+must(await t.api(t.owner, "PATCH", "doc/places/tasca", { imgs: [5, 6, 7].map((i) => `asset:${photoId(i)}`) }));
+must(await t.api(t.owner, "PATCH", "doc/places/tasca", { imgs: [5, 8].map((i) => `asset:${photoId(i)}`), img: `asset:${photoId(9)}` }));
+await A.p.evaluate(() => /** @type {any} */ (document.querySelector("#adminBtn")).click()); await A.click("#at-history"); await A.has(".arow li");
+const said = await A.texts(".arow li");
+ok("the history says what happened to the photos", said.some((x) => x.includes("3 photos added")) && said.some((x) => x.includes("1 photo added, 2 photos removed")), said.slice(0, 4).join(" | "));
+ok("…without their ids", !said.join().includes("asset:"));
+
+/* ---------- languages ---------- */
+/** A phone of its own, whose requests for ready-made translations are counted. */
+async function phoneOf(id, options) {
+  const d = await device({ who: id, ...options }), packs = /** @type {string[]} */ ([]); d.trip = t;
+  d.ctx.on("request", (r) => { const m = /\/assets\/(lang-\w+)\.json/.exec(r.url()); if (m) packs.push(m[1]); });
+  await press(d, await invite(t, id)); await d.loaded();
+  return { ...d, packs };
+}
+const V = await phoneOf(vera, { ...PHONE, worker: true });
+await V.openPlace("tasca");
+ok("what the trip lacks in Russian comes from the app's own translation", await V.says(".actbar", ru.Directions), await V.text(".actbar"));
+ok("only this language is fetched, once", V.packs.join() === "lang-ru", V.packs.join());
+await until(() => V.p.evaluate(async () => (await caches.keys()).some((k) => k.startsWith("tm-shell-")) && !!navigator.serviceWorker.controller));
+const shell = await V.p.evaluate(async () => (await (await caches.open(/** @type {string} */ ((await caches.keys()).find((k) => k.startsWith("tm-shell-"))))).keys()).map((r) => r.url));
+ok("no translation is part of what every phone saves", shell.length > 20 && !shell.some((u) => u.includes("/lang")));
+await V.toList(); await V.ctx.setOffline(true); await V.p.reload(); await V.loaded(); await V.openPlace("tasca");
+ok("without a connection it is there too", await V.says(".actbar", ru.Directions), await V.text(".actbar"));
+await V.ctx.close();
+
+const N = await phoneOf(noa, PHONE);
+ok("Hebrew: right to left", await N.until(() => document.documentElement.dir === "rtl" && document.documentElement.lang === "he"));
+await N.click("#tripBtn2");
+ok("the trip's own words go before the app's", await N.says("h2", "הטיול שלנו"), await N.text("h2"));
+ok("Hebrew: only its own texts are fetched", N.packs.join() === "lang-he", N.packs.join());
+const L = await open(t, "anna", PHONE);
+await L.click("#adminBtn"); await L.click("#at-langs"); await L.has(".langs select");
+await L.p.selectOption(".langs select", "ru");
+ok("the owner sees that nothing is missing", await L.says(".langs", "Everything is translated."), (await L.text(".langs")).slice(0, 200));
+
+/** The screens, one after another: name, how to get there. */
+const screens = /** @type {[string, (d: any) => Promise<any>][]} */ ([
+  ["list", async () => {}], ["place", (d) => d.openPlace("tasca")], ["stay", async (d) => { await d.toList(); await d.click("#homeBtn"); await d.has(".staybox"); }],
+  ["form", async (d) => { await d.toList(); await d.openPlace("tasca"); await d.click("#edit"); await d.has("#f-name"); }],
+  ["trip", async (d) => { await d.toList(); await d.click("#tripBtn2"); await d.has(".langsel"); }],
+  ["people", async (d) => { await d.click("#peopleBtn"); await d.has(".people"); }],
+  ["filters", async (d) => { await d.toList(); await d.click("#fOpen"); }],
+]);
+const wide = (d) => d.p.evaluate(() => [...document.querySelectorAll("#scroll, #scroll *")].filter((x) => { const r = x.getBoundingClientRect(), s = document.querySelector("#scroll")?.getBoundingClientRect(); return s && r.width && !x.closest(".chips, .gallery, .reels, .seg, svg, .vh") && (r.left < s.left - 2 || r.right > s.right + 2); }).map((x) => `${x.tagName}.${x.className}`).slice(0, 3));
+await N.toList();
+for (const [name, get] of screens.slice(0, 6)) { await get(N); await sleep(300); const out = await wide(N); ok(`Hebrew: nothing sticks out of the ${name} screen`, !out.length, out.join(" ")); }
+
+if (process.env.SHOTS) {
+  const dir = process.env.SHOTS; mkdirSync(dir, { recursive: true });
+  for (const [size, base] of [["390", PHONE], ["1280", WIDE]]) for (const colorScheme of ["light", "dark"]) for (const [lang, id] of [["en", "anna"], ["he", noa], ["ru", vera]]) {
+    if (lang === "ru" && colorScheme === "dark") continue;
+    const d = await open(t, id, { ...base, colorScheme }); await mapDrawn(d, 30_000); await d.p.click("#hintx", { timeout: 500 }).catch(() => {});
+    const list = [...screens, ...(id === "anna" ? [["history", async (x) => { await x.toList(); await x.click("#adminBtn"); await x.click("#at-history"); await x.has(".arow li"); }]] : [])];
+    for (const [name, get] of list) { try { await get(d); } catch (e) { console.log(`${size} ${lang} ${name}: ${e}`); } await sleep(700); await d.p.screenshot({ path: `${dir}/${size}-${colorScheme}-${lang}-${name}.png` }); }
+    await d.ctx.close();
+  }
+}
+await done();

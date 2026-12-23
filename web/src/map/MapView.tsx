@@ -400,7 +400,7 @@ export default function MapView() {
   };
   const firstFit = useRef(false), moved = useRef(false); // moved: by the person; from then on only what they do moves the map
   useEffect(() => {
-    const map = mapRef.current!, box = map.getContainer(), byHand = () => { moved.current = true; };
+    const map = mapRef.current!, box = map.getContainer(), byHand = () => { moved.current ||= !isWorld(TRIP); }; // (the whole world is no place to stay at)
     map.on("dragstart", byHand);
     for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.addEventListener(e, byHand, { passive: true });
     return () => { for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.removeEventListener(e, byHand); };

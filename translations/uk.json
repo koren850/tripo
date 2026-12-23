@@ -1350,6 +1350,10 @@
   "“{title}” is back": "«{title}» повернуто",
   "“{title}” is deleted": "«{title}» видалено",
   "“{title}” is ready": "«{title}» готова",
-  "✨ Assistant’s picks": "✨ Добірка асистента"
+  "✨ Assistant’s picks": "✨ Добірка асистента",
+  "in a new order": "у новому порядку",
+  "photo credits": "автори фото",
+  "{n} photo added|{n} photos added": "додано {n} фото|додано {n} фото|додано {n} фото|додано {n} фото",
+  "{n} photo removed|{n} photos removed": "видалено {n} фото|видалено {n} фото|видалено {n} фото|видалено {n} фото"
  }
 }

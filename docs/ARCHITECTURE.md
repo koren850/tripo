@@ -80,7 +80,7 @@ A stay is a place with `cat: "stay"`, the people who sleep there (`guests`) and 
 `web/src/lib/places.ts`: of the stays that list them (else all), the dated one they are in today, else one without dates, else the next one, else the last.
 
 ## Languages
-English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`. Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. Texts of places are written in one
+English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`. Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. What that dictionary lacks comes from the app's ready-made one (`translations/`, `web/src/i18n/packs.ts`), of which a phone also keeps only its own language's, and then stays English. Texts of places are written in one
 language, with translations in `tr`; when the original changes, its old translations are dropped, so nobody reads something outdated.
 
 ## Speed

@@ -143,8 +143,8 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 ## 8. Languages
 English is built in. For each other language:
 1. `get_ui_strings {lang, missing: true}` (about a thousand texts the first time, incl. template names; send them in a few
-   `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Russian,
-   Slovak and Ukrainian are ready-made: [translations/](../translations/README.md).
+   `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Hebrew,
+   Russian, Slovak and Ukrainian come with the app, so there only the name is needed: [translations/](../translations/README.md).
 2. `update_trip_config {local: {<code>: {title, city}}}`.
 3. Places: `tr: {<code>: {name, short, about, tips, …}}` in the same write as the English (`list_places {untranslated}`
    finds gaps). Then the brief: `update_trip_brief {tr}`.

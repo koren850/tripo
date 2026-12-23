@@ -2,7 +2,7 @@
 // a dictionary for each (English → text), belongs to the trip and lives in its database (docs i18n/<code>: { name, strings }).
 // A text that dictionary lacks comes from the app's ready-made one (packs.ts), and only then stays English.
 // Placeholders: t("{n} min walk", { n: 5 }). Plurals: tn(n, "{n} device", "{n} devices"); a dictionary value for a
-// plural key lists the language's forms separated by "|" in Intl.PluralRules order: one|few|many|other.
+// plural key lists the language's forms separated by "|" in Intl.PluralRules order: zero|one|two|few|many|other (those it has).
 // Place and brief text: Place.tr = { ru: { about: "…" }, … }; see field() below.
 import { useApp } from "../data/store";
 import { HERE, local } from "../data/here";
@@ -40,12 +40,15 @@ const fill = (s: string, v?: Record<string, string | number>) => (v ? s.replace(
 /** Marks English text that is shown later through t() (in tables, maps, ternaries), so the build lists it for translation. */
 export const tk = <S extends string>(en: S): S => en;
 export function t(en: string, v?: Record<string, string | number>) { return fill(text(en) || en, v); }
+const ORDER: Intl.LDMLPluralRule[] = ["zero", "one", "two", "few", "many", "other"];
 export function tn(n: number, one: string, other: string, v?: Record<string, string | number>) {
   const key = `${one}|${other}`, val = text(key);
   const vars = { n, ...v };
   if (!val) return fill(n === 1 ? one : other, vars);
   const forms = val.split("|"), cat = plural.select(n);
-  const order = ["one", "few", "many", "other"], i = order.indexOf(cat);
+  // The language's own forms (Hebrew: one, two, other); a dictionary with another number of them was written for the common four.
+  const its = ORDER.filter((c) => plural.resolvedOptions().pluralCategories.includes(c));
+  const order = forms.length === its.length ? its : ["one", "few", "many", "other"], i = order.indexOf(cat);
   return fill(forms[Math.min(i < 0 ? forms.length - 1 : i, forms.length - 1)], vars);
 }
 export const lang = () => cur;

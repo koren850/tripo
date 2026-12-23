@@ -135,7 +135,7 @@ export const trip = {
   },
   get_ui_strings: {
     kind: { title: "Read interface texts", reads: true },
-    description: "The app's interface texts for one language: English text → translation. missing:true returns only the English texts not translated yet, neither here nor in the app's own ready-made translations, which fill any gap by themselves (translate those, then set_ui_strings, and ask again until none are left). Plural texts are \"one|other\" in English; translate them as the language's plural forms joined by | in Intl.PluralRules order one|few|many|other. Keep {placeholders} exactly.",
+    description: "The app's interface texts for one language: English text → translation. missing:true returns only the English texts not translated yet, neither here nor in the app's own ready-made translations, which fill any gap by themselves (translate those, then set_ui_strings, and ask again until none are left). Plural texts are \"one|other\" in English; translate them as the language's plural forms joined by | in Intl.PluralRules order zero|one|two|few|many|other, only those it has (Hebrew: one|two|other). Keep {placeholders} exactly.",
     inputSchema: { type: "object", properties: { lang: { type: "string", description: "a language code, e.g. de or pt-BR" }, missing: { type: "boolean" }, cursor: { type: "string", description: "for the next page: the `next` of the one before" } }, required: ["lang"] },
     async run(a, X) {
       if (!isLangCode(a.lang)) return failed("lang must be a language code, e.g. de or pt-BR");
