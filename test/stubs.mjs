@@ -75,15 +75,16 @@ export async function stubProxy() {
 }
 
 /** Answer for the outside services in this browser context. Returns what was asked: {tiles, searches, escaped} (addresses).
- *  `down: true` afterwards makes them unreachable. @param {import("playwright").BrowserContext} ctx @param {string} base */
-export async function stubOutside(ctx, base) {
+ *  `down: true` afterwards makes them unreachable. real: the map and search services themselves answer.
+ *  @param {import("playwright").BrowserContext} ctx @param {string} base @param {boolean} [real] */
+export async function stubOutside(ctx, base, real = false) {
   const seen = { tiles: [], searches: [], escaped: [], down: false }, own = new URL(base).origin;
   await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== own, (route) => {
     const u = new URL(route.request().url()), a = answer(u);
     if (!a) { seen.escaped.push(u.href); return route.abort(); }
     if (seen.down) return route.abort("internetdisconnected");
     if (u.origin === new URL(GEOCODER.url).origin) seen.searches.push(u.href); else if (/\.(pbf|mvt)$/.test(u.pathname) && !u.pathname.startsWith("/fonts/")) seen.tiles.push(u.pathname);
-    return route.fulfill(a);
+    return real ? route.continue() : route.fulfill(a);
   });
   return seen;
 }

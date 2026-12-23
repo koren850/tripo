@@ -204,7 +204,7 @@ const geo = await download(A, () => A.click("#exportGeo")), features = JSON.pars
 ok("places as GeoJSON: without stays unless asked", features.length === 122 && features[0].geometry.type === "Point" && Math.abs(features[0].geometry.coordinates[1] - 38.7) < 0.2);
 const kml = await download(A, () => A.click("#exportKml")), xml = readFileSync(kml.file, "utf8");
 ok("places as KML, well formed", (xml.match(/<Placemark>/g) || []).length === 122 && await A.p.evaluate((x) => !new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"), xml));
-checkedAgo(one, 6 * 60_000);
+await checkedAgo(one, 6 * 60_000);
 await A.click("#exportAll");
 ok("after five minutes an export asks for the passkey", await A.says(".pdialog", "Is it you?"));
 await A.clickText(".pdialog button", /Cancel/);

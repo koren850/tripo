@@ -129,7 +129,7 @@ for (const [width, height] of [[320, 568], [844, 390]]) {
 }
 
 /* ---------- with an assistant ---------- */
-checkedAgo(t, 1000); await addPerson(t, "Helper", "assistant"); // (a slow run may have used up the passkey's five minutes)
+await checkedAgo(t, 1000); await addPerson(t, "Helper", "assistant"); // (a slow run may have used up the passkey's five minutes)
 await A.p.reload(); await A.loaded();
 ok("with an assistant connected its picks can be found", await A.until(() => /Assistant’s picks/.test(document.querySelector("#chips")?.textContent || "")));
 await A.openPlace("t-all"); ok("…and are marked on their page", await A.says(".b-claude", "Assistant’s pick"));

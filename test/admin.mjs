@@ -139,7 +139,7 @@ ok("…then it may, and only that", !(await mcp("delete_place", { id: "bot-place
 ok("idleDays is a checked setting", (await A.api("PATCH", "doc/trip/config", { idleDays: -1 })).status === 400 && !(await config()).idleDays);
 
 // signing everyone out asks for the passkey again
-checkedAgo(t, 6 * 60_000);
+await checkedAgo(t, 6 * 60_000);
 ok("signing everyone out: owners only, and only with a fresh passkey", (await B.api("POST", "admin/lockdown", {})).status === 403 && (await t.api(t.owner, "POST", "admin/lockdown", {})).body.error === "passkey_needed");
 const link = await invite(t, "mia");
 must(await confirm(t.owner, `/t/${t.id}/api`, t.owner.key));

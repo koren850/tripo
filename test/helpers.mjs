@@ -6,8 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium, devices, webkit } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
-import { TILE_HOST } from "../lib/geo.js";
-import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
+import { GEOCODER, TILE_HOST } from "../lib/geo.js";
+import { LIMITS } from "../lib/schema.js";
+import { BASE, addPerson, confirm, createPasskey, join, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
 import { keep, watch } from "./evidence.mjs";
 import { sampleArchive } from "./fixtures/sample.mjs";
 import { stubOutside, stubProxy } from "./stubs.mjs";
@@ -42,9 +43,14 @@ export async function until(fn, ms = 20_000) {
 // (test/trip-config.mjs also runs against a real one).
 // TEST_BROWSER=webkit: the engine of Safari, which has no such switch; there everything outside goes to a proxy of ours.
 export const WEBKIT = process.env.TEST_BROWSER === "webkit";
-const proxy = WEBKIT ? await stubProxy() : null;
+// REAL_MAP=1 (Chromium; test/cloud/map.mjs): the real map and search services answer, for a look at the real thing. Never in the full run.
+export const REAL_MAP = process.env.REAL_MAP === "1";
+const HOST = new URL(BASE).hostname, DEPLOYED = HOST !== "localhost", proxy = WEBKIT ? await stubProxy() : null;
 /** The one browser of this test. */
-export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: "localhost" } }) : await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
+export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: HOST } }) : await chromium.launch({ args: [`--host-resolver-rules=${["MAP * ~NOTFOUND", HOST, ...(REAL_MAP ? [TILE_HOST, GEOCODER.url].map((u) => new URL(u).hostname) : [])].join(", EXCLUDE ")}`, "--enable-unsafe-swiftshader"] });
+/** Requests of the browsers here that ran the Worker (wrangler.jsonc, run_worker_first): what counts toward the free plan. */
+let ran = 0;
+export const requestsSoFar = () => ran;
 const opened = [];
 /** Close, report, and end the process. Errors on a page and requests to unknown outside hosts count as failures. */
 export async function done() {
@@ -55,6 +61,7 @@ export async function done() {
   if (proxy?.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(proxy.escaped)].join(" ").slice(0, 400));
   await pictures;
   await browser.close();
+  if (DEPLOYED) console.log(`(${ran} requests of these browsers ran the Worker)`);
   console.log(fails ? `${fails} FAILED` : "all passed");
   process.exit(fails ? 1 : 0);
 }
@@ -103,11 +110,29 @@ function pageOf(p, who) {
  */
 export async function device({ model = "Pixel 7", worker = false, who = "a stranger", ...options } = {}) {
   const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ignoreHTTPSErrors: WEBKIT, ...options });
+  ctx.on("requestfinished", async (r) => { if (r.url().startsWith(`${BASE}/`) && /^\/(api|t|join|setup|mcp)(\/|$)/.test(new URL(r.url()).pathname) && !(await r.response().catch(() => null))?.fromServiceWorker()) ran++; });
   const close = ctx.close.bind(ctx);
   ctx.close = async (o) => { await pictures; return close(o); }; // not before the pictures of a failed check are taken
-  const about = { ctx, outside: await stubOutside(ctx, BASE), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
+  const about = { ctx, outside: await stubOutside(ctx, BASE, REAL_MAP), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
   opened.push({ who, ...about });
   return tab({ who, ...about });
+}
+let uses = 0;
+/** A device with a passkey store (as Face ID, Windows Hello or a phone's screen lock). verified: the person's face or PIN. */
+export async function keyDevice(who, { verified = true, ...o } = {}) {
+  const d = await device({ who, ...o }), cdp = await d.ctx.newCDPSession(d.p);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: verified, automaticPresenceSimulation: true } });
+  return Object.assign(d, {
+    verified: (yes) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: yes }),
+    keys: async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials,
+    /** The same passkey on this device, as a password manager brings it along. Those don't count their uses, this one
+     *  does, so it always starts above what the server has seen: a count that goes back is refused as a copied key. */
+    async bring(credential) {
+      await cdp.send("WebAuthn.removeCredential", { authenticatorId, credentialId: credential.credentialId }).catch(() => {});
+      await cdp.send("WebAuthn.addCredential", { authenticatorId, credential: { ...credential, signCount: (uses += 100) } });
+    },
+  });
 }
 // The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.
 const NO_WORKER = /Worker failed to load/;
@@ -136,13 +161,14 @@ export async function tab(d) {
 
 /* ---------- trips ---------- */
 let host;
-/** The host's phone: the one test/local.sh made, or (run by hand on an empty server) a new one. */
+/** The host's phone: the one test/local.sh made, or (run by hand on an empty server, or on a deployed one) a new one. */
 export async function theHost() {
   const file = path(STATE, "host.json");
-  return host ||= STATE && existsSync(file) ? phone(JSON.parse(readFileSync(file, "utf8"))) : await newHost();
+  return host ||= !DEPLOYED && STATE && existsSync(file) ? phone(JSON.parse(readFileSync(file, "utf8"))) : await newHost();
 }
 /* A passkey check counts for five minutes. These two write the time of the last check straight into the local server's
-   databases, only for one trip or the host, since other tests may be running on the same server. */
+   databases, only for one trip or the host, since other tests may be running on the same server. On a deployed Worker
+   nobody can: there the passkey is really shown again, and really gets old. */
 function setChecked(kind, mine, at) {
   let n = 0;
   for (const f of readdirSync(STATE, { recursive: true }).map(String).filter((x) => x.includes(kind) && x.endsWith(".sqlite"))) {
@@ -153,16 +179,30 @@ function setChecked(kind, mine, at) {
   if (!n) throw new Error("no passkey check found to change");
 }
 /** All passkey checks of this trip now happened ms ago. */
-export const checkedAgo = (t, ms) => setChecked("Trip", (db) => db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(t.owner.key.id), Date.now() - ms);
+export async function checkedAgo(t, ms) {
+  if (DEPLOYED) { if (ms > LIMITS.freshMs) await sleep(LIMITS.freshMs + 5000); else must(await confirm(t.owner, `/t/${t.id}/api`, t.owner.key)); return; }
+  setChecked("Trip", (db) => db.prepare("SELECT 1 FROM passkeys WHERE id = ?").get(t.owner.key.id), Date.now() - ms);
+}
 /** The host, as if they had just shown the passkey. */
-export async function freshHost() { const h = await theHost(); setChecked("Registry", () => true, Date.now() - 1000); return h; }
+export async function freshHost() { const h = await theHost(); if (DEPLOYED) must(await confirm(h, "/api/host", h.key)); else setChecked("Registry", () => true, Date.now() - 1000); return h; }
 
 /** An empty trip with its owner's phone (no browser): what test/api/helpers.mjs newTrip gives. */
 export const emptyTrip = async (body) => newTrip(await theHost(), body);
 
+/** A trip that is on a deployed Worker already, with its owner's phone: the host makes an invitation for the owner, whose older
+ *  passkeys end. */
+export async function existingTrip(slug) {
+  const host = await freshHost(), { id } = must(await host.get("/api/trips")).trips.find((t) => t.slug === slug);
+  const owner = await join(phone(), must(await host.post(`/api/trips/${id}/owner-link`)).join);
+  owner.key = await createPasskey(owner, `/t/${id}/api`);
+  const api = (p, m, path, b, h) => p.call(m, `/t/${id}/api/${path}`, b, h);
+  for (const p of must(await api(owner, "GET", "people"))) if (p.devices?.length) must(await api(owner, "POST", `people/${p.id}/signout`)); // room for this test's phones (not the one asking)
+  return { id, slug, owner, api };
+}
 /** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. more: further
  *  places, as [id, data]. */
 export async function sampleTrip(name = "Sample trip", more = /** @type {[string, any][]} */ ([])) {
+  if (DEPLOYED && process.env.TRIP) return existingTrip(process.env.TRIP); // one that is as good as new: an import writes some 950 rows
   const file = path(STATE, "sample.zip"), own = more.length > 0; // (with places of its own: made anew)
   if (STATE && !own && !existsSync(file)) { const part = `${file}.${process.pid}`; writeFileSync(part, new Uint8Array(await (await sampleArchive()).arrayBuffer())); renameSync(part, file); }
   const t = await emptyTrip({ name, owner: "Me" });
