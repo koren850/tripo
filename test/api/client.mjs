@@ -140,8 +140,8 @@ test("an answer that gets lost: the edit is sent again under the same id and don
     return r.abort();
   });
   await tap(page, "a2", "#tMust");
-  await idle(page, A);
-  assert.equal(ids.length, 2); assert.equal(ids[0], ids[1]);
+  await until("it is sent twice", () => ids.length === 2);
+  await idle(page, A); assert.equal(ids[0], ids[1]);
   const now = await A.place("a2");
   assert.deepEqual([now.version, !!now.must], [before.version + 1, !before.must]);
   await ctx.close();
