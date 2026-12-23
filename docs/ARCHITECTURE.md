@@ -71,6 +71,10 @@ so restoring is itself recorded and can be undone.
 
 ## Performance on phones
 - All pins are drawn on one canvas (sprites rasterised once); only the selected pin is a DOM marker. Pinch-zoom moves one element.
+  Where pins would lie on each other, on a stay or on the open place, the less important ones are dots (`web/src/map/declutter.ts`:
+  wishlist, booked, planned, wanted, rating; done ones last). It works in pixels per zoom, so only zooming changes it, and a tap is
+  matched with what is drawn.
+- The focus follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it. Escape goes back.
 - Pinch-zoom stops where the fingers leave it (`zoomSnap: 0`), so the spot under them doesn't slide; map fits use whole
   zoom levels. Only one ring of tiles is kept around the screen (each 1024 px tile is ~4 MB decoded) and tiles decode off
   the main thread. A screen-size change keeps the map where it is. `test/pinch.mjs` measures frame times, long tasks and

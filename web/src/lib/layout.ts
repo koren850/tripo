@@ -1,4 +1,5 @@
 // Shared between the drawer and the map: how much of the screen the drawer covers right now.
+import { useSyncExternalStore } from "react";
 export const WIDE = 860;
 export const isWide = () => innerWidth >= WIDE;
 let visible = 0;
@@ -12,3 +13,15 @@ const half = () => Math.max(140, Math.round(innerHeight * 0.5));
  *  is now, so that moving it never moves the map). The rest is where the trip's area and its pins have to fit. */
 export const edges = () => (isWide() ? { left: 440, top: 120, right: 84, bottom: 40 }
   : { left: 24, top: 110, right: 70, bottom: half() + 84 });
+/** Whether the person asked this device for less motion. */
+export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const onResize = (f: () => void) => { addEventListener("resize", f); return () => removeEventListener("resize", f); };
+/** isWide() for a component, drawn again when it changes. */
+export const useWide = () => useSyncExternalStore(onResize, isWide);
+/** Slide a row that scrolls sideways (tabs, chips) so that the chosen button in it is in the middle. The page never moves. */
+export function showChosen(row: HTMLElement | null) {
+  const on = row?.querySelector<HTMLElement>('[aria-pressed="true"],[aria-current]:not([aria-current="false"])');
+  if (!row || !on) return;
+  const a = row.getBoundingClientRect(), b = on.getBoundingClientRect();
+  row.scrollBy({ left: b.left + b.width / 2 - a.left - a.width / 2, behavior: still() ? "auto" : "smooth" });
+}

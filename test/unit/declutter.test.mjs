@@ -1,0 +1,67 @@
+// Pins and dots on the map (web/src/map/declutter.ts): who keeps the pin, what is never covered, and what a tap hits.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { REACH, arrange, hit, importance } from "../../web/src/map/declutter.ts";
+
+const spot = (x, y, size = 30) => ({ x, y, size }), dots = (marks) => marks.map((m) => m.dot);
+/** 1,000 places as a trip has them: a few dense quarters, the rest spread out. The same ones every time. */
+const crowd = (n, zoom = 1) => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: n }, (_, i) => { const k = i % 5, w = i % 10 ? 120 : 1500; return spot((40_000 + k * 300 + (r() - 0.5) * w) * zoom, (90_000 + k * 170 + (r() - 0.5) * w) * zoom); }); };
+
+test("the more important of two close places keeps the pin; far apart both do", () => {
+  assert.deepEqual(dots(arrange([spot(100, 100), spot(110, 105)])), [false, true]);
+  assert.deepEqual(dots(arrange([spot(100, 100), spot(136, 100)])), [false, false]);
+});
+test("a dot takes no room: a place behind it can have its pin", () => {
+  assert.deepEqual(dots(arrange([spot(100, 100), spot(120, 100), spot(136, 100)])), [false, true, false]);
+});
+test("no two pins cover each other, and zooming in brings pins back until each has one", () => {
+  let before = 0;
+  for (const z of [1, 4, 16, 4096]) {
+    const m = arrange(crowd(1000, z)), pins = m.filter((x) => !x.dot);
+    for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) assert.ok(Math.hypot(pins[i].x - pins[j].x, pins[i].y - pins[j].y) > 30, "too close");
+    assert.ok(pins.length > before, `${pins.length} pins at ×${z}`); before = pins.length;
+  }
+  assert.ok(before > 990, `${before} pins at the end`);
+});
+test("moving the map changes nothing", () => {
+  const a = crowd(300), b = a.map((s) => ({ ...s, x: s.x + 777, y: s.y - 333 }));
+  assert.deepEqual(dots(arrange(a)), dots(arrange(b)));
+});
+test("stays, the open place and names stay free, and no dot disappears under them", () => {
+  const house = { x: 200, y: 200, r: 24 }, name = { x0: 150, x1: 250, y0: 226, y1: 245 };
+  const at = [spot(200, 200), spot(200, 200), spot(203, 190), spot(240, 240), spot(300, 200)], m = arrange(at, [house, name]);
+  assert.deepEqual(dots(m), [true, true, true, true, false]);
+  for (const x of m.slice(0, 3)) assert.ok(Math.hypot(x.x - 200, x.y - 200) >= 24, "beside the house");
+  assert.ok(Math.hypot(m[0].x - m[1].x, m[0].y - m[1].y) > 10, "two at one address are two dots");
+});
+test("a dot under the head of a pin comes out beside it, near its place", () => {
+  const [pin, dot] = arrange([spot(100, 100), spot(101, 88)]);
+  assert.ok(Math.hypot(dot.x - pin.x, dot.y - pin.y) >= pin.r); assert.ok(Math.hypot(dot.x - 101, dot.y - 88) < 25);
+});
+
+test("a tap opens what is drawn there", () => {
+  const m = arrange([spot(100, 100), spot(118, 100), spot(300, 100)]);
+  assert.equal(hit(m, 100, 85), 0); assert.equal(hit(m, 118, 100), 1, "the dot beside the pin"); assert.equal(hit(m, 300, 85), 2);
+  assert.equal(hit(m, 300, 85 + REACH - 1), 2, "44 px for a finger"); assert.equal(hit(m, 300, 85 + REACH + 1), -1);
+  assert.equal(hit([], 1, 1), -1);
+});
+test("every pin, and every dot that is not on another one, opens its own place", () => {
+  const m = arrange(crowd(1000, 6)); let own = 0, lone = 0;
+  m.forEach((x, i) => {
+    if (!x.dot) { assert.equal(hit(m, x.x, x.y), i); return; }
+    if (m.some((y, j) => j !== i && Math.hypot(x.x - y.x, x.y - y.y) < y.r + 1)) return;
+    lone++; if (hit(m, x.x, x.y) === i) own++;
+  });
+  assert.ok(lone > 20); assert.equal(own, lone);
+});
+test("1,000 places are quick", () => {
+  const spots = crowd(1000), times = Array.from({ length: 15 }, () => { const t = performance.now(); arrange(spots, Array.from({ length: 20 }, (_, i) => ({ x: 40_000 + i * 50, y: 90_000, r: 24 }))); return performance.now() - t; }).sort((a, b) => a - b);
+  assert.ok(times[0] < 16, `${times[0].toFixed(1)} ms`); // the best of them: this computer may be busy
+});
+
+test("importance: the wishlist, then booked, planned and wanted ones, then ratings; done ones last", () => {
+  const order = [{ must: true, booked: true }, { must: true }, { booked: true }, { day: "2027-04-11" }, { rating: 4.8 }, { rating: 4.1 }, {}, { must: true, done: true }].map((p) => importance(p));
+  assert.deepEqual(order, [...order].sort((a, b) => b - a)); assert.equal(new Set(order).size, order.length);
+  assert.ok(importance({}, 3) > importance({ rating: 5 })); assert.ok(importance({ status: "closed" }) < importance({}));
+});

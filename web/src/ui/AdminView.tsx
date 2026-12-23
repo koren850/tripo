@@ -1,7 +1,7 @@
 // Admin (the trip owner only): one place to run the trip. People (add with a role and language, new links that make the
 // old one say "expired", sign-outs, removal), every signed-in device and who is online, the full history (anything can
 // be brought back), and the trip's settings. The server checks the owner role on every one of these actions.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp, type AdminTab } from "../data/store";
 import { people, rawTripConfig, saveTripConfig, type Person, type Stats } from "../data/sync";
 import { BackBtn } from "./views";
@@ -13,6 +13,7 @@ import { personColor } from "../lib/places";
 import { tk, tn, useT, t as tt, locale } from "../i18n";
 import { BRAND } from "../../../lib/brand.js";
 import { catName } from "../lib/places";
+import { showChosen } from "../lib/layout";
 
 const TABS: [AdminTab, string][] = [["people", tk("People")], ["online", tk("Devices")], ["history", tk("History")], ["stats", tk("Stats")], ["cats", tk("Categories")], ["langs", tk("Languages")], ["trip", tk("Settings")]];
 
@@ -24,10 +25,12 @@ export function AdminHead() {
 export default function AdminBody() {
   const t = useT();
   const role = useApp((s) => s.role), tab = useApp((s) => s.adminTab);
+  const tabs = useRef<HTMLElement>(null);
+  useEffect(() => { showChosen(tabs.current); }, [tab]); // on a phone the row is wider than the screen
   if (role !== "owner") return <div className="status">{t("Only the trip owner can open this.")}</div>;
   return (
     <div className="admin">
-      <nav className="seg wide admintabs" aria-label={t("Admin")}>
+      <nav ref={tabs} className="seg wide admintabs" aria-label={t("Admin")}>
         {TABS.map(([k, l]) => <button key={k} id={`at-${k}`} aria-pressed={tab === k} onClick={() => useApp.setState({ adminTab: k })}>{t(l)}</button>)}
       </nav>
       {tab === "people" && <PeopleBody />}

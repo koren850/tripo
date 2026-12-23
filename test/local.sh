@@ -9,7 +9,7 @@
 # One server for all. Every test makes a trip of its own (test/helpers.mjs), so they need no order and no cleaning up.
 # Settings: test/server.sh. PLAYWRIGHT_BROWSERS_PATH may point to the browsers.
 cd "$(dirname "$0")/.." || exit 1
-ALL="trip-config new-trip pins address passkeys e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob meet templates edit sync two-trips offline-map admin"
+ALL="trip-config new-trip pins crowd keyboard address passkeys e2e requests pinch drawer categories ratings action-cat locate stays-lang people photo-blob meet templates edit sync two-trips offline-map admin"
 [ $# -gt 0 ] || set -- $ALL
 for t in "$@"; do [ -f "test/$t.mjs" ] || { echo "no test/$t.mjs"; exit 1; }; done
 . test/server.sh
