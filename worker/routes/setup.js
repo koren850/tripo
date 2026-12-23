@@ -229,7 +229,7 @@ const FRESH = {
 };
 
 const level = (routes, need) => Object.fromEntries(Object.entries(routes).map(([k, run]) => [k, { need, run }]));
-const ROUTES = table(level(OPEN, 0), level(SESSION, 1), level(HOSTS, 2), level(FRESH, 3));
+export const ROUTES = table(level(OPEN, 0), level(SESSION, 1), level(HOSTS, 2), level(FRESH, 3));
 
 /** @param {Request} req @param {Registry} reg @returns {Promise<Response>} */
 export async function handle(req, reg) {

@@ -37,7 +37,7 @@ export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
 const PER_MINUTE = { device: 300, assistant: 600 };
 
 /* ---------- routes ---------- */
-const ROUTES = table(...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map((m) => m.routes));
+export const ROUTES = table(...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map((m) => m.routes));
 /** What still works in an archived trip, and during an import, though it is not a GET: reading, your own access, and
  *  taking access away. The store refuses every change of a document then, whoever asks. */
 const ALWAYS = /^(POST pack|POST me|DELETE me|POST me\/code|POST passkeys(\/options|\/confirm)?|DELETE passkeys\/.+|POST admin\/lockdown|DELETE (people|invites)\/.+|POST people\/[^/]+\/signout)$/;
