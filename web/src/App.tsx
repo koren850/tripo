@@ -31,19 +31,24 @@ const MeetHead = lazy(() => import("./ui/MeetView").then((m) => ({ default: m.Me
 const MeetBody = lazy(() => import("./ui/MeetView"));
 
 /** If a screen fails to load (e.g. a new version was deployed and an old file is gone), offer a reload instead of a blank app. */
-class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class Boundary extends Component<{ children: ReactNode; at?: string; head?: boolean }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  /** at: which screen this is. Another one gets its own try. */
+  componentDidUpdate(was: { at?: string }) { if (this.state.failed && was.at !== this.props.at) this.setState({ failed: false }); }
   componentDidCatch(e: unknown) {
     console.error(e);
     // A missing chunk after an update: reload once, automatically.
-    try { if (!sessionStorage.getItem("tm.reloaded")) { sessionStorage.setItem("tm.reloaded", "1"); location.reload(); } } catch {}
+    try { if (canReload() && !sessionStorage.getItem("tm.reloaded")) { sessionStorage.setItem("tm.reloaded", "1"); location.reload(); } } catch {}
   }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <div className="empty"><Tripo />{t("Something went wrong.")} <button className="btn" onClick={() => location.reload()}>{t("Reload")}</button></div>;
+    if (this.props.head) return <BackBtn label={t("Back")} />;
+    return <div className="empty"><Tripo />{t("Something went wrong.")} {canReload() && <button className="btn" onClick={() => location.reload()}>{t("Reload")}</button>}</div>;
   }
 }
+/** On a first visit the phone doesn't keep the app yet: without a connection, loading the page again would lose all of it. */
+const canReload = () => navigator.onLine || !!navigator.serviceWorker?.controller;
 
 function SyncBadge() {
   const t = useT();
@@ -172,8 +177,8 @@ export default function App() {
         <Boundary><MapView /></Boundary>
         <TopBar />
         <Fab />
-        <Sheet head={<Boundary><Suspense fallback={<span data-loading="" style={{ display: "contents" }}><BackBtn label={t("Back")} /></span>}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
-          <Boundary><Suspense fallback={<div className="status">{t("Loading…")}</div>}>{body}</Suspense></Boundary>
+        <Sheet head={<Boundary at={view} head><Suspense fallback={<span data-loading="" style={{ display: "contents" }}><BackBtn label={t("Back")} /></span>}>{head}</Suspense></Boundary>} scrollKey={key} badge={<SyncBadge />}>
+          <Boundary at={view}><Suspense fallback={<div className="status">{t("Loading…")}</div>}>{body}</Suspense></Boundary>
         </Sheet>
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}

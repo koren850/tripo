@@ -43,7 +43,14 @@ function Door({ title, text, again }: { title: string; text?: string; again?: bo
   );
 }
 async function open() {
+  // An address that is new here waits for the server, on a bad connection for up to 20 seconds: say so meanwhile.
+  let waiting = true;
+  setTimeout(async () => {
+    if (waiting) await setLang(bootLang()).catch(() => {});
+    if (waiting) root.render(<main className="signedout"><Tripo big /><p role="status">{t("Loading…")}</p></main>);
+  }, 1000);
   const found = await findTrip();
+  waiting = false;
   if (found === "open") {
     setPhotoBase(api("blob/"));
     setMapTrip(HERE.id);
