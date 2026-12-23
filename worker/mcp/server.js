@@ -3,7 +3,7 @@
 // everything it writes goes through the store, which knows what this trip's owner lets an assistant do.
 // The address is <site>/mcp with "Authorization: Bearer <token>", or <site>/mcp/<token>.
 import { read } from "../trip/store.js";
-import { failed } from "./common.js";
+import { GONE, failed, stillHere } from "./common.js";
 import { media } from "./tools/media.js";
 import { reading } from "./tools/read.js";
 import { trip } from "./tools/trip.js";
@@ -25,6 +25,7 @@ function serverNote(db) {
 async function call(name, args, X) {
   const tool = Object.hasOwn(TOOLS, String(name)) ? TOOLS[name] : null;
   if (!tool) return null;
+  if (!stillHere(X)) return failed(GONE); // an earlier call of the same request may have waited
   try { return await tool.run(args || {}, X); } catch (e) { return failed(`Error: ${e.message}`); }
 }
 
@@ -59,6 +60,7 @@ export async function mcp(req, ctx) {
   if (Number(req.headers.get("content-length") || 0) > MAX_BODY) return refuse(413, -32600, "Request too large");
   const raw = await req.text();
   if (raw.length > MAX_BODY) return refuse(413, -32600, "Request too large"); // (sent without a length)
+  if (!stillHere(X)) return refuse(401, -32001, GONE);
   let body;
   try { body = JSON.parse(raw); } catch { return refuse(400, -32700, "Parse error"); }
   const answers = [];

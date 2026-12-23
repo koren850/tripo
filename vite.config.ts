@@ -32,7 +32,7 @@ function offlineManifest(): Plugin {
 
 /** dist/i18n-keys.json: every English text the app shows, so Claude can translate the app into any language a trip needs
  *  (the translations themselves live in each trip's database). Found in the code: t("…") / tt("…"), tn(n, "…", "…"),
- *  tk("…") (text shown later through a variable), and the server's own texts (SERVER_KEYS in lib/langs.js).
+ *  tk("…") (text shown later through a variable), and the server's own texts (SERVER_KEYS in lib/langs.js and worker/auth.js).
  *  The build stops if a t()/tk() call gets something other than plain text in quotes, so nothing is missed silently. */
 function i18nKeys(): Plugin {
   return {
@@ -49,8 +49,11 @@ function i18nKeys(): Plugin {
         // tk() must always get plain text; t() may also get a variable (its text then comes from a tk() somewhere).
         for (const m of src.matchAll(/\btk\(\s*([^"\s)])/g)) bad.push(`${f}: tk(${m[1]}…`);
       }
-      const server = /SERVER_KEYS = (\[[^\]]*\])/.exec(readFileSync(join(import.meta.dirname, "lib/langs.js"), "utf8"));
-      if (server) for (const k of JSON.parse(server[1])) keys.add(k);
+      for (const f of ["lib/langs.js", "worker/auth.js"]) {
+        const server = /SERVER_KEYS = (\[[^\]]*\])/.exec(readFileSync(join(import.meta.dirname, f), "utf8"));
+        if (!server) throw new Error(`${f}: no SERVER_KEYS`);
+        for (const k of JSON.parse(server[1])) keys.add(k);
+      }
       if (bad.length) throw new Error(`tk() needs plain text in quotes:\n${bad.join("\n")}`);
       writeFileSync(join(import.meta.dirname, "dist/i18n-keys.json"), JSON.stringify([...keys].sort()));
       console.log(`i18n keys: ${keys.size}`);

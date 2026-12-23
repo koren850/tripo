@@ -260,6 +260,34 @@ test("the script's token: made with a fresh passkey for an empty trip, one impor
   assert.equal(getMeta(b.db, "import_token"), null);
 });
 
+test("whoever loses the right while a batch is on its way can't finish it", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 1, places: 3 }).request)), key = archive.key, bytes = jpeg(3000);
+  const batches = { docs: [`import`, JSON.stringify({ key, step: "docs", docs: archive.docs }), "application/json"],
+    photos: [`import?key=${key}`, pack([{ head: { id: blobId(), sha256: hash(bytes), created_at: T0 }, bytes }]), "application/octet-stream"] };
+  /** @type {Record<string, [number, (db: any) => void, boolean?]>} */
+  const cases = {
+    "signed out": [401, (db) => db.run("UPDATE sessions SET revoked_at = 1")],
+    "no longer an owner": [403, (db) => db.run("UPDATE people SET role = 'editor'")],
+    "trip deleted": [410, (db) => setMeta(db, "status", "deleted")],
+    "trip archived": [403, (db) => setMeta(db, "status", "archived")],
+    "token ended": [401, (db) => setMeta(db, "import_token", null), true],
+    "another token made": [401, (db) => setMeta(db, "import_token", JSON.stringify({ ...JSON.parse(getMeta(db, "import_token")), hash: "0".repeat(64) })), true],
+    "nothing": [200, () => {}], "nothing, with a token": [200, () => {}, true],
+  };
+  for (const [what, [status, change, byToken]] of Object.entries(cases)) for (const [kind, [path, body, type]] of Object.entries(batches)) {
+    const b = trip("target");
+    if (byToken) b.token = (await (await b.request("import/token", { method: "POST" })).json()).token;
+    assert.equal((await b.post({ key, step: "begin", last: archive.last, bytes: 10 })).ok, true);
+    const all = () => JSON.stringify([b.db.all("SELECT col, id FROM docs"), b.db.all("SELECT id FROM blobs"), getMeta(b.db, "bytes")]), had = all();
+    const whole = new Uint8Array(await new Response(body).arrayBuffer());
+    let part = 0;
+    const stream = new ReadableStream({ pull(c) { if (!part++) return c.enqueue(whole.slice(0, 9)); change(b.db); c.enqueue(whole.slice(9)); c.close(); } }, { highWaterMark: 0 });
+    const r = await b.request(path, { method: "POST", duplex: "half", headers: { "content-type": type }, body: stream });
+    assert.equal(r.status, status, `${what}, ${kind}`);
+    assert.equal(all() === had, status !== 200, `${what}, ${kind}: written or not`);
+  }
+});
+
 test("export asks for a fresh passkey, then lets the same device finish", async () => {
   const a = sample({ photos: 1, places: 3 });
   a.now = T0 + LIMITS.freshMs + 1;

@@ -25,15 +25,16 @@ const TOUCH_MS = 15 * 60_000; // how often a device's last use is written down
  * - POST /t/<id>/api/import with a Bearer token: the import credential. The actor has `importOnly` and no fresh passkey.
  * - everything else: this trip's session cookie. `renew` is set now and then: answer with renewCookie().
  * @param {DB} db @param {Request} req @param {{tripId: string, now: number}} o
- * @returns {Promise<(Actor & {renew?: boolean, importOnly?: boolean}) | null>}
+ * @returns {Promise<(Actor & {renew?: boolean, importOnly?: boolean, tokenHash?: string}) | null>} tokenHash: an assistant's,
+ *   for looking it up again (worker/mcp/common.js)
  */
 export async function authenticate(db, req, { tripId, now }) {
   const { pathname } = new URL(req.url), bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "")?.[1];
   const secretOf = (token) => { const t = parseToken(token); return t?.tripId === tripId ? t.secret : null; };
   if (/^\/mcp(\/|$)/.test(pathname)) {
-    const secret = secretOf(bearer || pathname.split("/")[2]);
-    const p = secret && /** @type {any} */ (db.all("SELECT id, name FROM people WHERE token_hash = ? AND role = 'assistant' AND revoked_at IS NULL", await sha256(secret))[0]);
-    return p ? { id: p.id, name: p.name, role: "assistant" } : null;
+    const secret = secretOf(bearer || pathname.split("/")[2]?.replace(/%7e/i, "~")), tokenHash = secret && await sha256(secret); // some apps write ~ as %7E
+    const p = tokenHash && /** @type {any} */ (db.all("SELECT id, name FROM people WHERE token_hash = ? AND role = 'assistant' AND revoked_at IS NULL", tokenHash)[0]);
+    return p ? { id: p.id, name: p.name, role: "assistant", tokenHash } : null;
   }
   if (bearer) {
     const secret = req.method === "POST" && pathname === `/t/${tripId}/api/import` && secretOf(bearer);

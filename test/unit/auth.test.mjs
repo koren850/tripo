@@ -262,7 +262,10 @@ test("sessions: this trip's cookie only, renewed while used, idle expiry off unl
 test("connector tokens work on /mcp only, and nothing else works there", async () => {
   const s = site(), o = await s.owner(), { token, person } = await o.api("POST", "people", { name: "Claude", role: "assistant" });
   const ask = (path, headers = {}) => authenticate(s.db, new Request(SITE + path, { headers }), { tripId: TRIP, now: s.now });
-  assert.deepEqual(await ask(`/mcp/${token}`), { id: person.id, name: "Claude", role: "assistant" });
+  const { tokenHash, ...bot } = await ask(`/mcp/${token}`);
+  assert.deepEqual(bot, { id: person.id, name: "Claude", role: "assistant" });
+  assert.equal(s.db.all("SELECT token_hash h FROM people WHERE id = ?", person.id)[0].h, tokenHash);
+  assert.equal((await ask(`/mcp/${token.replace("~", "%7E")}`)).id, person.id, "a link whose ~ an app rewrote");
   assert.equal((await ask("/mcp", { Authorization: `Bearer ${token}` })).role, "assistant");
   assert.equal(await ask(`/t/${TRIP}/api/docs`, { Authorization: `Bearer ${token}` }), null);
   assert.equal(await ask(`/t/${TRIP}/api/docs`, { Cookie: `${cookieName(TRIP)}=${token}` }), null);

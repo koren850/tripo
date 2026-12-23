@@ -51,7 +51,7 @@ async function route(req, env) {
   if (Number(req.headers.get("Content-Length") || 0) > MAX_BODY) return no("too_large");
 
   if (top === "mcp") { // a token, never a cookie: other sites can't misuse it
-    const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "")?.[1] || second;
+    const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "")?.[1] || second?.replace(/%7e/i, "~");
     const t = parseToken(token);
     return t ? tripOf(env, t.tripId).fetch(req) : no("unauthorized");
   }

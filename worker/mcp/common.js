@@ -4,6 +4,7 @@ import { list, write } from "../trip/store.js";
 
 /** What the object gives a route, plus the Worker's env (for the list of the app's texts) and the address that was called.
  *  @typedef {import("../../lib/schema.js").Ctx & {env?: {ASSETS?: {fetch: (r: Request) => Promise<Response>}}, url?: string}} McpCtx */
+/** @typedef {import("../../lib/schema.js").Actor & {tokenHash?: string}} Assistant */
 /** @typedef {{content: {type: "text", text: string}[], isError?: true}} Answer */
 /** @typedef {{description: string, inputSchema: object, run: (a: any, X: McpCtx) => Answer | Promise<Answer>}} Tool */
 
@@ -12,6 +13,14 @@ export const text = (v) => ({ content: [{ type: "text", text: typeof v === "stri
 /** @returns {Answer} An error the model sees as one. */
 export const failed = (message) => ({ content: [{ type: "text", text: message }], isError: true });
 export const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
+
+/** Whether this assistant is still on the trip, with the token it came with. Asked again after every wait (a request's
+ *  body, a photo's download): its owner may have removed it or made a new token meanwhile. @param {McpCtx} X */
+export const stillHere = ({ db, actor }) => {
+  const p = /** @type {any} */ (db.all("SELECT token_hash FROM people WHERE id = ? AND role = 'assistant' AND revoked_at IS NULL", actor.id)[0]), { tokenHash } = /** @type {Assistant} */ (actor);
+  return !!p && (tokenHash === undefined || p.token_hash === tokenHash);
+};
+export const GONE = "unauthorized: the trip's owner removed this assistant or its token";
 
 /* ---------- people: stored by id, spoken of by name ---------- */
 const PEOPLE_LISTS = ["for", "guests"];

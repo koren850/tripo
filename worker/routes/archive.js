@@ -14,10 +14,12 @@
  * @typedef {{key: string, seq: number, last: number, again?: boolean}} Running  seq: documents above it came with the import.
  *   again: this archive was imported here before, so its history may be here already
  */
-import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh } from "../../lib/schema.js";
+import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh, parseToken } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { ARCHIVED, BATCH, MAX_FILE, cleanDoc, imageType, pack, sha256, unpack } from "../../lib/archive.js";
 import { addBytes, byteLength, countBytes, getMeta, inBudget, newEpoch, setMeta } from "../trip/db.js";
+import { importOwner } from "../trip/people.js";
+import { callerNow } from "./doc.js";
 
 const MAX_BODY = 12_000_000;
 const KEY = /^[0-9a-f]{64}$/;
@@ -86,13 +88,17 @@ function photos(db, ids) {
 /* ---------- the credential of scripts/import-trip.mjs ---------- */
 /** One at a time, for one import, stored hashed: meta.import_token = {hash, person, until, used?}, which authenticate() in
  *  worker/auth.js reads. While an import is unfinished a new one can be made to finish it. */
-async function importToken(req, { db, actor, params, now }) {
-  if (actor.role !== "owner") return answer(fail("owner_only"));
-  if (!isFresh({ passkey_at: actor.passkeyAt }, now)) return answer(fail("passkey_needed"));
-  if (hasPlaces(db) && !getMeta(db, "importing")) return answer(fail("exists", "this trip has places already"));
+async function importToken(req, ctx) {
+  const { db, params, now } = ctx;
+  if (ctx.actor.role !== "owner") return answer(fail("owner_only"));
   const secret = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const token = `${params.tripId}~${secret}`, until = now + LIMITS.importMs;
   const hash = await sha256(new TextEncoder().encode(secret));
+  const { actor, error } = callerNow(ctx); // from here on nothing waits
+  if (error) return error;
+  if (actor.role !== "owner") return answer(fail("owner_only"));
+  if (!isFresh({ passkey_at: actor.passkeyAt }, now)) return answer(fail("passkey_needed"));
+  if (hasPlaces(db) && !getMeta(db, "importing")) return answer(fail("exists", "this trip has places already"));
   setMeta(db, "import_token", JSON.stringify({ hash, person: actor.id, until }));
   return answer({ token, until });
 }
@@ -104,14 +110,32 @@ export function purgeArchive(db, now) {
 }
 
 /* ---------- in ---------- */
+/**
+ * Who is importing, looked up again: a function that answers {actor}, or {error: Response}. A batch takes a while to arrive,
+ * and meanwhile the owner may have been signed out, the token ended or the trip deleted. Call it in the same synchronous
+ * stretch as the write.
+ */
+async function importer(req, ctx) {
+  const { db, now } = ctx, secret = parseToken(bearer(req))?.secret, hash = secret && await sha256(new TextEncoder().encode(secret));
+  return () => {
+    const p = hash && importOwner(db, hash, now), at = !hash ? callerNow(ctx) : p ? { actor: { ...ctx.actor, id: p.id, name: p.name } } : { error: answer(fail("unauthorized")) };
+    if (at.error) return at;
+    const status = getMeta(db, "status");
+    if (at.actor.role !== "owner") return { error: answer(fail("owner_only")) };
+    return status === "active" ? at : { error: answer(fail(status === "deleted" ? "trip_deleted" : "read_only")) };
+  };
+}
+
 async function importTrip(req, ctx) {
-  const { db, actor } = ctx;
-  if (actor.role !== "owner") return answer(fail("owner_only"));
+  const { db } = ctx, who = await importer(req, ctx);
+  if (ctx.actor.role !== "owner") return answer(fail("owner_only"));
   if (Number(req.headers.get("content-length") || 0) > MAX_BODY) return answer(fail("too_large"));
   const body = await req.arrayBuffer();
   if (body.byteLength > MAX_BODY) return answer(fail("too_large"));
+  const { actor, error } = who();
+  if (error) return error;
   if ((req.headers.get("content-type") || "").startsWith("application/octet-stream"))
-    return answer(await takePhotos(db, String(new URL(req.url).searchParams.get("key")), body));
+    return takePhotos(db, String(new URL(req.url).searchParams.get("key")), body, who);
 
   let b;
   try { b = JSON.parse(new TextDecoder().decode(body)); } catch { b = null; }
@@ -216,19 +240,21 @@ function takeHistory(db, { key, rows }) {
   });
 }
 
-/** @param {DB} db @param {string} key @param {ArrayBuffer} body */
-async function takePhotos(db, key, body) {
-  if (!running(db, key)) return notRunning();
+/** @param {DB} db @param {string} key @param {ArrayBuffer} body @param {Awaited<ReturnType<typeof importer>>} who */
+async function takePhotos(db, key, body, who) {
+  if (!running(db, key)) return answer(notRunning());
   let items;
-  try { items = unpack(body); } catch { return fail("invalid_argument", "photos: cut short"); }
+  try { items = unpack(body); } catch { return answer(fail("invalid_argument", "photos: cut short")); }
   const rows = [];
   for (const { head, bytes } of items) {
     const type = imageType(bytes);
-    if (!BLOB_ID.test(head.id) || !type || bytes.byteLength > MAX_FILE) return fail("invalid_argument", `photo ${text(String(head.id), 40)}: not a JPEG, PNG or WebP picture, or too large`);
-    if (head.sha256 !== await sha256(bytes)) return fail("invalid_argument", `photo ${head.id}: damaged on the way`);
+    if (!BLOB_ID.test(head.id) || !type || bytes.byteLength > MAX_FILE) return answer(fail("invalid_argument", `photo ${text(String(head.id), 40)}: not a JPEG, PNG or WebP picture, or too large`));
+    if (head.sha256 !== await sha256(bytes)) return answer(fail("invalid_argument", `photo ${head.id}: damaged on the way`));
     rows.push({ id: head.id, type, at: time(head.created_at, Date.now()), bytes });
   }
-  return inBudget(db, () => {
+  const { error } = who(); // the hashes took a moment
+  if (error) return error;
+  return answer(inBudget(db, () => {
     if (!running(db, key)) return notRunning(); // it ended while the hashes were made
     let added = 0;
     for (const { id, type, at, bytes } of rows) {
@@ -238,7 +264,7 @@ async function takePhotos(db, key, body) {
     }
     addBytes(db, added);
     return { ok: true };
-  });
+  }));
 }
 
 /** Check that everything arrived, bring in the people, and open the trip. */

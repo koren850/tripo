@@ -3,7 +3,7 @@
 import { LIMITS, PLACE_FIELDS } from "../../../lib/schema.js";
 import { addBytes, byteLength, getMeta, inBudget } from "../../trip/db.js";
 import { read, write } from "../../trip/store.js";
-import { announce, done, failed, problem } from "../common.js";
+import { GONE, announce, done, failed, problem, stillHere } from "../common.js";
 
 const GALLERY = PLACE_FIELDS.imgs.max; // photos besides the main one
 const TOO_LARGE = "image is larger than 1.8 MB; find a smaller version (≤1600 px)";
@@ -72,7 +72,7 @@ export const media = {
       const look = () => {
         if (getMeta(X.db, "status") === "deleted") return { why: "trip_deleted: this trip was deleted" };
         if (getMeta(X.db, "status") !== "active" || getMeta(X.db, "importing")) return { why: "read_only: this trip can't be changed now" };
-        if (!X.db.all("SELECT 1 FROM people WHERE id = ? AND revoked_at IS NULL", X.actor.id).length) return { why: "unauthorized: the trip's owner removed this assistant" };
+        if (!stillHere(X)) return { why: GONE };
         const place = /** @type {any} */ (read(X.db, "places", id)?.data);
         if (!place) return { why: `No place with id "${id}"` };
         const add = a.add === true && !!place.img; // a place without a main photo gets this one as its main photo
