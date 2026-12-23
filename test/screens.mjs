@@ -102,12 +102,24 @@ ok("…the form has it", await A.has("#f-draft", 3000) && await A.has("#f-discar
 if (await A.count("#f-discard")) { await A.click("#f-discard"); await A.click("#f-discard2"); } await A.toList();
 
 // The place goes while its form is open.
-must(await t.api(t.owner, "PUT", "doc/places/short-lived", { name: "Short lived", cat: "food", lat: 38.711, lng: -9.137 })); await A.has('[data-id="short-lived"]');
-await A.openPlace("short-lived"); await A.click("#edit"); await A.has("#f-name"); await A.p.fill("#f-notes", "Long words about it"); must(await t.api(t.owner, "DELETE", "doc/places/short-lived")); await until(() => A.news.some((m) => m.deleted && m.id === "short-lived"));
+const shortLived = async (id) => {
+  must(await t.api(t.owner, "PUT", `doc/places/${id}`, { name: "Short lived", cat: "food", lat: 38.711, lng: -9.137 })); await A.has(`[data-id="${id}"]`);
+  await A.openPlace(id); await A.click("#edit"); await A.has("#f-name"); await A.p.fill("#f-notes", "Long words about it");
+  must(await t.api(t.owner, "DELETE", `doc/places/${id}`)); await until(() => A.news.some((m) => m.deleted && m.id === id));
+};
+await shortLived("short-lived");
 ok("a place deleted elsewhere leaves its open form alone", await sleep(300).then(() => A.p.inputValue("#f-notes")) === "Long words about it");
 await A.click('#f button[type="submit"]'); await A.has("#notSaved"); await A.click("#notSaved");
 ok("…and saving it keeps the text under “Not saved”", await A.says("#notSavedList", "Long words about it"));
 await A.clickText("#notSavedList button", /Discard/); await A.gone("#notSaved"); await A.toList();
+await shortLived("shorter"); await A.back();
+ok("…and leaving it doesn't promise a draft that can't be opened", await A.toasted("was deleted on another phone", 5000)); await A.toList();
+
+// Deleted here, and taken back while another form is open.
+await A.openPlace("sample-5"); await A.click("#edit"); await A.click("#f-del"); await A.click("#f-del2"); await A.has("#undoBtn"); ok("deleted from its form: back to the list", await list(A));
+await A.click("#addBtn"); await A.has("#f-name"); await A.p.fill("#f-name", "Half a name"); await A.click("#undoBtn"); await A.toasted("is back");
+ok("Undo brings it back and leaves the form that is open alone", await A.count("#f-name") === 1 && await A.p.inputValue("#f-name") === "Half a name");
+await A.click("#f-discard"); await A.click("#f-discard2"); await list(A); ok("…and it is in the list", await A.has('[data-id="sample-5"]'));
 
 // The phone is turned.
 await A.click("#addBtn"); await A.has("#f-name"); await A.p.fill("#f-name", "Turned around"); await A.click("#f-pick"); await A.has(".crosshair");
