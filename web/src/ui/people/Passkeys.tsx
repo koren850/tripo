@@ -15,8 +15,9 @@ export const makeKey = async (keys: KeyApi, options?: CreateOptions) => {
 };
 type Need = { need: "create" | "confirm"; tripId: string; onDone: () => void };
 
-/** What `me.passkey` asks for. onDone: the person now has an owner's rights, so load the trip again. */
-export function PasskeyCard({ need, tripId, onDone, later }: Need & { later?: () => void }) {
+/** What `me.passkey` asks for. onDone: the person now has an owner's rights, so load the trip again. onUnsure: refused, or no
+ *  answer, so look again what is needed; without it that is onDone too, for a page that only loads the trip again. */
+export function PasskeyCard({ need, tripId, onDone, onUnsure = onDone, later }: Need & { onUnsure?: () => void; later?: () => void }) {
   const t = useT(), keys = tripKeys(tripId), { busy, problem, run } = useWork();
   const go = async () => {
     let stale = false; // refused or no answer: what is asked here may have been done or withdrawn meanwhile, so look again
@@ -24,7 +25,7 @@ export function PasskeyCard({ need, tripId, onDone, later }: Need & { later?: ()
       try { await (need === "create" ? makeKey(keys) : checkKey(keys)); } catch (e) { stale = !(e instanceof Problem && ["cancelled", "no_passkeys"].includes(e.code)); throw e; }
       return true;
     }, need === "create" ? t("Your passkey is ready") : undefined);
-    if (done || stale) onDone();
+    if (done) onDone(); else if (stale) onUnsure();
   };
   return (
     <div className="pkcard">
