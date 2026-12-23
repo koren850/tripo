@@ -2,11 +2,13 @@
 //   GET  admin/strings?lang=<code> → {lang, name, strings}   (every English text of the interface: /i18n-keys.json, a file)
 //   POST admin/strings {lang, name?, strings} → merged in ("" removes a text); a new language needs its name
 //   POST admin/lockdown {assistants?} → {ok, signedOut}      every device but this one, every invitation; asks for the passkey
+//   POST admin/free-space → {ok, freed, bytes}      deleted places and old versions go for good; asks for the passkey
 //   GET  stats
 import { LIMITS } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { getMeta } from "../trip/db.js";
 import { signOutEveryone } from "../trip/people.js";
+import { freeSpace } from "../trip/space.js";
 import { read, write } from "../trip/store.js";
 import { callerNow, opId, readJson, refuse, result } from "./doc.js";
 import { answer, ownerRoute } from "./people.js";
@@ -52,6 +54,8 @@ const lockdown = ownerRoute({
   },
 });
 
+const clean = ownerRoute({ fresh: true, change: ({ db, actor, now }) => freeSpace(db, { by: actor, now }) });
+
 /** Per person (devices, last active, changes), places, changes per day (two weeks), storage. @type {Handler} */
 function stats(_req, { db, actor, now }) {
   if (actor.role !== "owner") return refuse("owner_only");
@@ -70,9 +74,9 @@ function stats(_req, { db, actor, now }) {
     days: db.all(`SELECT date(at / 1000, 'unixepoch') day, SUM(col != 'people') changes, SUM(action = 'signin') signins, SUM(action = 'blocked') blocked
       FROM activity WHERE at > ? AND action != 'import' GROUP BY day ORDER BY day`, now - 14 * 86_400_000),
     photos: Number(one("SELECT COUNT(*) n FROM blobs WHERE id NOT LIKE '%-s'").n),
-    bytes: Number(getMeta(db, "bytes") || 0), limit: LIMITS.tripBytes,
+    bytes: Number(getMeta(db, "bytes") || 0), limit: LIMITS.tripBytes, importing: !!getMeta(db, "importing"),
   });
 }
 
 /** @type {import("../../lib/schema.js").Routes} */
-export const routes = { "GET stats": stats, "GET admin/strings": getStrings, "POST admin/strings": postStrings, "POST admin/lockdown": lockdown };
+export const routes = { "GET stats": stats, "GET admin/strings": getStrings, "POST admin/strings": postStrings, "POST admin/lockdown": lockdown, "POST admin/free-space": clean };

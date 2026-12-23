@@ -5,6 +5,7 @@
 // Place and brief text: Place.tr = { ru: { about: "…" }, … }; see field() below.
 import { useApp } from "../data/store";
 import { HERE, local } from "../data/here";
+import { own } from "../lib/own";
 import { TR_FIELDS, isLangCode, isRtl } from "../../../lib/shared.js";
 
 export type Lang = string; // "en", or a language this trip has (two letters)
@@ -35,9 +36,9 @@ export const dictSource = (f: typeof source) => { source = f; };
 const fill = (s: string, v?: Record<string, string | number>) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
 /** Marks English text that is shown later through t() (in tables, maps, ternaries), so the build lists it for translation. */
 export const tk = <S extends string>(en: S): S => en;
-export function t(en: string, v?: Record<string, string | number>) { return fill(dict[en] || en, v); }
+export function t(en: string, v?: Record<string, string | number>) { return fill(own(dict, en) || en, v); }
 export function tn(n: number, one: string, other: string, v?: Record<string, string | number>) {
-  const key = `${one}|${other}`, val = dict[key];
+  const key = `${one}|${other}`, val = own(dict, key);
   const vars = { n, ...v };
   if (!val) return fill(n === 1 ? one : other, vars);
   const forms = val.split("|"), cat = plural.select(n);

@@ -9,7 +9,7 @@ import { t as tt, useT } from "../../i18n";
 import { Problem, tripKeys } from "../people/api";
 import { sure } from "../people/sure";
 import { Wrong, useWork } from "../people/ui";
-import { abandonImport, copyNote } from "./api";
+import { cancelImport, copyNote } from "./api";
 import { Bar } from "./Build";
 import { said } from "./Move";
 
@@ -26,10 +26,10 @@ export default function Unfinished({ settings }: { settings?: boolean }) {
     const send = () => importTrip(HERE.id, copy, setPhotos);
     setPhotos({ done: 0, total: 0 });
     // "exists": the other trip has changed since, so this is not the copy that was begun. That one makes room for it.
-    await send().catch(async (e) => { if (e.code !== "exists") throw e; await abandonImport(HERE.id); return send(); });
+    await send().catch(async (e) => { if (e.code !== "exists") throw e; await cancelImport(HERE.id); return send(); });
     end();
   })().catch(said));
-  const empty = () => run(async () => { if (importing) await abandonImport(HERE.id); end(); });
+  const empty = () => run(async () => { if (importing) await cancelImport(HERE.id); end(); });
   return (
     <section className="starter" id="unfinished" aria-label={t("This trip isn’t complete yet")}>
       <div className="starthead"><b>{t("This trip isn’t complete yet")}</b></div>

@@ -73,6 +73,7 @@ export type Stats = {
   cats: { cat: string; n: number; done: number }[];
   days: { day: string; changes: number; signins: number; blocked: number }[];
   photos: number; bytes: number; limit: number;
+  importing?: boolean; // an import has begun and not finished: until then nothing can be changed
 };
 export type Person = { id: string; name: string; role: string; lang?: string; max_devices?: number; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
 /** For Admin's devices, numbers and languages, and the history. The People screen has its own (ui/people/api.ts). */
@@ -80,6 +81,7 @@ export const people = {
   list: () => call<Person[]>("GET", "people"),
   signOutDevice: (id: string, device: string) => call("POST", `people/${encodeURIComponent(id)}/signout`, { device }),
   stats: () => call<Stats>("GET", "stats"),
+  freeSpace: () => call<{ freed: number }>("POST", "admin/free-space", {}),
   /** keys: every English text of the interface (a file made by the build). */
   strings: async (lang: string) => {
     const [d, keys] = await Promise.all([

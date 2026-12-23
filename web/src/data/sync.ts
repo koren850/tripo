@@ -13,7 +13,7 @@ import { clear, get, set, createStore } from "idb-keyval";
 import { useApp, type Meet, type Member } from "./store";
 import * as box from "./outbox";
 import type { Op } from "./outbox";
-import { api, copyDb, editsDb, HERE, dropFiles, local, remember, wipe } from "./here";
+import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDeleted } from "./here";
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, field, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
@@ -177,22 +177,15 @@ export async function signedOut() {
   // Don't leave the trip on a device that no longer has access. Edits not sent yet stay (in their own database) and go
   // out after the same person signs in again.
   await clear(idb).catch(() => {});
-  if ("caches" in window) await dropFiles();
+  await forget(); // its name, address and settings too
 }
-/** The server knows no such trip: deleted so long ago that nothing of it is left there. The copy goes; unsent edits stay,
- *  because this is less certain than the server saying that it was deleted. */
-async function tripGone() {
+/** The trip was deleted, or the server knows no such trip any more. The copy goes; unsent edits stay for as long as the trip
+ *  may be brought back (here.ts). Other trips on this phone are not touched. */
+async function tripDeleted() {
   if (over) return;
   stop({ deleted: true, error: t("This trip was deleted"), pending: outbox.length });
   await clear(idb).catch(() => {});
-  await wipe(HERE.id, true);
-}
-/** Everything of this trip goes, unsent edits too; other trips on this phone are not touched. */
-async function tripDeleted() {
-  if (over) return;
-  stop({ deleted: true, error: t("This trip was deleted"), pending: 0 });
-  await Promise.all([clear(idb).catch(() => {}), box.empty().catch(() => {})]);
-  await wipe(HERE.id);
+  await wipeDeleted(HERE.id);
 }
 /** An answer that ends this trip here. Only our own API's: a hotel's sign-in page also answers 401. */
 async function ended(r: Response, body: { error?: unknown } | null) {
@@ -250,7 +243,7 @@ export function pull(full = false): Promise<void> {
     const r = await fetch(api(`docs?since=${since}&epoch=${encodeURIComponent(from)}&lang=${asked}`), { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(since ? 20_000 : 60_000) });
     const j = await r.json().catch(() => null);
     if (over || await ended(r, j)) return;
-    if (r.status === 404 && j?.error === "not_found") { await tripGone(); return; }
+    if (r.status === 404 && j?.error === "not_found") { await tripDeleted(); return; }
     if (!r.ok || !Array.isArray(j?.docs) || !j.me) throw new Error("unavailable");
     if (epoch !== from) { pullAgain = true; return; } // the trip was replaced while this was on its way
     const replace = j.epoch !== from; // the server then sent everything
@@ -261,6 +254,7 @@ export function pull(full = false): Promise<void> {
     if (useApp.getState().assistant !== !!j.assistant) { useApp.setState({ assistant: !!j.assistant }); local.set("assistant", j.assistant ? "1" : "0"); }
     if (all || replace) copyLang = asked;
     if (j.seq > seq) seq = j.seq;
+    notGone(HERE.id);
     whoAmI(j); // after the docs: a new language's dictionary may have just arrived with them
     persist();
     if (changed) publish();

@@ -67,7 +67,7 @@ For the whole Cloudflare account, per day until 00:00 UTC (as of December 2026:
 | 100,000 Worker requests, 100,000 object requests | Opening a trip: a few. A new phone also fetches the photos, many in one request. Pages and code files cost nothing |
 | 13,000 GB-s of object time | An object counts while it works, and sleeps while phones are only connected |
 | 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: not several of them in one day |
-| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under Settings → *Numbers and storage* |
+| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under Settings → *Numbers and storage*. A full trip drops the oldest versions in its history by itself; *Make room* there removes deleted places, all older versions and their photos for good (it asks for the owner's passkey) |
 
 Over a daily limit the site answers with errors until the next day; phones go on with their own copy and send their edits later. Nothing is charged on the free plan.
 
@@ -114,13 +114,14 @@ import (`big-trip.mjs` makes an invented one).
 | `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
+| `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. |
 | `add` | Adding a place by search, link, "Here" or "Drop pin", also offline; drafts; stay dates; importing a file and undoing it. |
 | `assistants` | What assistants may do: the owner's switches, and an app that doesn't speak of assistants until one is connected. |
-| `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
+| `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out, another person, and a trip that was deleted and brought back. |
 
 `perf`, `latency` and `shots` are measurements and pictures, run only by name: `test/local.sh shots` writes pictures of every screen to
 `test/shots/`, `shots-home` those of the home screen and the settings.

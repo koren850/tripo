@@ -44,10 +44,13 @@ tables answers 404 and writes nothing.
 - `seq` is its own counter, bumped only by document writes (not by uploads or sign-ins).
 - `epoch` is random and changes on import or restore of a whole trip. A phone that sees another epoch drops its copy and
   pulls again; its unsent changes survive.
-- `bytes`: one budget per trip (`LIMITS.tripBytes`, 250 MB) across photos, history and documents. Over it: 507, except for
-  deletes, which always pass.
+- `bytes`: one budget per trip (`LIMITS.tripBytes`, 250 MB) across photos, history and documents. A write that goes over it
+  first makes the oldest versions in the history lose their snapshot (`inBudget` in `worker/trip/db.js`): of each document
+  the newest 10 stay, or 3 when that is not enough (`LIMITS.versions`). Who changed what, and when, always stays. Only when
+  that frees less than 1 MB, or too little: 507, except for deletes, which always pass. An owner can then make room
+  (`POST admin/free-space`): deleted places, all older versions and the photos only they name go for good.
 - `status`: `active`; `archived` (reads work, writes answer 403 `read_only`); `deleted` (every trip route answers 410
-  `trip_deleted`, the phone wipes that trip only). `PATCH /api/trips/:id {status:"active"}` brings a deleted trip back
+  `trip_deleted`, the phone wipes that trip only, and keeps its unsent edits for 37 days in case it comes back). `PATCH /api/trips/:id {status:"active"}` brings a deleted trip back
   until it is purged.
 
 ## Documents
@@ -74,13 +77,14 @@ Places: the fields so far, plus
 are refused. A restore (also used by the importer) never fails on those: it drops unknown, removed and wrong-typed values,
 item by item within lists, and keeps long ones. The settings and the brief are restored the same way. Only a mark, pin or
 language without its required fields, or a document over the size limit (`LIMITS.docChars`), is refused.
+Half a character (a text cut in the middle of an emoji) is stored as "�", in every document. No key may be `constructor`.
 `updatedAt` (ms) and `updatedBy` (the person's name) are set by the store; what a caller sends is ignored.
 
 ## Roles
 
 | may | owner | editor | member | viewer | assistant |
 |---|---|---|---|---|---|
-| add and change places | yes | yes | `done`, `notes` | no | yes |
+| add and change places | yes | yes | `done`, `notes` (and their translations in the trip's languages) | no | yes |
 | delete a place, or undo a delete | yes | no | no | no | if `config.assistant.delete` |
 | trip brief | yes | yes | no | no | yes |
 | settings, languages | yes | no | no | no | if `config.assistant.settings`, but never `config.assistant` itself |
@@ -137,6 +141,9 @@ restore(db, {actor, entry, opId?}) -> like write, plus {col, id}   // a history 
 7. Nothing changed: `ok` with `action: "none"`; nothing is logged or broadcast.
 8. Document, history, `seq`, `bytes`, `ops`. The history cuts long values in `changes`, but keeps `for` and `guests` whole.
 
+The settings screens send the version they were opened with, and only what was changed in the form. On a 409 the owner
+chooses: their settings, or the draft over them.
+
 When an edit of a guarded field is saved, the app gives the version it got back to its later waiting edits of the same
 field; otherwise its own first edit would refuse its second.
 
@@ -168,7 +175,7 @@ person may have been removed, signed out or given another role. A handler that a
 | `passkeys.js` | `POST passkeys/options {purpose: "create"\|"confirm"}`, `POST passkeys {response, label?}` (create), `POST passkeys/confirm {response}`, `GET passkeys`, `DELETE passkeys/:id` |
 | `slug.js` | `PUT slug {slug}` (owner) |
 | `archive.js` | `GET export`, `POST import` (batched, resumable), `POST import/token` |
-| `admin.js` | `GET stats`, `GET\|POST admin/strings` (every English text: `/i18n-keys.json`, a file), `POST admin/lockdown {assistants?}` |
+| `admin.js` | `GET stats`, `GET\|POST admin/strings` (every English text: `/i18n-keys.json`, a file), `POST admin/lockdown {assistants?}`, `POST admin/free-space` → `{freed, bytes}` |
 | `live.js` | `GET live` (the socket; the object's own) |
 
 `broadcast(msg, filter)`: `filter(client)` picks sockets, `client = {personId, role, sessionId, people}` (`people`: it
@@ -217,7 +224,7 @@ What keeps a person signed in is the device's session, never a link. How someone
 - Several per owner, listed and removable, but never an owner's last one. A trip always keeps one owner with a passkey.
 - **Asked for again** (`isFresh`, else 403 `passkey_needed`; the app confirms and repeats the request): deleting the trip,
   importing over a trip, a full export, making or removing an owner, removing a person, raising a person's role, creating a
-  connector or import token, resetting an owner's sign-in, adding or removing a passkey, signing everyone out.
+  connector or import token, resetting an owner's sign-in, adding or removing a passkey, signing everyone out, making room.
 - Challenges are random (32 bytes), stored, single use (deleted when read, right or wrong) and valid `LIMITS.challengeMs`; `create` and
   `confirm` ones belong to one session. Check the type, challenge, origin, RP ID hash, user present and user verified, and the signature (ES256
   or RS256). The RP ID is the site's host name. No attestation. A counter that goes back is refused when either one is not 0.
@@ -242,7 +249,7 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
   first owner's invitation; then the browser sends the zip to its `import`. With `x-op-id` the request can be repeated when
   its answer got lost: the same id finds the trip it made and answers with a new invitation in place of the first (409
   `exists` once its owner has a passkey), so there is never a second trip.
-- Device: `GET /api/me/trips` (all trip cookies here; a trip that can't answer now is `{id, status: "unavailable"}`: only a
+- Device: `GET /api/me/trips` (all trip cookies here, of trips that the Registry knows; a trip that can't answer now is `{id, status: "unavailable"}`: only a
   trip missing from a 200 is a lost sign-in), `GET /api/at/:slug`, `POST /api/passkey/options`, `POST /api/passkey`.
   `POST /api/code {code}` redeems an "add this phone" code, also for installed iPhone apps.
 - Join: `GET /join/<tripId>~<secret>` shows a page; `POST` creates the session, sets `__Host-tm_<tripId>`, redirects to
@@ -268,12 +275,15 @@ own cookie and checks it itself; the cookie is renewed while it is used. Devices
 Import: the empty trip and the archive each have an owner; they become one person. The signed-in owner takes the archive
 owner's id, name and language, and their sessions, passkeys and invitations move to it, so stays, marks and history still point at
 them. The others arrive without a way in; the owner invites each. A repeated batch changes nothing and is not counted twice.
+An archive is checked (every photo's hash, and the space for its photos, documents and newest versions) before `begin`, because
+from then on the trip takes no edits. `{step: "cancel"}` (owner; `cancelImport` in `lib/archive.js`; *Start with an empty trip* in the app) gives an
+unfinished import up: what it brought goes, what it replaced comes back, and the epoch changes. `importTrip` does that by
+itself when the server refuses something in the archive. History ids and versions go up to `LIMITS.number`.
 The epoch changes once, in the last step. History keeps its ids and never moves `seq`.
 The same archive can be imported again once the trip has no places. Until then `begin` sends nothing and answers
 `alreadyImported` (when) with the counts of that time.
 While an import is unfinished every edit is refused (403 `read_only`) and `GET docs` says `importing: true`. An owner can finish it
-(the same archive again; a copy of an unchanged trip is the same archive), or give it up: `POST import {step: "abandon"}` removes
-what came, but for the settings, ends the script's token and changes the epoch. A repeat changes nothing.
+(the same archive again; a copy of an unchanged trip is the same archive), or cancel it. Done in the app that also ends the script's token. A repeat changes nothing.
 A script has no passkey, so `POST import/token` (owner, fresh, only while the trip has no places) makes a credential for
 `scripts/import-trip.mjs`: a Bearer token for this trip's `import` only, for one import, valid `LIMITS.importMs`, stored
 hashed in `meta`, shown once, gone when the import ends. It may finish the import it began, and never starts a second one.
@@ -299,6 +309,8 @@ the category keys and own fields from the trip's settings.
   another host the caller must send it.
 - Protocol versions: `VERSIONS` in `worker/mcp/server.js`. An `MCP-Protocol-Version` it doesn't know is a 400.
 - `GET docs` says `assistant: true` while one is connected; without it the app doesn't speak of assistants.
+- One request holds at most 20 messages, and every tool call counts for the limits (`RATES` in `worker/trip/object.js`: a minute
+  and a day, for connectors, devices and searches of the history).
 
 ## Map and search
 The Worker's security policy allows the hosts in `lib/geo.js` (`TILE_HOST`, the origin of `GEOCODER.url`), no others.
@@ -329,8 +341,10 @@ person's id, not the name.
 ## What a phone keeps
 By trip id, so that trips on one site never mix: the databases `tm-<id>` (the copy) and `tm-edits-<id>` (unsent edits and the
 "Not saved" list), the caches `tm-media-<id>` (photos) and `tm-map-<id>` (the saved map), and settings `tm.<id>.*` in
-localStorage. For the whole phone only: `tm.trips` (addresses of the known trips), `tm.place` (a place whose link was opened before signing in, for a day) and `pt.lang` (the language of pages
-without a trip). Signing out removes the copy, photos and map but not unsent edits; a deleted trip (410) takes those too.
+localStorage. For the whole phone only: `tm.trips` (addresses of the known trips), `tm.place` (a place whose link was opened before signing in, for a day), `pt.lang` (the language of pages
+without a trip) and the database `tm-gone` (deleted trips whose unsent edits still wait here, and since when). Signing out and a deleted
+trip (410) remove everything of the trip, its name, address and drafts too, but not unsent edits: they are nowhere else. Those of a
+deleted trip go after 37 days, when it can't be brought back any more. The browser itself keeps no photos (`no-store`).
 - `tm.<id>.drafts`: what was typed in the place form and not saved, with the place as it was when the edit began. Kept per
   person and place (`<person>|<place>`): only the person who wrote a draft gets it back. It goes when it is saved or thrown
   away, after 30 days, and when that person has eight newer ones.

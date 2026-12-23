@@ -1,5 +1,5 @@
 // What the home screen asks the server, and what this phone remembers of its trips for a start without a connection.
-import { copyDb, known, myTrips, remember, wipe, type MyTrip } from "../../data/here";
+import { copyDb, known, myTrips, remember, wipeDeleted, type MyTrip } from "../../data/here";
 import { savedMap } from "../../map/offline";
 import { t } from "../../i18n";
 import type { CopyOptions } from "../../data/archive";
@@ -42,7 +42,7 @@ export async function joinHere(link: string) {
 /* ---------- the trips of this phone ---------- */
 /** offline: this phone has the trip's places, and maybe its map. */
 export type HomeTrip = MyTrip & { offline?: { copy: boolean; map: boolean } };
-const CARD = (id: string) => `tm.${id}.card`; // goes with everything else of the trip (wipe in data/here.ts)
+const CARD = (id: string) => `tm.${id}.card`; // goes with everything else of the trip (forget in data/here.ts)
 const saved = (id: string): Partial<MyTrip> => { try { const c = JSON.parse(localStorage.getItem(CARD(id)) || "{}"); return c && typeof c === "object" ? c : {}; } catch { return {}; } };
 /** What is known here without asking anyone. */
 export const tripsHere = (): HomeTrip[] => Object.entries(known()).flatMap(([id, k]) => (k.slug ? [{ status: "active", ...saved(id), id, slug: k.slug, name: k.name || k.slug }] : []));
@@ -58,7 +58,7 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
   if (!mine) return { online: false, trips: await offlineOf(tripsHere()) };
   const here = known(), out: MyTrip[] = [];
   for (const x of mine) {
-    if (x.status === "deleted") { await wipe(x.id); continue; }
+    if (x.status === "deleted") { await wipeDeleted(x.id); continue; }
     if (x.status === "unavailable") { const k = here[x.id]; out.push({ ...saved(x.id), id: x.id, slug: k?.slug || null, name: k?.name, status: "unavailable" }); continue; }
     if (!x.slug) continue;
     remember(x.id, x.slug, x.name);
@@ -74,7 +74,7 @@ export const copyNote = {
   get: (id: string): CopyFrom | null => { try { const c = JSON.parse(localStorage.getItem(`tm.${id}.copy`) || "null"); return c?.id ? c : null; } catch { return null; } },
   drop: (id: string) => { try { localStorage.removeItem(`tm.${id}.copy`); } catch {} },
 };
-/** An owner gives up an import that stopped: what came of it goes, and the trip takes edits again. */
-export const abandonImport = (id: string) => call("POST", `/t/${id}/api/import`, { step: "abandon" });
+/** An owner gives up an import that stopped: the trip is as it was before it, and takes edits again. */
+export const cancelImport = (id: string) => call("POST", `/t/${id}/api/import`, { step: "cancel" });
 /** The trip was made on this phone: its list shows the first steps (Checklist.tsx). */
 export const markNew = (id: string) => { try { localStorage.setItem(`tm.${id}.start`, "1"); } catch {} };

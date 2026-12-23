@@ -6,14 +6,15 @@
 //   GET export?media=<id>,<id>…     → photos (lib/archive.js, pack), as many as fit in about 4 MB
 //   POST import/token               → {token, until}: for scripts/import-trip.mjs
 //   POST import {key, step}         → "begin", "docs", "history", "finish"; key: the archive's fingerprint
+//   POST import {step: "cancel", key?} → give an unfinished import up: the trip is as it was before
 //   POST import?key= (binary)       → photos, packed
-//   POST import {step: "abandon"}   → an owner gives up an import that stopped
 //
 // From "begin" to "finish" the store refuses every edit (meta.importing), so nothing takes the archive's place.
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
- * @typedef {{key: string, seq: number, last: number, again?: boolean, before?: object}} Running  seq: documents above it came with the import.
- *   again: this archive was imported here before, so its history may be here already (before: what meta.imported said)
+ * @typedef {{key: string, seq: number, last: number, again?: boolean, mark?: number, photos?: number, before?: any}} Running  seq: documents
+ *   above it came with the import. again: this archive was imported here before, so its history may be here already. mark: the
+ *   history row that says so. photos: the last one (rowid) that was here already. before: what meta.imported said
  */
 import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh, parseToken } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
@@ -21,12 +22,13 @@ import { ARCHIVED, BATCH, MAX_FILE, cleanDoc, imageType, pack, sha256, unpack } 
 import { addBytes, byteLength, countBytes, getMeta, inBudget, newEpoch, setMeta } from "../trip/db.js";
 import { importOwner } from "../trip/people.js";
 import { callerNow } from "./doc.js";
-import { purgeUploads } from "./media.js";
 
 const MAX_BODY = 12_000_000;
 const KEY = /^[0-9a-f]{64}$/;
 const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 const time = (v, otherwise) => (Number.isSafeInteger(v) && v >= 0 ? v : otherwise);
+/** A document's version, unless it is so high that counting on from it would go wrong. */
+const version = (v) => (Number.isSafeInteger(v) && v > 0 && v <= LIMITS.number ? v : null);
 const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 const answer = (r) => Response.json(r, { status: r.error ? r.status : 200, headers: { "Cache-Control": "no-store" } });
 /** @param {DB} db @param {string} k */
@@ -141,10 +143,11 @@ async function importTrip(req, ctx) {
 
   let b;
   try { b = JSON.parse(new TextDecoder().decode(body)); } catch { b = null; }
-  if (plain(b) && b.step === "abandon") {
-    if (bearer(req)) return answer(fail("owner_only")); // the script's token only imports
-    if (abandon(db)) ctx.broadcast({ type: "epoch" });
-    return answer({ ok: true });
+  if (plain(b) && b.step === "cancel") {
+    const r = cancel(db, b.key);
+    if ("cancelled" in r && r.cancelled && !bearer(req)) setMeta(db, "import_token", null); // the owner gave it up: a script that still runs must not begin it anew
+    if ("cancelled" in r && r.cancelled) ctx.broadcast({ type: "epoch" });
+    return answer(r);
   }
   if (!plain(b) || typeof b.key !== "string" || !KEY.test(b.key)) return answer(fail("invalid_argument", "key: the archive's fingerprint"));
   if (b.step === "begin") {
@@ -153,7 +156,7 @@ async function importTrip(req, ctx) {
     return answer(r);
   }
   if (b.step === "docs") return answer(takeDocs(db, b, ctx.now));
-  if (b.step === "history") return answer(takeHistory(db, b));
+  if (b.step === "history") return answer(takeHistory(db, b, ctx.now));
   if (b.step !== "finish") return answer(fail("invalid_argument", "unknown step"));
   const r = finish(db, actor, b, ctx.now);
   if ("fresh" in r && r.fresh) { ctx.broadcast({ type: "epoch" }); ctx.broadcast({ type: "people" }); }
@@ -166,7 +169,7 @@ const notRunning = () => fail("invalid_argument", "no import of this archive is 
 
 /** Take the trip for this archive, and say what of it is here already. */
 function begin(db, actor, { key, last, bytes }, byToken, at) {
-  if (!Number.isSafeInteger(last) || last < 0 || !(bytes >= 0)) return fail("invalid_argument", "last, bytes");
+  if (!Number.isSafeInteger(last) || last < 0 || last > LIMITS.number || !(bytes >= 0)) return fail("invalid_argument", "last, bytes");
   const before = getJson(db, "imported"), run = getJson(db, "importing");
   let again = !!run?.again;
   if (!run) {
@@ -186,13 +189,14 @@ function begin(db, actor, { key, last, bytes }, byToken, at) {
       // The second time that has been done: only what happened since loses its version numbers.
       if (again) db.run("UPDATE activity SET version = NULL WHERE id > ? AND col != 'people'", last);
       else db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version END", Math.max(last, max));
-      // Its id also makes sure that a row added during the import (a sign-in) lands behind the archive's.
-      db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", (again ? 0 : max) + Math.max(last, max) + 1, at, actor.id, actor.name);
-      addBytes(db, byteLength("{}")); // its empty list of changes
-      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, ...(again ? { again, before } : {}) }));
+      // Its id, behind every row there is, also makes sure that a row added during the import (a sign-in) lands behind the archive's.
+      const mark = Math.max(last, max) + (again ? 0 : max) + 1, photos = Number(/** @type {any} */ (db.all("SELECT COALESCE(MAX(rowid), 0) AS n FROM blobs")[0]).n);
+      db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", mark, at, actor.id, actor.name);
+      addBytes(db, byteLength("{}"), { always: true }); // its empty list of changes
+      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, mark, photos, ...(before ? { before } : {}), ...(again ? { again } : {}) }));
       setMeta(db, "imported", null);
     });
-  } else if (run.key !== key) return fail("exists", "an import of another file was begun here: finish that one, or use a new trip");
+  } else if (run.key !== key) return fail("exists", "an import of another file was begun here: finish that one, or cancel it");
   return {
     ok: true,
     // the second time every row is offered, and takeHistory passes over those that are here
@@ -200,6 +204,36 @@ function begin(db, actor, { key, last, bytes }, byToken, at) {
     media: db.all("SELECT id FROM blobs").map((r) => r.id),
   };
 }
+
+/** Settings and the like that the trip had before the import replaced them, one row each. */
+const WAS = "was:";
+/** Undo an unfinished import, whatever of it has arrived. Repeating it changes nothing. key: only if it is of this archive.
+ *  @param {DB} db @param {unknown} [key] */
+function cancel(db, key) {
+  const run = /** @type {Running | null} */ (getJson(db, "importing"));
+  if (!run || (key !== undefined && key !== run.key)) return { ok: true, cancelled: false };
+  if (run.mark === undefined) return fail("invalid_argument", "this import was begun by an older version: finish it, or use a new trip");
+  db.tx(() => {
+    db.run("DELETE FROM docs WHERE seq > ? AND col != 'meet'", run.seq);
+    let seq = Number(getMeta(db, "seq") || 0);
+    for (const r of /** @type {any[]} */ (db.all("SELECT k, v FROM meta WHERE substr(k, 1, ?) = ?", WAS.length, WAS))) {
+      const d = JSON.parse(r.v);
+      db.run("INSERT INTO docs (col, id, data, version, updated_at, deleted, seq) VALUES (?, ?, ?, ?, ?, ?, ?)", d.col, d.id, d.data, d.version, d.updated_at, d.deleted, ++seq);
+    }
+    forgetWas(db);
+    setMeta(db, "seq", seq);
+    // The second time, the archive's history was here before, and stays.
+    if (!run.again) db.run("DELETE FROM activity WHERE id <= ?", run.last);
+    db.run("DELETE FROM activity WHERE id = ?", run.mark);
+    db.run("DELETE FROM blobs WHERE rowid > ?", run.photos);
+    setMeta(db, "importing", null);
+    setMeta(db, "imported", run.before ? JSON.stringify(run.before) : null);
+    setMeta(db, "bytes", countBytes(db));
+    newEpoch(db); // phones that saw some of it drop it
+  });
+  return { ok: true, cancelled: true };
+}
+const forgetWas = (db) => db.run("DELETE FROM meta WHERE substr(k, 1, ?) = ?", WAS.length, WAS);
 
 function takeDocs(db, { key, docs }, now) {
   const run = running(db, key);
@@ -216,10 +250,11 @@ function takeDocs(db, { key, docs }, now) {
   return inBudget(db, () => {
     let seq = Number(getMeta(db, "seq") || 0), added = 0;
     for (const [d, data] of rows) {
-      const old = /** @type {any} */ (db.all("SELECT data, seq FROM docs WHERE col = ? AND id = ?", d.col, d.id)[0]);
+      const old = /** @type {any} */ (db.all("SELECT col, id, data, version, updated_at, deleted, seq FROM docs WHERE col = ? AND id = ?", d.col, d.id)[0]);
       if (old && old.seq > run.seq) continue; // sent before
+      if (old) setMeta(db, `${WAS}${d.col}/${d.id}`, JSON.stringify(old)); // for cancel
       db.run("INSERT OR REPLACE INTO docs (col, id, data, version, updated_at, deleted, seq) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        d.col, d.id, data, time(d.version, 1) || 1, time(d.updated_at, now), d.deleted ? 1 : 0, ++seq);
+        d.col, d.id, data, version(d.version) || 1, time(d.updated_at, now), d.deleted ? 1 : 0, ++seq);
       added += byteLength(data) - byteLength(old?.data);
     }
     setMeta(db, "seq", seq);
@@ -228,11 +263,14 @@ function takeDocs(db, { key, docs }, now) {
   });
 }
 
-function takeHistory(db, { key, rows }) {
+const LATEST = 8.64e15; // the last moment a date can say
+/** What a row changed, as [before, after]; anything else the app could not show. */
+const pairs = (changes) => Object.fromEntries(Object.entries(changes).filter(([, x]) => Array.isArray(x) && x.length === 2));
+function takeHistory(db, { key, rows }, now) {
   const run = running(db, key);
   if (!run) return notRunning();
   if (!Array.isArray(rows) || rows.length > 1000) return fail("invalid_argument", "rows: a list, up to 1000");
-  const good = (r) => plain(r) && Number.isSafeInteger(r.id) && r.id > 0 && r.id <= run.last && Number.isSafeInteger(r.at)
+  const good = (r) => plain(r) && Number.isSafeInteger(r.id) && r.id > 0 && r.id <= run.last && Number.isSafeInteger(r.at) && Math.abs(r.at) <= LATEST
     && [r.who, r.action, r.col, r.doc_id].every((x) => typeof x === "string") && r.col !== "people" && plain(r.changes) && (r.data === null || plain(r.data));
   const wrong = rows.find((r) => !good(r));
   if (wrong !== undefined) return fail("invalid_argument", `history row ${text(String(wrong?.id), 20)} is not right`);
@@ -240,10 +278,10 @@ function takeHistory(db, { key, rows }) {
     let added = 0;
     for (const r of rows) {
       if (db.all("SELECT 1 FROM activity WHERE id = ?", r.id).length) continue;
-      const pin = r.col === "meet", changes = JSON.stringify(pin ? {} : r.changes), data = r.data && !pin ? JSON.stringify(r.data) : null;
+      const pin = r.col === "meet", changes = JSON.stringify(pin ? {} : pairs(r.changes)), data = r.data && !pin ? JSON.stringify(r.data) : null;
       db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id, name, changes, version, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        r.id, r.at, PERSON_ID.test(r.who_id) ? r.who_id : null, text(r.who, 100), text(r.action, 40), text(r.col, 40), text(r.doc_id, 200),
-        typeof r.name === "string" ? text(r.name, 300) : null, changes, time(r.version, null), data);
+        r.id, Math.min(Math.max(r.at, 0), now + 86_400_000), PERSON_ID.test(r.who_id) ? r.who_id : null, text(r.who, 100), text(r.action, 40), text(r.col, 40), text(r.doc_id, 200),
+        typeof r.name === "string" ? text(r.name, 300) : null, changes, version(r.version), data);
       added += byteLength(changes) + byteLength(data);
     }
     addBytes(db, added);
@@ -278,27 +316,6 @@ async function takePhotos(db, key, body, who) {
   }));
 }
 
-/**
- * An import that will not be finished (a copy whose page was closed, a file that is gone): what came of it goes and the
- * trip takes edits, or another import, again. Only the settings stay as they came, and the history says that it was begun.
- * @param {DB} db @returns {boolean} false: none was running
- */
-function abandon(db) {
-  const run = /** @type {Running | null} */ (getJson(db, "importing"));
-  if (!run) return false;
-  db.tx(() => {
-    db.run("DELETE FROM docs WHERE seq > ? AND NOT (col = 'trip' AND id = 'config')", run.seq);
-    if (!run.again) db.run("DELETE FROM activity WHERE id <= ?", run.last);
-    setMeta(db, "importing", null);
-    if (run.before) setMeta(db, "imported", JSON.stringify(run.before));
-    setMeta(db, "import_token", null); // a script that still runs must not begin it anew
-    newEpoch(db); // phones may have fetched a part of it
-  });
-  purgeUploads(db, 0, Infinity); // its photos too, whatever their date: they would count against the next file
-  setMeta(db, "bytes", countBytes(db));
-  return true;
-}
-
 /** Check that everything arrived, bring in the people, and open the trip. */
 function finish(db, actor, { key, people, docs, media, history }, now) {
   const run = running(db, key), before = getJson(db, "imported");
@@ -323,6 +340,7 @@ function finish(db, actor, { key, people, docs, media, history }, now) {
     const token = getJson(db, "import_token");
     if (token) setMeta(db, "import_token", JSON.stringify({ ...token, used: true })); // it can still ask for this answer again, no more
     setMeta(db, "importing", null);
+    forgetWas(db);
     setMeta(db, "imported", JSON.stringify({ key, at: now, result }));
     return { result, fresh: true };
   });

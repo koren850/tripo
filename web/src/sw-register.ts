@@ -1,6 +1,7 @@
 // Registers the service worker (one for the whole site) and switches to a new app version quietly the next time the app is
 // in the background. The photos kept for offline use: data/media.ts.
 import { useApp } from "./data/store";
+import { editing } from "./lib/editing";
 
 export function registerSW() {
   if (!("serviceWorker" in navigator)) return;
@@ -21,8 +22,7 @@ export function registerSW() {
       let refreshing = !navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (refreshing) { refreshing = false; return; }
-        // Never in the middle of an edit (a place form or the brief): their typed text would be lost. Then: when the edit is done.
-        const editing = () => !!document.querySelector("#app form, #bt");
+        // Never in the middle of an edit: what was typed would be lost. Then: when the edit is done.
         const go = () => {
           if (refreshing) return;
           if (editing()) { const off = useApp.subscribe(() => { if (!editing()) { off(); document.visibilityState === "hidden" ? go() : document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && go(), { once: true }); } }); return; }

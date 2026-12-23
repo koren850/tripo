@@ -1,24 +1,35 @@
 // Settings → Numbers and storage.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";
 import { people, type Stats } from "../../data/sync";
 import { catName } from "../../lib/places";
 import { locale, tn, useT } from "../../i18n";
+import { tripKeys } from "../people/api";
+import { sure } from "../people/sure";
+import { Wrong, useWork } from "../people/ui";
 
 const fmtDate = (ms: number | null) => (ms ? new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)) : "–");
+
+const mb = (b: number) => (b / 1048576).toFixed(1);
 
 /** Numbers about the trip: places, who is active and how much they changed, changes per day, storage. */
 export function StatsBody() {
   const t = useT();
   const tick = useApp((s) => s.peopleTick), lastSync = useApp((s) => s.lastSync);
   const [s, setS] = useState<Stats | null>(null), [err, setErr] = useState(false);
-  useEffect(() => { people.stats().then((x) => { setS(x); setErr(false); }).catch(() => setErr(true)); }, [tick, lastSync]);
+  const [room, setRoom] = useState(false), { busy, problem, run } = useWork();
+  const load = useCallback(() => people.stats().then((x) => { setS(x); setErr(false); }).catch(() => setErr(true)), []);
+  useEffect(() => { load(); }, [load, tick, lastSync]);
+  const free = () => run(async () => {
+    const { freed } = await sure(tripKeys(HERE.id), people.freeSpace);
+    useApp.getState().toast(t("{n} MB are free again", { n: mb(freed) })); setRoom(false); await load();
+  });
   if (err) return <div className="status">{navigator.onLine ? t("That didn’t work. Try again.") : t("This needs a connection.")}</div>;
   if (!s) return <div className="status">{t("Loading…")}</div>;
   const p = s.places, max = Math.max(1, ...s.days.map((d) => d.changes));
   const edits = new Map(s.edits.map((e) => [e.who_id, e]));
   const card = (n: number, l: string) => <div><b>{n ?? 0}</b><span>{l}</span></div>;
-  const mb = (b: number) => (b / 1048576).toFixed(1);
   return (
     <div className="stats">
       <h4>{t("Places")}</h4>
@@ -38,6 +49,14 @@ export function StatsBody() {
       <h4>{t("Storage")}</h4>
       <p className="small">{t("This trip uses {used} MB of the {max} MB it may.", { used: mb(s.bytes), max: mb(s.limit) })} {tn(s.photos, "{n} photo", "{n} photos")}</p>
       <div className="meter"><i style={{ width: `${Math.min(100, (s.bytes / s.limit) * 100)}%` }} /></div>
+      {s.bytes > 0.8 * s.limit && <p className="small warn" id="nearlyFull">{t("The trip is nearly full. When it is, the oldest versions in the history make room by themselves, and then nothing new can be added.")}</p>}
+      {room ? (
+        <div className="rollbox">
+          <p>{t("Deleted places, older versions of every place and of the trip info, and the photos only they show are removed for good: they can’t be brought back. What is on the map now stays, and so does the list of who changed what.")}</p>
+          <Wrong text={problem} />
+          <div className="row"><button type="button" className="btn danger" id="roomYes" disabled={busy} onClick={free}>{t("Remove them for good")}</button><button type="button" className="btn" onClick={() => setRoom(false)}>{t("Cancel")}</button></div>
+        </div>
+      ) : <button type="button" className="btn" id="room" onClick={() => setRoom(true)}>{t("Make room…")}</button>}
       <p className="small">{t("Daily requests (free plan: 100,000 a day) are shown in the Cloudflare dashboard, not here.")}</p>
     </div>
   );

@@ -55,7 +55,7 @@ export const ROLES: Role[];
 export const STATUSES: TripStatus[];
 export const ICONS: string[];
 export const TEMPLATES: string[];
-export const LIMITS: { tripBytes: number; docChars: number; requestBytes: number; photoBytes: number; thumbBytes: number; opDays: number; devices: { min: number; max: number; default: number }; inviteDays: { min: number; max: number; default: number }; challengeMs: number; freshMs: number; importMs: number; idleDays: number; note: number };
+export const LIMITS: { tripBytes: number; versions: number[]; docChars: number; requestBytes: number; photoBytes: number; thumbBytes: number; opDays: number; devices: { min: number; max: number; default: number }; inviteDays: { min: number; max: number; default: number }; challengeMs: number; freshMs: number; importMs: number; idleDays: number; note: number; number: number };
 export const CODE: { length: number; ttlMs: number; alphabet: string };
 export const ERRORS: Record<string, number>;
 export function fail(error: string, message?: string, more?: Record<string, unknown>): Failure;
@@ -89,6 +89,7 @@ export function checkWrite(col: string, id: string, mode: Mode, body: unknown, c
 export function checkDoc(col: string, id: string, doc: Doc, opts?: { mode?: Mode; patch?: Doc | null }): Failure | null;
 export const GUARDED: Record<string, string[]>;
 export function conflicts(col: string, id: string, w: { mode: Mode; body: Doc | null; base: Doc | null; current: Doc | null }): boolean;
-export function canWrite(actor: Actor, w: { col: string; id: string; mode: Mode; body?: Doc | null; deleted?: boolean; allow?: { delete?: boolean; settings?: boolean } | null }): Failure | null;
+export function canWrite(actor: Actor, w: { col: string; id: string; mode: Mode; body?: Doc | null; deleted?: boolean; allow?: { delete?: boolean; settings?: boolean } | null; langs?: string[] | null }): Failure | null;
+export function wholeText(s: string): string;
 export function docMessage(actor: Actor, col: Collection, id: string, result: Written, now: number): Message;
 export function placeJsonSchema(cats?: string[]): { type: "object"; properties: Record<string, object>; additionalProperties: false };

@@ -33,8 +33,10 @@ import { purgeOps, read, write } from "./store.js";
 const { answer } = people;
 const DAY = 86_400_000;
 export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
-/** Changes a minute, for one device and for one connector. The app keeps what is refused and sends it later. */
-const PER_MINUTE = { device: 300, assistant: 600 };
+/** How much one device or connector may do in a minute and in a day: changes (a change writes about 10 rows, and the free
+ *  plan has 100,000 a day for all trips together), an assistant's tool calls, and searches of the history (each may read
+ *  all of it). The app keeps a change that is refused and sends it later. */
+export const RATES = { device: { minute: 300, day: 5000 }, assistant: { minute: 600, day: 5000 }, search: { minute: 60, day: 1000 } };
 
 /* ---------- routes ---------- */
 export const ROUTES = table(...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map((m) => m.routes));
@@ -43,8 +45,9 @@ export const ROUTES = table(...[activity, admin, archive, doc, docs, invites, li
 const ALWAYS = /^(POST pack|POST me|DELETE me|POST me\/code|POST passkeys(\/options|\/confirm)?|DELETE passkeys\/.+|POST admin\/lockdown|DELETE (people|invites)\/.+|POST people\/[^/]+\/signout)$/;
 
 export class Trip extends DurableObject {
-  /** Writes in the current minute, by session or connector. Lost when the object sleeps, which is fine. @type {Map<string, {n: number, until: number}>} */
-  writes = new Map();
+  /** Counts for RATES. Lost when the object sleeps, which is fine: what never stops asking keeps it awake.
+   *  @type {Map<string, {n: number, until: number}>} */
+  counts = new Map();
   constructor(ctx, env) {
     super(ctx, env);
     this.db = doDb(ctx.storage);
@@ -72,8 +75,9 @@ export class Trip extends DurableObject {
       saveCode: (c) => this.registry.saveCode(c) };
     let res;
     if (top === "mcp") {
-      if (this.tooMany(actor.id, PER_MINUTE.assistant, now)) return answer(fail("rate_limited"));
-      return mcp(req, ctx);
+      const tooMany = () => this.tooMany("assistant", actor.id, now);
+      if (tooMany()) return answer(fail("rate_limited"));
+      return mcp(req, { ...ctx, tooMany });
     } else if (rest[0] === "manifest.webmanifest" && rest.length === 1 && req.method === "GET") {
       res = await this.manifest();
     } else {
@@ -82,8 +86,9 @@ export class Trip extends DurableObject {
       if (found === "bad") return answer(fail("bad_path"));
       if (!found) return answer(fail("not_found"));
       const what = `${req.method} ${path}`;
+      if (what === "GET activity" && /[?&](q|who|kind)=[^&]/.test(new URL(req.url).search) && this.tooMany("search", actor.sessionId || actor.id, now)) return answer(fail("rate_limited"));
       if (req.method !== "GET" && what !== "POST pack") {
-        if (this.tooMany(actor.sessionId || actor.id, PER_MINUTE.device, now)) return answer(fail("rate_limited"));
+        if (this.tooMany("device", actor.sessionId || actor.id, now)) return answer(fail("rate_limited"));
         const importing = !!getMeta(db, "importing");
         if ((status !== "active" || importing) && !ALWAYS.test(what) && !(status === "active" && /^POST import(\/token)?$/.test(what)))
           return answer(fail("read_only", importing ? "an import into this trip has not finished" : "this trip is archived"));
@@ -97,13 +102,18 @@ export class Trip extends DurableObject {
     return new Response(res.body, { status: res.status, headers, webSocket: res.webSocket }); // sockets too: some days a phone only opens the socket
   }
 
-  tooMany(key, max, now) {
-    let w = this.writes.get(key);
-    if (!w || w.until <= now) {
-      if (this.writes.size > 200) this.writes.clear();
-      this.writes.set(key, (w = { n: 0, until: now + 60_000 }));
-    }
-    return ++w.n > max;
+  /** Count one more. @param {keyof typeof RATES} kind @param {string} who @param {number} now */
+  tooMany(kind, who, now) {
+    const over = (span, ms) => {
+      const key = `${kind} ${span} ${who}`;
+      let c = this.counts.get(key);
+      if (!c || c.until <= now) {
+        if (this.counts.size > 500) for (const [k, old] of this.counts) if (old.until <= now) this.counts.delete(k);
+        this.counts.set(key, (c = { n: 0, until: now + ms }));
+      }
+      return ++c.n > RATES[kind][span];
+    };
+    return over("minute", 60_000) || over("day", DAY); // what the minute refuses doesn't count for the day
   }
 
   config() { return /** @type {any} */ (read(this.db, "trip", "config")?.data || {}); }

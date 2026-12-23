@@ -10,6 +10,8 @@ import { GONE, announce, done, failed, plain, problem, stillHere } from "../comm
 
 const GALLERY = PLACE_FIELDS.imgs.max; // photos besides the main one
 const TOO_LARGE = "image is larger than 1.8 MB; find a smaller version (≤1600 px)";
+/** One answer for whatever is there instead of a photo: what another server says is not for the assistant to look at. */
+const NO_PHOTO = "no photo there (it must be a public https address that leads to a JPEG, PNG or WebP image)";
 const HOPS = 3, WAIT_MS = 20_000;
 const AGENT = `${BRAND.slug}/2.0 (private trip planner)`;
 
@@ -37,7 +39,7 @@ function commonsFile(u) {
 /* ---------- fetching ---------- */
 /** The body, never more than max bytes of it. @param {Response} r */
 async function capped(r, max, message) {
-  if (!r.ok || !r.body) { await r.body?.cancel().catch(() => {}); throw new Error(`download failed (${r.status})`); }
+  if (!r.ok || !r.body) { await r.body?.cancel().catch(() => {}); throw new Error(NO_PHOTO); }
   if (Number(r.headers.get("content-length") || 0) > max) { await r.body.cancel(); throw new Error(message); }
   const chunks = [], reader = r.body.getReader();
   let size = 0;
@@ -56,7 +58,8 @@ async function capped(r, max, message) {
 async function download(from, allowed) {
   const signal = AbortSignal.timeout(WAIT_MS);
   for (let u = from, hop = 0; ; hop++) {
-    const r = await fetch(u.href, { headers: { "User-Agent": AGENT, Accept: "image/*" }, redirect: "manual", signal });
+    const r = await fetch(u.href, { headers: { "User-Agent": AGENT, Accept: "image/*" }, redirect: "manual", signal }).catch(() => null);
+    if (!r) throw new Error(NO_PHOTO);
     if (r.status >= 300 && r.status < 400) {
       await r.body?.cancel().catch(() => {});
       const next = r.headers.get("location"), to = next ? parse(next, u.href) : null;
@@ -66,7 +69,7 @@ async function download(from, allowed) {
       continue;
     }
     const bytes = await capped(r, LIMITS.photoBytes, TOO_LARGE), type = imageType(bytes);
-    if (!type) throw new Error(`not a JPEG/PNG/WebP image (${(r.headers.get("content-type") || "unknown").split(";")[0].slice(0, 40)})`);
+    if (!type) throw new Error(NO_PHOTO);
     return { bytes, type };
   }
 }

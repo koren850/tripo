@@ -94,3 +94,16 @@ test("looking at the trip list also keeps a device signed in: it says when to se
   assert.deepEqual([(await o.card(cookie)).renew, (await o.card(cookie)).renew], [true, false]);
   assert.equal(await o.card("__Host-tm_sampletrip=sampletrip~" + "x".repeat(32)), null);
 });
+
+test("what one device or connector may do in a minute and in a day", async () => {
+  const { RATES } = await import("../../worker/trip/object.js"), { o } = await trip(), M = 60_000;
+  const until = (kind, who, now) => { let n = 0; while (!o.tooMany(kind, who, now)) n++; return n; };
+  for (const [kind, { minute, day }] of Object.entries(RATES)) {
+    assert.equal(until(kind, "a", 0), minute);
+    assert.equal(until(kind, "b", 0), minute, "each has its own");
+    let done = minute;
+    for (let at = M; at < 23 * 60 * M; at += M) done += until(kind, "a", at);
+    assert.equal(done, day);
+    assert.equal(until(kind, "a", DAY + M), minute, "the next day");
+  }
+});

@@ -1,6 +1,7 @@
 // The trip's photos. Ids are random and never used again, so phones keep a photo for good.
 //   POST upload (multipart: full, and small, both made by the browser) → {id}
-//   GET  blob/<id>            the photo; <id>-s: its small version (or the photo itself, when there is none)
+//   GET  blob/<id>            the photo; <id>-s: its small version (or the photo itself, when there is none). Only the app
+//        keeps it (the trip's own cache, which signing out removes), never the browser: that copy would outlive the sign-in.
 //   POST pack {ids: […]}      many photos in one answer: a phone takes a whole trip offline in tens of requests, not thousands.
 //        The format is pack() in lib/archive.js (the app reads it with unpack()): a list [{id, type, n}], then the bytes.
 //        {id, missing: true, n: 0}: the trip doesn't have it. Ids that are not in the list didn't fit: ask again.
@@ -59,7 +60,7 @@ const bytesOf = (db, id) => /** @type {any} */ (db.all("SELECT data FROM blobs W
 function blob(_req, { db, params }) {
   const b = BLOB_ID.test(params.id) ? find(db, params.id) : null;
   if (!b) return refuse("not_found");
-  return new Response(bytesOf(db, b.id), { headers: { "Content-Type": b.type, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+  return new Response(bytesOf(db, b.id), { headers: { "Content-Type": b.type, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 }
 
 /** @type {Handler} */

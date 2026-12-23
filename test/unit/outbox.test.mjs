@@ -175,12 +175,6 @@ test("…and is gone when it was deleted meanwhile", async () => {
   await box.add({ kind: "delete", col: "places", id: "n", at: 1, who: "p-anna" });
   assert.equal(disk.size, 0);
 });
-test("the trip was deleted: nothing stays, not even what storage had refused", async () => {
-  await add("a"); ctl.set = 1; await add("b");
-  await box.empty();
-  assert.deepEqual([disk.size, (await all()).length], [0, 0]);
-});
-
 test("an import goes in as one, and taking it back drops what never left the phone and deletes the rest", async () => {
   const op = (kind, id) => ({ kind, col: "places", id, at: 1, who: "p-anna", ...(kind === "create" ? { body: { name: id } } : {}) });
   await box.addAll(["a", "b", "c", "d"].map((id) => op("create", id)));

@@ -83,7 +83,8 @@ function apply(db, { actor, col, id, mode, body = null, opId, baseVersion }, not
   const clean = /** @type {{body: Doc | null}} */ (sent).body;
 
   const row = rowOf(db, col, id), prev = dataOf(row), version = row?.version || 0, seq = row?.seq || 0, deleted = !!row?.deleted;
-  const refused = canWrite(actor, { col, id, mode, body: clean, deleted, allow: /** @type {any} */ (config)?.assistant });
+  const langs = actor.role === "member" ? ["en", ...db.all("SELECT id FROM docs WHERE col = 'i18n' AND deleted = 0").map((r) => String(r.id))] : null;
+  const refused = canWrite(actor, { col, id, mode, body: clean, deleted, allow: /** @type {any} */ (config)?.assistant, langs });
   if (refused) return refused;
   if (mode === "create" && prev) return fail("exists", undefined, { current: { data: prev, version, seq } });
   if (mode === "patch" && !prev && col === "places") return fail("not_found"); // an edit must not bring a deleted place back as a ghost

@@ -19,7 +19,7 @@ import "@fontsource/bricolage-grotesque/latin-700.css";
 import "@fontsource/bricolage-grotesque/latin-ext-700.css";
 import "./styles.css";
 import App from "./App";
-import { api, findTrip, HERE, local } from "./data/here";
+import { api, dropOldEdits, findTrip, HERE, local } from "./data/here";
 import { keepPhotos } from "./data/media";
 import { loadPrefs } from "./data/store";
 import { start } from "./data/sync";
@@ -60,5 +60,6 @@ async function open() {
   else if (found === "trip_deleted") root.render(<Door title={t("This trip was deleted")} />);
   else root.render(<Door title={t("Can’t reach the map right now")} text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")} again />);
 }
+dropOldEdits().catch(() => {});
 open();
 registerSW();

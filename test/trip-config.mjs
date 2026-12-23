@@ -37,7 +37,7 @@ ok("the installed app opens the trip's page and keeps its id", m.start_url === `
 ok("the list shows the trip's places", (await D.cards()).length === places.filter((p) => p.data.cat !== "stay").length, `${(await D.cards()).length} of ${places.length}, stays apart`);
 if (media.length) {
   const p = await D.p.evaluate(async (u) => { const r = await fetch(u); return [r.status, r.headers.get("content-type"), r.headers.get("cache-control")]; }, `${at}/api/blob/${media[0].id}`);
-  ok("a photo is served as an image that phones may keep", p[0] === 200 && /^image\//.test(p[1]) && /immutable/.test(p[2]), p.join(" · "));
+  ok("a photo is served as an image that the browser itself keeps no copy of", p[0] === 200 && /^image\//.test(p[1]) && /private.*no-store/.test(p[2]), p.join(" · "));
 }
 // Against a real site the map's services are stand-ins here too: the check is that the app asks for the map and draws it.
 ok("the map is drawn", await mapDrawn(D, 60_000));

@@ -11,7 +11,7 @@ export type ArchivedRow = {
   changes: Record<string, [unknown, unknown]>; version: number | null; data: Doc | null;
 };
 export type Manifest = { format: "tripmap"; version: 1; exportedAt?: number; counts?: { docs: number; media: number; people: number; history: number } };
-/** An opened archive. key: its fingerprint. last: the newest history id. bytes: of the photos. */
+/** An opened archive. key: its fingerprint. last: the newest history id. bytes: the space it needs in a trip, at least. */
 export type Archive = {
   key: string; manifest: Manifest; docs: ArchivedDoc[]; media: ArchivedPhoto[]; people: ArchivedPerson[]; history: ArchivedRow[]; last: number; bytes: number;
   skipped: { col: string; id: string; why: string }[]; // documents that can't be imported: tell the person
@@ -46,3 +46,4 @@ export function addTexts(zip: ZipSink, archive: { trip: { docs: ArchivedDoc[]; m
 export function exportTrip(request: TripRequest, options?: TransferOptions): Promise<Blob>;
 export function openArchive(file: Blob): Promise<Archive>;
 export function importTrip(request: TripRequest, archive: Archive, options?: TransferOptions): Promise<ImportResult>;
+export function cancelImport(request: TripRequest, options?: TransferOptions & { key?: string }): Promise<boolean>;

@@ -1058,6 +1058,20 @@
   "🌱 Vegetarian": "🌱 Вегетарианское",
   "📍 {who} shared where to meet": "📍 {who}: встречаемся здесь",
   "🔒 Access": "🔒 Доступ",
-  "🤫 Not crowded": "🤫 Немноголюдно"
+  "🤫 Not crowded": "🤫 Немноголюдно",
+  "An import into this trip has not finished, so nothing can be changed. Run it again with the same file, or cancel it: the trip is then as it was before.": "Импорт в эту поездку не закончен, поэтому ничего нельзя изменить. Запустите его ещё раз с тем же файлом или отмените: тогда поездка станет такой, какой была раньше.",
+  "Cancel the import": "Отменить импорт",
+  "The import was cancelled": "Импорт отменён",
+  "Deleted places, older versions of every place and of the trip info, and the photos only they show are removed for good: they can’t be brought back. What is on the map now stays, and so does the list of who changed what.": "Удалённые места, старые версии всех мест и информации о поездке и фото, которые есть только в них, будут удалены навсегда: вернуть их будет нельзя. Всё, что сейчас на карте, останется, как и список, кто что менял.",
+  "Make room…": "Освободить место…",
+  "Remove them for good": "Удалить навсегда",
+  "The trip is nearly full. When it is, the oldest versions in the history make room by themselves, and then nothing new can be added.": "Место для поездки почти закончилось. Когда оно закончится, сначала сами удалятся самые старые версии из истории, а потом нельзя будет добавить ничего нового.",
+  "This trip has no space left. An owner can make room: Admin → Stats.": "Для этой поездки не осталось места. Владелец может освободить его: Админ → Статистика.",
+  "{n} MB are free again": "Освобождено {n} МБ",
+  "made room in": "освобождено место:",
+  "{n} change was not sent yet. It waits on this phone in case the trip is brought back.|{n} changes were not sent yet. They wait on this phone in case the trip is brought back.": "Ещё не отправлено изменений: {n}. Они подождут на этом телефоне на случай, если поездку вернут.|Ещё не отправлено изменений: {n}. Они подождут на этом телефоне на случай, если поездку вернут.|Ещё не отправлено изменений: {n}. Они подождут на этом телефоне на случай, если поездку вернут.|Ещё не отправлено изменений: {n}. Они подождут на этом телефоне на случай, если поездку вернут.",
+  "Someone else changed these settings after you opened them, so yours are not saved. You can see theirs, without your edits, or save yours over them.": "Кто-то изменил эти настройки после того, как вы их открыли, поэтому ваши не сохранены. Можно показать новые настройки без ваших правок или сохранить ваши поверх них.",
+  "Show theirs": "Показать новые",
+  "Save mine over theirs": "Сохранить мои поверх"
  }
 }

@@ -1,7 +1,7 @@
 // Saving settings from a form. A form remembers the version it started from and sends only what was changed in it. When
 // someone else has changed the same setting meanwhile, nothing is overwritten: both are shown, and the person decides.
 import { useEffect, useState } from "react";
-import { useApp } from "../../data/store";
+import { useApp, useDraft } from "../../data/store";
 import { rawTripDoc, saveTripConfig } from "../../data/sync";
 import { t as tt, tk, useT } from "../../i18n";
 import { changes, clashes, theirsAndMine, type Data } from "./merge";
@@ -15,6 +15,7 @@ const NAMES: Record<string, string> = {
 
 /** Tell the app whether the open form holds edits, so that leaving it asks first (AdminView.tsx). */
 export function useUnsaved(unsaved: boolean) {
+  useDraft(unsaved);
   useEffect(() => { useApp.setState({ unsaved }); return () => useApp.setState({ unsaved: false, leaving: null }); }, [unsaved]);
 }
 

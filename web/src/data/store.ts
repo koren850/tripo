@@ -1,6 +1,8 @@
 // The app's state (Zustand): the trip's data as the sync engine publishes it (places, brief, settings, languages), who is
 // signed in, the open screen, search, filters and per-phone preferences. Components read it with useApp(selector).
+import { useEffect } from "react";
 import { create } from "zustand";
+import { holdDraft } from "../lib/editing";
 import { QUICK, type Place } from "../lib/places";
 import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
 import { EN, tk, type LangInfo } from "../i18n";
@@ -150,6 +152,15 @@ return {
 });
 
 const SORTS: Sort[] = ["near", "rating", "want"];
+/** This screen holds changes that are not saved yet (see lib/editing.ts). */
+export function useDraft(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return;
+    const release = holdDraft();
+    return () => { release(); useApp.setState({}); }; // tells who waits for it (sw-register.ts)
+  }, [unsaved]);
+}
+
 /** This phone's settings for the open trip (once it is known which one that is). */
 export const loadPrefs = () => useApp.setState({ sort: SORTS.find((x) => x === local.get("sort")) || "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1", assistant: local.get("assistant") === "1" });
 export const prefs = {

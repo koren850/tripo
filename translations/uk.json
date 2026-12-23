@@ -1058,6 +1058,20 @@
   "🌱 Vegetarian": "🌱 Вегетаріанське",
   "📍 {who} shared where to meet": "📍 {who}: зустрічаємося тут",
   "🔒 Access": "🔒 Доступ",
-  "🤫 Not crowded": "🤫 Небагатолюдно"
+  "🤫 Not crowded": "🤫 Небагатолюдно",
+  "An import into this trip has not finished, so nothing can be changed. Run it again with the same file, or cancel it: the trip is then as it was before.": "Імпорт у цю подорож не завершено, тому нічого не можна змінити. Запустіть його ще раз із тим самим файлом або скасуйте: тоді подорож стане такою, як була раніше.",
+  "Cancel the import": "Скасувати імпорт",
+  "The import was cancelled": "Імпорт скасовано",
+  "Deleted places, older versions of every place and of the trip info, and the photos only they show are removed for good: they can’t be brought back. What is on the map now stays, and so does the list of who changed what.": "Видалені місця, старі версії всіх місць та інформації про подорож і фото, які є лише в них, буде видалено назавжди: повернути їх не можна. Усе, що зараз на карті, залишиться, як і список, хто що змінював.",
+  "Make room…": "Звільнити місце…",
+  "Remove them for good": "Видалити назавжди",
+  "The trip is nearly full. When it is, the oldest versions in the history make room by themselves, and then nothing new can be added.": "Місце для подорожі майже закінчилося. Коли воно закінчиться, спершу самі видаляться найстаріші версії з історії, а потім не можна буде додати нічого нового.",
+  "This trip has no space left. An owner can make room: Admin → Stats.": "Для цієї подорожі не залишилося місця. Власник може звільнити його: Адмін → Статистика.",
+  "{n} MB are free again": "Звільнено {n} МБ",
+  "made room in": "звільнено місце:",
+  "{n} change was not sent yet. It waits on this phone in case the trip is brought back.|{n} changes were not sent yet. They wait on this phone in case the trip is brought back.": "Ще не надіслано змін: {n}. Вони зачекають на цьому телефоні на випадок, якщо подорож повернуть.|Ще не надіслано змін: {n}. Вони зачекають на цьому телефоні на випадок, якщо подорож повернуть.|Ще не надіслано змін: {n}. Вони зачекають на цьому телефоні на випадок, якщо подорож повернуть.|Ще не надіслано змін: {n}. Вони зачекають на цьому телефоні на випадок, якщо подорож повернуть.",
+  "Someone else changed these settings after you opened them, so yours are not saved. You can see theirs, without your edits, or save yours over them.": "Хтось змінив ці налаштування після того, як ви їх відкрили, тому ваші не збережено. Можна показати нові налаштування без ваших правок або зберегти ваші поверх них.",
+  "Show theirs": "Показати нові",
+  "Save mine over theirs": "Зберегти мої поверх"
  }
 }

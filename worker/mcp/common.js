@@ -2,8 +2,10 @@
 import { docMessage } from "../../lib/schema.js";
 import { list, read, write } from "../trip/store.js";
 
+/** Text from the settings inside our own sentences: one line, in quotes, so that it can't pass for one of them. */
+export const quoted = (v) => JSON.stringify(String(v).replace(/[\p{C}\s"]+/gu, " ").trim().slice(0, 200));
 /** What the object gives a route, plus the Worker's env (the list of the app's texts, more sites for photos) and the address that was called.
- *  @typedef {import("../../lib/schema.js").Ctx & {env?: {ASSETS?: {fetch: (r: Request) => Promise<Response>}, PHOTO_HOSTS?: string}, url?: string}} McpCtx */
+ *  @typedef {import("../../lib/schema.js").Ctx & {env?: {ASSETS?: {fetch: (r: Request) => Promise<Response>}, PHOTO_HOSTS?: string}, url?: string, tooMany?: () => boolean}} McpCtx */
 /** @typedef {import("../../lib/schema.js").Actor & {tokenHash?: string}} Assistant */
 /** @typedef {{content: {type: "text", text: string}[], isError?: true}} Answer */
 /** What a tool does, for clients that ask before some calls. reads: changes nothing. adds: only adds. web: goes outside the trip.

@@ -2,6 +2,7 @@
 // trip's own categories, filters and fields) come from the trip; the default categories from lib/shared.js.
 import { BRAND } from "../../lib/brand.js";
 import { STAY_TYPES, tripCategories, tripFields, tripTags } from "../../lib/shared.js";
+import { quoted } from "./common.js";
 
 const BODY = `Data: doc trip/config (title, city, dates, map area, travel/units, the trip's own categories and quick filters: get_trip_config / update_trip_config), doc trip/brief {text, tr} (flights, stays, bookings, taste, to-dos: read it first) and collection places (one doc per place).
 __PEOPLE__
@@ -96,29 +97,29 @@ const line = (v) => String(v).replace(/[\p{C}\s"]+/gu, " ").trim();
 /** The trip's own place fields, as lines, or "". */
 function ownFields(config) {
   const kind = (f) => (f.type === "number" ? `a number${f.unit ? ` in ${line(f.unit)}` : ""}` : f.type === "yesno" ? "true or false" : f.type === "choice" ? f.options.map((o) => `"${o[0]}"`).join("|") : "text");
-  const lines = tripFields(config).map((f) => `      ${f.key} (${line(f.label)}): ${kind(f)}${f.cats?.length ? `, for ${f.cats.join(", ")}` : ""}`);
+  const lines = tripFields(config).map((f) => `      ${f.key} (${quoted(f.label)}): ${kind(f)}${f.cats?.length ? `, for ${f.cats.join(", ")}` : ""}`);
   return lines.length ? `\n    THIS TRIP'S OWN FIELDS: place.extra {<key>: value} (update_place changes only the keys you send; null removes one; fill what you can verify):\n${lines.join("\n")}` : "";
 }
 
 /** @param {{config: any, people: {name: string, role: string}[], base: string, me: string, langs: {code: string, name: string}[]}} trip  people: the travellers; me: the assistant's name */
 export function instructions({ config, people, base, me, langs }) {
   const dates = config.start && config.end ? ` (${config.start} – ${config.end})` : "";
-  const owners = people.filter((p) => p.role === "owner").map((p) => p.name).join(" and ") || "The owner";
+  const owners = people.filter((p) => p.role === "owner").map((p) => quoted(p.name)).join(" and ") || "The owner";
   const categories = Object.entries(tripCategories(config));
   const others = langs.filter((l) => l.code !== "en");
   const allowed = (what) => (config.assistant?.[what] === true ? ": allowed" : ": NOT allowed on this trip");
   const parts = {
     ME: me,
-    PEOPLE: `People with access: ${people.map((p) => p.name + (p.role === "owner" ? " (owner)" : "")).join(", ") || owners}. ${owners} manages people in the app; you don't.`,
-    CATS: categories.map(([k, c]) => `"${k}"` + (c.about ? ` (${line(c.about)})` : c.name.toLowerCase() !== k ? ` (${line(c.name)})` : "")).join(" | "),
+    PEOPLE: `People with access: ${people.map((p) => quoted(p.name) + (p.role === "owner" ? " (owner)" : "")).join(", ") || owners}. ${owners} manages people in the app; you don't.`,
+    CATS: categories.map(([k, c]) => `"${k}"` + (c.about ? ` (${quoted(c.about)})` : c.name.toLowerCase() !== k ? ` (${quoted(c.name)})` : "")).join(" | "),
     SUBS: categories.filter(([, c]) => c.subs.length).map(([k, c]) => `    ${k}: ${c.subs.map(([s]) => s).join(", ")}`).join("\n"),
     TAGS: tripTags(config).map((t) => `"${line(t)}"`).join(", "),
     FIELDS: ownFields(config),
     STAYS: STAY_TYPES.map((s) => `"${s}"`).join("|"),
-    LANGS: langs.map((l) => `${line(l.name)} (${l.code})`).join(", "),
+    LANGS: langs.map((l) => `${quoted(l.name)} (${l.code})`).join(", "),
     TRSHAPE: others.length ? others.map((l) => `"${l.code}": {...}`).join(", ") : "none yet: English only",
     DELETE: allowed("delete"), SETTINGS: allowed("settings"),
   };
-  const head = `This is a private trip map app: "${line(config.title || BRAND.name)}"${config.city ? ` in ${line(config.city)}` : ""}${dates}, at ${base}.\n`;
+  const head = `This is a private trip map app: ${quoted(config.title || BRAND.name)}${config.city ? ` in ${quoted(config.city)}` : ""}${dates}, at ${base}.\n`;
   return head + BODY.replace(/__([A-Z]+)__/g, (m, k) => parts[k] ?? m); // in one pass: a name from the trip is never replaced again
 }
