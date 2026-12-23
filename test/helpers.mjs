@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
 import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
 import { sampleArchive } from "./fixtures/sample.mjs";
-import { stubOutside } from "./stubs.mjs";
+import { stubOutside, stubProxy } from "./stubs.mjs";
 
 export { BASE, addPerson, must, phone };
 const STATE = process.env.STATE || "";
@@ -35,9 +35,10 @@ export async function until(fn, ms = 20_000) {
 /* ---------- the browser ---------- */
 // Whatever is not answered by the stubs must not get out either: in this browser only the site under test has an address
 // (test/trip-config.mjs also runs against a real one).
-// TEST_BROWSER=webkit: the engine of Safari, which has no such switch; there the stubs alone keep the test inside.
+// TEST_BROWSER=webkit: the engine of Safari, which has no such switch; there everything outside goes to a proxy of ours.
 export const WEBKIT = process.env.TEST_BROWSER === "webkit";
-export const browser = WEBKIT ? await webkit.launch() : await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
+const proxy = WEBKIT ? await stubProxy() : null;
+export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: "localhost" } }) : await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
 const opened = [];
 /** Close, report, and end the process. Errors on a page and requests to unknown outside hosts count as failures. */
 export async function done() {
@@ -45,6 +46,7 @@ export async function done() {
     if (d.errors.length) ok(`no errors on ${d.who}'s page`, false, d.errors.join(" | ").slice(0, 600));
     if (d.outside.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(d.outside.escaped)].join(" ").slice(0, 400));
   }
+  if (proxy?.escaped.length) ok("no request to a host the app doesn't need", false, [...new Set(proxy.escaped)].join(" ").slice(0, 400));
   await browser.close();
   console.log(fails ? `${fails} FAILED` : "all passed");
   process.exit(fails ? 1 : 0);

@@ -137,7 +137,7 @@ against the site (README → Development).
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
-| `webkit` | The main flows in WebKit, the engine of Safari. |
+| `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of the full run: `TEST_BROWSER=webkit test/local.sh webkit`. |
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
 | `e2e` | Two phones editing live, offline, history and restore, search. |
 | `requests` | The free-plan request budget per phone. |

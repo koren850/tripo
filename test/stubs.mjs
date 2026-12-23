@@ -1,5 +1,11 @@
 // Stand-ins for the outside services, so that no test ever asks them: OpenFreeMap (map) and Photon (place search).
 // Any other outside address is refused and listed in `escaped`, which fails the test (test/helpers.mjs).
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import sharp from "sharp";
 import { GEOCODER, TILE_HOST } from "../lib/geo.js";
 
@@ -44,16 +50,39 @@ function search(u) {
   return json({ type: "FeatureCollection", features });
 }
 
+/** The answer to an outside address; null: not a service the app uses. @param {URL} u */
+function answer(u) {
+  const isMap = u.origin === new URL(TILE_HOST).origin;
+  if (!isMap && u.origin !== new URL(GEOCODER.url).origin) return null;
+  return { status: 200, headers: { "access-control-allow-origin": "*", "cache-control": "max-age=3600" }, ...(isMap ? map(u) : search(u)) };
+}
+/** For WebKit, where Playwright can't answer for a page that a service worker looks after: a proxy for everything outside,
+ *  so that nothing gets out there either. It lists what the app doesn't need in `escaped`. */
+export async function stubProxy() {
+  const dir = mkdtempSync(join(tmpdir(), "tm-proxy-")), escaped = /** @type {string[]} */ ([]);
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=stub", "-keyout", join(dir, "k"), "-out", join(dir, "c")], { stdio: "ignore" });
+  const inside = https.createServer({ key: readFileSync(join(dir, "k")), cert: readFileSync(join(dir, "c")) }, (req, res) => {
+    const url = `https://${req.headers.host}${req.url}`, a = /** @type {any} */ (answer(new URL(url)));
+    if (!a) { escaped.push(url); res.writeHead(502).end(); return; }
+    res.writeHead(a.status, { ...a.headers, ...(a.contentType ? { "content-type": a.contentType } : {}) }).end(a.body);
+  });
+  rmSync(dir, { recursive: true });
+  const proxy = http.createServer((req, res) => { escaped.push(String(req.url)); res.writeHead(502).end(); });
+  proxy.on("connect", (_req, socket) => { socket.on("error", () => {}); socket.write("HTTP/1.1 200 OK\r\n\r\n"); inside.emit("connection", socket); });
+  await new Promise((r) => { proxy.listen(0, "127.0.0.1", () => r(0)); });
+  return { server: `http://127.0.0.1:${/** @type {any} */ (proxy.address()).port}`, escaped };
+}
+
 /** Answer for the outside services in this browser context. Returns what was asked: {tiles, searches, escaped} (addresses).
  *  `down: true` afterwards makes them unreachable. @param {import("playwright").BrowserContext} ctx @param {string} base */
 export async function stubOutside(ctx, base) {
   const seen = { tiles: [], searches: [], escaped: [], down: false }, own = new URL(base).origin;
   await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== own, (route) => {
-    const u = new URL(route.request().url()), isMap = u.origin === new URL(TILE_HOST).origin, isSearch = u.origin === new URL(GEOCODER.url).origin;
-    if (!isMap && !isSearch) { seen.escaped.push(u.href); return route.abort(); }
+    const u = new URL(route.request().url()), a = answer(u);
+    if (!a) { seen.escaped.push(u.href); return route.abort(); }
     if (seen.down) return route.abort("internetdisconnected");
-    if (isSearch) seen.searches.push(u.href); else if (/\.(pbf|mvt)$/.test(u.pathname) && !u.pathname.startsWith("/fonts/")) seen.tiles.push(u.pathname);
-    return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "cache-control": "max-age=3600" }, ...(isMap ? map(u) : search(u)) });
+    if (u.origin === new URL(GEOCODER.url).origin) seen.searches.push(u.href); else if (/\.(pbf|mvt)$/.test(u.pathname) && !u.pathname.startsWith("/fonts/")) seen.tiles.push(u.pathname);
+    return route.fulfill(a);
   });
   return seen;
 }

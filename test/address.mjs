@@ -43,10 +43,13 @@ ok("nothing was lost or fetched again: the photos are still on the phone", await
 m = await manifest(K);
 ok("the installed app is still the same one, at the new address", m?.id === `/t/${t.id}/` && m.start_url === `/${slug}/`);
 await K.ctx.setOffline(true);
-await K.p.goto(`${BASE}/${slug}/`).catch(() => {});
-ok("offline, the new address opens the trip", await K.loaded());
-await K.p.goto(`${BASE}/${old}/`).catch(() => {});
-ok("offline, so does the old one", await K.loaded());
+/** Offline at an address: whether the trip opens, and if not, what is there instead. */
+const opens = async (name, slug) => {
+  const went = await K.p.goto(`${BASE}/${slug}/`).then(() => "", (e) => String(e).split("\n")[0]), yes = await K.loaded();
+  ok(name, yes, yes ? went : `${went} · ${K.p.url()} · ${await K.p.evaluate(() => `${document.readyState} · ${localStorage.getItem("tm.trips")} · ${document.body.innerText.slice(0, 200)}`).catch(String)}`);
+};
+await opens("offline, the new address opens the trip", slug);
+await opens("offline, so does the old one", old);
 await K.ctx.setOffline(false);
 
 // With the service worker in charge, the pages the Worker makes are still its own.

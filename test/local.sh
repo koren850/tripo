@@ -5,6 +5,7 @@
 #   test/local.sh sync drawer       just these, by file name
 #   TEST_JOBS=3 test/local.sh       three at a time. What fails is run once more, alone, and both results are shown:
 #                                   drawer and pinch measure time and can fail on a busy computer
+#   TEST_BROWSER=webkit test/local.sh webkit    the main flows in the engine of Safari
 # One server for all. Every test makes a trip of its own (test/helpers.mjs), so they need no order and no cleaning up.
 # Settings: test/server.sh. PLAYWRIGHT_BROWSERS_PATH may point to the browsers.
 cd "$(dirname "$0")/.." || exit 1
