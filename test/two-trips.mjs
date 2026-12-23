@@ -1,6 +1,6 @@
 // Many trips share one address. Two trips open on one phone, both offline, an edit in each: every edit goes to its own
 // trip, a deleted trip leaves the phone alone and takes nothing of the other along.   test/local.sh two-trips
-import { BASE, done, freshHost, get, must, ok, open, sampleTrip, savedPhotos, tab,  until, waiting, withPasskey } from "./helpers.mjs";
+import { BASE, done, freshHost, get, must, ok, open, sampleTrip, savedPhotos, tab, until, waiting, withPasskey } from "./helpers.mjs";
 
 const one = await sampleTrip("First trip"), two = await sampleTrip("Second trip");
 for (const [t, title] of [[one, "First trip"], [two, "Second trip"]]) await t.api(t.owner, "PATCH", "doc/trip/config", { title });
@@ -32,7 +32,7 @@ const strays = [];
 X.ctx.on("request", (r) => { if (r.method() === "PATCH" && !r.url().includes(`/t/${one.id}/`)) strays.push(r.url()); });
 await X.ctx.setOffline(false);
 ok("the first trip sends its own edit", await until(async () => (await get(one, "places", "tasca")).data.notes === "for the first trip", 40_000));
-ok("…and nothing of the other one", !strays.length && !(await get(two, "places", "tasca")).data.notes && (await waiting(Y).catch(async () => (await waiting({ ...X, trip: two })))).length === 1, strays.join());
+ok("…and nothing of the other one", !strays.length && !(await get(two, "places", "tasca")).data.notes && (await waiting({ ...X, trip: two })).length === 1, strays.join());
 await Y.p.goto(`${BASE}/${two.slug}/`); await Y.loaded();
 ok("the second one sends its edit when it is opened", await until(async () => (await get(two, "places", "tasca")).data.notes === "for the second trip", 40_000));
 
