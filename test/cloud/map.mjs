@@ -30,8 +30,8 @@ async function shots(tag, options, all = true) {
     await D.click("#edit"); await D.has("#f-name"); await shot("04-form");
     await D.toList(); await D.click("#tripBtn2"); await shot("05-trip-info");
     await D.click("#peopleBtn"); await D.has(".prow"); await D.p.locator(".phead", { hasText: "Ben" }).click(); await shot("06-people");
-    await D.toList(); await D.click("#adminBtn"); await D.click("#at-history"); await D.has(".arow"); await shot("07-history");
-    await D.click("#at-cats"); await D.has(".catrow"); await shot("08-categories");
+    await D.toList(); await D.click("#adminBtn"); await D.click("#at-history"); await D.has(".arow"); await shot("07-history"); await D.click("#back");
+    await D.click("#at-cats"); await D.has(".catrow"); await shot("08-categories"); await D.click("#back");
     await D.click("#at-stats"); await D.has(".stats"); await shot("09-stats");
     await D.toList(); await D.click("#offBtn"); await D.has("#offPanel"); await shot("10-save-the-map");
     const S = await device(options); await S.p.goto(`${BASE}/${t.slug}/`); await S.has(".getin"); await shot("11-get-in", S); await S.ctx.close();

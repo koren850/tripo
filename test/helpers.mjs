@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
 import { GEOCODER, TILE_HOST } from "../lib/geo.js";
 import { LIMITS } from "../lib/schema.js";
-import { BASE, addPerson, confirm, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
+import { BASE, addPerson, confirm, createPasskey, join, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
 import { keep, watch } from "./evidence.mjs";
 import { sampleArchive } from "./fixtures/sample.mjs";
 import { stubOutside, stubProxy } from "./stubs.mjs";
@@ -187,9 +187,18 @@ export async function freshHost() { const h = await theHost(); if (DEPLOYED) mus
 /** An empty trip with its owner's phone (no browser): what test/api/helpers.mjs newTrip gives. */
 export const emptyTrip = async (body) => newTrip(await theHost(), body);
 
+/** A trip that is on a deployed Worker already, with its owner's phone: the host makes an invitation for the owner, whose older
+ *  passkeys end. */
+export async function existingTrip(slug) {
+  const host = await freshHost(), { id } = must(await host.get("/api/trips")).trips.find((t) => t.slug === slug);
+  const owner = await join(phone(), must(await host.post(`/api/trips/${id}/owner-link`)).join);
+  owner.key = await createPasskey(owner, `/t/${id}/api`);
+  return { id, slug, owner, api: (p, m, path, b, h) => p.call(m, `/t/${id}/api/${path}`, b, h) };
+}
 /** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. more: further
  *  places, as [id, data]. */
 export async function sampleTrip(name = "Sample trip", more = /** @type {[string, any][]} */ ([])) {
+  if (DEPLOYED && process.env.TRIP) return existingTrip(process.env.TRIP); // one that is as good as new: an import writes some 950 rows
   const file = path(STATE, "sample.zip"), own = more.length > 0; // (with places of its own: made anew)
   if (STATE && !own && !existsSync(file)) { const part = `${file}.${process.pid}`; writeFileSync(part, new Uint8Array(await (await sampleArchive()).arrayBuffer())); renameSync(part, file); }
   const t = await emptyTrip({ name, owner: "Me" });

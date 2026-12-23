@@ -47,10 +47,11 @@ await press(B, await A.text(".linkbox code"));
 ok("Ben joins with the invitation Anna made, and is never asked for a passkey", await B.live() && !await B.count(".pdialog"), B.p.url());
 
 /* ---------- a place with a photo, on two phones ---------- */
-await A.toList(); await A.click("#addBtn"); await A.has("#f-name");
-await A.p.fill("#f-name", "Invented Café"); await A.p.fill("#f-about", "Made up for this test.");
-await A.p.fill("#f-gm", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");
+await A.toList(); await A.click("#addBtn"); await A.has("#f-where");
+await A.p.fill("#f-where", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");
 await A.says("#f-ll", "38.71230");
+await A.click("details.more summary"); await A.has("#f-about");
+await A.p.fill("#f-name", "Invented Café"); await A.p.fill("#f-about", "Made up for this test.");
 await A.p.locator('#f-photo-row input[type="file"]').setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: await picture("#c0392b") });
 ok("a photo is made smaller and sent", await until(async () => !await A.p.locator('#f button[type="submit"]').isDisabled() && !/Upload|No photo/i.test(await A.text("#f-photo")), 40_000), await A.text("#f-photo"));
 let from = Date.now();

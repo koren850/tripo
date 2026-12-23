@@ -3,17 +3,9 @@
 //   BASE=https://… SETUP_SECRET=… TRIP=<address of a big invented trip> node test/cloud/load.mjs
 // TRIP: test/cloud/import.mjs makes one of 80 MB. Its owner's passkeys are replaced. Without it: the small sample trip.
 // SLOW=1: as on a phone network (10 Mbit/s, 60 ms more each way) and a processor four times slower.
-import { createPasskey, join } from "../api/helpers.mjs";
-import { BASE, device, done, must, ok, phone, requestsSoFar, sampleTrip, savedPhotos, sleep, theHost, until, withPasskey } from "../helpers.mjs";
+import { BASE, device, done, must, ok, requestsSoFar, sampleTrip, savedPhotos, sleep, until, withPasskey } from "../helpers.mjs";
 
-/** The owner of a trip that is there already, by an invitation from the host. */
-async function existing(slug) {
-  const host = await theHost(), { id } = must(await host.get("/api/trips")).trips.find((t) => t.slug === slug);
-  const owner = await join(phone(), must(await host.post(`/api/trips/${id}/owner-link`)).join);
-  owner.key = await createPasskey(owner, `/t/${id}/api`);
-  return { id, slug, owner, api: (p, m, path, b, h) => p.call(m, `/t/${id}/api/${path}`, b, h) };
-}
-const t = process.env.TRIP ? await existing(process.env.TRIP) : await sampleTrip(), slow = process.env.SLOW === "1";
+const t = await sampleTrip(), slow = process.env.SLOW === "1";
 const { places, media } = { places: must(await t.api(t.owner, "GET", "docs")).docs.filter((d) => d.col === "places" && !d.deleted && d.data.cat !== "stay").length, media: must(await t.api(t.owner, "GET", "media")).media.length };
 const D = await device({ who: "a new phone", worker: true }); D.trip = t;
 const cdp = await D.ctx.newCDPSession(D.p);

@@ -16,8 +16,9 @@ await C.ctx.setOffline(true); await C.openPlace("pastelaria"); await C.click("#t
 for (const d of Object.values(phones)) await d.p.evaluate(() => { /** @type {any} */ (window).same = true; });
 
 await new Promise((yes) => { const p = spawn(process.env.DEPLOY || "false", { shell: true, stdio: "ignore" }); p.on("close", (c) => { ok("the new version is deployed", c === 0); yes(0); }); });
-ok("…and online", !!await until(async () => { const s = await site(); return s && s !== old; }, 60_000), await site());
-await sleep(5000);
+// Cloudflare answers with the old and the new files in turns for a while (test/cloud/rollout.mjs measures it): online is when 15 s long nothing old came.
+let last = Date.now();
+ok("…and online", await until(async () => { const s = await site(); if (!s || s === old) last = Date.now(); await sleep(400); return Date.now() - last > 15_000; }, 180_000), await site());
 const now = await site(), same = (d) => d.p.evaluate(() => /** @type {any} */ (window).same === true);
 /** The person puts the phone away, or takes it up again. */
 const look = (d, yes) => d.p.evaluate((v) => { Object.defineProperty(document, "visibilityState", { get: () => v, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, yes ? "visible" : "hidden");
@@ -43,7 +44,8 @@ await look(B, false);
 ok("…then gets the new one", await B.until(() => !(/** @type {any} */ (window).same), undefined, 60_000) && await B.loaded() && await until(async () => await code(B) === now, 5000));
 
 // The phone that was offline: starts with what it has, sends its edit, and has the new version soon.
-await C.p.reload(); ok("a phone that was offline all the time still opens", await C.loaded() && await code(C) === old);
+// (Chromium looks for a new service worker by itself, and Playwright's setOffline doesn't hold that up: either version may be here.)
+await C.p.reload(); ok("a phone that was offline all the time still opens", await C.loaded() && [old, now].includes(await code(C)), await code(C) === old ? "the old version" : "already the new version");
 await C.ctx.setOffline(false);
 ok("…and sends its edit", await until(async () => (await get(t, "places", "pastelaria")).data.done === true, 60_000));
 await C.p.reload(); await C.loaded();
