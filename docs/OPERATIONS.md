@@ -119,6 +119,12 @@ For the one-Worker version (docs/CONTRACTS.md): [MIGRATE.md](MIGRATE.md), step b
 routes, an import with the two scripts, the connector and the `/setup` page (`test/api.sh <name> …` runs some). It needs
 port 8788, or set `TEST_PORT`. The rest of this section is about the app and the site it still runs on.
 
+**On a deployed Worker** (one of its own, under another name and with its own `SETUP_SECRET`, never one with a real trip):
+`BASE=https://… SETUP_SECRET=… node test/cloud/<name>.mjs`. Each run ends the host's older passkeys there and leaves its trips.
+`browsers` has passkeys in Chromium and cookies in WebKit over https; `live` has sockets after a long silence, many phones joining
+at once and a passkey check that gets old; `import` times the import of an archive (`big-trip.mjs` makes an invented one of 80 MB:
+about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there too, once: it skips what looks into the databases.
+
 `test/local.sh` runs everything on this computer (`wrangler pages dev`): a brand-new trip set up through Claude's
 connector, an old-version phone upgrading, then the whole app on a fictional sample trip. Run it after any change
 (`test/local.sh <name> …` runs some of the sample-trip tests). It works in a temporary copy of the repo with its own
