@@ -51,7 +51,7 @@
 .pickbar{position:absolute;z-index:655;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 100px);display:flex;gap:var(--s-2);padding:var(--s-2);border-radius:var(--r-3);background:var(--panel);box-shadow:var(--shadow);white-space:nowrap}
 @media (min-width:860px){.crosshair,.pickbar{left:calc(50% + 217px)}.pickbar{bottom:32px}}
 .crosshint{position:absolute;z-index:645;left:50%;top:calc(env(safe-area-inset-top,0px) + 110px);transform:translateX(-50%);width:max-content;max-width:min(340px,calc(100% - 32px));margin:0;padding:var(--s-2) var(--s-4);border-radius:var(--r-3);background:var(--ink);color:var(--bg);font-size:var(--t-14);text-align:center;text-wrap:balance;box-shadow:var(--shadow)}
-#app:has(.crosshair) #pickHint{display:none} /* that one is for places where only a tap counts */
+#app:has(.crosshair) :is(#pickHint,.aim),#map:focus-visible:not([data-tapped]) ~ .crosshint{display:none} /* those are for places without a crosshair; by keyboard, what the keys do is shown instead (.bykey) */
 @media (min-width:860px){.crosshint{left:calc(50% + 217px)}}
 /* the import */
 .import:focus,.spot:focus{outline:none}.import p{margin:0}.import h3{margin:0;font-size:var(--t-16)}

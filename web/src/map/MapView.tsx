@@ -85,6 +85,19 @@ const minZoomFor = (t: TripCfg) => (isWorld(t) ? 2 : Math.min(13, fitZoom(t)));
 const SAVED_FROM = OFFLINE.minZoom + 1;
 /** A tap on a house or a pin of its own: opens it, except while a point is being chosen, which is then that spot. */
 const press = (m: L.Marker, open: () => void) => { const { picking } = useApp.getState(); if (picking) picking(m.getLatLng()); else open(); };
+/** A marker that opens something: by a tap (`next`, if that does more than open it), and by Enter or the space bar once the
+ *  Tab key is on it. (Leaflet itself makes it a stop for the Tab key, but no button.) */
+function opens(m: L.Marker, open: () => void, next = open) {
+  m.on("click", () => press(m, next));
+  m.getElement()?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault(); if (!e.repeat) press(m, open);
+  });
+}
+/** Things nearer than this to each other, in pixels, count as lying on one spot: a tap can't tell them apart. */
+const ONE_SPOT = 14;
+/** The next one after `id` of these, round and round. */
+const after = (ids: string[], id: string) => [...ids].sort().find((x) => x > id) ?? [...ids].sort()[0];
 /** Move the map: at once for people who asked their phone for less motion. */
 const go = (map: L.Map, to: L.LatLngExpression, z: number) => { map.setView(to, z, still() ? { animate: false } : undefined); };
 
@@ -118,10 +131,10 @@ export default function MapView() {
   const fixed = useRef<Fixed[]>([]), meetFixed = useRef<Fixed[]>([]);
   const layerRef = useRef<any>(null);
   const selMarker = useRef<L.Marker | null>(null);
-  const stays = useRef(new Map<string, L.Marker>());
+  const stays = useRef(new Map<string, L.Marker>()), sharing = useRef((_id: string): string[] => []); // the other stays on the same spot
   const [noMap, setNoMap] = useState(false), [tooFar, setTooFar] = useState(false);
   const { rows } = useVisible();
-  const places = useApp((s) => s.places), marks = useApp((s) => s.marks), sel = useApp((s) => s.sel), view = useApp((s) => s.view);
+  const places = useApp((s) => s.places), marks = useApp((s) => s.marks), sel = useApp((s) => s.sel), view = useApp((s) => s.view), picking = useApp((s) => !!s.picking);
   const fitTick = useApp((s) => s.fitTick), q = useApp((s) => s.q), loaded = useApp((s) => s.loaded);
   const me = useMyId(), people = useRoster(), homeId = useApp((s) => s.homeId), langKey = useLangKey(), cats = useApp((s) => s.trip);
 
@@ -294,10 +307,10 @@ export default function MapView() {
       const m = selMarker.current = L.marker([p.lat, p.lng], { icon, zIndexOffset: 1050, title: field(p, "name"), keyboard: false }).addTo(map);
       keep.push({ ll: m.getLatLng(), r: 19, dy: -15 });
       // Several places in one building: zooming in can't part them, so the pin says how many more and a tap opens the next.
-      const others = () => { const at = map.project(m.getLatLng()); return pins.current.filter((it) => map.project(it.ll).distanceTo(at) < 14).map((it) => it.id).sort(); };
+      const others = () => { const at = map.project(m.getLatLng()); return pins.current.filter((it) => map.project(it.ll).distanceTo(at) < ONE_SPOT).map((it) => it.id); };
       const count = () => { const n = others().length, b = m.getElement()?.querySelector<HTMLElement>(".pinmore"); if (b) { b.hidden = !n; b.textContent = `+${n}`; } };
       count(); map.on("zoomend", count); m.on("remove", () => map.off("zoomend", count));
-      m.on("click", () => press(m, () => { const ids = others(), next = ids.find((id) => id > sel!) ?? ids[0]; if (next) useApp.getState().openDetail(next); }));
+      m.on("click", () => press(m, () => { const next = after(others(), sel!); if (next) useApp.getState().openDetail(next); }));
     }
 
     // Stays: the viewer's own stay is the big house; other people's stays are smaller, labelled with who sleeps there.
@@ -311,12 +324,13 @@ export default function MapView() {
       let m = stays.current.get(id);
       if (m && (m as any)._k !== key) { m.remove(); m = undefined; }
       if (!m) {
-        const icon = mine
-          ? L.divIcon({ className: "", html: `<div class="home mine">${catSvg("stay")}</div>`, iconSize: [42, 42], iconAnchor: [21, 21] })
-          : L.divIcon({ className: "", html: `<div class="home fam">${catSvg("stay")}<span class="stayl"></span></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
-        m = L.marker([sp.lat, sp.lng], { icon, zIndexOffset: mine ? 1000 : 950, keyboard: true, title: label }).addTo(map);
+        const more = '<b class="pinmore" hidden></b>', icon = mine
+          ? L.divIcon({ className: "", html: `<div class="home mine">${catSvg("stay")}</div>${more}`, iconSize: [42, 42], iconAnchor: [21, 21] })
+          : L.divIcon({ className: "", html: `<div class="home fam">${catSvg("stay")}<span class="stayl"></span></div>${more}`, iconSize: [36, 36], iconAnchor: [18, 18] });
+        m = L.marker([sp.lat, sp.lng], { icon, keyboard: true, title: label }).addTo(map);
         (m as any)._k = key;
-        m.on("click", () => press(m!, () => useApp.getState().openDetail(id)));
+        const { openDetail } = useApp.getState();
+        opens(m, () => openDetail(id), () => { const more = useApp.getState().sel === id ? sharing.current(id) : []; openDetail(more.length ? after(more, id) : id); });
         stays.current.set(id, m);
         const el = m.getElement(), lab = el?.querySelector(".stayl");
         if (lab) lab.textContent = who;
@@ -326,8 +340,25 @@ export default function MapView() {
       keep.push(mine ? { ll: m.getLatLng(), r: 24, dy: 0 } : { ll: m.getLatLng(), r: 19, dy: 0, label: labelWidth(who), labelY: 22 });
     }
     for (const [id, m] of stays.current) if (!seen.has(id)) { m.remove(); stays.current.delete(id); }
+    // Stays at one address (two families, two flats): the open one lies on top, else the viewer's own; it says how many
+    // more there are, and a tap on the open one opens the next.
+    const rank = (id: string) => (id === sel ? 0 : id === homeId ? 1 : 2);
+    const order = [...stays.current.keys()].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
+    sharing.current = (id) => { const at = map.project(stays.current.get(id)!.getLatLng()); return order.filter((x) => x !== id && map.project(stays.current.get(x)!.getLatLng()).distanceTo(at) < ONE_SPOT); };
+    const stack = () => {
+      const under = new Set<string>();
+      for (const id of order) {
+        const m = stays.current.get(id)!, el = m.getElement(), more = el?.querySelector<HTMLElement>(".pinmore"), lower = under.has(id) ? [] : sharing.current(id).filter((x) => !under.has(x));
+        for (const x of lower) under.add(x);
+        el?.firstElementChild?.classList.toggle("under", under.has(id));
+        if (more) { more.hidden = !lower.length; more.textContent = `+${lower.length}`; }
+        m.setZIndexOffset(under.has(id) ? 900 : id === sel ? 1040 : id === homeId ? 1000 : 950);
+      }
+    };
+    stack(); map.on("zoomend", stack);
     fixed.current = keep;
     layerRef.current?.paint();
+    return () => { map.off("zoomend", stack); };
   }, [rows, sel, places, marks, me, people, homeId, langKey, cats]); // (cats: new category icons or colours repaint the pins)
 
   /* centre the selected place above the drawer */
@@ -394,8 +425,7 @@ export default function MapView() {
         const lab = mk.getElement()?.querySelector(".meetpin span"); if (lab) lab.textContent = `${who} · ${time}`; // text, never HTML
         mk.getElement()?.setAttribute("aria-label", t("Meet here") + `: ${who} · ${time}`);
         (mk as any)._k = key;
-        const at = mk;
-        mk.on("click", () => press(at, () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) })));
+        opens(mk, () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) }));
         meetMarkers.current.set(mt.id, mk);
       }
     }
@@ -452,10 +482,13 @@ export default function MapView() {
   }).current;
   useEffect(() => { if (follow) centreOnMe(); }, [follow]);
 
+  const byKey = t("The arrow keys move the map, plus and minus zoom. Enter puts the pin in the middle, Escape cancels.");
   return (
     <>
       <div id="map" ref={el} role="region" aria-label={trip.city ? t("Map of {city}", { city: tripCity() }) : t("Map")} aria-describedby="mapHow" />
-      <p id="mapHow" hidden>{t("The arrow keys move the map, plus and minus zoom. Every place on it is in the list too.")}</p>
+      <p id="mapHow" hidden>{picking ? byKey
+        : t("The arrow keys move the map, plus and minus zoom. Stays and meeting points are buttons on the map; every other place is in the list.")}</p>
+      {picking && <><div id="aim" className="aim" aria-hidden="true" /><div className="pick-hint bykey" aria-hidden="true">{byKey}</div></>}
       {tooFar && !noMap && <p className="nomap" role="status">{t("Zoom in to see the saved map.")}</p>}
       {noMap && <p className="nomap" role="status">{t("The map can’t be shown here. The list and the pins still work.")}</p>}
       <MapFoot />

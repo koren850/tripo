@@ -10,6 +10,7 @@ import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
 import { field, lang, locale, t as tt, useT } from "../i18n";
+import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
 import { goBack, useBackStep } from "../lib/nav";
 import { CatPick } from "./add/CatPick";
@@ -105,6 +106,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   // Kept on this phone with every change, until it is saved or thrown away.
   const dirty = typed(values, opened, id), settled = useRef(false), left = useRef(dirty);
   left.current = dirty;
+  useUnsaved(uploading > 0 || dirty); // Escape alone doesn't close it
   const now = JSON.stringify(values);
   useEffect(() => { if (!settled.current && (dirty || draftOf(id))) keepDraft(id, dirty ? { start, values } : null); }, [now]);
   useEffect(() => () => { if (left.current && !settled.current) useApp.getState().toast(tt("Kept as a draft")); }, []);

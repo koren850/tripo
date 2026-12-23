@@ -44,7 +44,7 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
     const map = theMap();
     useApp.setState({ snap: 0, picking: (p) => done.current.onDone({ lat: p.lat, lng: p.lng }) });
     if (map && at) show(map, at, Math.max(map.getZoom(), 16), undefined, 0, false); // at once: the button takes what is under the crosshair
-    map?.getContainer().focus({ preventScroll: true }); // the arrow keys move the map
+    // The map gets the focus (lib/focus.ts), so the arrow keys move it.
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); done.current.onCancel(); }
       if (e.key === "Enter" && e.target === map?.getContainer()) { e.preventDefault(); middle(); }

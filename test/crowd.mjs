@@ -52,7 +52,7 @@ for (const z of [13, 15, 17]) {
 }
 // Three places in one building.
 await D.openPlace("pastelaria");
-ok("the pin of an open place says how many more are in the same building", await D.says("#map .pinmore", "+2"));
+ok("the pin of an open place says how many more are in the same building", await D.says("#map .pin.sel ~ .pinmore", "+2"));
 const seen = new Set([await D.text(".dtitle")]);
 for (let i = 0; i < 2; i++) { const was = await D.text(".dtitle"); await sleep(500); await p.evaluate(() => /** @type {any} */ (document.querySelector("#map .pin.sel")).click()); await until(async () => await D.text(".dtitle") !== was, 5000); seen.add(await D.text(".dtitle")); }
 ok("…and a tap on it opens the next one", seen.size === 3, [...seen].join(", "));

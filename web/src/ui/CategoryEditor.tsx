@@ -2,6 +2,7 @@
 // beach & family, ski), then rename, reorder, recolour, change icons (a drawing or any emoji), add or remove categories and
 // sub-categories, choose the quick filters and the search ideas. Saved into the trip's settings (trip/config, base
 // "none": only these categories), checked by the server like every settings change.
+import { useUnsaved } from "../lib/unsaved";
 import { useMemo, useState } from "react";
 import { useApp } from "../data/store";
 import { rawTripConfig, saveTripConfig } from "../data/sync";
@@ -42,6 +43,7 @@ export default function CategoryEditor() {
   const places = useApp((s) => s.places), toast = useApp.getState().toast;
   const [d, setD] = useState<Draft>(() => fromConfig(rawTripConfig()));
   const [open, setOpen] = useState<string | null>(null), [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [tpl, setTpl] = useState<string | null>(null);
   const counts = useMemo(() => { const n: Record<string, number> = {}; for (const p of places.values()) { const k = p.cat === "trip" ? "stay" : p.cat; n[k] = (n[k] || 0) + 1; } return n; }, [places]);
   const change = (fn: (x: Draft) => void) => { setD((x) => { const y = structuredClone(x); fn(y); return y; }); setDirty(true); };
