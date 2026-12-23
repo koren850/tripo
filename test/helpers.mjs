@@ -94,7 +94,7 @@ export async function device({ model = "Pixel 7", worker = false, who = "a stran
 export async function tab(d) {
   const p = await d.ctx.newPage();
   // (The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.)
-  p.on("pageerror", (e) => { if (!/^(Error: )?Worker failed to load/.test(e.message)) d.errors.push(e.message); });
+  p.on("pageerror", (e) => { if (!/^(Error: )?Worker failed to load/.test(e.message)) d.errors.push(e.message || String(e.stack || e)); });
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text())) d.errors.push(m.text()); });
   /** What came in over the live connection. */
   const news = /** @type {any[]} */ ([]);

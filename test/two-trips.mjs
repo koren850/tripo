@@ -17,7 +17,8 @@ ok("each keeps its own photos", await until(async () => await savedPhotos(X) >= 
 // A setting of one trip is not the other's.
 await X.click("#sortBtn");
 await Y.p.reload(); await Y.loaded(); await Y.live();
-const sorts = await X.p.evaluate(([a, b]) => { const of = (id) => Object.keys(localStorage).filter((k) => k.startsWith(`tm.${id}.`)); return { a: of(a), b: of(b), loose: Object.keys(localStorage).filter((k) => !/^tm\./.test(k)) }; }, [one.id, two.id]);
+// ("pt.lang" is the phone's: the language of the pages before a trip is open.)
+const sorts = await X.p.evaluate(([a, b]) => { const of = (id) => Object.keys(localStorage).filter((k) => k.startsWith(`tm.${id}.`)); return { a: of(a), b: of(b), loose: Object.keys(localStorage).filter((k) => !/^tm\./.test(k) && k !== "pt.lang") }; }, [one.id, two.id]);
 ok("settings are kept per trip", sorts.a.length > 0 && !sorts.loose.length, JSON.stringify(sorts));
 
 // Both offline, the same place, a different edit in each.

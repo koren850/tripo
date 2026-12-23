@@ -102,7 +102,7 @@ const O = await owner("someone with the old phone");
 await O.bring(key);
 await O.p.goto(`${BASE}/${trip.slug}/`); await O.clickText(".getin button", /Sign in with my passkey/);
 ok("…the old passkey opens nothing any more", await O.has(".getin .pwrong") && (await call(O, "GET", `${at}/docs`)).status === 401);
-ok("the history shows that the host did it", (await call(N, "GET", `${at}/activity?kind=access&limit=50`)).body.some((e) => e.who === "Host" && e.action === "new-link"));
+ok("the history shows that the host did it", (await call(N, "GET", `${at}/activity?kind=access&limit=50`)).body.some((e) => /^host$/i.test(e.who) && e.action === "new-link"));
 
 // 7. A code for another phone signs in, without the owner's rights until the passkey is checked there.
 const { body: code } = await call(N, "POST", `${at}/me/code`);

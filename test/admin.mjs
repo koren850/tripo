@@ -23,7 +23,7 @@ const entry = must(await t.api(t.owner, "GET", "activity?kind=deleted&limit=5"))
 ok("the history has it", !!entry);
 ok("an editor can't bring it back", (await B.api("POST", "restore", { entry: entry.id })).status === 403 && (await B.api("PUT", "doc/places/sample-1", { name: "Again" })).status === 403);
 await A.toList(); await A.click("#adminBtn"); await tab("history");
-await A.clickText(".arow button", /Bring back|Restore|Undo/);
+await A.clickText(".arow button", /Bring it back/);
 ok("the owner brings it back from the history", await until(async () => !!await get(t, "places", "sample-1")) && await B.has('[data-id="sample-1"]'));
 
 // settings: the form and the raw ones; bad values are refused with the reason
@@ -31,7 +31,7 @@ await tab("trip"); await A.has("#tripSettings");
 await A.p.fill("#tripSettings input", "Renamed trip"); await A.click("#tripSettings button.primary");
 ok("the owner renames the trip", await until(async () => (await config()).title === "Renamed trip") && await B.until(() => document.title === "Renamed trip"));
 const area = JSON.stringify((await config()).bounds);
-ok("…and the other settings stay", area === JSON.stringify([[38.65, -9.25], [38.80, -9.05]]));
+ok("…and the other settings stay", area === JSON.stringify([[38.65, -9.25], [38.80, -9.05]]), area);
 await A.p.evaluate(() => { /** @type {any} */ (document.querySelector(".advanced")).open = true; });
 await A.p.fill("#cfgJson", JSON.stringify({ ...await config(), units: "miles" }));
 await A.click(".advanced button");
@@ -47,8 +47,8 @@ await tab("langs"); await A.clickText(".langs button", /Add language/);
 await A.p.locator(".langs input").nth(0).fill("de"); await A.p.locator(".langs input").nth(1).fill("Deutsch"); await A.click(".langs button.primary");
 ok("the owner adds a language", await until(async () => (await get(t, "i18n", "de"))?.data.name === "Deutsch"));
 ok("…and gets the list of texts to translate", await A.until(() => document.querySelectorAll(".langs .srow").length > 10));
-await A.p.fill(".langs input[type=search]", "Places"); await A.until(() => document.querySelector(".langs .srow .en")?.textContent === "Places");
-await A.p.locator(".langs .srow input").first().fill("Orte"); await A.click(".langs > button.primary");
+await A.p.fill(".langs input[type=search]", "Places"); 
+await A.p.locator(".langs .srow").filter({ has: A.p.locator(".en", { hasText: /^Places$/ }) }).locator("input").fill("Orte"); await A.click(".langs > button.primary");
 ok("a translated text is saved", await until(async () => (await get(t, "i18n", "de")).data.strings.Places === "Orte"));
 ok("editors can't change translations", (await B.api("POST", "admin/strings", { lang: "de", strings: { Places: "x" } })).status === 403);
 
