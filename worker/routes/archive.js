@@ -297,7 +297,7 @@ function finish(db, actor, { key, people, docs, media, history }, now) {
 }
 
 /**
- * The person importing becomes the archive's owner (the first one in its list): their name and id, so that stays, marks and
+ * The person importing becomes the archive's owner (the first one in its list): their name, language and id, so that stays, marks and
  * history are theirs. The others come without a way in; another owner comes as an editor (being an owner takes a passkey),
  * an assistant as removed (it needs a new token).
  */
@@ -305,7 +305,8 @@ function takePeople(db, me, run, people, now) {
   const theirs = people.find((p) => p.role === "owner" && !p.removed);
   const taken = theirs && theirs.id !== me && db.all("SELECT 1 FROM people WHERE id = ?", theirs.id).length;
   if (theirs && !taken) {
-    db.run("UPDATE people SET id = ?, name = ? WHERE id = ?", theirs.id, text(theirs.name, 100).trim(), me);
+    db.run("UPDATE people SET id = ?, name = ?, lang = COALESCE(?, lang), created_at = MIN(created_at, ?) WHERE id = ?",
+      theirs.id, text(theirs.name, 100).trim(), isLangCode(theirs.lang) ? theirs.lang : null, time(theirs.created_at, now), me);
     for (const table of ["sessions", "passkeys", "invites"]) db.run(`UPDATE ${table} SET person_id = ? WHERE person_id = ?`, theirs.id, me);
     db.run("UPDATE activity SET who_id = ? WHERE who_id = ? AND id > ?", theirs.id, me, run.last);
     db.run("UPDATE activity SET doc_id = ? WHERE doc_id = ? AND col IN ('people', 'meet') AND id > ?", theirs.id, me, run.last);

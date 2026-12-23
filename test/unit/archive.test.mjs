@@ -113,14 +113,16 @@ test("round trip: documents, versions, history ids and every photo come back the
 });
 
 test("the importing owner becomes the archive's owner; the others come without a way in", async () => {
-  const archive = await openArchive(await exportTrip(sample({ photos: 1, places: 3 }).request));
+  const from = sample({ photos: 1, places: 3 });
+  from.db.run("UPDATE people SET lang = 'pt', created_at = 5 WHERE id = 'olga'");
+  const archive = await openArchive(await exportTrip(from.request));
   const b = trip("target", { id: "random", name: "Me" });
   b.db.run("INSERT INTO passkeys (id, person_id, handle, public_key, alg, created_at) VALUES ('k', 'random', 'target~x', x'00', -7, 1)");
   b.db.run("INSERT INTO invites (id, token_hash, person_id, created_at) VALUES ('i', 'ih', 'random', 1)");
   await importTrip(b.request, archive);
   const people = Object.fromEntries(b.db.all("SELECT * FROM people").map((p) => [p.id, p]));
   assert.deepEqual(Object.keys(people).sort(), ["bot", "gone", "olga", "pavel", "second"]);
-  assert.deepEqual([people.olga.name, people.olga.role], ["Olga", "owner"]);
+  assert.deepEqual([people.olga.name, people.olga.role, people.olga.lang, people.olga.created_at], ["Olga", "owner", "pt", 5]);
   for (const t of ["sessions", "passkeys", "invites"]) assert.equal(count(b.db, `${t} WHERE person_id = 'olga'`), 1, t);
   assert.deepEqual([people.second.role, people.second.revoked_at], ["editor", null], "being an owner takes a passkey");
   assert.equal(people.pavel.lang, "ru");
@@ -384,6 +386,25 @@ test("whatever an old document loses is counted, and listed with its place but n
   assert.ok(report.dropped.includes("history row 8 (places/cafe): imgs[0]"));
   assert.doesNotMatch(JSON.stringify(report), /secret-sub|x\.test/);
   assert.deepEqual(t.docs.find((d) => d.id === "cafe").data.imgs, [`asset:${hex}`]);
+});
+
+test("photos that were files, the importer's rows and the connector's rights come along", () => {
+  const old = legacy(), at = (id) => `asset:${id}`, first = { ...old.cafe, img: "photos/blue.jpg?v=1" }, other = blobId();
+  old.activity.find((r) => r.id === 3).who = "Import";
+  old.activity.push(
+    row(11, "Import", "import", "places", "cafe", {}, first, 1), row(12, "Claude", "update", "places", "cafe", { img: ["photos/blue.jpg?v=2", at(old.photo)] }, old.cafe, 2),
+    row(13, "Import", "import", "places", "flat", {}, { name: "Flat", img: "photos/twice.jpg" }, 1),
+    ...[old.photo, other].map((id, i) => row(14 + i, "Claude", "update", "places", "flat", { img: ["photos/twice.jpg", at(id)] }, null, 2)));
+  const { trip: t, people, history, report } = convertLegacy(old), by = (id) => history.find((r) => r.id === id);
+  assert.equal(by(11).data.img, at(old.photo), "an old version finds its photo");
+  assert.equal(by(11).data.credits[old.photo].source, "https://upload.wikimedia.org/x/Blue_door.jpg");
+  assert.equal(by(13).data.img, undefined, "two answers: not guessed");
+  assert.deepEqual([report.namedPhotosFound, report.oldFieldsDropped], [1, { img: 1 }]);
+  assert.deepEqual([by(3).who, by(3).who_id, people.some((p) => p.name === "Import")], ["Import", null, false], "nobody is called Import");
+  const allowed = (x) => x.docs.find((d) => d.id === "config").data.assistant;
+  assert.deepEqual([allowed(t), report.assistantRightsKept], [{ delete: true, settings: true }, true]);
+  old.people.find((p) => p.role === "claude").revoked_at = T0;
+  assert.equal(allowed(convertLegacy(old).trip), undefined, "not for a connector that was removed");
 });
 
 test("several owners: the one who imports must be named", () => {

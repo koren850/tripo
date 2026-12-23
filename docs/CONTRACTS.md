@@ -261,7 +261,7 @@ own cookie and checks it itself; the cookie is renewed while it is used. Devices
 `config.idleDays` says otherwise.
 
 Import: the empty trip and the archive each have an owner; they become one person. The signed-in owner takes the archive
-owner's id and name, and their sessions, passkeys and invitations move to it, so stays, marks and history still point at
+owner's id, name and language, and their sessions, passkeys and invitations move to it, so stays, marks and history still point at
 them. The others arrive without a way in; the owner invites each. A repeated batch changes nothing and is not counted twice.
 The epoch changes once, in the last step. History keeps its ids and never moves `seq`.
 The same archive can be imported again once the trip has no places. Until then `begin` sends nothing and answers
