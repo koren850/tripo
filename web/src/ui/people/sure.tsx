@@ -1,0 +1,41 @@
+// Asking for the passkey again before something dangerous. The server decides when: it answers "passkey_needed" if the
+// last check is older than a few minutes. Used on every screen: await sure(tripKeys(id), () => the request).
+import { useEffect, useRef, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { useT } from "../../i18n";
+import { Problem, type KeyApi } from "./api";
+import { Wrong, useWork } from "./ui";
+import { askKey } from "./webauthn";
+
+/** A dialog over everything. The browser keeps the focus inside and closes it with Escape. */
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  return <dialog ref={ref} className="pdialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}><h2>{title}</h2>{children}</dialog>;
+}
+
+export const checkKey = async (keys: KeyApi) => { await keys.confirm(await askKey(await keys.options("confirm"))); };
+
+function Ask({ keys, done }: { keys: KeyApi; done: (ok: boolean) => void }) {
+  const t = useT(), { busy, problem, run } = useWork();
+  return (
+    <Dialog title={t("Is it you?")} onClose={() => done(false)}>
+      <p>{t("This is an important step, so please check your passkey again: your face, fingerprint or screen lock. It then counts for five minutes.")}</p>
+      <Wrong text={problem} />
+      <div className="row">
+        <button type="button" className="btn primary" autoFocus disabled={busy} onClick={async () => { if (await run(async () => { await checkKey(keys); return true; })) done(true); }}>{t("Check my passkey")}</button>
+        <button type="button" className="btn" onClick={() => done(false)}>{t("Cancel")}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Do `work`; if the server wants the passkey first, ask for it and do it again. Closing the question throws "dismissed". */
+export async function sure<T>(keys: KeyApi, work: () => Promise<T>): Promise<T> {
+  try { return await work(); } catch (e) { if ((e as { code?: string })?.code !== "passkey_needed") throw e; }
+  const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
+  const ok = await new Promise<boolean>((done) => root.render(<Ask keys={keys} done={done} />));
+  root.unmount(); box.remove();
+  if (!ok) throw new Problem("dismissed");
+  return work();
+}

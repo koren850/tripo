@@ -1,0 +1,65 @@
+// Getting in on a device that isn't signed in: a code from another device, an owner's passkey, or an invitation. It says
+// the same whether or not there is a trip at this address, so nobody can find out which trips exist.
+import { useState } from "react";
+import { useT } from "../../i18n";
+import { LIMITS } from "../../../../lib/schema.js";
+import { Problem, call } from "./api";
+import { Wrong, useWork } from "./ui";
+import { askKey, type GetOptions } from "./webauthn";
+
+export type In = { id?: string; slug?: string | null; host?: boolean };
+/** Sign in with a passkey alone: it says itself which trip, or the host, it is for. */
+export async function passkeySignIn(): Promise<In> {
+  const response = await askKey(await call<GetOptions>("POST", "/api/passkey/options", {}));
+  try { return await call<In>("POST", "/api/passkey", { response }); } catch (e) {
+    throw e instanceof Problem && e.code === "unauthorized" ? new Problem("old_passkey") : e;
+  }
+}
+const open = (to: In) => { location.assign(to.slug ? `/${to.slug}/` : "/"); };
+
+/**
+ * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
+ * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the trip's page is opened.
+ */
+export function GetIn({ reason = "trip", unsent = 0, onIn = open }: { reason?: "signed-out" | "trip" | "home"; unsent?: number; onIn?: (to: In) => void }) {
+  const t = useT(), [code, setCode] = useState(""), byCode = useWork(), byKey = useWork();
+  const withCode = async () => {
+    const to = await byCode.run(() => call<In>("POST", "/api/code", { code }).catch((e) => {
+      if (e instanceof Problem && e.code === "unauthorized") throw new Problem("said", t("This code doesn’t work. It works once and for 10 minutes: make a new one on your other device."));
+      if (e instanceof Problem && e.code === "forbidden") throw new Problem("said", t("You’re signed in on as many devices as allowed. Sign one out, or ask an owner to allow one more. Then make a new code."));
+      throw e;
+    }));
+    if (to) onIn(to);
+  };
+  const withPasskey = async () => {
+    const to = await byKey.run(() => passkeySignIn().catch((e) => {
+      if (e instanceof Problem && e.code === "old_passkey") throw new Problem("said", t("This passkey isn’t used here any more. Try another one, or ask for a new invitation."));
+      throw e;
+    }));
+    if (to) onIn(to);
+  };
+  const page = (
+    <div className="getin">
+      <h1>{reason === "signed-out" ? t("You’re signed out") : reason === "home" ? t("Open your trip") : t("Sign in to see this trip")}</h1>
+      {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
+      <form onSubmit={(e) => { e.preventDefault(); withCode(); }}>
+        <h2>{t("I have a code")}</h2>
+        <label htmlFor="incode">{t("On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.")}</label>
+        <input id="incode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={12} required autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD EFGH" />
+        <Wrong text={byCode.problem} />
+        <button className="btn primary" disabled={byCode.busy || !code.trim()}>{t("Sign in with the code")}</button>
+      </form>
+      <section>
+        <h2>{t("I’m an owner")}</h2>
+        <p>{t("Owners need no code and no link, only their passkey.")}</p>
+        <Wrong text={byKey.problem} />
+        <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>{t("Sign in with my passkey")}</button>
+      </section>
+      <section>
+        <h2>{t("I have an invitation")}</h2>
+        <p>{t("Open its link and press “Join the trip”. A personal invitation works once, usually for {n} days. If yours is used up, ask the trip’s owner for a new one.", { n: LIMITS.inviteDays.default })}</p>
+      </section>
+    </div>
+  );
+  return reason === "home" ? page : <main className="getinpage">{page}</main>;
+}

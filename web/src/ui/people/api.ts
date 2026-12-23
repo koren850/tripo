@@ -1,0 +1,99 @@
+// The server's routes for people, devices and passkeys, as these screens call them (docs/CONTRACTS.md, "Signing in").
+// The trip is always named by its id, so nothing here depends on which trip the rest of the app has open.
+import { t } from "../../i18n";
+import type { CreateOptions, GetOptions } from "./webauthn";
+
+export type Role = "owner" | "editor" | "member" | "viewer" | "assistant";
+/** Who is signed in: `me` of GET docs. passkey: what to ask of them now ("create", or "confirm": show it once more). */
+export type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" };
+export type Device = { id: string; device: string | null; created_at: number; last_seen: number | null };
+export type Invite = { id: string; person_id: string | null; role: Role | null; created_at: number; expires_at: number; max_uses: number; uses: number };
+/** What only an owner gets is optional. owner_until: is to be an owner, once their passkey is there. */
+export type Person = {
+  id: string; name: string; role: Role; lang: string;
+  max_devices?: number; revoked_at?: number | null; owner_until?: number | null; passkeys?: number; connected?: boolean;
+  invite?: Invite | null; devices?: Device[];
+};
+export type PasskeyRow = { id: string; label: string | null; created_at: number; last_used: number | null };
+export type Trip = { id: string; slug: string | null };
+
+/** code: the server's error code, or "offline" (no answer), or "cancelled" and "no_passkeys" (webauthn.ts). */
+export class Problem extends Error {
+  constructor(public code: string, message = code) { super(message); }
+}
+
+export async function call<T = { ok: true }>(method: string, path: string, body?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(path, {
+      method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20_000),
+      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    });
+  } catch { throw new Problem("offline"); }
+  const j = await r.json().catch(() => null);
+  if (r.ok && j) return j as T;
+  throw new Problem(j?.error || "unavailable", j?.message);
+}
+
+/** The passkeys of one place: a trip, or the host's. */
+export type KeyApi = {
+  options: { (purpose: "create"): Promise<CreateOptions>; (purpose: "confirm"): Promise<GetOptions> };
+  create: (response: unknown, label: string) => Promise<unknown>;
+  confirm: (response: unknown) => Promise<unknown>;
+  list: () => Promise<PasskeyRow[]>;
+  remove: (id: string) => Promise<unknown>;
+};
+const keyApi = (base: string): KeyApi => ({
+  options: (purpose: string) => call<any>("POST", `${base}/passkeys/options`, { purpose }),
+  create: (response, label) => call("POST", `${base}/passkeys`, { response, label }),
+  confirm: (response) => call("POST", `${base}/passkeys/confirm`, { response }),
+  list: async () => { const r = await call<PasskeyRow[] | { passkeys: PasskeyRow[] }>("GET", `${base}/passkeys`); return Array.isArray(r) ? r : r.passkeys; },
+  remove: (id) => call("DELETE", `${base}/passkeys/${encodeURIComponent(id)}`),
+});
+export const hostKeys = keyApi("/api/host");
+export const tripKeys = (tripId: string) => keyApi(`/t/${tripId}/api`);
+
+export type NewLink = { join: string; expires_at: number };
+export function peopleApi(tripId: string) {
+  const at = `/t/${tripId}/api`, one = (id: string) => `${at}/people/${encodeURIComponent(id)}`;
+  return {
+    list: () => call<Person[]>("GET", `${at}/people`),
+    invites: () => call<Invite[]>("GET", `${at}/invites`),
+    add: (p: { name: string; role: Role; lang: string; max_devices: number; days: number }) => call<NewLink & { person: Person }>("POST", `${at}/people`, p),
+    change: (id: string, patch: { name?: string; role?: Role; lang?: string; max_devices?: number }) => call("PATCH", one(id), patch),
+    remove: (id: string) => call("DELETE", one(id)),
+    restore: (id: string) => call("POST", `${one(id)}/restore`, {}),
+    signOut: (id: string, device?: string) => call("POST", `${one(id)}/signout`, device ? { device } : {}),
+    invite: (person: string, days: number) => call<NewLink>("POST", `${at}/invites`, { person, days }),
+    groupLink: (g: { role: Role; days: number; max_uses: number }) => call<NewLink>("POST", `${at}/invites`, g),
+    endInvite: (id: string) => call("DELETE", `${at}/invites/${encodeURIComponent(id)}`),
+    addAssistant: (name: string) => call<{ person: Person; token: string }>("POST", `${at}/people`, { name, role: "assistant" }),
+    newToken: (id: string) => call<{ person: { id: string }; token: string }>("POST", `${one(id)}/token`, {}),
+    signEveryoneOut: (assistants: boolean) => call<{ signedOut: number }>("POST", `${at}/admin/lockdown`, { assistants }),
+    code: () => call<{ code: string; expires_at: number }>("POST", `${at}/me/code`, {}),
+    leave: () => call("DELETE", `${at}/me`),
+  };
+}
+
+/** What went wrong, in plain words. */
+export function why(e: unknown): string {
+  const { code, message } = e instanceof Problem ? e : { code: "", message: "" };
+  switch (code) {
+    case "said": return message; // the screen's own words
+    case "offline": return t("No connection. Try again when you’re online.");
+    case "cancelled": return t("Nothing happened: it was cancelled, or this device has no passkey for this.");
+    case "no_passkeys": return t("This browser can’t use passkeys. Open the page in Safari, Chrome, Edge or Firefox, on a device with a screen lock.");
+    case "have_passkey": return t("This device already has your passkey.");
+    case "passkey_needed": return t("Check your passkey first, then try again.");
+    case "exists": return t("Someone here already has this name.");
+    case "invalid_field": return t("Use 1 to 40 letters, numbers or spaces. A few words, like “host”, are taken.");
+    case "owner_only": return t("Only an owner of the trip can do this.");
+    case "read_only": return t("This trip is archived, so nothing can be changed.");
+    case "unauthorized": return t("You’re signed out of this trip.");
+    case "trip_deleted": return t("This trip was deleted.");
+    case "not_found": return t("That is no longer there. Someone may have changed it.");
+    case "rate_limited": return t("Too many tries. Wait 15 minutes and try again.");
+    case "invalid_argument": if (message && message !== code) return message; // falls through
+    default: return t("That didn’t work. Try again.");
+  }
+}
