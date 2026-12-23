@@ -27,11 +27,10 @@ const Together = (MaplibreGL as any).extend({
 /** Draws the map under everything else. Throws when this phone can't. */
 export function addBaseMap(map: L.Map, first: Look) {
   const make = (l: Look) => SOURCE.style(l.dark, l.topo, l.lang);
-  let look = first, layer: any;
-  try {
-    layer = new Together({ style: make(look), pixelRatio: Math.min(devicePixelRatio || 1, 2), attributionControl: false }).addTo(map);
-  } catch (e) { // half added: Leaflet must not try to move or remove it later
-    if (layer === undefined) map.eachLayer((l: any) => { if (l instanceof (MaplibreGL as any)) { l._container?.remove(); delete (map as any)._layers[(L as any).stamp(l)]; } });
+  let look = first;
+  const layer = new Together({ style: make(look), pixelRatio: Math.min(devicePixelRatio || 1, 2), attributionControl: false });
+  try { layer.addTo(map); } catch (e) { // half added: Leaflet must not try to move or remove it later
+    map.off(layer.getEvents(), layer); layer._container?.remove(); delete (map as any)._layers[(L as any).stamp(layer)];
     throw e;
   }
   const gl: GLMap = layer.getMaplibreMap();

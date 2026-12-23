@@ -73,6 +73,7 @@ const minZoomFor = (t: TripCfg) => {
 
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : darkQuery.matches; };
+const canDraw = () => { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return !!gl; };
 /** Once the page has nothing more urgent to do. */
 const whenIdle = (go: () => void) => { "requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300); };
 
@@ -106,6 +107,7 @@ export default function MapView() {
     const look = (): Look => ({ dark: isDark(), topo: useApp.getState().trip.mapStyle === "topo", lang: lang() });
     const loadBase = async (tries = 0) => {
       try {
+        if (!canDraw()) throw new Error("no WebGL 2"); // (before fetching a megabyte for nothing)
         const { addBaseMap } = await import("./base");
         if (gone) return;
         base = addBaseMap(map, look());
