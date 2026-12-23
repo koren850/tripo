@@ -1,15 +1,15 @@
-// Admin (owners only): its tabs, deleting places and bringing them back, settings, stats, languages, a second owner,
+// Settings (owners only): its rows and their screens, deleting places and bringing them back, settings, stats, languages, a second owner,
 // devices signed out for being idle, and signing everyone out.   test/local.sh admin
 import { confirm } from "./api/helpers.mjs";
-import { BASE, addPerson, checkedAgo, device, docs, done, get, invite, isOut, must, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { BASE, addPerson, checkedAgo, device, docs, done, get, invite, isOut, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip(), A = await open(t), B = await open(t, "ben", { model: "iPhone 15" });
-const config = async () => (await get(t, "trip", "config")).data, tab = (name) => A.click(`#at-${name}`);
+const config = async () => (await get(t, "trip", "config")).data, tab = async (name) => { await A.has(".admin"); if (!await A.count("#at-trip")) await A.click("#back"); await A.click(`#at-${name}`); };
 ok("only the owner has the admin button", await A.count("#adminBtn") === 1 && !await B.count("#adminBtn"));
 await A.click("#adminBtn");
 for (const [name, sel] of [["online", ".devs li"], ["history", ".arow"], ["trip", "#tripSettings"], ["cats", ".catrow"], ["people", ".prow"]]) {
   await tab(name);
-  ok(`the tab "${name}" shows its content`, await A.has(sel));
+  ok(`the row "${name}" opens its screen`, await A.has(sel));
 }
 await tab("online");
 ok("the devices of everyone are there, and who is online", await A.until(() => { const l = [...document.querySelectorAll(".devs li")]; return l.some((x) => /Ben/.test(x.textContent) && /iPhone/.test(x.textContent) && x.querySelector(".dot.on")); }), (await A.texts(".devs li")).join(" | ").slice(0, 200));
@@ -32,15 +32,44 @@ await A.p.fill("#tripSettings input", "Renamed trip"); await A.click("#tripSetti
 ok("the owner renames the trip", await until(async () => (await config()).title === "Renamed trip") && await B.until(() => document.title === "Renamed trip"));
 const area = JSON.stringify((await config()).bounds);
 ok("…and the other settings stay", area === JSON.stringify([[38.65, -9.25], [38.80, -9.05]]), area);
-await A.p.evaluate(() => { /** @type {any} */ (document.querySelector(".advanced")).open = true; });
+await tab("raw"); await A.has("#cfgJson");
 await A.p.fill("#cfgJson", JSON.stringify({ ...await config(), units: "miles" }));
-await A.click(".advanced button");
+await A.click("#cfgJson ~ .row .primary");
 ok("a bad setting is refused, and says why", await A.until(() => [...document.querySelectorAll(".admin .warn")].some((x) => /units/.test(x.textContent))), await A.text(".admin .warn"));
 ok("an editor can't change settings", (await B.api("PATCH", "doc/trip/config", { title: "Hacked" })).status === 403);
 
+// two people change the same setting at once: nothing is overwritten unseen
+await tab("trip"); await A.has("#tripSettings"); await A.p.fill("#tripSettings input", "Mine");
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { units: "mi" }));
+await A.click("#tripSettings button.primary");
+ok("someone else's change of another setting is no conflict", await until(async () => { const c = await config(); return c.title === "Mine" && c.units === "mi"; }));
+await A.p.fill("#tripSettings input", "Mine again");
+must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Theirs" }));
+await A.click("#tripSettings button.primary");
+ok("the same setting: both are shown, and nothing is saved", await A.says(".clash", "Theirs") && /Mine again/.test(await A.text(".clash")) && (await config()).title === "Theirs", await A.text(".clash"));
+await A.clickText(".clash button", /Take theirs/);
+ok("taking theirs fills the form with it", await A.gone(".clash") && await A.p.inputValue("#tripSettings input") === "Theirs");
+await A.p.fill("#tripSettings input", "Mine at last"); must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Theirs 2" }));
+await A.click("#tripSettings button.primary"); await A.clickText(".clash button", /Save mine/);
+ok("saving mine replaces it", await until(async () => (await config()).title === "Mine at last") && await A.gone(".clash"));
+
+// another start: the stays can move along
+must(await t.api(t.owner, "PUT", "doc/places/hut", { name: "Hut", cat: "stay", stayType: "hut", lat: 38.71, lng: -9.14, from: "2027-04-10", to: "2027-04-12" })); await sleep(1500); // until this phone has it
+await A.p.locator("#tripSettings input[type=date]").first().fill("2027-04-12"); await A.p.locator("#tripSettings input[type=date]").last().fill("2027-04-17");
+await A.click("#tripSettings button.primary"); await A.has("#shiftStays"); await A.clickText("#shiftStays button", /Move them/);
+ok("moving the trip's dates moves the stays when asked", await until(async () => { const d = (await get(t, "places", "hut")).data; return d.from === "2027-04-12" && d.to === "2027-04-14"; }), JSON.stringify((await get(t, "places", "hut")).data));
+
+// the map area: places outside are named before anything is saved
+must(await t.api(t.owner, "PUT", "doc/places/far", { name: "Far tower", cat: "sight", lat: 38.79, lng: -9.24 }));
+await A.ctx.route((u) => u.hostname === "photon.komoot.io", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: [-9.0, 39.2] }, properties: { type: "city", name: "Vila Nova", country: "Portugal", extent: [-9.05, 39.25, -8.95, 39.15] } }] }) }));
+await tab("area"); await A.clickText("#areaForm button", /another place/); await A.p.fill(".destq", "Vila Nova"); await A.p.keyboard.press("Enter"); await A.clickText(".destlist button", /Vila Nova/);
+ok("moving the map away from the places warns before saving", await A.says("#areaOutside", "outside this area") && JSON.stringify((await config()).bounds) === area, await A.text("#areaOutside"));
+await A.clickText("#areaOutside button", /bigger/); ok("…and one press makes the area hold them", await A.gone("#areaOutside"));
+await A.click("#areaSave"); ok("the new area is saved", await until(async () => (await config()).bounds[1][0] > 39.2 && (await config()).bounds[0][0] < 38.7), JSON.stringify((await config()).bounds));
+
 // stats and languages
 await tab("stats");
-ok("the Stats tab shows numbers", await A.until(() => document.querySelectorAll(".stats .cards div").length >= 5));
+ok("the numbers screen shows numbers", await A.until(() => document.querySelectorAll(".stats .cards div").length >= 5));
 const stats = await A.api("GET", "stats");
 ok("stats: places, people, days, space", stats.body.places.total === (await docs(t)).filter((d) => d.col === "places" && !d.deleted && d.data.cat !== "stay").length && stats.body.people.length === 3 && stats.body.days.length > 0 && stats.body.photos === 40 && stats.body.bytes > 100_000 && (await B.api("GET", "stats")).status === 403, JSON.stringify(stats.body.places));
 await tab("langs"); await A.clickText(".langs button", /Add language/);

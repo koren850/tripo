@@ -181,9 +181,9 @@ export function planAreas(places: Iterable<At>, config: { offline?: { bounds: Bo
 export const covers = (saved: Saved, area: Area) => inside(area.bounds, saved.bounds);
 
 /* ---------- saving ---------- */
-export async function savedMap(): Promise<Saved | null> {
-  if (!trip || !supported()) return null;
-  try { return await (await caches.match(NOTE, { cacheName: cacheName(trip) }))!.json(); } catch { return null; } // (never creates the cache)
+export async function savedMap(id = trip): Promise<Saved | null> {
+  if (!id || !supported()) return null;
+  try { return await (await caches.match(NOTE, { cacheName: cacheName(id) }))!.json(); } catch { return null; } // (never creates the cache)
 }
 /** Deletes a trip's saved map (also for a trip this phone lost access to). */
 export const removeMap = async (id = trip) => { if (id && supported()) await caches.delete(cacheName(id)); };

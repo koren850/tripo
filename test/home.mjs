@@ -1,0 +1,201 @@
+// The home screen: what a stranger, a friend with one trip, someone with several and the host see; making a trip on a
+// phone in four steps up to its first steps; copying, archiving, deleting and bringing back; export and import of a trip
+// in the browser; the owner's import key.   test/local.sh home
+import { readFileSync } from "node:fs";
+import { openArchive } from "../lib/archive.js";
+import { BASE, checkedAgo, device, done, freshHost, invite, must, ok, open, press, sampleTrip, until } from "./helpers.mjs";
+
+const path = (d) => new URL(d.p.url()).pathname, hash = (d) => new URL(d.p.url()).hash;
+/** A phone that can make and use passkeys, as in test/passkeys.mjs. */
+async function withKeys(d) {
+  const cdp = await d.ctx.newCDPSession(d.p);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  return Object.assign(d, { forgetKeys: () => cdp.send("WebAuthn.clearCredentials", { authenticatorId }) }); // it holds three at most
+}
+/** The place search answers with an invented town that has an extent, as Photon does for towns. */
+const TOWN = { type: "Feature", geometry: { type: "Point", coordinates: [-9.14, 38.71] }, properties: { type: "city", name: "Vila Exemplo", state: "Exemplo", country: "Portugal", extent: [-9.23, 38.8, -9.08, 38.69] } };
+const town = (d) => d.ctx.route((u) => u.hostname === "photon.komoot.io", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ type: "FeatureCollection", features: new URL(r.request().url()).searchParams.get("q")?.includes("nowhere") ? [] : [TOWN] }) }));
+/** The download that a press starts, as {name, file}. */
+const download = async (d, press) => { const [x] = await Promise.all([d.p.waitForEvent("download", { timeout: 60_000 }), press()]); return { name: x.suggestedFilename(), file: await x.path() }; };
+const card = (id) => `[data-trip="${id}"]`;
+const errorText = (d) => d.text("[role=alert]");
+
+const one = await sampleTrip("First trip"), two = await sampleTrip("Second trip");
+must(await one.api(one.owner, "PATCH", "doc/trip/config", { title: "First trip" }));
+must(await two.api(two.owner, "PATCH", "doc/trip/config", { title: "Second trip with a rather long name for a phone", start: "2020-04-10", end: "2020-04-15" }));
+
+/* ---------- who sees what ---------- */
+const S = await device();
+await S.p.goto(`${BASE}/`);
+ok("a stranger sees how to get in", await S.has(".getin #incode"));
+const words = await S.p.evaluate(() => document.body.innerText + document.documentElement.innerHTML);
+ok("…and nothing of any trip", !/First trip|Second trip|Lisbon/.test(words) && !words.includes(one.slug) && !words.includes(one.id) && !await S.count("[data-trip]"));
+await S.p.goto(`${BASE}/#new`);
+ok("a stranger can't start a trip: the page asks for the host's passkey", await S.has("#hostsecret") && !await S.count(".destq"));
+await S.ctx.close();
+
+const M = await open(one, "mia");
+await M.p.goto(`${BASE}/`);
+ok("someone with one trip goes straight there", await until(() => path(M) === `/${one.slug}/`) && await M.loaded());
+await M.toList(); await M.click("#tripBtn2"); await M.has('a[href="/#trips"]'); await M.click('a[href="/#trips"]');
+ok("…and reaches the home screen from Trip info", await M.has(card(one.id)) && !await M.count("#newTrip") && !await M.count(".tmore"));
+const link2 = await invite(two, "mia"); await press(M, link2); await M.loaded();
+await M.p.goto(`${BASE}/`);
+ok("with two trips, both are there, the coming one first", await M.until(() => document.querySelectorAll(".tcard").length === 2) && (await M.texts(".tname"))[0] === "First trip", (await M.texts(".tname")).join(" | "));
+ok("…with dates and how long it is until then", /April 2027/.test(await M.text(".tcard .tfacts")) && /In \d+ days/.test(await M.text(".tbadge")) && await M.until(() => document.querySelectorAll(".tbadge")[1]?.textContent === "Over"), `${await M.text(".tcard .tfacts")} · ${await M.texts(".tbadge")}`);
+const small = await M.p.evaluate(() => [...document.querySelectorAll(".homepage a, .homepage button")].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map((x) => `${x.textContent} ${x.getBoundingClientRect().height}`));
+ok("everything to press is at least 44 px", !small.length, small.join(" | "));
+ok("the page is no wider than the phone", await M.p.evaluate(() => { const h = document.querySelector(".homepage"); return h.scrollWidth <= h.clientWidth; }), await M.p.evaluate(() => { const w = document.querySelector(".homepage").clientWidth; return [...document.querySelectorAll(".homepage *")].filter((x) => x.getBoundingClientRect().right > w + 0.5).map((x) => `${x.tagName}.${x.className?.baseVal ?? x.className}`).slice(0, 5).join(" "); }));
+await M.ctx.route("**/api/me/trips", (r) => r.abort());
+await M.p.reload();
+ok("without a connection: the trips this phone has kept, and it says so", await M.has(".offnote") && await M.count(".tcard") === 2);
+await M.ctx.unroute("**/api/me/trips");
+await M.clickText(".offnote button", /Try again/);
+ok("…and trying again helps", await M.gone(".offnote") && await M.count(".tcard") === 2);
+await M.ctx.close();
+
+/* ---------- the host makes a trip on a phone ---------- */
+const H = await withKeys(await device({ who: "the host", model: "iPhone 15", acceptDownloads: true })), host = await freshHost();
+await H.ctx.addCookies([...host.jar].map(([name, value]) => ({ name, value, url: BASE.replace("http:", "https:"), secure: true, httpOnly: true, sameSite: /** @type {const} */ ("Lax") })));
+await town(H);
+await H.p.goto(`${BASE}/`);
+ok("the host sees every trip of the site, also without being in one", await H.has(`.tline${card(one.id)}`) && await H.has(".firsttrip, #newTrip"));
+const began = Date.now();
+await H.click('a[href="/#new"]');
+await H.has(".destq");
+await H.p.fill(".destq", "nowhere"); await H.p.keyboard.press("Enter");
+ok("a search that finds nothing says so", await H.says(".dest", "Nothing found"));
+await H.p.fill(".destq", "Vila Exemplo"); await H.p.keyboard.press("Enter");
+await H.clickText(".destlist button", /Vila Exemplo/);
+ok("choosing a destination goes on to the dates", await H.has("input[type=date]") && hash(H) === "#new/when");
+await H.p.locator("input[type=date]").first().fill("2030-06-10"); await H.p.locator("input[type=date]").last().fill("2030-06-05");
+ok("a last day before the first is not accepted", await H.says(".step .pwrong", "before") && await H.p.locator(".btn.big").isDisabled());
+await H.p.locator("input[type=date]").last().fill("2030-06-14");
+ok("…and it counts the days", await H.says(".step [role=status]", "5 days"));
+await H.click(".btn.big"); await H.has(".style");
+await H.p.goBack();
+ok("the phone's back button goes one step back and keeps what was typed", await H.until(() => /** @type {any} */ (document.querySelector("input[type=date]"))?.value === "2030-06-10"));
+await H.p.reload(); await H.has("input[type=date]");
+ok("…so does a reload", await H.until(() => /** @type {any} */ (document.querySelector("input[type=date]"))?.value === "2030-06-10"));
+await H.click(".btn.big"); await H.has(".style");
+ok("each style has its picture", await H.count(".style .scene") === 5);
+await H.click('.style input[value="nature"]'); await H.click(".btn.big");
+await H.has("#newname");
+ok("a name is suggested", await H.p.inputValue("#newname") === "Vila Exemplo 2030", await H.p.inputValue("#newname"));
+await H.p.fill("#newowner", "Nora"); await H.click(".btn.big");
+ok("the trip is made, and the last step is the owner's passkey", await H.has(".pkcard"), await errorText(H));
+await H.clickText(".pkcard button", /Create my passkey/);
+ok("then its map opens, with the first steps on top", await until(() => path(H) === "/vila-exemplo-2030/") && await H.has("#starter"), H.p.url());
+console.log(`    (made in ${Math.round((Date.now() - began) / 1000)} s, with the detours above)`);
+const slug = path(H).split("/")[1], call = (d, method, url, body, headers = {}) => d.p.evaluate(async ([m, u, b, h]) => { const r = await fetch(u, { method: m, headers: { ...(b === undefined ? {} : { "content-type": "application/json" }), ...h }, body: b === undefined ? undefined : JSON.stringify(b) }); return { status: r.status, body: await r.json().catch(() => null) }; }, [method, url, body, headers]);
+const { body: at } = await call(H, "GET", `/api/at/${slug}`), api = `/t/${at.id}/api`, docsOf = async (d, id = at.id) => (await call(d, "GET", `/t/${id}/api/docs`)).body;
+const made = await docsOf(H), cfg = made.docs.find((x) => x.id === "config").data;
+ok("the settings are those that were chosen", cfg.city === "Vila Exemplo" && cfg.start === "2030-06-10" && cfg.end === "2030-06-14" && cfg.preset === "nature" && cfg.mapStyle === "topo" && !!cfg.categories.trail && /^#/.test(cfg.color), JSON.stringify(cfg).slice(0, 200));
+ok("…the map reaches further than the town, and the offline part lies inside", cfg.bounds[0][0] < 38.69 && cfg.bounds[1][0] > 38.8 && cfg.offline.bounds[0][0] >= cfg.bounds[0][0] && cfg.offline.bounds[1][1] <= cfg.bounds[1][1], JSON.stringify([cfg.bounds, cfg.offline]));
+ok("Nora is its owner", made.me.role === "owner" && made.me.name === "Nora");
+
+// the first steps tick themselves off
+for (let i = 0; i < 3; i++) must({ ...await call(H, "PUT", `${api}/doc/places/p-${i}`, { name: `Trail ${i}`, cat: "trail", lat: 38.71 + i / 1000, lng: -9.14, notes: "private words", done: i === 0 }), text: "" });
+must({ ...await call(H, "PUT", `${api}/doc/places/s-1`, { name: "The hut", cat: "stay", stayType: "hut", lat: 38.72, lng: -9.14, from: "2030-06-10", to: "2030-06-14", guests: [made.me.id] }), text: "" });
+ok("the first steps tick themselves off", await H.until(() => document.querySelectorAll("#starter .ok").length === 2), (await H.texts("#starter li")).join(" | "));
+await H.clickText("#starter button", /Invite the others/);
+ok("…and lead to where it is done", await H.has(".addperson, #assistants"));
+
+/* ---------- copy ---------- */
+await H.p.goto(`${BASE}/`);
+ok("the host stays on the home screen, also with one trip", await H.has(`.tcard${card(at.id)}`) && hash(H) === "");
+const more = async (id) => { await H.click(`${card(id)} .tmore`); await H.has(".pdialog .menu"); };
+await more(at.id); await H.clickText(".menu button", /Copy as a new trip/);
+await H.has(".choices"); await H.clickText(".step .btn.big", /Copy the trip/);
+ok("a copy is made up to its passkey", await H.has(".pkcard", 40_000), await errorText(H));
+await H.clickText(".pkcard button", /Create my passkey/);
+ok("…and filled", await H.says("h1", "Everything is in", 40_000), await errorText(H));
+await H.clickText(".btn.big", /Open the trip/); await H.has("#sheet");
+const copyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body, copy = await docsOf(H, copyAt.id), copied = copy.docs.filter((x) => x.col === "places");
+ok("the copy has the places and settings, not the stay, notes or ticks", copied.length === 3 && copied.every((x) => !x.data.notes && !x.data.done) && copy.docs.find((x) => x.id === "config").data.preset === "nature" && copy.docs.find((x) => x.id === "config").data.title === "Vila Exemplo 2030 again" && !copy.docs.find((x) => x.id === "config").data.start, JSON.stringify(copied.map((x) => x.data)).slice(0, 300));
+
+/* ---------- archive, delete, bring back ---------- */
+await H.p.goto(`${BASE}/`); await H.has(card(copyAt.id));
+await more(copyAt.id); await H.clickText(".menu button", /^Archive/);
+ok("an archived trip moves to its own list", await H.has(`.tfold ${card(copyAt.id)}`) && (await docsOf(H, copyAt.id)).status === "archived");
+await H.p.evaluate(() => { for (const x of document.querySelectorAll(".tfold")) /** @type {any} */ (x).open = true; });
+await more(copyAt.id); await H.clickText(".menu button", /active again/);
+ok("…and back", await H.has(`.tcard${card(copyAt.id)}`));
+await more(copyAt.id); await H.clickText(".menu button", /^Delete/); await H.has("#delname");
+ok("deleting offers an export and wants the name typed", /Export it first/.test(await H.text(".pdialog")) && await H.p.locator(".pdialog .btn.danger").isDisabled());
+await H.p.fill("#delname", "vila exemplo 2030 again"); await H.click(".pdialog .btn.danger");
+ok("a deleted trip waits in the trash", await H.has(`#trash ${card(copyAt.id)}`) && /30 days/.test(await H.text("#trash")), await errorText(H));
+ok("…and answers 410", (await call(H, "GET", `/t/${copyAt.id}/api/docs`)).status === 410);
+await H.p.evaluate(() => { /** @type {any} */ (document.querySelector("#trash")).open = true; });
+await H.clickText("#trash button", /Bring back/);
+ok("bringing it back brings everything back", await H.has(`.tcard${card(copyAt.id)}`) && (await docsOf(H, copyAt.id)).docs.filter((x) => x.col === "places").length === 3);
+// Too late: the 30 days are over (the server's answer then).
+await more(copyAt.id); await H.clickText(".menu button", /^Delete/); await H.p.fill("#delname", "Vila Exemplo 2030 again"); await H.click(".pdialog .btn.danger"); await H.has(`#trash ${card(copyAt.id)}`);
+await H.ctx.route(`**/api/trips/${copyAt.id}`, (r) => r.fulfill({ status: 410, json: { error: "trip_deleted" } }));
+await H.p.evaluate(() => { /** @type {any} */ (document.querySelector("#trash")).open = true; }); await H.clickText("#trash button", /Bring back/);
+ok("a trip that is being erased says that it is too late", await H.says(".toast", "too late"), await H.text(".toast"));
+await H.ctx.unroute(`**/api/trips/${copyAt.id}`);
+
+/* ---------- the owner who can't get in, the host's security ---------- */
+await more(one.id); await H.clickText(".menu button", /can’t get in/); await H.clickText(".pdialog button", /can’t get in/); await H.clickText(".pdialog button", /Make the invitation/);
+ok("the host makes an invitation for an owner who lost their passkey", await H.has(".pdialog .linkbox .qr"), await errorText(H));
+await H.p.goto(`${BASE}/#host`);
+ok("the host's passkeys and log are there", await H.has(".people .devs li") && /What happened lately/.test(await H.text(".people")));
+
+/* ---------- the owner: export, import key, import ---------- */
+const A = await withKeys(await open(one, "anna", { model: "Desktop Chrome", acceptDownloads: true }));
+await A.p.goto(`${BASE}/${one.slug}/#settings`);
+ok("the address with #settings opens the settings", await A.has("#at-export") && hash(A) === "");
+await A.click("#at-export"); await A.has("#exportAll");
+const zip = await download(A, () => A.click("#exportAll")), archive = await openArchive(new Blob([readFileSync(zip.file)]));
+ok("the whole trip comes as one file", zip.name.endsWith(".zip") && archive.docs.filter((x) => x.col === "places").length === 124 && archive.media.length === 80 && !archive.skipped.length, zip.name);
+const geo = await download(A, () => A.click("#exportGeo")), features = JSON.parse(readFileSync(geo.file, "utf8")).features;
+ok("places as GeoJSON: without stays unless asked", features.length === 122 && features[0].geometry.type === "Point" && Math.abs(features[0].geometry.coordinates[1] - 38.7) < 0.2);
+const kml = await download(A, () => A.click("#exportKml")), xml = readFileSync(kml.file, "utf8");
+ok("places as KML, well formed", (xml.match(/<Placemark>/g) || []).length === 122 && await A.p.evaluate((x) => !new DOMParser().parseFromString(x, "application/xml").querySelector("parsererror"), xml));
+checkedAgo(one, 6 * 60_000);
+await A.click("#exportAll");
+ok("after five minutes an export asks for the passkey", await A.says(".pdialog", "Is it you?"));
+await A.clickText(".pdialog button", /Cancel/);
+
+await H.p.goto(`${BASE}/#import`); await H.has("#tripfile");
+await H.p.setInputFiles("#tripfile", { name: "holiday.zip", mimeType: "application/zip", buffer: Buffer.from("not a zip") });
+ok("a wrong file is refused before anything is made", await H.says(".step .pwrong", "can’t be used"), await errorText(H));
+await H.p.setInputFiles("#tripfile", zip.file);
+ok("a good one says what is in it", await H.says(".inside", "124 places") && await H.says(".inside", "40 photos") && await H.says(".inside", "3 people"), await H.text(".inside"));
+await H.p.locator(".step .form input").fill("Brought in"); await H.click(".step .btn.big"); await H.has(".pkcard", 40_000); await H.clickText(".pkcard button", /Create my passkey/);
+ok("…and arrives whole in a new trip", await H.says("h1", "Everything is in", 90_000), await errorText(H));
+await H.clickText(".btn.big", /Open the trip/); await H.loaded();
+const inAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body, brought = await docsOf(H, inAt.id);
+ok("…under its new name, with its owner and people", brought.docs.find((x) => x.id === "config").data.title === "Brought in" && brought.me.id === "anna" && brought.me.role === "owner" && brought.roster.length === 3, JSON.stringify([brought.me, brought.roster]));
+await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`); ok("…whose settings open", await H.has("#at-import"), `${H.p.url()} ${(await H.p.evaluate(() => document.body.innerText)).slice(0, 300)}`); await H.click("#at-import"); await H.has("#tripfile");
+await H.p.setInputFiles("#tripfile", zip.file); await H.click("#importGo");
+ok("the same file again: nothing is sent, and it says when it came", await H.says("#imported", "already here") && /Nothing was sent now/.test(await H.text("#imported")), await errorText(H));
+await H.click("#back"); await H.click("#at-import"); await H.p.evaluate(() => { /** @type {any} */ (document.querySelector("#importKey")).open = true; });
+await H.click("#importToken");
+ok("no import key for a trip that has places", await H.says("#importKey .pwrong", "has places already"), await errorText(H));
+
+// a new, empty trip: the key works, once
+await H.p.goto(`${BASE}/#new/name`); await H.has("#newname");
+await H.forgetKeys(); ok("the next new trip starts empty", await H.p.inputValue("#newname") === "" && await H.says(".preview", "No dates yet"), await H.text(".preview"));
+await H.p.fill("#newname", "Empty one"); await H.p.fill("#newowner", "Nora"); await H.click(".btn.big"); await H.has(".pkcard"); await H.clickText(".pkcard button", /Create my passkey/);
+ok("a trip can be made without a place or dates", await H.has("#starter"), `${H.p.url()} ${(await H.p.evaluate(() => document.body.innerText)).slice(0, 500)}`); const emptyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;
+await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`); ok("the settings of an empty trip open", await H.has("#at-import"), `${H.p.url()} ${(await H.p.evaluate(() => JSON.stringify([history.length, history.state]) + document.body.innerText)).slice(0, 400)}`); await H.click("#at-import"); await H.has("#importKey"); await H.p.evaluate(() => { /** @type {any} */ (document.querySelector("#importKey")).open = true; });
+await H.click("#importToken");
+ok("an owner makes an import key in the app", await H.has("#importKey .linkbox code"), await errorText(H));
+const key = (await H.texts("#importKey .linkbox code")).find((x) => x.startsWith(`${emptyAt.id}~`));
+const byKey = (p) => fetch(`${BASE}/t/${emptyAt.id}/api/${p}`, { method: p === "import" ? "POST" : "GET", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, ...(p === "import" ? { body: JSON.stringify({ key: archive.key, step: "nonsense" }) } : {}) }).then((r) => r.status);
+ok("…which opens the import of this trip and nothing else", await byKey("import") === 400 && [401, 403].includes(await byKey("docs")), `${await byKey("import")} ${await byKey("docs")}`);
+ok("the key isn't printed anywhere but in its box", (await H.p.evaluate((k) => document.body.innerText.split(k).length - 1, key)) === 1);
+
+/* ---------- a trip deleted while it is open; the keyboard ---------- */
+must(await (await freshHost()).call("DELETE", `/api/trips/${emptyAt.id}`));
+ok("a trip that is deleted closes on the open phone, with a way home", await H.has('.signedout a[href="/#trips"]', 30_000));
+await H.p.goto(`${BASE}/`); await H.has(".tcard .tmore");
+ok("it is gone from this phone's trips", !await H.count(`.tcard${card(emptyAt.id)}`) && await H.has(`#trash ${card(emptyAt.id)}`));
+await H.p.focus(".tcard .tmore"); await H.p.keyboard.press("Enter"); await H.has(".pdialog .menu");
+ok("the menu opens with the keyboard and takes the focus", await H.until(() => !!document.activeElement?.closest(".pdialog")));
+await H.p.keyboard.press("Escape");
+ok("…Escape closes it, and the focus goes back", await H.gone(".pdialog") && await H.until(() => document.activeElement?.className === "tmore"));
+await done();

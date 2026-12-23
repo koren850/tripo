@@ -62,7 +62,8 @@ async function ask(slug: string): Promise<At | "not_found" | "trip_deleted" | "o
     return j.error === "not_found" || j.error === "trip_deleted" ? j.error : "offline";
   } catch { return "offline"; }
 }
-export type MyTrip = { id: string; slug: string | null; name?: string; status: string };
+/** status "unavailable": it can't answer now (then there is nothing but the id). */
+export type MyTrip = { id: string; slug: string | null; name?: string; status: string; city?: string; start?: string; end?: string; color?: string; preset?: string; local?: Record<string, { title?: string; city?: string }>; role?: string; person?: string };
 /** The trips this device is signed in to; null without a connection. */
 export async function myTrips(): Promise<MyTrip[] | null> {
   try {
@@ -73,7 +74,7 @@ export async function myTrips(): Promise<MyTrip[] | null> {
 }
 
 /** Keep the address bar on the trip's current address (and the rest of the address as it is). */
-function show(slug: string) {
+export function show(slug: string) {
   HERE.slug = slug;
   const rest = location.pathname.split("/").slice(2).join("/"), want = `/${slug}/${rest}`;
   if (location.pathname !== want) history.replaceState(history.state, "", want + location.search + location.hash);

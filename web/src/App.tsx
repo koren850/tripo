@@ -139,6 +139,15 @@ export default function App() {
   const adminTab = useApp((s) => s.adminTab), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
   const visible = useComputeVisible();
   useBackButton(view);
+  // From the home screen: /<slug>/#settings, once it is known that this is the owner.
+  const owner = useApp((s) => s.role === "owner" && s.loaded);
+  useEffect(() => {
+    if (!owner) return;
+    const look = () => { if (location.hash === "#settings") { history.replaceState(history.state, "", location.pathname + location.search); useApp.getState().openAdmin(); } };
+    look();
+    addEventListener("hashchange", look);
+    return () => removeEventListener("hashchange", look);
+  }, [owner]);
 
   let head, body, key: string;
   if (view === "detail" && sel) { head = <DetailHead />; body = <DetailBody />; key = "d:" + sel; }
@@ -164,7 +173,7 @@ export default function App() {
         <NotSaved />
         {signedOut && <GetIn reason="signed-out" unsent={unsent} />}
         {passkey && !signedOut && !deleted && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}
-        {deleted && <div className="signedout" role="alert"><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p></div>}
+        {deleted && <div className="signedout" role="alert"><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p><p><a href="/#trips">{t("Your trips")}</a></p></div>}
       </div>
     </VisibleContext.Provider>
   );

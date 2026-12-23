@@ -135,6 +135,7 @@ against the site (README → Development).
 | Test | Checks |
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
+| `home` | The home screen for a stranger, a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
 | `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of the full run: `TEST_BROWSER=webkit test/local.sh webkit`. |
@@ -144,14 +145,14 @@ against the site (README → Development).
 | `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
-| `people`, `admin` | Access, links, devices, roles, every Admin tab. |
+| `people`, `admin` | Access, links, devices, roles, the settings and their screens, two people changing one setting. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. |
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
 
 `perf`, `latency` and `shots` are measurements, run only by name: `test/local.sh shots` writes pictures of every screen to
-`test/shots/`.
+`test/shots/`, `shots-home` those of the home screen and the settings.
 
 **Run a trip locally** (to look around, or to try a change by hand):
 ```sh

@@ -441,7 +441,9 @@ export const db = {
 };
 
 /** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
-export const rawTripConfig = (): Data => ({ ...(docs.get(pathOf("trip", "config"))?.data || {}) });
+export const rawTripConfig = (): Data => rawTripDoc().data;
+/** …with their version, which a save sends along. */
+export const rawTripDoc = (): { data: Data; version: number } => { const d = docs.get(pathOf("trip", "config")); return { data: { ...(d?.data || {}) }, version: d?.version ?? 0 }; };
 
 /* ---------- live socket ---------- */
 /** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */

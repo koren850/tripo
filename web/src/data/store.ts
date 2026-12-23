@@ -16,7 +16,8 @@ export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
 export type Meet = { id: string; by: string; lat: number; lng: number; note?: string; at: number; until: number };
-export type AdminTab = "people" | "online" | "history" | "stats" | "cats" | "langs" | "trip";
+/** The owner's settings: the list of rows ("menu"), or one of its screens (ui/AdminView.tsx). */
+export type AdminTab = "menu" | "trip" | "cover" | "area" | "look" | "cats" | "langs" | "people" | "online" | "assist" | "history" | "stats" | "export" | "import" | "raw" | "danger" | "about";
 /** Someone on the trip. Places, marks and pins hold ids; names come from here. */
 export type Member = { id: string; name: string };
 
@@ -64,11 +65,12 @@ type State = {
   hideDone: boolean;
   hideClaude: boolean;
   hintOff: boolean;
+  startOff: boolean;       // the first steps of a new trip were closed (ui/home/Checklist.tsx)
   snap: number;            // drawer: 0 closed, 1 half, 2 full
   picking: ((ll: { lat: number; lng: number }) => void) | null;
   fitTick: number;         // bump to make the map fit the visible places
   actDoc: string | null;   // activity view filtered to one place
-  adminTab: AdminTab;      // the owner's admin screen: which tab
+  adminTab: AdminTab;      // the owner's settings: which screen
   actKind: string;         // History filter: "" (all) | access | deleted | places | settings
   secUnseen: number;       // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
@@ -96,14 +98,14 @@ let burst = { by: "", n: 0, at: 0 };
 export const useApp = create<State>((set, get) => ({
   places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], me: null, meId: null, role: "editor", passkey: null, status: "active", meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
-  hideDone: false, hideClaude: false, hintOff: false,
-  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null,
+  hideDone: false, hideClaude: false, hintOff: false, startOff: false,
+  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "menu", actKind: "", secUnseen: 0, toastMsg: null,
 
   toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
   openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, 1) }); },
   openForm: (id) => set({ view: "form", formId: id, sel: id, snap: 2 }),
   openHistory: (id) => set({ view: "activity", actDoc: id, snap: 2 }),
-  openAdmin: (tab) => set((s) => ({ view: "admin", adminTab: tab || s.adminTab, actDoc: null, sel: null, snap: 2 })),
+  openAdmin: (tab) => set(() => ({ view: "admin", adminTab: tab || "menu", actDoc: null, sel: null, snap: 2 })),
   setView: (view) => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" || view === "admin" || view === "meet" ? { snap: 2, sel: null } : {}) }),
   back: () => {
     const { view, formId } = get();
@@ -111,6 +113,7 @@ export const useApp = create<State>((set, get) => ({
     else if (view === "activity" && get().actDoc === "brief") set({ view: "trip", actDoc: null });
     else if (view === "activity" && get().actDoc && get().places.has(get().actDoc!)) set({ view: "detail", sel: get().actDoc, actDoc: null });
     else if (view === "people") set({ view: "trip" });
+    else if (view === "admin" && get().adminTab !== "menu") set({ adminTab: "menu", actDoc: null });
     else set({ view: "list", sel: null, picking: null });
   },
   setCat: (c) => set((s) => ({ cat: s.cat === c && c !== "all" ? "all" : c, sub: "", view: "list", sel: null, fitTick: s.fitTick + 1 })),

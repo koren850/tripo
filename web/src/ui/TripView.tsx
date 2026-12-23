@@ -83,6 +83,7 @@ export function TripBody() {
         {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text })}>{t("Edit")}</button>}
         <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>{t("History")}</button>
         <button className="btn" id="peopleBtn" onClick={() => { const s = useApp.getState(); if (s.role === "owner") s.openAdmin("people"); else s.setView("people"); }}>{t("People")}</button>
+        <a className="btn" href="/#trips">{t("All your trips")}</a>
       </div>
     </>
   );

@@ -1,6 +1,6 @@
 // Asking for the passkey again before something dangerous. The server decides when: it answers "passkey_needed" if the
 // last check is older than a few minutes. Used on every screen: await sure(tripKeys(id), () => the request).
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useT } from "../../i18n";
 import { Problem, type KeyApi } from "./api";
@@ -10,7 +10,8 @@ import { askKey } from "./webauthn";
 /** A dialog over everything. The browser keeps the focus inside and closes it with Escape. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  // Closed while it is still in the page: the focus then goes back to what opened it.
+  useLayoutEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
   return <dialog ref={ref} className="pdialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}><h2>{title}</h2>{children}</dialog>;
 }
 

@@ -55,10 +55,11 @@ export function markSecuritySeen(top?: number) {
 }
 
 /* ---------- trip settings (owner) ---------- */
-/** Save trip settings: patch = merge (null removes a setting), replace = the whole settings. The server checks them; a
- *  problem comes back as an error whose message says what's wrong. */
-export async function saveTripConfig(body: Data, replace = false) {
-  const j = await call(replace ? "PUT" : "PATCH", "doc/trip/config", body, once());
+/** Save trip settings: patch = merge (null removes a setting), replace = the whole settings. base: the version the form
+ *  started from. The server checks them; a problem comes back as an error whose message says what's wrong, and `code`
+ *  "conflict" with `current` when someone else has changed the same setting since. */
+export async function saveTripConfig(body: Data, replace = false, base?: number): Promise<{ data: Data; version: number }> {
+  const j = await call(replace ? "PUT" : "PATCH", "doc/trip/config", body, { ...once(), ...(base === undefined ? {} : { "x-base-version": String(base) }) });
   await pull().catch(() => {});
   return j;
 }

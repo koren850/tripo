@@ -176,7 +176,7 @@ function begin(db, actor, { key, last, bytes }, byToken, at) {
       if (again) db.run("UPDATE activity SET version = NULL WHERE id > ? AND col != 'people'", last);
       else db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version END", Math.max(last, max));
       // Its id also makes sure that a row added during the import (a sign-in) lands behind the archive's.
-      db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", (again ? 0 : last) + Math.max(last, max) + 1, at, actor.id, actor.name);
+      db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", (again ? 0 : max) + Math.max(last, max) + 1, at, actor.id, actor.name);
       addBytes(db, byteLength("{}")); // its empty list of changes
       setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, ...(again ? { again } : {}) }));
       setMeta(db, "imported", null);
