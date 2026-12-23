@@ -27,6 +27,8 @@ export class Registry extends DurableObject {
   trips() { return /** @type {any} */ (this.db.all(`${TRIPS} ORDER BY t.created_at DESC, t.id`)); }
   /** @param {string} id @returns {TripRow | null} */
   trip(id) { return /** @type {any} */ (this.db.all(`${TRIPS} WHERE t.id = ?`, id)[0]) || null; }
+  /** The current addresses of these trips, by id. @param {string[]} ids @returns {Record<string, string>} */
+  addresses(ids) { return Object.fromEntries(this.db.all(`SELECT trip_id, slug FROM slugs WHERE current = 1 AND trip_id IN (${ids.map(() => "?").join(", ")})`, ...ids).map((r) => [r.trip_id, r.slug])); }
   /** The trip an address leads to, also an old one; `slug` is the current one. @param {string} slug @returns {TripRow | null} */
   find(slug) { return /** @type {any} */ (this.db.all(`${TRIPS} WHERE t.id = (SELECT trip_id FROM slugs WHERE slug = ?)`, slug)[0]) || null; }
   /** @param {string} id @param {string} name */
@@ -52,7 +54,6 @@ export class Registry extends DurableObject {
     db.tx(() => {
       db.run("INSERT INTO trips (id, name, status, created_at) VALUES (?, ?, 'active', ?)", id, name, now);
       this.setSlug(id, slug);
-      this.log(now, "trip created", name);
     });
   }
   /** The trip's data is about to be erased for good (or was never made). @param {string} id */

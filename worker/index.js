@@ -2,6 +2,7 @@
 // plan): everything about a trip happens in that trip's object, everything about the host in the Registry.
 // Pages and code files never come here (wrangler.jsonc: assets). Contract: docs/CONTRACTS.md, "HTTP API".
 import { SLUG, cookieName, fail, parseToken } from "../lib/schema.js";
+import { renewCookie } from "./auth.js";
 import { secure } from "./headers.js";
 import { answer } from "./routes/people.js";
 import { readCookie, sameSite } from "./tokens.js";
@@ -12,7 +13,7 @@ export { Registry } from "./registry.js";
 /** @typedef {{TRIP: DurableObjectNamespace<import("./trip/object.js").Trip>, REGISTRY: DurableObjectNamespace<import("./registry.js").Registry>, ASSETS: Fetcher, SETUP_SECRET?: string}} Env */
 
 const MAX_BODY = 12_000_000;  // the largest is a batch of an import, about 4 MB
-const MAX_TRIPS = 40;         // trips of one device to look at in one request (the free plan allows 50 calls)
+const MAX_TRIPS = 40;         // trips of one device to look at in one request (the free plan allows 50 calls to other parts)
 
 /** @param {Env} env @param {string} tripId */
 const tripOf = (env, tripId) => env.TRIP.get(env.TRIP.idFromName(tripId));
@@ -27,6 +28,20 @@ const hasKey = (req, tripId) => req.headers.has("Authorization") || parseToken(r
 function cookieTrips(req) {
   const ids = (req.headers.get("Cookie") || "").split(";").map((c) => /^\s*__Host-tm_([a-z0-9]+)=/.exec(c)?.[1]);
   return [...new Set(ids)].filter((id) => id && hasKey(req, id)).slice(0, MAX_TRIPS);
+}
+
+/** What a trip says about itself to this device, with its address and, when it is time, the cookie to send again. null:
+ *  the cookie doesn't work there. @param {Request} req @param {Env} env @param {string} id @param {string | null} [slug] */
+async function look(req, env, id, slug) {
+  const card = await tripOf(env, id).card(req.headers.get("Cookie") || "");
+  if (!card) return null;
+  const { renew, ...rest } = card, gone = card.status === "deleted";
+  return { ...rest, slug: gone ? null : slug === undefined ? (await registry(env).trip(id))?.slug ?? null : slug, cookie: renew ? renewCookie(req, id) : null };
+}
+/** @param {Response} res @param {({cookie: string | null} | null)[]} found */
+function withCookies(res, found) {
+  for (const f of found) if (f?.cookie) res.headers.append("Set-Cookie", f.cookie);
+  return res;
 }
 
 /** @param {Request} req @param {Env} env @returns {Promise<Response>} */
@@ -44,31 +59,28 @@ async function route(req, env) {
   if ((!(get || req.method === "OPTIONS") || req.headers.has("Upgrade")) && !sameSite(req)) return no("bad_origin");
 
   if (top === "join") { // a malformed link answers like one that doesn't work: any trip that doesn't exist says so
-    const t = second && !rest.join("") ? parseToken(second) : null;
+    const t = second && !rest.join("") ? parseToken(second.replace(/%7e/i, "~")) : null; // some apps write ~ as %7E
     return tripOf(env, t ? t.tripId : "nosuchtrip").fetch(req);
   }
   if (top === "t") {
     const known = second && hasKey(req, second);
-    if (!rest.join("")) { // the trip's old kind of address, and where /join sends people
-      const me = get && known ? await tripOf(env, second).card(req.headers.get("Cookie") || "") : null;
-      const at = me && me.status !== "deleted" ? await registry(env).trip(second) : null;
-      return go(at ? `/${at.slug}/` : "/");
-    }
-    return known ? tripOf(env, second).fetch(req) : no("unauthorized");
+    if (known && rest.join("")) return tripOf(env, second).fetch(req);
+    if (rest.join("")) return no("unauthorized");
+    // the trip's fixed address, and where /join sends people
+    const at = get && known ? await look(req, env, second) : null;
+    return withCookies(go(at?.slug && at.status !== "deleted" ? `/${at.slug}/` : "/"), [at]);
   }
   if (path === "/api/me/trips" && get) {
-    const trips = await Promise.all(cookieTrips(req).map(async (id) => {
-      const card = await tripOf(env, id).card(req.headers.get("Cookie") || "");
-      return card && { ...card, slug: card.status === "deleted" ? null : (await registry(env).trip(id))?.slug ?? null };
-    }));
-    return answer({ trips: trips.filter(Boolean) });
+    const ids = cookieTrips(req), slugs = ids.length ? await registry(env).addresses(ids) : {};
+    const found = (await Promise.all(ids.map((id) => look(req, env, id, slugs[id] ?? null)))).filter(Boolean);
+    return withCookies(answer({ trips: found.map(({ cookie, ...t }) => t) }), found);
   }
   if (top === "api" && second === "at" && get && rest.length === 1) {
     // Only trips of this device are looked at, so a stranger gets one answer for every address.
-    const mine = cookieTrips(req), at = mine.length && SLUG.test(rest[0]) ? await registry(env).find(rest[0]) : null;
-    const card = at && mine.includes(at.id) ? await tripOf(env, at.id).card(req.headers.get("Cookie") || "") : null;
-    if (!card) return no("not_found");
-    return card.status === "deleted" ? no("trip_deleted") : answer({ id: at.id, slug: at.slug, name: card.name });
+    const mine = cookieTrips(req), row = mine.length && SLUG.test(rest[0]) ? await registry(env).find(rest[0]) : null;
+    const at = row && mine.includes(row.id) ? await look(req, env, row.id, row.slug) : null;
+    if (!at) return no("not_found");
+    return at.status === "deleted" ? no("trip_deleted") : withCookies(answer({ id: at.id, slug: at.slug, name: at.name }), [at]);
   }
   if (top === "api" || path === "/setup") return registry(env).fetch(req);
   return no("not_found");

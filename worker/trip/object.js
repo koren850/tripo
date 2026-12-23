@@ -6,6 +6,7 @@ import { BRAND } from "../../lib/brand.js";
 import { STATUSES, actingRole, fail } from "../../lib/schema.js";
 import { authenticate, join, renewCookie, signInWithCode, signInWithPasskey } from "../auth.js";
 import { mcp } from "../mcp/server.js";
+import { match, table } from "../router.js";
 import * as activity from "../routes/activity.js";
 import * as admin from "../routes/admin.js";
 import * as archive from "../routes/archive.js";
@@ -22,7 +23,7 @@ import * as restore from "../routes/restore.js";
 import * as slug from "../routes/slug.js";
 import { doDb, getMeta, setMeta } from "./db.js";
 import { createTrip, openTrip } from "./migrations.js";
-import { firstOwner, ownerInvite, purgeAccess } from "./people.js";
+import { HOST, firstOwner, ownerInvite, purgeAccess } from "./people.js";
 import { purgeOps, read, write } from "./store.js";
 
 /** @typedef {import("../../lib/schema.js").Client} Client */
@@ -35,19 +36,7 @@ export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
 const PER_MINUTE = { device: 300, assistant: 600 };
 
 /* ---------- routes ---------- */
-const ROUTES = [activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug]
-  .flatMap((m) => Object.entries(m.routes))
-  .map(([key, handler]) => { const [method, path] = key.split(" "); return { method, parts: path.split("/"), handler }; })
-  .sort((a, b) => a.parts.filter((p) => p[0] === ":").length - b.parts.filter((p) => p[0] === ":").length); // people/x before people/:id
-/** The route for a path under /t/<id>/api/, with its decoded parameters; null: none; "bad": not a well-formed path. */
-function match(method, path) {
-  let sent;
-  try { sent = path.split("/").map(decodeURIComponent); } catch { return "bad"; }
-  for (const { method: m, parts, handler } of ROUTES)
-    if (m === method && parts.length === sent.length && parts.every((p, i) => (p[0] === ":" ? sent[i] !== "" : p === sent[i])))
-      return { handler, params: Object.fromEntries(parts.flatMap((p, i) => (p[0] === ":" ? [[p.slice(1), sent[i]]] : []))) };
-  return null;
-}
+const ROUTES = table(...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map((m) => m.routes));
 /** What still works in an archived trip, and during an import, though it is not a GET: reading, your own access, and
  *  taking access away. The store refuses every change of a document then, whoever asks. */
 const ALWAYS = /^(POST pack|POST me|DELETE me|POST me\/code|POST passkeys(\/options|\/confirm)?|DELETE passkeys\/.+|POST admin\/lockdown|DELETE (people|invites)\/.+|POST people\/[^/]+\/signout)$/;
@@ -70,7 +59,7 @@ export class Trip extends DurableObject {
     const { db, tripId } = this, now = Date.now(), { pathname } = new URL(req.url), [, top, , ...rest] = pathname.split("/");
     const exists = this.open(), status = exists && getMeta(db, "status");
     if (top === "join") {
-      const r = { tripId, secret: pathname.split("~")[1] || "", now, broadcast: this.broadcast };
+      const r = { tripId, secret: (pathname.split("/")[2] || "").split(/~|%7e/i)[1] || "", now, broadcast: this.broadcast };
       return join(req, { db: exists && status !== "deleted" ? db : null, ...r });
     }
     if (!exists) return answer(fail("not_found"));
@@ -88,7 +77,7 @@ export class Trip extends DurableObject {
       res = await this.manifest();
     } else {
       if (rest[0] !== "api") return answer(fail("not_found"));
-      const path = rest.slice(1).join("/"), found = match(req.method, path);
+      const path = rest.slice(1).join("/"), found = match(ROUTES, req.method, path);
       if (found === "bad") return answer(fail("bad_path"));
       if (!found) return answer(fail("not_found"));
       const what = `${req.method} ${path}`;
@@ -139,7 +128,11 @@ export class Trip extends DurableObject {
   /** Tell the open apps. "kick" is not sent: it closes those sessions' sockets. "people" goes only to those that show people. */
   broadcast = (msg, filter = msg.type === "people" ? (c) => c.people : undefined) => {
     if (msg.type === "kick") {
-      for (const ws of this.ctx.getWebSockets()) if (msg.sids?.includes(ws.deserializeAttachment()?.sessionId)) bye(ws, 4001, "signedout");
+      const live = this.roles(); // a session that still works only got another role: its app connects again
+      for (const ws of this.ctx.getWebSockets()) {
+        const sid = ws.deserializeAttachment()?.sessionId;
+        if (msg.sids?.includes(sid)) { if (live[sid]) ws.close(4000, "reconnect"); else bye(ws, 4001, "signedout"); }
+      }
       return this.presence();
     }
     if (msg.type === "epoch" || (msg.type === "doc" && msg.col === "trip" && msg.id === "config")) this.tellName();
@@ -170,33 +163,35 @@ export class Trip extends DurableObject {
   webSocketError() { this.presence(); }
 
   /* ---------- for the front door and the Registry (never reachable from outside) ---------- */
-  /** This trip in a few words for a device whose cookie works here; null otherwise. */
+  /** This trip in a few words for a device whose cookie works here; null otherwise. renew: send the cookie again. */
   async card(/** @type {string} */ cookies) {
     if (!this.open()) return null;
     const { db, tripId } = this, status = getMeta(db, "status");
     const actor = await authenticate(db, new Request(`https://trip/t/${tripId}/`, { headers: { Cookie: cookies } }), { tripId, now: Date.now() });
     if (!actor) return null;
-    const c = this.config();
-    if (status === "deleted") return { id: tripId, status, name: "" };
-    return { id: tripId, status, name: c.title || "", city: c.city, start: c.start, end: c.end, color: c.color, local: c.local, role: actor.role, person: actor.name };
+    const c = this.config(), renew = !!actor.renew;
+    if (status === "deleted") return { id: tripId, status, name: "", renew };
+    return { id: tripId, renew, status, name: c.title || "", city: c.city, start: c.start, end: c.end, color: c.color, local: c.local, role: actor.role, person: actor.name };
   }
   /** A new trip with its settings and an invitation for its first owner: all of it or nothing.
-   *  @param {{config: object, owner: unknown, lang?: unknown, tokenHash: string}} o @returns {Promise<{ok: true} | Failure>} */
+   *  @param {{config: object, owner: unknown, lang?: unknown, tokenHash: string}} o @returns {Promise<{ok: true, expires_at: number} | Failure>} */
   async create({ config, owner, lang, tokenHash }) {
     const { db } = this, now = Date.now();
     if (this.open()) return fail("exists");
+    const need = (r) => { if ("error" in r) throw Object.assign(new Error(r.error), { failure: r }); return r; };
+    let invite;
     try {
-      db.tx(() => {
+      invite = db.tx(() => {
         createTrip(db);
-        for (const r of [write(db, { actor: { id: "host", name: "host", role: "owner" }, col: "trip", id: "config", mode: "create", body: /** @type {any} */ (config) }), firstOwner(db, { now, name: owner, lang, tokenHash })])
-          if ("error" in r) throw Object.assign(new Error(r.error), { failure: r });
+        need(write(db, { actor: { ...HOST, role: "owner" }, col: "trip", id: "config", mode: "create", body: /** @type {any} */ (config) }));
+        return need(firstOwner(db, { now, name: owner, lang, tokenHash }));
       });
     } catch (e) {
       if (e.failure) return e.failure;
       throw e;
     }
     await this.ctx.storage.setAlarm(now + DAY);
-    return { ok: true };
+    return { ok: true, expires_at: invite.expires_at };
   }
   /** @param {{person?: string, tokenHash: string}} o */
   ownerLink(o) {
@@ -249,7 +244,7 @@ export class Trip extends DurableObject {
     for (const purge of PURGES) { try { purge(db, now); } catch (e) { console.error(e); } }
   }
 }
-const PURGES = [purgeOps, purgeAccess, archive.purgeArchive];
+const PURGES = [purgeOps, purgeAccess, archive.purgeArchive, meet.purgeMeet, media.purgeUploads];
 
 function send(ws, text) { try { ws.send(text); } catch { /* it is closing */ } }
 /** Say why before closing: some clients see the close itself only seconds later. */

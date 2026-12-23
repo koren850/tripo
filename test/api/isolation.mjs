@@ -1,0 +1,268 @@
+// The host, trips kept apart, addresses, statuses and live sockets, on a running Worker (test/api.sh isolation).
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { cpSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { join as path } from "node:path";
+import test, { before } from "node:test";
+import { BASE, addPerson, createPasskey, join, newHost, newTrip, ok, passkey, phone, signIn, socket } from "./helpers.mjs";
+
+const SECRET = process.env.SETUP_SECRET, STATE = process.env.STATE;
+const says = (r, status, error) => assert.deepEqual([r.status, r.body?.error], [status, error], r.text.slice(0, 300));
+let host, A, B;
+before(async () => { host = await newHost(); A = await newTrip(host, { name: "Trip A", slug: "trip-a", owner: "Anna" }); B = await newTrip(host, { name: "Trip B", owner: "Ben", config: { city: "Lisbon", start: "2027-04-10", end: "2027-04-15" } }); });
+
+/* ---------- the host ---------- */
+test("the setup secret only opens the way to a passkey", async () => {
+  const p = phone();
+  says(await p.post("/setup", { secret: "wrong" }), 401, "unauthorized");
+  says(await p.post("/setup", {}), 401, "unauthorized");
+  says(await p.post("/setup", { secret: SECRET }, { Origin: "https://evil.example" }), 403, "bad_origin");
+  says(await p.get("/api/trips"), 401, "unauthorized");
+  ok(await p.post("/setup", { secret: SECRET }));
+  assert.equal(ok(await p.get("/api/host")).passkey, "create");
+  for (const [m, u] of [["GET", "/api/trips"], ["POST", "/api/trips"], ["DELETE", `/api/trips/${A.id}`], ["POST", `/api/trips/${A.id}/owner-link`], ["GET", "/api/host/passkeys"]])
+    says(await p.call(m, u, m === "GET" ? undefined : { name: "x" }), 403, "passkey_needed");
+  ok(await host.get("/api/trips")); // using the secret alone ends nobody's access
+  const options = ok(await p.post("/api/host/passkeys/options", { purpose: "create" })), key = passkey();
+  says(await p.post("/api/host/passkeys", { response: key.create(options, { origin: "https://evil.example" }) }), 400, "invalid_argument");
+  says(await p.post("/api/host/passkeys", { response: key.create(options) }), 400, "invalid_argument"); // the challenge is used up
+  const again = ok(await p.post("/api/host/passkeys/options", { purpose: "create" }));
+  says(await host.post("/api/host/passkeys", { response: key.create(again) }), 400, "invalid_argument"); // another session's challenge
+});
+
+test("a new passkey from the setup secret ends the older ones; signing in with it", async () => {
+  const old = host;
+  host = await newHost();
+  says(await old.get("/api/trips"), 401, "unauthorized");
+  says(await signIn(phone(), old.key), 401, "unauthorized");
+  const p = phone();
+  assert.deepEqual(ok(await signIn(p, host.key)), { host: true });
+  assert.equal(ok(await p.get("/api/trips")).trips.length, 2);
+  const { log, fresh } = ok(await p.get("/api/host"));
+  assert.ok(fresh && log.some((l) => /setup secret/.test(l.action) && l.detail === "replaced 1"));
+  const [key] = ok(await p.get("/api/host/passkeys")).passkeys;
+  says(await p.call("DELETE", `/api/host/passkeys/${key.id}`), 400, "invalid_argument"); // never the last one
+  await createPasskey(p, "/api/host"); // a second one, next to it
+  assert.equal(ok(await p.get("/api/host/passkeys")).passkeys.length, 2);
+  ok(await p.call("DELETE", "/api/host"));
+  says(await p.get("/api/host"), 401, "unauthorized");
+});
+
+test("the host's page runs only its own script", async () => {
+  const r = await phone().get("/setup", { "Sec-Fetch-Mode": "navigate" }), script = /<script>([\s\S]*)<\/script>/.exec(r.text)[1];
+  new Function(script); // it parses
+  assert.ok(r.headers.get("content-security-policy").includes(`script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`));
+  assert.equal(r.headers.get("cache-control"), "no-store");
+});
+
+test("making a trip", async () => {
+  assert.equal(B.slug, "lisbon-2027");
+  const count = async () => ok(await host.get("/api/trips")).trips.length, n = await count();
+  says(await host.post("/api/trips", { name: "x", slug: "trip-a" }), 409, "exists");
+  says(await host.post("/api/trips", { name: "x", slug: "setup" }), 400, "invalid_argument");
+  says(await host.post("/api/trips", { name: " " }), 400, "invalid_argument");
+  says(await host.post("/api/trips", { name: "x", owner: "<b>" }), 400, "invalid_field");
+  says(await host.post("/api/trips", { name: "x", config: { nonsense: 1 } }), 400, "invalid_config");
+  assert.equal(await count(), n, "a refused trip leaves nothing behind");
+  const c = await newTrip(host, { name: "Trip C", config: { city: "Lisbon", start: "2027-05-01" } });
+  assert.equal(c.slug, "lisbon-2027-2");
+  assert.equal(ok(await c.api(c.owner, "GET", "docs")).me.role, "owner");
+  assert.equal((await phone().get(new URL(c.link).pathname)).status, 404, "an invitation works once");
+});
+
+/* ---------- one trip never opens another ---------- */
+/** Every route of a trip, read from the code, so that a new one is covered too. */
+const ROUTES = readdirSync("worker/routes").filter((f) => !f.startsWith("setup")).flatMap((f) =>
+  [...readFileSync(`worker/routes/${f}`, "utf8").matchAll(/^\s*(?:export const routes = \{ )?.*?"(?:GET|POST|PUT|PATCH|DELETE) [^"]+":/gm)]
+    .flatMap((l) => [...l[0].matchAll(/"((?:GET|POST|PUT|PATCH|DELETE)) ([^"]+)":/g)].map((m) => [m[1], m[2].replace(/:col/, "places").replace(/:\w+/g, "x")])));
+
+test("a cookie of trip A gets 401 on every route of trip B", async () => {
+  assert.ok(ROUTES.length >= 40, `${ROUTES.length} routes found`);
+  const a = `__Host-tm_${A.id}`, b = `__Host-tm_${B.id}`, token = A.owner.jar.get(a), secret = token.split("~")[1];
+  const thieves = { "A's own cookie": { [a]: token }, "A's cookie under B's name": { [b]: token }, "A's secret as B's": { [a]: token, [b]: `${B.id}~${secret}` } };
+  for (const [who, cookies] of Object.entries(thieves))
+    for (const [m, r] of [...ROUTES, ["GET", "../manifest.webmanifest"]]) {
+      const res = await phone(cookies).call(m, `/t/${B.id}/api/${r}`, m === "GET" ? undefined : {});
+      assert.equal(res.status, 401, `${who}: ${m} ${r} → ${res.status}`);
+      assert.ok(!res.headers.getSetCookie().length);
+    }
+  for (const bearer of [token, `${B.id}~${secret}`]) says(await phone().get(`/t/${B.id}/api/docs`, { Authorization: `Bearer ${bearer}` }), 401, "unauthorized");
+  await assert.rejects(socket(phone(thieves["A's secret as B's"]), B.id));
+  await assert.rejects(socket(A.owner, A.id, { origin: "https://evil.example" }));
+  assert.equal(ok(await B.api(B.owner, "GET", "docs")).me.name, "Ben");
+});
+
+test("a connector token works on /mcp of its trip and nowhere else", async () => {
+  const bot = await addPerson(A, "Helper", "assistant"), list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+  const mcp = (token, p = phone()) => p.post("/mcp", list, { Authorization: `Bearer ${token}`, Origin: "https://claude.example" });
+  assert.ok(ok(await mcp(bot.token)).result.tools.length > 10);
+  assert.ok(ok(await phone().post(`/mcp/${bot.token}`, list)).result);
+  const secret = bot.token.split("~")[1], cookie = A.owner.jar.get(`__Host-tm_${A.id}`);
+  for (const t of [`${B.id}~${secret}`, cookie, "nonsense", ""]) assert.equal((await mcp(t)).status, 401);
+  assert.equal((await A.owner.post("/mcp", list)).status, 401, "a cookie is not a connector token");
+  says(await phone({ [`__Host-tm_${A.id}`]: bot.token }).get(`/t/${A.id}/api/docs`), 401, "unauthorized");
+  says(await phone().get(`/t/${A.id}/api/docs`, { Authorization: `Bearer ${bot.token}` }), 401, "unauthorized");
+  assert.equal((await phone().get(`/join/${bot.token}`)).status, 404);
+});
+
+test("other sites can't change anything", async () => {
+  says(await A.api(A.owner, "POST", "me", { lang: "en" }, { Origin: "https://evil.example" }), 403, "bad_origin");
+  says(await A.api(A.owner, "POST", "me", { lang: "en" }, { Origin: "null" }), 403, "bad_origin");
+  says(await host.post("/api/trips", { name: "x" }, { Origin: "https://evil.example" }), 403, "bad_origin");
+});
+
+/** Trip databases with tables, read from a copy of the server's files. */
+function databases() {
+  const copy = `${STATE}-copy`;
+  cpSync(STATE, copy, { recursive: true });
+  const files = readdirSync(copy, { recursive: true }).map(String).filter((f) => /Trip.*\.sqlite$/.test(f));
+  const made = files.filter((f) => { const db = new DatabaseSync(path(copy, f)); const n = db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").get().n; db.close(); return n; }).length;
+  rmSync(copy, { recursive: true });
+  return made;
+}
+test("an unknown trip answers 404 and stores nothing", { skip: !STATE }, async () => {
+  const before = databases(), id = "nosuchtripatall", key = `${id}~${"s".repeat(32)}`, p = phone({ [`__Host-tm_${id}`]: key });
+  assert.ok(before >= 3, `${before} databases found`);
+  says(await p.get(`/t/${id}/api/docs`), 404, "not_found");
+  says(await p.call("PUT", `/t/${id}/api/doc/places/x`, { name: "x" }), 404, "not_found");
+  says(await phone().post("/mcp", {}, { Authorization: `Bearer ${key}` }), 404, "not_found");
+  assert.equal((await p.get(`/join/${key}`)).status, 404);
+  assert.equal((await p.call("POST", `/join/${key}`, new URLSearchParams())).status, 404);
+  assert.equal((await p.get(`/t/${id}/`)).headers.get("location"), "/");
+  assert.deepEqual(ok(await p.get("/api/me/trips")), { trips: [] });
+  const stray = passkey(); stray.handle = Buffer.from(`${id}~${"h".repeat(22)}`).toString("base64url");
+  says(await signIn(p, stray), 401, "unauthorized");
+  assert.equal(databases(), before);
+});
+
+/* ---------- addresses ---------- */
+test("an address tells a stranger nothing, and an old one still leads to the trip", async () => {
+  const stranger = phone(), real = await stranger.get("/api/at/trip-a"), none = await stranger.get("/api/at/no-such-trip");
+  assert.deepEqual([real.status, real.text], [404, none.text]);
+  says(await B.owner.get("/api/at/trip-a"), 404, "not_found"); // someone from another trip is a stranger too
+  assert.deepEqual(ok(await A.owner.get("/api/at/trip-a")), { id: A.id, slug: "trip-a", name: "Trip A" });
+  for (const p of [stranger, B.owner]) assert.equal((await p.get(`/t/${A.id}/`)).headers.get("location"), "/");
+  assert.equal((await A.owner.get(`/t/${A.id}/`)).headers.get("location"), "/trip-a/");
+
+  const ben = await addPerson(A, "Cleo", "editor");
+  says(await A.api(ben, "PUT", "slug", { slug: "mine" }), 403, "owner_only");
+  says(await A.api(A.owner, "PUT", "slug", { slug: B.slug }), 409, "exists");
+  says(await A.api(A.owner, "PUT", "slug", { slug: "api" }), 400, "invalid_argument");
+  assert.deepEqual(ok(await A.api(A.owner, "PUT", "slug", { slug: "porto-2027" })), { slug: "porto-2027" });
+  assert.equal(ok(await A.owner.get("/api/at/trip-a")).slug, "porto-2027");
+  ok(await B.api(B.owner, "PUT", "slug", { slug: "trip-a" })); // free now, so another trip may take it
+  says(await A.owner.get("/api/at/trip-a"), 404, "not_found");
+  assert.equal(ok(await A.owner.get("/api/at/porto-2027")).id, A.id);
+  const m = await A.owner.get(`/t/${A.id}/manifest.webmanifest`);
+  assert.deepEqual([m.body.id, m.body.start_url, m.body.scope, m.body.name], [`/t/${A.id}/`, "/porto-2027/", "/porto-2027/", "Trip A"]);
+  assert.match(m.headers.get("content-type"), /manifest\+json/);
+  const both = phone(Object.fromEntries([...A.owner.jar, ...B.owner.jar]));
+  assert.deepEqual(ok(await both.get("/api/me/trips")).trips.map((t) => [t.slug, t.name, t.role, t.person]).sort(), [["porto-2027", "Trip A", "owner", "Anna"], ["trip-a", "Trip B", "owner", "Ben"]]);
+  ok(await A.api(A.owner, "PATCH", "doc/trip/config", { title: "Porto" })); // the host's list follows the trip's title
+  for (let i = 0; ; i++) { if (ok(await host.get("/api/trips")).trips.some((t) => t.name === "Porto")) break; assert.ok(i < 50); await new Promise((r) => setTimeout(r, 50)); }
+});
+
+test("pages are the same for every address, with the security headers; the Worker's paths run the Worker", async () => {
+  const nav = { "Sec-Fetch-Mode": "navigate" }, page = await A.owner.get("/porto-2027/", nav), other = await phone().get("/no-such-trip/", nav);
+  assert.deepEqual([page.status, page.text], [200, other.text]);
+  assert.match(page.text, /<div id="root"/);
+  const api = await phone().get("/api/at/x", nav);
+  assert.equal(api.status, 404);
+  for (const h of ["content-security-policy", "x-frame-options", "referrer-policy", "x-content-type-options", "x-robots-tag", "strict-transport-security"]) assert.equal(page.headers.get(h), api.headers.get(h), h);
+  assert.match((await phone().get(`/join/${A.id}~${"x".repeat(32)}`, nav)).text, /doesn’t work any more/);
+  assert.equal((await phone().get(`/t/${A.id}/`, nav)).status, 302);
+});
+
+/* ---------- getting in without a link ---------- */
+test("an \"add this phone\" code works once; an owner signs in with the passkey alone", async () => {
+  const { code } = ok(await A.api(A.owner, "POST", "me/code", {})), p = phone();
+  assert.deepEqual(ok(await p.post("/api/code", { code: code.toLowerCase() })), { id: A.id, slug: "porto-2027" });
+  const { me } = ok(await A.api(p, "GET", "docs"));
+  assert.deepEqual([me.name, me.role, me.passkey], ["Anna", "viewer", "confirm"], "a code never brings an owner's rights");
+  says(await phone().post("/api/code", { code }), 401, "unauthorized");
+  says(await phone().post("/api/code", { code: 5 }), 401, "unauthorized");
+  const q = phone();
+  assert.deepEqual(ok(await signIn(q, A.owner.key)), { id: A.id, slug: "porto-2027" });
+  assert.equal(ok(await A.api(q, "GET", "docs")).me.role, "owner");
+  says(await phone().post("/api/passkey", { response: A.owner.key.get({ challenge: "c".repeat(43) }, { userHandle: A.owner.key.handle }) }), 401, "unauthorized");
+});
+
+test("the host lets an owner back in", async () => {
+  const t = await newTrip(host, { name: "Lost phone" }), r = ok(await host.post(`/api/trips/${t.id}/owner-link`));
+  assert.equal(r.person.name, "Anna");
+  const p = await join(phone(), r.join);
+  assert.equal(ok(await t.api(p, "GET", "docs")).me.passkey, "create");
+  await createPasskey(p, `/t/${t.id}/api`);
+  assert.equal(ok(await t.api(p, "GET", "docs")).me.role, "owner");
+  says(await t.api(t.owner, "GET", "docs"), 401, "unauthorized");
+  says(await host.post("/api/trips/nosuchtrip/owner-link"), 404, "not_found");
+});
+
+/* ---------- live ---------- */
+test("sockets: changes to everyone, people only to those who show them, and out at once", async () => {
+  const t = await newTrip(host, { name: "Live" }), cleo = await addPerson(t, "Cleo", "editor");
+  const one = await socket(t.owner, t.id, { people: true }), two = await socket(cleo, t.id);
+  const hello = await two.until((m) => m.type === "hello");
+  assert.deepEqual([hello.me.name, hello.status, typeof hello.epoch, hello.seq], ["Cleo", "active", "string", 1]);
+  assert.equal((await one.until((m) => m.type === "presence" && m.online.length === 2)).devices.length, 2);
+  ok(await t.api(cleo, "PUT", "doc/places/cafe", { name: "Cafe", cat: "food" }, { "x-op-id": "op-cafe-0001" }));
+  for (const s of [one, two]) { const m = await s.until((x) => x.type === "doc"); assert.deepEqual([m.id, m.data.name, m.byId, m.seq], ["cafe", "Cafe", cleo.id, 2]); }
+  const dan = await addPerson(t, "Dan", "viewer");
+  await one.until((m) => m.type === "people");
+  two.ws.send("ping"); await two.until((m) => m.type === "pong");
+  assert.ok(!two.got.some((m) => m.type === "people" || m.type === "presence"), "a phone that shows no people hears nothing about them");
+  two.ws.send("people:on"); await two.until((m) => m.type === "presence");
+  const three = await socket(dan, t.id);
+  three.ws.send("nonsense"); assert.equal(await three.closed, 1008);
+
+  ok(await t.api(t.owner, "POST", `people/${cleo.id}/signout`));
+  await two.until((m) => m.type === "signedout"); assert.equal(await two.closed, 4001);
+  says(await t.api(cleo, "GET", "docs"), 401, "unauthorized");
+
+  ok(await host.call("PATCH", `/api/trips/${t.id}`, { status: "archived" }));
+  assert.equal((await one.until((m) => m.type === "status")).status, "archived");
+  says(await t.api(t.owner, "PATCH", "doc/places/cafe", { done: true }), 403, "read_only");
+  says(await t.api(t.owner, "POST", "people", { name: "Eva", role: "viewer" }), 403, "read_only");
+  assert.equal(ok(await t.api(t.owner, "GET", "docs")).status, "archived");
+  ok(await t.api(dan, "POST", "me", { lang: "de" })); // your own access still works
+  says(await host.call("PATCH", `/api/trips/${t.id}`, { status: "deleted" }), 400, "invalid_argument"); // only DELETE, which asks for the passkey
+
+  ok(await host.call("DELETE", `/api/trips/${t.id}`)); ok(await host.call("DELETE", `/api/trips/${t.id}`));
+  await one.until((m) => m.type === "deleted"); assert.equal(await one.closed, 4010);
+  says(await t.api(t.owner, "GET", "docs"), 410, "trip_deleted");
+  says(await t.owner.get(`/api/at/${t.slug}`), 410, "trip_deleted");
+  assert.equal(ok(await t.owner.get("/api/me/trips")).trips[0].status, "deleted");
+  says(await host.post(`/api/trips/${t.id}/owner-link`), 410, "trip_deleted");
+  ok(await host.call("PATCH", `/api/trips/${t.id}`, { status: "active" }));
+  assert.equal(ok(await t.api(t.owner, "GET", "docs")).docs.length, 2, "brought back whole");
+});
+
+test("no longer an owner: the socket closes to connect again, still signed in", async () => {
+  const t = await newTrip(host, { name: "Two owners" }), eva = await addPerson(t, "Eva", "owner");
+  await createPasskey(eva, `/t/${t.id}/api`);
+  const s = await socket(eva, t.id);
+  ok(await t.api(t.owner, "PATCH", `people/${eva.id}`, { role: "editor" }));
+  assert.equal(await s.closed, 4000);
+  assert.ok(!s.got.some((m) => m.type === "signedout"));
+  assert.equal(ok(await t.api(eva, "GET", "docs")).me.role, "editor");
+});
+
+/* ---------- limits (last: they use up this address's tries) ---------- */
+test("too many changes a minute, by one device only", async () => {
+  const cleo = await addPerson(B, "Cleo", "editor");
+  let last;
+  for (let i = 0; i < 16 && last !== 429; i++) last = (await Promise.all(Array.from({ length: 20 }, () => B.api(cleo, "PATCH", "doc/places/none", { done: true })))).at(-1).status;
+  says(await B.api(cleo, "PATCH", "doc/places/none", { done: true }), 429, "rate_limited");
+  ok(await B.api(cleo, "GET", "docs"));
+  says(await B.api(B.owner, "PATCH", "doc/places/none", { done: true }), 404, "not_found");
+});
+
+test("guessing is limited", async () => {
+  for (const [url, body, right] of [["/setup", { secret: "guess" }, { secret: SECRET }], ["/api/code", { code: "AAAAAAAA" }, null]]) {
+    const all = await Promise.all(Array.from({ length: 14 }, () => phone().post(url, body)));
+    assert.ok(all.filter((r) => r.status === 401).length <= 10 && all.some((r) => r.status === 429), url);
+    if (right) says(await phone().post(url, right), 429, "rate_limited");
+  }
+  ok(await host.get("/api/trips"));
+});

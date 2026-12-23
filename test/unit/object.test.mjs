@@ -1,0 +1,80 @@
+// The daily alarm of a trip's object, on node:sqlite: what it removes, and above all when it erases a deleted trip.
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+
+// The Workers runtime, as far as the object's constructor and alarm need it.
+registerHooks({
+  resolve: (name, ctx, next) => (name === "cloudflare:workers" ? { url: "data:text/javascript,export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }", shortCircuit: true } : next(name, ctx)),
+});
+Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
+const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.js");
+const { sqliteDb, setMeta, getMeta } = await import("../../worker/trip/db.js");
+const DAY = 86_400_000;
+
+async function trip() {
+  const inner = sqliteDb(new DatabaseSync(":memory:")), did = [];
+  const storage = {
+    sql: { exec: (sql, ...args) => ({ toArray: () => inner.all(sql, ...args) }) }, transactionSync: (fn) => inner.tx(fn),
+    alarm: null, setAlarm: async (at) => { storage.alarm = at; }, getAlarm: async () => storage.alarm,
+    deleteAll: async () => { did.push("erased"); storage.alarm = null; },
+  };
+  const registry = { forget: async (id) => { if (registry.down) throw new Error("away"); did.push(`forgot ${id}`); }, down: false };
+  const o = new Trip({ storage, id: { name: "sampletrip" }, getWebSockets: () => [], setWebSocketAutoResponse() {} }, { REGISTRY: { idFromName: () => 1, get: () => registry } });
+  return { o, db: o.db, storage, registry, did };
+}
+const made = async () => { const t = await trip(); assert.ok((await t.o.create({ config: { title: "Sample" }, owner: "Anna", tokenHash: "h" })).ok); return t; };
+
+test("a trip that was never made: the alarm does nothing", async () => {
+  const { o, storage, did } = await trip();
+  await o.alarm();
+  assert.deepEqual([storage.alarm, did], [null, []]);
+});
+
+test("making a trip is all or nothing, and only once", async () => {
+  const { o, db } = await trip();
+  assert.equal((await o.create({ config: { title: "Sample" }, owner: "<b>", tokenHash: "h" })).error, "invalid_field");
+  assert.equal((await o.create({ config: { nonsense: 1 }, owner: "Anna", tokenHash: "h" })).error, "invalid_config");
+  assert.equal(db.all("SELECT COUNT(*) n FROM sqlite_master")[0].n, 0);
+  assert.ok((await o.create({ config: { title: "Sample" }, owner: "Anna", tokenHash: "h" })).ok);
+  assert.equal((await o.create({ config: { title: "Other" }, owner: "Ben", tokenHash: "i" })).error, "exists");
+});
+
+test("a deleted trip is erased after its days in the trash, not before, and not when it was brought back", async () => {
+  const { o, db, storage, registry, did } = await made();
+  await o.setStatus("deleted");
+  setMeta(db, "deleted_at", Date.now() - (TRASH_DAYS - 1) * DAY);
+  await o.alarm();
+  assert.deepEqual(did, []);
+  assert.ok(storage.alarm > Date.now() + DAY / 2, "the next one is set");
+  setMeta(db, "deleted_at", Date.now() - (TRASH_DAYS + 1) * DAY);
+  await o.setStatus("active");
+  await o.alarm();
+  assert.deepEqual([did, getMeta(db, "deleted_at")], [[], null]);
+  await o.setStatus("deleted");
+  await o.setStatus("deleted"); // a repeat doesn't start the days again
+  setMeta(db, "deleted_at", Date.now() - (TRASH_DAYS + 1) * DAY);
+  registry.down = true;
+  await assert.rejects(o.alarm());
+  assert.deepEqual(did, [], "still listed: still there");
+  assert.ok(storage.alarm, "and tried again");
+  registry.down = false;
+  await o.alarm();
+  assert.deepEqual([did, storage.alarm], [["forgot sampletrip", "erased"], null]);
+});
+
+test("the daily clean-up removes old writes, expired pins and unused uploads, and survives an error in one of them", async () => {
+  const { o, db } = await made(), old = Date.now() - 40 * DAY, photo = "a".repeat(32);
+  db.run("INSERT INTO ops (op_id, at, result) VALUES ('op-old-01', ?, '{}'), ('op-new-01', ?, '{}')", old, Date.now());
+  db.run("INSERT INTO docs (col, id, data, updated_at) VALUES ('meet', 'p1', ?, 1)", JSON.stringify({ lat: 1, lng: 2, until: 5 }));
+  db.run("INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, 'image/jpeg', 3, ?, ?)", photo, old, new Uint8Array(3));
+  db.run("INSERT INTO meta (k, v) VALUES ('import_token', 'not json')"); // makes two of them fail
+  const log = console.error; let errors = 0;
+  console.error = () => { errors++; };
+  try { await o.alarm(); } finally { console.error = log; }
+  assert.ok(errors > 0);
+  assert.deepEqual(db.all("SELECT op_id FROM ops").map((r) => r.op_id), ["op-new-01"]);
+  assert.deepEqual({ ...db.all("SELECT data, deleted FROM docs WHERE col = 'meet'")[0] }, { data: null, deleted: 1 });
+  assert.equal(db.all("SELECT COUNT(*) n FROM blobs")[0].n, 0);
+});
