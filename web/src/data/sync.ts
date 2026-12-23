@@ -132,7 +132,16 @@ export async function chooseLang(l: string) {
   await setLang(l);
   lastStrings = null; publish();
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
-  call("POST", "me", { lang: l }).catch(() => {}); // saved to the person, so their other devices follow
+  const { meId } = useApp.getState();
+  if (meId) { local.set("langOwed", `${meId} ${l}`); tellLang(meId); }
+}
+/** Save the choice to the person, so their other devices follow. It is owed until the server has it: a choice made without
+ *  a connection must not be undone by what the server still says. Answers whether one is owed. */
+function tellLang(meId: string) {
+  const owed = local.get("langOwed"), [who, l] = (owed || "").split(" ");
+  if (!l || who !== meId) return false;
+  call("POST", "me", { lang: l }).then(() => { if (local.get("langOwed") === owed) local.set("langOwed", ""); }).catch(() => {});
+  return true;
 }
 
 let prevHome: { lat?: number | null; lng?: number | null } = {};
@@ -162,12 +171,14 @@ function trimTr(data: Data | null) {
   const l = lang();
   return tr && Object.hasOwn(tr, l) ? { ...rest, tr: { [l]: tr[l] } } : rest;
 }
+let came: Doc[] = []; // since the running catch-up was asked for: what its answer may not have yet
 function apply(d: Doc, force = false) {
   const k = pathOf(d.col, d.id), cur = docs.get(k);
   // Already have this or newer. A forced (full) pull may replace the same version, never a newer one that arrived meanwhile.
   if (cur && (force ? cur.seq > d.seq : cur.seq >= d.seq)) return false;
   d = { ...d, data: trimTr(d.data) };
   docs.set(k, d);
+  if (pulling) came.push(d);
   return true;
 }
 
@@ -219,6 +230,7 @@ function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; impor
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (changed) publish();
   if (changed || may || first) flush(); // edits may have been waiting to know who is signed in, or for the passkey
+  if (tellLang(me.id)) return false;
   // The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
   if (isLang(j.lang) && (j.lang === "en" || docs.get(pathOf("i18n", j.lang))?.data) && j.lang !== lang() && !langLocal) {
     local.set("lang", j.lang);
@@ -245,7 +257,7 @@ export function pull(full = false): Promise<void> {
   needFull ||= full;
   if (pulling) { pullAgain = true; return pulling; } // a pull already running: go again after it
   const all = needFull;
-  needFull = false;
+  needFull = false; came = [];
   pulling = (async () => {
     const since = all ? 0 : seq, asked = lang(), from = epoch; // asked: the language these texts come in
     // A request stuck on bad mobile internet mustn't block every later catch-up: give up and try again later.
@@ -256,8 +268,10 @@ export function pull(full = false): Promise<void> {
     if (!r.ok || !Array.isArray(j?.docs) || !j.me) throw new Error("unavailable");
     if (epoch !== from) { pullAgain = true; return; } // the trip was replaced while this was on its way
     const replace = j.epoch !== from; // the server then sent everything
+    const later = came.filter((d) => d.seq > j.seq); // (an own edit, saved after this answer was written)
     if (replace) { docs.clear(); seq = 0; epoch = j.epoch; }
     let changed = replace;
+    if (replace) for (const d of later) apply(d);
     for (const d of j.docs as Doc[]) changed = apply(d, all) || changed;
     if (!same(useApp.getState().roster, j.roster)) { useApp.setState({ roster: j.roster }); changed = true; }
     if (useApp.getState().assistant !== !!j.assistant) { useApp.setState({ assistant: !!j.assistant }); local.set("assistant", j.assistant ? "1" : "0"); }
@@ -287,7 +301,8 @@ export const refresh = () => { pull().catch(() => {}); };
 
 /* ---------- outbox ---------- */
 let flushing = false, flushAgain = false, flushRetry = 1000, flushT: number | undefined;
-// Other tabs share the outbox: tell them when it changes.
+// Other tabs share the outbox: tell them when it changes. An answer goes to them first ({doc}): when the edit leaves the
+// outbox it leaves their screens too, and without the answer they would show the text from before it.
 let tabs: BroadcastChannel | null = null;
 async function reloadOutbox() {
   const s = await box.snapshot();
@@ -301,7 +316,10 @@ function openOutbox() {
   box.openBox(editsDb());
   if (!("BroadcastChannel" in window)) return;
   tabs = new BroadcastChannel(editsDb());
-  tabs.onmessage = () => { reloadOutbox().then(flush).catch(() => {}); };
+  tabs.onmessage = ({ data }) => {
+    if (data?.doc && !over && apply(data.doc)) persist();
+    reloadOutbox().then(flush).catch(() => {});
+  };
 }
 
 /** Move a refused edit to the "Not saved" list (with the place's name, which it may not have any more). */
@@ -357,8 +375,14 @@ async function send(op: Op): Promise<boolean> {
   if (r.ok ? !res?.ok : !res?.error || r.status === 401 || r.status === 410 || r.status === 429 || (r.status >= 500 && res.error !== "quota")) return false;
   // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
   if (r.status === 404) { try { await pull(); } catch { return false; } if (over) return false; }
+  // Not allowed, though this phone thought so: the role changed since it last heard. An owner who has to use the passkey again
+  // is no reason to refuse the edit: then it waits.
+  if (r.status === 403 && useApp.getState().role === "owner") { try { await pull(); } catch { return false; } if (over || waitsForPasskey()) return false; }
   const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
-  if (now?.seq && now.data !== undefined) { apply({ col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data }); persist(); }
+  if (now?.seq && now.data !== undefined) {
+    const doc: Doc = { col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data };
+    apply(doc); persist(); tabs?.postMessage({ doc });
+  }
   if (r.ok) { await persistNow(); await box.sent(op.key, res); return true; }
   // A place this phone never got from the server was not deleted by anyone: it was never saved.
   const error = r.status === 404 && !docs.has(pathOf(op.col, op.id)) ? "never_saved" : String(res.error);
@@ -500,9 +524,11 @@ export const rawTripDoc = (): { data: Data; version: number } => { const d = doc
 /** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */
 function checkAlive(s: WebSocket) {
   if (s.readyState !== WebSocket.OPEN) return;
-  try { s.send("ping"); } catch { s.close(); return; }
+  // Over a dead line the browser may take a minute to say that it is closed. So don't wait for that.
+  const dead = () => { s.close(); s.onclose?.(new Event("close") as CloseEvent); };
+  try { s.send("ping"); } catch { dead(); return; }
   clearTimeout(pongT);
-  pongT = window.setTimeout(() => s.close(), 10000);
+  pongT = window.setTimeout(dead, 10000);
 }
 /** Screens that show who is here now. Only for them the server sends every sign-in and who is online. */
 const showsPeople = (view: string) => view === "people" || view === "admin";
@@ -610,7 +636,7 @@ export async function start() {
     }
     if (me?.id) useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
   } catch { /* private mode etc.: run from the network only */ }
-  await box.recover().catch(() => {});
+  await box.recover(() => { boxChanged().then(flush).catch(() => {}); }).catch(() => {});
   await reloadOutbox().catch(() => {});
   if (docs.size) { publish(); useApp.setState({ loaded: true }); }
 

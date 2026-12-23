@@ -31,7 +31,7 @@ Many trips share one address, so everything has the trip's id in its name. An ed
 
 A tab lets go of a database that is being deleted, and opens it again when it is needed (`web/src/data/idb.ts`). Otherwise one tab with a deleted trip open would block every other page that asks for it.
 
-The name `tm-edits-<id>` is also the name of the channel between tabs, and with `.edit` and `.send` that of the locks.
+The name `tm-edits-<id>` is also the name of the channel between tabs, and with `.edit` and `.send` that of the locks. Every open tab also holds a lock `.tab.<its own id>`, so that another tab leaves its notes (below) alone.
 
 The lock `tm-map-save` has no trip in its name on purpose: this phone saves one map at a time, for whatever trip or tab, because the limit of 4 requests at once to the map's host is for all of them together.
 
@@ -48,6 +48,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | Key | Holds |
 |---|---|
 | `lang` | The person's language here |
+| `langOwed` | Who chose which language, until the server has it |
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
 | `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
@@ -58,7 +59,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
 
 **localStorage, for a moment:** `tm-edits-<id>:<time>-…`, a new edit until it is stored in the database of the same name. The database needs a moment,
-and an app closed in that moment would lose the edit. What is left there is queued at the next start (`recover` in `web/src/data/outbox.ts`)
+and an app closed in that moment would lose the edit. It also stays there while the phone's storage refuses to write. What is left is queued at the next start (`recover` in `web/src/data/outbox.ts`)
 
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.place` (a place whose link was opened before signing in; one day), `pt.lang` (the language of pages without a trip).
 **sessionStorage:** `tm.starts` (how often the page loaded itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).

@@ -1,0 +1,136 @@
+// Random stories of phones (phones.mjs) with one trip: people edit, delete, take back, close and open the app, lose the
+// connection or an answer, use two tabs, change the language, while others change the same places. After every single step:
+// what a person did is still on their screen, unless someone else changed it later or the server refused it (then it is on
+// the "Not saved" list). At the end, with a connection: everything is on the server, once and in order, all phones show
+// what the server has, and nothing waits any more.
+//   node --test test/unit/sync-model.test.mjs
+//   SEED=17 STORIES=1 TELL=1 node --test test/unit/sync-model.test.mjs     one story, told
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Phone, World } from "./phones.mjs";
+
+const FIRST = Number(process.env.SEED) || 1, STORIES = Number(process.env.STORIES) || 60, STEPS = 60;
+const PLACES = ["cafe", "park", "tower"];
+const valueOf = (d, f) => (f === "$there" ? !!d : !d ? undefined : f === "tr.ru.notes" ? d.tr?.ru?.notes : d[f]);
+
+async function story(seed) {
+  const w = new World(seed), told = [], tell = (...a) => { told.push(`${((w.now - start) / 1000).toFixed(3)} ${a.join(" ")}`); if (process.env.TELL) console.log(told.at(-1)); };
+  const start = w.now, log = []; // log: every change on the server
+  const send = w.broadcast;
+  w.broadcast = (m) => { if (m.type === "doc") { log.push({ ...m, at: w.now }); tell("  server:", m.byId, m.action, m.id, m.data ? JSON.stringify({ n: m.data.notes, a: m.data.address, ru: m.data.tr?.ru?.notes }) : "-"); } send(m); };
+  w.write("cem", "create", "i18n", "ru", { name: "Русский", strings: {} });
+  for (const id of PLACES) w.write("cem", "create", "places", id, { name: id, cat: "food", notes: `first ${id}`, address: `first ${id}` });
+  const anna = new Phone(w, "anna"), ben = new Phone(w, "ben", "editor"), phones = [anna, ben];
+  /** @type {any[]} */ const did = [];
+  let n = 0;
+  const wrong = (what) => { throw new Error(`seed ${seed}: ${what}\n${told.slice(-60).join("\n")}`); };
+
+  /** Whether something else may have changed this since: then the screen may show that. */
+  const settled = (e) => {
+    const { phone, id, field } = e;
+    if (did.some((x) => x.phone === phone && x.n > e.n && x.id === id && (x.field === field || x.field === "$there" || (field === "tr.ru.notes" && x.field === "notes")))) return true;
+    if (e.gone) return true;
+    if (field === "tr.ru.notes" && phone.two) return true; // two tabs may be in two languages, and the saved copy has the texts of one
+    if (did.some((x) => x.phone === phone && x.n < e.n && x.id === id && x.field === "$there" && !x.value && x.tab !== e.tab)) return true; // deleted in the other tab a moment before
+    if (log.some((m) => m.id === id && m.byId !== phone.who && m.deleted)) return true; // perhaps before this was written, unseen
+    return log.some((m) => m.id === id && m.byId !== phone.who && m.at >= e.at && (m.action !== "update" || !Object.is(valueOf(m.data, field), e.value)) && (!m.data || m.was?.[field] !== valueOf(m.data, field) || m.action !== "update"));
+  };
+  const refused = (phone, e) => [...phone.disk("tm-edits-sample")].some(([k, v]) => k.startsWith("no:") && v.id === e.id && (e.field === "$there" || JSON.stringify(v.body || {}).includes(JSON.stringify(e.value)) || v.kind === "create"));
+  const listed = (tab, e) => tab.state.rejected.some((v) => v.id === e.id);
+  const watch = () => {
+    if (w.errors.length) throw w.errors[0];
+    for (const m of log.slice(watch.at)) { const before = log.slice(0, log.indexOf(m)).findLast((x) => x.id === m.id); m.was = Object.fromEntries(["notes", "address", "tr.ru.notes", "$there"].map((f) => [f, valueOf(before?.data, f)])); }
+    watch.at = log.length;
+    for (const phone of phones) for (const tab of phone.tabs) {
+      if (!tab.state.loaded || !tab.visible) continue; // (a hidden one draws when it comes back)
+      tab.seen ||= new Set();
+      for (const e of did) {
+        if (e.phone !== phone || e.field === "tr.ru.notes" !== (tab.app.lang() === "ru" && e.field === "tr.ru.notes") || settled(e)) continue;
+        if (phone.wasFull && tab !== e.tab) continue; // then the saved copy is an old one
+        const shows = Object.is(valueOf(tab.place(e.id), e.field), e.value);
+        if (shows) tab.seen.add(e.n);
+        else if ((tab.seen.has(e.n) || tab === e.tab || tab.from > e.at) && !listed(tab, e) && !refused(phone, e) && !tab.dirty) wrong(`${phone.who} no longer sees "${e.value}" (${e.field} of ${e.id}), but ${JSON.stringify(valueOf(tab.place(e.id), e.field))}`);
+      }
+    }
+  };
+  watch.at = 0;
+  const open = (phone) => { const t = phone.open(); phone.two ||= phone.tabs.length > 1; t.from = w.now; t.name = `${phone.who}${++n}`; tell("open", t.name); return t; };
+  const note = (tab, id, field, value) => did.push({ n: ++n, phone: tab.phone, tab, id, field, value, at: w.now });
+  open(anna); open(ben);
+  await w.run(3000, watch);
+
+  for (let step = 0; step < STEPS; step++) {
+    const phone = w.random() < 0.7 ? anna : ben, tab = w.pick(phone.tabs), r = w.random();
+    if (!tab) open(phone);
+    else if (r < 0.4) { // an edit
+      const s = tab.state;
+      if (s.loaded) {
+        const there = [...s.places.keys()], id = w.pick(there), what = w.random(), v = `${phone.who}-${++n}`;
+        if (what < 0.1 || !id) { const fresh = `new-${n}`; tell(tab.name, "creates", fresh); if (tab.app.db.createPlace(fresh, { name: fresh, cat: "food", notes: v })) { note(tab, fresh, "$there", true); note(tab, fresh, "notes", v); } }
+        else if (what < 0.2) {
+          const was = tab.place(id); tell(tab.name, "deletes", id);
+          if (tab.app.db.deletePlace(id)) {
+            note(tab, id, "$there", false);
+            if (w.random() < 0.6) { const t = tab, wait = w.pick([0, 30, 600, 4000]); t.later(wait, () => { tell(t.name, "takes back", id); note(t, id, "$there", true); did.at(-1).gone = true; t.app.db.undoDelete(id, was); }); }
+          }
+        } else {
+          const ru = tab.app.lang() === "ru", both = what > 0.85, notes = what < 0.6 || both, body = {};
+          if (notes) ru && w.random() < 0.7 ? (body.tr = { ru: { notes: v } }) : (body.notes = v);
+          if (!notes || both) body.address = v;
+          tell(tab.name, "writes", id, JSON.stringify(body));
+          if (tab.app.db.patchPlace(id, body)) for (const [f, x] of Object.entries(body)) note(tab, id, f === "tr" ? "tr.ru.notes" : f, f === "tr" ? x.ru.notes : x);
+        }
+      }
+    }
+    else if (r < 0.5) { tell("close", tab.name); tab.close(); if (w.random() < 0.8) open(phone); }
+    else if (r < 0.54) { if (phone.tabs.length < 2) open(phone); }
+    else if (r < 0.62) { tell(phone.who, "offline"); phone.line(false, w.random() < 0.7); }
+    else if (r < 0.74) { tell(phone.who, "online"); phone.line(true); }
+    else if (r < 0.8) { tell(phone.who, "loses an answer"); phone.loseNext++; }
+    else if (r < 0.86) { tell(tab.name, tab.visible ? "behind" : "in front"); tab.show(!tab.visible); }
+    else if (r < 0.93) { const id = w.pick(PLACES), v = `cem-${++n}`; w.write("cem", "patch", "places", id, w.random() < 0.5 ? { notes: v } : { address: v }); }
+    else if (r < 0.95) { const l = w.pick(["ru", "en"]); tell(tab.name, "language", l); tab.app.chooseLang(l); }
+    else if (r < 0.96) { tell("a new epoch"); w.replace(); }
+    else if (r < 0.97) { phone.full = !phone.full; phone.wasFull = true; tell(phone.who, "storage", phone.full ? "refuses" : "works"); }
+    else if (r < 0.98) { phone.broken = !phone.broken; tell(phone.who, "server", phone.broken ? "answers 503" : "works"); }
+    else if (tab.state.rejected.length) { const x = tab.state.rejected[0]; tell(tab.name, "sends again", x.id, x.error); for (const e of did) if (e.id === x.id && e.phone === phone) { e.gone = true; e.again = true; } tab.app.db.retry(x.key); }
+    watch();
+    await w.run(w.pick([0, 1, 5, 20, 100, 400, 2000, 2000, 20_000]), watch);
+  }
+  tell("the end: everyone is online");
+  for (const p of phones) { p.line(true); p.loseNext = 0; p.full = p.broken = false; if (!p.tabs.length) open(p); for (const t of p.tabs) t.show(true); }
+  await w.run(200_000, watch);
+  // What the storage refused at the time is put right at the next start.
+  for (const p of phones) if (p.wasFull) { for (const t of [...p.tabs]) t.close(); open(p); }
+  await w.run(100_000, watch);
+
+  const docs = w.docs(), trim = (d, l) => { const { tr, ...rest } = d; return tr?.[l] ? { ...rest, tr: { [l]: tr[l] } } : rest; };
+  for (const p of phones) {
+    const waits = [...p.disk("tm-edits-sample").keys()].filter((k) => k.startsWith("op:"));
+    if (waits.length || p.shelf.size && [...p.shelf.keys()].some((k) => k.startsWith("tm-edits-"))) wrong(`${p.who} still has edits that wait: ${waits} ${[...p.shelf.keys()]}`);
+    for (const t of p.tabs) {
+      if (t.state.pending || !t.state.live || !t.state.loaded) wrong(`${t.name}: pending ${t.state.pending}, live ${t.state.live}`);
+      const is = Object.fromEntries([...t.state.places].map(([id, d]) => [id, d]).sort()), should = Object.fromEntries(Object.entries(docs).filter(([k]) => k.startsWith("places/")).map(([k, d]) => [k.slice(7), trim(d, t.app.lang())]).sort());
+      try { assert.deepEqual(is, should); } catch (e) { wrong(`${t.name} shows something else than the server has\n${e.message}`); }
+    }
+    const copy = p.disk("tm-sample").get("copy");
+    for (const d of copy.docs) if (d.col === "places" && d.data) try { assert.deepEqual({ ...d.data, tr: 0 }, { ...docs[`places/${d.id}`], tr: 0 }); } catch (e) { wrong(`${p.who}'s saved copy is behind\n${e.message}`); }
+  }
+  for (const e of did) {
+    if (e.field === "$there") continue;
+    const at = log.filter((m) => m.id === e.id && Object.is(valueOf(m.data, e.field), e.value) && !Object.is(m.was[e.field], e.value) && m.action !== "restore");
+    if (at.length > 1 && !e.again) wrong(`"${e.value}" was written ${at.length} times`);
+    e.row = at[0] ? log.indexOf(at[0]) : -1;
+    if (!at.length && !settled(e) && !refused(e.phone, e)) wrong(`"${e.value}" (${e.field} of ${e.id}) of ${e.phone.who} is lost`);
+  }
+  // Each tab's edits in the order they were made.
+  for (const tab of new Set(did.map((e) => e.tab))) { let last = -1; for (const e of did) if (e.tab === tab && e.row >= 0 && !e.again) { if (e.row < last) wrong(`"${e.value}" came before an earlier edit`); last = e.row; } }
+  // Nobody's edit clashes with their own.
+  for (const p of phones) for (const [k, v] of p.disk("tm-edits-sample")) if (k.startsWith("no:") && v.error === "conflict" && JSON.stringify(v.theirs).includes(`${p.who}-`) && !did.some((e) => e.again)) wrong(`${p.who}'s edit was refused because of their own: ${JSON.stringify(v)}`);
+}
+
+test(`random stories, from seed ${FIRST}`, async () => {
+  const bad = [];
+  for (let seed = FIRST; seed < FIRST + STORIES; seed++) try { await story(seed); } catch (e) { if (!process.env.ALL) throw e; bad.push(e.message.split("\n")[0]); }
+  assert.deepEqual(bad, []);
+});

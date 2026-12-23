@@ -18,13 +18,17 @@ export type Op = {
 /** error: the server's, or "other_person" (another person is signed in on this device now), or "never_saved" (the place
  *  was never on the server). theirs, now: after a conflict, the text that is there and its version. */
 export type Rejected = Op & { status: number; error: string; message?: string; name?: string; theirs?: Data; now?: number };
-type NewOp = Omit<Op, "key" | "op" | "sent"> & { op?: string };
+type NewOp = Omit<Op, "key" | "op"> & { op?: string };
 
 let names = { db: "", lock: "", send: "" };
 let store: UseStore;
 const open = () => storeOf(names.db, "ops");
 /** Before anything else here: which database. Its name also names the locks and the channel. */
-export function openBox(db: string) { names = { db, lock: `${db}.edit`, send: `${db}.send` }; store = open(); }
+export function openBox(db: string) {
+  names = { db, lock: `${db}.edit`, send: `${db}.send` }; store = open();
+  navigator.locks?.request(tabLock(TAB), () => new Promise(() => {})).catch(() => {}); // as long as this tab is open
+}
+const TAB = Math.random().toString(36).slice(2, 8), tabLock = (tab: string) => `${names.db}.tab.${tab}`;
 const PENDING = "op:", REFUSED = "no:";
 /** A copy of the records, for when the browser can't read them. */
 const mem = new Map<string, Op>();
@@ -37,9 +41,10 @@ const failed = () => { store = open(); };
 /** Write out what is still unsaved, oldest first. */
 async function settle() {
   for (const [k, v] of unsaved) {
-    try { await (v ? set(k, v, store) : del(k, store)); } catch { failed(); return; }
+    try { await (v ? set(k, v, store) : del(k, store)); } catch { failed(); break; }
     unsaved.delete(k);
   }
+  strike();
 }
 const overlay = (k: string, v: Op | null) => { v ? mem.set(k, v) : mem.delete(k); };
 async function write(k: string, v: Op | null) {
@@ -128,26 +133,40 @@ export function join(a: Data = {}, b: Data = {}): Data | null {
 
 /* ---------- the journal ---------- */
 // Writing to the database takes a moment, and an app that is closed in that moment would lose the edit, although the screen
-// says that it waits. localStorage writes at once: every new edit is noted there first, and struck out once it is stored.
+// says that it waits. localStorage writes at once: every new edit is noted there first, and struck out once it is stored. While
+// the database refuses to write, the notes stay: they are the only copy that outlives the app.
+// Its notes are a tab's own while it is open, which a lock shows: they must not be queued by it and by another tab.
 let notes = 0;
 const jot = (list: NewOp[]) => {
-  const key = `${names.db}:${pad(Date.now(), 15)}-${pad(notes++, 6)}-${rand()}`;
+  const key = `${names.db}:${pad(Date.now(), 15)}-${pad(notes++, 6)}-${TAB}`;
   try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* full, or not allowed: then only the database has it */ }
   return key;
 };
-const strike = (key: string) => { try { localStorage.removeItem(key); } catch { /* as above */ } };
+const queued: string[] = []; // the notes of edits that are in the queue
+function strike(...more: string[]) {
+  queued.push(...more);
+  if ([...unsaved.values()].some(Boolean)) return;
+  for (const key of queued.splice(0)) try { localStorage.removeItem(key); } catch { /* as above */ }
+}
 /** With its id from the start, so that the same edit is never queued twice. */
 const named = (op: NewOp): NewOp => ({ ...op, op: op.op ?? crypto.randomUUID() });
 const queuedAlready = (op: NewOp, there: Op[]) => there.some((o) => o.op === op.op);
 
-/** At the app's start: queue the edits that were noted but not stored when the app was closed. */
-export const recover = () => locked(async () => {
+/** At the app's start: queue the edits that were noted but not stored when the app was closed. Those of a tab that is open
+ *  now (or still closing) are looked at when it is gone; then `later` is called. */
+export async function recover(later = () => {}) {
+  const held = (await navigator.locks?.query())?.held?.map((l) => l.name!).filter((n) => n.startsWith(tabLock("")) && n !== tabLock(TAB)) || [];
+  await take((tab) => !held.includes(tabLock(tab)));
+  for (const n of held) navigator.locks.request(n, () => take((tab) => tabLock(tab) === n)).then(later).catch(() => {});
+}
+const take = (from: (tab: string) => boolean) => locked(async () => {
   let keys: string[] = [];
-  try { keys = Object.keys(localStorage).filter((k) => k.startsWith(`${names.db}:`)).sort(); } catch { return; }
+  try { keys = Object.keys(localStorage).filter((k) => k.startsWith(`${names.db}:`) && from(k.slice(k.lastIndexOf("-") + 1))).sort(); } catch { return; }
   for (const key of keys) {
     let list: NewOp[] = [];
     try { list = JSON.parse(localStorage.getItem(key) || "[]"); } catch { /* cut off: nothing to save */ }
-    for (const op of list) await insert(op);
+    // It may have been sent from memory: then the server knows its id, and must not get another edit under it.
+    for (const op of list) await insert({ ...op, sent: true });
     strike(key);
   }
 });
@@ -171,7 +190,9 @@ async function insert(op: NewOp) {
   const from = before[before.length - 1];
   if (from && op.base !== 0) op = { ...op, base: from.base };
   const last = ops[ops.length - 1];
-  const both = last && !last.sent && op.kind === "patch" && last.kind === "patch" && sameDoc(last, op) ? join(last.body, op.body) : null;
+  // Two that are checked for different texts stay two: one version can't be the start of both once an edit before them is saved.
+  const [was, now] = last ? [guards(last), guards(op)] : [[], []], apart = !!was.length && !!now.length && was.join() !== now.join();
+  const both = last && !last.sent && !apart && op.kind === "patch" && last.kind === "patch" && sameDoc(last, op) ? join(last.body, op.body) : null;
   if (both) await put(PENDING + last.key, { ...last, body: both, base: op.base === 0 ? 0 : last.base ?? op.base });
   else await append(op, ops);
 }
