@@ -29,8 +29,8 @@ export async function newPack(lang: string): Promise<Strings | null> {
     // (A file that isn't there is answered with the app page.)
     if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) return null;
     const strings = await r.clone().json() as Strings;
-    await cache?.delete(file(code), { ignoreSearch: true });
-    await cache?.put(url, r).catch(() => {});
+    // The older ones go once the new one is stored: a full phone keeps what it has.
+    await cache?.put(url, r).then(async () => { for (const k of await cache.keys(file(code), { ignoreSearch: true })) if (!k.url.endsWith(url)) await cache.delete(k); }).catch(() => {});
     return strings;
   } catch { return null; }
 }
