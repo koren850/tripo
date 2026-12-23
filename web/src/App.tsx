@@ -11,6 +11,8 @@ import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
 import { Tripo } from "./ui/Tripo";
 import { BackBtn, DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
+import { UndoBar } from "./ui/detail/Undo";
+import { usePlaceLink } from "./lib/placelink";
 import { TripBody, TripHead } from "./ui/TripView";
 import { GetIn } from "./ui/people/GetIn";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
@@ -97,7 +99,7 @@ function NotSaved() {
         {list.map((r) => (
           <section key={r.key} style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12 }}>
             <b>{r.col === "trip" ? t("Trip info") : places.get(r.id)?.name || r.name || t("a place")}</b>
-            {r.kind === "delete" && <> · {t("Delete")}</>}
+            {r.kind === "delete" && <> · {t("Delete")}</>}{r.kind === "restore" && <> · {t("Undo")}</>}
             <p className="status">{whyNot(r)}</p>
             {typedIn(r.body).map(([k, v], i) => <Typed key={i} label={r.theirs ? `${t(TYPED[k])} (${t("yours")})` : t(TYPED[k])} text={v} />)}
             {typedIn(r.theirs).map(([k, v], i) => <Typed key={`t${i}`} label={`${t(TYPED[k])} (${t("on the map now")})`} text={v} />)}
@@ -143,6 +145,7 @@ export default function App() {
   const adminTab = useApp((s) => s.adminTab), meetSel = useApp((s) => s.meetSel), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
   const visible = useComputeVisible();
   useBackButton(view);
+  usePlaceLink();
 
   let head, body, key: string;
   if (view === "detail" && sel) { head = <DetailHead />; body = <DetailBody />; key = "d:" + sel; }
@@ -165,6 +168,7 @@ export default function App() {
         </Sheet>
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
+        <UndoBar />
         <NotSaved />
         {signedOut && <GetIn reason="signed-out" unsent={unsent} />}
         {passkey && !signedOut && !deleted && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}

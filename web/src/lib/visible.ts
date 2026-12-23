@@ -6,13 +6,21 @@ import { useApp } from "../data/store";
 import { parseQuery, score } from "./search";
 import { walk, type Place, isStay, forWho, byAssistant, QUICK, catOf } from "./places";
 import { useLoc } from "./locate";
-import { useRoster } from "./roster";
-import type { Fx } from "../data/store";
+import { useGroup, useRoster } from "./roster";
+import type { Fx, Sort } from "../data/store";
 
 /** Filters (who it suits, by person id, + the quick filters): apply to the list, the map and search alike. */
 export const passFx = (p: Place, f: Fx) => (!f.who || forWho(p).includes(f.who)) && QUICK.every((q) => !f[q.k] || q.test(p));
 
 export type Row = [string, Place];
+type By = { near: (r: Row) => number; wants: (id: string) => number };
+/** The orders of the list. Every one ends with the distance, so equal places never jump around. */
+export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number> = {
+  near: ({ near }) => (a, b) => near(a) - near(b),
+  rating: ({ near }) => (a, b) => ((b[1].rating ?? 0) - (a[1].rating ?? 0)) || ((b[1].ratingCount ?? 0) - (a[1].ratingCount ?? 0)) || near(a) - near(b),
+  want: ({ near, wants }) => (a, b) => (wants(b[0]) - wants(a[0])) || (+!!b[1].must - +!!a[1].must) || near(a) - near(b),
+  book: ({ near }) => (a, b) => (+!!a[1].booked - +!!b[1].booked) || ((a[1].bookPri ?? 9) - (b[1].bookPri ?? 9)) || (+!!b[1].must - +!!a[1].must) || near(a) - near(b),
+};
 type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery> };
 export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery("") });
 /** The visible places, computed once in App and shared (map, list header and list). */
@@ -20,9 +28,10 @@ export const useVisible = () => useContext(VisibleContext);
 
 /** The places the list and the map show, sorted, plus search scores. Call once (App). */
 export function useComputeVisible(): Visible {
-  const sortBy = useApp((s) => s.sort);
+  const group = useGroup(), chosen = useApp((s) => s.sort), sortBy = chosen === "want" && !group ? "near" : chosen;
+  const marks = useApp((s) => (sortBy === "want" ? s.marks : null)); // only then does a mark change the order
   const places = useApp((s) => s.places), cat = useApp((s) => s.cat), sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), q = useApp((s) => s.q);
-  const hideDone = useApp((s) => s.hideDone), hideClaude = useApp((s) => s.hideClaude), homeId = useApp((s) => s.homeId), lang = useLangKey();
+  const hideDone = useApp((s) => s.hideDone), hideClaude = useApp((s) => s.hideClaude && s.assistant), homeId = useApp((s) => s.homeId), lang = useLangKey();
   const people = useRoster(); // a search finds places by the names of the people they suit
   const from = useLoc((s) => s.from); // walk() measures from the phone while its location shows
   const query = useMemo(() => parseQuery(q), [q]);
@@ -43,13 +52,11 @@ export function useComputeVisible(): Visible {
       rows.push([id, p]);
     }
     for (const [id, p] of rows) dist.set(id, walk(p) ?? 9e9);
-    const near = ([ia]: Row, [ib]: Row) => dist.get(ia)! - dist.get(ib)!;
-    const book = ([, a]: Row, [, b]: Row) => (+!!a.booked - +!!b.booked) || ((a.bookPri ?? 9) - (b.bookPri ?? 9)) || (+!!b.must - +!!a.must);
-    const top = ([ia, a]: Row, [ib, b]: Row) => ((b.rating ?? 0) - (a.rating ?? 0)) || ((b.ratingCount ?? 0) - (a.ratingCount ?? 0)) || near([ia, a], [ib, b]);
-    const order = cat === "book" && !query.words.length ? book : sortBy === "rating" ? top : near;
+    const by: By = { near: ([id]) => dist.get(id)!, wants: (id) => marks?.get(id)?.length || 0 };
+    const order = ORDER[cat === "book" && !query.words.length ? "book" : sortBy](by);
     const base = (x: Row, y: Row) => (+!!x[1].done - +!!y[1].done) || order(x, y); // done places sink
     rows.sort(query.words.length ? (x, y) => ((scores.get(y[0]) || 0) - (scores.get(x[0]) || 0)) || base(x, y) : base);
     return { rows, query };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, cat, sub, fx, sortBy, query, hideDone, hideClaude, homeId, from, lang, people]);
+  }, [places, cat, sub, fx, sortBy, marks, query, hideDone, hideClaude, homeId, from, lang, people]);
 }

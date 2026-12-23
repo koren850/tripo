@@ -12,6 +12,7 @@ import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catN
 import { field, lang, locale, t as tt, useT } from "../i18n";
 import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
+import { removePlace } from "./detail/remove";
 import { goBack, useBackStep } from "../lib/nav";
 import { CatPick } from "./add/CatPick";
 import { usePinOnMap } from "./add/DropPin";
@@ -304,7 +305,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       {!stay && SUBS[f.cat] && <label>{t("Sub-category")}<select id="f-sub" value={f.sub} onChange={up("sub")}>
         <option value="">—</option>{SUBS[f.cat].map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
       </select></label>}
-      {!stay && (
+      {!stay && everyone.length > 1 && (
         <div className="lbl" role="group" aria-label={t("Good for")}>{t("Good for")}
           <div className="guests" id="f-for">
             {everyone.map(({ id: who, name }) => (
@@ -364,9 +365,9 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       )}
       {id && isOwner && !confirmDel && <button type="button" className="btn danger delplace" id="f-del" onClick={() => setConfirmDel(true)}>{t("Delete")}</button>}
       {confirmDel && id && isOwner && (
-        <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from Activity.")}
+        <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from the history (Settings → History).")}
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn danger" id="f-del2" onClick={() => { settle(); db.deletePlace(id); useApp.setState({ view: "list", sel: null }); toast(t("Deleted")); }}>{t("Delete")}</button>
+            <button type="button" className="btn danger" id="f-del2" onClick={() => { if (removePlace(id, field(start, "name"))) settle(); }}>{t("Delete")}</button>
             <button type="button" className="btn" id="f-keep" onClick={() => setConfirmDel(false)}>{t("Keep")}</button>
           </div>
         </div>

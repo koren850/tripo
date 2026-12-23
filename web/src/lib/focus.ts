@@ -30,12 +30,13 @@ function focusHeading(el: HTMLElement) {
   focus(el);
 }
 
-/** What had the focus when the list was left: a card by its place (the list is drawn anew), or the button itself. */
-let from: { id?: string; el?: HTMLElement } = {};
+/** What had the focus when the list was left: a card by its place (the list is drawn anew), or the button itself (for
+ *  a row of the menu, which closes and is drawn anew: the menu's button). */
+let from: { id?: string; el?: HTMLElement; menu?: boolean } = {};
 useApp.subscribe((s, was) => {
   if (was.view !== "list" || s.view === "list") return;
   const el = document.activeElement as HTMLElement | null, id = el?.closest<HTMLElement>("#scroll [data-id]")?.dataset.id;
-  from = id ? { id } : el && el !== document.body ? { el } : {};
+  from = id ? { id } : el?.closest(".tripmenu") ? { menu: true } : el && el !== document.body ? { el } : {};
 });
 
 /** Do it as soon as it can be done (the drawer first has to open or close), if nothing else came in between. */
@@ -73,7 +74,8 @@ export function useFocusOnView(key: string, sheet: RefObject<HTMLElement | null>
       if (key === "list") {
         if (!lost && !box.contains(at)) return; // on a chip, the search or the map: it stays there
         const card = from.id ? box.querySelector(`#scroll [data-id="${CSS.escape(from.id)}"]`) : null;
-        const to = shown(card) ? card : shown(from.el) ? from.el : box.querySelector<HTMLElement>("#sheethead h2");
+        const button = from.menu ? box.querySelector("#menuBtn") : from.el;
+        const to = shown(card) ? card : shown(button) ? button : box.querySelector<HTMLElement>("#sheethead h2");
         if (to) to.matches("h2") ? focusHeading(to) : focus(to);
         return;
       }

@@ -82,7 +82,8 @@ function pageOf(p, who) {
     cards: () => p.evaluate(() => [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id)),
     loaded: (n = 100, ms = 60_000) => d.until((n) => document.querySelectorAll("#scroll .card").length >= n, n, ms),
     live: () => d.has(".livedot.on", 30_000),
-    openPlace: async (id) => { await d.click(`[data-id="${id}"]`); if (!await d.has(".dtitle")) throw new Error(`${who}: ${id} didn't open`); },
+    /** From the list; a done place waits folded at its end. */
+    openPlace: async (id) => { await d.until((s) => { if (document.querySelector(s)) return true; /** @type {any} */ (document.querySelector('#doneFold[aria-expanded="false"]'))?.click(); return false; }, `[data-id="${id}"]`); await d.click(`[data-id="${id}"]`); if (!await d.has(".dtitle")) throw new Error(`${who}: ${id} didn't open`); },
     back: () => p.evaluate(() => /** @type {any} */ (document.querySelector("#back"))?.click()),
     /** Leave whatever is open, back to the list. */
     async toList() { for (let i = 0; i < 5 && await d.count("#back"); i++) { await d.back(); await sleep(50); } },

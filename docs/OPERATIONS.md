@@ -101,6 +101,7 @@ import (`big-trip.mjs` makes an invented one).
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
 | `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
+| `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
 | `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of `test/local.sh` without names: `TEST_BROWSER=webkit test/local.sh webkit`. |
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |

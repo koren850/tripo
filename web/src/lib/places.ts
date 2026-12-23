@@ -18,6 +18,8 @@ export type Place = {
   veg?: "great" | "ok" | "limited" | "no"; vegDish?: string; // how good it is for vegetarians
   rating?: number | null; ratingCount?: number | null; ratingSrc?: string | null; // public stars out of 5
   crowd?: "quiet" | "moderate" | "busy" | "packed"; crowdTimes?: string;        // how busy on the trip dates, and when
+  open?: OpenHours; day?: string; time?: string; bookRef?: string; // opening hours (lib/open.ts), when we go, the booking's reference
+  credits?: Record<string, { author?: string; license?: string; source?: string }>; // of its photos, by their id
   tr?: Record<string, Record<string, string>>; srcLang?: string;
   [k: string]: unknown;
 };
@@ -25,6 +27,7 @@ export type Place = {
 import { t, tk, names, lang, locale } from "../i18n";
 import { TRIP } from "./trip";
 import { namesOf } from "./roster";
+import type { OpenHours } from "./open";
 import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFields, tripFilters, type FieldRule, type TripField } from "../../../lib/shared.js";
 
 /* ---------- stays: where each person sleeps (cat "stay"; "trip" is the old name) ---------- */
@@ -236,16 +239,18 @@ const dist = (m: number) => {
   const n = v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 });
   return mi ? t("{n} mi", { n }) : t("{km} km", { km: n });
 };
+/** Too near for a number. */
+export const isNextDoor = (m: number | null) => m != null && m < (TRIP.travel === "drive" ? 500 : 120);
 /** How far, the trip's way: walking minutes (and transport beyond ~35 min), or by car. */
 export const walkTxt = (m: number | null) => {
   if (m == null) return "";
+  if (isNextDoor(m)) return t("next door");
   if (TRIP.travel === "drive") {
-    if (m < 500) return t("next door");
     const min = Math.max(1, Math.round(m < 15_000 ? m / 500 : 30 + (m - 15_000) / 1100)); // ~30 km/h in town, ~65 km/h beyond
     return min < 60 ? t("{dist} · {n} min drive", { dist: dist(m), n: String(min) }) : t("{dist} · {h} h {n} min drive", { dist: dist(m), h: String(Math.floor(min / 60)), n: String(min % 60) });
   }
-  if (TRIP.travel === "hike") return m < 120 ? t("next door") : t("{dist} away", { dist: dist(m) }); // straight line: trails wind
-  return m < 120 ? t("next door") : m < 2800 ? t("{n} min walk", { n: Math.round(m / 80) }) : t("{dist} · public transport", { dist: dist(m) });
+  if (TRIP.travel === "hike") return t("{dist} away", { dist: dist(m) }); // straight line: trails wind
+  return m < 2800 ? t("{n} min walk", { n: Math.round(m / 80) }) : t("{dist} · public transport", { dist: dist(m) });
 };
 export const far = (p: Place) => TRIP.travel === "walk" && (walk(p) ?? 0) > 2800;
 
@@ -294,6 +299,14 @@ export function imgSrc(p: Place, small = false): string {
   const i = p.img;
   if (!i || typeof i !== "string") return "";
   return i.startsWith("asset:") ? blobUrl(i, small) : "";
+}
+
+/** Who made a photo ("asset:<id>") and where it is from, when that is known. */
+export function creditOf(p: Place, asset: string) {
+  const c = p.credits?.[asset.slice(6)], text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  if (!c) return null;
+  const out = { author: text(c.author), license: text(c.license), source: safeUrl(c.source) };
+  return out.author || out.license || out.source ? out : null;
 }
 
 export const niceDate = (d?: string) => {

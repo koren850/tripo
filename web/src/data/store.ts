@@ -7,6 +7,7 @@ import { EN, tk, type LangInfo } from "../i18n";
 import { t, tn } from "../i18n";
 import type { Rejected } from "./outbox";
 import { local } from "./here";
+import { isLow } from "../lib/layout";
 
 /** Filters: who a place suits, plus the on/off quick filters (QUICK in lib/places.ts). */
 /** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
@@ -17,6 +18,8 @@ export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" |
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
 export type Meet = { id: string; by: string; lat: number; lng: number; note?: string; at: number; until: number };
 export type AdminTab = "people" | "online" | "history" | "stats" | "cats" | "langs" | "trip";
+/** near: by distance · rating: by stars · want: by how many people want to go. */
+export type Sort = "near" | "rating" | "want";
 /** Someone on the trip. Places, marks and pins hold ids; names come from here. */
 export type Member = { id: string; name: string };
 
@@ -59,12 +62,13 @@ type State = {
   sub: string;             // sub-category within cat ("" = all)
   fx: Fx;                  // quick filters across categories
   filtersOpen: boolean;
-  sort: "near" | "rating";
+  sort: Sort;
   q: string;
   searching: boolean;
   hideDone: boolean;
   hideClaude: boolean;
   hintOff: boolean;
+  doneOpen: boolean;       // the list shows the done places at its end
   snap: number;            // drawer: 0 closed, 1 half, 2 full
   picking: ((ll: { lat: number; lng: number }) => void) | null;
   fitTick: number;         // bump to make the map fit the visible places
@@ -73,6 +77,7 @@ type State = {
   actKind: string;         // History filter: "" (all) | access | deleted | places | settings
   secUnseen: number;       // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
+  undo: { text: string; byKey: boolean; run: () => void } | null; // the last deletion, while it can be taken back with one tap
   // actions
   toast: (t: string) => void;
   openDetail: (id: string) => void;
@@ -97,11 +102,11 @@ let burst = { by: "", n: 0, at: 0 };
 export const useApp = create<State>((set, get) => ({
   places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], assistant: false, me: null, meId: null, role: "editor", passkey: null, status: "active", meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
-  hideDone: false, hideClaude: false, hintOff: false,
-  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null,
+  hideDone: false, hideClaude: false, hintOff: false, doneOpen: false,
+  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null, undo: null,
 
   toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
-  openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, 1) }); },
+  openDetail: (id) => { set({ sel: id, view: "detail", snap: Math.max(get().snap, isLow() ? 2 : 1) }); },
   openForm: (id) => set({ view: "form", formId: id, sel: id, snap: 2 }),
   openHistory: (id) => set({ view: "activity", actDoc: id, snap: 2 }),
   openAdmin: (tab) => set((s) => ({ view: "admin", adminTab: tab || s.adminTab, actDoc: null, sel: null, snap: 2 })),
@@ -134,10 +139,11 @@ export const useApp = create<State>((set, get) => ({
   },
 }));
 
+const SORTS: Sort[] = ["near", "rating", "want"];
 /** This phone's settings for the open trip (once it is known which one that is). */
-export const loadPrefs = () => useApp.setState({ sort: local.get("sort") === "rating" ? "rating" : "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1", assistant: local.get("assistant") === "1" });
+export const loadPrefs = () => useApp.setState({ sort: SORTS.find((x) => x === local.get("sort")) || "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1", assistant: local.get("assistant") === "1" });
 export const prefs = {
   hideClaude: (v: boolean) => { local.set("hideClaude", v ? "1" : "0"); useApp.setState({ hideClaude: v }); },
-  sort: (v: "near" | "rating") => { local.set("sort", v); useApp.setState({ sort: v }); },
+  sort: (v: Sort) => { local.set("sort", v); useApp.setState({ sort: v }); },
   hintOff: () => { local.set("hint1", "1"); useApp.setState({ hintOff: true }); },
 };

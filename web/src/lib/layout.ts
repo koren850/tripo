@@ -2,6 +2,9 @@
 import { useSyncExternalStore } from "react";
 export const WIDE = 860;
 export const isWide = () => innerWidth >= WIDE;
+/** A phone on its side: half a drawer is too little for a place's name and its buttons. (Not an upright one whose
+ *  keyboard is open.) */
+export const isLow = () => !isWide() && innerHeight < 480 && innerWidth > 540;
 let visible = 0;
 export const sheetVisible = () => (isWide() ? 0 : visible);
 export const setSheetVisible = (v: number) => { visible = v; };

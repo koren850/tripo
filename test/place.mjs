@@ -1,0 +1,150 @@
+// The list and a place's page: one status on a card, done places folded, "want" marks on every phone and the order they
+// make, a link to one place, Undo after a delete, photo credits and missing photos, opening hours; what someone alone on
+// a trip does not see; and no word of an assistant while none is connected.   test/local.sh place
+import { BASE, addPerson, checkedAgo, device, done, emptyTrip, get, invite, must, ok, open, press, sampleTrip, sleep, tab, until } from "./helpers.mjs";
+
+const t = await sampleTrip(), put = async (id, d) => must(await t.api(t.owner, "PUT", `doc/places/${id}`, d));
+const photo = (i) => `asset:${i.toString(16).padStart(32, "a")}`, bare = (i) => photo(i).slice(6), LONG = "Miradouro".repeat(9);
+const always = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, [["00:00", "24:00"]]])), never = Object.fromEntries(Object.keys(always).map((d) => [d, []]));
+await put("t-all", { name: "Test Everything", cat: "food", sub: "local", lat: 38.711, lng: -9.1301, about: "All at once.", by: "assistant", why: "Quiet garden", must: true, book: true, status: "check", rating: 4.6, veg: "great", crowd: "busy", open: always,
+  img: photo(1), imgs: [photo(2)], credits: { [bare(1)]: { author: "Ana Exemplo", license: "CC BY 4.0", source: "https://example.org/photo" } } });
+await put("t-done", { name: "Test Done", cat: "sight", lat: 38.712, lng: -9.1302, done: true });
+await put("t-bare", { name: LONG, cat: "sight", lat: 38.713, lng: -9.1303, status: "closed", open: never });
+const A = await open(t, "anna", { permissions: ["clipboard-read", "clipboard-write"] }), B = await open(t, "ben", { model: "iPhone 15" });
+await A.live(); await B.live();
+const shows = (d, id) => d.has(`[data-id="${id}"]`), words = (d) => d.p.evaluate(() => document.body.innerText);
+/** Everything to tap in there that is smaller than 44 px, with its hit area (::after). */
+const small = (d, sel) => d.p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(), a = getComputedStyle(e, "::after"); return [(e.id || e.textContent || "").slice(0, 20), Math.round(Math.max(r.height, a.content !== "none" && a.position === "absolute" ? parseFloat(a.height) || 0 : 0))]; }).filter(([, h]) => Number(h) < 44), sel);
+
+/* ---------- the list ---------- */
+ok("the heading is the trip's name, with how many places", await A.says(".sheet h2", "Sample trip") && /\d+ places/.test(await A.text(".headtext .small")), await A.text(".headtext"));
+ok("a card has one status at most", await A.until(() => document.querySelectorAll('[data-id="t-all"] .badge').length === 1) && /Book ahead/.test(await A.text('[data-id="t-all"]')) && !await A.p.evaluate(() => [...document.querySelectorAll("#scroll .card")].some((c) => c.querySelectorAll(".badge").length > 1)));
+ok("nothing speaks of an assistant while none is connected", !/Claude|ssistant/.test(await words(A)));
+ok("“Nearest” says from where", await A.says("#distFrom", "Nearest first, from our Airbnb"), await A.text("#distFrom"));
+ok("only two buttons float on the map", await A.count(".fab button") === 2);
+ok("done places wait folded at the end", !await A.count('[data-id="t-done"]') && await A.says("#doneFold", "Done (1)"));
+await A.click("#doneFold"); ok("…and unfold", await shows(A, "t-done"));
+await A.openPlace("t-done"); await A.toList(); ok("…and are still open when you come back", await shows(A, "t-done"));
+await A.click("#doneFold"); await A.gone("#doneList");
+await A.click("#sOpen"); await A.p.fill("#tq", "Test Done"); ok("a search finds a done place too", await shows(A, "t-done")); await A.click("#tqx");
+await A.click("#menuBtn");
+ok("the menu opens with its first item focused, and Escape closes it", await A.until(() => document.activeElement?.id === "homeBtn") && await (async () => { await A.p.keyboard.press("ArrowDown"); const second = await A.p.evaluate(() => document.activeElement?.id); await A.p.keyboard.press("Escape"); return second === "tripBtn2"; })() && await A.until(() => /** @type {any} */ (document.querySelector("#tripMenu")).hidden && document.activeElement?.id === "menuBtn"));
+ok("a very long name stays inside its card", await A.p.evaluate(() => { const c = document.querySelector('[data-id="t-bare"]'); return !!c && [...c.querySelectorAll("*")].every((e) => e.getBoundingClientRect().right <= c.getBoundingClientRect().right + 1); }));
+await A.click("#menuBtn"); await A.until(() => !(/** @type {any} */ (document.querySelector("#tripMenu")).hidden));
+const lows = await small(A, "#scroll button, #sheethead button"); ok("everything in the list is easy to tap", !lows.length, JSON.stringify(lows));
+await A.click("#menuBtn");
+
+/* ---------- want ---------- */
+await A.openPlace("sample-7"); await A.click("#tWant");
+ok("wanting shows at once", await A.until(() => document.querySelector("#tWant")?.getAttribute("aria-pressed") === "true") && await A.says("#whoWants", "Want to go: you"), await A.text("#whoWants"));
+await B.openPlace("sample-7");
+ok("…and on the other phone, with the name", await B.says("#whoWants", "Anna"), await B.text("#whoWants"));
+await B.click("#tWant"); ok("two of them", await A.says("#whoWants", "you and Ben"), await A.text("#whoWants"));
+await B.toList(); await B.openPlace("sample-9"); await B.click("#tWant"); await A.toList();
+await A.click("#sortWant");
+ok("“Most wanted” puts them first, with their counts", await A.until(() => [...document.querySelectorAll("#scroll .card")].slice(0, 2).map((c) => /** @type {any} */ (c).dataset.id).join() === "sample-7,sample-9") && await A.says('[data-id="sample-7"] .wants', "2") && await A.says('[data-id="sample-9"] .wants', "1"), (await A.cards()).slice(0, 3).join());
+await A.p.focus("#sortWant"); await A.p.keyboard.press("ArrowRight");
+ok("the arrow keys choose the order", await A.until(() => document.activeElement?.id === "sortNear" && document.activeElement.getAttribute("aria-checked") === "true"));
+await B.click("#tWant"); ok("taking it back", await until(async () => !await get(t, "marks", "sample-9.ben")) && await A.gone('[data-id="sample-9"] .wants'));
+
+/* ---------- the page ---------- */
+await A.openPlace("t-all");
+ok("open now", await A.says("#openNow", "Open now"));
+ok("the photo has its credit", await A.says("#credit", "Ana Exemplo") && /CC BY 4\.0/.test(await A.text("#credit")) && await A.p.evaluate(() => document.querySelector("#credit a")?.getAttribute("href") === "https://example.org/photo"));
+await A.click(".gdots button:nth-child(2)"); ok("…which goes with that photo", await A.gone("#credit"));
+ok("the reason to go is there, without a word of an assistant", /Quiet garden/.test(await words(A)) && !/Claude|ssistant/.test(await words(A)));
+const inReach = () => A.p.evaluate(() => { const s = /** @type {any} */ (document.querySelector("#scroll")).getBoundingClientRect(), b = [...document.querySelectorAll(".actbar .act")].map((x) => x.getBoundingClientRect()); return b.length === 4 && b.every((r) => r.top >= s.top - 1 && r.bottom <= innerHeight && r.height >= 44); });
+await sleep(500); ok("half open: the four actions are on the screen", await A.until(() => !document.querySelector("#app")?.classList.contains("sheet-high")) && await inReach());
+await A.p.evaluate(() => { /** @type {any} */ (document.querySelector("#scroll")).scrollTop = 99999; });
+ok("…also after scrolling to the end", await inReach());
+const low = await small(A, "#scroll button, #scroll a, #sheethead button"); ok("everything on the page is easy to tap", !low.length, JSON.stringify(low));
+await A.toList(); await A.openPlace("t-bare");
+ok("closed today", await A.says("#openNow", "Closed today") || await A.says(".note", "Closed"));
+ok("a place without a photo offers to add one", await A.has("#addPhoto"));
+ok("the long name wraps", await A.p.evaluate(() => { const s = document.querySelector("#scroll"); return !!s && s.scrollWidth <= s.clientWidth + 1; }));
+
+/* ---------- a link to one place ---------- */
+await A.p.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
+await A.click("#tShare"); await A.says("#toast", "Link copied");
+const link = await A.p.evaluate(() => navigator.clipboard.readText());
+ok("sharing copies a link to the place", link === `${BASE}/${t.slug}/#place/t-bare`, link);
+const C = await tab(B); await C.p.goto(`${BASE}/${t.slug}/#place/t-all`);
+ok("the link opens the place, and leaves the address clean", await C.says(".dtitle", "Test Everything") && await C.until(() => !location.hash));
+await C.back(); ok("…back is the list", await C.has("#scroll .card") && await C.gone(".dtitle"));
+await C.p.evaluate(() => { location.hash = "#place/gone"; }); ok("a link to a place that is gone says so", await C.says("#toast", "isn’t on this map any more"));
+await C.p.close();
+const N = await device({ who: "someone new" }); await N.p.goto(`${BASE}/${t.slug}/#place/t-all`);
+ok("someone who isn't in yet is asked to sign in", await N.has(".getin") && !/Test Everything/.test(await words(N)));
+await press(N, await invite(t, "mia")); ok("…and after joining with an invitation gets the place, not just the trip", await N.says(".dtitle", "Test Everything"));
+await N.toList(); await N.p.reload(); ok("…once", await N.loaded() && !await N.count(".dtitle"));
+await N.ctx.close();
+
+/* ---------- a photo that can't be shown ---------- */
+const LOST = `asset:${"b".repeat(32)}`; // no such photo in the trip
+await A.toList(); await put("t-broken", { name: "Test Broken", cat: "sight", lat: 38.714, lng: -9.1304, img: LOST });
+await shows(A, "t-broken"); await A.openPlace("t-broken");
+ok("a missing photo gives a plain card, not a broken picture", await A.has(".nopic") && !await A.count(".gstrip img"));
+
+/* ---------- delete and Undo ---------- */
+await B.toList(); await shows(B, "t-broken");
+await A.click("#del"); await A.click("#delYes");
+ok("deleting says so, with Undo", await A.says("#undo", "Deleted Test Broken") && await B.gone('[data-id="t-broken"]') && await until(async () => !await get(t, "places", "t-broken")));
+await A.click("#undoBtn");
+ok("Undo brings it back", await until(async () => (await get(t, "places", "t-broken"))?.data.img === LOST), await A.toast());
+ok("…for everyone", await shows(A, "t-broken") && await shows(B, "t-broken"));
+await A.ctx.setOffline(true); await A.openPlace("t-broken"); await A.click("#del"); await A.click("#delYes"); await A.gone('[data-id="t-broken"]');
+await A.click("#undoBtn");
+ok("offline too: the delete is never sent", await shows(A, "t-broken") && await A.until(() => !document.querySelector(".syncdot.warn")));
+await A.ctx.setOffline(false); await A.live();
+ok("…and the place is still there", !!await get(t, "places", "t-broken"));
+// "Online", but nothing gets through (a hotel's wifi, the metro): the delete's request has started and failed.
+const API = "**/t/*/api/**"; let tried = 0;
+await A.ctx.route(API, (r) => { if (r.request().method() === "DELETE") tried++; return r.abort(); });
+await A.openPlace("t-broken"); await A.click("#del"); await A.click("#delYes"); await A.gone('[data-id="t-broken"]'); await until(() => tried > 0);
+await A.click("#undoBtn");
+ok("on a bad connection Undo shows it again at once", await A.has('[data-id="t-broken"]', 3000) && await A.says("#toast", "is back", 3000), await A.toast());
+await A.p.reload(); await A.loaded(); ok("…also after a restart", await shows(A, "t-broken"));
+await A.ctx.unroute(API); await A.live();
+ok("…and once the connection is back, everyone has it", await A.until(() => !document.querySelector(".syncdot.warn"), null, 60_000) && (await get(t, "places", "t-broken"))?.data.img === LOST && await shows(A, "t-broken") && await shows(B, "t-broken"));
+ok("…because the delete was taken back, not lost", /^restore,delete/.test(must(await t.api(t.owner, "GET", "activity?doc=t-broken")).map((e) => e.action).join()), must(await t.api(t.owner, "GET", "activity?doc=t-broken")).map((e) => e.action).join());
+
+/* ---------- delete and Undo with the keyboard ---------- */
+const focus = () => A.p.evaluate(() => document.activeElement?.id || /** @type {any} */ (document.activeElement)?.dataset?.id || "");
+const byKey = async () => { await A.openPlace("t-broken"); await A.p.focus("#del"); await A.p.keyboard.press("Enter"); await A.has("#delYes"); await A.p.keyboard.press("Enter"); };
+await byKey(); ok("after deleting with the keyboard, Undo has the focus", await until(async () => await focus() === "undoBtn"), await focus());
+await A.p.keyboard.press("Enter"); ok("…and after Undo the place's card", await until(async () => await focus() === "t-broken"), await focus());
+await byKey(); await until(async () => await focus() === "undoBtn"); await A.p.keyboard.press("Escape");
+ok("Escape closes it, and the heading has the focus", await until(async () => await focus() === "listTitle") && await A.gone("#undoBtn"), await focus());
+
+/* ---------- small and lying phones ---------- */
+await put("t-long", { name: "The Museum of Tiles, Ceramics and Everyday Kitchen Life in the Old Convent by the River", cat: "museum", lat: 38.7125, lng: -9.1305, short: "Blue tiles from five centuries, and a long line about them" });
+for (const [width, height] of [[320, 568], [844, 390]]) {
+  await A.toList(); await A.p.setViewportSize({ width, height }); await sleep(500);
+  const size = `${width}x${height}`, seen = (sel) => A.p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).every((r) => r.top >= 0 && r.bottom <= innerHeight + 1), sel);
+  await A.click("#menuBtn"); await sleep(600);
+  ok(`${size}: the whole menu is on the screen`, await seen("#tripMenu") && await seen("#adminBtn"));
+  await A.p.keyboard.press("Escape"); 
+  await A.p.reload(); await A.loaded(); await A.openPlace("t-long"); // (a fresh start: the sheet half open)
+  ok(`${size}: a place's actions are on the screen, also under a long name`, await A.until(() => { const b = [...document.querySelectorAll(".actbar .act")].map((e) => e.getBoundingClientRect()); return b.length === 4 && b.every((r) => r.bottom <= innerHeight + 1); }, null, 5000));
+}
+
+/* ---------- with an assistant ---------- */
+checkedAgo(t, 1000); await addPerson(t, "Helper", "assistant"); // (a slow run may have used up the passkey's five minutes)
+await A.p.reload(); await A.loaded();
+ok("with an assistant connected its picks can be found", await A.until(() => /Assistant’s picks/.test(document.querySelector("#chips")?.textContent || "")));
+await A.openPlace("t-all"); ok("…and are marked on their page", await A.says(".b-claude", "Assistant’s pick"));
+
+/* ---------- alone on a trip ---------- */
+const solo = await emptyTrip({ name: "Solo trip", owner: "Rui", config: { title: "Solo trip", city: "Lisbon", center: { lat: 38.711, lng: -9.139 } } });
+const S = await open(solo, "owner", { cards: 0 });
+ok("an empty trip says what to do", await S.says("#emptyList", "Tap + to add one"));
+must(await solo.api(solo.owner, "PUT", "doc/places/one", { name: "Only Place", cat: "sight", lat: 38.71, lng: -9.13 }));
+await shows(S, "one");
+ok("alone: no meeting points, no “most wanted”", !await S.count("#meetBtn") && !await S.count("#sortWant") && await S.count("#homeBtn") === 1);
+await S.openPlace("one");
+ok("…and the wishlist star instead of “want”", !await S.count("#tWant") && await S.count(".actbar #tMust") === 1);
+await S.click("#tMust"); ok("…which works", await until(async () => (await get(solo, "places", "one")).data.must === true));
+must(await solo.api(solo.owner, "POST", "people", { name: "Lia", role: "member" }));
+await S.p.reload(); await shows(S, "one"); await S.openPlace("one");
+ok("once someone else is there, “want” appears", await S.has("#tWant"));
+await done();

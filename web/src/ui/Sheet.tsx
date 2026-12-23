@@ -102,7 +102,7 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
       quiet = pressed = 0; // a new touch
       if (isWide() || e.button > 0 || st) return;
       const target = e.target as Element;
-      if (target.closest("input,select,textarea")) return;
+      if (target.closest("input,select,textarea,.menu")) return;
       const inHead = g.contains(target) || h.contains(target);
       if (!inHead && useApp.getState().snap >= 2) return;
       st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lastY: e.clientY, lastT: performance.now(), vel: 0, v0: cur(), drag: false, inHead, target };

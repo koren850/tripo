@@ -52,6 +52,7 @@ await p.evaluate(() => /** @type {any} */ (document.querySelector("#handle")).fo
 const hints = () => p.evaluate(() => { const c = (/** @type {string} */ q) => { const e = document.querySelector(q); return e ? getComputedStyle(e) : null; };
   return [c("#aim")?.visibility === "visible" && c("#aim")?.display !== "none" ? "visible" : "hidden", c(".pick-hint.bykey")?.display, (c(".crosshint") || c("#pickHint"))?.display].join(); });
 for (const [button, what] of [["tripBtn2", "trip info"], ["meetBtn", "meet here"], ["adminBtn", "admin"], ["addBtn", "a new place"]]) {
+  if (button !== "addBtn") { await p.focus("#menuBtn"); await key("Enter"); }
   await until(async () => { await p.focus(`#${button}`); return await at() === button; }); await key("Enter"); // (it fades in with the drawer half open)
   ok(`${what}: the focus is on its heading`, await until(() => p.evaluate(() => !!document.activeElement?.matches("#sheet h2"))), await at());
   if (what === "a new place") {
@@ -85,7 +86,7 @@ for (const [button, what] of [["tripBtn2", "trip info"], ["meetBtn", "meet here"
     await D.back(); ok(`${what}: the button at the top closes it`, await D.gone("#back")); await p.focus("#handle"); await key("ArrowDown"); await settled(); continue;
   }
   await key("Escape"); ok(`${what}: Escape closes it`, await D.gone("#back"));
-  ok("…and the focus is not lost", await until(() => p.evaluate(() => document.activeElement !== document.body)), await at());
+  ok("…and the focus is back on the menu's button", await isAt("menuBtn"), await at());
   await p.focus("#handle"); await key("ArrowDown"); await settled();
 }
 

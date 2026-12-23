@@ -29,7 +29,7 @@ export function useOnline() {
 }
 /** Results near the trip first (its middle, never where the phone is); a trip without an area has none. */
 const near = () => (TRIP.bounds[1][1] - TRIP.bounds[0][1] < 60 ? TRIP.center : undefined);
-const away = (p: At) => walkTxt(walk({ name: "", cat: "", ...p } as Place));
+const spotOf = (p: At) => ({ name: "", cat: "", ...p }) as Place, away = (p: At) => walkTxt(walk(spotOf(p)));
 
 export function Where({ at, label, address, onPick, onName, children }: {
   at: At | null; label: string; address?: string;
@@ -142,7 +142,7 @@ export function Where({ at, label, address, onPick, onName, children }: {
         <div>
           {at && label && <b>{label}</b>}
           {at && address && address !== label && <span>{address}</span>}
-          <span id="f-ll">{at ? <>{t("Pin at {ll}", { ll: `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}` })}{!outside(at) && away(at) ? ` · ${fromText(t, away(at), from)}` : ""}</> : t("No pin yet")}</span>
+          <span id="f-ll">{at ? <>{t("Pin at {ll}", { ll: `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}` })}{!outside(at) && away(at) ? ` · ${fromText(t, spotOf(at), from)}` : ""}</> : t("No pin yet")}</span>
           {at && outside(at) && <span className="badge b-check">{t("Outside the trip’s map")}</span>}
         </div>
       </div>
