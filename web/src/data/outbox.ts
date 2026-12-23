@@ -180,6 +180,15 @@ export const reject = (op: Op, why: Pick<Rejected, "status" | "error" | "message
   for (const key of [op.key, ...along]) await drop(PENDING + key);
 });
 
+/** Take back a delete that has not gone out yet. "sent": a request for it has started. "gone": it is not waiting here. */
+export const cancelDelete = (col: string, id: string) => locked(async (): Promise<"cancelled" | "sent" | "gone"> => {
+  const op = (await read()).ops.filter((o) => o.kind === "delete" && o.col === col && o.id === id).at(-1);
+  if (!op) return "gone";
+  if (op.sent) return "sent";
+  await drop(PENDING + op.key);
+  return "cancelled";
+});
+
 export const discard = (key: string) => locked(() => drop(REFUSED + key));
 
 /** Queue a refused edit again (at the end), as the person signed in now. After a conflict they have seen the other text. */

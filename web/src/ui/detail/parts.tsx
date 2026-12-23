@@ -1,42 +1,36 @@
-// Blocks shared by a place's page and a stay's page: the address, and edit / history / delete.
+// Blocks shared by a place's page and a stay's page: the address, and history / delete.
 import { useState } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
-import { db } from "../../data/sync";
 import { type Place } from "../../lib/places";
 import { field, useT, locale } from "../../i18n";
 import { Icon } from "../icons";
+import { removePlace } from "./remove";
 
 export function Address({ p }: { p: Place }) {
   const t = useT();
   if (!p.address) return null;
   return (
-    <div className="block"><h4>{t("Address")}</h4>
+    <div className="block"><h3>{t("Address")}</h3>
       <div className="addr"><span>{p.address}</span>
-        <button className="btn" id="cpAddr" style={{ padding: "0 12px" }} aria-label={t("Copy address")}
+        <button className="btn" id="cpAddr" aria-label={t("Copy address")}
           onClick={async () => { try { await navigator.clipboard.writeText(p.address!); useApp.getState().toast(t("Address copied")); } catch { useApp.getState().toast(p.address!); } }}><Icon n="copy" size={16} /></button>
       </div>
     </div>
   );
 }
-export function EditRow({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
+/** History and delete, at the end of the page. (Edit is in its heading.) */
+export function EditRow({ id, p }: { id: string; p: Place }) {
   const t = useT();
-  const owner = useApp((s) => s.role === "owner");
+  const owner = useApp((s) => s.role === "owner"), name = field(p, "name");
   const [sure, setSure] = useState(false);
-  const del = () => {
-    const name = field(p, "name");
-    db.deletePlace(id);
-    useApp.setState({ view: "list", sel: null });
-    useApp.getState().toast(t("Deleted {name}. Bring it back from Activity.", { name }));
-  };
   return (
     <>
-      <div className="row" style={{ marginTop: 16 }}>
-        {canEdit && <button className="btn" id="edit" onClick={() => useApp.getState().openForm(id)}><Icon n="edit" size={16} /> {t("Edit")}</button>}
+      <div className="row lastrow">
         <button className="btn" id="hist" onClick={() => useApp.getState().openHistory(id)}><Icon n="clock" size={16} /> {t("History")}</button>
         {owner && (sure
-          ? <><button className="btn danger" id="delYes" onClick={del}>{t("Delete {name}?", { name: field(p, "name") })}</button><button className="btn" onClick={() => setSure(false)}>{t("Keep")}</button></>
-          : <button className="btn danger" id="del" aria-label={t("Delete")} onClick={() => setSure(true)}><Icon n="trash" size={16} /></button>)}
+          ? <><button className="btn danger" id="delYes" autoFocus onClick={() => removePlace(id, name)}>{t("Delete {name}?", { name })}</button><button className="btn" onClick={() => setSure(false)}>{t("Keep")}</button></>
+          : <button className="btn danger" id="del" onClick={() => setSure(true)}><Icon n="trash" size={16} /> {t("Delete")}</button>)}
       </div>
       {p.updatedAt && <p className="small">{p.updatedBy && !String(p.updatedBy).startsWith("u_")
         ? t("Last edited {when} by {who}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }), who: String(p.updatedBy) })

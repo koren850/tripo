@@ -1,0 +1,38 @@
+// A link to one place: /<slug>/#place/<id>. The part after # stays in the browser, and the page behind it asks for a
+// sign-in like the rest of the trip, so the link shows nothing to anyone else.
+import { useEffect, useState } from "react";
+import { HERE } from "../data/here";
+import { useApp } from "../data/store";
+import { t } from "../i18n";
+
+const MARK = "#place/";
+export const placeLink = (id: string) => `${location.origin}/${HERE.slug}/${MARK}${encodeURIComponent(id)}`;
+export function placeIn(hash: string): string | null {
+  if (!hash.startsWith(MARK)) return null;
+  try { return decodeURIComponent(hash.slice(MARK.length)) || null; } catch { return null; }
+}
+
+/** The phone's own share sheet, or else the link is copied. */
+export async function sharePlace(id: string, name: string) {
+  const url = placeLink(id), { toast } = useApp.getState();
+  if (navigator.share) try { await navigator.share({ title: name, url }); return; } catch (e) { if ((e as Error)?.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(url); toast(t("Link copied. It opens for the people of this trip.")); } catch { toast(url); }
+}
+
+/** Opens the place the address names, once it is here, and takes it out of the address. A form that is open comes first. */
+export function usePlaceLink() {
+  const [want, setWant] = useState(() => placeIn(location.hash));
+  const there = useApp((s) => !!want && s.places.has(want)), asked = useApp((s) => s.lastSync > 0), busy = useApp((s) => s.view === "form");
+  useEffect(() => {
+    const on = () => { const id = placeIn(location.hash); if (id) setWant(id); };
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  useEffect(() => {
+    if (!want || busy || !(there || asked)) return;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    setWant(null);
+    const s = useApp.getState();
+    if (there) s.openDetail(want); else s.toast(t("That place isn’t on this map any more."));
+  }, [want, there, asked, busy]);
+}

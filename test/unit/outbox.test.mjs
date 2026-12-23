@@ -180,3 +180,19 @@ test("the trip was deleted: nothing stays, not even what storage had refused", a
   await box.empty();
   assert.deepEqual([disk.size, (await all()).length], [0, 0]);
 });
+
+test("a delete can be taken back until its request has started", async () => {
+  await empty();
+  await add("a", { must: true }); await box.add({ kind: "delete", col: "places", id: "a", at: 1, who: "p-anna" });
+  assert.equal(await box.cancelDelete("places", "b"), "gone");
+  assert.equal(await box.cancelDelete("places", "a"), "cancelled");
+  assert.deepEqual((await box.snapshot()).ops.map((o) => o.kind), ["patch"]);
+  assert.equal(await box.cancelDelete("places", "a"), "gone");
+  await empty();
+  await box.add({ kind: "delete", col: "places", id: "a", at: 1, who: "p-anna" });
+  const op = await box.claim();
+  assert.equal(await box.cancelDelete("places", "a"), "sent");
+  await box.sent(op.key, { version: 2 });
+  assert.equal(await box.cancelDelete("places", "a"), "gone");
+  await empty();
+});

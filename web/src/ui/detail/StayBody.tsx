@@ -1,40 +1,39 @@
 import { useApp } from "../../data/store";
-import { dirUrl, gmapsUrl, hasPos, stayLabel, walk, walkTxt, type Place } from "../../lib/places";
-import { namesOf, useMyId, useRoster } from "../../lib/roster";
+import { gmapsUrl, stayLabel, walk, walkTxt, type Place } from "../../lib/places";
+import { mayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { field, names, useT } from "../../i18n";
 import { Icon } from "../icons";
-import { CatDot, Photo } from "../bits";
+import { CatDot, Gallery } from "../bits";
 import { Facts } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
+import { Actions } from "./Actions";
 import { Address, EditRow } from "./parts";
 
 /** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
-export function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
+export function StayBody({ id, p }: { id: string; p: Place }) {
   const t = useT();
-  const me = useMyId(), homeId = useApp((s) => s.homeId), from = useFrom();
+  const me = useMyId(), homeId = useApp((s) => s.homeId), from = useFrom(), group = useGroup(), canEdit = useApp((s) => mayEdit(s.role));
   useRoster();
-  const guests = namesOf(p.guests);
+  const guests = namesOf(p.guests), label = stayLabel(p, me), name = field(p, "name");
   const w = from.phone || id !== homeId ? walkTxt(walk(p)) : "";
   return (
     <>
-      <Photo p={p} cls="hero" />
-      <h2 className="dtitle">{stayLabel(p, me)}</h2>
-      <div className="meta"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span>{fromText(t, w, from)}</span>}</div>
+      <h2 className={`dtitle${label.length > 60 ? " long" : ""}`}>{label}</h2>
+      <div className="meta what"><CatDot c="stay" />{id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}{w && <span className="dotted">{fromText(t, w, from)}</span>}</div>
+      <Actions id={id} p={p} name={name} />
+      <Gallery key={id} p={p} name={name} onAdd={canEdit ? () => useApp.getState().openForm(id) : undefined} />
       <div className="staybox">
-        {field(p, "name") !== stayLabel(p, me) && <p><b>{field(p, "name")}</b></p>}
-        <p>{guests.length ? t("Staying here: {names}", { names: names(guests) }) : t("No one is linked to this stay yet.")}</p>
+        {name !== label && <p><b>{name}</b></p>}
+        {group && <p>{guests.length ? t("Staying here: {names}", { names: names(guests) }) : t("No one is linked to this stay yet.")}</p>}
         {p.hours && <p>{field(p, "hours")}</p>}
+        <p><a className="btn" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="map" size={18} />Google Maps</a></p>
       </div>
       <Facts p={p} />
-      <div className="actions">
-        {hasPos(p) && <a className="act primary" href={dirUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="nav" />{t("Directions")}</a>}
-        <a className="act" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer"><Icon n="map" />Google Maps</a>
-      </div>
       {p.about && <div className="block"><p>{field(p, "about")}</p></div>}
-      {p.tips && <div className="block"><h4>{t("Good to know")}</h4><p>{field(p, "tips")}</p></div>}
+      {p.tips && <div className="block"><h3>{t("Good to know")}</h3><p>{field(p, "tips")}</p></div>}
       <Address p={p} />
-      {p.notes && <div className="block"><h4>{t("Our notes")}</h4><p>{field(p, "notes")}</p></div>}
-      <EditRow id={id} p={p} canEdit={canEdit} />
+      {p.notes && <div className="block"><h3>{group ? t("Our notes") : t("My notes")}</h3><p>{field(p, "notes")}</p></div>}
+      <EditRow id={id} p={p} />
     </>
   );
 }

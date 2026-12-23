@@ -17,7 +17,7 @@ import { api, copyDb, editsDb, HERE, dropFiles, local, remember, wipe } from "./
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, field, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
-import { call, checkSecurity } from "./calls";
+import { call, checkSecurity, fetchActivity, restoreEntry } from "./calls";
 export * from "./calls";
 export { uploadPhoto } from "./media";
 
@@ -258,6 +258,7 @@ export function pull(full = false): Promise<void> {
     let changed = replace;
     for (const d of j.docs as Doc[]) changed = apply(d, all) || changed;
     if (!same(useApp.getState().roster, j.roster)) { useApp.setState({ roster: j.roster }); changed = true; }
+    if (useApp.getState().assistant !== !!j.assistant) { useApp.setState({ assistant: !!j.assistant }); local.set("assistant", j.assistant ? "1" : "0"); }
     if (all || replace) copyLang = asked;
     if (j.seq > seq) seq = j.seq;
     whoAmI(j); // after the docs: a new language's dictionary may have just arrived with them
@@ -424,6 +425,23 @@ export const db = {
   patchPlace,
   createPlace: (id: string, body: Data) => queue({ kind: "create", col: "places", id, body }),
   deletePlace: (id: string) => queue({ kind: "delete", col: "places", id }),
+  /** Take back a delete: before it is sent it simply isn't, afterwards the place comes back from the history (this phone
+   *  has only one language of it). Answers whether that worked. */
+  undoDelete: async (id: string): Promise<boolean> => {
+    for (let i = 0; ; i++) {
+      const was = await box.cancelDelete("places", id);
+      if (was === "cancelled") { await boxChanged(); return true; }
+      if (was === "gone") break;
+      if (i === 20) return false;
+      await new Promise((r) => setTimeout(r, 500)); // on its way: its answer comes first
+    }
+    try {
+      const entry = (await fetchActivity({ doc: id, kind: "deleted", limit: 5 })).find((e) => e.action === "delete" && e.col === "places");
+      if (!entry) return false;
+      await restoreEntry(entry.id);
+      return true;
+    } catch { return false; }
+  },
   /** "I want to go here", for the person signed in. */
   want: (placeId: string, on: boolean) => {
     const { meId } = useApp.getState(), id = `${placeId}.${meId}`;

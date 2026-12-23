@@ -42,7 +42,7 @@ export type Routes = Record<string, Handler>;
 
 /** GET /t/<id>/api/docs?since&epoch&lang */
 export type DocsResponse = {
-  epoch: string; seq: number; me: { id: string; name: string; role: Role; passkey?: "create" | "confirm" }; roster: { id: string; name: string }[];
+  epoch: string; seq: number; me: { id: string; name: string; role: Role; passkey?: "create" | "confirm" }; roster: { id: string; name: string }[]; assistant?: true;
   lang: string; status: TripStatus;
   docs: { col: Collection; id: string; version: number; seq: number; deleted: boolean; data: Doc | null }[];
 };

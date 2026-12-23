@@ -77,7 +77,7 @@ const missing = await K.p.evaluate(() => [...document.querySelectorAll("#chips .
 ok("every category has a colour", !missing.length, missing.join());
 await K.p.addStyleTag({ content: "*{transition:none!important}" }); // measure the colours a chip ends at
 await cat(/Музеи/);
-if (!await K.count("#fpanel")) await K.click("#fToggle");
+if (!await K.count("#fpanel")) await K.click("#fOpen");
 await filter(/🌱/);
 for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
   await K.p.emulateMedia({ colorScheme });

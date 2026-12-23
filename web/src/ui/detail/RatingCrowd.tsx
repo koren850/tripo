@@ -11,7 +11,7 @@ export function RatingCrowd({ p }: { p: Place }) {
   return (
     <div className="rc" id="rc">
       {typeof p.rating === "number" && (
-        <div className="rcrow"><span className="starsbig" aria-label={t("{r} out of 5 stars", { r: p.rating.toFixed(1) })}>
+        <div className="rcrow"><span className="starsbig" role="img" aria-label={t("{r} out of 5 stars", { r: p.rating.toFixed(1) })}>
           {[1, 2, 3, 4, 5].map((i) => <span key={i} className={full >= i ? "on" : full >= i - 0.5 ? "half" : ""}>★</span>)}</span>
           <b>{p.rating.toFixed(1)}</b><span className="small">{p.ratingCount ? t("{n} reviews", { n: fmtN(p.ratingCount) }) : ""}{p.ratingSrc ? ` · ${p.ratingSrc}` : ""}</span></div>
       )}

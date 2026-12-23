@@ -1,0 +1,36 @@
+// Opening hours on a place's page: open now or not, and the week.
+import { useEffect, useState } from "react";
+import { allDay, dayName, hoursText, openState, tripClock, weekOf, type Hours } from "../../lib/open";
+import { niceDate, type Place } from "../../lib/places";
+import { field, locale, useT } from "../../i18n";
+
+/** "Open now, until 18:00": only for places with hours the app can read, in the trip's time. */
+export function OpenNow({ p }: { p: Place }) {
+  const t = useT(), [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(i); }, []);
+  const s = p.status === "closed" ? null : openState(p.open, tripClock());
+  if (!s) return null;
+  if (s.open) return <p className="opennow on" id="openNow">{s.until ? t("Open now, until {time}", { time: s.until }) : t("Open now")}</p>;
+  const { next } = s, at = next && { time: next.at, day: next.inDays === 1 ? t("tomorrow") : dayName(next.day, locale()) };
+  return (
+    <p className="opennow" id="openNow">{!at || !next ? (s.today ? t("Closed now") : t("Closed today")) : next.inDays === 0 ? t("Closed now, opens at {time}", at)
+      : s.today ? t("Closed now, opens {day} at {time}", at) : t("Closed today, opens {day} at {time}", at)}</p>
+  );
+}
+
+export function HoursBlock({ p }: { p: Place }) {
+  const t = useT(), open = p.open && typeof p.open === "object" ? p.open : {}, now = tripClock().day;
+  const week = weekOf(open).map(([a, b, h]) => [a, a === b ? dayName(a, locale()) : `${dayName(a, locale())} – ${dayName(b, locale())}`, h] as const);
+  const say = (h: Hours) => (!h.length ? t("Closed") : allDay(h) ? t("All day") : hoursText(h));
+  const other = Object.entries(open.except || {}).filter(([d]) => d >= now).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, 6);
+  if (!p.hours && !week.length && !other.length) return null;
+  return (
+    <div className="block"><h3>{t("Hours")}</h3>
+      {p.hours && <p>{field(p, "hours")}</p>}
+      {week.length + other.length > 0 && <dl className="week">
+        {week.map(([d, name, h]) => <div key={d}><dt>{name}</dt><dd>{say(h)}</dd></div>)}
+        {other.map(([d, h]) => <div key={d} className="other"><dt>{niceDate(d)}</dt><dd>{say(h)}</dd></div>)}
+      </dl>}
+    </div>
+  );
+}

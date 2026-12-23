@@ -12,6 +12,10 @@ const meOf = (s: object) => (s as Published).meId ?? null;
 export const roster = () => rosterOf(useApp.getState());
 /** Re-renders when someone joins, leaves or gets another name: call it wherever names are shown. */
 export const useRoster = () => useApp(rosterOf);
+/** Someone else is on the trip too. Until then the app shows nothing about people: no marks, meeting points or names. */
+export const useGroup = () => useApp((s) => rosterOf(s).length > 1);
+/** Up to this many people are named; of a larger group only how many. */
+export const FEW = 5;
 /** The id of the person signed in here. */
 export const useMyId = () => useApp(meOf);
 

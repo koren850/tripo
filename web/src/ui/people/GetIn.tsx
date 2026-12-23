@@ -16,7 +16,8 @@ export async function passkeySignIn(): Promise<In> {
     throw e instanceof Problem && e.code === "unauthorized" ? new Problem("old_passkey") : e;
   }
 }
-const open = (to: In) => { location.assign(to.slug ? `/${to.slug}/` : "/"); };
+/** The same page again keeps the rest of its address, so a link to one place still opens that place. */
+const open = (to: In) => { const path = to.slug ? `/${to.slug}/` : "/"; if (location.pathname === path) location.reload(); else location.assign(path); };
 
 /**
  * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".

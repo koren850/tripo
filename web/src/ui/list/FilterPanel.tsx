@@ -1,8 +1,8 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
 import { Fragment, useMemo } from "react";
 import { useApp, prefs, fxCount, NO_FX } from "../../data/store";
-import { QUICK, quickLabel, forWho } from "../../lib/places";
-import { nameOf, present, useMyId, useRoster } from "../../lib/roster";
+import { QUICK, byAssistant, quickLabel, forWho } from "../../lib/places";
+import { nameOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { useT } from "../../i18n";
 
 /** The quick filters this trip has places for (an active one always stays, so it can be turned off). */
@@ -16,7 +16,8 @@ export function useQuick() {
 export function FilterPanel() {
   const t = useT();
   const fx = useApp((s) => s.fx), places = useApp((s) => s.places), hideDone = useApp((s) => s.hideDone), hideClaude = useApp((s) => s.hideClaude), cat = useApp((s) => s.cat);
-  const me = useMyId(), roster = useRoster();
+  const me = useMyId(), roster = useRoster(), group = useGroup(), assistant = useApp((s) => s.assistant), quick = useQuick();
+  const picks = useMemo(() => assistant && [...places.values()].some(byAssistant), [places, assistant]);
   // The people some place suits: the viewer first, the others by name.
   const people = useMemo(() => {
     const ids = [...new Set([...places.values()].flatMap((p) => present(forWho(p))))];
@@ -27,13 +28,13 @@ export function FilterPanel() {
   const tog = (k: string, label: string) => <button className="chip sm" aria-pressed={!!fx[k]} onClick={() => set({ [k]: !fx[k] } )}>{label}</button>;
   return (
     <div className="fpanel" id="fpanel">
-      {people.length > 0 && <div className="fgroup"><span className="flabel">{t("Good for")}</span>
+      {group && people.length > 0 && <div className="fgroup"><span className="flabel">{t("Good for")}</span>
         {people.map((id) => <button key={id} className="chip sm" aria-pressed={fx.who === id} onClick={() => set({ who: fx.who === id ? "" : id })}>{id === me ? t("Me") : nameOf(id)}</button>)}</div>}
-      <div className="fgroup"><span className="flabel">{t("Only")}</span>
-        {useQuick().map((q) => <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${quickLabel(q)}`)}</Fragment>)}</div>
+      {quick.length > 0 && <div className="fgroup"><span className="flabel">{t("Only")}</span>
+        {quick.map((q) => <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${quickLabel(q)}`)}</Fragment>)}</div>}
       <div className="fgroup"><span className="flabel">{t("Hide")}</span>
         <button className="chip sm" id="hideDone" aria-pressed={hideDone} onClick={() => useApp.setState({ hideDone: !hideDone })}>✓ {t("Hide done")}</button>
-        {cat !== "claude" && <button className="chip sm" id="hideClaude" aria-pressed={hideClaude} onClick={() => prefs.hideClaude(!hideClaude)}>✨ {t("Claude picks")}</button>}
+        {cat !== "claude" && (picks || (assistant && hideClaude)) && <button className="chip sm" id="hideClaude" aria-pressed={hideClaude} onClick={() => prefs.hideClaude(!hideClaude)}>✨ {t("Assistant’s picks")}</button>}
         {fxCount(fx) > 0 && <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>{t("Clear filters")}</button>}
       </div>
     </div>

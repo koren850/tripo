@@ -9,6 +9,7 @@ import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
 import { field, lang, useT } from "../i18n";
 import { BackBtn } from "./views";
+import { removePlace } from "./detail/remove";
 import { pinFromLink, isLink } from "../../../lib/maplink.js";
 
 export function FormHead() {
@@ -189,7 +190,7 @@ export default function FormBody() {
       {!stay && SUBS[f.cat] && <label>{t("Sub-category")}<select id="f-sub" value={f.sub} onChange={up("sub")}>
         <option value="">—</option>{SUBS[f.cat].map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
       </select></label>}
-      {!stay && (
+      {!stay && everyone.length > 1 && (
         <div className="lbl">{t("Good for")}
           <div className="guests" id="f-for">
             {everyone.map(({ id: who, name }) => (
@@ -284,7 +285,7 @@ export default function FormBody() {
       {confirmDel && id && isOwner && (
         <div id="f-confirm" className="note"><b>{t("Delete “{name}”?", { name: field(start, "name") })}</b> {t("This removes it for everyone. You can bring it back from Activity.")}
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn danger" id="f-del2" onClick={() => { db.deletePlace(id); useApp.setState({ view: "list", sel: null }); toast(t("Deleted")); }}>{t("Delete")}</button>
+            <button type="button" className="btn danger" id="f-del2" onClick={() => removePlace(id, field(start, "name"))}>{t("Delete")}</button>
             <button type="button" className="btn" id="f-keep" onClick={() => setConfirmDel(false)}>{t("Keep")}</button>
           </div>
         </div>
