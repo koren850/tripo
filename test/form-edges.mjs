@@ -74,8 +74,11 @@ await save(); await A.gone("#f"); await sleep(1500);
 let d = await place("pastelaria");
 ok("a draft written in another language is saved in that language, and the original stays", d.name === "Pastelaria Exemplo" && d.about === "Custard tarts warm from the oven." && d.tips === "Go early" && d.tr?.ru?.tips === "Черновик" && d.tr.ru.name === "Пекарня", JSON.stringify({ name: d.name, about: d.about, tips: d.tips, tr: d.tr }));
 // the person chooses another language on another device while the form is open here: the phone hears of it when it connects again
+const live = /** @type {any[]} */ ([]);
+await A.ctx.routeWebSocket(/\/api\/live/, (ws) => { live.push(ws); ws.connectToServer(); });
+await lang("en"); await A.live();
 const switched = async (l) => {
-  await A.api("POST", "me", { lang: l }); await A.ctx.setOffline(true); await A.gone(".livedot.on"); await A.ctx.setOffline(false);
+  await A.api("POST", "me", { lang: l }); await live.at(-1).close();
   if (!await A.until((x) => document.documentElement.lang === x, l, 60_000)) throw new Error(`the app didn't switch to ${l}`);
 };
 await edit("pastelaria"); await p.fill("#f-hours", "Open from nine");
