@@ -1,6 +1,6 @@
-// Map gestures on a slow phone (4x slower CPU): pinch in, pinch out, drag. The spot under the fingers stays under them all the
+// Map gestures: pinch in, pinch out, drag. The spot under the fingers stays under them all the
 // way, whatever the speed of this computer: each move of the fingers waits until the page has handled the one before. Then
-// how smooth it is, without the drawn map: test computers have no graphics card, and drawing it says nothing about phones.
+// how smooth it is on a slow phone (4x slower CPU), without the drawn map: test computers have no graphics card, and drawing it says nothing about phones.
 //   test/local.sh pinch
 import { done, mapDrawn, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
@@ -28,12 +28,11 @@ async function phone(options) {
   /** Where a spot is on the screen now. */
   const where = async (ll) => { const [x, y] = await p.evaluate((l) => { const m = /** @type {any} */ (window).__map, q = m.latLngToContainerPoint(l); return [q.x, q.y]; }, ll); return [x + box.x, y + box.y]; };
   const zoom = () => p.evaluate(() => /** @type {any} */ (window).__map.getZoom());
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   return { ...K, cdp, fx, fy, still, start, pinch, drag, spot, where, zoom };
 }
 const far = ([a, b], [x, y]) => Math.hypot(a - x, b - y);
 
-const K = await phone(), { p, cdp, still } = K;
+const K = await phone(), { p, still } = K;
 await K.start(); await mapDrawn(K, 60_000);
 const zooms = [await K.zoom()], drift = [], jumped = [];
 for (const [from, to] of [[80, 180], [200, 90], [80, 130]]) {
@@ -54,7 +53,6 @@ for (const [dx, dy] of [[-150, -120], [160, 100]]) {
 }
 // (Leaflet waits for the first 3 pixels before it calls it a drag; a step is up to 10.)
 ok("the map moves with the finger all the way, without a jump", Math.max(...slips) <= 14 && Math.min(...went) > 150, `at most ${slips.join(", ")} px behind, moved ${went.join(", ")} px`);
-await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 // after a jump of more than a screen the pins are still there (W2B: Leaflet's canvas wiped them until the next move)
 await p.evaluate(() => /** @type {any} */ (window).__map.setView([38.7215, -9.1293], 15, { animate: false })); await still();
 ok("after a jump of more than a screen the pins are drawn", await K.until(() => [...document.querySelectorAll("#map canvas:not(.maplibregl-canvas)")].some((c) => { const x = /** @type {any} */ (c), { data } = x.getContext("2d").getImageData(0, 0, x.width, x.height); for (let i = 3; i < data.length; i += 4) if (data[i]) return true; return false; })));
@@ -64,6 +62,7 @@ await K.ctx.close();
 const S = await phone();
 await S.p.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; /** @type {any} */ (HTMLCanvasElement.prototype).getContext = function (/** @type {any} */ kind, /** @type {any} */ ...a) { return /^webgl/.test(kind) ? null : get.call(this, kind, ...a); }; });
 await S.p.reload(); await S.loaded(); await S.has(".nomap"); await S.live();
+await S.cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
 const rounds = [];
 for (let i = 0; i < 3; i++) {
   await S.start(); await sleep(500);

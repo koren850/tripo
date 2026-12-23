@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium, devices, webkit } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
+import { TILE_HOST } from "../lib/geo.js";
 import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
 import { keep, watch } from "./evidence.mjs";
 import { sampleArchive } from "./fixtures/sample.mjs";
@@ -107,6 +108,10 @@ export async function device({ model = "Pixel 7", worker = false, who = "a stran
 }
 // The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.
 const NO_WORKER = /Worker failed to load/;
+// What Safari's engine calls a request that got no answer because there is no connection or the page is being left (Chromium's
+// ERR_… below), to the map or to our own site. The app handles both. A map that is really refused is not drawn, and other
+// checks look at that.
+const UNANSWERED = new RegExp(`^(Fetch API cannot load )?\\S*(${[TILE_HOST, BASE].map((u) => new URL(u).host.replaceAll(".", "\\.")).join("|")})/\\S* due to access control checks`);
 /** Another tab of the same phone. */
 export async function tab(d) {
   const p = await d.ctx.newPage();
@@ -116,7 +121,7 @@ export async function tab(d) {
     let last = "";
     new MutationObserver(() => { const now = document.querySelector("#toast")?.textContent || ""; if (now && now !== last) said.push(now); last = now; }).observe(document, { childList: true, subtree: true, characterData: true });
   });
-  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what)) d.errors.push(what); });
+  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what) && !UNANSWERED.test(what)) d.errors.push(what); });
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text()) && !NO_WORKER.test(m.text())) d.errors.push(m.text()); });
   /** What came in over the live connection. */
   const news = /** @type {any[]} */ ([]);
