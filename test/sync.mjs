@@ -39,17 +39,24 @@ await A.live(); await B.live();
 await A.ctx.setOffline(true);
 await wish(A, "tasca");
 ok("an offline edit is stored", await until(async () => (await queue(A)).length === 1), JSON.stringify(await queue(A)).slice(0, 300));
-let refuse = true;
-await A.ctx.route(PATCHES("tasca"), (r) => (refuse ? r.fulfill({ status: 400, contentType: "application/json", body: '{"error":"invalid_field","message":"test refusal"}' }) : r.fallback()));
+await A.ctx.route(PATCHES("tasca"), (r) => r.fulfill({ status: 400, contentType: "application/json", body: '{"error":"invalid_field","message":"test refusal"}' }));
 await A.ctx.setOffline(false);
 ok("a refused edit: a “not saved” button appears, and nothing is left waiting", await A.says("#notSaved", "1 change not saved", 40_000) && await sent(A), await A.text("#notSaved"));
 await A.p.reload(); await A.loaded();
 ok("the list survives a reload", await unsaved(A));
 const why = await listed(A);
 ok("it says why", why.includes("test refusal"), why);
-refuse = false;
+await A.ctx.unroute(PATCHES("tasca"));
+// The server has the edit before the phone knows: the answer is held here, to look at both moments.
+let answer = () => {}, saved = () => {}; const mayAnswer = new Promise((r) => { answer = () => r(0); }), isSaved = new Promise((r) => { saved = () => r(0); });
+await A.ctx.route(PATCHES("tasca"), async (r) => { const res = await r.fetch(); saved(); await mayAnswer; await r.fulfill({ response: res }); });
 await A.p.getByRole("button", { name: "Try again" }).click();
-ok("trying again sends it", await A.gone("#notSaved") && await sent(A) && await until(async () => (await place("tasca")).must === true) && !(await waiting(A)).length);
+await isSaved;
+ok("trying again sends it", (await place("tasca")).must === true);
+ok("…it stays on the phone until the answer is there", (await queue(A)).length === 1);
+answer();
+ok("…and then nothing is left, waiting or refused", await until(async () => !(await waiting(A)).length) && await A.gone("#notSavedList") && await sent(A) && !await A.count("#notSaved"), JSON.stringify(await waiting(A)));
+await A.ctx.unroute(PATCHES("tasca"));
 
 // 3. The place is gone (404): what was typed is shown, and Discard removes it.
 await A.ctx.route(PATCHES("pastelaria"), (r) => r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not_found"}' }));
