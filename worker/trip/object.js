@@ -207,6 +207,7 @@ export class Trip extends DurableObject {
     if (!STATUSES.includes(/** @type {any} */ (status))) return fail("invalid_argument", `status: one of ${STATUSES.join(", ")}`);
     const { db } = this, old = getMeta(db, "status"), now = Date.now();
     if (status !== old) {
+      if (getMeta(db, "erasing")) return fail("trip_deleted", "it can't be brought back any more: it is being erased");
       db.tx(() => { setMeta(db, "status", status); setMeta(db, "deleted_at", status === "deleted" ? now : null); });
       if (status !== "deleted") this.broadcast({ type: "status", status });
       else for (const ws of this.ctx.getWebSockets()) bye(ws, 4010, "deleted");
@@ -234,6 +235,7 @@ export class Trip extends DurableObject {
     if (!this.open()) return;
     await this.ctx.storage.setAlarm(now + DAY); // first, so that an error below doesn't end the chain
     if (getMeta(db, "status") === "deleted" && Number(getMeta(db, "deleted_at")) <= now - TRASH_DAYS * DAY) {
+      setMeta(db, "erasing", now); // nothing waits between the check and this: from here on setStatus refuses to bring it back
       await this.registry.forget(this.tripId); // first: if this object is then not emptied, tomorrow's alarm does it
       this.opened = false;
       await this.ctx.storage.deleteAll(); // the alarm too

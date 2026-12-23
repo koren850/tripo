@@ -53,6 +53,22 @@ test("a deleted trip is erased after its days in the trash, not before, and not 
   assert.deepEqual([did, storage.alarm], [["forgot sampletrip", "erased"], null]);
 });
 
+test("once erasing has started a trip can't be brought back, and a failure is finished by the next alarm", async () => {
+  const { o, db, storage, registry, did } = await made(), said = [], forget = registry.forget, erase = storage.deleteAll;
+  await o.setStatus("deleted");
+  setMeta(db, "deleted_at", Date.now() - (TRASH_DAYS + 1) * DAY);
+  registry.forget = async (id) => { for (const s of ["active", "archived"]) said.push((await o.setStatus(s)).error); await forget(id); };
+  storage.deleteAll = async () => { throw new Error("away"); };
+  await assert.rejects(o.alarm());
+  assert.deepEqual([said, did, getMeta(db, "status")], [["trip_deleted", "trip_deleted"], ["forgot sampletrip"], "deleted"]);
+  assert.equal((await o.setStatus("active")).error, "trip_deleted", "also between the two alarms");
+  assert.ok((await o.setStatus("deleted")).ok, "a repeat still changes nothing");
+  assert.ok(storage.alarm > Date.now() + DAY / 2, "tried again tomorrow");
+  storage.deleteAll = erase;
+  await o.alarm();
+  assert.deepEqual([did, storage.alarm], [["forgot sampletrip", "forgot sampletrip", "erased"], null]);
+});
+
 test("the daily clean-up removes old writes, expired pins and unused uploads, and survives an error in one of them", async () => {
   const { o, db } = await made(), old = Date.now() - 40 * DAY, photo = "a".repeat(32);
   db.run("INSERT INTO ops (op_id, at, result) VALUES ('op-old-01', ?, '{}'), ('op-new-01', ?, '{}')", old, Date.now());
