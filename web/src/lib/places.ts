@@ -302,5 +302,19 @@ export const niceDate = (d?: string) => {
   return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long" }).format(new Date(+m[1], +m[2] - 1, +m[3]));
 };
 export const tagsOf = (p: Place) => (Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === "string") : []);
+/** The keywords typed in the form (comma separated). One that is stored already stays exactly as stored: imported ones can
+ *  have capitals, commas or more than 40 characters. Only new ones are made lower case and cut, and only while there is room. */
+export function typedTags(text: string, stored: string[]): string[] {
+  const parts = (x: string) => x.toLowerCase().split(",").map((y) => y.trim()).filter(Boolean);
+  const words = parts(text), known = stored.map((tag) => ({ tag, its: parts(tag) })).filter((k) => k.its.length).sort((a, b) => b.its.length - a.its.length);
+  const keep: string[] = [], fresh: string[] = [];
+  for (let i = 0; i < words.length;) {
+    const hit = known.find((k) => k.its.every((w, n) => w === words[i + n]));
+    if (hit) keep.push(hit.tag); else fresh.push(words[i].slice(0, 40).trim());
+    i += hit ? hit.its.length : 1;
+  }
+  const old = new Set(keep);
+  return [...old, ...[...new Set(fresh)].filter((x) => !old.has(x)).slice(0, Math.max(0, 40 - old.size))];
+}
 
 setCategories(null); // the defaults, until the trip's settings arrive

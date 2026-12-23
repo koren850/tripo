@@ -6,7 +6,7 @@ import { useApp } from "../data/store";
 import { db, uploadPhoto } from "../data/sync";
 import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
-import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, forWho, listChanges, type Place } from "../lib/places";
+import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
 import { field, lang, useT } from "../i18n";
 import { BackBtn } from "./views";
 import { pinFromLink, isLink } from "../../../lib/maplink.js";
@@ -112,12 +112,11 @@ export default function FormBody() {
     }
     return { text, body, own };
   };
-  /** The lists, each [as stored, as wanted]. A keyword that only differs in capitals stays as it is stored. */
+  /** The lists, each [as stored, as wanted]. */
   const lists = () => {
-    const was = tagsOf(start), low = (x: string) => x.trim().toLowerCase();
-    const typed = [...new Set(f.tags.split(",").map((x) => low(x).slice(0, 40).trim()).filter(Boolean))].slice(0, 40);
+    const was = tagsOf(start);
     return {
-      tags: (f.tags === opened.f.tags ? [was, was] : [was, typed.map((x) => was.find((y) => low(y) === x) ?? x)]) as [string[], string[]],
+      tags: (f.tags === opened.f.tags ? [was, was] : [was, typedTags(f.tags, was)]) as [string[], string[]],
       imgs: [opened.imgs, imgs] as [string[], string[]],
       ...(stay ? { guests: [opened.guests, guests] as [string[], string[]] } : { for: [opened.forList, forList] as [string[], string[]] }),
     };

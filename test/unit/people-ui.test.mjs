@@ -10,7 +10,7 @@ import { checkWrite } from "../../lib/schema.js";
 registerHooks({ resolve: (s, c, next) => (s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
   ? next(s === "../i18n" ? "../i18n/index.ts" : `${s}.ts`, c) : next(s, c)) });
 const { useApp } = await import("../../web/src/data/store.ts");
-const { byAssistant, homeOf, linksOf, listChanges, stayLabel, blobUrl, imgSrc, setPhotoBase } = await import("../../web/src/lib/places.ts");
+const { byAssistant, homeOf, linksOf, listChanges, stayLabel, typedTags, blobUrl, imgSrc, setPhotoBase } = await import("../../web/src/lib/places.ts");
 const { mayEdit, mayNote, nameOf, namesOf, present } = await import("../../web/src/lib/roster.ts");
 const { liveMeets } = await import("../../web/src/lib/meets.ts");
 const { parseQuery, score } = await import("../../web/src/lib/search.ts");
@@ -62,6 +62,22 @@ test("list changes: two people's edits of one list both land, and the server tak
   const theirs = applyPatch(stored, listChanges({ tags: [stored.tags, ["wine", "view", "cheap"]] }));
   const both = applyPatch(theirs, mine);
   assert.deepEqual([both.tags, both.guests, both.imgs], [["wine", "cheap", "late"], ["p1", "p2"], undefined]);
+});
+
+test("keywords: a stored one stays as it is, however long; only new ones are cut", () => {
+  const long = "Traditional corner restaurant with live music", stored = [long, "Wine", "bread, cheese"], box = stored.join(", ");
+  assert.ok(long.length > 40);
+  assert.deepEqual(typedTags(box, stored), stored);
+  const change = listChanges({ tags: [stored, typedTags(`${box}, New , new,`, stored)] });
+  assert.deepEqual(change, { $add: { tags: ["new"] } });
+  const { body, error } = checkWrite("places", "x", "patch", { notes: "hi", ...change });
+  assert.equal(error, undefined);
+  assert.deepEqual(applyPatch({ name: "Taverna", cat: "food", tags: stored }, body).tags, [...stored, "new"]);
+  assert.deepEqual(typedTags(`wine, ${"x".repeat(50)}`, stored), ["Wine", "x".repeat(40)]);
+  assert.deepEqual(typedTags("", stored), []);
+  // more than fit (an import can keep them): none of the stored ones is lost
+  const many = Array.from({ length: 42 }, (_, i) => `k${i}`);
+  assert.deepEqual(typedTags(`${many.join(", ")}, new`, many), many);
 });
 
 test("links: titles or the site's name; old Instagram codes still work; only web addresses", () => {
