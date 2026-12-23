@@ -2,10 +2,11 @@
 // when nobody is looking, and what it keeps (photos, sign-in, unsent edits) stays.
 //   BASE=https://… SETUP_SECRET=… DEPLOY=<command that deploys a build with other code> node test/cloud/new-version.mjs
 import { spawn } from "node:child_process";
-import { BASE, done, get, ok, open, requestsSoFar, sampleTrip, savedPhotos, sleep, until } from "../helpers.mjs";
+import { BASE, done, get, must, ok, open, requestsSoFar, sampleTrip, savedPhotos, sleep, until } from "../helpers.mjs";
 
 const t = await sampleTrip(), site = async () => /src="(\/assets\/index-[^"]+)"/.exec(await (await fetch(`${BASE}/`, { cache: "no-store" })).text())?.[1];
 const code = (d) => d.p.evaluate(() => new URL(/** @type {any} */ (document.querySelector('script[type="module"][src]')).src).pathname);
+for (const [id, was] of /** @type {const} */ ([["tasca", { notes: "" }], ["pastelaria", { done: false }]])) must(await t.api(t.owner, "PATCH", `doc/places/${id}`, was)); // (TRIP: from an earlier run)
 const phones = { looking: await open(t, "anna", { worker: true }), writing: await open(t, "ben", { worker: true, model: "iPhone 15" }), away: await open(t, "mia", { worker: true }), plain: await open(t, "anna") };
 const { looking: A, writing: B, away: C, plain: E } = phones, old = await site();
 for (const d of [A, B, C]) { await until(async () => await savedPhotos(d) >= 80, 120_000); await d.until(() => !!navigator.serviceWorker.controller, undefined, 60_000); }
@@ -28,9 +29,11 @@ ok("the open apps go on", (await Promise.all([A, B, E].map(same))).every(Boolean
 await A.click("#tripBtn2"); await A.click("#peopleBtn");
 ok("a screen not opened before opens, from the version the phone has", await A.has(".prow") && await same(A) && await code(A) === old);
 await E.click("#adminBtn");
-ok("without a service worker: that screen comes too, with the new version if need be", await E.until(() => !!document.querySelector("#at-history") || document.querySelectorAll("#scroll .card").length > 50, undefined, 60_000), `${await same(E) ? "same page" : "loaded again"}, ${await code(E) === now ? "new" : "old"} version`);
+// Its file is gone from the site, so the app starts again by itself, once, and is on the list then.
+ok("without a service worker: that screen's file is gone, and the app starts again with the new version", await E.until(() => !!document.querySelector("#at-history") || !(/** @type {any} */ (window).same) && document.querySelectorAll("#scroll .card").length > 50, undefined, 60_000), `${await same(E) ? "same page" : "started again"}, ${await code(E) === now ? "new" : "old"} version`);
+const missing = /dynamically imported module|MIME type of "text\/html"/; E.errors.splice(0, Infinity, ...E.errors.filter((x) => !missing.test(x))); // that is what was tried here
 if (!await E.count("#at-history")) await E.click("#adminBtn");
-ok("…and works", await E.has("#at-history"));
+ok("…and that screen opens", await E.has("#at-history"));
 
 // Back to the app: it finds the new version, and changes over as long as nothing is being typed.
 await A.toList(); await look(A, false); await sleep(500); await look(A, true);

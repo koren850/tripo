@@ -3,7 +3,7 @@
 //   BASE=https://… SETUP_SECRET=… REAL_MAP=1 SHOTS=<folder> node test/cloud/map.mjs
 // Saving asks OpenFreeMap for some 200 files, within its terms (lib/geo.js, OFFLINE). Run it seldom.
 import { mkdirSync } from "node:fs";
-import { BASE, REAL_MAP, device, docs, done, mapColours, mapDrawn, ok, open, requestsSoFar, sampleTrip, saveMap, savedMapFiles, savedPhotos, sleep, until } from "../helpers.mjs";
+import { BASE, REAL_MAP, device, done, mapColours, mapDrawn, ok, open, requestsSoFar, sampleTrip, saveMap, savedMapFiles, savedPhotos, sleep, until } from "../helpers.mjs";
 
 if (!REAL_MAP) { console.log("  ✗ run it with REAL_MAP=1"); process.exit(1); }
 const t = await sampleTrip(), dir = process.env.SHOTS || "test/shots";
@@ -58,7 +58,7 @@ await shots("laptop-dark", { ...laptop, colorScheme: "dark" }, false);
   const [, lat, lng] = /(-?\d+\.\d+), (-?\d+\.\d+)/.exec(spot) || [];
   ok("…its pin is where the tower stands (38.6916, -9.2160)", Math.abs(Number(lat) - 38.6916) < 0.003 && Math.abs(Number(lng) + 9.216) < 0.003, `${name}: ${spot}`);
   await D.click('#f button[type="submit"]');
-  ok("…and it is saved", !!await until(async () => (await docs(t)).some((d) => d.col === "places" && d.data.name === name && Math.abs(d.data.lat - Number(lat)) < 1e-4)));
+  ok("…and it is saved", !!await until(async () => (await D.api("GET", "docs")).body.docs.some((d) => d.col === "places" && d.data.name === name && Math.abs(d.data.lat - Number(lat)) < 1e-4)));
   await D.ctx.close();
 }
 

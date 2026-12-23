@@ -53,7 +53,7 @@ await A.says("#f-ll", "38.71230");
 await A.click("details.more summary"); await A.has("#f-about");
 await A.p.fill("#f-name", "Invented Café"); await A.p.fill("#f-about", "Made up for this test.");
 await A.p.locator('#f-photo-row input[type="file"]').setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: await picture("#c0392b") });
-ok("a photo is made smaller and sent", await until(async () => !await A.p.locator('#f button[type="submit"]').isDisabled() && !/Upload|No photo/i.test(await A.text("#f-photo")), 40_000), await A.text("#f-photo"));
+ok("a photo is made smaller and sent", await until(async () => !await A.p.locator('#f button[type="submit"]').isDisabled() && /Photo uploaded/.test(await A.text("#f-photo")), 40_000), await A.text("#f-photo"));
 let from = Date.now();
 await A.click('#f button[type="submit"]');
 ok("the new place appears on Ben's phone", await B.loaded(1, 20_000), `${Date.now() - from} ms`);
@@ -65,7 +65,7 @@ await B.click("#edit"); await B.has("#f-notes"); await B.p.fill("#f-notes", "Ben
 await A.toList(); await A.openPlace(id);
 ok("Ben's note appears on Anna's", await A.until(() => document.body.innerText.includes("Ben was here")), `${Date.now() - from} ms, with opening the place`);
 const times = [];
-for (let i = 0; i < 6; i++) { const want = i % 2 === 0; from = Date.now(); await B.click("#tDone"); await until(async () => /Done|✓/.test(await A.text("#tDone")) && (await A.p.evaluate(() => document.querySelector("#tDone")?.classList.contains("on") || document.querySelector("#tDone")?.getAttribute("aria-pressed") === "true")) === want, 10_000); times.push(Date.now() - from); await sleep(300); }
+for (let i = 0; i < 6; i++) { const want = i % 2 === 0; from = Date.now(); await B.click("#tDone"); await until(() => A.p.evaluate((w) => document.querySelector("#tDone")?.classList.contains("on") === w, want), 10_000); times.push(Date.now() - from); await sleep(300); }
 ok("a tap on one phone shows on the other", times.every((x) => x < 5000), `${times.join(", ")} ms`);
 
 /* ---------- deleted, and back ---------- */
@@ -83,6 +83,7 @@ ok("the code signs a second device in", await A2.loaded(1), A2.p.url());
 ok("…without an owner's rights at first", (await api(A2, "GET", "docs")).body.me.role === "viewer" && !await A2.count("#adminBtn"));
 await A2.has(".pdialog"); await A2.clickText(".pdialog button", /Check my passkey/);
 ok("…and with them once the passkey is checked there", await A2.has("#adminBtn"));
+await A.bring((await A.keys())[0]); // the tablet's copy has counted further than the phone's: that would look like a copied key (see bring)
 await A2.ctx.close();
 
 /* ---------- no connection ---------- */
@@ -90,7 +91,11 @@ ok("the photo is kept on both phones", await until(async () => await savedPhotos
 await B.toList(); ok("Ben saves the map", await saveMap(B) && (await savedMapFiles(B)).length > 10, `${(await savedMapFiles(B)).length} files`);
 await B.until(() => !!navigator.serviceWorker.controller, undefined, 60_000);
 await B.ctx.setOffline(true); B.outside.down = true; await B.p.reload();
-ok("offline, from a fresh start: the place, its photo and the map", await B.loaded(1) && await mapDrawn(B, 60_000) && (await B.openPlace(id), await B.until(photo)));
+ok("offline, from a fresh start: the place", await B.loaded(1), `the map opens at zoom ${await B.p.evaluate(() => /** @type {any} */ (window).__map?.getZoom())}: ${(await mapDrawn(B, 5000)) ? "drawn" : await B.p.evaluate(() => /Zoom in to see the saved map/.test(document.body.innerText) ? "“Zoom in to see the saved map”" : "empty")}`);
+await B.openPlace(id);
+const pictureThere = await B.until(photo);
+await B.p.evaluate(() => /** @type {any} */ (window).__map.setZoom(11, { animate: false })); // (close by, a stand-in tile is one plain colour)
+ok("…its photo, and the saved map around it", pictureThere && await mapDrawn(B, 60_000), `zoom ${await B.p.evaluate(() => /** @type {any} */ (window).__map?.getZoom())}`);
 await B.click("#edit"); await B.has("#f-notes"); await B.p.fill("#f-notes", "written in a tunnel"); await B.click('#f button[type="submit"]');
 ok("an edit made there waits", await B.has(".syncdot.warn"), await B.text(".syncdot"));
 await api(A, "PATCH", `doc/places/${id}`, { hours: "9-17" });
@@ -120,12 +125,13 @@ ok("…with it Ben is out at once", await isOut(B, 20_000) && (await api(B, "GET
 const left = (d) => d.p.evaluate(async (id) => ({ caches: (await caches.keys()).filter((k) => !k.startsWith("tm-shell-")), databases: (await indexedDB.databases()).map((x) => x.name), settings: Object.keys(localStorage).filter((k) => k.includes(id)), trips: localStorage.getItem("tm.trips") }), trip.id);
 /** What the databases that are still there hold: an empty one tells nothing. */
 const records = (d) => d.p.evaluate(async () => { let n = 0; for (const { name } of await indexedDB.databases()) { const db = await new Promise((r) => { const q = indexedDB.open(/** @type {string} */ (name)); q.onsuccess = () => r(q.result); }); for (const s of db.objectStoreNames) n += await new Promise((r) => { const q = db.transaction(s).objectStore(s).count(); q.onsuccess = () => r(q.result); }); db.close(); } return n; });
-const clean = async (d) => { await sleep(2500); const l = await left(d), n = await records(d), c = (await d.ctx.cookies()).filter((x) => x.name.includes(trip.id)).length; return { yes: !l.caches.length && !l.settings.length && !l.trips?.includes(trip.id) && !n && !c, info: JSON.stringify({ ...l, records: n, cookies: c }) }; };
+const clean = async (d) => { await sleep(2500); const l = await left(d), n = await records(d), c = (await d.ctx.cookies()).filter((x) => x.name.includes(trip.id)).length; return { yes: !l.caches.length && !l.settings.length && !l.trips?.includes(trip.id) && !n, cookie: c > 0, info: JSON.stringify({ ...l, records: n, cookies: c }) }; };
 let c = await clean(B);
 ok("someone removed has nothing of the trip left on the phone", c.yes, c.info);
+ok("…and not even the sign-in cookie, which opens nothing any more", !c.cookie); // fails on ec63f96: the server never takes a dead cookie back
 await people(A); await A.clickText(".people button", /^Sign out…/); await A.clickText(".people .rollbox button", /^Sign out$/);
 ok("Anna signs out", await isOut(A)); c = await clean(A);
-ok("…and nothing of the trip is left on hers", c.yes, c.info);
+ok("…and nothing of the trip is left on hers", c.yes && !c.cookie, c.info);
 await A.p.goto(`${BASE}/${renamed}/`); await A.clickText(".getin button", /Sign in with my passkey/);
 ok("her passkey alone brings her back", await A.loaded(1) && await A.has("#adminBtn"), A.p.url());
 

@@ -193,7 +193,9 @@ export async function existingTrip(slug) {
   const host = await freshHost(), { id } = must(await host.get("/api/trips")).trips.find((t) => t.slug === slug);
   const owner = await join(phone(), must(await host.post(`/api/trips/${id}/owner-link`)).join);
   owner.key = await createPasskey(owner, `/t/${id}/api`);
-  return { id, slug, owner, api: (p, m, path, b, h) => p.call(m, `/t/${id}/api/${path}`, b, h) };
+  const api = (p, m, path, b, h) => p.call(m, `/t/${id}/api/${path}`, b, h);
+  for (const p of must(await api(owner, "GET", "people"))) if (p.devices?.length) must(await api(owner, "POST", `people/${p.id}/signout`)); // room for this test's phones (not the one asking)
+  return { id, slug, owner, api };
 }
 /** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. more: further
  *  places, as [id, data]. */
