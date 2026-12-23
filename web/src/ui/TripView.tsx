@@ -54,7 +54,7 @@ function Brief({ text }: { text: string }) {
 
 export function TripBody() {
   const t = useT();
-  const brief = useApp((s) => s.brief), loaded = useApp((s) => s.loaded), canEdit = useApp((s) => mayEdit(s.role));
+  const assistant = useApp((s) => s.assistant), brief = useApp((s) => s.brief), loaded = useApp((s) => s.loaded), canEdit = useApp((s) => mayEdit(s.role));
   // The draft, and the text as it was when editing started.
   const [editing, setEditing] = useState<{ was: string; draft: string } | null>(null);
   const text = field(brief as Record<string, unknown> | null, "text");
@@ -77,7 +77,7 @@ export function TripBody() {
     <>
       <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
       <LangPicker />
-      <p className="small">{t("Flights, stays, bookings and to-dos. Claude reads this too, so keep it up to date.")}</p>
+      <p className="small">{t("Flights, stays, bookings and to-dos.")}{assistant && ` ${t("An assistant reads this too, so keep it up to date.")}`}</p>
       <div className="brief" id="briefView">{text ? <Brief text={text} /> : loaded ? t("Nothing here yet.") : t("Loading…")}</div>
       <div className="row" style={{ marginTop: 10 }}>
         {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text })}>{t("Edit")}</button>}

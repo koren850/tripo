@@ -35,7 +35,12 @@ chmod 600 ~/lisbon-token
 node scripts/mcp.mjs https://<site> ~/lisbon-token get_instructions
 node scripts/mcp.mjs https://<site> ~/lisbon-token get_place '{"id": "some-place"}'
 node scripts/mcp.mjs https://<site> ~/lisbon-token --batch jobs.json      # [{"tool": "…", "args": {…}}, …]
+node scripts/mcp.mjs https://<site> ~/lisbon-token --places               # every place, all pages
 ```
+
+### Photos from other sites
+An assistant can add photos only from Wikimedia Commons, with their author and licence. To allow more sites, set the Worker's variable
+`PHOTO_HOSTS`, e.g. `images.example.org, *.example.net`. For those the assistant must send the `credit` itself, so add only sites whose photos you may use.
 
 ## Backups
 Cloudflare keeps the data safe, but not from mistakes, or from an account that gets lost.

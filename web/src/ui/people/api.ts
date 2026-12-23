@@ -14,6 +14,7 @@ export type Person = {
   max_devices?: number; revoked_at?: number | null; owner_until?: number | null; passkeys?: number; connected?: boolean;
   invite?: Invite | null; devices?: Device[];
 };
+export type Allow = { delete?: boolean; settings?: boolean };
 export type PasskeyRow = { id: string; label: string | null; created_at: number; last_used: number | null };
 export type Trip = { id: string; slug: string | null };
 
@@ -69,6 +70,8 @@ export function peopleApi(tripId: string) {
     endInvite: (id: string) => call("DELETE", `${at}/invites/${encodeURIComponent(id)}`),
     addAssistant: (name: string) => call<{ person: Person; token: string }>("POST", `${at}/people`, { name, role: "assistant" }),
     newToken: (id: string) => call<{ person: { id: string }; token: string }>("POST", `${one(id)}/token`, {}),
+    /** What assistants may do besides adding and changing places. Send only what changes: another owner may have changed the rest. */
+    allowAssistants: (allow: Allow) => call<{ version: number; data: { assistant?: Allow } }>("PATCH", `${at}/doc/trip/config`, { assistant: allow }),
     signEveryoneOut: (assistants: boolean) => call<{ signedOut: number }>("POST", `${at}/admin/lockdown`, { assistants }),
     code: () => call<{ code: string; expires_at: number }>("POST", `${at}/me/code`, {}),
     leave: () => call("DELETE", `${at}/me`),

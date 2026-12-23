@@ -15,7 +15,7 @@ the map good. It ends with a full worked example.
 | `node scripts/mcp.mjs <site> <token file> <tool> '<json>'` | scripts, and LLMs without MCP | the same tools; `--batch jobs.json` runs a list of `{tool, args}` |
 
 An owner makes the connector's address under **People → Add an assistant…**. For what this page describes it also needs *change settings*,
-under Settings → *What assistants may do*: turn that on for the setting up, and off again afterwards if you like.
+under People → *What assistants may also do*: turn that on for the setting up, and off again afterwards if you like.
 
 Every change is checked by the server. A bad value comes back with a message that says what is allowed. Every change is
 also in the history and can be undone.
@@ -135,7 +135,8 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 - Always set `short` (3–8 plain words), `sub`, `for` (who it suits), and the trip's `extra` fields.
 - **Hikes and routes** are one pin, at the trailhead or start. Put the route page (e.g. a hiking portal or an
   OpenStreetMap relation) in `sources`. Put the parking or lift in `tips`. Put the timing in `hours`.
-- Photos: `set_place_photo` with a file from Wikimedia Commons, ≤ 1.8 MB. Up to 6 more per place with `add: true`. A trip may use
+- Many places: `upsert_places`, up to 25 in one call.
+- Photos: `set_place_photo` with the page or address of a Wikimedia Commons file, ≤ 1.8 MB (other sites are refused). Up to 6 more per place with `add: true`. A trip may use
   250 MB in all.
 - `list_places` returns the main fields incl. `short`, `extra`, `from` and `to`. `get_place` returns everything.
 

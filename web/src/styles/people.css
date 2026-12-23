@@ -39,3 +39,6 @@
 .ways .btn{width:100%;min-height:48px;justify-content:center}
 .ways .first{background:var(--panel);border-radius:var(--r-3);box-shadow:var(--shadow-low);padding:var(--s-4);margin:var(--s-4) 0}.ways .first h2{margin-top:0;font-size:var(--t-20)}
 .ways #incode{min-height:56px;text-align:center}.ways section{padding:0 var(--s-4)}
+.pmay{border:0;padding:0;margin:var(--s-4) 0 var(--s-3);min-width:0}.pmay legend{padding:0;font-size:var(--t-14);font-weight:600}
+#assistants .small-btn{min-height:44px}
+.pcheck{display:flex;font-size:var(--t-14);gap:var(--s-3);align-items:flex-start;min-height:44px;padding:var(--s-2) 0;cursor:pointer}.pcheck>span{padding-top:2px}.pcheck .small{margin-top:var(--s-1)}.pcheck input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--accent)}.pcheck .small{display:block}

@@ -27,6 +27,7 @@ type State = {
   trip: TripCfg;           // trip settings (doc trip/config)
   marks: Map<string, string[]>; // who wants to go: place id → person ids
   roster: Member[];        // the people of the trip now (without removed ones and assistants)
+  assistant: boolean;      // an assistant is connected to the trip
   me: string | null;       // the name of the person signed in here
   meId: string | null;     // …and their id
   role: string;            // owner | editor | member | viewer
@@ -94,7 +95,7 @@ let toastT: number | undefined;
 const BURST_MS = 8000;
 let burst = { by: "", n: 0, at: 0 };
 export const useApp = create<State>((set, get) => ({
-  places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], me: null, meId: null, role: "editor", passkey: null, status: "active", meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
+  places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], assistant: false, me: null, meId: null, role: "editor", passkey: null, status: "active", meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
   hideDone: false, hideClaude: false, hintOff: false,
   snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null,
@@ -134,7 +135,7 @@ export const useApp = create<State>((set, get) => ({
 }));
 
 /** This phone's settings for the open trip (once it is known which one that is). */
-export const loadPrefs = () => useApp.setState({ sort: local.get("sort") === "rating" ? "rating" : "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1" });
+export const loadPrefs = () => useApp.setState({ sort: local.get("sort") === "rating" ? "rating" : "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1", assistant: local.get("assistant") === "1" });
 export const prefs = {
   hideClaude: (v: boolean) => { local.set("hideClaude", v ? "1" : "0"); useApp.setState({ hideClaude: v }); },
   sort: (v: "near" | "rating") => { local.set("sort", v); useApp.setState({ sort: v }); },

@@ -8,16 +8,16 @@ For a trip that exists already ([starting one](NEW-TRIP.md)). Three ways to chan
 | **Claude**, or another assistant | research, many places, translations | a chat with the trip's connector ([how](OPERATIONS.md#an-assistant-claude)) |
 | **A terminal** | bulk changes | `node scripts/mcp.mjs <site> <token file> <tool> '<json>'`: the same tools |
 
-An assistant may change settings and languages, or delete places, only if an owner allowed that under Settings → *What assistants may do*.
+An assistant may change settings and languages, or delete places, only if an owner allowed that under People → *What assistants may also do*.
 
 ## Places
 | Task | In the app | Connector tool |
 |---|---|---|
 | Add one | **+**: search, **Here**, **Drop pin**, or paste a map link; name, category, Save | `create_place {id, place: {name, cat, lat, lng, …}}` |
-| Add many | **+ → Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `create_place` for each, or `upsert_places` |
+| Add many | **+ → Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
-| Photo | Edit → **Upload photo** (made smaller on the phone) | `set_place_photo {id, url}`: a freely licensed picture from Wikimedia Commons |
+| Photo | Edit → **Upload photo** (made smaller on the phone) | `set_place_photo {id, url: "https://commons.wikimedia.org/wiki/File:…"}`: a file of Wikimedia Commons, by its page or address, at most 1.8 MB. Its author and licence are kept. [Other sites](OPERATIONS.md#photos-from-other-sites) |
 | Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
 | Delete | Edit → **Delete** (owners) | `delete_place {id}` |
 | Undo anything | **History**, or the place's own → Restore | `get_history {id}`, then `restore_version {entry}` |
@@ -104,7 +104,8 @@ Categories: `tr: {<code>: {name, subs: {<key>: name}}}`. Fields: `tr: {<code>: {
 - **Outdoors** shows paths and peaks more clearly. There are no contour lines and no marked routes.
 
 ## Trip info (flights, bookings, to-dos)
-In the app: the bag → **Edit**. By connector: `get_trip_brief`, then `update_trip_brief {text}` with the whole new text (`**bold**`, `## heading`, `- list`, `[link](https://…)`). Translations: `{tr: {pt: {text}}}`.
+In the app: the bag → **Edit**. By connector: `get_trip_brief`, then `update_trip_brief {append}` for one more line, or `{text}` with the whole new text (`**bold**`, `## heading`, `- list`, `[link](https://…)`). Translations: `{tr: {pt: {text}}}`.
+Replacing the English text without `tr` drops its old translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (about a

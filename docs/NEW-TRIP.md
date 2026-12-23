@@ -76,8 +76,8 @@ Then set who sleeps where, so that everyone's distances start at their own door.
 > viewpoints. Suggest a map area and fill in the trip info. Then add 20 places with a photo from Wikimedia Commons, each checked:
 > open on our dates, the pin in the right spot. Say honestly how sure you are.
 
-To let it change settings (dates, map area, categories, languages) or delete places, allow that in the trip's settings, under *What
-assistants may do*. Tips for a good map, for you and for Claude: [BUILD-A-MAP.md](BUILD-A-MAP.md).
+To let it change settings (dates, map area, categories, languages) or delete places, allow that under **People → What assistants may
+also do**. Tips for a good map, for you and for Claude: [BUILD-A-MAP.md](BUILD-A-MAP.md).
 
 ## 8. After the trip
 - **Keep it:** Settings → Export saves the whole trip as one file, photos included. It can be brought into any Tripopotamus site.

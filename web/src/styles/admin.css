@@ -24,7 +24,7 @@ select.small-btn{min-height:44px} /* a select can't carry the ::after hit area *
 .stats .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--s-2);margin:var(--s-2) 0 var(--s-3)}
 .stats .cards div{background:var(--soft);border-radius:var(--r-1);padding:var(--s-2) var(--s-3)}.stats .cards b{display:block;font-size:var(--t-20)}.stats .cards span{font-size:var(--t-12);color:var(--muted)}
 .stats table{width:100%;border-collapse:collapse;font-size:var(--t-14);margin:var(--s-2) 0 var(--s-3)}.stats td,.stats th{padding:var(--s-1) var(--s-1);border-bottom:1px solid var(--soft);text-align:left}.stats td.n,.stats th.n{text-align:right}
-.bars{display:flex;align-items:flex-end;gap:var(--s-1);height:70px;margin:var(--s-2) 0 2px}.bars i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}.bars i.blk{background:var(--badge)}
+.bars{display:flex;align-items:flex-end;gap:var(--s-1);height:70px;margin:var(--s-2) 0 2px}.bars i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}.bars i.blk{background:var(--danger)}
 .meter{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin:var(--s-1) 0 var(--s-3)}.meter i{display:block;height:100%;background:var(--accent)}
 .langs .srow{display:flex;flex-direction:column;gap:var(--s-1);padding:var(--s-2) 0;border-bottom:1px solid var(--soft)}.langs .srow .en{font-size:var(--t-12);color:var(--muted)}
 .langs .srow input{padding:var(--s-2) var(--s-2);border-radius:var(--r-1);border:1px solid var(--control);background:var(--panel);color:var(--ink);font-size:var(--t-14)}

@@ -258,6 +258,7 @@ export function pull(full = false): Promise<void> {
     let changed = replace;
     for (const d of j.docs as Doc[]) changed = apply(d, all) || changed;
     if (!same(useApp.getState().roster, j.roster)) { useApp.setState({ roster: j.roster }); changed = true; }
+    if (useApp.getState().assistant !== !!j.assistant) { useApp.setState({ assistant: !!j.assistant }); local.set("assistant", j.assistant ? "1" : "0"); }
     if (all || replace) copyLang = asked;
     if (j.seq > seq) seq = j.seq;
     whoAmI(j); // after the docs: a new language's dictionary may have just arrived with them
@@ -442,6 +443,7 @@ export const db = {
 
 /** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
 export const rawTripConfig = (): Data => ({ ...(docs.get(pathOf("trip", "config"))?.data || {}) });
+export const tripConfigVersion = () => docs.get(pathOf("trip", "config"))?.version || 0;
 
 /* ---------- live socket ---------- */
 /** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */
