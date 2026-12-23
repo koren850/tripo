@@ -129,6 +129,27 @@ test("a repeated op id writes nothing and answers with the document as it is now
   assert.equal(count(db, "ops"), 0);
 });
 
+test("an op id already used for another document is refused, never answered as done", () => {
+  const db = trip(), opId = "op-00000001";
+  ok(w(db, ann, "create", "places/cafe", { name: "Cafe" }, { opId }));
+  ok(w(db, ann, "create", "places/bar", { name: "Bar" }));
+  ok(w(db, cem, "set", "marks/cafe.p3", { want: true }));
+  const entry = activity(db, { doc: "bar" })[0].id;
+  unchanged(db, () => {
+    refused(w(db, ann, "patch", "places/bar", { short: "x" }, { opId }), "invalid_argument", 400);
+    refused(w(db, ann, "delete", "places/bar", null, { opId }), "invalid_argument", 400);
+    refused(w(db, ann, "set", "trip/brief", { text: "x" }, { opId }), "invalid_argument", 400);
+    refused(w(db, ann, "set", "i18n/cafe", { name: "x", strings: {} }, { opId }), "invalid_argument", 400); // the same id elsewhere
+    refused(restore(db, { actor: ann, entry, opId }), "invalid_argument", 400);
+    assert.equal(ok(w(db, ann, "create", "places/cafe", { name: "Cafe" }, { opId })).replayed, true);
+  });
+  ok(w(db, ann, "patch", "places/bar", { short: "x" }, { opId: "op-00000002" }));
+  // also when the first one changed nothing
+  assert.equal(ok(w(db, ann, "delete", "places/none", null, { opId: "op-00000003" })).action, "none");
+  refused(w(db, ann, "delete", "places/bar", null, { opId: "op-00000003" }), "invalid_argument", 400);
+  assert.equal(read(db, "places", "bar").data.short, "x");
+});
+
 test("base version: refused only when someone changed the same guarded text", () => {
   const db = trip();
   const v1 = ok(w(db, ann, "create", "places/cafe", { name: "Cafe", notes: "one" })).version;
@@ -150,9 +171,18 @@ test("base version: refused only when someone changed the same guarded text", ()
   ok(w(db, ben, "patch", "trip/brief", { text: "b" }));
   refused(w(db, ann, "set", "trip/brief", { text: "c" }, { baseVersion: 1 }), "conflict", 409);
 
-  // the version of a delete is not a state to start from, and a base from before it conflicts
   ok(w(db, ann, "delete", "places/cafe"));
-  refused(w(db, ann, "set", "places/cafe", { name: "Cafe", notes: "mine" }, { baseVersion: v3 }), "conflict", 409);
+  refused(w(db, ann, "set", "places/cafe", { name: "Cafe", notes: "mine" }, { baseVersion: v3 }), "conflict", 409); // it is gone since
+});
+
+test("base version: a delete's version is not a base, though its history row holds the same notes", () => {
+  const db = trip();
+  const made = ok(w(db, ann, "create", "places/cafe", { name: "Cafe", notes: "one" })).version;
+  const gone = ok(w(db, ann, "delete", "places/cafe")).version;
+  ok(restore(db, { actor: ann, entry: activity(db)[0].id }));
+  assert.equal(read(db, "places", "cafe").data.notes, "one");
+  unchanged(db, () => refused(w(db, ben, "patch", "places/cafe", { notes: "two" }, { baseVersion: gone }), "conflict", 409));
+  ok(w(db, ben, "patch", "places/cafe", { notes: "two" }, { baseVersion: made })); // the version before it is one: same notes
 });
 
 test("lists, translations and own fields of two people merge", () => {
@@ -344,6 +374,19 @@ test("bytes are counted as stored, not as characters", () => {
 });
 
 /* ---------- history ---------- */
+test("history: lists of people are whole, however long; other long values are cut", () => {
+  const db = trip(), ids = Array.from({ length: 60 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+  ok(w(db, ann, "create", "places/hostel", { name: "Hostel", guests: ids.slice(0, 59), for: ids, notes: "n".repeat(400) }));
+  const swap = ok(w(db, ben, "patch", "places/hostel", { $remove: { guests: [ids[58]] }, $add: { guests: [ids[59]] }, for: null, notes: null }));
+  const [last, first] = activity(db);
+  assert.deepEqual(last.changes, swap.changes);
+  assert.deepEqual(last.changes.guests, [ids.slice(0, 59), [...ids.slice(0, 58), ids[59]]]);
+  assert.deepEqual(last.changes.for, [ids, null]);
+  assert.deepEqual(first.changes.for, [null, ids]);
+  assert.equal(last.changes.notes[0], "n".repeat(300) + "…");
+  assert.equal(Number(getMeta(db, "bytes")), countBytes(db));
+});
+
 test("history: filters, pages, search, and sign-in rows only when asked for", () => {
   const db = trip(), long = "מסעדה לדוגמה עם שם ארוך מאוד מאוד מאוד בעיר 100%_x"; // over the 50 bytes a LIKE pattern may have
   assert.ok(byteLength(long) > 50);
