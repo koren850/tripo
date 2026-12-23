@@ -75,7 +75,7 @@ export function HostSecurity({ host }: { host: Host }) {
       <Passkeys keys={hostKeys} />
       <details className="pblock">
         <summary>{t("What happened lately")}</summary>
-        <p className="small">{t("If something here wasn’t you, change the setup secret, then use it to make a new passkey: that ends everyone else’s access.")}</p>
+        <p className="small">{t("If something here wasn’t you, change the setup secret, then use it to make a new passkey: that ends everyone else’s access as the host.")}</p>
         <ul className="devs">{host.log.map((l, i) => <li key={i}><span className="dname">{LOG[l.action] ? t(LOG[l.action]) : l.action}{l.detail ? ` · ${l.detail}` : ""}</span><span className="small">{ago(l.at)}</span></li>)}</ul>
       </details>
       <Wrong text={problem} />

@@ -19,7 +19,7 @@ export function ThisDevice({ tripId, me, onLeft }: { tripId: string; me: Me; onL
       <h3>{t("Add a phone")}</h3>
       {code ? (
         <div className="linkbox">
-          <output className="pcode" aria-label={t("Code: {code}", { code: code.code.split("").join(" ") })}>{code.code.slice(0, 4)} {code.code.slice(4)}</output>
+          <output className="pcode" dir="ltr" aria-label={t("Code: {code}", { code: code.code.split("").join(" ") })}>{code.code.slice(0, 4)} {code.code.slice(4)}</output>
           <ol className="small">
             <li>{t("On the other phone, open {site}", { site: location.host })}</li>
             <li>{t("Type this code under “I have a code”.")}</li>

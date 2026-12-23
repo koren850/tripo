@@ -18,7 +18,7 @@
 .people .pon{margin-left:0;margin-inline-start:auto}.phead::after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);margin:0 var(--s-1)}.phead[aria-expanded="true"]::after{transform:rotate(-135deg) translate(-2px,-2px)}
 .pbody h4{margin:var(--s-4) 0 var(--s-1);font-size:var(--t-14)}.pbody .small-btn,.devs .small-btn,.rollbox .small-btn,.pfailed .small-btn{margin-top:0}
 .pbody .row,.people .rollbox .row{gap:var(--s-3)}
-.devs li{flex-wrap:wrap}.devs .rollbox{flex:1 0 100%}
+.devs li{flex-wrap:wrap}.people .devs+.btn{margin-top:var(--s-3)}.devs .rollbox{flex:1 0 100%}
 .pfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s-2);margin:var(--s-2) 0}
 .pfield{display:flex;flex-direction:column;gap:var(--s-1);font-size:var(--t-14);color:var(--muted);min-width:0}
 .people .rollbox label.pfield{align-items:stretch;gap:var(--s-1)}

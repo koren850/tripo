@@ -1,5 +1,5 @@
 // Small pieces the screens of this folder share: running an action, dates, the names of roles, and a link shown once.
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../../data/store";
 import { locale, t as tt, tk, tn, useT } from "../../i18n";
 import { why, type Role } from "./api";
@@ -70,13 +70,14 @@ export async function copy(text: string) {
 
 /** A link that can't be shown again (the server keeps only a hash of it). message: what is shared with it. */
 export function LinkBox({ title, link, message, scan, children, onDone }: { title: string; link: string; message?: string; scan?: boolean; children: ReactNode; onDone: () => void }) {
-  const t = useT(), text = message ? `${message}\n${link}` : link;
+  const t = useT(), text = message ? `${message}\n${link}` : link, ref = useRef<HTMLElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView({ block: "nearest" }); }, [link]); // once, not each time the list changes
   return (
-    <section className="linkbox" aria-label={title} ref={(el) => { el?.scrollIntoView({ block: "nearest" }); }}>
+    <section className="linkbox" aria-label={title} ref={ref}>
       <b>{title}</b>
       <div className="small">{children}</div>
       {scan && <Qr text={link} label={t("QR code of the link")} />}
-      <code>{link}</code>
+      <code dir="ltr">{link}</code>
       <div className="row">
         <button type="button" className="btn primary" onClick={() => copy(text)}>{t("Copy")}</button>
         {message && "share" in navigator && <button type="button" className="btn" onClick={() => { navigator.share({ text }).catch(() => {}); }}>{t("Share…")}</button>}
