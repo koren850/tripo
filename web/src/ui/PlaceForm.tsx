@@ -8,6 +8,7 @@ import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
 import { field, lang, useT } from "../i18n";
+import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
 import { pinFromLink, isLink } from "../../../lib/maplink.js";
 
@@ -62,6 +63,7 @@ export default function FormBody() {
   // Everything the form holds, and (from the first render) what it held when it was opened.
   const values = { f, guests, forList, ll, img, imgs, extra };
   const opened = useRef(values).current;
+  useUnsaved(uploading > 0 || !same(values, opened));
   const up = (k: keyof typeof f) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
     setF((o) => ({ ...o, [k]: e.target.type === "checkbox" ? !!e.target.checked : e.target.value }));
   const toast = useApp.getState().toast;

@@ -5,6 +5,7 @@ import { useApp } from "../data/store";
 import { db, chooseLang } from "../data/sync";
 import { BackBtn } from "./views";
 import { mayEdit } from "../lib/roster";
+import { useUnsaved } from "../lib/unsaved";
 import { field, lang, useT } from "../i18n";
 
 export const TripHead = () => { const t = useT(); return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "right" }}>{t("Trip info")}</h2></>; };
@@ -57,6 +58,7 @@ export function TripBody() {
   const brief = useApp((s) => s.brief), loaded = useApp((s) => s.loaded), canEdit = useApp((s) => mayEdit(s.role));
   // The draft, and the text as it was when editing started.
   const [editing, setEditing] = useState<{ was: string; draft: string } | null>(null);
+  useUnsaved(!!editing && editing.draft !== editing.was);
   const text = field(brief as Record<string, unknown> | null, "text");
   const inBase = lang() === "en";
   if (editing !== null)

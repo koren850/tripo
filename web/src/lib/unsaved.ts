@@ -1,0 +1,9 @@
+// Work on the open screen that would be gone if it closed. Escape is easy to press by accident, so it then doesn't close
+// the screen (lib/focus.ts); the button at its top still does.
+import { useEffect } from "react";
+let open = 0;
+/** yes: this form holds something that was typed or chosen and not saved. */
+export function useUnsaved(yes: boolean) {
+  useEffect(() => { if (!yes) return; open++; return () => { open--; }; }, [yes]);
+}
+export const unsaved = () => open > 0;

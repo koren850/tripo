@@ -14,6 +14,7 @@ import { tk, tn, useT, t as tt, locale } from "../i18n";
 import { BRAND } from "../../../lib/brand.js";
 import { catName } from "../lib/places";
 import { showChosen } from "../lib/layout";
+import { useUnsaved } from "../lib/unsaved";
 
 const TABS: [AdminTab, string][] = [["people", tk("People")], ["online", tk("Devices")], ["history", tk("History")], ["stats", tk("Stats")], ["cats", tk("Categories")], ["langs", tk("Languages")], ["trip", tk("Settings")]];
 
@@ -88,10 +89,12 @@ function TripSettings() {
   const [f, setF] = useState({ title: str(raw.title), city: str(raw.city), start: str(raw.start), end: str(raw.end), tz: str(raw.tz), travel: raw.travel === "drive" || raw.travel === "hike" ? raw.travel : "walk", units: raw.units === "mi" ? "mi" : "km", mapStyle: raw.mapStyle === "topo" ? "topo" : "streets", idleDays: Number.isInteger(raw.idleDays) ? String(raw.idleDays) : "0" });
   const [json, setJson] = useState(() => JSON.stringify(raw, null, 2));
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const save = async (fn: () => Promise<unknown>) => {
+  const [typed, setTyped] = useState({ form: false, json: false }); // and not saved yet
+  useUnsaved(typed.form || typed.json);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setTyped((o) => ({ ...o, form: true })); };
+  const save = async (fn: () => Promise<unknown>, form: boolean) => {
     setBusy(true); setErr(null);
-    try { await fn(); toast(t("Saved")); setJson(JSON.stringify(rawTripConfig(), null, 2)); }
+    try { await fn(); toast(t("Saved")); setJson(JSON.stringify(rawTripConfig(), null, 2)); setTyped((o) => ({ form: !form && o.form, json: false })); }
     catch (e: any) { setErr(e.detail ? t("Not saved: {why}", { why: e.detail }) : navigator.onLine ? t("That didn’t work. Try again.") : t("Saving settings needs a connection.")); }
     finally { setBusy(false); }
   };
@@ -101,7 +104,7 @@ function TripSettings() {
       <form className="form" id="tripSettings" onSubmit={(e) => {
         e.preventDefault();
         save(() => saveTripConfig({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "walk" ? null : f.travel, units: f.units === "mi" ? "mi" : null, mapStyle: f.mapStyle === "topo" ? "topo" : null,
-          idleDays: f.idleDays.trim() === "" || Number(f.idleDays) === 0 ? null : Number(f.idleDays) }));
+          idleDays: f.idleDays.trim() === "" || Number(f.idleDays) === 0 ? null : Number(f.idleDays) }), true);
       }}>
         <label>{t("Trip name")}<input value={f.title} onChange={set("title")} maxLength={60} placeholder={BRAND.name} /></label>
         <label>{t("City")}<input value={f.city} onChange={set("city")} maxLength={60} /></label>
@@ -122,15 +125,15 @@ function TripSettings() {
       <details className="srcs advanced">
         <summary>{t("All settings (advanced)")}</summary>
         <p className="small">{t("Map area, offline map, categories, filters and names per language. Every change is checked before it’s saved.")}</p>
-        <textarea id="cfgJson" value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} style={{ minHeight: "45vh", fontFamily: "ui-monospace, monospace", fontSize: 12 }} />
+        <textarea id="cfgJson" value={json} onChange={(e) => { setJson(e.target.value); setTyped((o) => ({ ...o, json: true })); }} spellCheck={false} style={{ minHeight: "45vh", fontFamily: "ui-monospace, monospace", fontSize: 12 }} />
         <div className="row">
           <button className="btn primary" disabled={busy} onClick={() => {
             let o: unknown;
             try { o = JSON.parse(json); } catch { setErr(t("That isn’t valid JSON.")); return; }
             if (!o || typeof o !== "object" || Array.isArray(o)) { setErr(t("That isn’t valid JSON.")); return; }
-            save(() => saveTripConfig(o as Record<string, unknown>, true));
+            save(() => saveTripConfig(o as Record<string, unknown>, true), false);
           }}>{t("Save all settings")}</button>
-          <button className="btn" onClick={() => { setJson(JSON.stringify(rawTripConfig(), null, 2)); setErr(null); }}>{t("Undo my edits")}</button>
+          <button className="btn" onClick={() => { setJson(JSON.stringify(rawTripConfig(), null, 2)); setErr(null); setTyped((o) => ({ ...o, json: false })); }}>{t("Undo my edits")}</button>
         </div>
       </details>
     </>
@@ -184,6 +187,7 @@ function Languages() {
   const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({}), [onlyMissing, setOnlyMissing] = useState(true), [q, setQ] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  useUnsaved(Object.keys(edits).length > 0 || (adding && !!(code || name)));
   const toast = useApp.getState().toast;
   useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); people.strings(lang).then((d) => { if (live) setData(d); }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {

@@ -21,7 +21,7 @@ a{color:var(--accent)}
 .handle::after{content:"";position:absolute;left:50%;top:0;width:160px;height:44px;transform:translateX(-50%)}
 .sheet.closed .handle::after{top:-15px}
 .handle:focus-visible{outline:0}.handle:focus-visible span{outline:2px solid var(--accent);outline-offset:4px}
-.sheet.closed:not(.dragging) :is(.sheethead,.scroll){visibility:hidden}
+.sheet.closed:not(.dragging) :is(.sheethead,.scroll){visibility:hidden;transition:visibility 0s var(--slide)} /* once it has slid away */
 .sheet.closed .grab span{width:56px;background:color-mix(in srgb,var(--ink) 45%,transparent)}
 .sheet.closed .sheethead{cursor:pointer}
 .sheethead{touch-action:none;cursor:grab}

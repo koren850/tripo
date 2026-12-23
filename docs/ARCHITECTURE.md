@@ -74,8 +74,9 @@ so restoring is itself recorded and can be undone.
   Where pins would lie on each other, on a stay or on the open place, the less important ones are dots (`web/src/map/declutter.ts`:
   wishlist, booked, planned, wanted, rating; done ones last). It works in pixels per zoom, so only zooming changes it, and a tap is
   matched with what is drawn.
-- The focus follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it. Escape goes back.
-- Pinch-zoom stops where the fingers leave it (`zoomSnap: 0`), so the spot under them doesn't slide; map fits use whole
+- The focus follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it. Escape goes back,
+  unless the screen holds something unsaved (a form says so with `useUnsaved`, `web/src/lib/unsaved.ts`).
+- Pinch-zoom stops where the fingers leave it (`zoomSnap: 0`), so the spot under them doesn't slide; map fits use half
   zoom levels. Only one ring of tiles is kept around the screen (each 1024 px tile is ~4 MB decoded) and tiles decode off
   the main thread. A screen-size change keeps the map where it is. `test/pinch.mjs` measures frame times, long tasks and
   jumps during pinch and drag on a 4x slower CPU.

@@ -136,7 +136,7 @@ export default function App() {
   const t = useT();
   const view = useApp((s) => s.view), sel = useApp((s) => s.sel), picking = useApp((s) => !!s.picking), toast = useApp((s) => s.toastMsg);
   const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut), deleted = useApp((s) => s.deleted);
-  const adminTab = useApp((s) => s.adminTab), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
+  const adminTab = useApp((s) => s.adminTab), meetSel = useApp((s) => s.meetSel), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
   const visible = useComputeVisible();
   useBackButton(view);
 
@@ -146,7 +146,7 @@ export default function App() {
   else if (view === "trip") { head = <TripHead />; body = <TripBody />; key = "trip"; }
   else if (view === "activity") { head = <ActivityHead />; body = <ActivityBody key={actDoc || "all"} />; key = "a:" + (actDoc || ""); }
   else if (view === "people") { head = <PeopleHead />; body = <PeopleBody />; key = "people"; }
-  else if (view === "meet") { head = <MeetHead />; body = <MeetBody />; key = "meet:" + (useApp.getState().meetSel || ""); }
+  else if (view === "meet") { head = <MeetHead />; body = <MeetBody />; key = "meet:" + (meetSel || ""); }
   else if (view === "admin") { head = <AdminHead />; body = <AdminBody />; key = "admin:" + adminTab; }
   else { head = <ListHead />; body = <ListBody />; key = "list"; }
 

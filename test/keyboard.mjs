@@ -2,10 +2,11 @@
 // Escape, less motion, the row of tabs in Admin, and a road trip on a saved map with no connection.   test/local.sh keyboard
 import { done, emptyTrip, must, ok, open, sampleTrip, saveMap, sleep, until } from "./helpers.mjs";
 
-const D = await open(await sampleTrip(), "anna", { viewport: { width: 390, height: 844 } }), p = D.p, key = (k) => p.keyboard.press(k);
+const D = await open(await sampleTrip("Sample trip", [["flat-below", { name: "The flat below", cat: "stay", stayType: "apartment", guests: [], lat: 38.7205, lng: -9.1450 }]]), "anna", { viewport: { width: 390, height: 844 } }), p = D.p, key = (k) => p.keyboard.press(k);
 const high = () => p.evaluate(() => Math.round(innerHeight - document.getElementById("sheet").getBoundingClientRect().top));
 /** What has the focus, in a word. */
 const at = () => p.evaluate(() => { const x = /** @type {any} */ (document.activeElement); return x.dataset?.id || x.id || (x.className && String(x.className)) || `${x.tagName} ${x.textContent.slice(0, 40)}`; });
+const isAt = (x) => until(async () => await at() === x);
 const settled = async () => { let last = -1; await until(async () => { const h = await high(); const same = h === last; last = h; return same; }, 5000); return last; };
 await D.click("#hintx").catch(() => {});
 
@@ -16,7 +17,17 @@ ok("the handle: arrow up makes the drawer full", full > half + 200, `${half} →
 await key("End"); const shut = await settled();
 ok("End closes it", shut < 50, `${shut}`);
 ok("…and what is off the screen can't be reached", await p.evaluate(() => /** @type {any} */ (document.getElementById("scroll")).inert && /** @type {any} */ (document.getElementById("sheethead")).inert));
-await key("Tab"); ok("…also not by the Tab key", !await p.evaluate(() => !!document.activeElement?.closest("#scroll, #sheethead")), await at());
+// It empties only once it is down: on the way it shows what it held.
+const slid = await p.evaluate(async () => {
+  const sheet = document.getElementById("sheet"), seen = () => getComputedStyle(document.getElementById("scroll")).visibility === "visible", tall = () => innerHeight - sheet.getBoundingClientRect().top;
+  /** @type {any} */ (document.querySelector("#handle")).click(); await new Promise((r) => setTimeout(r, 900));
+  /** @type {any} */ (document.querySelector("#handle")).dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+  let blank = 0, frames = 0; const end = performance.now() + 900;
+  while (performance.now() < end) { await new Promise((r) => requestAnimationFrame(r)); if (tall() > 60) { frames++; if (!seen()) blank++; } }
+  return { blank, frames, after: seen() };
+});
+ok("while it closes it is not blank; then nothing in it shows", slid.blank === 0 && slid.frames > 0 && !slid.after, JSON.stringify(slid));
+await p.focus("#handle"); await key("Tab"); ok("…also not by the Tab key", !await p.evaluate(() => !!document.activeElement?.closest("#scroll, #sheethead")), await at());
 await p.focus("#handle"); await key("Enter");
 ok("Enter opens it half", Math.abs(await settled() - half) < 5);
 ok("the handle says what it does", /half open/.test(await p.getAttribute("#handle", "aria-label") || "") && await p.getAttribute("#handle", "aria-expanded") === "true");
@@ -43,11 +54,52 @@ for (const [button, what] of [["tripBtn2", "trip info"], ["meetBtn", "meet here"
   if (what === "a new place") {
     await p.fill("#f-name", "Half a name"); await key("Escape");
     ok("Escape while writing only leaves the field", await D.count("#f-name") === 1 && await p.inputValue("#f-name") === "Half a name" && await at() !== "f-name", await at());
+    await key("Escape"); ok("…and doesn't throw away what isn't saved", await D.says("#toast", "Not saved yet") && await p.inputValue("#f-name") === "Half a name");
+    await p.focus("#f-must"); await key("Escape"); await sleep(300); ok("…also not from a tick box", await D.count("#f-name") === 1);
+    await p.focus("#f-pick"); await key("Enter"); await D.has("#pickHint");
+    ok("choosing a point gives the map the focus", await isAt("map"), await at());
+    await key("Escape");
+    ok("Escape then only ends the choosing", await D.gone("#pickHint") && await p.inputValue("#f-name") === "Half a name" && await until(async () => await high() > 500));
+    ok("…and the focus is back on the button", await isAt("f-pick"), await at());
+    await key("Enter"); await D.has("#pickHint"); await isAt("map"); await key("ArrowLeft"); await key("Enter");
+    ok("Enter on the map takes the spot in its middle", await D.gone("#pickHint") && await D.says("#toast", "Pin set") && await isAt("f-pick"), await at());
+    await D.back(); ok(`${what}: the button at the top closes it`, await D.gone("#back")); await p.focus("#handle"); await key("ArrowDown"); await settled(); continue;
   }
   await key("Escape"); ok(`${what}: Escape closes it`, await D.gone("#back"));
   ok("…and the focus is not lost", await until(() => p.evaluate(() => document.activeElement !== document.body)), await at());
   await p.focus("#handle"); await key("ArrowDown"); await settled();
 }
+
+// The trip info keeps what was typed
+await D.click("#tripBtn2"); await D.click("#briefEdit"); await D.has("#bt"); const brief = await p.inputValue("#bt");
+await p.fill("#bt", `${brief} and more`); await key("Escape"); await key("Escape"); await sleep(300);
+ok("Escape doesn't throw away an edit of the trip info", (await D.count("#bt")) === 1 && await p.inputValue("#bt") === `${brief} and more`);
+await p.fill("#bt", brief); await key("Escape"); await key("Escape"); ok("…and closes it when nothing was changed", await D.gone("#back"));
+
+// What is on the map itself: houses and meeting points
+ok("my stay is 44 px to touch", await p.evaluate(() => { const c = getComputedStyle(document.querySelector(".home.mine"), "::after"); return parseFloat(c.width) >= 44 && parseFloat(c.height) >= 44; }));
+const mark = (sel) => p.evaluate((x) => /** @type {any} */ (document.querySelector(x)?.closest(".leaflet-marker-icon"))?.focus(), sel);
+await p.focus("#handle"); if (await high() > 500) await key("ArrowDown"); await settled(); // (a full drawer covers them)
+for (const k of ["Enter", " "]) {
+  await mark(".home.mine"); await key(k); ok(`my stay opens with ${k === " " ? "the space bar" : k}`, await D.says(".dtitle", "Our Airbnb"));
+  await key("Escape"); ok("…and Escape brings the focus back to it", await D.gone(".dtitle") && await until(() => p.evaluate(() => !!document.activeElement?.querySelector(".home.mine"))), await at());
+}
+must(await D.api("POST", "meet", { lat: 38.712, lng: -9.14, note: "by the fountain", hours: 1 })); await D.has(".meetpin");
+await mark(".meetpin"); await key("Enter"); ok("a meeting point opens with Enter", await D.says(".meetnote", "by the fountain"));
+await key("Escape"); await D.gone("#back"); await D.api("DELETE", "meet"); await D.gone(".meetpin");
+
+// Two stays at one address: both can be opened
+const tops = () => p.evaluate(() => [...document.querySelectorAll("#map .home.fam")].filter((x) => !x.classList.contains("under")).map((x) => x.parentElement.querySelector(".pinmore")).map((b) => (/** @type {any} */ (b).hidden ? "" : b.textContent)).join());
+ok("two stays on one spot: the house says +1", await until(async () => await tops() === "+1"), await tops());
+const met = new Set();
+for (let i = 0; i < 3; i++) { // tapped where they are, with whatever lies on top
+  await until(() => p.evaluate(() => { const r = document.querySelector("#map .home.fam").getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }));
+  if (!i) await p.evaluate(() => { const m = /** @type {any} */ (window).__map; m.setView(m.unproject(m.project([38.7205, -9.1450], 16).add([0, 180]), 16), 16, { animate: false }); });
+  await sleep(500); const was = await D.text(".dtitle"), r = await p.evaluate(() => { const b = document.querySelector("#map .home.fam").getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+  await p.touchscreen.tap(r.x, r.y); await until(async () => { const now = await D.text(".dtitle"); return !!now && now !== was; }, 5000); met.add(await D.text(".dtitle"));
+}
+ok("…and a tap on the open one opens the other, round and round", met.size === 2, [...met].join(", "));
+await D.toList();
 
 // Admin's tabs
 await D.click("#adminBtn");
