@@ -140,12 +140,19 @@ let publishT = 0;
 const publishSoon = () => { if (publishT) return; publishT = requestAnimationFrame(() => { publishT = 0; publish(); }); };
 
 let persistT: number | undefined;
+/** Saves the copy of the trip on this phone, a second after the last change. */
 function persist() {
   clearTimeout(persistT);
   if (over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
-  persistT = window.setTimeout(() => {
-    if (epoch) set(COPY, { docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang } satisfies Copy, idb).catch(() => {});
-  }, 1000);
+  persistT = window.setTimeout(persistNow, 1000);
+}
+/** The same at once, when something waits to be saved: before an edit leaves the outbox, and when the app is put away. Without
+ *  this the phone could open offline with the text from before its own edit, and the next one would clash with it. */
+async function persistNow() {
+  if (persistT === undefined) return;
+  clearTimeout(persistT); persistT = undefined;
+  if (over || !epoch) return;
+  await set(COPY, { docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang } satisfies Copy, idb).catch(() => {});
 }
 
 // Only the viewer's language of each translation is kept (the server sends just that one; live messages carry all).
@@ -352,7 +359,7 @@ async function send(op: Op): Promise<boolean> {
   if (r.status === 404) { try { await pull(); } catch { return false; } if (over) return false; }
   const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
   if (now?.seq && now.data !== undefined) { apply({ col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data }); persist(); }
-  if (r.ok) { await box.sent(op.key, res); return true; }
+  if (r.ok) { await persistNow(); await box.sent(op.key, res); return true; }
   // A place this phone never got from the server was not deleted by anyone: it was never saved.
   const error = r.status === 404 && !docs.has(pathOf(op.col, op.id)) ? "never_saved" : String(res.error);
   const kept = await refuse(op, {
@@ -634,6 +641,7 @@ export async function start() {
     window.setTimeout(() => { if (!useApp.getState().live && navigator.onLine) pull().catch(() => {}); }, 8000);
   };
   document.addEventListener("visibilitychange", wake);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") persistNow(); });
   // Dated stays: on check-in day the home moves to the next stay (checked when the app comes back, and hourly).
   let day = tripToday();
   const newDay = () => { const d = tripToday(); if (d !== day) { day = d; publish(); } };

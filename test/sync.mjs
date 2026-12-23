@@ -96,6 +96,22 @@ await typeNotes(A, "tasca", "first"); await typeNotes(A, "tasca", "second");
 await A.ctx.setOffline(false);
 ok("two offline edits of the same notes: the last one is saved", await until(async () => (await place("tasca")).notes === "second", 40_000) && await sent(A) && !await A.count("#notSaved"), (await place("tasca")).notes);
 
+// …nor does the edit before, already sent, when the app is closed right after it: the saved copy has it before the outbox lets go.
+const copyWhenSent = A.p.evaluate((id) => new Promise((yes) => {
+  const read = (/** @type {string} */ db, /** @type {string} */ store, /** @type {(s: IDBObjectStore) => IDBRequest} */ ask) => new Promise((got) => { const q = indexedDB.open(db); q.onsuccess = () => { const r = ask(q.result.transaction(store).objectStore(store)); r.onsuccess = () => { q.result.close(); got(r.result); }; }; });
+  let waited = false;
+  (async function look() {
+    const keys = /** @type {string[]} */ (await read(`tm-edits-${id}`, "ops", (s) => s.getAllKeys())).filter((k) => k.startsWith("op:"));
+    if (keys.length) waited = true;
+    if (waited && !keys.length) return yes((await read(`tm-${id}`, "kv", (s) => s.get("copy"))).docs.find((/** @type {any} */ d) => d.id === "tasca").data.notes);
+    setTimeout(look, 5);
+  })();
+}), t.id);
+await A.ctx.route(PATCHES("tasca"), async (r) => { const res = await r.fetch(); await sleep(300); await r.fulfill({ response: res }); });
+await typeNotes(A, "tasca", "third");
+ok("an edit that was sent is in the phone's saved copy at once", await Promise.race([copyWhenSent, sleep(30_000)]) === "third", String(await Promise.race([copyWhenSent, sleep(1000)])));
+await A.ctx.unroute(PATCHES("tasca"));
+
 // 5. An answer that gets lost: the edit is sent again under the same id and counts once.
 await A.toList();
 const ids = []; let lose = true;

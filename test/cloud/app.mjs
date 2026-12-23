@@ -91,11 +91,14 @@ ok("the photo is kept on both phones", await until(async () => await savedPhotos
 await B.toList(); ok("Ben saves the map", await saveMap(B) && (await savedMapFiles(B)).length > 10, `${(await savedMapFiles(B)).length} files`);
 await B.until(() => !!navigator.serviceWorker.controller, undefined, 60_000);
 await B.ctx.setOffline(true); B.outside.down = true; await B.p.reload();
-ok("offline, from a fresh start: the place", await B.loaded(1), `the map opens at zoom ${await B.p.evaluate(() => /** @type {any} */ (window).__map?.getZoom())}: ${(await mapDrawn(B, 5000)) ? "drawn" : await B.p.evaluate(() => /Zoom in to see the saved map/.test(document.body.innerText) ? "“Zoom in to see the saved map”" : "empty")}`);
+const zoom = () => B.p.evaluate(() => /** @type {any} */ (window).__map?.getZoom());
+/** The zoom once the map stands still: opening a trip or a place flies there first. */
+const settled = async () => { let was = -1, now = await zoom(); while (now !== was) { await sleep(700); was = now; now = await zoom(); } return now; };
+ok("offline, from a fresh start: the place", await B.loaded(1), `the map opens at zoom ${await settled()}: ${(await mapDrawn(B, 5000)) ? "drawn" : await B.p.evaluate(() => /Zoom in to see the saved map/.test(document.body.innerText) ? "“Zoom in to see the saved map”" : "empty")}`);
 await B.openPlace(id);
 const pictureThere = await B.until(photo);
-await B.p.evaluate(() => /** @type {any} */ (window).__map.setZoom(11, { animate: false })); // (close by, a stand-in tile is one plain colour)
-ok("…its photo, and the saved map around it", pictureThere && await mapDrawn(B, 60_000), `zoom ${await B.p.evaluate(() => /** @type {any} */ (window).__map?.getZoom())}`);
+await settled(); await B.p.evaluate(() => /** @type {any} */ (window).__map.setZoom(11, { animate: false })); // (close by, a stand-in tile is one plain colour)
+ok("…its photo, and the saved map around it", pictureThere && await mapDrawn(B, 60_000), `photo ${pictureThere ? "there" : "missing"}, zoom ${await zoom()}`);
 await B.click("#edit"); await B.has("#f-notes"); await B.p.fill("#f-notes", "written in a tunnel"); await B.click('#f button[type="submit"]');
 ok("an edit made there waits", await B.has(".syncdot.warn"), await B.text(".syncdot"));
 await api(A, "PATCH", `doc/places/${id}`, { hours: "9-17" });
