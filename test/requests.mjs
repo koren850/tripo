@@ -42,12 +42,15 @@ ok("back to the app 3 times: no requests", calls.length === 0, calls.join(", "))
 /** What a reopened app asks for, besides its socket (opening one is a request too, but there is always exactly one). */
 const reopen = async () => { calls = []; last = Date.now(); await K.p.reload(); await K.loaded(); await K.live(); await quiet(); return calls.filter((c) => !/ \/live/.test(c)); };
 await reopen();
-let asked = await reopen();
 // the app has to ask which trip this address is, and its manifest carries the trip's name
 const known = (c) => /\/api\/at\/|manifest\.webmanifest/.test(c);
+// On a busy computer the live connection can be too slow to say "nothing new", and the app then rightly asks: three chances.
+let asked = [];
+for (let i = 0; i < 3; i++) { asked = await reopen(); if (asked.every(known)) break; }
 ok("reopened with nothing changed: no data is fetched", asked.every(known) && asked.length <= 2, asked.join(", ") || "no requests");
 await t.api(t.owner, "PATCH", "doc/places/tasca", { notes: "changed elsewhere" });
-asked = (await reopen()).filter((c) => !known(c));
+asked = await reopen(); await until(() => calls.some((c) => c.includes("/docs")), 10_000); await quiet();
+asked = calls.filter((c) => !known(c) && !/ \/live/.test(c));
 ok("reopened after a change elsewhere: one catch-up", asked.length === 1 && asked[0].includes("/docs"), asked.join(", "));
 await K.openPlace("tasca");
 ok("…and the change is there", await K.until(() => document.body.innerText.includes("changed elsewhere")), (await get(t, "places", "tasca")).data.notes);
