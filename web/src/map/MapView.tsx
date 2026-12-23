@@ -483,12 +483,13 @@ export default function MapView() {
     setTimeout(() => { zooming.current = false; useLoc.setState({ centred: true }); }, 400);
   }, [follow]);
 
+  const byKey = t("The arrow keys move the map, plus and minus zoom. Enter puts the pin in the middle, Escape cancels.");
   return (
     <>
       <div id="map" ref={el} role="region" aria-label={trip.city ? t("Map of {city}", { city: tripCity() }) : t("Map")} aria-describedby="mapHow" />
-      <p id="mapHow" hidden>{picking ? t("The arrow keys move the map, plus and minus zoom. Enter puts the pin in the middle, Escape cancels.")
+      <p id="mapHow" hidden>{picking ? byKey
         : t("The arrow keys move the map, plus and minus zoom. Stays and meeting points are buttons on the map; every other place is in the list.")}</p>
-      {picking && <div id="aim" className="aim" aria-hidden="true" />}
+      {picking && <><div id="aim" className="aim" aria-hidden="true" /><div className="pick-hint bykey" aria-hidden="true">{byKey}</div></>}
       {tooFar && !noMap && <p className="nomap" role="status">{t("Zoom in to see the saved map.")}</p>}
       {noMap && <p className="nomap" role="status">{t("The map can’t be shown here. The list and the pins still work.")}</p>}
       <MapFoot />

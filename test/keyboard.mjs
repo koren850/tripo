@@ -63,6 +63,11 @@ for (const [button, what] of [["tripBtn2", "trip info"], ["meetBtn", "meet here"
     ok("…and the focus is back on the button", await isAt("f-pick"), await at());
     await key("Enter"); await D.has("#pickHint"); await isAt("map"); await key("ArrowLeft"); await key("Enter");
     ok("Enter on the map takes the spot in its middle", await D.gone("#pickHint") && await D.says("#toast", "Pin set") && await isAt("f-pick"), await at());
+    const cross = () => p.evaluate(() => [getComputedStyle(document.getElementById("aim")).visibility, getComputedStyle(document.getElementById("pickHint")).display].join());
+    await key("Enter"); await D.has("#pickHint"); ok("by keyboard there is a cross, and what the keys do", await until(async () => await cross() === "visible,none"), await cross());
+    await key("Escape"); await isAt("f-pick"); await settled(); await p.locator("#f-pick").click(); await D.has("#pickHint"); await isAt("map");
+    ok("by tap there is not", await cross() === "hidden,block", await cross());
+    await key("Escape"); await D.gone("#pickHint"); await isAt("f-pick");
     await D.back(); ok(`${what}: the button at the top closes it`, await D.gone("#back")); await p.focus("#handle"); await key("ArrowDown"); await settled(); continue;
   }
   await key("Escape"); ok(`${what}: Escape closes it`, await D.gone("#back"));

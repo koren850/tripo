@@ -11,6 +11,11 @@ import { t } from "../i18n";
 /** There, and to be seen. (The buttons on the map fade out under a full drawer: they count as gone at once.) */
 const shown = (el: Element | null | undefined): el is HTMLElement => !!el?.isConnected && !el.closest("[inert], .sheet-high .fab") && el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
 const focus = (el: HTMLElement) => el.focus({ preventScroll: true });
+/** Focus that follows a tap: a browser would draw the ring for the keyboard around it. Until a key is pressed, it is left out. */
+let tapped = false;
+addEventListener("pointerdown", () => { tapped = true; }, true);
+const focusAfter = (el: HTMLElement) => { el.toggleAttribute("data-tapped", tapped); focus(el); };
+const keyPressed = () => { tapped = false; document.querySelectorAll("[data-tapped]").forEach((el) => el.removeAttribute("data-tapped")); };
 /** The spot under the cross in the middle of the map (map/MapView.tsx). */
 function aim() {
   const map = (window as { __map?: L.Map }).__map, c = document.getElementById("aim")?.getBoundingClientRect(), m = document.getElementById("map")?.getBoundingClientRect();
@@ -47,11 +52,11 @@ useApp.subscribe((s, was) => {
   if (s.picking && !was.picking) {
     chose = { by: document.activeElement as HTMLElement | null, snap: was.snap };
     // (The arrow keys move the map, Enter takes its middle: below.)
-    soon(() => { const map = document.getElementById("map"); if (map && !map.contains(document.activeElement)) focus(map); return true; });
+    soon(() => { const map = document.getElementById("map"); if (map && !map.contains(document.activeElement)) focusAfter(map); return true; });
   } else if (!s.picking && was.picking && chose) {
     const { by } = chose; chose = null;
     if (s.view !== was.view) return; // that screen is gone, and the next one takes the focus
-    soon(() => { if (!onMap(document.activeElement)) return true; if (!shown(by) || by === document.body) return !by?.isConnected; focus(by); return true; });
+    soon(() => { if (!onMap(document.activeElement)) return true; if (!shown(by) || by === document.body) return !by?.isConnected; focusAfter(by); return true; });
   }
 });
 
@@ -86,6 +91,7 @@ export function useFocusOnView(key: string, sheet: RefObject<HTMLElement | null>
     // Whether something on top takes the Escape is asked first: by the time it reaches us, that has closed.
     let taken = false;
     const before = (e: KeyboardEvent) => {
+      keyPressed();
       if (e.key !== "Escape") return;
       const at = e.target as Element | null;
       taken = e.isComposing || e.repeat || !!document.querySelector('dialog[open],[aria-modal="true"],.signedout,.getin') || !!at?.closest(".top input") || (!!at?.closest(".mapfoot") && !!document.getElementById("offPanel"));
