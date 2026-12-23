@@ -19,7 +19,7 @@ All in the app: the **⋯** button at the top of the list → **People**. Trip i
 - **sign everyone out**, when a phone or a link may be in the wrong hands.
 
 What each role may do: [SECURITY.md](SECURITY.md#who-can-get-in). A new phone needs no owner: the person makes a code on the old one (*Add a phone*).
-Devices are not signed out for being unused, unless an owner sets a number of days.
+A device stays signed in for up to a year after it was last used, unless an owner sets a smaller number of days.
 
 ## An assistant (Claude)
 **People → Add an assistant…** makes its address, shown once: `https://<site>/mcp/<token>`. In Claude: Settings → Connectors → Add custom connector. Any other app that
@@ -41,6 +41,16 @@ node scripts/mcp.mjs https://<site> ~/lisbon-token --places               # ever
 ### Photos from other sites
 An assistant can add photos only from Wikimedia Commons, with their author and licence. To allow more sites, set the Worker's variable
 `PHOTO_HOSTS`, e.g. `images.example.org, *.example.net`. For those the assistant must send the `credit` itself, so add only sites whose photos you may use.
+
+## Settings of the Worker
+Variables of the Worker on Cloudflare. On your computer they stand in the file `.dev.vars`.
+
+| Variable | Needed | What | Set it with |
+|---|---|---|---|
+| `SETUP_SECRET` | yes | Opens `/setup`. At least 20 characters; with fewer, setup stays closed | `npm run setup`, or `npx wrangler secret put SETUP_SECRET` |
+| `PHOTO_HOSTS` | no | More sites that assistants may take photos from ([above](#photos-from-other-sites)) | `npx wrangler secret put PHOTO_HOSTS`. (A plain variable from the dashboard is removed by the next `npm run deploy`) |
+
+Everything else is a setting of a trip, in the app: [the list](CONTRACTS.md#settings).
 
 ## Backups
 Cloudflare keeps the data safe, but not from mistakes, or from an account that gets lost.
@@ -69,6 +79,8 @@ For the whole Cloudflare account, per day until 00:00 UTC (as of December 2026:
 | 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: not several of them in one day |
 | 5 GB stored, in all | Photos. 250 MB per trip at most, shown under Settings → *Numbers and storage*. A full trip drops the oldest versions in its history by itself; *Make room* there removes deleted places, all older versions and their photos for good (it asks for the owner's passkey) |
 
+So that one phone or assistant can't use up a day for everyone, each may only do so much in a minute and in a day (`RATES`): [all limits of the app](CONTRACTS.md#limits).
+
 Over a daily limit the site answers with errors until the next day; phones go on with their own copy and send their edits later. Nothing is charged on the free plan.
 
 ## Tests
@@ -80,13 +92,23 @@ test/local.sh e2e drawer          # only these
 TEST_JOBS=3 test/local.sh         # three at a time; what fails runs once more, alone
 TEST_BROWSER=webkit test/local.sh webkit    # the main flows in Safari's engine
 ```
-They start their own server (`TEST_PORT`, normally 8788), keep its data in a temporary folder, and stop only what they started. `SKIP_BUILD=1` uses `dist/` as it is. Browsers, once:
+They start their own server, keep its data in a temporary folder, and stop only what they started. Browsers, once:
 `npx playwright install chromium webkit`. Each test makes its own copy of an invented trip (`test/fixtures/sample.mjs`), and none asks the real map or search service.
-A new file in `test/` or `test/api/` is a test from the moment it exists (`test/list.mjs`). `TEST_RESULTS=<folder>` keeps a picture and a log of every open page when a check
-fails. `drawer` makes gestures that have a speed, and can fail on a busy computer.
+A new file in `test/` or `test/api/` is a test from the moment it exists (`test/list.mjs`). `drawer` makes gestures that have a speed, and can fail on a busy computer.
+
+| Setting | For | What |
+|---|---|---|
+| `TEST_PORT` | both | The server's port, normally 8788. The one above it by 1,000 is used too |
+| `SKIP_BUILD=1` | both | Use `dist/` as it is |
+| `TEST_RESULTS=<folder>` | both | Keep the server's log when something fails; from the app's tests also a picture and a log of every open page |
+| `TEST_JOBS` | `test/local.sh` | How many run at a time |
+| `TEST_BROWSER=webkit` | `test/local.sh webkit` | Safari's engine |
+| `PLAYWRIGHT_BROWSERS_PATH` | `test/local.sh` | Where the browsers are, if not in the usual place |
+| `SHOTS=<folder>`, `ONLY` | the `shots` tests | Where the pictures go, and which to take |
+| `BASE`, `SETUP_SECRET`, `CODE_FILE` | a site that is online | Its address, and how to get in (below). `test/local.sh` and `test/api.sh` set the first two themselves |
 
 **On GitHub** (`.github/workflows/ci.yml`), in the project's own repositories: every push to `main` or a `ci/` branch, and every pull request. The tests run in three parts side by
-side, divided by `test/list.mjs`; WebKit is one of them. When something fails, its pictures and logs are under Artifacts on the run's page for a week (`failed-1` to `failed-3`).
+side, divided by `test/list.mjs`; WebKit is one of them. When something fails, its pictures and logs are under Artifacts on the run's page for a week (`failed-<part>-<attempt>`, for example `failed-1-1`).
 A failed test is not tried again by itself: a check that passes only sometimes has found something, in the app or in the test. Usual causes in a test are looking once instead of
 until it is so (`until`, `d.has`, `d.says`), and looking for a message that has gone again (`d.toasted` remembers them).
 
@@ -124,4 +146,5 @@ import (`big-trip.mjs` makes an invented one).
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out, another person, and a trip that was deleted and brought back. |
 
 `perf`, `latency` and `shots` are measurements and pictures, run only by name: `test/local.sh shots` writes pictures of every screen to
-`test/shots/`, `shots-home` those of the home screen and the settings.
+`test/shots/`, `shots-home` those of the home screen and the settings, and `shots-map` those of a map with 1,000 places, the drawer by keyboard and a road trip without a
+connection.

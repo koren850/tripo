@@ -1,0 +1,217 @@
+# The HTTP API
+
+Every address the Worker answers, who may use it, and what comes back. The rules behind it (documents, roles, signing in) are in [CONTRACTS.md](CONTRACTS.md). Assistants use another
+way in: [CONNECTOR.md](CONNECTOR.md).
+
+**On this page:** [How a request is answered](#how-a-request-is-answered) · [Errors](#errors) · [Routes of the site](#routes-of-the-site) · [Routes of a trip](#routes-of-a-trip) ·
+[Adding a route](#adding-a-route) · [The live connection](#the-live-connection) · [The steps of an import](#the-steps-of-an-import)
+
+## How a request is answered
+- **Which addresses run the Worker:** `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp` and `/mcp/*` (`run_worker_first` in `wrangler.jsonc`). Everything else is a static file, or the app page. Static files cost nothing of the daily limit.
+- **Same site only.** A request that changes something, and the live connection, must come from the site's own pages (`Origin`, else `Sec-Fetch-Site`). Otherwise: 403 `bad_origin`. A program that sends neither header passes. `/mcp`
+  is not checked, because it takes no cookie, which is what another site could misuse.
+- **Who is asking** is the trip's cookie. Only `/mcp` and the import take `Authorization: Bearer`.
+- Bodies and answers are JSON, unless the table says otherwise. Times are in ms. The whole body can have 12 MB; most routes take far less.
+- An answer can renew the cookie.
+
+## Errors
+The body is `{error, message?, current?}`. `error` is one of the codes below, and the app shows its own, translated, text for it. `message` is plain English for developers and assistants. `current` comes only
+with `conflict`. The list is `ERRORS` in `lib/schema.js`.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `invalid_field` | A document has an unknown field or a wrong value |
+| 400 | `invalid_config` | A setting is wrong |
+| 400 | `invalid_argument` | Another value in the request is wrong |
+| 400 | `bad_path` | The address can't be decoded |
+| 401 | `unauthorized` | No valid session or token |
+| 403 | `read_only` | The trip is archived, or an import is running |
+| 403 | `owner_only` | Only an owner may do this |
+| 403 | `bad_origin` | The request came from another website |
+| 403 | `passkey_needed` | The passkey must be checked again first ([the list](CONTRACTS.md#owners-and-the-host-need-a-passkey)) |
+| 403 | `forbidden` | This person may not do this |
+| 404 | `not_found` | It doesn't exist, or a stranger asks. **The app takes this answer from `GET docs` as the end of the trip on that phone, so the server must never give it for a trip that exists** |
+| 409 | `exists` | There is one already |
+| 409 | `conflict` | Someone else changed the same text. `current: {data, version, seq}` is what is there now |
+| 410 | `trip_deleted` | The trip was deleted. The phone removes its copy |
+| 413 | `too_large` | A document, photo or request is too big |
+| 429 | `rate_limited` | Too many requests or wrong guesses. [The limits](CONTRACTS.md#limits) |
+| 507 | `quota` | The trip is full |
+| 503 | `unavailable` | Cloudflare could not reach the object, or it failed. This says nothing about the trip: try again later (`Retry-After: 5`) |
+
+## Routes of the site
+Those below `/api/` and `POST /setup` are in `worker/routes/setup.js` and run in the Registry; the others are in `worker/index.js` and `worker/auth.js`. *Host* is a host session that has checked its passkey; *fresh* is
+one that did so in the last five minutes.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /setup` | anyone | The page for the host. It says so when setup is closed |
+| `POST /setup` | the setup secret | `{secret}` → `{ok, passkey: "create"}`, and a session that can only create a host passkey. 403 while `SETUP_SECRET` is missing or shorter than 20 characters |
+| `GET /join/:token` | anyone | The page of an invitation. Changes nothing |
+| `POST /join/:token` | who has the invitation | Signs this device in → 303 to `/t/<id>/`, which leads to `/<slug>/` |
+| `GET /t/:id/` | anyone | 302 to `/<slug>/` with a valid session, otherwise to `/` |
+| `GET /t/:id/manifest.webmanifest` | everyone in the trip | For installing the trip as an app. Its `id` never changes, so a new address is not a second app. It holds the trip's name, so it needs the cookie |
+| `GET /api/me/trips` | anyone | The trips of this device: `{trips: [{id, slug, name, status, city, start, end, color, preset, local, role, person}]}`. One that can't answer now is `{id, status: "unavailable"}`. So only a trip that is *missing* from a 200 is a lost sign-in |
+| `GET /api/at/:slug` | who has a session of that trip | `{id, slug, name}`. `slug` is the current address. Everyone else gets 404, also for trips that exist |
+| `POST /api/code` | anyone | `{code}` from *Add a phone* → `{id, slug}` and the session. Installed iPhone apps need it, because a link opens in the browser and not in them |
+| `POST /api/passkey/options` | anyone | The challenge for signing in with only a passkey. The same for everyone |
+| `POST /api/passkey` | anyone | `{response}` → `{id, slug}`, or `{host: true}`, and the session |
+| `GET /api/host` | any host session | `{log, fresh}`: the host's newest 50 log rows. Or `{passkey: "create"}` or `{passkey: "confirm"}`, plus `fresh`, when that must come first |
+| `DELETE /api/host` | any host session | Sign out |
+| `POST /api/host/passkeys/options` | any host session | `{purpose: "create"}` or `{purpose: "confirm"}` → what the browser needs |
+| `POST /api/host/passkeys` | after the setup secret, or fresh | `{response, label?}` → `{ok, id}` |
+| `POST /api/host/passkeys/confirm` | any host session | `{response}` → `{ok}` |
+| `GET /api/host/passkeys` | host | `{passkeys: [{id, label, created_at, last_used}]}`. (In a trip the same route answers a bare list) |
+| `DELETE /api/host/passkeys/:id` | host, fresh | Never the last one |
+| `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at}]}` |
+| `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. [Repeating it](#making-a-trip-twice) is safe |
+| `PATCH /api/trips/:id` | host | `{status: "active"}` or `{status: "archived"}` → `{ok, status}`. `active` also brings back a deleted trip; 410 when it is being erased already |
+| `DELETE /api/trips/:id` | host, fresh | Deletes a trip. It can be brought back for 30 days |
+| `POST /api/trips/:id/owner-link` | host, fresh | `{person?}` → `{join, person: {id, name}, expires_at}`: an invitation for an owner who can't get in |
+| `POST /mcp` | an assistant's token | [CONNECTOR.md](CONNECTOR.md). Also `/mcp/<token>`, for clients that can't send a header |
+
+### Making a trip twice
+With the header `x-op-id`, a request whose answer got lost can be sent again. The trip's id is made from that id, so the server finds the trip it made, and answers with a new invitation in place of the first. Once
+the owner has a passkey, the answer is 409 `exists`. So there is never a second trip.
+
+## Routes of a trip
+All stand under `/t/<tripId>/api/`, and run in the trip's object. The third column names the file in `worker/routes/`. *Everyone* is every signed-in person of the trip, also an owner who hasn't checked a
+passkey and so counts as a viewer. *Fresh*: the passkey was checked in the last five minutes.
+
+### Documents and history
+
+| Route | Who | File | What |
+|---|---|---|---|
+| `GET docs?since&epoch&lang` | everyone | `docs` | Everything that changed after `since`, or all of it when `epoch` is not the trip's. [The answer](#get-docs) |
+| `PUT doc/:col/:id` | as in [Roles](CONTRACTS.md#roles) | `doc` | Replaces a document. With `If-None-Match: *` it only creates (409 `exists`) |
+| `PATCH doc/:col/:id` | the same | `doc` | Changes only [what is sent](CONTRACTS.md#what-a-patch-can-say) |
+| `DELETE doc/:col/:id` | the same | `doc` | |
+| `POST restore` | who may write that document | `restore` | `{entry}`: writes the version in a row of the history again. For a deleted place: an owner |
+| `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted`, `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only |
+
+For `PUT`, `PATCH` and `DELETE`:
+- `:col` is `trip`, `places` or `marks`. Pins and languages have routes of their own.
+- `x-op-id`: a random id of this edit (8 to 64 letters, digits, `-` or `_`). With it, an edit can be [sent again](CONTRACTS.md#the-steps-of-write).
+- `x-base-version`: the version the edit started from, for [texts that two people may change](CONTRACTS.md#two-people-change-the-same-text).
+- Answer: `{ok, action, seq, version, data, changes, replayed?}`. `action` is `create`, `update`, `delete`, `restore` or `none`. `replayed`: this edit was here before.
+
+### Photos and links
+
+| Route | Who | File | What |
+|---|---|---|---|
+| `POST upload` | owner, editor | `media` | A form with the files `full` and, if possible, `small` → `{id}`. JPEG, PNG or WebP, checked by the first bytes |
+| `GET blob/:id` | everyone | `media` | A photo. `<id>-s` is its small version, or the photo itself when there is none. The browser may not keep it (`no-store`): the app keeps its own copy, which goes when the person signs out |
+| `POST pack` | everyone | `media` | `{ids}`, up to 200 → many photos in one answer of about 4 MB. So a phone needs tens of requests for a whole trip, not thousands. The format is `pack()` in `lib/archive.js`. Ids that are not in the answer didn't fit: ask again. `missing: true`: the trip doesn't have it |
+| `GET media` | everyone | `media` | `{media: [{id, size}]}`: the photos that places show, in the order to fetch them |
+| `POST resolve-link` | owner, editor | `media` | `{url}` → `{url}`: where a short Google Maps link leads. Only Google's own short links, up to 4 redirects |
+
+### Pins and yourself
+
+| Route | Who | File | What |
+|---|---|---|---|
+| `POST meet` | owner, editor, member | `meet` | `{lat, lng, note?, hours?}`: your pin, in place of the one before |
+| `DELETE meet?id` | the person; an owner for anyone | `meet` | |
+| `POST me` | everyone | `me` | `{lang}`: your language, on all your devices |
+| `DELETE me` | everyone | `me` | Sign this device out |
+| `POST me/code` | everyone | `me` | → `{code, expires_at}` for [another phone](CONTRACTS.md#add-a-phone) |
+| `POST passkeys/options` | everyone; `create` only as [here](CONTRACTS.md#owners-and-the-host-need-a-passkey), `confirm` only an owner | `passkeys` | `{purpose: "create"}` or `{purpose: "confirm"}` → what the browser needs |
+| `POST passkeys` | the same | `passkeys` | `{response, label?}` → `{ok, id, role: "owner"}` |
+| `POST passkeys/confirm` | an owner | `passkeys` | `{response}` → `{ok, role}`. From now on this device acts as an owner |
+| `GET passkeys` | owner | `passkeys` | Your own: a list |
+| `DELETE passkeys/:id` | owner, fresh | `passkeys` | One of your own, never the last |
+| `GET live?people` | everyone, with a session | `live` | [The live connection](#the-live-connection) |
+
+### People and invitations
+
+| Route | Who | File | What |
+|---|---|---|---|
+| `GET people` | everyone | `people` | The people. An owner also gets devices, passkeys, invitations, assistants and removed people |
+| `POST people` | owner; fresh for an owner or an assistant | `people` | `{name, role, lang?, max_devices?, days?}` → `{person, join, expires_at}`, or for an assistant `{person, token}` |
+| `PATCH people/:id` | owner; fresh to give more rights, or to change an owner's role | `people` | `{name?, role?, lang?, max_devices?}` |
+| `DELETE people/:id` | owner, fresh | `people` | Removes a person: their devices are signed out, what they wrote stays. Not yourself, and not the last owner with a passkey |
+| `POST people/:id/restore` | owner | `people` | Brings a removed person back. They need a new invitation |
+| `POST people/:id/signout` | owner | `people` | `{device?}`: signs out one device, or all of them. Never the one that asks |
+| `POST people/:id/token` | owner, fresh | `people` | A new address for an assistant → `{person, token}`. The old one stops working |
+| `GET invites` | owner | `invites` | A list of those that still work |
+| `POST invites` | owner; fresh when it is for an owner | `invites` | `{person, days?}` for one person, or `{role, days?, max_uses?}` for the group link → `{id, join, expires_at}`. The earlier one stops working |
+| `DELETE invites/:id` | owner | `invites` | |
+
+### Settings of the owner
+
+| Route | Who | File | What |
+|---|---|---|---|
+| `PUT slug` | owner | `slug` | `{slug}` → `{slug}`: the trip's [page address](CONTRACTS.md#page-address) |
+| `GET stats` | owner | `admin` | Counts for *Numbers and storage*, with `bytes` and `limit` |
+| `GET admin/strings?lang` | owner | `admin` | `{lang, name, strings}`: a language of the trip. All English texts are in the file `/i18n-keys.json` |
+| `POST admin/strings` | owner | `admin` | `{lang, name?, strings}`: adds a language, or changes texts of one. `""` removes a text |
+| `POST admin/lockdown` | owner, fresh | `admin` | `{assistants?}` → `{ok, signedOut}`: signs out every other device and ends all invitations; with `assistants` also their addresses |
+| `POST admin/free-space` | owner, fresh | `admin` | → `{ok, freed, bytes}`: [makes room](CONTRACTS.md#limits) |
+| `GET export?history&to&media` | owner, fresh | `archive` | The documents, people and lists of history and photos. `?history=<after>&to=<last>`: history rows, one JSON object a line. `?media=<ids>`: photos, as in `POST pack`. After the first request, the same session can fetch the rest for 60 minutes without asking for the passkey again |
+| `POST import` | owner, or the import token | `archive` | [One step of an import](#the-steps-of-an-import) |
+| `POST import/token` | owner, fresh | `archive` | → `{token, until}`: the [script's token](CONTRACTS.md#import-and-export) |
+
+### GET docs
+```js
+{ epoch, seq, status, importing?: true, lang,
+  me: { id, name, role, passkey?: "create" | "confirm" },
+  roster: [{ id, name }],      // the people who are in the trip now, without assistants
+  assistant?: true,            // one is connected. Without this, the app says nothing about assistants
+  docs: [{ col, id, version, seq, deleted, data }] }
+```
+- An id in `for`, `guests`, a mark or a pin that isn't in `roster` belongs to someone who left. It is not shown, and stays in the data in case they come back.
+- Translations are only sent in the language asked for, and only that language's dictionary comes with its texts. This keeps the answer small.
+- An expired pin is sent as deleted.
+
+## Adding a route
+Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}`. The key is the method, a space, and the path after `/api/`. `:name` stands for one part of the path. A new file is added to `ROUTES` in
+`worker/trip/object.js`. The type of a handler is `Handler` in `lib/schema.d.ts`:
+```ts
+(req: Request, ctx: Ctx) => Response | Promise<Response>
+// ctx: {db, actor, now, params, broadcast(message, filter?), …}
+```
+1. `worker/trip/object.js` has already checked who is asking (`actor`), the rates, and whether the trip takes changes. A route that must also work in an archived trip goes in `ALWAYS`.
+2. Check the role. For owners, wrap the handler in `ownerRoute` (`worker/routes/people.js`).
+3. Read the body with `readBody`, which limits its size.
+4. **After the last `await`, ask again who is calling**, in the same stretch of code as the write ([why, and with what](CONTRACTS.md#who-is-asking-asked-again)).
+5. Documents are changed only with `write()`. Then `broadcast(docMessage(…))`.
+6. Give errors with `answer(fail("<code>", "<message>"))`.
+7. Add it to the tables above, to `test/api/roles.mjs` (which calls every route as every role, and fails when one is missing), and give it a test of its own.
+
+## The live connection
+`GET live` opens a WebSocket (426 without `Upgrade`). The trip's object keeps it while it sleeps, so a connected phone costs nothing.
+
+**To the app**, each a JSON object with a `type`:
+
+| `type` | More fields | When |
+|---|---|---|
+| `hello` | `epoch`, `seq`, `status`, `importing?`, `me: {id, name, role}`, `sid`, `lang` | First of all. `sid` is this device's session |
+| `doc` | `col`, `id`, `seq`, `version`, `deleted`, `data`, `by`, `byId`, `at`, `action` | A document changed |
+| `epoch` | | An import finished or was cancelled: fetch everything again |
+| `status` | `status`, `importing?` | The trip was archived or opened again, or an import began or ended |
+| `people` | | Something about people changed: fetch it again. Only to clients that show people |
+| `presence` | `online`: person ids, `devices`: session ids | Who is connected now. Only to clients that show people |
+| `signedout` | | This device was signed out. Then the socket closes with 4001 |
+| `deleted` | | The trip was deleted. Then it closes with 4010 |
+
+The answer to `ping` is the plain text `pong`.
+
+**From the app**, plain texts: `ping` (answered without waking the object), `people:on` and `people:off` when it starts and stops showing people (or `?people=1` from the start). Anything else closes the socket with 1008.
+
+In a route, `broadcast(message, filter)` sends to the clients that `filter` picks: `client = {personId, role, sessionId, people}`. The message `{type: "kick", sids}` is not sent to anyone: it makes the object close the sockets of those sessions.
+
+**What the app does with it** (`web/src/data/sync.ts`): it sends `ping` every 25 seconds and expects an answer within 10. When the connection breaks, it tries again after 1 second, then more slowly, up to 30 seconds. A
+gap in `seq` means that something was missed, so it asks `GET docs?since=`. While there is no socket, it asks every 60 seconds.
+
+## The steps of an import
+`POST import` with a JSON body `{key, step, …}`. `key` is the fingerprint of the archive. `importTrip` in `lib/archive.js` does all of it, for the app and for the script.
+
+| Step | Body | Answer |
+|---|---|---|
+| `begin` | `{last, bytes}`: the last history id, and the room needed | `{ok, history, media}`: what is there already, for going on. Or `{ok, done, alreadyImported, result}`: this file is in the trip |
+| `docs` | `{docs}`, up to 1,000 | `{ok}` |
+| `history` | `{rows}`, up to 1,000 | `{ok}` |
+| photos | the body is a pack, and the address is `import?key=<key>` | `{ok}` |
+| `finish` | `{people, docs, media, history}`: how many there must be | `{ok, result}`. The trip can be changed again, and has a new epoch |
+| `cancel` | `{key?}` | `{ok, cancelled}`. The trip is as it was before |
+
+A step can be sent twice: the second time changes nothing and is not counted.
