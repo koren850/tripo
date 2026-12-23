@@ -220,7 +220,7 @@ own. To stop them, delete the file `.github/dependabot.yml` in your copy.
 |---|---|
 | `npm: command not found`, or "This needs Node.js 22.19 or newer" | Install Node.js from [nodejs.org](https://nodejs.org), then open a new terminal |
 | `git: command not found` | Install [git](https://git-scm.com), or use **Code → Download ZIP** for a first look. To update later you need git |
-| npm warns about "install scripts" | Nothing is wrong. Go on |
+| `npm ci` warns about "install scripts" | Nothing is wrong. Go on |
 | "Not everything could be fetched" | Are you online? Then run the same command again |
 | In the demo: "This link doesn't work any more" | Each link works once. Stop the demo with Ctrl+C and start it again. In Safari the sign-in is not kept: use Chrome, Edge or Firefox |
 | The new address doesn't open, or shows a certificate error | A new address needs a few minutes |

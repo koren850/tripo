@@ -57,9 +57,9 @@ function showLink(who, join) {
 async function show() {
   let me = null;
   try { me = await api("GET", "/api/host"); } catch (e) { if (e.code !== "unauthorized") throw e; }
+  const trips = me && !me.passkey ? (await api("GET", "/api/trips")).trips : []; // before anything is shown: the button's text depends on it
   $("in").hidden = !!me && me.passkey !== "confirm"; $("create").hidden = me?.passkey !== "create"; $("home").hidden = !me || !!me.passkey;
   if (!me || me.passkey) return;
-  const { trips } = await api("GET", "/api/trips");
   $("first").hidden = trips.length > 0; $("newTrip").textContent = trips.length ? "New trip" : "Make your first trip";
   $("trips").replaceChildren(...trips.map((t) => {
     const li = document.createElement("li"), b = document.createElement("button");
