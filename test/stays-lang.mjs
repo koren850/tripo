@@ -30,7 +30,8 @@ await K.toList();
 const labels = await V.p.evaluate(() => [...document.querySelectorAll(".leaflet-marker-icon")].map((x) => x.getAttribute("title")).join(" / "));
 ok("others see the Airbnb as Anna and Ben's", /Anna/.test(labels) && /Ben/.test(labels), labels);
 await t.api(t.owner, "PATCH", "people/ben", { name: "Benny" });
-await K.click("#homeBtn");
+await t.api(t.owner, "PATCH", "doc/places/our-flat", { hours: "check-in from 15" }); // names come with the next catch-up
+await K.p.reload(); await K.loaded(); await K.click("#homeBtn");
 ok("a renamed guest still stays there, under the new name", await K.says(".staybox", "Benny"), await K.text(".staybox"));
 await K.toList();
 

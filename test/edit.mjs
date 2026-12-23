@@ -55,9 +55,11 @@ await openForm(A);
 await A.p.fill("#f-notes", "Anna's words");
 await benChanges({ notes: "Ben's newer words" });
 await save(A);
-ok("someone else's newer notes are shown before they are replaced", await A.says("#f-theirs", "Ben's newer words") && (await place()).notes === "Ben's newer words");
-await save(A);
-ok("saving again keeps what was typed", await becomes((x) => x.notes === "Anna's words"));
+ok("notes someone else changed meanwhile are not replaced unseen", await A.has("#notSaved") && (await place()).notes === "Ben's newer words", (await place()).notes);
+await A.click("#notSaved");
+ok("…both texts are shown", await A.says("#notSavedList", "Anna's words") && await A.says("#notSavedList", "Ben's newer words"), await A.text("#notSavedList"));
+await A.clickText("#notSavedList button", /Use mine/);
+ok("…and the person decides", await becomes((x) => x.notes === "Anna's words") && await A.gone("#notSaved"));
 
 // --- unticking and clearing are changes ---
 await openForm(A);

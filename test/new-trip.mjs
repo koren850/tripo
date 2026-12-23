@@ -4,7 +4,7 @@ import { BASE, addPerson, device, done, emptyTrip, invite, mapDrawn, must, ok, o
 import { BRAND } from "../lib/brand.js";
 
 // made by the host with no settings at all
-const made = must(await (await theHost()).post("/api/trips", { name: "x" }).then((r) => ({ ...r, status: r.status }))), page = await device();
+const made = must(await (await theHost()).post("/api/trips", { name: "x" })), page = await device();
 await page.p.goto(made.join);
 ok("a trip can be made with a name only, and its owner's invitation opens", await page.count("form button") === 1);
 await page.ctx.close();
