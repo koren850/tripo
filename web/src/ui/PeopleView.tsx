@@ -9,7 +9,7 @@ import { BackBtn } from "./views";
 import { PeopleScreen } from "./people";
 import type { Allow } from "./people/api";
 
-export const PeopleHead = () => { const t = useT(); return <><BackBtn label={t("Trip info")} /><h2 style={{ textAlign: "right" }}>{t("People")}</h2></>; };
+export const PeopleHead = () => { const t = useT(); return <><BackBtn label={t("Trip info")} /><h2 style={{ textAlign: "end" }}>{t("People")}</h2></>; };
 
 /** Put a person (by id) in one stay, and take them out of the others. */
 function moveTo(person: string, to: string) {

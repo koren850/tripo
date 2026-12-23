@@ -33,7 +33,7 @@ const VERB: Record<string, string> = { create: tk("added"), delete: tk("deleted"
 export function ActivityHead() {
   const t = useT();
   const doc = useApp((s) => s.actDoc), name = useApp((s) => (s.actDoc === "brief" ? t("Trip brief") : s.actDoc ? field(s.places.get(s.actDoc), "name") : null));
-  return <><BackBtn label={doc ? (doc === "brief" ? t("Trip info") : name || t("Back")) : t("Places")} /><h2 style={{ textAlign: "right" }}>{doc ? t("History") : t("Activity")}</h2></>;
+  return <><BackBtn label={doc ? (doc === "brief" ? t("Trip info") : name || t("Back")) : t("Places")} /><h2 style={{ textAlign: "end" }}>{doc ? t("History") : t("Activity")}</h2></>;
 }
 
 export default function ActivityBody() {

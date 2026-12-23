@@ -44,7 +44,7 @@
 .formbar{position:sticky;z-index:2;bottom:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--s-2);margin:var(--s-1) calc(-1 * var(--s-4)) 0;padding:var(--s-3) var(--s-4);background:var(--panel);border-top:1px solid var(--line)}
 .scroll:has(.formbar){padding-bottom:0}
 .formbar>span{flex:1;min-width:0}.formbar .btn.primary{min-width:140px;justify-content:center}.formbar .btn[type=submit]{flex:1}
-@media (max-width:859px){.toast:is(#app:has(.formbar) *){bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}} /* a message must not cover Save */
+@media (max-width:859px){.toast:is(#app:not(.sheet-high):has(.formbar) *){bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}} /* a message must not cover Save */
 /* choosing the point: the crosshair is the middle of what the sheet or panel leaves free */
 .crosshair{position:absolute;z-index:645;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);pointer-events:none;border-radius:50%;border:3px solid var(--accent);box-shadow:0 0 0 2px var(--panel),inset 0 0 0 2px var(--panel)}
 .crosshair::before,.crosshair::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:2px;transform:translate(-50%,-50%);background:var(--accent);box-shadow:0 0 0 1px var(--panel)}.crosshair::after{width:2px;height:18px}

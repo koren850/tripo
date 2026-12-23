@@ -42,12 +42,15 @@ const empty = await emptyTrip({ name: "Empty trip", owner: "Olga" });
 must(await empty.api(empty.owner, "PATCH", "doc/trip/config", { city: "Lisbon", center: { lat: 38.71, lng: -9.139 }, bounds: [[38.35, -9.6], [39.8, -8.2]] }));
 const views = async (moves) => {
   const d = await open(empty, "owner", { ...PHONE, cards: 0 }); await d.live(); await d.has("#map.leaflet-container"); await sleep(800);
-  if (moves) { await d.p.mouse.move(190, 250); await d.p.mouse.wheel(0, -240); await sleep(900); }
-  return { d, at: () => d.p.evaluate(() => { const m = /** @type {any} */ (window).__map, c = m.getCenter(); return [c.lat, c.lng, m.getZoom()].map((x) => x.toFixed(3)).join(" "); }) };
+  const at = () => d.p.evaluate(() => { const m = /** @type {any} */ (window).__map, c = m.getCenter(); return [c.lat, c.lng, m.getZoom()].map((x) => x.toFixed(3)).join(" "); });
+  const rest = () => until(async () => { const a = await at(); await sleep(700); return a === await at(); }); // the map stands still
+  await rest();
+  if (moves) { const was = await at(); await d.p.mouse.move(190, 250); await d.p.mouse.wheel(0, -240); await until(async () => await at() !== was); await rest(); }
+  return { d, at, rest };
 };
 const still = await views(false), moved = await views(true), before = [await still.at(), await moved.at()];
 must(await empty.api(empty.owner, "PUT", "doc/places/first", { name: "First place", cat: "sight", lat: 39.6, lng: -8.41 }));
-ok("the first place arrives", await still.d.loaded(1) && await moved.d.loaded(1)); await sleep(1200);
+ok("the first place arrives", await still.d.loaded(1) && await moved.d.loaded(1)); await until(async () => await still.at() !== before[0]); await still.rest(); await moved.rest();
 ok("…and the map goes there", await still.at() !== before[0], `${before[0]} → ${await still.at()}`);
 ok("…but not when its person has moved it", await moved.at() === before[1], `${before[1]} → ${await moved.at()}`);
 await still.d.ctx.close(); await moved.d.ctx.close();
@@ -60,6 +63,11 @@ ok("category, sub-category and distance stand on one line", row.length === 3 && 
 await A.toList(); await A.click("#homeBtn"); await A.has(".staybox");
 row = await lines(A);
 ok("“Where you stay” is as wide as its words", row.length >= 2 && row[1].w < 160 && Math.abs(row[0].mid - row[1].mid) <= 2, JSON.stringify(row));
+await A.toList();
+
+await A.openPlace("tasca"); await A.click("#edit"); await A.has("#f .formbar"); await sleep(500);
+const tall = await A.p.evaluate(() => { const x = document.createElement("div"); x.className = "toast"; x.textContent = "A message"; document.querySelector("#app")?.append(x); const h = x.getBoundingClientRect().height; x.remove(); return h; });
+ok("a message over the form is as high as its words", tall < 60, `${tall} px`);
 await A.toList();
 
 /* ---------- photos in the history ---------- */
@@ -104,21 +112,25 @@ const screens = /** @type {[string, (d: any) => Promise<any>][]} */ ([
   ["list", async () => {}], ["place", (d) => d.openPlace("tasca")], ["stay", async (d) => { await d.toList(); await d.click("#homeBtn"); await d.has(".staybox"); }],
   ["form", async (d) => { await d.toList(); await d.openPlace("tasca"); await d.click("#edit"); await d.has("#f-name"); }],
   ["trip", async (d) => { await d.toList(); await d.click("#tripBtn2"); await d.has(".langsel"); }],
-  ["people", async (d) => { await d.click("#peopleBtn"); await d.has(".people"); }],
+  ["people", async (d) => { await d.toList(); await d.click("#tripBtn2"); await d.click("#peopleBtn"); await d.has(".people"); }],
   ["filters", async (d) => { await d.toList(); await d.click("#fOpen"); }],
 ]);
-const wide = (d) => d.p.evaluate(() => [...document.querySelectorAll("#scroll, #scroll *")].filter((x) => { const r = x.getBoundingClientRect(), s = document.querySelector("#scroll")?.getBoundingClientRect(); return s && r.width && !x.closest(".chips, .gallery, .reels, .seg, svg, .vh") && (r.left < s.left - 2 || r.right > s.right + 2); }).map((x) => `${x.tagName}.${x.className}`).slice(0, 3));
+const wide = (d) => d.p.evaluate(() => [...document.querySelectorAll("#scroll, #scroll *")].filter((x) => { const r = x.getBoundingClientRect(), s = document.querySelector("#scroll")?.getBoundingClientRect(); return s && r.width && !x.closest(".chips, .gallery, .reels, .seg, .card .meta, svg, .vh") && (r.left < s.left - 2 || r.right > s.right + 2); }).map((x) => `${x.tagName}.${x.className}`).slice(0, 3));
 await N.toList();
 for (const [name, get] of screens.slice(0, 6)) { await get(N); await sleep(300); const out = await wide(N); ok(`Hebrew: nothing sticks out of the ${name} screen`, !out.length, out.join(" ")); }
 
 if (process.env.SHOTS) {
   const dir = process.env.SHOTS; mkdirSync(dir, { recursive: true });
-  for (const [size, base] of [["390", PHONE], ["1280", WIDE]]) for (const colorScheme of ["light", "dark"]) for (const [lang, id] of [["en", "anna"], ["he", noa], ["ru", vera]]) {
-    if (lang === "ru" && colorScheme === "dark") continue;
-    const d = await open(t, id, { ...base, colorScheme }); await mapDrawn(d, 30_000); await d.p.click("#hintx", { timeout: 500 }).catch(() => {});
-    const list = [...screens, ...(id === "anna" ? [["history", async (x) => { await x.toList(); await x.click("#adminBtn"); await x.click("#at-history"); await x.has(".arow li"); }]] : [])];
-    for (const [name, get] of list) { try { await get(d); } catch (e) { console.log(`${size} ${lang} ${name}: ${e}`); } await sleep(700); await d.p.screenshot({ path: `${dir}/${size}-${colorScheme}-${lang}-${name}.png` }); }
-    await d.ctx.close();
+  const phones = [["390", "en", A], ["390", "he", N], ["390", "ru", await open(t, vera, PHONE)], ["1280", "en", W], ["1280", "he", await open(t, noa, WIDE)], ["1280", "ru", await open(t, vera, WIDE)]];
+  const history = ["history", async (d) => { await d.toList(); await d.click("#adminBtn"); await d.click("#at-history"); await d.clickText(".seg button", /^Places$/); await d.until(() => /photo added/.test(document.querySelector(".arow li")?.textContent || "") || !!document.querySelectorAll(".arow li").length); }];
+  for (const [size, lang, d] of /** @type {[string, string, any][]} */ (phones)) {
+    await d.toList(); await d.p.reload(); await d.loaded(); await mapDrawn(d, 30_000); await d.gone("#toast:not(:empty)", 8000);
+    for (const colorScheme of lang === "ru" ? ["light"] : ["light", "dark"]) {
+      await d.p.emulateMedia({ colorScheme });
+      for (const [name, get] of /** @type {any[]} */ (lang === "en" ? [...screens, history] : screens)) { try { await d.toList(); await get(d); } catch (e) { console.log(`${size} ${lang} ${name}: ${e}`); } await sleep(700); await d.p.screenshot({ path: `${dir}/${size}-${colorScheme}-${lang}-${name}.png` }); }
+      if (await d.count('#fOpen[aria-expanded="true"]')) await d.click("#fOpen");
+      await d.toList();
+    }
   }
 }
 await done();

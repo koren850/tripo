@@ -21,7 +21,7 @@ const dir = (m: Meet) => `https://www.google.com/maps/dir/?api=1&destination=${m
 export function MeetHead() {
   const t = useT();
   const sel = useApp((s) => s.meetSel);
-  return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "right" }}>{sel ? t("Meet here") : t("Share where to meet")}</h2></>;
+  return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "end" }}>{sel ? t("Meet here") : t("Share where to meet")}</h2></>;
 }
 
 export default function MeetBody() {

@@ -8,7 +8,7 @@ import { mayEdit } from "../lib/roster";
 import { useUnsaved } from "../lib/unsaved";
 import { field, lang, useT } from "../i18n";
 
-export const TripHead = () => { const t = useT(); return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "right" }}>{t("Trip info")}</h2></>; };
+export const TripHead = () => { const t = useT(); return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "end" }}>{t("Trip info")}</h2></>; };
 
 /** Language picker: saved to the person, so all their devices follow. */
 export function LangPicker() {
