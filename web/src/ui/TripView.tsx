@@ -61,11 +61,11 @@ function Brief({ text }: { text: string }) {
 export function TripBody() {
   const t = useT();
   const assistant = useApp((s) => s.assistant), brief = useApp((s) => s.brief), loaded = useApp((s) => s.loaded), canEdit = useApp((s) => mayEdit(s.role));
-  // The draft, and the text as it was when editing started.
-  const [editing, setEditing] = useState<{ was: string; draft: string } | null>(null);
+  // The draft, the text as it was when editing started, and its language: the app's may change meanwhile, on another device too.
+  const [editing, setEditing] = useState<{ was: string; draft: string; l: string } | null>(null);
   useUnsaved(!!editing && editing.draft !== editing.was);
   const text = field(brief as Record<string, unknown> | null, "text");
-  const inBase = lang() === "en";
+  const inBase = (editing?.l ?? lang()) === "en";
   if (editing !== null)
     return (
       <form className="form" id="bf" onSubmit={(e) => {
@@ -73,7 +73,7 @@ export function TripBody() {
         // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
         const changed = editing.draft !== editing.was;
         if (changed && closedNow()) return;
-        if (changed) db.setBrief(editing.draft, inBase ? null : lang(), editing.was);
+        if (changed) db.setBrief(editing.draft, inBase ? null : editing.l, editing.was);
         setEditing(null); useApp.getState().toast(changed ? t("Saved") : t("No changes"));
       }}>
         {!inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>}
@@ -87,7 +87,7 @@ export function TripBody() {
       <p className="small">{t("Flights, stays, bookings and to-dos.")}{assistant && ` ${t("An assistant reads this too, so keep it up to date.")}`}</p>
       <div className="brief" id="briefView">{text ? <Brief text={text} /> : loaded ? t("Nothing here yet.") : t("Loading…")}</div>
       <div className="row" style={{ marginTop: 10 }}>
-        {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text })}>{t("Edit")}</button>}
+        {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text, l: lang() })}>{t("Edit")}</button>}
         <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>{t("History")}</button>
         <button className="btn" id="peopleBtn" onClick={() => useApp.getState().openPeople("trip")}>{t("People")}</button>
         <a className="btn" href="/#trips">{t("All your trips")}</a>

@@ -26,8 +26,9 @@ function ShiftStays({ by, onDone }: { by: number; onDone: () => void }) {
   const t = useT(), places = useApp((s) => s.places), me = useApp((s) => s.meId);
   const stays = [...places].filter(([, p]) => isStay(p) && (p.from || p.to)), planned = [...places].filter(([, p]) => !isStay(p) && typeof p.day === "string");
   const move = () => {
-    for (const [id, p] of stays) db.patchPlace(id, { ...(p.from ? { from: dayAfter(p.from, by) } : {}), ...(p.to ? { to: dayAfter(p.to, by) } : {}) });
-    for (const [id, p] of planned) db.patchPlace(id, { day: dayAfter(p.day as string, by) });
+    // (false: the trip can't be changed any more, and that was said)
+    for (const [id, p] of stays) if (!db.patchPlace(id, { ...(p.from ? { from: dayAfter(p.from, by) } : {}), ...(p.to ? { to: dayAfter(p.to, by) } : {}) })) return;
+    for (const [id, p] of planned) if (!db.patchPlace(id, { day: dayAfter(p.day as string, by) })) return;
     useApp.getState().toast(t("Moved")); onDone();
   };
   return (

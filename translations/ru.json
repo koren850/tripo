@@ -648,6 +648,8 @@
   "That file only points to a map online. Export it again without the option that keeps it up to date.": "В этом файле только ссылка на карту в интернете. Экспортируйте его ещё раз без опции, которая поддерживает его в актуальном состоянии.",
   "That is no longer there. Someone may have changed it.": "Этого уже нет. Возможно, кто-то это изменил.",
   "That isn’t a file with places. It has to be GeoJSON, KML, KMZ, GPX or CSV.": "В этом файле нет мест. Нужен GeoJSON, KML, KMZ, GPX или CSV.",
+  "That isn’t a link. A link starts like this: https://example.com": "Это не ссылка. Ссылка начинается так: https://example.com",
+  "That isn’t a number.": "Это не число.",
   "That isn’t the setup secret.": "Это не секрет настройки.",
   "That isn’t valid JSON.": "Это не корректный JSON.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Drop pin”.": "Ссылка не открылась. Откройте её в браузере и скопируйте длинный адрес или нажмите «Поставить метку».",

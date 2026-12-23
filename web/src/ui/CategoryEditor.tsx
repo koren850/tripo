@@ -2,11 +2,11 @@
 // beach & family, ski), then rename, reorder, recolour, change icons (a drawing or any emoji), add or remove categories and
 // sub-categories, choose the quick filters and the search ideas. Saved into the trip's settings (trip/config, base
 // "none": only these categories), checked by the server like every settings change.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type InputHTMLAttributes } from "react";
 import { useApp } from "../data/store";
 import { rawTripConfig } from "../data/sync";
 import { Trouble, useFields, useSave, useUnsaved } from "./admin/save";
-import { ICON_KEYS, iconSvg } from "../lib/places";
+import { ICON_KEYS, iconSvg, type Place } from "../lib/places";
 import { BUILT_IN_QUICK, isEmoji, tripCategories, tripFields, type FieldRule, type Sub, type TripField } from "../../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../../lib/presets.js";
 import { tk, useT } from "../i18n";
@@ -25,6 +25,16 @@ const keyOf = (name: string, taken: Set<string>, pre: string) => {
   let out = k, i = 2;
   while (taken.has(out)) out = `${k.slice(0, 20)}_${i++}`;
   return out;
+};
+/** The keys that places still use, also of what was removed here before. A new category or field must not get one of those, or it
+ *  would show what was written for the old one. */
+const usedKeys = (places: Iterable<Place>) => {
+  const cats: string[] = [], subs: string[] = [], fields: string[] = [], options: Record<string, string[]> = {};
+  for (const p of places) {
+    cats.push(p.cat); if (p.sub) subs.push(p.sub);
+    for (const [k, v] of Object.entries(p.extra || {})) { fields.push(k); if (typeof v === "string") (options[k] ||= []).push(v); }
+  }
+  return { cats, subs, fields, options };
 };
 const AUTO = ["#2f5fd0", "#c2461f", "#0b7a69", "#c63c80", "#7a49c2", "#8f6208", "#237433", "#e03131", "#1c7ed6", "#7b5e3b"];
 
@@ -47,6 +57,7 @@ export default function CategoryEditor() {
   const [tpl, setTpl] = useState<string | null>(null);
   useUnsaved(dirty);
   const counts = useMemo(() => { const n: Record<string, number> = {}; for (const p of places.values()) { const k = p.cat === "trip" ? "stay" : p.cat; n[k] = (n[k] || 0) + 1; } return n; }, [places]);
+  const used = useMemo(() => usedKeys(places.values()), [places]);
   const change = (fn: (x: Draft) => void) => { setD((x) => { const y = structuredClone(x); fn(y); return y; }); setDirty(true); };
   const allSubs = d.cats.flatMap((c) => c.subs.map((s) => [s[0], `${s[1]} · ${c.name}`] as [string, string]));
 
@@ -124,7 +135,7 @@ export default function CategoryEditor() {
                   <button className="btn small-btn danger" aria-label={t("Remove")} onClick={() => change((x) => { x.cats[i].subs.splice(j, 1); })}>✕</button>
                 </div>
               ))}
-              {c.subs.length < 20 && <button className="btn small-btn" onClick={() => change((x) => { const taken = new Set(x.cats.flatMap((y) => y.subs.map((s) => s[0]))); x.cats[i].subs.push([keyOf("", taken, `sub${taken.size + 1}`), ""]); })}>+ {t("Sub-category")}</button>}
+              {c.subs.length < 20 && <button className="btn small-btn" onClick={() => change((x) => { const taken = new Set([...x.cats.flatMap((y) => y.subs.map((s) => s[0])), ...used.subs]); x.cats[i].subs.push([keyOf("", taken, `sub${taken.size + 1}`), ""]); })}>+ {t("Sub-category")}</button>}
               <div className="row" style={{ marginTop: 10 }}>
                 <button className="btn small-btn danger" disabled={d.cats.length <= 1} onClick={() => change((x) => { x.cats.splice(i, 1); setOpen(null); })}>
                   {counts[c.key] ? t("Remove category ({n} places move to the first one)", { n: String(counts[c.key]) }) : t("Remove category")}</button>
@@ -134,7 +145,7 @@ export default function CategoryEditor() {
         </div>
       ))}
       {d.cats.length < 24 && <button className="btn" id="catAdd" onClick={() => change((x) => {
-        const taken = new Set(x.cats.map((c) => c.key).concat("stay", "all", "trip")), key = keyOf("", taken, `cat${x.cats.length + 1}`);
+        const taken = new Set(x.cats.map((c) => c.key).concat("stay", "all", "trip", used.cats)), key = keyOf("", taken, `cat${x.cats.length + 1}`);
         x.cats.push({ key, name: t("New category"), icon: "star", color: AUTO[x.cats.length % AUTO.length], indoor: false, subs: [] }); setOpen(key);
       })}>+ {t("Add a category")}</button>}
 
@@ -147,7 +158,7 @@ export default function CategoryEditor() {
             <select value={f.type} aria-label={t("Type")} onChange={(e) => change((x) => { const ty = e.target.value as TripField["type"]; x.fields[i].type = ty; if (ty === "choice" && !(x.fields[i].options || []).length) x.fields[i].options = [["a", ""], ["b", ""]]; })}>
               {Object.entries(TYPE_NAMES).map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
             </select>
-            {f.type === "number" && <input className="unitin" value={f.unit || ""} maxLength={8} placeholder={t("unit")} aria-label={t("Unit")} onChange={(e) => change((x) => { x.fields[i].unit = e.target.value.trim() || undefined; })} />}
+            {f.type === "number" && <Typed className="unitin" value={f.unit} show={(v) => v || ""} read={(s) => s.trim() || undefined} maxLength={8} placeholder={t("unit")} aria-label={t("Unit")} onValue={(v) => change((x) => { x.fields[i].unit = v; })} />}
             <button className="btn small-btn danger" aria-label={t("Remove")} onClick={() => change((x) => { x.fields.splice(i, 1); })}>✕</button>
           </div>
           {f.type === "choice" && <>
@@ -157,7 +168,7 @@ export default function CategoryEditor() {
                 <button className="btn small-btn danger" aria-label={t("Remove")} disabled={(f.options || []).length <= 2} onClick={() => change((x) => { x.fields[i].options!.splice(j, 1); })}>✕</button>
               </div>
             ))}
-            {(f.options || []).length < 12 && <button className="btn small-btn" onClick={() => change((x) => { const taken = new Set((x.fields[i].options || []).map((o) => o[0])); x.fields[i].options!.push([keyOf("", taken, `o${taken.size + 1}`), ""]); })}>+ {t("Option")}</button>}
+            {(f.options || []).length < 12 && <button className="btn small-btn" onClick={() => change((x) => { const taken = new Set([...(x.fields[i].options || []).map((o) => o[0]), ...(used.options[f.key] || [])]); x.fields[i].options!.push([keyOf("", taken, `o${taken.size + 1}`), ""]); })}>+ {t("Option")}</button>}
           </>}
           <select multiple value={f.cats || []} aria-label={t("For categories")} title={t("For categories (none: all)")} onChange={(e) => change((x) => { x.fields[i].cats = [...e.target.selectedOptions].map((o) => o.value); })}>
             {d.cats.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}<option value="stay">{t("Stays")}</option>
@@ -165,7 +176,7 @@ export default function CategoryEditor() {
           <span className="small">{t("For categories (none selected: all but stays)")}</span>
         </div>
       ))}
-      {d.fields.length < 12 && <button className="btn small-btn" id="fieldAdd" onClick={() => change((x) => { const taken = new Set(x.fields.map((f) => f.key)); x.fields.push({ key: keyOf("", taken, `x${taken.size + 1}`), label: "", type: "number" }); })}>+ {t("Field")}</button>}
+      {d.fields.length < 12 && <button className="btn small-btn" id="fieldAdd" onClick={() => change((x) => { const taken = new Set([...x.fields.map((f) => f.key), ...used.fields]); x.fields.push({ key: keyOf("", taken, `x${taken.size + 1}`), label: "", type: "number" }); })}>+ {t("Field")}</button>}
 
       <h4>{t("Quick filters")}</h4>
       <div className="row wrap">{BUILT_IN_QUICK.map((q) => (
@@ -179,7 +190,7 @@ export default function CategoryEditor() {
             <input value={f.label} maxLength={30} placeholder={t("Label")} aria-label={t("Label")} onChange={(e) => change((x) => { x.filters[i].label = e.target.value; })} />
             <button className="btn small-btn danger" aria-label={t("Remove")} onClick={() => change((x) => { x.filters.splice(i, 1); })}>✕</button>
           </div>
-          <input value={(f.tags || []).join(", ")} placeholder={t("keywords, comma separated")} aria-label={t("Keywords")} onChange={(e) => change((x) => { x.filters[i].tags = e.target.value.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 12); })} />
+          <Typed value={f.tags || []} show={(v) => v.join(", ")} read={(s) => s.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 12)} placeholder={t("keywords, comma separated")} aria-label={t("Keywords")} onValue={(v) => change((x) => { x.filters[i].tags = v; })} />
           <select multiple value={f.subs || []} aria-label={t("Sub-categories")} onChange={(e) => change((x) => { x.filters[i].subs = [...e.target.selectedOptions].map((o) => o.value).slice(0, 12); })}>
             {allSubs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
@@ -208,11 +219,18 @@ export default function CategoryEditor() {
   );
 }
 
+/** A box for a value that is stored otherwise than it is typed ("a, b" for a list, "7,5" for a number). It shows what is typed for as
+ *  long as that stands for the value: a comma or space just typed stays, and a value set from elsewhere (Undo) is shown. */
+function Typed<V>({ value, show, read, onValue, ...input }: { value: V; show: (v: V) => string; read: (s: string) => V; onValue: (v: V) => void } & InputHTMLAttributes<HTMLInputElement>) {
+  const [text, setText] = useState(() => show(value));
+  return <input {...input} value={JSON.stringify(read(text)) === JSON.stringify(value) ? text : show(value)} onChange={(e) => { setText(e.target.value); onValue(read(e.target.value)); }} />;
+}
+
 /** A filter's rule on one of the trip's fields: a choice or yes/no value, or a number range. */
 function RuleEdit({ rule, fields, onChange }: { rule?: FieldRule; fields: TripField[]; onChange: (r?: FieldRule) => void }) {
   const t = useT();
   const f = fields.find((x) => x.key === rule?.key);
-  const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) ? n : undefined; };
+  const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) ? n : undefined; }, shown = (v?: number) => String(v ?? "");
   return (
     <div className="row wrap rulerow">
       <select value={rule?.key || ""} aria-label={t("Field rule")} onChange={(e) => { const k = e.target.value, nf = fields.find((x) => x.key === k);
@@ -223,8 +241,8 @@ function RuleEdit({ rule, fields, onChange }: { rule?: FieldRule; fields: TripFi
       {f?.type === "choice" && <select value={String(rule?.eq ?? "")} aria-label={t("Value")} onChange={(e) => onChange({ key: f.key, eq: e.target.value })}>{(f.options || []).map(([k, n]) => <option key={k} value={k}>{n || k}</option>)}</select>}
       {f?.type === "yesno" && <select value={rule?.eq === false ? "no" : "yes"} aria-label={t("Value")} onChange={(e) => onChange({ key: f.key, eq: e.target.value === "yes" })}><option value="yes">{t("Yes")}</option><option value="no">{t("No")}</option></select>}
       {f?.type === "number" && <>
-        <label className="small">{t("from")}<input className="unitin" inputMode="decimal" defaultValue={rule?.min ?? ""} onChange={(e) => onChange({ key: f.key, min: num(e.target.value), max: rule?.max })} /></label>
-        <label className="small">{t("to")}<input className="unitin" inputMode="decimal" defaultValue={rule?.max ?? ""} onChange={(e) => onChange({ key: f.key, min: rule?.min, max: num(e.target.value) })} /></label>
+        <label className="small">{t("from")}<Typed className="unitin" inputMode="decimal" value={rule?.min} show={shown} read={num} onValue={(min) => onChange({ key: f.key, min, max: rule?.max })} /></label>
+        <label className="small">{t("to")}<Typed className="unitin" inputMode="decimal" value={rule?.max} show={shown} read={num} onValue={(max) => onChange({ key: f.key, min: rule?.min, max })} /></label>
         {f.unit && <span className="small">{f.unit}</span>}
       </>}
     </div>

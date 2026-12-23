@@ -44,7 +44,7 @@ export async function uploadPhoto(file: File): Promise<string> {
   const fd = new FormData();
   fd.append("full", new File([full], "full", { type: full.type }));
   fd.append("small", new File([small], "small", { type: small.type }));
-  const r = await fetch(api("upload"), { method: "POST", body: fd, credentials: "same-origin" });
+  const r = await fetch(api("upload"), { method: "POST", body: fd, credentials: "same-origin", signal: AbortSignal.timeout(120_000) }); // (the form can't be saved while it waits)
   const j = await r.json().catch(() => null);
   if (!r.ok || !j?.id) { const code = j?.error || (r.status === 413 ? "too_large" : "failed"); throw Object.assign(new Error(code), { code }); }
   try { // it is here already: no need to fetch it back

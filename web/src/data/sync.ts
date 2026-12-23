@@ -16,8 +16,8 @@ import type { Op } from "./outbox";
 import { storeOf } from "./idb";
 import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDeleted } from "./here";
 import { applyPatch, type Patch } from "../../../lib/merge.js";
-import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
-import { t, tk, isLang, setLang, lang, field, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
+import { CATS, SUBS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
+import { t, tk, isLang, setLang, lang, fieldIn, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
 import { call, checkSecurity, type Entry } from "./calls";
 export * from "./calls";
 export { uploadPhoto } from "./media";
@@ -116,10 +116,10 @@ function tripState(cfg: Data | null, cur: TripCfg) {
   remember(HERE.id, HERE.slug, next.title); // the trip's name in this phone's list of trips
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", (next.city || next.title).slice(0, 12));
   if (!HOME.id) { HOME.lat = next.center.lat; HOME.lng = next.center.lng; }
-  // The open category may have been hidden by the new settings: back to all places.
-  const { cat } = useApp.getState();
+  // The open category, or its sub-category, may be gone with the new settings: back to all places, or to the whole category.
+  const { cat, sub } = useApp.getState();
   const gone = !["all", "must", "book", "claude"].includes(cat) && !Object.hasOwn(CATS, cat);
-  return gone ? { trip: next, cat: "all", sub: "" } : { trip: next };
+  return gone ? { trip: next, cat: "all", sub: "" } : sub && !SUBS[cat]?.some(([k]) => k === sub) ? { trip: next, sub: "" } : { trip: next };
 }
 
 /* ---------- language ---------- */
@@ -484,7 +484,7 @@ export const db = {
    *  else has changed it since, theirs is not overwritten. */
   setBrief: (text: string, l: string | null, was: string) => {
     publish();
-    queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== field(useApp.getState().brief as Data | null, "text"));
+    queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== fieldIn(useApp.getState().brief as Data | null, "text", l || "en"));
   },
   /* The "Not saved" list */
   retry: (key: string) => { box.retry(key, useApp.getState().meId || undefined).then(boxChanged).then(flush).catch(() => {}); },

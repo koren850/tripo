@@ -6,8 +6,8 @@ import { local } from "../../data/here";
 import { useApp } from "../../data/store";
 import type { Place } from "../../lib/places";
 
-/** start: the place as it was when the edit began. values: what the form holds. */
-export type Draft<T> = { at: number; start: Place; values: T };
+/** start: the place as it was when the edit began. values: what the form holds. lang: the language of its texts (drafts of older versions have none). */
+export type Draft<T> = { at: number; start: Place; values: T; lang?: string };
 const keyOf = (id: string | null) => `${useApp.getState().meId || ""}|${id || ""}`;
 const KEY = "drafts", KEEP_MS = 30 * 86_400_000, MOST = 8; // of one person
 function all(): Record<string, Draft<unknown>> {
@@ -21,7 +21,7 @@ export function draftOf<T>(id: string | null): Draft<T> | null {
   return (all()[keyOf(id)] as Draft<T> | undefined) || null;
 }
 /** null: saved, or thrown away. */
-export function keepDraft<T>(id: string | null, d: Pick<Draft<T>, "start" | "values"> | null) {
+export function keepDraft<T>(id: string | null, d: Omit<Draft<T>, "at"> | null) {
   const key = keyOf(id), mine = keyOf(null), { [key]: _, ...others } = all(), list = Object.entries(others);
   const rest = [...list.filter(([k]) => !k.startsWith(mine)), ...list.filter(([k]) => k.startsWith(mine)).sort(([, a], [, b]) => b.at - a.at).slice(0, MOST - 1)];
   local.set(KEY, JSON.stringify(Object.fromEntries([...rest, ...(d ? [[key, { ...d, at: Date.now() }] as const] : [])])));

@@ -9,7 +9,7 @@ import { closedNow, db, uploadPhoto } from "../data/sync";
 import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
 import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
-import { field, lang, locale, t as tt, useT } from "../i18n";
+import { field, fieldIn, lang, locale, t as tt, useT } from "../i18n";
 import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
 import { removePlace } from "./detail/remove";
@@ -59,10 +59,15 @@ export default function FormBody() {
   return <Editor key={again} id={id} startOver={() => { keepDraft(id, null); setAgain((n) => n + 1); }} />;
 }
 
-const formOf = (start: Place, id: string | null) => ({
+/** A booking link as it is saved: "example.com/table" gets its https://. null: it isn't a link. */
+const linkOf = (typed: string) => { const s = typed.trim(); return !s || /^https?:\/\//i.test(s) ? s : /^[^\s/:@?#]+\.[^\s/:.@?#]{2,}(:\d+)?([/?#]\S*)?$/.test(s) ? `https://${s}` : null; };
+/** A number as it is typed, also with a comma. NaN: it isn't one. */
+const numberOf = (typed: string) => { const n = Number(typed.trim().replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
+
+const formOf = (start: Place, id: string | null, L: string) => ({
   f: {
-    name: field(start, "name"), cat: start.cat === "trip" ? "stay" : start.cat, address: start.address || "", about: field(start, "about"), tags: tagsOf(start).join(", "),
-    hours: field(start, "hours"), tips: field(start, "tips"), notes: field(start, "notes"), bookHow: field(start, "bookHow"), bookUrl: start.bookUrl || "",
+    name: fieldIn(start, "name", L), cat: start.cat === "trip" ? "stay" : start.cat, address: start.address || "", about: fieldIn(start, "about", L), tags: tagsOf(start).join(", "),
+    hours: fieldIn(start, "hours", L), tips: fieldIn(start, "tips", L), notes: fieldIn(start, "notes", L), bookHow: fieldIn(start, "bookHow", L), bookUrl: start.bookUrl || "",
     must: !!start.must, book: !!start.book, booked: !!start.booked, done: !!start.done, stayType: start.stayType || "apartment", from: start.from || "", to: start.to || "",
     sub: start.sub || (id ? "" : useApp.getState().sub), veg: start.veg || "", crowd: start.crowd || "",
     day: start.day || "", time: start.time || "", bookRef: start.bookRef || "",
@@ -88,9 +93,11 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const role = useApp((s) => s.role), isOwner = role === "owner", places = useApp((s) => s.places), picking = useApp((s) => !!s.picking);
   const draft = useRef(draftOf<Values>(id)).current;
   const start = useRef<Place>(draft?.start || (id ? { ...useApp.getState().places.get(id)! } : blank(useApp.getState().formCat, useApp.getState().cat))).current;
-  const L = lang(), base = start.srcLang || "en", inBase = !id || L === base;
+  // The language of the texts in the form: that of its draft, or of the app when it was opened. Another one chosen since (also
+  // on another device) must not turn what is here into a translation, or a translation into the original.
+  const L = useRef(draft?.lang || lang()).current, base = start.srcLang || "en", inBase = !id || L === base;
   // What the form held when it was opened, and (from the first render) what it holds.
-  const opened = useRef(formOf(start, id)).current, first = useRef<Values>(draft ? { ...opened, ...draft.values, f: { ...opened.f, ...draft.values.f } } : opened).current;
+  const opened = useRef(formOf(start, id, L)).current, first = useRef<Values>(draft ? { ...opened, ...draft.values, f: { ...opened.f, ...draft.values.f } } : opened).current;
   const [f, setF] = useState(first.f);
   const [guests, setGuests] = useState(first.guests);
   const [extra, setExtra] = useState(first.extra);
@@ -106,6 +113,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const [uploading, setUploading] = useState(0);
   const stay = f.cat === "stay";
   const [spot, setSpot] = useState(""), [nameless, setNameless] = useState(false), [slip, setSlip] = useState<Slip | null>(null);
+  const [wrong, setWrong] = useState(""); // the key of an own field, or "bookurl": what is typed there can't be saved
   const values: Values = { f, guests, forList, ll, img, imgs, extra };
 
   // Kept on this phone with every change, until it is saved or thrown away.
@@ -113,7 +121,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   left.current = dirty;
   useUnsaved(uploading > 0 || dirty); // Escape alone doesn't close it
   const now = JSON.stringify(values);
-  useEffect(() => { if (!settled.current && (dirty || draftOf(id))) keepDraft(id, dirty ? { start, values } : null); }, [now]);
+  useEffect(() => { if (!settled.current && (dirty || draftOf(id))) keepDraft(id, dirty ? { start, values, lang: L } : null); }, [now]);
   useEffect(() => () => { if (left.current && !settled.current) useApp.getState().toast(tt("Kept as a draft")); }, []);
   /** Saved, deleted or thrown away: nothing to keep any more. */
   const settle = () => { settled.current = true; keepDraft(id, null); };
@@ -140,12 +148,14 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     setF((o) => ({ ...o, [k]: e.target.type === "checkbox" ? !!e.target.checked : e.target.value }));
   const toast = useApp.getState().toast;
 
+  const choice = useRef(0); // the last photo chosen, or taken away: an upload of an earlier one says nothing any more
   const onFile = async () => {
-    const file = fileRef.current?.files?.[0];
+    const file = fileRef.current?.files?.[0], my = ++choice.current;
+    if (fileRef.current) fileRef.current.value = ""; // so that the same photo can be chosen again
     if (!file) return;
     setPhotoMsg(t("Uploading…")); setUploading((n) => n + 1);
-    try { const pid = await uploadPhoto(file); setImg("asset:" + pid); setPhotoMsg(t("Photo uploaded ✓")); }
-    catch (e: any) { setPhotoMsg(e?.code === "too_large" ? t("That photo is too large") : e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); }
+    try { const pid = await uploadPhoto(file); if (my !== choice.current) return; setImg("asset:" + pid); setPhotoMsg(t("Photo uploaded ✓")); }
+    catch (e: any) { if (my === choice.current) setPhotoMsg(e?.code === "too_large" ? t("That photo is too large") : e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); }
     finally { setUploading((n) => n - 1); }
   };
 
@@ -163,18 +173,18 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
 
   /** What a set of form values stands for: to save, and (for the opened values) to compare with. */
   const toSave = ({ f, ll, img, extra }: typeof values) => {
-    const url = f.bookUrl.trim(), stay = f.cat === "stay";
+    const stay = f.cat === "stay";
     const text: Record<string, string> = { name: f.name.trim(), about: f.about.trim(), hours: f.hours.trim(), tips: f.tips.trim(), notes: f.notes.trim(), bookHow: f.bookHow.trim() };
     const body: Record<string, unknown> = {
       cat: f.cat, address: f.address.trim(),
       must: stay ? false : f.must, book: stay ? false : f.book, booked: stay ? false : f.booked, done: stay ? false : f.done,
-      bookUrl: /^https?:\/\//i.test(url) ? url : "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img,
+      bookUrl: linkOf(f.bookUrl) || "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img,
       ...(stay ? { stayType: f.stayType, from: f.from || null, to: f.from && f.to && f.to >= f.from ? f.to : null } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, veg: f.veg || null, crowd: f.crowd || null, day: f.day || null, time: f.time || null, bookRef: f.bookRef.trim() || null }),
     };
     const own: Record<string, unknown> = {}; // the trip's own fields
     for (const fd of fieldsFor(f.cat)) {
-      const raw = (extra[fd.key] ?? "").trim(), n = Number(raw.replace(",", "."));
-      own[fd.key] = !raw ? null : fd.type === "number" ? (Number.isFinite(n) ? n : null) : fd.type === "yesno" ? raw === "yes" : raw.slice(0, 200);
+      const raw = (extra[fd.key] ?? "").trim(), n = numberOf(raw);
+      own[fd.key] = !raw ? null : fd.type === "number" ? (Number.isNaN(n) ? null : n) : fd.type === "yesno" ? raw === "yes" : raw.slice(0, 200);
     }
     return { text, body, own };
   };
@@ -199,6 +209,10 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       const wrong: Slip | null = half ? { at: half, why: "half" } : dateSlip(f, opened.f.cat === "stay" ? opened.f : { from: "", to: "" }, TRIP);
       if (wrong) { setSlip(wrong); document.getElementById(`f-${wrong.at}`)?.focus(); return; }
     }
+    // What would be left out is said instead. What was stored like that before doesn't stand in the way.
+    const bad = !mayEdit(role) ? undefined : fieldsFor(f.cat).find((fd) => fd.type === "number" && extra[fd.key] !== opened.extra[fd.key] && Number.isNaN(numberOf(extra[fd.key] ?? "")))?.key
+      ?? (!stay && f.bookUrl !== opened.f.bookUrl && linkOf(f.bookUrl) === null ? "bookurl" : undefined);
+    if (bad) { setWrong(bad); setMoreOpen(true); setTimeout(() => document.getElementById(bad === "bookurl" ? "f-bookurl" : `f-x-${bad}`)?.focus()); return; }
     const halfPlan = stay ? undefined : (["day", "time"] as const).find((k) => document.querySelector<HTMLInputElement>(`#f-${k}`)?.validity.badInput);
     if (halfPlan) { setSlip({ at: halfPlan, why: "half" }); document.getElementById(`f-${halfPlan}`)?.focus(); return; }
     const { text, body, own } = toSave(values);
@@ -330,12 +344,13 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
         <option value="">—</option><option value="great">{t("Great (mostly vegetarian)")}</option><option value="ok">{t("Good options")}</option><option value="limited">{t("Little choice")}</option><option value="no">{t("Not really")}</option>
       </select></label>}
       {fieldsFor(f.cat).map((fd) => {
-        const v = extra[fd.key] ?? "", set = (x: string) => setExtra((e) => ({ ...e, [fd.key]: x }));
+        const v = extra[fd.key] ?? "", set = (x: string) => { setExtra((e) => ({ ...e, [fd.key]: x })); setWrong(""); }, no = wrong === fd.key;
         return <label key={fd.key}>{fieldLabel(fd)}{fd.unit ? <span className="small"> ({fd.unit})</span> : null}
           {fd.type === "choice" || fd.type === "yesno"
             ? <select id={`f-x-${fd.key}`} value={v} onChange={(e) => set(e.target.value)}><option value="">—</option>
                 {fd.type === "yesno" ? <><option value="yes">{t("Yes")}</option><option value="no">{t("No")}</option></> : fd.options!.map(([k, n]) => <option key={k} value={k}>{optLabel(fd, k) || n}</option>)}</select>
-            : <input id={`f-x-${fd.key}`} value={v} maxLength={fd.type === "number" ? 12 : 200} inputMode={fd.type === "number" ? "decimal" : undefined} onChange={(e) => set(e.target.value)} />}
+            : <input id={`f-x-${fd.key}`} value={v} maxLength={fd.type === "number" ? 12 : 200} inputMode={fd.type === "number" ? "decimal" : undefined} aria-invalid={no} aria-describedby={no ? `f-x-${fd.key}-msg` : undefined} onChange={(e) => set(e.target.value)} />}
+          {no && <span className="say wrong" id={`f-x-${fd.key}-msg`} role="alert">{t("That isn’t a number.")}</span>}
         </label>;
       })}
       {!stay && <label>{t("How crowded")}<select id="f-crowd" value={f.crowd} onChange={up("crowd")}>
@@ -348,13 +363,14 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       <label>{stay ? t("Good to know") : t("Tips")}<textarea id="f-tips" maxLength={3000} value={f.tips} onChange={up("tips")} /></label>
       {notesField}
       {!stay && <label>{t("How to book")}<input id="f-bookhow" maxLength={500} value={f.bookHow} onChange={up("bookHow")} placeholder={t("Where and when to book")} /></label>}
-      {!stay && <label>{t("Booking link")}<input id="f-bookurl" maxLength={2000} value={f.bookUrl} onChange={up("bookUrl")} placeholder="https://…" inputMode="url" /></label>}
+      {!stay && <label>{t("Booking link")}<input id="f-bookurl" maxLength={2000} value={f.bookUrl} aria-invalid={wrong === "bookurl"} aria-describedby={wrong === "bookurl" ? "f-bookurl-msg" : undefined} onChange={(e) => { up("bookUrl")(e); setWrong(""); }} placeholder="https://…" inputMode="url" />
+        {wrong === "bookurl" && <span className="say wrong" id="f-bookurl-msg" role="alert">{t("That isn’t a link. A link starts like this: https://example.com")}</span>}</label>}
       {!stay && <label>{t("Booking reference")}<input id="f-bookref" maxLength={100} value={f.bookRef} onChange={up("bookRef")} autoComplete="off" /></label>}
       <label>{t("Photo")}
         <div className="row" id="f-photo-row">
           <span className="small" id="f-photo">{photoMsg}</span>
           <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{t("Upload photo")}</button>
-          {img && <button type="button" className="btn" onClick={() => { setImg(""); setPhotoMsg(t("Photo removed (save to apply)")); }}>{t("Remove")}</button>}
+          {img && <button type="button" className="btn" onClick={() => { choice.current++; setImg(""); setPhotoMsg(t("Photo removed (save to apply)")); }}>{t("Remove")}</button>}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
         </div>
       </label>

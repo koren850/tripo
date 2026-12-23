@@ -56,25 +56,26 @@ export default function ActivityBody() {
   const author = (e: Entry) => (e.who_id && nameNow(e.who_id)) || e.who;
   const isBot = (e: Entry) => known.some((p) => p.id === e.who_id && p.bot);
   const toast = useApp.getState().toast;
-  const req = useRef(0);
+  const newest = useRef(0), older = useRef(0); // the last question of each kind: new rows that arrive don't undo a press of "Older"
 
   // First page: replace on filter change, merge new entries on live updates (keeps pages loaded with "Older").
   const load = useCallback(async (before?: number) => {
-    const n = ++req.current;
+    const last = before ? older : newest, n = ++last.current;
     try {
       const r = await fetchActivity({ limit: 100, who, doc: doc || undefined, before, imports: doc ? 1 : undefined, kind: doc ? undefined : kind || undefined, q: doc ? undefined : qq || undefined });
-      if (n !== req.current) return; // a newer request superseded this one
+      if (n !== last.current) return; // a newer request superseded this one
       setErr(null);
       if (before) { setMore(r.length === 100); setRows((old) => [...(old || []), ...r]); }
       else setRows((old) => {
         if (!old) { setMore(r.length === 100); return r; }
         const top = old[0]?.id ?? 0;
         const fresh = r.filter((e) => e.id > top);
+        if (fresh.length === 100) { older.current++; setMore(true); return r; } // so many at once: some between them and the old ones are missing, so from the top again
         return fresh.length ? [...fresh, ...old] : old;
       });
-    } catch { if (n === req.current) setErr(navigator.onLine ? tt("Couldn’t load the activity.") : tt("Activity needs a connection.")); }
+    } catch { if (n === last.current) setErr(navigator.onLine ? tt("Couldn’t load the activity.") : tt("Activity needs a connection.")); }
   }, [who, doc, kind, qq]);
-  useEffect(() => { setRows(null); load(); }, [load]);
+  useEffect(() => { older.current++; setRows(null); load(); }, [load]);
   // Live: refresh a moment after changes arrive (debounced, so a burst of changes is one request).
   useEffect(() => { if (!lastSync) return; const tm = setTimeout(() => load(), 700); return () => clearTimeout(tm); }, [lastSync, tick, load]);
   useEffect(() => {
