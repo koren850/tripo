@@ -218,6 +218,8 @@ test("a meet pin: one each, never in the history, gone when it ends", async () =
   await purge("meet", late);
   assert.deepEqual(await sql("SELECT data, deleted FROM docs WHERE col = 'meet'"), [{ data: null, deleted: 1 }]);
   assert.deepEqual((await docsOf(vic, `?since=${before.seq}&epoch=${before.epoch}`)).docs.map((d) => [d.col, d.deleted]), [["meet", true]], "phones hear of it");
+  assert.equal((await docsOf(vic)).seq, before.seq + 1, "the wiped pin took a seq, and it is saved");
+  assert.equal((await good(ben, "PATCH doc/places/bar", { must: false })).seq, before.seq + 2, "so the next change gets one of its own, and phones hear of that too");
   await bytesAreRight();
 
   await good(ben, "POST meet", { lat: 38.5, lng: -9.5 });
@@ -289,7 +291,7 @@ test("nothing is added while a trip is archived or being imported", async () => 
   }
 });
 
-test("photos nobody uses go after a day; used ones, and those an old version or a deleted place shows, stay", async () => {
+test("photos nobody uses go after 30 days, when no waiting edit can name them; used ones, and those an old version or a deleted place shows, stay", async () => {
   await sql("DELETE FROM activity WHERE col = 'blobs'"); // the rows of the uploads are not a use either way
   await sql("DELETE FROM blobs");
   await recount();
@@ -301,16 +303,72 @@ test("photos nobody uses go after a day; used ones, and those an old version or 
   await sql("INSERT INTO activity (at, who, action, col, doc_id, name, changes) VALUES (5, 'Ann', 'update', 'places', 'bar', 'Bar', ?)", JSON.stringify({ img: [`asset:${named}`, null] }));
   await recount();
   const kept = async () => (await sql("SELECT id FROM blobs")).map((b) => b.id).sort();
-  await purge("uploads", Date.now() + DAY - 60_000);
-  assert.equal((await kept()).length, 11, "not before a day has passed");
+  await purge("uploads", Date.now() + LIMITS.opDays * DAY - 60_000);
+  assert.equal((await kept()).length, 11, "not while an edit that names them may still wait on a phone");
   await sql("INSERT INTO meta (k, v) VALUES ('importing', '{}')");
-  await purge("uploads", Date.now() + 2 * DAY);
+  await purge("uploads", Date.now() + (LIMITS.opDays + 1) * DAY);
   assert.equal((await kept()).length, 11, "not during an import");
   await sql("DELETE FROM meta WHERE k = 'importing'");
-  await purge("uploads", Date.now() + 2 * DAY);
+  await purge("uploads", Date.now() + (LIMITS.opDays + 1) * DAY);
   assert.deepEqual(await kept(), [used, replaced, deleted, named].flatMap((id) => [id, `${id}-s`]).sort(), `${unused} and ${alone} are gone`);
   await bytesAreRight();
-  await purge("uploads", Date.now() + 2 * DAY);
+  await purge("uploads", Date.now() + (LIMITS.opDays + 1) * DAY);
+  await bytesAreRight();
+});
+
+/* ---------- a request held open ---------- */
+/** Send a body halfway, let something happen, send the rest. → the Response */
+async function held(who, what, body, meanwhile, headers = {}) {
+  const bytes = new Uint8Array(typeof body === "string" ? new TextEncoder().encode(body) : body), half = bytes.length >> 1;
+  /** @type {ReadableStreamDefaultController} */ let out;
+  const stream = new ReadableStream({ start(c) { out = c; c.enqueue(bytes.slice(0, half)); } });
+  const answer = call(who, what, stream, { headers });
+  await new Promise((r) => setTimeout(r, PORT ? 200 : 10)); // the route is reading now
+  await meanwhile();
+  out.enqueue(bytes.slice(half));
+  out.close();
+  const r = await answer;
+  return [r.status, (await r.json().catch(() => ({}))).error];
+}
+
+test("someone removed, signed out or given a lower role can't finish a request that was held open", async () => {
+  const eva = actor("p-eva", "Eva", "editor", { sessionId: "s-eva" }), olga = actor("p-olga", "Olga", "owner", { sessionId: "s-olga", passkeyAt: T0 });
+  const session = (p) => sql("INSERT INTO sessions (id, token_hash, person_id, device, created_at, last_seen, passkey_at) VALUES (?, ?, ?, 'Phone', 1, ?, ?)", p.sessionId, `hash-${p.id}`, p.id, T0, p.passkeyAt ?? null);
+  const enter = async (p) => {
+    await sql("DELETE FROM sessions WHERE person_id = ?", p.id);
+    await sql("DELETE FROM people WHERE id = ?", p.id);
+    await sql("INSERT INTO people (id, name, role, lang, created_at) VALUES (?, ?, ?, 'en', 20)", p.id, p.name, p.role);
+    await session(p);
+  };
+  const byAnna = (what, body) => () => good(anna, what, body, { now: T0 });
+  const state = async () => JSON.stringify([await sql("SELECT col, id, version, data FROM docs ORDER BY col, id"), await sql("SELECT id FROM blobs ORDER BY id"), await sql("SELECT COUNT(*) n FROM activity WHERE col != 'people'")]);
+  const entry = (await good(anna, "GET activity?doc=bar")).at(-1).id;
+  const photo = new Response(form(JPEG(3000), JPEG(300))), type = /** @type {string} */ (photo.headers.get("content-type")), photoBytes = await photo.arrayBuffer();
+  const place = JSON.stringify({ ...cafe, name: "Held" }), before = await state();
+  /** @type {[string, string | ArrayBuffer, Record<string, string>?][]} */
+  const edits = [["PATCH doc/places/bar", '{"notes":"changed after removal"}'], ["PUT doc/places/held", place], ["POST restore", JSON.stringify({ entry })],
+    ["POST meet", '{"lat":38.1,"lng":-9.1}'], ["POST upload", photoBytes, { "content-type": type }]];
+  for (const [what, body, headers] of [...edits, /** @type {[string, string]} */ (["POST pack", `{"ids":["${"0".repeat(32)}"]}`])]) {
+    await enter(eva);
+    assert.deepEqual(await held(eva, what, body, byAnna("DELETE people/p-eva", {}), headers), [401, "unauthorized"], `removed: ${what}`);
+  }
+  for (const [what, body, headers] of edits) {
+    await enter(eva);
+    assert.deepEqual(await held(eva, what, body, byAnna("PATCH people/p-eva", { role: "viewer" }), headers), [403, "read_only"], `now a viewer: ${what}`);
+  }
+  await sql("INSERT INTO passkeys (id, person_id, handle, public_key, alg, created_at) VALUES ('key-anna', 'p-anna', 'h', 'x', -7, 1)"); // so that Olga is not the last owner
+  const settings = [["PATCH doc/trip/config", '{"assistant":{"delete":true,"settings":true}}'], ["POST admin/strings", '{"lang":"ru","strings":{"Save":"x"}}']];
+  for (const [what, body] of settings) {
+    await enter(olga);
+    assert.deepEqual(await held(olga, what, body, byAnna("POST people/p-olga/signout", {})), [401, "unauthorized"], `signed out: ${what}`);
+    await enter(olga);
+    assert.deepEqual(await held(olga, what, body, byAnna("PATCH people/p-olga", { role: "editor" })), [403, "owner_only"], `no longer an owner: ${what}`);
+  }
+  assert.equal(await state(), before, "nothing was written");
+  await enter(eva);
+  assert.deepEqual(await held(eva, "PATCH doc/places/bar", '{"notes":"slow but fine"}', async () => {}), [200, undefined]);
+  for (const p of [eva, olga]) for (const t of ["sessions WHERE person_id", "people WHERE id"]) await sql(`DELETE FROM ${t} = ?`, p.id);
+  await sql("DELETE FROM passkeys");
   await bytesAreRight();
 });
 

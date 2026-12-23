@@ -1,8 +1,9 @@
 // PUT (replace; with If-None-Match: * only create), PATCH (touched fields) and DELETE doc/:col/:id, for places, marks,
 // the settings and the brief. Headers: x-op-id (a repeat is not written twice), x-base-version (the version the edit
 // started from). Who may write what, and every check of the content, is the store's.
-// Also what the other route modules share: refuse(), readBytes(), readJson(), opId(), result().
-import { DOC_COLLECTIONS, LIMITS, OP_ID, docMessage, fail } from "../../lib/schema.js";
+// Also what the other route modules share: refuse(), readBytes(), readJson(), callerNow(), opId(), result().
+import { DOC_COLLECTIONS, LIMITS, OP_ID, actingRole, docMessage, fail } from "../../lib/schema.js";
+import { sessionOf } from "../trip/people.js";
 import { write } from "../trip/store.js";
 import { answer } from "./people.js";
 
@@ -34,13 +35,26 @@ export async function readJson(req, max = LIMITS.requestBytes) {
   return body && typeof body === "object" && !Array.isArray(body) ? { body } : { error: refuse("invalid_argument", "send a JSON object") };
 }
 
+/**
+ * Who is asking, looked up again: {actor}, or {error: Response} when the session has ended. Reading a body can take as
+ * long as the sender likes, and meanwhile someone may have been removed, signed out or given another role. Call it after
+ * the last await, in the same synchronous stretch as the write. An actor without a session is returned as it is.
+ * @param {import("../../lib/schema.js").Ctx} ctx
+ */
+export function callerNow({ db, actor }) {
+  if (!actor.sessionId) return { actor };
+  const at = sessionOf(db, actor.sessionId);
+  if (!at) return { error: refuse("unauthorized") };
+  return { actor: { ...actor, id: at.person.id, name: at.person.name, role: actingRole(at.person, at.session), passkeyAt: at.session.passkey_at } };
+}
+
 /** The edit's x-op-id: {opId} (undefined without the header), or {error: Response}. */
 export function opId(req) {
   const id = req.headers.get("x-op-id");
   return id === null ? {} : OP_ID.test(id) ? { opId: id } : { error: refuse("invalid_argument", "x-op-id") };
 }
 
-/** Answer a write, and tell the open apps when it changed something (a repeated one told them already). */
+/** Answer a write, and tell the open apps when it changed something (a repeated one told them already). ctx.actor: who wrote. */
 export function result(ctx, col, id, r) {
   if (!("error" in r) && r.action !== "none" && !r.replayed) ctx.broadcast(docMessage(ctx.actor, col, id, r, ctx.now));
   return answer(r);
@@ -54,8 +68,10 @@ const handle = (method) => async (req, ctx) => {
   if (base !== null && !/^\d{1,15}$/.test(base)) return refuse("invalid_argument", "x-base-version");
   const sent = method === "delete" ? { body: null } : await readJson(req);
   if (sent.error) return sent.error;
+  const { actor, error } = callerNow(ctx);
+  if (error) return error;
   const mode = method === "set" && req.headers.get("if-none-match")?.trim() === "*" ? "create" : method;
-  return result(ctx, col, id, write(ctx.db, { actor: ctx.actor, col, id, mode, body: sent.body, opId: op.opId, ...(base === null ? {} : { baseVersion: Number(base) }) }));
+  return result({ ...ctx, actor }, col, id, write(ctx.db, { actor, col, id, mode, body: sent.body, opId: op.opId, ...(base === null ? {} : { baseVersion: Number(base) }) }));
 };
 
 /** @type {import("../../lib/schema.js").Routes} */

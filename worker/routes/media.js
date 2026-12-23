@@ -10,18 +10,19 @@ import { imageType, pack } from "../../lib/archive.js";
 import { BLOB_ID, LIMITS } from "../../lib/schema.js";
 import { addBytes, byteLength, getMeta, inBudget } from "../trip/db.js";
 import { list } from "../trip/store.js";
-import { readBytes, readJson, refuse } from "./doc.js";
+import { callerNow, readBytes, readJson, refuse } from "./doc.js";
 import { answer } from "./people.js";
 /** @typedef {import("../../lib/schema.js").DB} DB @typedef {import("../../lib/schema.js").Handler} Handler */
 
 const DAY = 86_400_000;
+const UNUSED_MS = LIMITS.opDays * DAY; // as long as an edit that names the photo may wait on a phone without a connection
 const PACK = { ids: 200, bytes: 4_000_000 };
 /** Who adds photos and places. The store decides about documents; a photo is not one. */
 const mayAdd = (role) => role === "owner" || role === "editor" || role === "assistant";
 
 /** @type {Handler} */
-async function upload(req, { db, actor, now }) {
-  if (!mayAdd(actor.role)) return refuse("read_only");
+async function upload(req, ctx) {
+  if (!mayAdd(ctx.actor.role)) return refuse("read_only");
   const bytes = await readBytes(req, LIMITS.photoBytes + LIMITS.thumbBytes + 10_000); // and the form around them
   if (!bytes) return refuse("too_large");
   const form = await new Response(bytes, { headers: { "Content-Type": req.headers.get("content-type") || "" } }).formData().catch(() => null);
@@ -34,6 +35,9 @@ async function upload(req, { db, actor, now }) {
     if (!type) return refuse("invalid_argument", "a JPEG, PNG or WebP image");
     photos.push({ end, data, type });
   }
+  const { actor, error } = callerNow(ctx), { db, now } = ctx; // from here on nothing waits
+  if (error) return error;
+  if (!mayAdd(actor.role)) return refuse("read_only");
   if (getMeta(db, "status") !== "active" || getMeta(db, "importing")) return refuse("read_only");
   const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const changes = JSON.stringify({ size: [null, full.size] });
@@ -59,9 +63,11 @@ function blob(_req, { db, params }) {
 }
 
 /** @type {Handler} */
-async function packed(req, { db }) {
-  const { body, error } = await readJson(req, 10_000);
+async function packed(req, ctx) {
+  const { body, error } = await readJson(req, 10_000), { db } = ctx;
   if (error) return error;
+  const { error: gone } = callerNow(ctx);
+  if (gone) return gone;
   const { ids } = body;
   if (!Array.isArray(ids) || !ids.length || ids.length > PACK.ids || !ids.every((id) => typeof id === "string" && BLOB_ID.test(id))) return refuse("invalid_argument", `ids: up to ${PACK.ids} photo ids`);
   const items = [];
@@ -120,13 +126,13 @@ async function resolveLink(req, { actor }) {
 
 /* ---------- cleaning up ---------- */
 /**
- * Part of the object's daily purge: photos that were uploaded more than a day ago and never used, or not used any more.
+ * Part of the object's daily purge: photos older than UNUSED_MS that nothing uses.
  * One that any document (deleted ones too) or any version in the history names stays, so everything can be restored.
  * @param {DB} db @param {number} now
  */
 export function purgeUploads(db, now) {
   if (getMeta(db, "importing")) return; // its photos arrive before what names them is complete
-  const old = new Set(/** @type {any[]} */ (db.all("SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?", now - DAY)).map((b) => b.id));
+  const old = new Set(/** @type {any[]} */ (db.all("SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?", now - UNUSED_MS)).map((b) => b.id));
   const keep = (text) => { for (const [id] of text.matchAll(/[0-9a-f]{32}/g)) old.delete(id); };
   // Row by row from the key, a page at a time: the history of a big trip does not fit in memory at once.
   for (const table of ["docs", "activity"])

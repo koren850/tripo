@@ -9,9 +9,10 @@ import * as doc from "../../worker/routes/doc.js";
 import * as docs from "../../worker/routes/docs.js";
 import * as media from "../../worker/routes/media.js";
 import * as meet from "../../worker/routes/meet.js";
+import * as people from "../../worker/routes/people.js";
 import * as restore from "../../worker/routes/restore.js";
 
-const ROUTES = [activity, admin, doc, docs, media, meet, restore].flatMap((m) => Object.entries(m.routes));
+const ROUTES = [activity, admin, doc, docs, media, meet, people, restore].flatMap((m) => Object.entries(m.routes));
 const PURGES = { uploads: media.purgeUploads, meet: meet.purgeMeet };
 
 /** Where the invented short links lead. Every address asked for is noted. */

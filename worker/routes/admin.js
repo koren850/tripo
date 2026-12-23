@@ -8,7 +8,7 @@ import { isLangCode } from "../../lib/shared.js";
 import { getMeta } from "../trip/db.js";
 import { signOutEveryone } from "../trip/people.js";
 import { read, write } from "../trip/store.js";
-import { opId, readJson, refuse, result } from "./doc.js";
+import { callerNow, opId, readJson, refuse, result } from "./doc.js";
 import { answer, ownerRoute } from "./people.js";
 /** @typedef {import("../../lib/schema.js").Handler} Handler */
 
@@ -34,12 +34,14 @@ async function postStrings(req, ctx) {
   if (!isOther(b.lang)) return refuse("invalid_argument", "lang: a language code other than en, e.g. de or pt-BR");
   if (b.strings !== undefined && !plain(b.strings)) return refuse("invalid_argument", "strings: {English text: translation}");
   // From here on nothing waits, so two people translating at once both keep their texts.
+  const { actor, error: gone } = callerNow(ctx); // no longer an owner: the store refuses
+  if (gone) return gone;
   const now = /** @type {any} */ (read(ctx.db, "i18n", b.lang)?.data);
   const name = (typeof b.name === "string" && b.name.trim()) || now?.name;
   if (!name) return refuse("invalid_argument", "a new language needs its name (in that language)");
   const strings = new Map(Object.entries(now?.strings || {}));
   for (const [en, text] of Object.entries(b.strings || {})) if (text === "") strings.delete(en); else strings.set(en, text);
-  return result(ctx, "i18n", b.lang, write(ctx.db, { actor: ctx.actor, col: "i18n", id: b.lang, mode: "set", body: { name, strings: Object.fromEntries(strings) }, opId: op.opId }));
+  return result({ ...ctx, actor }, "i18n", b.lang, write(ctx.db, { actor, col: "i18n", id: b.lang, mode: "set", body: { name, strings: Object.fromEntries(strings) }, opId: op.opId }));
 }
 
 const lockdown = ownerRoute({

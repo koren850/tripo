@@ -6,7 +6,7 @@
 import { LIMITS } from "../../lib/schema.js";
 import { addBytes, byteLength, getMeta, setMeta } from "../trip/db.js";
 import { write } from "../trip/store.js";
-import { opId, readJson, refuse, result } from "./doc.js";
+import { callerNow, opId, readJson, refuse, result } from "./doc.js";
 
 const HOURS = { min: 1, max: 12, default: 3 };
 const within = (v, max) => Number.isFinite(v) && Math.abs(v) <= max;
@@ -19,10 +19,12 @@ async function post(req, ctx) {
   const { body: b, error } = await readJson(req);
   if (error) return error;
   if (!within(b.lat, 90) || !within(b.lng, 180)) return refuse("invalid_argument", "lat, lng");
-  const { actor, db, now } = ctx, note = typeof b.note === "string" ? b.note.trim().slice(0, LIMITS.note) : "";
+  const { actor, error: gone } = callerNow(ctx);
+  if (gone) return gone;
+  const { db, now } = ctx, note = typeof b.note === "string" ? b.note.trim().slice(0, LIMITS.note) : "";
   const hours = Number.isInteger(b.hours) && b.hours >= HOURS.min && b.hours <= HOURS.max ? b.hours : HOURS.default;
   const body = { name: `📍 ${actor.name}`, by: actor.name, lat: round(b.lat), lng: round(b.lng), at: now, until: now + hours * 3_600_000, ...(note ? { note } : {}) };
-  return result(ctx, "meet", actor.id, write(db, { actor, col: "meet", id: actor.id, mode: "set", body, opId: op.opId }));
+  return result({ ...ctx, actor }, "meet", actor.id, write(db, { actor, col: "meet", id: actor.id, mode: "set", body, opId: op.opId }));
 }
 
 /** @type {import("../../lib/schema.js").Handler} */
