@@ -13,6 +13,8 @@ export const api = (path: string) => `/t/${HERE.id}/api/${path}`;
 export const copyDb = (id = HERE.id) => `tm-${id}`;
 export const editsDb = (id = HERE.id) => `tm-edits-${id}`;
 export const photoCache = (id = HERE.id) => `tm-media-${id}`; // web/sw.template.js uses the same name
+/** The trip's files on this phone: its photos, and the map saved for offline use (web/src/map/offline.ts). */
+export const dropFiles = (id = HERE.id) => Promise.all([photoCache(id), `tm-map-${id}`].map((name) => caches.delete(name))).catch(() => {});
 
 /** Small settings of this trip on this phone (localStorage tm.<id>.<key>). */
 export const local = {
@@ -44,7 +46,7 @@ export async function wipe(id: string) {
   try { for (const key of Object.keys(localStorage)) if (key.startsWith(`tm.${id}.`)) localStorage.removeItem(key); } catch {}
   // A database still open in some tab goes when that tab closes; the open one is emptied first (sync.ts).
   try { for (const db of [copyDb(id), editsDb(id)]) indexedDB.deleteDatabase(db); } catch {}
-  try { await caches.delete(photoCache(id)); } catch {}
+  if ("caches" in globalThis) await dropFiles(id);
 }
 
 /* ---------- from the address to the trip ---------- */

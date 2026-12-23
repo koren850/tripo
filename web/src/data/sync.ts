@@ -13,7 +13,7 @@ import { clear, get, set, createStore } from "idb-keyval";
 import { useApp, type Meet, type Member } from "./store";
 import * as box from "./outbox";
 import type { Op } from "./outbox";
-import { api, copyDb, editsDb, HERE, local, photoCache, remember, wipe } from "./here";
+import { api, copyDb, editsDb, HERE, dropFiles, local, remember, wipe } from "./here";
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, field, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
@@ -120,6 +120,7 @@ function tripState(cfg: Data | null, cur: TripCfg) {
   const gone = !["all", "must", "book", "claude"].includes(cat) && !Object.hasOwn(CATS, cat);
   return gone ? { trip: next, cat: "all", sub: "" } : { trip: next };
 }
+
 /* ---------- language ---------- */
 let langLocal = false; // chosen on this device during this session: don't let a stale server value override it
 export async function chooseLang(l: string) {
@@ -175,7 +176,7 @@ async function signedOut() {
   // Don't leave the trip on a device that no longer has access. Edits not sent yet stay (in their own database) and go
   // out after the same person signs in again.
   await clear(idb).catch(() => {});
-  try { await caches.delete(photoCache()); } catch {}
+  if ("caches" in window) await dropFiles();
 }
 /** Everything of this trip goes, unsent edits too; other trips on this phone are not touched. */
 async function tripDeleted() {
