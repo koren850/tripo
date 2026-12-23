@@ -142,7 +142,7 @@ test("the brief changes while someone is editing it: both texts are shown, and t
   ok(await A.api(A.owner, "PATCH", "doc/trip/brief", { text: "old brief" }));
   const ctx = await device(), page = await join(ctx, (await A.invite("Eve")).join, "a1");
   const press = (id) => page.locator(id).evaluate((e) => e.click());
-  await press("#tripBtn"); await press("#briefEdit");
+  await press("#tripBtn2"); await press("#briefEdit");
   assert.equal(await page.locator("#bt").inputValue(), "old brief");
   ok(await A.api(A.owner, "PATCH", "doc/trip/brief", { text: "the owner's long new brief" }));
   await until("the owner's text arrives", async () => (await keptDoc(page, A.id, "brief"))?.text === "the owner's long new brief");
@@ -393,8 +393,9 @@ test("a trip the server no longer knows goes from the phone; an unsent edit stay
   await page.locator(".signedout", { hasText: "deleted" }).waitFor();
   const left = await edits(page, B.id);
   assert.equal(left.length, 1); assert.ok(!left[0][0].startsWith("no:"));
-  await until("the copy is gone", async () => (await kept(page, B.id, "copy")) === null);
   assert.ok(!(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes(B.id));
+  await page.goto(`${BASE}/setup`); // the app had the database open: it goes when the page does
+  await until("the copy is gone, the edit is there", async () => { const n = await dbNames(page); return !n.includes(`tm-${B.id}`) && n.includes(`tm-edits-${B.id}`); });
   await ctx.close();
 
   // The same for a phone that only opens its saved copy.
