@@ -122,8 +122,11 @@ const RULES = {
   "GET admin/strings": [{ may: OWNER, at: () => "admin/strings?lang=de" }],
   "POST admin/strings": [{ may: OWNER, body: () => ({ lang: "de", name: "Deutsch", strings: { Save: "Speichern" } }) }],
   "POST admin/lockdown": [{ may: OWNER, body: () => ({}), apart: true }],
+  "POST admin/free-space": [{ may: OWNER, body: () => ({}), apart: true, first: async (t) => { await deleted(t); } }],
   "GET export": [{ may: OWNER }, { what: "history", may: OWNER, at: () => "export?history=0&to=9" }, { what: "photos", may: OWNER, at: (_x, _r, t) => `export?media=${t.photo}` }],
-  "POST import": [{ may: OWNER, body: () => ({ key: KEY, step: "begin", last: 1000, bytes: 0 }), apart: true, empty: true }],
+  "POST import": [{ what: "begin", may: OWNER, body: () => ({ key: KEY, step: "begin", last: 1000, bytes: 0 }), apart: true, empty: true },
+    { what: "an archive without history", may: OWNER, body: () => ({ key: KEY, step: "begin", last: 0, bytes: 0 }), apart: true, empty: true, see: (b) => assert.equal(b.history, 0) },
+    { what: "cancel", may: OWNER, body: () => ({ step: "cancel" }), apart: true, empty: true, first: async (t) => { ok(await t.api(t.owner, "POST", "import", { key: KEY, step: "begin", last: 0, bytes: 0 })); }, see: (b) => assert.equal(b.cancelled, true) }],
   "POST import/token": [{ may: OWNER, body: () => ({}), apart: true, empty: true }],
   "GET live": [{ may: ALL, yes: 426 }], // without asking for a socket; test/api/isolation.mjs opens real ones
 };

@@ -274,7 +274,7 @@ test("a photo's address: every step of the way is https on its usual port, and w
   assert.deepEqual(asked.filter((k) => !k.includes(":")), ["plain", "port", "round", "round", "round", "round", "teapot"]);
   for (const url of ["https://photos.example:8443/ok.jpg", "https://me:pw@photos.example/ok.jpg"]) await refused(call("set_place_photo", { id: "photo", url, credit }), /https, without/);
   web = real;
-  await call("delete_place", { id: "photo" });
+  ctx.allow({ delete: true, settings: false }); await call("delete_place", { id: "photo" }); ctx.allow({ delete: false, settings: false });
 });
 
 test("a request with many calls: each one counts, and 20 at most", only, async () => {
