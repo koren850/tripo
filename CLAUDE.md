@@ -4,5 +4,5 @@ Everything for AI assistants is in AGENTS.md (shared with other tools), imported
 
 @AGENTS.md
 
-Claude-specific: in claude.ai each trip is a custom connector (Settings → Connectors) named after the trip; only use a
-trip's tools when the conversation is about that trip.
+Claude-specific: in claude.ai a trip is a custom connector (Settings → Connectors) named after the trip. Use its tools only when the
+conversation is about that trip.

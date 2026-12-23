@@ -1,8 +1,12 @@
 {
   "name": "tripopotamus",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A shared, offline-capable map for a group trip: live sync, history, any language, an AI connector. One Cloudflare Worker, on the free plan.",
   "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "setup": "node scripts/setup.mjs",
+    "deploy": "vite build && wrangler deploy -c wrangler.jsonc",
+    "update": "node scripts/update.mjs",
     "dev": "vite",
     "dev:worker": "vite build && wrangler dev -c wrangler.jsonc",
     "build": "vite build",
@@ -11,11 +15,16 @@
     "test": "node --test \"test/unit/**/*.test.mjs\"",
     "test:api": "test/api.sh",
     "check:repo": "node scripts/check-repo.mjs",
-    "deploy:live": "cd live && wrangler deploy",
-    "test:local": "test/local.sh",
-    "new-trip": "node scripts/new-trip.mjs"
+    "test:local": "test/local.sh"
   },
   "type": "module",
+  "cloudflare": {
+    "bindings": {
+      "SETUP_SECRET": {
+        "description": "A long secret of your own, **at least 20 characters**. It opens `/setup` on your new site, where you create your passkey, and is your way back in if you lose it. Make one with your password manager and keep it there."
+      }
+    }
+  },
   "devDependencies": {
     "@types/leaflet": "^1.9.22",
     "@types/react": "^19.3.0",
@@ -44,5 +53,10 @@
   "engines": {
     "node": ">=22.19"
   },
-  "private": true
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koren850/tripopotamus.git"
+  }
 }

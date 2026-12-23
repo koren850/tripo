@@ -3,7 +3,7 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import { BRAND } from "./lib/brand.js";
 
@@ -67,13 +67,16 @@ function i18nKeys(): Plugin {
   };
 }
 
+/** The licences of what the app is made of ask to go with it: /licences.txt. */
+const licences: Plugin = { name: "licences", apply: "build", closeBundle: () => copyFileSync(join(import.meta.dirname, "THIRD-PARTY-NOTICES.md"), join(import.meta.dirname, "dist/licences.txt")) };
+
 /** %BRAND% in index.html is the product's name (lib/brand.js). */
 const brand: Plugin = { name: "brand", transformIndexHtml: (html) => html.replaceAll("%BRAND%", BRAND.name) };
 
 export default defineConfig({
   root: "web",
   publicDir: "../static",
-  plugins: [react(), brand, offlineManifest(), i18nKeys()],
+  plugins: [react(), brand, offlineManifest(), i18nKeys(), licences],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

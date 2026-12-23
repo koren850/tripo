@@ -1,6 +1,7 @@
-# Moving an old trip into the new Worker
+# Moving a trip from the first version
 
-From an old trip (its own Cloudflare Pages project and D1 database) to a trip in the one Worker (docs/CONTRACTS.md).
+The first version of this app had one Cloudflare Pages project and one D1 database per trip. This is how such a trip moves into the one
+Worker of today. (Starting fresh? You don't need this page: [NEW-TRIP.md](NEW-TRIP.md).)
 The old site is only read, so it keeps working until you decide otherwise. The examples use an invented trip, "Lisbon",
 with the database `lisbon`, owned by Anna.
 
@@ -29,13 +30,11 @@ Not moved: map tiles, sign-ins and links, meet pins, devices per person (3 for e
 **Settle its address first.** Passkeys, sign-ins and installed apps belong to one address: a new Worker name or domain later
 means new passkeys and invitations. The name is `name` in `wrangler.jsonc`.
 ```sh
-npm ci && npx vite build
-npx wrangler login
-npx wrangler deploy -c wrangler.jsonc                       # prints the address
-openssl rand -base64 24 | tee $M/setup-secret | npx wrangler secret put SETUP_SECRET -c wrangler.jsonc
-SITE=https://tripopotamus.example.workers.dev                   # the address it printed
+npm ci
+npm run setup                                               # prints the address and the setup secret
+SITE=https://tripopotamus.example.workers.dev               # the address it printed
 ```
-Keep the setup secret in a password manager: it is the way back in for the host.
+Save the setup secret in a password manager: it is the way back in for the host.
 
 ## 2. The backup
 Ask everyone to open the old app once with a connection, so that no edit is still waiting on a phone.
@@ -85,16 +84,17 @@ node scripts/import-trip.mjs $SITE $M/trip.zip $M/token
 Each line must start with `ok`. If it stops, run the same command again: it goes on from there. The trip takes no edits until
 the import is finished, and phones see it all at once. Run it once more after it finished, and it sends nothing and says so.
 
-Anna becomes the old trip's owner: its id, name and language, with the passkey she just made. A trip of 270 places, 2,200
-history rows and 850 photos (85 MB) took 17 seconds on one computer and about 7,100 rows written, of the 100,000 a day on the
-free plan. Over the internet the photos take as long as your upload does.
+Anna becomes the old trip's owner: its id, name and language, with the passkey she just made. An import writes
+a few rows for every place, history row and photo, of the 100,000 a day on the free plan: an invented trip of 300 places, 2,000
+history rows and 800 photo files needs less than a tenth of that. The photos take as long as your upload does.
+`test/cloud/big-trip.mjs` makes such an invented trip, to rehearse with.
 
 ## 7. Check, then invite
 - Open the trip: the number of places, some photos, the stays, a language, a place's history.
 - Restore an older version of a place, then the latest again. Delete a place and bring it back.
 - Then, in People: an invitation for each friend (it works once), and the assistant: **bring it back** and make its new
   connector address. The old links and the old connector address don't work here.
-- Remove the secrets: `rm $M/token $M/setup-secret` (the setup secret is in your password manager).
+- Remove the token: `rm $M/token`.
 
 ## Going back
 The old site was never changed: give the editors their role back and make Claude a new link there. Edits made on the new site

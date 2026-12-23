@@ -1,0 +1,68 @@
+// What people read before they run anything: every link, command and file named in the docs exists, the licences are
+// there, and nothing refers to the version before this one.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, normalize } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { shipped } from "../../scripts/notices.mjs";
+
+const root = fileURLToPath(new URL("../..", import.meta.url)), read = (f) => readFileSync(join(root, f), "utf8");
+const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).trim().split("\n").filter((f) => existsSync(join(root, f)));
+const docs = files.filter((f) => f.endsWith(".md") && f !== "THIRD-PARTY-NOTICES.md"), pkg = JSON.parse(read("package.json"));
+/** GitHub's anchor for each heading. */
+const anchors = (text) => new Set(text.replace(/```[\s\S]*?```/g, "").split("\n").filter((l) => /^#{1,6} /.test(l)).map((l) => l.replace(/^#+ /, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/ /g, "-")));
+
+test("links between the docs lead somewhere", () => {
+  const dead = [];
+  for (const f of docs) for (const m of read(f).matchAll(/\]\(([^)\s]+)\)|(?:src|srcset)="([^"]+)"/g)) {
+    const [path, hash] = (m[1] || m[2]).split("#");
+    if (/^[a-z]+:/.test(path) || path.startsWith("docs/shots/") || path.startsWith("…")) continue;
+    const to = path ? normalize(join(dirname(f), path)) : f;
+    if (!existsSync(join(root, to))) dead.push(`${f}: ${m[1] || m[2]}`);
+    else if (hash && to.endsWith(".md") && !anchors(read(to)).has(hash)) dead.push(`${f}: ${m[1]}`);
+  }
+  assert.deepEqual(dead, []);
+});
+
+test("commands and files named in the docs exist", () => {
+  const wrong = [];
+  for (const f of docs) {
+    const text = read(f);
+    for (const [, name] of text.matchAll(/npm run ([\w:-]+)/g)) if (!pkg.scripts[name]) wrong.push(`${f}: npm run ${name}`);
+    for (const [path] of text.matchAll(/(?<![\w./<~-])(?:scripts|test|worker|lib|web|docs|static|translations)\/[\w./-]*\w/g)) {
+      if (path.startsWith("docs/shots") || path === "test/shots") continue; // pictures, made by a script
+      if (!existsSync(join(root, path)) && !existsSync(join(root, dirname(f), path))) wrong.push(`${f}: ${path}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("the pictures in the README are the ones scripts/screenshots.mjs takes", () => {
+  const shown = [...read("README.md").matchAll(/docs\/shots\/([\w-]+)\.png/g)].map((m) => m[1]), taken = [...read("scripts/screenshots.mjs").matchAll(/shot\(\w+, "([\w-]+)"\)/g)].map((m) => m[1]);
+  assert.deepEqual(shown.sort(), taken.sort());
+});
+
+test("nothing is left of the version with one site per trip", () => {
+  const gone = /lib\/(store|people|tiles|bytes|langs|strings|instructions)\.|functions\/|new-trip\.mjs <|deploy\.sh|migrate\.sh|\.pages\.dev|Esri/;
+  const about = /^(docs\/MIGRATE\.md|scripts\/legacy-|test\/(unit\/(public|archive)\.test|api\/import)\.mjs)/; // moving over from it
+  const left = files.filter((f) => /\.(md|m?js|tsx?|sh|jsonc?|ya?ml)$/.test(f) && f !== "THIRD-PARTY-NOTICES.md" && f !== "package-lock.json" && !about.test(f) && gone.test(read(f)));
+  assert.deepEqual(left, []);
+});
+
+test("licences: the AGPL as published, and a notice for every package that is shipped", () => {
+  assert.equal(createHash("sha256").update(read("LICENSE")).digest("hex"), "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0", "https://www.gnu.org/licenses/agpl-3.0.txt");
+  assert.equal(pkg.license, "AGPL-3.0-only");
+  const text = read("THIRD-PARTY-NOTICES.md"), missing = shipped().filter((p) => !new RegExp(`^\\| \\[?${p.name.replaceAll("/", "\\/")}[\\]\\s].* \\| ${p.version.replaceAll(".", "\\.")} \\| `, "m").test(text));
+  assert.deepEqual(missing.map((p) => p.name), [], "run: node scripts/notices.mjs");
+  for (const name of ["OpenStreetMap", "OpenMapTiles", "OpenFreeMap", "Photon", "Fredoka", "Inter", "Bricolage Grotesque", "Lucide"]) assert.ok(text.includes(name), name);
+});
+
+test("one address for the project: the README, the docs and npm run update agree", () => {
+  const home = pkg.repository.url.replace(/^git\+|\.git$/g, "");
+  assert.ok(read("README.md").includes(`https://deploy.workers.cloudflare.com/?url=${home})`), "the button");
+  for (const f of ["README.md", "docs/NEW-TRIP.md"]) assert.ok(read(f).includes(`git clone ${home}.git`), f);
+  assert.ok(pkg.cloudflare.bindings.SETUP_SECRET.description && /^SETUP_SECRET=$/m.test(read(".dev.vars.example")), "the button asks for the secret");
+});

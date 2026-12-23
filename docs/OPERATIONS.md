@@ -1,134 +1,89 @@
-# Operations
+# Running a site
 
-## People, links and devices
-Everything is in the app, in **Admin** (the cog button, only admins see it):
-- **People**: add people, links, roles.
-- **Devices**: every signed-in device, and who is online now.
-- **History**: every change and sign-in. Filter by kind (🔒 Access, Places, Deleted, Settings), search, export as CSV;
-  anything can be brought back.
-- **Stats**: places, who is active and how much they changed, the last 14 days, database size.
-- **Categories**: start from a template, and edit categories, sub-categories, icons, colours, place fields, quick
-  filters and search ideas ([BUILD-A-MAP.md](BUILD-A-MAP.md)).
-- **Languages**: translate the interface, add a language.
-- **Settings**: name, city, dates, time zone, distances (walk, drive or hike), km/mi, street or topographic map,
-  sign-out after N unused days, and all settings as checked JSON.
-- **Alerts:** a refused sign-in puts a red number on the cog (and a message if the app is open); it opens the Access history.
-- **Admins:** any person can be made an admin (role menu on their row). The trip's creator (first owner) can't be changed
-  by other admins, and there is always at least one admin. **Rename** someone (where they stay follows); **Bring back**
-  someone removed (Removed people), with a new link.
-- **Lock everything** (bottom of People): signs out every device but yours and gives everyone a new link (optionally yours
-  and the Claude connector's too); the new links are shown once to send.
-- **Unused devices** are signed out only if the owner sets a number of days (Settings; 0 = never, the default).
-- **Add someone:** type a name, choose "Can only view" (the default) or "Can edit", tap **Make their link**, then **Share…** (WhatsApp) or **Copy**.
-  The link is shown once; you can always make a new one.
-- **New link:** the old link stops working; opening it says "This link has expired, ask <owner> for a new link".
-  Devices already signed in stay signed in, unless you tick **Also sign out their devices** (a signed-out phone says who to ask).
-- **Devices per link:** each person's link works on at most 2 devices at once by default (choose 1–5 when adding them, or
-  later with **max n** on their row; the owner starts with 3 so scripts and smoke tests can sign in). A link already in use
-  on that many devices refuses a new sign-in ("ask <owner> to sign out an old device or allow one more"), and the attempt
-  shows in History as 🔒 with the device and city. Devices already signed in are never cut off by a lower limit: sign them out.
-- **Meet here** (📍 button, everyone, viewers too): drop a pin for all, from GPS ("Where I am now") or a point on the
-  map, with a note, for 1–12 hours. One per person; others get a toast, a banner on the list and a pin on the map.
-  Removed by its owner or an admin, or by itself when it expires. Docs `meet/<personId>`, API `/api/meet`.
-- **Delete a place** (owner only): the bin button on its page. Bring it back from History.
-- **Sign out** a single device, or **Sign out all** of someone's devices; **Remove** takes away all access at once.
-- **Stays at:** choose where each person sleeps; their distances and home button use it. Add a new stay with +, category "Stay".
-- **Language:** each person's language (set when adding them, changeable later); everyone can change their own in Trip info (the briefcase button) → Language.
-- Every one of these actions is in Activity.
+For the host, and for owners who want to know more. Making a first trip: [NEW-TRIP.md](NEW-TRIP.md).
 
-A new trip's first owner (and Claude) are created by `scripts/new-trip.mjs`; their links go to `.links-<trip>` (hashes only in the database).
+## The host
+The page at your site's address shows your trips. There you make, copy, archive and delete them, bring one in from a file, and help an owner who can't
+get in. `/setup` does the most important of these too, and works even when nothing else does.
+- **A deleted trip** can be brought back for 30 days. Then it is erased, photos and history included.
+- **An owner lost their passkey:** the trip's menu → *The owner can't get in* gives an invitation for them. With it they make a new passkey, and the old ones stop
+  working. The trip's history shows that you did it.
+- **You lost yours:** open `/setup` with the setup secret. The new passkey replaces all older ones, and ends other sessions of the host.
+- **Change the setup secret:** `npx wrangler secret put SETUP_SECRET`, at least 20 characters.
 
-## Claude connector
-In claude.ai → Settings → Connectors → Add custom connector, URL `<trip site>/mcp/<the Claude person's link token>` (each trip has its own connector)
-(make a new address any time: People → Claude → New link, then paste it into the connector). Tools: `get_instructions`, `get_trip_brief`, `update_trip_brief`,
-`get_trip_config`, `update_trip_config` (trip settings, checked by `checkTripConfig` in lib/shared.js), `list_languages`,
-`get_ui_strings`, `set_ui_strings` (the trip's languages), `list_places`, `search_places`, `get_place`, `create_place`,
-`update_place`, `delete_place`, `set_place_photo`, `get_activity`, `get_history`, `restore_version`, `apply_template` (start the
-categories, fields, filters, ideas, map style and distances from a template). The connector tells Claude to use these tools only when
-the conversation is about that trip. Any other MCP client works with the same URL (Streamable HTTP, JSON-RPC `tools/list` and
-`tools/call`); without MCP, `scripts/mcp.mjs` calls the same tools from the command line.
+## People, invitations and devices
+All in the app, under **People**. Owners can:
+- **invite someone** (works once, 1 to 30 days) or **make a group link** (what they may do, an end, a largest number);
+- change what someone may do, their name, language, and how many devices they may use (1 to 5, normally 3);
+- **sign out** one device or all of someone's, or **remove** a person. What they added stays, with their name. They can be brought back;
+- **sign everyone out**, when a phone or a link may be in the wrong hands.
 
-## History and restoring
-- In the app: clock button → Activity (filter by person), or a place → History. "Restore this version" / "Bring it back".
-- SQL: `npx wrangler d1 execute <trip database> --remote --command "SELECT id, datetime(at/1000,'unixepoch'), who, action, doc_id, changes FROM activity ORDER BY id DESC LIMIT 50"`
+What each role may do: [SECURITY.md](SECURITY.md#who-can-get-in). A new phone needs no owner: the person makes a code on the old one (*Add a phone*).
+Devices are not signed out for being unused, unless an owner sets a number of days.
+
+## An assistant (Claude)
+**People → Add an assistant…** makes its address, shown once: `https://<site>/mcp/<token>`. In Claude: Settings → Connectors → Add custom connector. Any other app that
+speaks MCP (Streamable HTTP) works with the same address, or with `https://<site>/mcp` and the header `Authorization: Bearer <token>`.
+- It can read the trip and add and change places and the trip info. An owner can also allow it to delete places, and to change settings and
+  translations. It never manages people, invitations or passkeys.
+- It works on one trip. Its changes are in the history under its name, and can be undone.
+- Leaked the address? *New address…*: the old one stops working at once.
+
+**From a terminal**, for bulk work: save the address or the token in a file of its own, outside this folder, and
+```sh
+chmod 600 ~/lisbon-token
+node scripts/mcp.mjs https://<site> ~/lisbon-token get_instructions
+node scripts/mcp.mjs https://<site> ~/lisbon-token get_place '{"id": "some-place"}'
+node scripts/mcp.mjs https://<site> ~/lisbon-token --batch jobs.json      # [{"tool": "…", "args": {…}}, …]
+```
 
 ## Backups
+Cloudflare keeps the data safe, but not from mistakes, or from an account that gets lost.
+- **One change:** the history, *Restore*.
+- **A whole trip:** Settings → Export saves one file with places, photos, people's names and the history. It holds no invitations, passkeys or sign-ins. Bring it
+  into any site with *Bring in a trip*. **The file is as private as the trip.**
+- **From a script:** `node scripts/import-trip.mjs <site> <file.zip> <token file>` fills an empty trip. How to get its one-time token: [MIGRATE.md](MIGRATE.md#5-the-owners-first-sign-in-and-the-import-token).
+
+## Updates
 ```sh
-npx wrangler d1 export <trip database> --remote --output backups/<trip>-$(date +%F).sql
+npm run update      # the newest release, with your own changes kept. If both touched the same lines, it changes nothing and says where
+npm ci
+npm run deploy      # or git push, when Cloudflare builds your site from GitHub (the button)
 ```
-D1 also keeps 30 days of point-in-time recovery: `npx wrangler d1 time-travel info <trip database>`.
-
-## Photos and map tiles
-Photos: Claude sets them with `set_place_photo` (it downloads the picture into the trip), people upload them in the app;
-both are stored in the trip's database (table `blobs`, up to 240 MB of photos per trip; each ≤ 1.8 MB). Map tiles (table
-`tiles`, up to 2,500 kept) are drawn by Esri World Street Map (or World Topo Map, `mapStyle: "topo"`) the first time they
-are looked at inside the trip's area, then kept. Photos and tiles from files on this
-computer: `node scripts/import-media.mjs <site> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <folder>`.
-
-## Changing the database
-1. Add the change to `schema.sql` (what a new trip gets) and as `migrations/migrations-v<N>-<what>.sql` (for existing trips),
-   written so it can run twice (`CREATE TABLE IF NOT EXISTS …`).
-2. `scripts/migrate.sh migrations/<file>.sql` applies it to every trip's test copy; test on a preview.
-3. `scripts/migrate.sh migrations/<file>.sql --live` applies it to every live database. Only then deploy the code that needs
-   it, to every trip: `scripts/deploy.sh <trip> main` (nothing checks this order for you).
-
-Migrations so far (each is in `schema.sql` too, so a new trip needs none of them):
-- `v2-baseline`, `v2-alter`: the database version of the app (docs, activity, seq).
-- `v3-people`: people and device sessions.
-- `v4-lang`: each person's language.
-- `v5-media`: photos and tiles in the database.
-- `v6-retired-links`: expired-link messages and the devices-per-link limit.
+Phones get the new version by themselves: they fetch it in the background and use it the next time the app opens. Tables are changed when a trip is first opened.
+There is no going back to an older version after a change of the tables, so export what matters first. The release notes say when that is.
 
 ## Free-plan limits
-Per Cloudflare **account** (all trips and their previews together):
-- **Workers / Pages Functions: 100,000 requests a day.** Every page load, photo, tile and API call of every trip counts
-  (the app's code files and the update check don't: `static/_routes.json`). A new phone saves the whole trip for offline use
-  in packs (about 100 requests for ~90 MB); after that, opening the app costs about one request, and coming back to it while
-  the live connection is up costs none. Over the limit, sites pause until 00:00 UTC; nothing is ever charged on the free plan.
-  Heavy testing is what reaches it: prefer `test/local.sh`, and the preview tests block the offline download.
-- **D1: 5 GB in total, 5 million reads a day.** A trip with ~250 places, their photos and ~400 tiles is about 70 MB.
-- **Durable Objects: 100,000 requests a day** (live updates). **Pages: 500 deploys a month** (each `scripts/deploy.sh` is one per trip).
-A few people on a trip use a small fraction of each.
+For the whole Cloudflare account, per day until 00:00 UTC (as of December 2026:
+[Workers](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)):
 
-## Translations
-After adding or changing places in English, ask Claude (on the phone or here): "translate the new places". It uses
-`list_places {untranslated:"<code>"}` etc. and writes `tr` through the connector, logged as Claude.
-Bulk jobs from this computer: `node scripts/mcp.mjs <base> .mcp_token-<trip> --batch jobs.json` (each job `{tool, args}`).
-Ready-made interface translations (Russian, Ukrainian, Slovak) are in `translations/`; load one with `set_ui_strings`.
-To add an interface text: write it in English inside `t("…")` (or `tk("…")` when it is shown later through a variable).
-The build lists it; each trip then asks Claude to translate what is missing (`get_ui_strings {lang, missing:true}`).
-Untranslated texts show in English.
+| Limit | What uses it |
+|---|---|
+| 100,000 Worker requests, 100,000 object requests | Opening a trip: a few. A new phone also fetches the photos, many in one request. Pages and code files cost nothing |
+| 13,000 GB-s of object time | An object counts while it works, and sleeps while phones are only connected |
+| 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: not several of them in one day |
+| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under Settings → *Numbers and storage* |
 
-## Upgrading a trip from the first (file-based) version
-The first version kept trip details in the code (photos and tiles in `static/`, translations in `web/src/i18n/*.json`,
-the city and map area in the code). To move such a trip:
-1. Put its files in an upgrade folder outside git (see `scripts/upgrade-trip.mjs` for the layout: `config.json`,
-   `i18n/<code>.json`, `media/`, optional `renames.json` and `brief-append.md`).
-2. Apply `migrations/migrations-v5-media.sql` to its databases, and deploy the new version (`scripts/deploy.sh <trip> main`).
-3. Right away: `node scripts/upgrade-trip.mjs <site> <owner-token-file (.tokens-<trip>.json)> <connector-token-file> <folder>`. It is safe to run again.
-4. Sign out the device the script used (People screen). Phones pick up the new version by themselves and keep their offline
-   copy and unsent edits (`moveOldCopy` in `web/src/data/sync.ts`).
+Over a daily limit the site answers with errors until the next day; phones go on with their own copy and send their edits later. Nothing is charged on the free plan.
 
-## Moving an old trip into the new Worker
-For the one-Worker version (docs/CONTRACTS.md): [MIGRATE.md](MIGRATE.md), step by step. The scripts are `legacy-backup.mjs`
-(the old database into a folder; `--check`: has it changed since?), `legacy-export.mjs` (the folder into an archive),
-`import-token.console.js` (the import token, made in the owner's browser) and `import-trip.mjs` (the archive into an empty trip).
+## Tests
+```sh
+npm test                          # unit tests
+test/api.sh                       # the server: every route, sign-in, trips kept apart, import, the connector, the demo
+test/local.sh                     # the app in a real browser
+test/local.sh e2e drawer          # only these
+TEST_JOBS=3 test/local.sh         # three at a time; what fails runs once more, alone
+TEST_BROWSER=webkit test/local.sh webkit    # the main flows in Safari's engine
+```
+They start their own server (`TEST_PORT`, normally 8788), keep its data in a temporary folder, and stop only what they started. `SKIP_BUILD=1` uses `dist/` as it is. Browsers, once:
+`npx playwright install chromium webkit`. Each test makes its own copy of an invented trip (`test/fixtures/sample.mjs`), and none asks the real map or search service.
+`drawer` and `pinch` measure time and can fail on a busy computer.
 
-## Tests that cost no Cloudflare requests
-`test/api.sh` tests the server (`worker/`) with `wrangler dev`: trips kept apart, invitations, passkeys, sockets, the data
-routes, an import with the two scripts, the connector, the `/setup` page and the app's data layer in a browser.
-`test/local.sh` tests the app's screens in real browsers on the same Worker. For both, `<name> …` runs some of the tests,
-`TEST_PORT` changes the port (8788; the inspector is that + 1000) and `SKIP_BUILD=1` uses `dist/` as it is. They keep their
-databases in a temporary folder, so your `.wrangler` state and secrets stay as they are, and they stop only the servers they
-started. `TEST_JOBS=3 test/local.sh` runs three tests at a time; what fails is run once more on its own, because `drawer` and
-`pinch` measure time and can fail on a busy computer. After deploying, run the light smoke test `test/trip-config.mjs`
-against the site (README → Development).
+**A site that is online:** `BASE=https://<site> CODE_FILE=<file> node test/trip-config.mjs` changes nothing and is light. The file holds a code from **People → Add a phone** (10 minutes, once).
 
-**On a deployed Worker** (one of its own, under another name and with its own `SETUP_SECRET`, never one with a real trip):
-`BASE=https://… SETUP_SECRET=… node test/cloud/<name>.mjs`. Each run ends the host's older passkeys there and leaves its trips.
-`browsers` has passkeys in Chromium and cookies in WebKit over https; `live` has sockets after a long silence, many phones joining
-at once and a passkey check that gets old; `import` times the import of an archive (`big-trip.mjs` makes an invented one of 80 MB:
-about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there too, once: it skips what looks into the databases.
+**A deployed copy for testing only** (another name, its own secret, never one with a real trip): `BASE=https://… SETUP_SECRET=… node test/cloud/<name>.mjs`. Each run ends the host's older
+passkeys there and leaves its trips. `browsers`: passkeys in Chromium and cookies in WebKit over https. `live`: sockets after a long silence, many phones at once. `import`: times an
+import (`big-trip.mjs` makes an invented one).
 
 | Test | Checks |
 |---|---|
@@ -143,17 +98,11 @@ about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there t
 | `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
-| `people`, `admin` | Access, links, devices, roles, every Admin tab. |
+| `people`, `admin` | Access, links, devices, roles, every screen of the settings. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. |
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
 
-`perf`, `latency` and `shots` are measurements, run only by name: `test/local.sh shots` writes pictures of every screen to
+`perf`, `latency` and `shots` are measurements and pictures, run only by name: `test/local.sh shots` writes pictures of every screen to
 `test/shots/`.
-
-**Run a trip locally** (to look around, or to try a change by hand):
-```sh
-cp .dev.vars.example .dev.vars       # choose a setup secret
-npm run dev:worker                   # then open http://localhost:8787/setup
-```

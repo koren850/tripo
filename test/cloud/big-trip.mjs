@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// An invented old trip as big as a real one, as the folder scripts/legacy-export.mjs reads:
+// A big invented old trip, as the folder scripts/legacy-export.mjs reads:
 //   node test/cloud/big-trip.mjs <new folder>
-// About 270 documents, 2,200 history rows and 850 photo files (80 MB). Names and places are made up, photos are noise.
+// About 300 documents, 2,000 history rows and 800 photo files (75 MB). Names and places are made up, photos are noise.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join as path } from "node:path";
@@ -9,7 +9,7 @@ import sharp from "sharp";
 
 const dir = process.argv[2];
 if (!dir) { console.error("node test/cloud/big-trip.mjs <new folder>"); process.exit(1); }
-const PLACES = 266, PHOTOS = 425, HISTORY = 2200, T0 = 1_780_000_000_000;
+const PLACES = 300, PHOTOS = 400, HISTORY = 2000, T0 = 1_780_000_000_000;
 mkdirSync(path(dir, "blobs"), { recursive: true });
 
 const blobs = [];

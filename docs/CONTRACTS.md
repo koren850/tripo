@@ -1,7 +1,6 @@
-# Contracts for the one-Worker version
+# Contracts
 
-What the parts of the new Worker and the app agree on. The running app (`functions/`, `lib/store.js`) does not follow
-this yet; `docs/ARCHITECTURE.md` describes that one. Where the code and this page disagree, the code is right:
+What the Worker, the app and the scripts agree on. The overview is [ARCHITECTURE.md](ARCHITECTURE.md). Where the code and this page disagree, the code is right:
 `lib/schema.js` (model, validation, permissions), `lib/merge.js` (patches), `lib/geo.js` (map services and maths),
 `lib/brand.js` (the name).
 
