@@ -19,7 +19,7 @@ function offlineManifest(): Plugin {
       const dist = join(import.meta.dirname, "dist");
       const files = walk(dist).map((f) => "/" + relative(dist, f).split("\\").join("/"));
       const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff")) || /^\/(icon-[\w-]+\.png|favicon[\w.-]*)$/.test(u))];
-      // (Photos and map tiles belong to the trip, not the code: the service worker gets their list from /api/media.)
+      // (Photos and the map belong to the trips, not the code: web/src/data/media.ts and web/src/map/ keep those.)
       const version = createHash("sha256").update(JSON.stringify(shell.map((u) => u === "/" ? hash(join(dist, "index.html")) : u))).digest("hex").slice(0, 12);
       writeFileSync(join(dist, "precache.json"), JSON.stringify({ version, shell }));
       const tpl = readFileSync(join(import.meta.dirname, "web/sw.template.js"), "utf8");
@@ -32,7 +32,7 @@ function offlineManifest(): Plugin {
 
 /** dist/i18n-keys.json: every English text the app shows, so Claude can translate the app into any language a trip needs
  *  (the translations themselves live in each trip's database). Found in the code: t("…") / tt("…"), tn(n, "…", "…"),
- *  tk("…") (text shown later through a variable), and the server's own texts (SERVER_KEYS in lib/langs.js and worker/auth.js).
+ *  tk("…") (text shown later through a variable), and the server's own texts (a list called SERVER_KEYS in any file of lib/ or worker/).
  *  The build stops if a t()/tk() call gets something other than plain text in quotes, so nothing is missed silently. */
 function i18nKeys(): Plugin {
   return {
@@ -49,11 +49,16 @@ function i18nKeys(): Plugin {
         // tk() must always get plain text; t() may also get a variable (its text then comes from a tk() somewhere).
         for (const m of src.matchAll(/\btk\(\s*([^"\s)])/g)) bad.push(`${f}: tk(${m[1]}…`);
       }
-      for (const f of ["lib/langs.js", "worker/auth.js"]) {
-        const server = /SERVER_KEYS = (\[[^\]]*\])/.exec(readFileSync(join(import.meta.dirname, f), "utf8"));
-        if (!server) throw new Error(`${f}: no SERVER_KEYS`);
-        for (const k of JSON.parse(server[1])) keys.add(k);
+      let server = 0;
+      for (const f of [...walk(join(import.meta.dirname, "lib")), ...walk(join(import.meta.dirname, "worker"))].filter((f) => f.endsWith(".js"))) {
+        const src = readFileSync(f, "utf8");
+        if (!/\bconst SERVER_KEYS\b/.test(src)) continue;
+        const list = /\bconst SERVER_KEYS = (\[[^\]]*\])/.exec(src);
+        if (!list) throw new Error(`${f}: SERVER_KEYS must be a plain list of texts in quotes`);
+        for (const k of JSON.parse(list[1])) keys.add(k);
+        server++;
       }
+      if (!server) throw new Error("no SERVER_KEYS found: the server's own texts would not be translated");
       if (bad.length) throw new Error(`tk() needs plain text in quotes:\n${bad.join("\n")}`);
       writeFileSync(join(import.meta.dirname, "dist/i18n-keys.json"), JSON.stringify([...keys].sort()));
       console.log(`i18n keys: ${keys.size}`);
@@ -74,5 +79,6 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: { output: { manualChunks: (id) => (id.includes("node_modules/leaflet") ? "leaflet" : id.includes("node_modules/react") ? "react" : undefined) } },
   },
-  server: { proxy: { "/api": { target: "http://127.0.0.1:8788", ws: true }, "/_blob": "http://127.0.0.1:8788", "/join": "http://127.0.0.1:8788" } },
+  // `npm run dev` with the Worker beside it (npm run dev:worker). The page and its code come from Vite, the rest from there.
+  server: { proxy: Object.fromEntries(["^/api/", "^/t/", "^/join/", "^/setup$", "^/mcp(/|$)"].map((path) => [path, { target: "http://localhost:8787", ws: true }])) },
 });

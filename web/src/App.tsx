@@ -30,7 +30,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   componentDidCatch(e: unknown) {
     console.error(e);
     // A missing chunk after an update: reload once, automatically.
-    try { if (!sessionStorage.getItem("pt.reloaded")) { sessionStorage.setItem("pt.reloaded", "1"); location.reload(); } } catch {}
+    try { if (!sessionStorage.getItem("tm.reloaded")) { sessionStorage.setItem("tm.reloaded", "1"); location.reload(); } } catch {}
   }
   render() {
     if (!this.state.failed) return this.props.children;
@@ -40,8 +40,8 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 function SyncBadge() {
   const t = useT();
-  const pending = useApp((s) => s.pending), live = useApp((s) => s.live), online = useApp((s) => s.online), me = useApp((s) => s.me), loaded = useApp((s) => s.loaded);
-  const others = online.filter((w) => w !== me);
+  const pending = useApp((s) => s.pending), live = useApp((s) => s.live), online = useApp((s) => s.online), me = useApp((s) => s.meId), loaded = useApp((s) => s.loaded), roster = useApp((s) => s.roster);
+  const others = roster.filter((p) => p.id !== me && online.includes(p.id)).map((p) => p.name);
   if (pending) return <div className="syncdot warn" role="status">{navigator.onLine ? t("Saving…") : t("Offline: will sync")}</div>;
   if (!loaded) return null;
   return (
@@ -59,12 +59,20 @@ function typedIn(body: Record<string, unknown> | undefined): [string, string][] 
   return [body, ...tr].flatMap((o) => Object.entries(o || {})).filter((e): e is [string, string] => Object.hasOwn(TYPED, e[0]) && typeof e[1] === "string" && !!e[1]);
 }
 function whyNot(r: Rejected) {
-  if (r.error === "other_person") return t("Made while {who} was signed in on this phone.", { who: r.who || "" });
+  if (r.error === "other_person") {
+    const who = useApp.getState().roster.find((p) => p.id === r.who)?.name;
+    return who ? t("Made while {who} was signed in on this phone.", { who }) : t("Made while someone else was signed in on this phone.");
+  }
+  if (r.error === "conflict") return t("Someone else changed the same text after you started.");
+  if (r.error === "never_saved") return t("This place was never saved, so there is nothing to change.");
+  if (r.error === "quota") return t("This trip has no space left. Remove some photos, or ask its owner.");
   if (r.status === 404) return t("That place was deleted on another phone.");
   if (r.error === "owner_only") return t("Only the trip’s owner can do this.");
   if (r.status === 403) return t("You can only view this map.");
   return r.message || t("The map refused this change.");
 }
+const Typed = ({ label, text }: { label: string; text: string }) =>
+  <p style={{ margin: "4px 0", whiteSpace: "pre-wrap", userSelect: "text" }}><span className="status">{label}: </span>{text}</p>;
 const PILL: CSSProperties = { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 68px)", zIndex: 850, border: 0, borderRadius: 999, padding: "9px 16px", background: "#b3261e", color: "#fff", font: "600 14px/1.2 var(--f-body)", whiteSpace: "nowrap", cursor: "pointer", boxShadow: "var(--shadow)" };
 const SHADE: CSSProperties = { position: "fixed", inset: 0, zIndex: 1500, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", padding: 16 };
 const PANEL: CSSProperties = { background: "var(--panel)", color: "var(--ink)", borderRadius: 16, padding: 16, width: "min(420px, 100%)", maxHeight: "80vh", overflowY: "auto", boxSizing: "border-box", overflowWrap: "anywhere" };
@@ -87,9 +95,10 @@ function NotSaved() {
             <b>{r.col === "trip" ? t("Trip info") : places.get(r.id)?.name || r.name || t("a place")}</b>
             {r.kind === "delete" && <> · {t("Delete")}</>}
             <p className="status">{whyNot(r)}</p>
-            {typedIn(r.body).map(([k, v], i) => <p key={i} style={{ margin: "4px 0", whiteSpace: "pre-wrap", userSelect: "text" }}><span className="status">{t(TYPED[k])}: </span>{v}</p>)}
+            {typedIn(r.body).map(([k, v], i) => <Typed key={i} label={r.theirs ? `${t(TYPED[k])} (${t("yours")})` : t(TYPED[k])} text={v} />)}
+            {typedIn(r.theirs).map(([k, v], i) => <Typed key={`t${i}`} label={`${t(TYPED[k])} (${t("on the map now")})`} text={v} />)}
             <div className="row">
-              {r.status !== 404 && <button className="btn" onClick={() => db.retry(r.key)}>{t("Try again")}</button>}
+              {r.status !== 404 && <button className="btn" onClick={() => db.retry(r.key)}>{r.error === "conflict" ? t("Use mine instead") : t("Try again")}</button>}
               <button className="btn danger" onClick={() => db.discard(r.key)}>{t("Discard")}</button>
             </div>
           </section>
@@ -120,11 +129,14 @@ function useBackButton(view: View) {
   }, []);
 }
 
+/** How to get in again: a link works once, so opening the old one doesn't help. */
+export const WAY_IN = tk("Get a code from a device where you’re signed in (“Add this phone”), or ask the trip’s owner for a new invitation.");
+
 export default function App() {
   const t = useT();
   const view = useApp((s) => s.view), sel = useApp((s) => s.sel), picking = useApp((s) => !!s.picking), toast = useApp((s) => s.toastMsg);
-  const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut);
-  const adminTab = useApp((s) => s.adminTab), owner = useApp((s) => s.owner), unsent = useApp((s) => s.pending);
+  const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut), deleted = useApp((s) => s.deleted);
+  const adminTab = useApp((s) => s.adminTab), unsent = useApp((s) => s.pending);
   const visible = useComputeVisible();
   useBackButton(view);
 
@@ -150,7 +162,8 @@ export default function App() {
         {picking && <div className="pick-hint" id="pickHint">{t("Tap the map to place the pin")}</div>}
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
         <NotSaved />
-        {signedOut && <div className="signedout" role="alert"><h2>{t("You’re signed out")}</h2><p>{t("Open your personal link again to sign in.")}</p>{owner && <p>{t("If it no longer works, ask {owner} for a new one.", { owner })}</p>}{unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}</div>}
+        {signedOut && <div className="signedout" role="alert"><h2>{t("You’re signed out")}</h2><p>{t(WAY_IN)}</p>{unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}</div>}
+        {deleted && <div className="signedout" role="alert"><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p></div>}
       </div>
     </VisibleContext.Provider>
   );

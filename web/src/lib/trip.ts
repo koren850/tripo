@@ -1,6 +1,6 @@
 // Trip settings: everything that makes this map about one particular trip lives in the database (doc trip/config),
 // so the same code serves any trip. Claude edits it with the connector (update_trip_config); the owner can also write it
-// through /api/doc/trip/config. The server checks every change (checkTripConfig in lib/shared.js).
+// in Admin. The server checks every change (checkTripConfig in lib/shared.js).
 import { lang } from "../i18n";
 import { isLangCode } from "../../../lib/shared.js";
 const okTz = (tz: string) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };

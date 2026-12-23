@@ -6,6 +6,7 @@ import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
 import { EN, tk, type LangInfo } from "../i18n";
 import { t, tn } from "../i18n";
 import type { Rejected } from "./outbox";
+import { local } from "./here";
 
 /** Filters: who a place suits, plus the on/off quick filters (QUICK in lib/places.ts). */
 /** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
@@ -16,22 +17,24 @@ export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" |
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
 export type Meet = { id: string; by: string; lat: number; lng: number; note?: string; at: number; until: number };
 export type AdminTab = "people" | "online" | "history" | "stats" | "cats" | "langs" | "trip";
-const ls = {
-  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
-};
+/** Someone on the trip. Places, marks and pins hold ids; names come from here. */
+export type Member = { id: string; name: string };
 
 type State = {
   // data (written by sync.ts)
   places: Map<string, Place>;
   brief: { text?: string } | null;
   trip: TripCfg;           // trip settings (doc trip/config)
-  me: string | null;
-  role: string;            // owner | editor | viewer
-  owner: string | null;    // the owner's name ("ask … for a new link")
+  marks: Map<string, string[]>; // who wants to go: place id → person ids
+  roster: Member[];        // the people of the trip now (without removed ones and assistants)
+  me: string | null;       // the name of the person signed in here
+  meId: string | null;     // …and their id
+  role: string;            // owner | editor | member | viewer
+  passkey: "create" | "confirm" | null; // what an owner has to do before they can act as one
+  status: "active" | "archived";
   meets: Meet[];           // "meet here" pins (expired ones are hidden where shown)
   meetSel: string | null;  // the meet pin open in the meet screen (null: share a new one)
-  onlineDevices: string[]; // session ids connected right now
+  onlineDevices: string[]; // session ids connected right now (only known while a screen shows people)
   mySession: string | null;
   lang: string;            // UI and content language ("en" or one of the trip's languages)
   langs: LangInfo[];       // languages this trip offers (English + docs i18n/<code>)
@@ -40,11 +43,12 @@ type State = {
   peopleTick: number;      // bumps when people/devices change
   loaded: boolean;
   signedOut: boolean;
+  deleted: boolean;        // the trip was deleted: this phone's copy is gone too
   error: string | null;
   pending: number;         // edits waiting to be sent
   rejected: Rejected[];    // edits the server refused ("Not saved"), until retried or discarded
   live: boolean;
-  online: string[];
+  online: string[];        // person ids
   lastSync: number;
   // ui
   view: View;
@@ -82,7 +86,7 @@ type State = {
   setQ: (q: string) => void;
   setSnap: (n: number) => void;
   expand: (n: number) => void;
-  onRemote: (m: { col: string; id: string; by: string; action: string; data: Place | null }) => void;
+  onRemote: (m: { col: string; id: string; by: string; action: string; data: Place | null; byId?: string }) => void;
 };
 
 let toastT: number | undefined;
@@ -90,9 +94,9 @@ let toastT: number | undefined;
 const BURST_MS = 8000;
 let burst = { by: "", n: 0, at: 0 };
 export const useApp = create<State>((set, get) => ({
-  places: new Map(), brief: null, trip: DEFAULT_CFG, me: null, role: "editor", owner: null, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
-  view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: ls.get("sort") === "rating" ? "rating" : "near", q: "", searching: false,
-  hideDone: false, hideClaude: ls.get("hideClaude") === "1", hintOff: ls.get("hint1") === "1",
+  places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], me: null, meId: null, role: "editor", passkey: null, status: "active", meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
+  view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
+  hideDone: false, hideClaude: false, hintOff: false,
   snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "people", actKind: "", secUnseen: 0, toastMsg: null,
 
   toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
@@ -116,9 +120,9 @@ export const useApp = create<State>((set, get) => ({
   setSnap: (snap) => set({ snap }),
   expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, 2)) })),
   onRemote: (m) => {
-    const me = get().me;
-    if (m.by && m.by !== me && m.col === "meet" && m.action !== "delete") { get().toast(t("📍 {who} shared where to meet", { who: m.by })); return; }
-    if (!m.by || m.by === me || m.col !== "places") return;
+    const mine = m.byId ? m.byId === get().meId : m.by === get().me;
+    if (m.by && !mine && m.col === "meet" && m.action !== "delete") { get().toast(t("📍 {who} shared where to meet", { who: m.by })); return; }
+    if (!m.by || mine || m.col !== "places") return;
     const d = m.data as Record<string, any> | null, l = get().lang;
     const name = d?.tr?.[l]?.name || d?.name || t("a place");
     const now = Date.now();
@@ -129,8 +133,10 @@ export const useApp = create<State>((set, get) => ({
   },
 }));
 
+/** This phone's settings for the open trip (once it is known which one that is). */
+export const loadPrefs = () => useApp.setState({ sort: local.get("sort") === "rating" ? "rating" : "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1" });
 export const prefs = {
-  hideClaude: (v: boolean) => { ls.set("hideClaude", v ? "1" : "0"); useApp.setState({ hideClaude: v }); },
-  sort: (v: "near" | "rating") => { ls.set("sort", v); useApp.setState({ sort: v }); },
-  hintOff: () => { ls.set("hint1", "1"); useApp.setState({ hintOff: true }); },
+  hideClaude: (v: boolean) => { local.set("hideClaude", v ? "1" : "0"); useApp.setState({ hideClaude: v }); },
+  sort: (v: "near" | "rating") => { local.set("sort", v); useApp.setState({ sort: v }); },
+  hintOff: () => { local.set("hint1", "1"); useApp.setState({ hintOff: true }); },
 };
