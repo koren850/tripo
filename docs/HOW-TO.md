@@ -19,8 +19,8 @@ An assistant may change settings and languages, or delete places, only if an own
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
 | Photo | Edit → **Upload photo** (made smaller on the phone) | `set_place_photo {id, url: "https://commons.wikimedia.org/wiki/File:…"}`: a file of Wikimedia Commons, by its page or address, at most 1.8 MB. Its author and licence are kept. [Other sites](OPERATIONS.md#photos-from-other-sites) |
 | Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
-| Delete | Edit → **Delete** (owners) | `delete_place {id}` |
-| Undo anything | **History**, or the place's own → Restore | `get_history {id}`, then `restore_version {entry}` |
+| Delete | open it → **Delete** (owners); **Undo** shows for a moment | `delete_place {id}` |
+| Undo anything | Settings → **History** (owners) or ⋯ → **Activity**, or the place's own **History** → Restore | `get_history {id}`, then `restore_version {entry}` |
 | Find | search | `search_places {query}`, `list_places` |
 
 All fields and the research rules are in what `get_instructions` returns, filled in for the trip.
@@ -51,9 +51,9 @@ In the app: the **⋯** button at the top of the list → **Settings**. By conne
 | `travel`, `units` | `"walk"` (times), `"drive"` (times) or `"hike"` (only the distance); `"km"` or `"mi"` |
 | `mapStyle` | `"streets"` or `"topo"` (paths and peaks stand out) |
 | `color` | the trip's colour on the page with all trips |
-| `idleDays` | sign out devices unused for this many days (0: never) |
+| `idleDays` | in the app under Settings → *Devices*: sign out devices unused for this many days (0: never) |
 | `base`, `categories`, `filters`, `quick`, `ideas`, `fields`, `preset` | the trip's shape (below) |
-| `assistant` | `{delete, settings}`: what assistants may also do. Only an owner can change it |
+| `assistant` | `{delete, settings}`: what assistants may also do. In the app under **People**, not Settings; only an owner can change it |
 
 Every value is checked; an error says what is allowed. The full list is above `checkTripConfig` in `lib/shared.js`. `local`, `categories`, `filters`, `quick`, `ideas` and `fields` are replaced as a
 whole, so send all of each.

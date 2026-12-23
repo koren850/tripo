@@ -62,23 +62,18 @@ node scripts/legacy-export.mjs $M/backup $M/trip.zip        # several owners: ad
 Exit code 2 means that something is not in the zip. `$M/trip.zip.refused.txt` lists each by document and field. Only
 `trip/config: name` is normal: a leftover nothing reads. Understand every other line before going on.
 
-## 5. The owner's first sign-in, and the import token
+## 5. The owner's first sign-in, and the import key
 In the browser the owner will use, on a device with a fingerprint, face or PIN:
 1. Open `<site>/setup`, type the setup secret, **Create your passkey**. This one is the host's.
 2. **New trip**: its name, the owner's name (Anna) and the page address (`lisbon-2027`). An invitation appears, once, for 7 days.
-3. Open that link in the same browser and press **Join**. Anna is signed in, but can only look until she has her own passkey.
-4. Open `<site>/setup` again. Copy the script below, paste it into the browser's console and press Enter. (Chrome asks you to
-   type `allow pasting` the first time.)
-   ```sh
-   pbcopy < scripts/import-token.console.js
-   ```
-   Type the page address, press **Make the token** and confirm. It creates Anna's passkey if she has none, else it asks for it.
-   Press **Copy the token**.
+3. Open that link in the same browser, press **Join**, then **Create my passkey**: until she has one, Anna can only look.
+4. The **⋯** button at the top of the list → **Settings → Bring in a trip → From a computer's command line → Make an import key**, and copy it.
+   (`scripts/import-token.console.js`, pasted into the browser's console on `<site>/setup`, does the same without the app.)
 5. Save it without showing it:
    ```sh
    pbpaste > $M/token && pbcopy < /dev/null
    ```
-The token opens one import into this one empty trip, for an hour. An unfinished import can be finished with a new token.
+The key opens one import into this one empty trip, for an hour. An unfinished import can be finished with a new key.
 
 ## 6. The import
 ```sh
@@ -97,19 +92,14 @@ history rows and 800 photo files needs less than a tenth of that. The photos tak
 - Restore an older version of a place, then the latest again. Delete a place and bring it back.
 - Then, in People: an invitation for each friend (it works once), and the assistant: **bring it back** and make its new
   connector address. The old links and the old connector address don't work here.
-- Remove the token: `rm $M/token`.
+- Remove the key: `rm $M/token`.
 
 ## Going back
 The old site was never changed: give the editors their role back and make Claude a new link there. Edits made on the new site
 don't go back.
 
-To try the import again, use a new trip; the wrong one can keep its data. First free its address, signed in as its owner, in the
-console of `<site>/setup`:
-```js
-const { id } = await (await fetch("/api/at/lisbon-2027")).json();
-await fetch(`/t/${id}/api/slug`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: '{"slug": "lisbon-2027-old"}' });
-```
-Then start at step 5.2 with the same address. (An import that only stopped needs none of this: run it again, or give it up with
-`node scripts/import-trip.mjs <site> --cancel <token file>` or in the app: *Start with an empty trip*, at the top of the list.)
+To try the import again, use a new trip; the wrong one can keep its data. First free its address, signed in as its
+owner: **Settings → Colour and address → Page address**, e.g. `lisbon-2027-old`. Then start at step 5.2 with the same address. (An import that only stopped needs none of this: run it again, or give it up with
+`node scripts/import-trip.mjs <site> --cancel <token file>` or in the app: *Start with an empty trip*, at the top of the list. The trip is then as it was before.)
 
 Delete the old site and its database only when everyone has moved and the backup is somewhere safe.

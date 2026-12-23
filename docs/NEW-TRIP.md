@@ -97,6 +97,9 @@ also do**. Tips for a good map, for you and for Claude: [BUILD-A-MAP.md](BUILD-A
 | An owner lost every passkey | Another owner makes them a new invitation. No other owner? The host does: on the page with all trips, the trip's menu → *The owner can't get in* |
 | The host lost every passkey | `/setup` with the setup secret. The secret is gone too? Set a new one with `npx wrangler secret put SETUP_SECRET` |
 | The map is grey, but the list works | OpenFreeMap can't be reached. A map you saved keeps working |
+| "This trip isn't complete yet" | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses *Start with an empty trip* ([more](OPERATIONS.md#backups)) |
+| "This trip has no space left" | An owner makes room: Settings → *Numbers and storage* → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
+| "Someone else changed this while you were editing" | Two owners changed the same setting. Nothing was overwritten: choose *Save mine* or *Take theirs* |
 | "Not saved" | Someone changed the same text, or you may no longer edit. Your version is kept there: copy it, or use it instead |
 | Everything stops with an error until the next day | The free plan's daily limit was reached ([limits](OPERATIONS.md#free-plan-limits)). It starts again at 00:00 UTC |
 | Parts of the app are in English | Those texts are not translated yet: [HOW-TO → Languages](HOW-TO.md#languages) |
