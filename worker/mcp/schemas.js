@@ -30,4 +30,5 @@ export function placeSchema(config, { patch = false, id = false } = {}) {
   const fields = Object.entries(all).filter(([k]) => !OLD.includes(k)).map(([k, s]) => [k, { ...(patch && k !== "name" ? orNull(s) : s), ...(ABOUT[k] ? { description: ABOUT[k] } : {}) }]);
   return { type: "object", properties: { ...(id ? { id: ID } : {}), ...Object.fromEntries(fields), ...(id ? { base_version: { ...BASE_VERSION, description: "for a place the trip has: the version you read; guards its notes" } } : {}) } };
 }
+/** The input id of a new place. */
 export const ID = { type: "string", description: "short lowercase slug (a-z, 0-9, dashes), e.g. \"blue-door-cafe\"" };

@@ -14,6 +14,7 @@ import { DateFields, Step } from "./NewTrip";
 
 /** An error of the archive in our words, for useWork. */
 export const said = (e: unknown): never => { const why = whyArchive(e); throw why ? new Problem("said", why) : e; };
+/** A size in megabytes, as a number to show. */
 export const mb = (bytes: number) => new Intl.NumberFormat(locale(), { maximumFractionDigits: bytes < 1e7 ? 1 : 0 }).format(Math.max(0.1, bytes / 1e6));
 
 /** The whole trip as one file. For an owner; asks for the passkey. */
@@ -69,6 +70,7 @@ export function ChooseFile({ onFile }: { onFile: (a: Archive | null) => void }) 
   );
 }
 
+/** A new trip from an exported file. */
 export function BringIn({ onHome }: { onHome: () => void }) {
   const t = useT(), [file, setFile] = useState<Archive | null>(null), [title, setTitle] = useState(""), [plan, setPlan] = useState<Plan | null>(null);
   if (plan) return <Build plan={plan} onBack={() => setPlan(null)} onHome={onHome} />;
@@ -93,6 +95,7 @@ export function BringIn({ onHome }: { onHome: () => void }) {
   );
 }
 
+/** A new trip that is a copy of another. */
 export function CopyTrip({ trip, onHome }: { trip: HomeTrip; onHome: () => void }) {
   const t = useT(), { busy, problem, run } = useWork(), [places, setPlaces] = useState(true), [days, setDays] = useState({ start: "", end: "" }), [plan, setPlan] = useState<Plan | null>(null), [photos, setPhotos] = useState<{ done: number; total: number } | null>(null);
   const [title, setTitle] = useState(() => t("{title} again", { title: (trip.name || "").slice(0, 50) })), wrong = !!days.start && !!days.end && days.end < days.start;

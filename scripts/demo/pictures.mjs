@@ -51,8 +51,10 @@ const DRAW = {
   music: (_i, [, , , , accent]) => rect(0, 640, W, 160, "#4a2c3a") + path("M200 0 L430 0 L560 640 H40 z", accent, 'opacity=".25"') + path("M780 0 L1000 0 L1160 640 H640 z", accent, 'opacity=".25"') + circle(560, 560, 118, "#b5682e") + circle(600, 420, 88, "#b5682e") + circle(580, 500, 36, "#3a1f14") + path("M618 380 L820 130 l34 28 L656 410 z", "#5b3a2c") + many(3, (n) => path(`M${572 + n * 12} 560 L${808 + n * 12} 166`, "none", 'stroke="#fff3d1" stroke-width="3"')),
   room: (i, [, , , , accent, light]) => rect(0, 0, W, H, "#e2f2f2") + rect(0, 620, W, 180, "#c99a66") + rect(700, 120, 330, 330, "#ffffff", 14) + rect(720, 140, 290, 290, "#8fd0dc") + path("M720 360 q140 -90 290 0 v70 h-290 z", "#6ea8a2") + circle(930, 210, 34, light) + rect(130, 470, 620, 190, "#ffffff", 30) + rect(130, 540, 620, 130, i % 2 ? "#0c6b74" : "#e8593b", 26) + rect(170, 430, 200, 100, "#ffffff", 30) + rect(110, 380, 30, 310, "#7b5e3b", 10) + rect(880, 560, 120, 110, accent, 12) + tree(940, 500, 0.8, "#4f8f5b"),
 };
+/** The kinds of pictures there are. */
 export const KINDS = Object.keys(DRAW);
 
+/** One drawn picture as SVG. kind: from KINDS; i: a number that varies it. */
 export function scene(kind, i) {
   const c = SKIES[kind === "wine" || kind === "music" ? 2 : [0, 1, 3, 4][i % 4]];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>`

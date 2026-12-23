@@ -10,9 +10,11 @@ import { guessCat } from "./guess";
 /** twin: the place on the map it looks the same as; again: it is in the file twice;
  *  beside: another place on the map at the very same point (still ticked). */
 export type Row = { n: number; p: Imported; twin: { id: string; name: string } | null; again: boolean; beside: string; on: boolean };
+/** The category and sub-category that a group of the file gets. */
 export type Cat = { cat: string; sub: string };
 export const GROUPS = 12; // more folders or types than this are one group
 
+/** What would happen with each place of the file. One that is here already is switched off. */
 export function plan(found: Imported[], places: Map<string, Place>, other: string) {
   const here = finder(places), file = finder([]);
   const rows: Row[] = found.map((p, n) => {
@@ -31,6 +33,7 @@ export function plan(found: Imported[], places: Map<string, Place>, other: strin
 /** The group a place is shown under: its own, or "" when it has none or there were too many. */
 export const groupOf = (p: Imported, cats: Record<string, Cat>) => (p.group && Object.hasOwn(cats, p.group) ? p.group : "");
 
+/** The id of one import, for the ids of its places. */
 export const newImport = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 const FROM = /^imp-([a-z0-9]{10})-\d+-(\d+)$/;
 /** The documents, each checked as the server will. config: the trip's settings as stored. */

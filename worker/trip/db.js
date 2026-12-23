@@ -46,7 +46,7 @@ export function sqliteDb(sqlite) {
   };
 }
 
-/* ---------- meta: schema_version, epoch, status, seq, bytes (all stored as text) ---------- */
+/* ---------- meta: single values, all stored as text. Every key: docs/CONTRACTS.md, "Meta: single values of a trip" ---------- */
 /** @param {DB} db @param {string} k @returns {string | null} */
 export const getMeta = (db, k) => /** @type {any} */ (db.all("SELECT v FROM meta WHERE k = ?", k)[0])?.v ?? null;
 /** @param {DB} db @param {string} k @param {string | number | null} v null removes it */

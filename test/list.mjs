@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 export const PARTS = ["evidence", "helpers", "host", "list", "stubs"], BY_NAME = ["perf", "latency", /^shots/, "webkit"];
 const not = (list, name) => !list.some((x) => (x instanceof RegExp ? x.test(name) : x === name));
 const files = (dir) => readdirSync(new URL(dir, import.meta.url)).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
+/** The names of the app's tests. */
 export const app = () => files("./").filter((n) => not(PARTS, n) && not(BY_NAME, n));
+/** The names of the server's tests. */
 export const api = () => files("./api/").filter((n) => n !== "helpers" && !n.endsWith("-harness"));
 
 /** Seconds on GitHub, only to make the parts even; a test that isn't here counts as 20. */

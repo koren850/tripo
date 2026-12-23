@@ -12,6 +12,7 @@ import { DAYS, LinkBox, Pick, ROLE, ROLE_MEANS, Wrong, days, until, useList, use
 /** What goes with a link that is sent to someone. */
 const message = () => tt("Join our trip map: {title}. Open this link and press “Join the trip”.", { title: tripTitle() });
 
+/** A personal invitation that was just made. */
 export function PersonLink({ shown, onDone }: { shown: Shown; onDone: () => void }) {
   const t = useT(), { person: p } = shown, owner = p.role === "owner" || !!p.owner_until;
   return (
@@ -24,6 +25,7 @@ export function PersonLink({ shown, onDone }: { shown: Shown; onDone: () => void
 
 const roles = (list: Role[]) => list.map((r) => [r, tt(ROLE[r])] as [Role, string]);
 
+/** The form to invite someone. */
 export function AddPerson({ tripId, onLink, changed }: { tripId: string; onLink: (l: Shown) => void; changed: () => void }) {
   const t = useT(), { busy, problem, run } = useWork(), langs = useApp((s) => s.langs), cur = useApp((s) => s.lang);
   const [name, setName] = useState(""), [role, setRole] = useState<Role>("member"), [lang, setLang] = useState(cur), [max, setMax] = useState<number>(LIMITS.devices.default), [n, setN] = useState<number>(LIMITS.inviteDays.default);

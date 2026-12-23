@@ -1,6 +1,13 @@
 # Architecture
 
-One Cloudflare Worker is the whole site. What its parts agree on, in detail: [CONTRACTS.md](CONTRACTS.md). This page is the overview.
+One Cloudflare Worker is the whole site. This page is the overview: the parts, why they are built like this, and [where to look for what](#i-want-to-change-where-do-i-look).
+
+| In detail | |
+|---|---|
+| [CONTRACTS.md](CONTRACTS.md) | The data and its rules: documents, roles, writing, signing in, import, limits, tables |
+| [API.md](API.md) | Every route, and the live connection |
+| [CONNECTOR.md](CONNECTOR.md) | The connector for assistants |
+| [APP.md](APP.md) | Inside the app: edits, what a phone keeps, names you meet in the code |
 
 ```
  phone (React app)                          Cloudflare
@@ -28,17 +35,19 @@ One Cloudflare Worker is the whole site. What its parts agree on, in detail: [CO
 | Path | What |
 |---|---|
 | `worker/index.js` | The front door: routes a request to a trip's object or the Registry |
-| `worker/trip/` | The trip's object: `object.js` (requests, sockets, the daily clean-up), `store.js` (**the only way documents are written**), `people.js`, `migrations.js` |
-| `worker/routes/` | The API, one file per subject |
+| `worker/trip/` | The trip's object: `object.js` (requests, sockets, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, sessions, invitations), `space.js` (making room), `migrations.js` (the tables) |
+| `worker/router.js` | Finds the handler for a method and path |
+| `worker/routes/` | The API, one file per subject. `setup.js` is the host's |
 | `worker/mcp/` | The connector for assistants: its tools and instructions |
 | `worker/auth.js`, `passkeys.js`, `tokens.js` | Sessions, invitations, passkeys |
 | `worker/registry.js` | The list of trips, page addresses, the host, codes and limits on guessing |
+| `worker/headers.js`, `look.js` | Security headers; how the pages made by the Worker look (`/join`, `/setup`) |
 | `lib/` | Rules shared by app, Worker and scripts ([below](#the-shared-files-in-lib)) |
 | `web/src/data/` | The app's data: `sync.ts`, `outbox.ts` (unsent edits), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
 | `web/src/map/` | The map, its source and "save offline" |
 | `web/src/ui/`, `web/src/styles/`, `web/src/i18n/` | Screens, styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
-| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `notices`, moving an old trip |
+| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-export` (moving an old trip) |
 | `translations/` | Ready-made Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
@@ -52,8 +61,43 @@ One Cloudflare Worker is the whole site. What its parts agree on, in detail: [CO
 - `maplink.js`: pins in pasted links
 - `brand.js`: the name
 
+## I want to change… where do I look?
+| I want to change… | Look at |
+|---|---|
+| what a place can hold | `PLACE_FIELDS` in `lib/schema.js`; the form `web/src/ui/PlaceForm.tsx`; the page `web/src/ui/detail/` |
+| who may do what | `canWrite` in `lib/schema.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
+| a setting of a trip | `checkTripConfig` in `lib/shared.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
+| categories, templates, icons | `lib/shared.js`, `lib/presets.js`, `web/src/lib/places.ts` |
+| a limit | `LIMITS` in `lib/schema.js`; `RATES` in `worker/trip/object.js`; [the whole list](CONTRACTS.md#limits) |
+| a route, or add one | `worker/routes/`; [how](API.md#adding-a-route) |
+| a tool of the connector | `worker/mcp/tools/`; [how](CONNECTOR.md#adding-a-tool) |
+| what assistants are told | `worker/mcp/instructions.js` |
+| signing in, invitations | `worker/auth.js`, `worker/trip/people.js`, `worker/passkeys.js`; [the rules](CONTRACTS.md#signing-in) |
+| the database tables | `TABLES_SQL` in `lib/schema.js`, and a new entry in `worker/trip/migrations.js`; [the tables](CONTRACTS.md#database-tables) |
+| what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/object.js`, `connect` in `web/src/data/sync.ts` |
+| edits without a connection | `web/src/data/outbox.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
+| the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts` |
+| the pins | `web/src/map/MapView.tsx`, `web/src/map/declutter.ts` |
+| the look of the map, or its service | `web/src/map/source.ts`, `web/src/map/provider.ts`, `lib/geo.js` |
+| colours, spacing, fonts | `web/src/styles/` |
+| a text, a language | `t("…")` where it stands; `translations/` |
+| the home page, making a trip | `web/src/ui/home/` |
+| export and import | `lib/archive.js`, `worker/routes/archive.js` |
+| what is allowed to load from other sites | `worker/headers.js` and `static/_headers` |
+
+What belongs together when you change something: [HOW-TO.md](HOW-TO.md#changing-the-code).
+
+## The life of a request
+Someone marks a place as done. The app sends `PATCH /t/<id>/api/doc/places/<placeId>`:
+
+1. `worker/index.js`: does the request come from this site, and does it carry a cookie for this trip? Then it is forwarded, unread, to the trip's object.
+2. `worker/trip/object.js`, `fetch`: does the trip exist? `authenticate` (`worker/auth.js`) finds the person of the cookie. Not too many requests? May the trip be changed now?
+3. `worker/router.js` finds the handler, here in `worker/routes/doc.js`. It reads the body, and then asks again who is calling, because reading took time.
+4. `write()` in `worker/trip/store.js` checks and saves the change, with a row in the history.
+5. The handler sends the change to all other open phones (`broadcast`), and answers.
+
 ## Writing
-Every write, from the app, the API or an assistant, goes through `write()` in `worker/trip/store.js`. In one transaction it checks the document, checks who may
+Every edit, from the app, the API or an assistant, goes through `write()` in `worker/trip/store.js`. ([Three things](CONTRACTS.md#writing) write without it: the import, the end of a pin, and making room.) In one transaction it checks the document, checks who may
 do it, merges only the fields that were sent, adds a history row with a full snapshot, and counts the bytes. Then every open phone is told.
 - Two people changing different fields both win. Two people changing the same long text (notes, trip info, settings) is noticed: the second gets the
   choice, and nothing is silently lost.
@@ -64,8 +108,8 @@ do it, merges only the fields that were sent, adds a history row with a full sna
 - **Start:** the app shows its own copy at once, opens the socket, and asks for what changed since (`GET docs?since=`).
 - **Live:** each message carries a counter. A gap means something was missed, and leads to a catch-up.
 - **Edits** show at once, wait in IndexedDB, and are sent when there is a connection. One the server refuses goes to "Not saved", with its text.
-- **epoch:** when a whole trip is replaced by an import, phones drop their copy and fetch it again. Unsent edits survive.
-- Many trips share one address, so everything on the phone is kept per trip.
+- **epoch:** when an import finishes or is cancelled, phones drop their copy and fetch it again. Unsent edits survive.
+- Many trips share one address, so everything on the phone is kept per trip: [what is kept](APP.md#what-a-phone-keeps).
 
 ## Offline
 - **App:** the service worker saves the page and its code when it is installed, and answers every page address from there. Each build has its own version.

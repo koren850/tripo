@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join as path } from "node:path";
 import { softPasskey } from "../unit/auth-helpers.mjs";
 
+/** The address of the site under test (test/api.sh sets it). */
 export const BASE = process.env.BASE || "http://localhost:8788";
 const SECRET = process.env.SETUP_SECRET || "";
 
@@ -33,6 +34,7 @@ export function phone(cookies = {}) {
 }
 /** The body of an answer that must be a 200. */
 export const ok = (r) => { assert.equal(r.status, 200, `${r.status} ${r.text.slice(0, 300)}`); return r.body; };
+/** A passkey in software, for this site. */
 export const passkey = () => softPasskey({ origin: BASE });
 
 /** Make a passkey on this phone. at: "/api/host" or "/t/<id>/api". */

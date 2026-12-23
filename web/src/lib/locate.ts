@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { TRIP, inArea, tripCity } from "./trip";
 import { PHONE } from "./places";
 
+/** Where the phone is. acc: how exact, in metres. at: when. */
 export type Pos = { lat: number; lng: number; acc: number; at: number };
 type At = { lat: number; lng: number };
 type S = { mode: "off" | "wait" | "on"; pos: Pos | null; from: At | null; follow: number; centred: boolean };
@@ -35,6 +36,7 @@ function stop(msg?: string) {
   if (msg) useApp.getState().toast(msg);
 }
 
+/** Ask the phone where it is, and keep following it. centre: move the map there once. */
 export function startLocating(centre = true) {
   if (!("geolocation" in navigator)) return useApp.getState().toast(t("This phone can’t share its location."));
   if (watch != null) return;

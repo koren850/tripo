@@ -10,9 +10,9 @@ services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](
 - **Invitations** work once and expire (7 days, or 1 to 30). Opening or previewing one uses nothing; the Join button does. The group
   link is off until an owner makes one, has an end and a cap, and never makes an owner.
 - **Owners and the host need a passkey** (WebAuthn, with fingerprint, face or PIN). Until it exists, an owner can only look. It is asked
-  for again, at most five minutes old, before: deleting a trip, importing over one, a full export, making or removing an owner,
-  removing a person, giving someone more rights, making an assistant's address or an import key, changing passkeys, signing everyone out,
-  making room.
+  for again, at most five minutes old, before: deleting a trip, an export, making or removing an owner, a new invitation for an owner,
+  removing a person, giving someone more rights, making an assistant's address, making an import key, adding or removing a passkey,
+  signing everyone out, making room.
 - **Devices:** 3 per person (1 to 5). The owner sees them and can sign any of them out, which takes effect at once.
 - **Assistants** have an address of their own that only works for the connector. They can never manage people, passkeys or
   invitations, or delete a trip. Deleting places and changing settings are off until the owner allows them.
@@ -26,7 +26,7 @@ services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](
 | Own "want to go" and meeting place | yes | yes | yes | no | no |
 | People, invitations, sign-in history | yes | no | no | no | no |
 
-`canWrite` in `lib/schema.js` is the whole rule for documents, and the store asks it for every write.
+`canWrite` in `lib/schema.js` is the whole rule for documents, and the store asks it for every edit. The test `test/api/roles.mjs` calls every route and every tool as every role.
 
 ## What is stored
 - Only SHA-256 hashes of invitations, sessions, codes and assistants' addresses. Of passkeys, only the public key. A copy of the
@@ -39,8 +39,8 @@ services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](
 ## Protections
 - **Other websites:** everything that changes something, and the live connection, must come from the site's own pages (`Origin`,
   `Sec-Fetch-Site`), besides `SameSite` cookies.
-- **Headers:** a strict Content-Security-Policy (scripts only from the site, none inline, no framing; only the map and search hosts may
-  be asked), HSTS, `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex`. Files are served without running the Worker, so the list is
+- **Headers:** a strict Content-Security-Policy (scripts only from the site, no framing; only the map and search hosts may be asked). The page `/setup` has one inline
+  script, allowed by its hash; inline styles are allowed. Also HSTS, `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex`. Files are served without running the Worker, so the list is
   in two places, and a test checks that both are equal.
 - **Untrusted text** is shown as text, never as HTML. Links are used only if they are `http` or `https`.
 - **Photos** are checked by their first bytes (JPEG, PNG, WebP) and come only from the site itself.

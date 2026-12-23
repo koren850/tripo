@@ -9,6 +9,7 @@ import { isWide, visFor } from "../../lib/layout";
 import { useBackStep } from "../../lib/nav";
 import { useT } from "../../i18n";
 
+/** A point on the map. */
 export type At = { lat: number; lng: number };
 /** The open map (map/MapView.tsx puts it there). */
 const theMap = () => (window as { __map?: L.Map }).__map;

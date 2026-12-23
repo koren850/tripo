@@ -19,7 +19,9 @@ const SYN: Record<string, string[]> = {
   shopping: ["shopping", "shop", "store", "mall"], free: ["free"], rain: ["rainy day", "indoor"], rainy: ["rainy day", "indoor"],
 };
 
+/** What was typed, ready to compare. words: for each word, everything that counts as it (singular, other words for the same). */
 export type Query = { raw: string; words: string[][] };
+/** Make one from what was typed. */
 export function parseQuery(q: string): Query {
   const words = norm(q).trim().split(/\s+/).filter(Boolean).map((w) => {
     const st = w.length > 3 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w;
@@ -54,6 +56,7 @@ export function score(p: Place, q: Query): number {
   if (q.raw && tagTxt.includes(q.raw)) sc += 4;
   return sc;
 }
+/** Up to three keywords of the place that fit the search, to show why it was found. */
 export function matchedTags(p: Place, q: Query) {
   if (!q.words.length) return [];
   const W = q.words.flat();

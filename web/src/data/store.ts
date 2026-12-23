@@ -11,11 +11,13 @@ import type { Rejected } from "./outbox";
 import { local } from "./here";
 import { isLow } from "../lib/layout";
 
-/** Filters: who a place suits, plus the on/off quick filters (QUICK in lib/places.ts). */
 /** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
 export type Fx = { who: string; [quick: string]: string | boolean };
+/** No filter is on. */
 export const NO_FX: Fx = { who: "" };
+/** How many filters are on. */
 export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
+/** The screens in the drawer. */
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
 export type Meet = { id: string; by: string; lat: number; lng: number; note?: string; at: number; until: number };
@@ -106,6 +108,7 @@ let toastT: number | undefined;
 // Many changes by one author in a row (an assistant filling the map) become one counting toast, not a flood.
 const BURST_MS = 8000;
 let burst = { by: "", n: 0, at: 0 };
+/** The app's one store. In a component: useApp((s) => s.places); elsewhere: useApp.getState(). */
 export const useApp = create<State>((set, get) => {
 /** Go somewhere else, unless that would lose unsaved settings: then ask first. */
 const leave = (go: () => void) => { const s = get(); if (s.view === "admin" && s.unsaved) set({ leaving: go }); else go(); };
@@ -163,6 +166,7 @@ export function useDraft(unsaved: boolean) {
 
 /** This phone's settings for the open trip (once it is known which one that is). */
 export const loadPrefs = () => useApp.setState({ sort: SORTS.find((x) => x === local.get("sort")) || "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1", assistant: local.get("assistant") === "1" });
+/** Change one of this phone's preferences, and remember it. */
 export const prefs = {
   hideClaude: (v: boolean) => { local.set("hideClaude", v ? "1" : "0"); useApp.setState({ hideClaude: v }); },
   sort: (v: Sort) => { local.set("sort", v); useApp.setState({ sort: v }); },

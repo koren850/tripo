@@ -6,6 +6,7 @@ import { Icon } from "../icons";
 import { toHeading } from "./remove";
 
 const STAYS = 9000;
+/** "Undo" after a place was deleted. */
 export function UndoBar() {
   const t = useT(), undo = useApp((s) => s.undo), [held, setHeld] = useState(false), button = useRef<HTMLButtonElement>(null);
   // The button that was pressed is gone. With the keyboard, Undo is too far away to be found in time, so it has the focus.

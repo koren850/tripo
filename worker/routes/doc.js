@@ -7,6 +7,7 @@ import { sessionOf } from "../trip/people.js";
 import { write } from "../trip/store.js";
 import { answer } from "./people.js";
 
+/** Answer with an error (ERRORS in lib/schema.js). */
 export const refuse = (error, message) => answer(fail(error, message));
 
 /** The body, or null as soon as it is over max bytes (its length header may be missing or wrong). */

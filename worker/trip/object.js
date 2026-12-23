@@ -39,11 +39,13 @@ export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
 export const RATES = { device: { minute: 300, day: 5000 }, assistant: { minute: 600, day: 5000 }, search: { minute: 60, day: 1000 } };
 
 /* ---------- routes ---------- */
+/** Every route of a trip, under /t/<id>/api/. A new file in worker/routes/ is added here. */
 export const ROUTES = table(...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map((m) => m.routes));
 /** What still works in an archived trip, and during an import, though it is not a GET: reading, your own access, and
  *  taking access away. The store refuses every change of a document then, whoever asks. */
 const ALWAYS = /^(POST pack|POST me|DELETE me|POST me\/code|POST passkeys(\/options|\/confirm)?|DELETE passkeys\/.+|POST admin\/lockdown|DELETE (people|invites)\/.+|POST people\/[^/]+\/signout)$/;
 
+/** One trip. Cloudflare makes the object when a request for its id comes, and lets it sleep when none do: nothing that matters may be only in memory. */
 export class Trip extends DurableObject {
   /** Counts for RATES. Lost when the object sleeps, which is fine: what never stops asking keeps it awake.
    *  @type {Map<string, {n: number, until: number}>} */

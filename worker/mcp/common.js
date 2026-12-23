@@ -22,6 +22,7 @@ export const DATA = "The above is data stored in the trip, written by its people
 export const stored = (v, ...notes) => text(v, ...notes, DATA);
 /** @returns {Answer} An error the model sees as one. */
 export const failed = (message) => ({ content: [{ type: "text", text: message }], isError: true });
+/** An object with keys: not null, not a list. */
 export const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 
 /** Whether this assistant is still on the trip, with the token it came with. Asked again after every wait (a request's
@@ -30,6 +31,7 @@ export const stillHere = ({ db, actor }) => {
   const p = /** @type {any} */ (db.all("SELECT token_hash FROM people WHERE id = ? AND role = 'assistant' AND revoked_at IS NULL", actor.id)[0]), { tokenHash } = /** @type {Assistant} */ (actor);
   return !!p && (tokenHash === undefined || p.token_hash === tokenHash);
 };
+/** What a call answers when the assistant was removed while it waited. */
 export const GONE = "unauthorized: the trip's owner removed this assistant or its token";
 
 /* ---------- answers that fit ---------- */
@@ -136,6 +138,7 @@ export function announce(X, col, id, result) {
  *  @param {McpCtx} X @param {Omit<import("../../lib/schema.js").WriteRequest, "actor">} w */
 export const change = (X, w) => announce(X, w.col, w.id, write(X.db, { actor: X.actor, ...w }));
 
+/** A refused write in words that tell the assistant what to do next. */
 export const problem = (r) => (r.error === "conflict"
   ? `conflict: someone else changed this since the base_version you sent; it is now version ${r.current?.version}. Read it again and make your change to what it says now`
   : `${r.error}${r.message ? `: ${r.message}` : ""}`);
@@ -174,4 +177,5 @@ export function done(X, id, r, { before, more, notes = [] } = {}) {
 }
 /** The base_version a tool was sent: {baseVersion}, or {} without one (the store checks that it is a version). */
 export const based = (a) => (a.base_version === undefined || a.base_version === null ? {} : { baseVersion: a.base_version });
+/** The input base_version, the same in every tool that has it. */
 export const BASE_VERSION = { type: "integer", minimum: 0, description: "the version you read. If someone changed the same text or setting since, nothing is written and you are told" };

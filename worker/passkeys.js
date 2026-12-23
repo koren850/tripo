@@ -14,6 +14,7 @@ import { randomText } from "./tokens.js";
  */
 
 const ALGS = [-7, -257]; // ES256, RS256
+/** Of one owner, or of the host. */
 export const MAX_PASSKEYS = 10;
 const site = (req) => { const { origin, hostname } = new URL(req.url); return { origin, rpId: hostname }; };
 const toB64url = (text) => btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

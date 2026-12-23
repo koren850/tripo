@@ -26,6 +26,7 @@ function some(names: string[]) {
   return rest > 0 ? tn(rest, "{names} and {n} more", "{names} and {n} more", { names: first }) : first;
 }
 
+/** "Import places from a file", from choosing it to saving. */
 export default function Import() {
   const t = useT();
   const open = usePage((s) => s.open), cats = usePage((s) => s.cats), here = useRef(true);

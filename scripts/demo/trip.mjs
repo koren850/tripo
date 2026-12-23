@@ -5,10 +5,12 @@ import sharp from "sharp";
 import { addTexts, zipTo } from "../../lib/archive.js";
 import { scene } from "./pictures.mjs";
 
+/** [id, name, role] */
 export const PEOPLE = [["anna", "Anna", "owner"], ["ben", "Ben", "editor"], ["mia", "Mia", "member"], ["noor", "Noor", "member"], ["leo", "Leo", "viewer"]];
 const DAY = 86_400_000;
 export const day = (now, n) => new Date(now + n * DAY).toISOString().slice(0, 10);
 
+/** The trip's settings. now: the time (ms) that is day 2 of the trip. */
 export const config = (now) => ({
   title: "Lisbon with friends", city: "Lisbon", start: day(now, -1), end: day(now, 4), tz: "Europe/Lisbon",
   center: { lat: 38.7125, lng: -9.1400 }, bounds: [[38.60, -9.50], [38.82, -9.05]], offline: { bounds: [[38.685, -9.225], [38.745, -9.115]] },

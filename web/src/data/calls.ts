@@ -21,14 +21,18 @@ const once = () => ({ "x-op-id": crypto.randomUUID() });
 const pulled = <T,>(j: T) => { pull().catch(() => {}); return j; };
 
 /* ---------- history ---------- */
+/** A row of the history (ActivityRow in lib/schema.d.ts). */
 export type Entry = { id: number; at: number; who_id: string | null; who: string; action: string; col: string; doc_id: string; name: string; version: number; restorable: boolean; changes: Record<string, [unknown, unknown]> };
+/** Rows of the history, newest first. params: docs/API.md, GET activity. */
 export function fetchActivity(params: Record<string, string | number | undefined>): Promise<Entry[]> {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
   return call("GET", `activity?${q}`);
 }
+/** Bring back the version in a row of the history. */
 export const restoreEntry = (entry: number) => call("POST", "restore", { entry }, once()).then(pulled);
 
 /* ---------- "meet here" pins ---------- */
+/** "Meet here": share your pin, or remove one. */
 export const meet = {
   share: (lat: number, lng: number, note: string, hours: number) => call("POST", "meet", { lat, lng, note, hours }, once()).then(pulled),
   /** id: whose pin (a person's id). */
@@ -48,6 +52,7 @@ export async function checkSecurity() {
     if (!seen && secTop) local.set("secSeen", String(secTop)); // first time: start from now
   } catch {}
 }
+/** The owner has seen the sign-ins up to this row, so the badge goes. */
 export function markSecuritySeen(top?: number) {
   const v = Math.max(top || 0, secTop);
   if (v) local.set("secSeen", String(v));
@@ -65,7 +70,9 @@ export async function saveTripConfig(body: Data, replace = false, base?: number)
 }
 
 /* ---------- people, numbers, languages ---------- */
+/** A device where a person is signed in. */
 export type Device = { id: string; created_at: number; last_seen: number | null; device: string | null; place?: string | null };
+/** The answer of GET stats. */
 export type Stats = {
   people: { id: string; name: string; role: string; max_devices: number; devices: number; last_active: number | null }[];
   edits: { who_id: string | null; who: string; changes: number; added: number; deleted: number; last: number }[];
@@ -75,6 +82,7 @@ export type Stats = {
   photos: number; bytes: number; limit: number;
   importing?: boolean; // an import has begun and not finished: until then nothing can be changed
 };
+/** A person as GET people shows them to an owner, as far as these screens need it. */
 export type Person = { id: string; name: string; role: string; lang?: string; max_devices?: number; created_at?: number; created_by?: string | null; revoked_at?: number | null; devices?: Device[] };
 /** For Admin's devices, numbers and languages, and the history. The People screen has its own (ui/people/api.ts). */
 export const people = {

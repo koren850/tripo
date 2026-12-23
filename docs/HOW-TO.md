@@ -51,7 +51,7 @@ In the app: the **⋯** button at the top of the list → **Settings**. By conne
 |---|---|
 | `title`, `city`, `start`, `end`, `tz` | names, dates, time zone. `local`: names in other languages |
 | `center`, `bounds` | where the map starts, and how far it goes: `[[south, west], [north, east]]` |
-| `offline` | the part "Save map offline" saves, inside `bounds` |
+| `offline` | `{bounds}`: the part "Save map offline" saves, inside `bounds` |
 | `travel`, `units` | `"walk"` (times), `"drive"` (times) or `"hike"` (only the distance); `"km"` or `"mi"` |
 | `mapStyle` | `"streets"` or `"topo"` (paths and peaks stand out) |
 | `color` | the trip's colour on the page with all trips |
@@ -59,7 +59,7 @@ In the app: the **⋯** button at the top of the list → **Settings**. By conne
 | `base`, `categories`, `filters`, `quick`, `ideas`, `fields`, `preset` | the trip's shape (below) |
 | `assistant` | `{delete, settings}`: what assistants may also do. In the app under **People**, not Settings; only an owner can change it |
 
-Every value is checked; an error says what is allowed. The full list is above `checkTripConfig` in `lib/shared.js`. `local`, `categories`, `filters`, `quick`, `ideas` and `fields` are replaced as a
+Every value is checked; an error says what is allowed. All values and limits: [CONTRACTS.md](CONTRACTS.md#settings). `local`, `categories`, `filters`, `quick`, `ideas` and `fields` are replaced as a
 whole, so send all of each.
 
 ### Categories and quick filters, per trip
@@ -132,9 +132,11 @@ Replacing the English text without `tr` drops its old translations; `append` kee
 |---|---|---|
 | A text in the app | `t("…")`, or `tk("…")` when shown later through a variable | `npm run build && node scripts/translations.mjs` says what `translations/` misses |
 | The built-in (city) categories, or a template | `CATEGORIES` in `lib/shared.js`; `PRESETS` in `lib/presets.js`; drawings in `web/src/lib/places.ts`, their names in `ICON_NAMES` | don't rename a key places use |
-| A new setting | `checkTripConfig` in `lib/shared.js` and the comment above it, `readCfg` in `web/src/lib/trip.ts`, `update_trip_config` in `worker/mcp/`, the table above | the app ignores settings `readCfg` doesn't know |
-| A new field of a place | `PLACE_FIELDS` in `lib/schema.js` (+ `.d.ts`), the form, the assistant's instructions | [CONTRACTS.md](CONTRACTS.md#documents) |
-| A route | a file in `worker/routes/` | [CONTRACTS.md](CONTRACTS.md#routes), and a test in `test/api/` |
+| A new setting | `checkTripConfig` in `lib/shared.js` and the comment above it, `readCfg` in `web/src/lib/trip.ts`, `update_trip_config` in `worker/mcp/`, the table above and the one in [CONTRACTS.md](CONTRACTS.md#settings) | the app ignores settings `readCfg` doesn't know |
+| A new field of a place | `PLACE_FIELDS` in `lib/schema.js` (+ `.d.ts`), the form, the assistant's instructions | [CONTRACTS.md](CONTRACTS.md#fields-of-a-place) |
+| A route | a file in `worker/routes/` | [API.md](API.md#adding-a-route), and a test in `test/api/` |
+| A tool of the connector | a file in `worker/mcp/tools/` | [CONNECTOR.md](CONNECTOR.md#adding-a-tool) |
+| A limit | `LIMITS` in `lib/schema.js`, or where [the list](CONTRACTS.md#limits) says | the list |
 | A table or column | a new entry in `worker/trip/migrations.js` or the Registry's | never change an old one |
 | Another map or search service | `lib/geo.js`, `web/src/map/provider.ts` and the styles beside it, `static/_headers` | [PRIVACY.md](../PRIVACY.md), and the credit on the map |
 | The name | `lib/brand.js`, `package.json`, `wrangler.jsonc` | |

@@ -15,6 +15,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   return <dialog ref={ref} className="pdialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}><h2>{title}</h2>{children}</dialog>;
 }
 
+/** Ask for the passkey, and tell the server. */
 export const checkKey = async (keys: KeyApi) => { await keys.confirm(await askKey(await keys.options("confirm"))); };
 
 function Ask({ keys, done }: { keys: KeyApi; done: (ok: boolean) => void }) {

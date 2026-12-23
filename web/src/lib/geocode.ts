@@ -5,6 +5,7 @@ import { GEOCODER, type Bounds, type LatLng } from "../../../lib/geo.js";
 /** bounds: how far a town, region or country reaches (a single address has none). kind: "city", "state", "country", "house"…
  *  tag: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
 export type Found = { name: string; address: string; lat: number; lng: number; bounds?: Bounds; kind?: string; tag?: string };
+/** A search service: words, and where to look first → places. Throws GeocodeError. */
 export type Geocoder = (q: string, near?: LatLng) => Promise<Found[]>;
 /** Thrown by search: "offline" (no connection), "busy" (asked to slow down), "failed" (anything else). */
 export class GeocodeError extends Error {
@@ -35,6 +36,7 @@ const photon: Geocoder = async (q, near) => {
 };
 
 let provider = photon;
+/** Use another search service (for tests). */
 export const setGeocoder = (g: Geocoder) => { provider = g; kept.clear(); restUntil = 0; };
 
 // Easy on the public server: the same question is asked once, two questions never within a second, and after "slow down"

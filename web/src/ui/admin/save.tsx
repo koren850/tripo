@@ -30,6 +30,7 @@ export function useFields<F>(first: () => F) {
   return { f, setF, sent: () => { sent.current = now.current; }, answered: (to: F) => { const next = typedOn(now.current, sent.current, to); setF(next); return next; } };
 }
 
+/** For a form of settings: save(patch) sends what was changed, and conflicts are asked about. */
 export function useSave() {
   const [base, setBase] = useState<Base>(rawTripDoc), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState<{ body: Data; whole: boolean; all: boolean; follows?: Follows; base: Data; theirs: Base; keys: string[] } | null>(null);
@@ -64,6 +65,7 @@ export function useSave() {
       return all ? theirs.data : theirsAndMine(body, was, theirs.data, keys, whole);
     } };
 }
+/** What useSave gives. */
 export type Save = ReturnType<typeof useSave>;
 
 const short = (v: unknown) => (v === undefined || v === null || v === "" ? tt("not set") : typeof v === "string" || typeof v === "number" ? String(v) : null);

@@ -7,8 +7,9 @@ list of trips. Everything about a trip is data in its object, never in the code:
 
 ## Read first
 1. `README.md`: what it is, for the people who use it.
-2. `docs/CONTRACTS.md`: what the parts agree on: data model, roles, writes, sign-in, HTTP API. **Where it and the code disagree, the code is right; say so.**
-3. `docs/ARCHITECTURE.md`: where things are, and why.
+2. `docs/ARCHITECTURE.md`: where things are, and why, with a table "I want to change… where do I look?".
+3. `docs/CONTRACTS.md`: the data and its rules: documents, roles, writing, sign-in, limits, tables. Beside it `docs/API.md` (routes), `docs/CONNECTOR.md` (tools) and
+   `docs/APP.md` (inside the app). **Where they and the code disagree, the code is right; say so.** `test/unit/docs.test.mjs` compares their tables with the code.
 4. For a trip's data: `docs/BUILD-A-MAP.md` (making a good map) and `docs/HOW-TO.md` (recipes).
 5. `docs/OPERATIONS.md` (tests, limits, releases), `docs/SECURITY.md`, `PRIVACY.md`.
 

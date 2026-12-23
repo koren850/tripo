@@ -1,11 +1,12 @@
 // Trip settings: everything that makes this map about one particular trip lives in the database (doc trip/config),
-// so the same code serves any trip. Claude edits it with the connector (update_trip_config); the owner can also write it
+// so the same code serves any trip. An assistant edits it with the connector (update_trip_config), an owner
 // in Settings. The server checks every change (checkTripConfig in lib/shared.js).
 import { lang } from "../i18n";
 import { BRAND } from "../../../lib/brand.js";
 import { isLangCode } from "../../../lib/shared.js";
 const okTz = (tz: string) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };
 export type Bounds = [[number, number], [number, number]]; // [[south, west], [north, east]]
+/** The settings as the app uses them. readCfg makes them from trip/config. */
 export type TripCfg = {
   title: string;                 // app title, e.g. "Lisbon trip"
   city: string;                  // where the trip is, e.g. "Lisbon"
@@ -22,7 +23,7 @@ export type TripCfg = {
   quick?: string[];              // which built-in quick filters to show
   ideas?: [string, string][];    // search ideas [emoji, word]
   fields?: unknown;              // the trip's own place fields (lib/shared.js tripFields)
-  mapStyle?: "topo";             // the topographic map (contours, trails) instead of the street map
+  mapStyle?: "topo";             // paths and peaks stand out (no contour lines); without it, the street map
 };
 /** A trip with no settings yet: the whole world. */
 export const DEFAULT_CFG: TripCfg = { title: BRAND.name, city: "", center: { lat: 20, lng: 0 }, bounds: [[-85, -180], [85, 180]] };
@@ -55,8 +56,11 @@ export function readCfg(d: unknown): TripCfg {
 }
 /** The current trip (module-level, like HOME: read by code that isn't a component). */
 export const TRIP: TripCfg = { ...DEFAULT_CFG };
+/** Change TRIP. The store must change after it, or no screen shows it. */
 export const setTrip = (c: TripCfg) => Object.assign(TRIP, c);
+/** Whether a point is inside the trip's area. */
 export const inArea = (lat: number, lng: number, b: Bounds = TRIP.bounds) => lat > b[0][0] && lat < b[1][0] && lng > b[0][1] && lng < b[1][1];
 /** The trip's city and title in the reader's language. */
 export const tripCity = () => TRIP.local?.[lang()]?.city || TRIP.city;
+/** The trip's name in the person's language. */
 export const tripTitle = () => TRIP.local?.[lang()]?.title || TRIP.title;

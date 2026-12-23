@@ -5,6 +5,7 @@ type Placed = Pin & { lat: number; lng: number };
 const placed = (pins: Pin[]) => pins.filter((p): p is Placed => Number.isFinite(p.lat) && Number.isFinite(p.lng));
 const web = (u?: string) => (u && /^https?:\/\//i.test(u) ? u : undefined);
 
+/** The pins as a GeoJSON file. */
 export function geoJson(pins: Pin[]): string {
   return JSON.stringify({
     type: "FeatureCollection",

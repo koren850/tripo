@@ -5,6 +5,7 @@ import { tn, useT } from "../../i18n";
 import { peopleApi, type Me } from "./api";
 import { Wrong, until, useWork } from "./ui";
 
+/** "Add a phone" and "Sign out", for everyone. */
 export function ThisDevice({ tripId, me, onLeft }: { tripId: string; me: Me; onLeft: () => void }) {
   const t = useT(), api = peopleApi(tripId), add = useWork(), leave = useWork(), unsent = useApp((s) => s.pending);
   const [code, setCode] = useState<{ code: string; expires_at: number } | null>(null), [leaving, setLeaving] = useState(false);

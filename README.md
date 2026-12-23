@@ -239,7 +239,11 @@ More, also for a site that has been running for a while: [docs/NEW-TRIP.md](docs
 | [docs/HOW-TO.md](docs/HOW-TO.md) | How to do one particular thing |
 | [docs/BUILD-A-MAP.md](docs/BUILD-A-MAP.md) | How to make a really good map: categories, fields, filters, languages |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running the site: people, assistants, backups, limits, tests |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/CONTRACTS.md](docs/CONTRACTS.md) | How it works inside |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works inside, and where to look when you want to change something |
+| [docs/CONTRACTS.md](docs/CONTRACTS.md) | What a trip, a place and a role are exactly: fields, limits, rules |
+| [docs/API.md](docs/API.md) | Every address of the server, for your own program |
+| [docs/CONNECTOR.md](docs/CONNECTOR.md) | What an assistant can do with a trip, tool by tool |
+| [docs/APP.md](docs/APP.md) | How the app keeps working without a connection, and what it stores on a phone |
 | [docs/MIGRATE.md](docs/MIGRATE.md) | Moving a trip from the first version, which had one site per trip |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) | Working on the code, for people and for AI assistants |
 

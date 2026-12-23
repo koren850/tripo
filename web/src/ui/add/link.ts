@@ -1,6 +1,7 @@
 // What a pasted link or text says about a place: its position, and its name if the link carries one.
 import { isLink, pinFromLink } from "../../../../lib/maplink.js";
 
+/** What a pasted link says. at null: it doesn't say where. */
 export type FromLink = { at: { lat: number; lng: number } | null; name: string };
 
 /** OpenStreetMap's own links name the marker, or only the part of the map on screen. (geo: links read like "lat, lng".) */
@@ -15,6 +16,7 @@ function nameIn(text: string) {
   try { name = decodeURIComponent(name); } catch { /* as it is */ }
   return pinFromLink(name) || /^(loc:|place_id:|data=)/i.test(name) || !/\p{L}/u.test(name) ? "" : name.trim().slice(0, 200);
 }
+/** Read a pasted map link. */
 export const readLink = (text: string): FromLink => ({ at: osm(text) || pinFromLink(text), name: isLink(text) ? nameIn(text) : "" });
 
 /** The kind of link that says nothing by itself: the server has to ask where it leads. */

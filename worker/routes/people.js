@@ -25,6 +25,7 @@ export async function readBody(req) {
   if (text.length > 10_000) return null;
   try { const b = JSON.parse(text); return b && typeof b === "object" && !Array.isArray(b) ? b : null; } catch { return null; }
 }
+/** The address of an invitation. */
 export const joinUrl = (req, token) => `${new URL(req.url).origin}/join/${token}`;
 
 /** An owner's change: read the body, check the owner (fresh: with a recent passkey check), change, tell the others.

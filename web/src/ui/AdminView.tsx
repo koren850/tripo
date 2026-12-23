@@ -39,6 +39,7 @@ const ICONS: Record<Screen, string> = {
   raw: '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>', danger: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>', about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
 };
 
+/** The heading of the settings. */
 export function AdminHead() {
   const t = useT(), tab = useApp((s) => s.adminTab);
   return <><BackBtn label={tab === "menu" ? t("Places") : t("Settings")} /><h2 id="adminTitle" tabIndex={-1} style={{ textAlign: "end" }}>{tab === "menu" ? t("Settings") : t(TITLES[tab])}</h2></>;
@@ -94,6 +95,7 @@ function Leaving() {
     </Dialog>
   );
 }
+/** The list of settings, or the one that is open. */
 export default function AdminBody() {
   const t = useT(), role = useApp((s) => s.role), tab = useApp((s) => s.adminTab), loaded = useApp((s) => s.loaded), last = useRef(tab);
   // What was pressed is gone with its screen: the focus goes to the new one's title, and on the way back to its row.

@@ -3,6 +3,7 @@ import { byAssistant, fieldsFor, fieldLabel, fieldText, stayDates, isStay, type 
 import { useApp } from "../../data/store";
 import { useT, useLangKey } from "../../i18n";
 
+/** A short number: 1200 → 1.2k. */
 export const fmtN = (n: number) => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
 /** ★ 4.6 on cards. */
 export const Stars = ({ p }: { p: Place }) => typeof p.rating === "number" ? <span className="stars" title={p.ratingSrc || undefined}>★ {p.rating.toFixed(1)}</span> : null;
@@ -19,6 +20,7 @@ export function Facts({ p, short }: { p: Place; short?: boolean }) {
 
 /** Suggested by an assistant: said only while one is connected to the trip. */
 export const AssistantBadge = ({ p }: { p: Place }) => { const t = useT(), on = useApp((s) => s.assistant); return on && byAssistant(p) ? <span className="badge b-claude">✨ {t("Assistant’s pick")}</span> : null; };
+/** "Vegetarian", or for food and drinks "Veg options". */
 export const VegBadge = ({ p }: { p: Place }) => {
   const t = useT();
   return p.veg === "great" ? <span className="badge b-veg">🌱 {t("Vegetarian")}</span> : p.veg === "ok" && ["food", "drinks"].includes(p.cat) ? <span className="badge b-veg">🌱 {t("Veg options")}</span> : null;

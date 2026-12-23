@@ -18,6 +18,7 @@ import { Address, EditRow } from "./parts";
 import { RatingCrowd } from "./RatingCrowd";
 import { StayBody } from "./StayBody";
 
+/** The heading of a place's page. */
 export function DetailHead() {
   const t = useT();
   const q = useApp((s) => s.q), cat = useApp((s) => s.cat), sub = useApp((s) => s.sub), id = useApp((s) => s.sel), there = useApp((s) => s.places.has(s.sel || "")), canNote = useApp((s) => mayNote(s.role));
@@ -29,6 +30,7 @@ export function DetailHead() {
   );
 }
 
+/** Everything about one place. */
 export function DetailBody() {
   const t = useT();
   const id = useApp((s) => s.sel)!, p = useApp((s) => s.places.get(s.sel || "")), role = useApp((s) => s.role), assistant = useApp((s) => s.assistant);

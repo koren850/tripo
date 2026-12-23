@@ -13,6 +13,7 @@ import { LinkBox } from "../people";
 import { Problem, why } from "../people/api";
 import { copyNote, joinHere, madeIt, makingId, markNew, site, type CopyFrom, type Made } from "./api";
 
+/** A trip that is about to be made. */
 export type Plan = {
   trip: Parameters<typeof site.create>[0];
   /** Someone else will own it: the invitation is shown instead of being used here. */
@@ -24,10 +25,12 @@ export type Plan = {
 };
 type Step = "making" | "passkey" | "filling" | "link" | "done";
 
+/** How far something is. */
 export function Bar({ done, total, label }: { done: number; total: number; label: string }) {
   return <progress className="progress" max={Math.max(1, total)} value={total ? done : undefined} aria-label={label} />;
 }
 
+/** Makes the trip of a plan, and shows each step. */
 export function Build({ plan, onBack, onHome, onMade }: { plan: Plan; onBack: () => void; onHome: () => void; onMade?: () => void }) {
   const t = useT(), made = useRef<Made | null>(null), busy = useRef(false), op = useRef(""), head = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState<Step>("making"), [problem, setProblem] = useState<string | null>(null), [photos, setPhotos] = useState({ done: 0, total: 0 }), [result, setResult] = useState<ImportResult | null>(null);

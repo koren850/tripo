@@ -18,12 +18,14 @@ export function useMinute() {
 }
 const dir = (m: Meet) => `https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : "walking"}`;
 
+/** The heading of a meeting point. */
 export function MeetHead() {
   const t = useT();
   const sel = useApp((s) => s.meetSel);
   return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "right" }}>{sel ? t("Meet here") : t("Share where to meet")}</h2></>;
 }
 
+/** A meeting point that someone shared, or the form to share your own. */
 export default function MeetBody() {
   const t = useT();
   useMinute(); useRoster();

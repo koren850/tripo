@@ -20,6 +20,7 @@ const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 const FILE = /^(photos\/[\w.-]+\.jpg)(\?v=\d+)?$/; // how the first, file-based version named a photo
 const same = (name) => name.trim().toLowerCase();
 const madeId = (kind, text) => `${kind}-${createHash("sha256").update(text).digest("hex").slice(0, 16)}`;
+/** Older versions kept Instagram posts as codes: the address of one. */
 export const reelUrl = (code) => (/^https?:\/\//i.test(code) ? code : `https://www.instagram.com/p/${encodeURIComponent(code)}/`);
 
 /** Holds nothing: leaving it out loses nothing. */

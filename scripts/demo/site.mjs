@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** The project's folder. */
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const tool = (path) => join(ROOT, "node_modules", path);
 

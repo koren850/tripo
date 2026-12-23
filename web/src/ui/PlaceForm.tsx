@@ -25,6 +25,7 @@ import { Where, type Chosen } from "./add/Where";
 
 const Import = lazy(() => import("./add/Import"));
 
+/** The heading of the form. */
 export function FormHead() {
   const t = useT();
   const id = useApp((s) => s.formId), importing = usePage((s) => s.importing);
@@ -46,6 +47,7 @@ function changed(before: Record<string, unknown>, after: Record<string, unknown>
   return out;
 }
 
+/** The form to add or change a place or stay. */
 export default function FormBody() {
   const t = useT();
   const id = useApp((s) => s.formId), importing = usePage((s) => s.importing);

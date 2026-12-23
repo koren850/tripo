@@ -1,0 +1,116 @@
+# Inside the app
+
+How the React app in `web/src/` keeps, sends and shows a trip, and the names in it that you can't guess. The overview of all parts is [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**On this page:** [From an edit to the server](#from-an-edit-to-the-server) · [What a phone keeps](#what-a-phone-keeps) · [Values outside the store](#values-outside-the-store) ·
+[Messages between parts](#messages-between-parts) · [The page address](#the-page-address) · [For the tests](#for-the-tests) · [The map and the search](#the-map-and-the-search) · [The service worker](#the-service-worker)
+
+## From an edit to the server
+1. A screen calls `db.patchPlace(…)` or a function like it (`web/src/data/sync.ts`).
+2. The edit is shown at once, and saved in the **outbox** (`web/src/data/outbox.ts`), with a random id (`x-op-id`) and the id of the person who made it. An edit is never sent under someone else's name.
+3. `flush()` sends the edits one after another, in the order they were made. Several patches to one document become one while they wait. A request that has started is never changed again.
+4. Saved: the edit leaves the outbox. If later edits of the same guarded text wait, they get the new version as their base. Otherwise a person's own first edit would refuse their second.
+5. No connection, or an error that says nothing about the edit: it stays and is sent later.
+6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a conflict, both texts are shown.
+
+- `x-base-version: 0` tells the server: someone changed this text after the person began to write. See [conflicts](CONTRACTS.md#two-people-change-the-same-text).
+- Undoing a delete that is on its way waits in the outbox too (kind `restore`). It looks for the delete in the history and restores the version before it. So it also works after a restart of the app.
+- Every read and write of the outbox holds a Web Lock, because two tabs, or a tab and the installed app, share it.
+- An import from a file gives its places the ids `imp-<import>-<n>-<how many>`. So an owner can undo it on any phone, and sees when a part is missing.
+
+## What a phone keeps
+Many trips share one address, so everything has the trip's id in its name. An edit of one trip must never be sent to another.
+
+**IndexedDB**
+
+| Name | Holds | Code |
+|---|---|---|
+| `tm-<id>` | The copy of the trip: the records `copy` (documents, `seq`, `epoch`) and `me` (who is signed in) | `web/src/data/sync.ts` |
+| `tm-edits-<id>` | Edits: `op:…` wait to be sent, `no:…` were refused | `web/src/data/outbox.ts` |
+| `tm-gone` | Deleted trips with edits that still wait here, and since when | `web/src/data/here.ts` |
+
+The name `tm-edits-<id>` is also the name of the channel between tabs, and with `.edit` and `.send` that of the locks.
+
+The lock `tm-map-save` has no trip in its name on purpose: this phone saves one map at a time, for whatever trip or tab, because the limit of 4 requests at once to the map's host is for all of them together.
+
+**Caches**
+
+| Name | Holds | Code |
+|---|---|---|
+| `tm-media-<id>` | The trip's photos. Also a lock: one tab at a time fetches them | `web/src/data/media.ts`, `web/sw.template.js` |
+| `tm-map-<id>` | The map saved for offline use, under `/__map/…`, and a note of what it is, `/__map/saved` | `web/src/map/offline.ts` |
+| `tm-shell-<version>` | The app itself | `web/sw.template.js` |
+
+**localStorage, for one trip:** `tm.<id>.<key>`, read and written with `local` in `web/src/data/here.ts`
+
+| Key | Holds |
+|---|---|
+| `lang` | The person's language here |
+| `dict.<lang>` | The texts of that language, for a quick start |
+| `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
+| `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
+| `assistant` | Whether an assistant is connected |
+| `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
+| `locOn` | "Where am I" was on |
+| `drafts` | What was typed in the place form and not saved, by person and place. Only the person who wrote it gets it back. At most 8 each, for 30 days |
+| `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
+
+**localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.place` (a place whose link was opened before signing in; one day), `pt.lang` (the language of pages without a trip).
+**sessionStorage:** `tm.reloaded` (the page was loaded again after a missing file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
+
+**When it goes.** Signing out, or a deleted trip (410), removes everything of the trip, also its name and drafts, **but not edits that were not sent**, because they are nowhere else. Those of a deleted trip go after 37 days: 30 in
+which it can come back, and a week because this phone may hear of it late. The browser keeps no photos of its own (`no-store`).
+
+`tm` is the prefix for new names. `pt` is that of an earlier version. It stays where phones have it already, and in the names of events.
+
+## Values outside the store
+The state is in one Zustand store, `useApp` in `web/src/data/store.ts`. A few values are plain variables instead, because functions that are not components read them, for each pin and row:
+
+| Value | Where | Changed by |
+|---|---|---|
+| `HERE` (which trip this page is) | `web/src/data/here.ts` | `findTrip`, once, before the first render |
+| `TRIP` (the settings) | `web/src/lib/trip.ts` | `setTrip` |
+| `CATS`, `SUBS`, `FIELDS`, `QUICK`, `TRIP_IDEAS` | `web/src/lib/places.ts` | `setCategories` |
+| `HOME` (your stay) | `web/src/lib/places.ts` | `setHome` |
+| `PHONE` (where the phone is) | `web/src/lib/places.ts` | `web/src/lib/locate.ts` |
+| the texts of the language | `web/src/i18n/index.ts` | `setLang`, `dictChanged` |
+
+**React doesn't see such a change.** The code that makes it must change something in the store right after it, so that the screen is drawn again: `publish()` in `sync.ts` sets new `places` and `trip`, a new home sets `homeId`, a language sets `dictTick`, and the
+phone's position sets `from` in `useLoc`. So a component that shows one of these values must also use the matching one from the store (for texts: `useT()` or `useLangKey()`).
+
+## Messages between parts
+Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/MapView.tsx`) listens to both.
+
+| Event | Sent by | The map |
+|---|---|---|
+| `pt:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open | goes to where distances start |
+| `pt:fly` with `{lat, lng}` | "Show on map" in `web/src/ui/MeetView.tsx` | goes there |
+
+## The page address
+| Address | Opens |
+|---|---|
+| `/<slug>/` | The trip |
+| `/<slug>/#place/<id>` | One place (`web/src/lib/placelink.ts`) |
+| `/<slug>/#settings` | The settings (`web/src/App.tsx`) |
+| `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
+
+**The back button.** While a screen other than the list is open, there is one more entry in the browser's history, with `history.state.pt = 1`. The phone's back button takes it away, and the app goes one screen back. See
+`useBackButton` in `web/src/App.tsx`.
+
+## For the tests
+The map puts these on `window`: `__map` (the Leaflet map), `__gl` (the MapLibre one), `__pinPts()` (which pins are drawn, and where) and `__mapCenter`. Only tests use them, with one exception: `__map` is
+also used by `web/src/ui/add/DropPin.tsx` and `web/src/lib/focus.ts`, for choosing a point on the map. `__toasts` is made by `test/helpers.mjs` and holds the messages that were shown.
+
+## The map and the search
+| For | Look at |
+|---|---|
+| The map's source, and its styles in light, dark and outdoors | `web/src/map/source.ts`, `web/src/map/provider.ts` |
+| Saving the map: which area, how much, the rules of the host | `web/src/map/offline.ts`. The limits are `OFFLINE` in `lib/geo.js` |
+| Where a tile comes from: the saved copy or the host (`tm://`) | `web/src/map/base.ts` |
+| Searching a place by name | `web/src/lib/geocode.ts`. It asks only when the person presses search, because the service is free and shared |
+
+The page's security policy allows only the hosts named in `lib/geo.js`.
+
+## The service worker
+`web/sw.template.js`, for the home page and all trips. It answers a page address from the saved app, so that the app opens without a connection. It never does that for `/join/…`, `/setup`, `/mcp…`, `/t/…` and `/api/…`: those
+answers must come from the server. Each build has its own version, and the one before is kept for tabs that still use it.

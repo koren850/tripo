@@ -4,6 +4,7 @@ import { CATS, catName, col } from "../../lib/places";
 import { useT } from "../../i18n";
 import { CatIcon } from "../icons";
 
+/** Choose a category. */
 export function CatPick({ value, onChange }: { value: string; onChange: (cat: string) => void }) {
   const t = useT();
   return (

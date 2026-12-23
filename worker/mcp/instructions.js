@@ -4,6 +4,9 @@ import { BRAND } from "../../lib/brand.js";
 import { STAY_TYPES, tripCategories, tripFields, tripTags } from "../../lib/shared.js";
 import { quoted } from "./common.js";
 
+// __NAME__ stands for a part that instructions() below fills in for the trip: __ME__ the assistant's name, __PEOPLE__, __CATS__, __SUBS__,
+// __TAGS__, __FIELDS__ the trip's own fields, __STAYS__ kinds of stay, __LANGS__, __TRSHAPE__ how tr looks, __DELETE__ and __SETTINGS__
+// whether the owner allows it.
 const BODY = `Data: doc trip/config (title, city, dates, map area, travel/units, the trip's own categories and quick filters: get_trip_config / update_trip_config), doc trip/brief {text, tr} (flights, stays, bookings, taste, to-dos: read it first) and collection places (one doc per place).
 __PEOPLE__
 List places before adding anything, so you don't create duplicates. Every write is recorded in the trip's history as '__ME__'.

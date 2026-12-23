@@ -7,6 +7,7 @@ import { Problem, call } from "../people/api";
 
 /** A trip as the site's host sees it. */
 export type SiteTrip = { id: string; slug: string; name: string; status: string; created_at: number; deleted_at: number | null };
+/** The answer to making a trip. join: its owner's invitation. */
 export type Made = { id: string; slug: string; join: string; expires_at: number };
 /** A deleted trip can be brought back this long (TRASH_DAYS in worker/trip/object.js). */
 export const TRASH_DAYS = 30;
@@ -22,6 +23,7 @@ export const site = {
 /* The request id of the trip being made. Asked again for the same trip (the answer got lost, the page was reloaded), the
    server finds the trip it made by it and answers with a new invitation, instead of making a second one. */
 const MAKING = "tm-making";
+/** The id of the request that makes this trip: the same one when it is asked again. */
 export function makingId(trip: object): string {
   const what = JSON.stringify(trip);
   try { const m = JSON.parse(sessionStorage.getItem(MAKING) || "null"); if (m?.what === what && m.op) return m.op; } catch {}
@@ -29,6 +31,7 @@ export function makingId(trip: object): string {
   try { sessionStorage.setItem(MAKING, JSON.stringify({ what, op })); } catch {}
   return op;
 }
+/** It arrived: the next trip gets another id. */
 export const madeIt = () => { try { sessionStorage.removeItem(MAKING); } catch {} };
 /** Use an invitation on this device, as the button on its page does. */
 export async function joinHere(link: string) {
@@ -69,6 +72,7 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
 }
 /** Which trip a new one is a copy of, until all of it has arrived: a copy that stopped can then be finished (Unfinished.tsx). */
 export type CopyFrom = CopyOptions & { id: string };
+/** Write down, read and forget which trip is being copied into this one. */
 export const copyNote = {
   set: (id: string, from: CopyFrom) => { try { localStorage.setItem(`tm.${id}.copy`, JSON.stringify(from)); } catch {} },
   get: (id: string): CopyFrom | null => { try { const c = JSON.parse(localStorage.getItem(`tm.${id}.copy`) || "null"); return c?.id ? c : null; } catch { return null; } },

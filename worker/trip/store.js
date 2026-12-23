@@ -1,5 +1,5 @@
 // The one write path of a trip: the app's routes and the connector all change documents through write(). Synchronous, no
-// I/O besides db. One transaction applies the change, adds the history row and moves seq and bytes. docs/CONTRACTS.md, "Store".
+// I/O besides db. One transaction applies the change, adds the history row and moves seq and bytes. docs/CONTRACTS.md, "Writing".
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
  * @typedef {import("../../lib/schema.js").Collection} Collection

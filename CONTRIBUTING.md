@@ -21,6 +21,7 @@ run `npm run dev:worker` in one terminal and `npm run dev` in another. Open http
 
 [AGENTS.md](AGENTS.md) has the rules for the code (for people too), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) where things are, and
 [docs/CONTRACTS.md](docs/CONTRACTS.md) what the parts agree on.
+More on one part: [the API](docs/API.md), [the connector](docs/CONNECTOR.md), [the app](docs/APP.md).
 
 ## Before you send it
 ```sh

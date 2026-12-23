@@ -38,6 +38,7 @@ function fromConfig(raw: Record<string, unknown>): Draft {
   return { cats, filters: Array.isArray(raw.filters) ? structuredClone(raw.filters as Filter[]) : [], quick, ideas: structuredClone(ideas), fields: structuredClone(tripFields(raw)) };
 }
 
+/** Settings → Categories and filters. */
 export default function CategoryEditor() {
   const t = useT();
   const places = useApp((x) => x.places);

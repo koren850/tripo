@@ -6,6 +6,7 @@ import { local } from "../../data/here";
 import { useApp } from "../../data/store";
 import type { Place } from "../../lib/places";
 
+/** start: the place as it was when the edit began. values: what the form holds. */
 export type Draft<T> = { at: number; start: Place; values: T };
 const keyOf = (id: string | null) => `${useApp.getState().meId || ""}|${id || ""}`;
 const KEY = "drafts", KEEP_MS = 30 * 86_400_000, MOST = 8; // of one person
@@ -15,6 +16,7 @@ function all(): Record<string, Draft<unknown>> {
     return d && typeof d === "object" ? Object.fromEntries(Object.entries(d as Record<string, Draft<unknown>>).filter(([, x]) => x?.start && x.values && Date.now() - x.at < KEEP_MS)) : {};
   } catch { return {}; }
 }
+/** What this person typed for a place and did not save. id null: a new place. */
 export function draftOf<T>(id: string | null): Draft<T> | null {
   return (all()[keyOf(id)] as Draft<T> | undefined) || null;
 }

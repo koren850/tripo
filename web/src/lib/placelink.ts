@@ -6,7 +6,9 @@ import { useApp } from "../data/store";
 import { t } from "../i18n";
 
 const MARK = "#place/";
+/** The address that opens one place. */
 export const placeLink = (id: string) => `${location.origin}/${HERE.slug}/${MARK}${encodeURIComponent(id)}`;
+/** The place that the part after # names, or null. */
 export function placeIn(hash: string): string | null {
   if (!hash.startsWith(MARK)) return null;
   try { return decodeURIComponent(hash.slice(MARK.length)) || null; } catch { return null; }
@@ -16,6 +18,7 @@ export function placeIn(hash: string): string | null {
    the trip and not to the place. So the place is remembered here for a day, and opened once they are in. */
 const KEPT = "tm.place", DAY = 86_400_000;
 const slugHere = () => location.pathname.split("/")[1]?.toLowerCase() || "";
+/** Remember the place in the address, for after signing in. */
 export function keepPlaceLink() {
   const id = placeIn(location.hash);
   if (id) try { localStorage.setItem(KEPT, JSON.stringify({ slug: slugHere(), id, at: Date.now() })); } catch {}

@@ -12,6 +12,7 @@ import type { Fx, Sort } from "../data/store";
 /** Filters (who it suits, by person id, + the quick filters): apply to the list, the map and search alike. */
 export const passFx = (p: Place, f: Fx) => (!f.who || forWho(p).includes(f.who)) && QUICK.every((q) => !f[q.k] || q.test(p));
 
+/** [id, place] */
 export type Row = [string, Place];
 type By = { near: (r: Row) => number; wants: (id: string) => number };
 /** The orders of the list. Every one ends with the distance, so equal places never jump around. */
@@ -22,6 +23,7 @@ export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number
   book: ({ near }) => (a, b) => (+!!a[1].booked - +!!b[1].booked) || ((a[1].bookPri ?? 9) - (b[1].bookPri ?? 9)) || (+!!b[1].must - +!!a[1].must) || near(a) - near(b),
 };
 type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery> };
+/** Filled in by App; read it with useVisible. */
 export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery("") });
 /** The visible places, computed once in App and shared (map, list header and list). */
 export const useVisible = () => useContext(VisibleContext);

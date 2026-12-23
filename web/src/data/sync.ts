@@ -123,6 +123,7 @@ function tripState(cfg: Data | null, cur: TripCfg) {
 
 /* ---------- language ---------- */
 let langLocal = false; // chosen on this device during this session: don't let a stale server value override it
+/** The person chose a language: use it here now, and on their other devices too. */
 export async function chooseLang(l: string) {
   if (!isLang(l)) return;
   langLocal = true;
@@ -449,6 +450,7 @@ function patchPlace(id: string, body: Data, seen?: Place) {
 
 /** A new place's id: random, so that two phones without a connection never choose the same one. */
 export const newId = () => `p-${crypto.randomUUID()}`;
+/** Every edit of a document that a screen can make. It shows at once and is sent when there is a connection. */
 export const db = {
   patchPlace,
   createPlace: (id: string, body: Data) => queue({ kind: "create", col: "places", id, body }),

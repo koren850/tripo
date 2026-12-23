@@ -19,6 +19,7 @@ import { TripMenu } from "./TripMenu";
 
 const Unfinished = lazy(() => import("../home/Unfinished"));
 
+/** The list's title, the day of the trip and how many places it shows. */
 export function ListHead() {
   const t = useT();
   const { rows, query } = useVisible();
@@ -103,6 +104,7 @@ function Waiting() {
   );
 }
 
+/** The cards. */
 export function ListBody() {
   const t = useT();
   const { rows, query } = useVisible();

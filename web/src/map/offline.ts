@@ -7,10 +7,13 @@
 import { OFFLINE, tileRange, type Bounds } from "../../../lib/geo.js";
 import { FONTS, OFFLINE_RULES, PROVIDER, TILE_JSON, fileUrl } from "./provider";
 
+/** What would be saved. estBytes: a guess of its size. */
 export type Area = { bounds: Bounds; tiles: number; estBytes: number };
+/** How far a save is: files, and bytes so far. */
 export type Progress = { done: number; total: number; bytes: number };
 /** full: false when the edges have no street detail, because the area would have gone over the limit. */
 export type Saved = { state: "partial" | "saved"; bounds: Bounds; tiles: number; bytes: number; full: boolean; at: number };
+/** Why the map was not saved, or not all of it. */
 export class SaveError extends Error {
   code: "too_big" | "busy" | "no_space" | "offline" | "refused" | "unsupported";
   constructor(code: SaveError["code"]) { super(code); this.code = code; }
@@ -181,6 +184,7 @@ export function planAreas(places: Iterable<At>, config: { offline?: { bounds: Bo
 export const covers = (saved: Saved, area: Area) => inside(area.bounds, saved.bounds);
 
 /* ---------- saving ---------- */
+/** What this phone has saved of a trip's map, or null. */
 export async function savedMap(id = trip): Promise<Saved | null> {
   if (!id || !supported()) return null;
   try { return await (await caches.match(NOTE, { cacheName: cacheName(id) }))!.json(); } catch { return null; } // (never creates the cache)

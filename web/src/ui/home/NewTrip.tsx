@@ -15,11 +15,13 @@ type Draft = { place?: Found; start: string; end: string; style: string; name: s
 const KEY = "tm-new", EMPTY: Draft = { start: "", end: "", style: "city", name: "", owner: "" };
 const read = (): Draft => { try { return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(KEY) || "{}") }; } catch { return EMPTY; } };
 const forget = () => { try { sessionStorage.removeItem(KEY); } catch {} };
+/** The steps, as they stand in the address: #new, then #new/when and so on. */
 export const STEPS = ["", "when", "style", "name"] as const;
 
 const suggested = (d: Draft) => (d.place ? [d.place.name.slice(0, 50), d.start.slice(0, 4)].filter(Boolean).join(" ") : "");
 /** A look of its own for each trip, without asking. */
 const colorFor = (words: string) => COLORS[[...words].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+/** The trip that the answers so far describe. */
 export function planOf(d: Draft): Plan {
   const name = d.name.trim(), preset = Object.fromEntries(Object.entries(presetConfig(d.style) || {}).filter(([, v]) => v !== null));
   return {
@@ -46,6 +48,7 @@ export function Step({ title, lead, at, of, onBack, children }: { title: string;
   );
 }
 
+/** The first and last day. */
 export function DateFields({ start, end, onChange }: { start: string; end: string; onChange: (d: { start: string; end: string }) => void }) {
   const t = useT();
   return (
@@ -56,6 +59,7 @@ export function DateFields({ start, end, onChange }: { start: string; end: strin
   );
 }
 
+/** One step of making a trip. */
 export function NewTrip({ step, go, onHome }: { step: string; go: (hash: string) => void; onHome: () => void }) {
   const t = useT(), [d, setD] = useState(read), [plan, setPlan] = useState<Plan | null>(null);
   const set = (x: Partial<Draft>) => setD((old) => { const n = { ...old, ...x }; try { sessionStorage.setItem(KEY, JSON.stringify(n)); } catch {} return n; });
