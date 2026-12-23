@@ -1,6 +1,7 @@
 // The Registry on node:sqlite: what a running Worker with a good setup secret can't show (test/api/isolation.mjs has the rest).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { softPasskey } from "./auth-helpers.mjs";
 import { memoryStorage } from "./workers-stub.mjs";
 const { Registry } = await import("../../worker/registry.js");
 const { Trip } = await import("../../worker/trip/object.js");
@@ -39,6 +40,18 @@ test("tries count per address, an IPv6 network as one, and end with time", async
   assert.ok(!JSON.stringify(r.db.all("SELECT * FROM tries")).includes("2001"), "no addresses are kept");
   r.db.run("UPDATE tries SET reset_at = 1");
   assert.equal((await setup(r, SECRET, from("2001:db8:0:7::1"))).status, 200);
+});
+
+test("the host's second passkey: when the check gets too old while it is made, the same answer counts after a new check", async () => {
+  const r = install({ SETUP_SECRET: SECRET }), cookie = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0], first = softPasskey(), second = softPasskey();
+  const post = async (path, body) => (await r.fetch(new Request(`${SITE}/api/host/passkeys${path}`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(body) }))).json();
+  assert.ok((await post("", { response: first.create(await post("/options", { purpose: "create" })) })).ok);
+  const response = second.create(await post("/options", { purpose: "create" }));
+  r.db.run("UPDATE sessions SET passkey_at = passkey_at - 360000");
+  assert.equal((await post("", { response })).error, "passkey_needed");
+  assert.ok((await post("/confirm", { response: first.get(await post("/options", { purpose: "confirm" })) })).ok);
+  assert.ok((await post("", { response })).ok);
+  assert.equal(r.db.all("SELECT * FROM passkeys").length, 2);
 });
 
 test("making a trip can be repeated when the answer got lost: one trip, and only the newest invitation", async () => {

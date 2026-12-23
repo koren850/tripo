@@ -360,6 +360,9 @@ test("a request held open while its owner is signed out changes nothing", async 
   s.db.run("UPDATE sessions SET revoked_at = 1");
   const res = await people.routes["POST people"](new Request(SITE, { method: "POST", body: '{"name":"X","role":"viewer"}' }), { db: s.db, actor, now: s.now, params: { tripId: TRIP }, broadcast() {} });
   assert.equal(res.status, 403);
+  // …nor does someone's choice of a language
+  const own = await me.routes["POST me"](new Request(SITE, { method: "POST", body: '{"lang":"he"}' }), { db: s.db, actor, now: s.now, params: { tripId: TRIP }, broadcast() {} });
+  assert.deepEqual([own.status, s.person("Olga").lang], [401, "en"]);
 });
 
 test("rename changes one row and keeps names unique", async () => {

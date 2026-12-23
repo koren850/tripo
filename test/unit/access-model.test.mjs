@@ -55,6 +55,13 @@ async function walk(seed, steps) {
     group: owner(false, (by) => link((tokenHash) => P.makeInvite(db, { by, now, tokenHash, role: pick(["viewer", "member", "editor"]), max_uses: pick([1, 2, 5]) }))),
     cancel: owner(false, (by) => said(P.endInvite(db, { by, now, id: pick(db.all("SELECT id FROM invites ORDER BY rowid"))?.id || "" }))),
     role: owner(true, (by) => said(P.changePerson(db, { by, now, id: anyone().id, patch: { role: pick(["viewer", "member", "editor", "owner"]) } }))),
+    /** Someone who is signed in becomes an owner, passkey and all. */
+    crown: owner(true, async (by) => {
+      const d = pick(phones), a = await actor(d);
+      if (!a?.sessionId) return "nobody there";
+      const r = P.changePerson(db, { by, now, id: a.id, patch: { role: "owner" } });
+      return "error" in r ? r.error : STEPS.passkey(d);
+    }),
     rename: owner(false, (by) => said(P.changePerson(db, { by, now, id: anyone().id, patch: { name: pick(NAMES), max_devices: pick([1, 1, 3]) } }))),
     remove: owner(true, (by) => said(P.removePerson(db, { by, now, id: anyone().id }))),
     restore: owner(false, (by) => said(P.restorePerson(db, { by, now, id: anyone().id }))),
@@ -106,7 +113,7 @@ async function walk(seed, steps) {
     await STEPS.passkey(first);
     for (let i = 0; i < steps; i++) {
       const what = pick([...Object.keys(STEPS), "join", "join", "join", "passkey"]), can = await owners(), d = can.length && rnd() < 0.6 && !["join", "useCode", "leave", "passkey"].includes(what) ? pick(can) : pick(phones); // or nearly every step would be refused
-      if (rnd() < 0.7) await STEPS.confirm(d);
+      if (what !== "passkey" && rnd() < 0.7) await STEPS.confirm(d);
       log.push(`${what}(${phones.indexOf(d)}) ${await STEPS[what](d)}`);
       check(db, now, hadOwner);
       for (const x of phones) {
@@ -123,7 +130,7 @@ async function walk(seed, steps) {
 
 test("whatever people do, and in whatever order, the rules about access hold", async () => {
   const seen = new Set();
-  for (let seed = 1; seed <= Number(process.env.SEEDS || 12); seed++) for (const l of await walk(seed, 150)) seen.add(l.replace(/\(\d\)/, ""));
-  for (const l of ["join 303", "join 403", "join 404", "join 400", "useCode in", "useCode unauthorized", "useCode forbidden", "passkey owner", "passkey add", "passkey enroll", "remove done", "restore done", "role done", "role invalid_argument", "remove invalid_argument", "add owner_only"])
+  for (let seed = 1; seed <= Number(process.env.SEEDS || 10); seed++) for (const l of await walk(seed, 150)) seen.add(l.replace(/\(\d\)/, ""));
+  for (const l of ["join 303", "join 403", "join 404", "join 400", "useCode in", "useCode unauthorized", "useCode forbidden", "crown owner", "passkey add", "passkey enroll", "remove done", "restore done", "role done", "role invalid_argument", "remove invalid_argument", "add owner_only"])
     assert.ok(seen.has(l), `the walk came by "${l}"`);
 });

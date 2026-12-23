@@ -243,7 +243,7 @@ Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}
 | `doc` | `col`, `id`, `seq`, `version`, `deleted`, `data`, `by`, `byId`, `at`, `action` | A document changed |
 | `epoch` | | An import finished or was cancelled: fetch everything again |
 | `status` | `status`, `importing?` | The trip was archived or opened again, or an import began (`importing: true`). The end of an import is not a `status` but an `epoch`: `GET docs` then comes without `importing` |
-| `people` | | Something about people changed: fetch it again. Only to clients that show people |
+| `people` | | Something about people changed: fetch it again. To clients that show people, and to the open phones of the person it is about, because what they may do may have changed |
 | `presence` | `online`: person ids, `devices`: session ids | Who is connected now. Only to clients that show people |
 | `signedout` | | This device was signed out. Then the socket closes with 4001 |
 | `deleted` | | The trip was deleted. Then it closes with 4010 |

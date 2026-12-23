@@ -12,6 +12,7 @@ How the React app in `web/src/` keeps, sends and shows a trip, and the names in 
 4. Saved: the edit leaves the outbox. If later edits of the same guarded text wait, they get the new version as their base. Otherwise a person's own first edit would refuse their second.
 5. No connection, or an error that says nothing about the edit: it stays and is sent later.
 6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a conflict, both texts are shown.
+   After a 403 the app first asks what this person may do now. If they became an owner on another device, the edit waits until they have shown the passkey here.
 
 - `x-base-version: 0` tells the server: someone changed this text after the person began to write. See [conflicts](CONTRACTS.md#two-people-change-the-same-text).
 - Undoing a delete that is on its way waits in the outbox too (kind `restore`). It looks for the delete in the history and restores the version before it. So it also works after a restart of the app.

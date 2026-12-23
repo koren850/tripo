@@ -97,6 +97,15 @@ ok("several places in one call reach the open phones", JSON.parse(made.content[0
 ok("…with a filter for them", await M.until(() => /Assistant’s picks/.test(document.querySelector("#chips")?.textContent || "")));
 ok("a member can't change what assistants may do", (await M.api("PATCH", "doc/trip/config", { assistant: { delete: true } })).status === 403);
 
+// an address is shown once: removing another assistant meanwhile must not take it off the screen
+await people(A); await A.clickText("#assistants button", /^Add an assistant/); await A.p.fill("#assistants input[placeholder]", "Helper"); await A.clickText("#assistants button", /^Make its address$/);
+await A.has("#assistants .linkbox code");
+const address = await A.text("#assistants .linkbox code");
+await A.click(`#assistants button[aria-label^="Remove Reisebegleiter"]`); await A.clickText("#assistants .rollbox button.danger", /^Remove Reisebegleiter/);
+await until(async () => !must(await t.api(t.owner, "GET", "people")).some((p) => p.id === other.id && !p.revoked_at));
+await A.gone(`#assistants button[aria-label^="Remove Reisebegleiter"]`);
+ok("a new address stays on the screen when another assistant is removed", /\/mcp\//.test(address) && await A.text("#assistants .linkbox code") === address);
+
 if (dir) {
   for (const [tag, options] of /** @type {[string, any][]} */ ([["phone-light", { viewport: { width: 390, height: 844 } }], ["phone-dark", { viewport: { width: 390, height: 844 }, colorScheme: "dark" }],
     ["desktop-light", { model: "Desktop Chrome", viewport: { width: 1280, height: 800 } }], ["desktop-dark", { model: "Desktop Chrome", viewport: { width: 1280, height: 800 }, colorScheme: "dark" }]])) {

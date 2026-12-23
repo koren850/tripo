@@ -1,7 +1,8 @@
 // Asking for the passkey again before something dangerous. The server decides when: it answers "passkey_needed" if the
 // last check is older than a few minutes. Used on every screen: await sure(tripKeys(id), () => the request).
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { Problem, type KeyApi } from "./api";
 import { Wrong, useWork } from "./ui";
@@ -19,7 +20,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 export const checkKey = async (keys: KeyApi) => { await keys.confirm(await askKey(await keys.options("confirm"))); };
 
 function Ask({ keys, done }: { keys: KeyApi; done: (ok: boolean) => void }) {
-  const t = useT(), { busy, problem, run } = useWork();
+  const t = useT(), { busy, problem, run } = useWork(), over = useApp((s) => s.signedOut || s.deleted);
+  useEffect(() => { if (over) done(false); }, [over]); // signed out meanwhile: there is nothing left to ask for
   return (
     <Dialog title={t("Is it you?")} onClose={() => done(false)}>
       <p>{t("This is an important step, so please check your passkey again: your face, fingerprint or screen lock. It then counts for five minutes.")}</p>

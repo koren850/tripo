@@ -283,6 +283,8 @@ nobody in. Each is shown once.
 - Neither can make an assistant. The group link can't make an owner.
 - **Looking uses nothing.** GET and HEAD show a page and change nothing, because chat apps open links to make a preview. Only the button (POST) uses the invitation. It counts the use and makes
   the session in one transaction.
+- **The form can be sent twice.** A second press, or loading the page again after the answer got lost, signs the same device in again. The form holds a random `once`, and the secret of the session
+  is made of that and the invitation's. After that device was signed out, the old form brings nobody back.
 - Someone who is in the trip already and opens the group link, or their own personal one, just goes to the trip. Someone else's personal invitation signs them in as that person: the
   session that was there ends, after the new one exists.
 - An invitation that was used, has expired, was cancelled or never existed gives one and the same page. It says how to get in again.
@@ -328,7 +330,8 @@ passkey and repeats the request.
 | starting an export | |
 | making a token for the import script | |
 
-**How an answer is checked.** A challenge is 32 random bytes, stored, and valid for `LIMITS.challengeMs`. It is deleted when it is read, right or wrong, so it can be used once. One for `create` or `confirm` belongs
+**How an answer is checked.** A challenge is 32 random bytes, stored, and valid for `LIMITS.challengeMs`. It is deleted when it is read, right or wrong, so it can be used once. An answer that
+comes with too old a check (`passkey_needed`) is not read: the app asks for the passkey and sends it again, or the device would keep a new passkey that opens nothing. One for `create` or `confirm` belongs
 to one session. The checks are: type, challenge, origin, the site's host name (RP ID), user present, user verified, signature (ES256 or RS256), and a counter that doesn't go back. No attestation is asked for.
 
 **Signing in with only a passkey.** The passkey's user handle is `<tripId>~<random>`, or `host~<random>`, so it says itself which trip it is for, and nobody has to type an address. The Registry keeps the challenge and uses it up. The trip
@@ -343,13 +346,11 @@ again after the last wait, in the same stretch of code as the write, with no wai
 
 | In | Function |
 |---|---|
-| routes that write documents or photos | `callerNow` (`worker/routes/doc.js`) |
+| routes that write documents or photos, and your own language | `callerNow` (`worker/routes/doc.js`) |
 | an owner's routes | `ownerCheck` (`worker/trip/people.js`), mostly through `ownerRoute` |
 | passkeys | `mine` (`worker/routes/passkeys.js`) |
 | the import | `importer` (`worker/routes/archive.js`) |
 | the connector | `stillHere` (`worker/mcp/common.js`) |
-
-One route doesn't do this yet: `POST me` (your own language). Someone removed in that moment could still change the language stored for them, and nothing else.
 
 ## Life of a trip
 `meta.status` is one of `active`, `archived` and `deleted`. The trip's object is the truth; the Registry keeps a copy for the list. So a change goes to the trip first, then to the
