@@ -128,11 +128,22 @@ let langLocal = false; // chosen on this device during this session: don't let a
 export async function chooseLang(l: string) {
   if (!isLang(l)) return;
   langLocal = true;
-  local.set("lang", l);
+  local.set("lang", l); local.set("langNew", "1");
   await setLang(l);
   lastStrings = null; publish();
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
-  call("POST", "me", { lang: l }).catch(() => {}); // saved to the person, so their other devices follow
+  tellLang();
+}
+let telling = "";
+/** Save the chosen language to the person, so that their other devices follow. Until the server has it, it stays noted
+ *  (langNew): chosen without a connection, it must not give way to the older one at the next start. */
+function tellLang() {
+  const l = lang();
+  if (telling === l) return;
+  telling = l;
+  langLocal = true; // an answer asked for before this one arrived may still name the older language
+  call("POST", "me", { lang: l }).then(() => { if (lang() === l) local.set("langNew", ""); telling = ""; },
+    (e) => { if (!(e.status >= 400 && e.status < 500) || e.status === 429 || e.code === "unavailable") telling = ""; }); // (refused: not again until the next start)
 }
 
 let prevHome: { lat?: number | null; lng?: number | null } = {};
@@ -219,6 +230,7 @@ function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; impor
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (changed) publish();
   if (changed || may || first) flush(); // edits may have been waiting to know who is signed in, or for the passkey
+  if (local.get("langNew") === "1") { tellLang(); return false; }
   // The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
   if (isLang(j.lang) && (j.lang === "en" || docs.get(pathOf("i18n", j.lang))?.data) && j.lang !== lang() && !langLocal) {
     local.set("lang", j.lang);
