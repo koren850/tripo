@@ -44,7 +44,7 @@ export async function uploadPhoto(file: File): Promise<string> {
   const fd = new FormData();
   fd.append("full", new File([full], "full", { type: full.type }));
   fd.append("small", new File([small], "small", { type: small.type }));
-  const r = await fetch(api("upload"), { method: "POST", body: fd, credentials: "same-origin" });
+  const r = await fetch(api("upload"), { method: "POST", body: fd, credentials: "same-origin", signal: AbortSignal.timeout(120_000) }); // (the form can't be saved while this runs)
   const j = await r.json().catch(() => null);
   if (!r.ok || !j?.id) { const code = j?.error || (r.status === 413 ? "too_large" : "failed"); throw Object.assign(new Error(code), { code }); }
   try { // it is here already: no need to fetch it back
@@ -65,16 +65,18 @@ export function photosToKeep(places: Iterable<Pictured>): string[] {
   return [...new Set([...[...main, ...gallery].map((id) => `${id}-s`), ...main])];
 }
 
-const PACK = 200; // photos asked for at once; an answer holds about 4 MB of them
+let pack = 200; // photos asked for at once; an answer holds about 4 MB of them. Fewer after one that didn't come in time
 const DAY = 86_400_000;
 const gone = () => { const s = useApp.getState(); return s.signedOut || s.deleted; };
 /** Photos the trip doesn't have (id → when it said so): asked for again a day later, not at every start. */
 const missing = (): Record<string, number> => { try { return JSON.parse(local.get("nophoto") || "{}") || {}; } catch { return {}; } };
 
-/** Fetch what isn't here yet, in packs, and drop what no place shows any more. Answers how many came. */
-async function savePhotos(): Promise<number> {
+/** How a look ended: all are here, some are still to come, the phone has no room, or the person doesn't want them now. */
+type End = "all" | "later" | "full" | "no";
+/** Fetch what isn't here yet, in packs, and drop what no place shows any more. got: how many came. */
+async function savePhotos(): Promise<{ got: number; end: End }> {
   const places = [...useApp.getState().places.values()], want = photosToKeep(places);
-  const c = await caches.open(photoCache());
+  const c = await caches.open(photoCache()); // also when nothing may be fetched: from now on what is looked at is kept
   const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname.split("/").pop()!));
   const none = missing(), now = Date.now();
   for (const id of Object.keys(none)) if (!(now - none[id] < DAY)) delete none[id];
@@ -84,12 +86,13 @@ async function savePhotos(): Promise<number> {
     for (const id of have) if (!used.has(id.slice(0, 32))) await c.delete(url(id));
   }
   const todo = want.filter((id) => !have.has(id) && !none[id]);
-  if (!todo.length) return 0;
+  if (!todo.length) return { got: 0, end: "all" };
+  if (!mayDownload()) return { got: 0, end: "no" };
   const { unpack } = await import("../../../lib/archive.js");
-  let got = 0, stop = false;
+  let got = 0, end = "all" as End;
   const worker = async () => {
-    while (todo.length && !stop && !gone()) {
-      const ids = todo.splice(0, PACK);
+    while (todo.length && end === "all" && !gone()) {
+      const ids = todo.splice(0, pack);
       try {
         const r = await fetch(api("pack"), { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }), signal: AbortSignal.timeout(120_000) });
         if (!r.ok) throw new Error(String(r.status));
@@ -99,16 +102,16 @@ async function savePhotos(): Promise<number> {
           if (!asked.delete(head.id)) continue;
           if (head.missing) { none[head.id] = now; continue; }
           if (gone()) return;
-          await c.put(url(head.id), new Response(bytes, { headers: { "content-type": head.type } }));
+          try { await c.put(url(head.id), new Response(bytes, { headers: { "content-type": head.type } })); } catch { end = "full"; return; }
           got++;
         }
         todo.unshift(...asked); // didn't fit in this answer: the next one
-      } catch { stop = true; } // offline, the connection dropped, or the phone is full: next time
+      } catch { if (end === "all") end = "later"; pack = Math.max(10, pack >> 2); } // offline, or the connection dropped or is slow
     }
   };
   await Promise.all([worker(), worker()]);
   if (!gone()) local.set("nophoto", JSON.stringify(none));
-  return got;
+  return { got, end };
 }
 
 /** The first download on mobile data: only when the person agrees, asked once. */
@@ -122,14 +125,19 @@ function mayDownload() {
   local.set("cellularOk", ok ? "1" : "0");
   return ok;
 }
-async function run() {
-  if (gone() || !useApp.getState().loaded || !navigator.onLine || !mayDownload()) return;
-  // One tab at a time does this for the trip.
-  const n = navigator.locks ? await navigator.locks.request(photoCache(), { ifAvailable: true }, (l) => (l ? savePhotos() : 0)) : await savePhotos();
-  if (!n || gone()) return;
+/** Answers whether to try again in a while. */
+async function run(): Promise<boolean> {
+  const st = useApp.getState();
+  // (During an import the server doesn't have the photos yet. The end of the import brings us back.)
+  if (gone() || !st.loaded || st.importing || !navigator.onLine) return false;
+  // One tab at a time does this for the trip. That one may be closed half-way.
+  const { got, end } = navigator.locks ? await navigator.locks.request(photoCache(), { ifAvailable: true }, async (l) => (l ? savePhotos() : { got: 0, end: "later" as End })) : await savePhotos();
+  if (gone()) return false;
+  if (end !== "all") return end === "later";
   const first = local.get("offline") !== "1";
   local.set("offline", "1");
-  sayLater(first ? t("Photos saved for offline ✓") : tn(n, "Updated {n} photo", "Updated {n} photos"));
+  if (got) sayLater(first ? t("Photos saved for offline ✓") : tn(got, "Updated {n} photo", "Updated {n} photos"));
+  return false;
 }
 /** News that can wait: never in place of a message that is being read, such as where someone wants to meet. */
 function sayLater(text: string) {
@@ -137,16 +145,19 @@ function sayLater(text: string) {
   if (useApp.getState().toastMsg) setTimeout(sayLater, 500, text); else useApp.getState().toast(text);
 }
 
-/** Keep the photos up to date while the app is open: after the start, when places change, and back online. */
+/** Keep the photos up to date while the app is open: after the start, when places change, back online or on Wi-Fi, and
+ *  after a break again, first a minute later and then less and less often. */
 export function keepPhotos() {
   if (!("caches" in window)) return;
-  let timer: number | undefined, busy = false, again = false;
+  let timer: number | undefined, busy = false, again = false, wait = 60_000;
   const go = async () => {
     if (busy) { again = true; return; }
     busy = true;
-    await run().catch(() => {});
+    const later = await run().catch(() => false);
     busy = false;
     if (again) { again = false; soon(); }
+    else if (later) { soon(wait); wait = Math.min(wait * 2, 30 * 60_000); }
+    else wait = 60_000;
   };
   const soon = (ms = 20_000) => { clearTimeout(timer); timer = window.setTimeout(go, ms); }; // a burst of changes: once, after it
   let last = "";
@@ -155,6 +166,9 @@ export function keepPhotos() {
     if (list && list !== last) { last = list; soon(ms); }
   };
   look(3000); // not during start-up
-  useApp.subscribe((s, was) => { if (s.places !== was.places || s.loaded !== was.loaded) look(last ? undefined : 3000); });
+  useApp.subscribe((s, was) => { if (s.places !== was.places || s.loaded !== was.loaded) look(last ? undefined : 3000); if (was.importing && !s.importing) soon(5000); });
   addEventListener("online", () => soon(5000));
+  // From mobile data to Wi-Fi: a phone doesn't always say "online" then. (It says "change" also for another speed.)
+  const c = (navigator as any).connection; let type = c?.type;
+  c?.addEventListener?.("change", () => { if (c.type !== type) { type = c.type; soon(5000); } });
 }
