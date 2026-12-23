@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** Files in test/ that are not tests, or only run by name because they measure or draw instead of checking. */
-export const PARTS = ["evidence", "helpers", "host", "list", "stubs"], BY_NAME = ["perf", "latency", /^shots/, "webkit"];
+export const PARTS = ["evidence", "helpers", "host", "list", "stubs"], BY_NAME = ["perf", "latency", /^shots/, "webkit", "probe"];
 const not = (list, name) => !list.some((x) => (x instanceof RegExp ? x.test(name) : x === name));
 const files = (dir) => readdirSync(new URL(dir, import.meta.url)).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
 export const app = () => files("./").filter((n) => not(PARTS, n) && not(BY_NAME, n));

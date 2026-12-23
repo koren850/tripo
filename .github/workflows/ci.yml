@@ -101,3 +101,21 @@ jobs:
           path: test/results
           retention-days: 7
           if-no-files-found: ignore
+
+  # TEMPORARY: see test/probe.mjs
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: git checkout f3f135a06ee2d6710ff83c09c37c292d5ff329d3 -- web && npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: SKIP_BUILD=1 test/local.sh probe
