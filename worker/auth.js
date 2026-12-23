@@ -2,6 +2,7 @@
 // tokens of connectors and imports. Runs inside a trip's object. What keeps a person signed in is the session, never the
 // way they got in; proving who you are with a passkey is worker/passkeys.js. Contract: docs/CONTRACTS.md, "Signing in".
 import { BRAND } from "../lib/brand.js";
+import { HEAD, STYLE, TRIPO } from "./look.js";
 import { LIMITS, actingRole, cookieName, fail, parseToken } from "../lib/schema.js";
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
 import { checkAnswer } from "./passkeys.js";
@@ -196,12 +197,6 @@ export const SERVER_KEYS = ["Join the trip", "You’re invited, {name}", "You’
   "You’re signed in on as many devices as allowed", "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works."];
 const [JOIN, HELLO, INVITED, ONCE, YOUR_NAME, SEEN, TAKEN, BAD_NAME, DEAD, DEAD_HOW, FULL, FULL_HOW] = SERVER_KEYS;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const STYLE = `:root{color-scheme:light dark;--bg:#fbf9f4;--ink:#14202b;--muted:#52606d;--line:#7f8c99;--accent:#0f6e5c;--on:#fff;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#0f161c;--ink:#e7edf2;--muted:#98a6b3;--line:#6b7b89;--accent:#3cc2a6;--on:#06231d;--bad:#ff8a80}}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:26rem;margin:0 auto;padding:18vh 20px 40px}
-h1{font-size:24px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}p{margin:0 0 20px;color:var(--muted)}label{display:block;font-weight:600;margin-bottom:4px}
-input,button{box-sizing:border-box;width:100%;min-height:48px;font:inherit;border-radius:14px}input{padding:0 14px;border:1px solid var(--line);background:none;color:inherit;margin-bottom:4px}
-button{border:0;background:var(--accent);color:var(--on);font-weight:600}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.bad{color:var(--bad)}`;
 
 /** kind: "invite" (with the button), "full" or "dead". A dead link says the same whatever the reason; only one that was
  *  once real (known) speaks the trip's languages, so an address tells nobody whether a trip exists. */
@@ -219,7 +214,7 @@ function joinPage(req, db, kind, { invite, known = true, problem, typed } = /** 
 <input id="name" name="name" required maxlength="40" autocomplete="given-name" autofocus aria-describedby="hint" value="${esc(typeof typed === "string" ? typed.slice(0, 80) : "")}"${problem ? ' aria-invalid="true"' : ""}>
 <p id="hint"${problem ? ' class="bad" role="alert"' : ""}>${t(problem || SEEN)}</p>`}<button>${t(JOIN)}</button></form>`;
   }
-  const html = `<!doctype html><html lang="${lang}"${isRtl(lang) ? ' dir="rtl"' : ""}><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(BRAND.name)}</title><style>${STYLE}</style><main>${body}</main></html>`;
+  const html = `<!doctype html><html lang="${lang}"${isRtl(lang) ? ' dir="rtl"' : ""}>${HEAD}<title>${esc(BRAND.name)}</title><style>${STYLE}h1,h1+p{text-align:center}</style><main>${TRIPO}<div class="card">${body}</div></main></html>`;
   return new Response(req.method === "HEAD" ? null : html, {
     status: kind === "dead" ? 404 : kind === "full" ? 403 : problem ? 400 : 200,
     // same-origin: the address holds the invitation, so no other site may get it, while the form still says where it comes from

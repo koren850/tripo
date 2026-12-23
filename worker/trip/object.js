@@ -113,7 +113,7 @@ export class Trip extends DurableObject {
     const icon = (n, purpose) => ({ src: `/icon-${purpose === "maskable" ? "maskable-" : ""}${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose });
     return Response.json({
       id: `/t/${this.tripId}/`, name, short_name: (c.city || name).slice(0, 12), start_url: page, scope: page, display: "standalone",
-      background_color: "#0f6e5c", theme_color: "#14202b", icons: [icon(192, "any"), icon(512, "any"), icon(512, "maskable")],
+      background_color: "#0C6B74", theme_color: "#0C6B74", icons: [icon(192, "any"), icon(512, "any"), icon(512, "maskable")],
     }, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-cache" } });
   }
 

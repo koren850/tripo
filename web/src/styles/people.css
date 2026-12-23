@@ -3,7 +3,7 @@
 .ptop{display:flex;gap:var(--s-2);align-items:center;flex-wrap:wrap}.pon{margin-left:auto;font-size:var(--t-12);color:var(--muted)}.pon.on{color:var(--ok);font-weight:600}
 .devs{list-style:none;margin:var(--s-2) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--s-2)}
 .devs li{display:flex;gap:var(--s-2);align-items:center;font-size:var(--t-14)}.dname{flex:1;min-width:0;overflow-wrap:anywhere}
-.dot{width:8px;height:8px;border-radius:50%;background:#9aa5b1;flex:0 0 auto}.dot.on{background:#22a35a}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--control);flex:0 0 auto}.dot.on{background:var(--ok)}
 .pact{margin-top:var(--s-2)}.pact .btn{margin-top:0}
 .linkbox{border:1.5px solid var(--accent);border-radius:var(--r-2);padding:var(--s-3);margin:var(--s-2) 0;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .linkbox code{display:block;font-size:var(--t-12);word-break:break-all;background:var(--soft);padding:var(--s-2);border-radius:var(--r-1);margin:var(--s-2) 0;user-select:all}
@@ -30,7 +30,12 @@
 .qr{display:block;width:min(240px,100%);margin:var(--s-3) auto;border-radius:var(--r-1)}
 .pdialog{width:min(420px,calc(100% - 32px));border:0;border-radius:var(--r-3);padding:var(--s-4);background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 .pdialog::backdrop{background:rgba(0,0,0,.45)}.pdialog h2{font-family:var(--f-display);font-size:var(--t-20);margin:0 0 var(--s-2)}
-.getinpage{position:fixed;inset:0;z-index:2000;overflow-y:auto;background:var(--bg);padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.getinpage{position:fixed;inset:0;z-index:2000;overflow-y:auto;background:var(--tint);padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 .getin{max-width:26rem;margin:0 auto;padding:var(--s-5) var(--s-4)}.getin h1{font-family:var(--f-display);font-size:var(--t-24);line-height:1.25;margin:0 0 var(--s-3)}
 .getin label{display:block;font-size:var(--t-14);color:var(--muted);margin-bottom:var(--s-2)}.getin p{font-size:var(--t-14);color:var(--muted)}.getin .pwrong{color:var(--danger)}.getin .btn{margin-top:var(--s-2)}
 #incode{font:600 var(--t-20)/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em}
+/* The ways in: one card with the first thing to do, the others quieter below it. */
+.ways h1,.ways .lead{text-align:center}.ways h1{margin:0}.getin.ways>p{font-size:var(--t-16)}.ways>p{text-align:center}
+.ways .btn{width:100%;min-height:48px;justify-content:center}
+.ways .first{background:var(--panel);border-radius:var(--r-3);box-shadow:var(--shadow-low);padding:var(--s-4);margin:var(--s-4) 0}.ways .first h2{margin-top:0;font-size:var(--t-20)}
+.ways #incode{min-height:56px;text-align:center}.ways section{padding:0 var(--s-4)}

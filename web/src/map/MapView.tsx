@@ -8,7 +8,7 @@ import { useApp } from "../data/store";
 import { useVisible } from "../lib/visible";
 import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, personColor, stayLabel, type Place } from "../lib/places";
 import { field, lang, locale, t, useLangKey } from "../i18n";
-import { isWide, sheetVisible } from "../lib/layout";
+import { edges, isWide, sheetVisible } from "../lib/layout";
 import { nameOf, namesOf, useMyId, useRoster } from "../lib/roster";
 import { hhmm } from "../lib/meets";
 import { resumeLocating, useLoc } from "../lib/locate";
@@ -52,7 +52,7 @@ let pal: { gold: string; cols: Record<string, string> } | null = null;
 function palette() {
   if (pal) return pal;
   const cs = getComputedStyle(document.documentElement), cols: Record<string, string> = {};
-  for (const c of Object.keys(CATS)) { const v = col(c); cols[c] = v.startsWith("var(") ? cs.getPropertyValue(v.slice(4, -1)).trim() || "#14202b" : v; }
+  for (const c of Object.keys(CATS)) { const v = col(c); cols[c] = v.startsWith("var(") ? cs.getPropertyValue(v.slice(4, -1)).trim() || "#0d0d0d" : v; }
   return (pal = { gold: cs.getPropertyValue("--gold").trim(), cols });
 }
 
@@ -60,10 +60,11 @@ function palette() {
 const isWorld = (t: TripCfg) => t.bounds[1][0] - t.bounds[0][0] > 20;
 /** Where the map starts before it zooms to the places: street level in the trip's city, the whole world without one. */
 const startZoom = (t: TripCfg) => (isWorld(t) ? 2 : Math.max(minZoomFor(t), Math.min(15, fitZoom(t) + 2)));
-/** The zoom at which the whole trip area fits on this screen (a road trip spans far more than a city). */
+/** The zoom at which the whole trip area fits on the free part of this screen (a road trip spans far more than a city). */
 const fitZoom = (t: TripCfg) => {
   const [[s, w], [n, e]] = t.bounds, my = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-  const zx = Math.log2((innerWidth * 360) / (256 * (e - w))), zy = Math.log2((innerHeight * 2 * Math.PI) / (256 * (my(n) - my(s))));
+  const { left, top, right, bottom } = edges(), W = Math.max(80, innerWidth - left - right), H = Math.max(80, innerHeight - top - bottom);
+  const zx = Math.log2((W * 360) / (256 * (e - w))), zy = Math.log2((H * 2 * Math.PI) / (256 * (my(n) - my(s))));
   return Math.max(2, Math.floor(Math.min(zx, zy)));
 };
 /** Far enough out to see the whole trip area. With no connection and a saved map: not so far that nothing is saved for it
@@ -72,6 +73,23 @@ const minZoomFor = (t: TripCfg) => {
   const z = isWorld(t) ? 2 : Math.min(13, fitZoom(t));
   return !navigator.onLine && useSavedMap.getState().saved ? Math.max(z, OFFLINE.minZoom + 1) : z;
 };
+
+/** Leaflet keeps the trip's area against the edges of the whole map, half of which is under the drawer: places in the south
+ *  of a small area could then never be seen. Here the wall is around the free part of the screen. */
+function wallAroundFreePart(map: L.Map) {
+  const m = map as any, whole = m._getBoundsOffset;
+  m._getBoundsOffset = (view: L.Bounds, area: L.LatLngBounds, zoom?: number) => {
+    const { left, top, right, bottom } = edges();
+    return whole.call(m, L.bounds(view.min!.add([left, top]), view.max!.subtract([right, bottom])), area, zoom);
+  };
+  // while a finger drags, Leaflet uses limits it worked out at the start
+  map.on("dragstart", () => {
+    const drag = m.dragging, { left, top, right, bottom } = edges(), size = map.getSize();
+    if (!drag._offsetLimit) return;
+    const area = map.options.maxBounds as L.LatLngBounds, nw = map.latLngToContainerPoint(area.getNorthWest()), se = map.latLngToContainerPoint(area.getSouthEast());
+    drag._offsetLimit = L.bounds([left - nw.x, top - nw.y], [size.x - right - se.x, size.y - bottom - se.y]);
+  });
+}
 
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : darkQuery.matches; };
@@ -102,7 +120,9 @@ export default function MapView() {
       zoomSnap: 0, zoomDelta: 1, wheelPxPerZoomLevel: 120,
       // The edge of the trip's area is a firm wall: a softer one let the map be dragged past it, then sprang back.
       maxBounds: tr.bounds, maxBoundsViscosity: 1,
-    }).setView([HOME.lat, HOME.lng], startZoom(tr));
+    });
+    wallAroundFreePart(map);
+    map.setView([HOME.lat, HOME.lng], startZoom(tr));
     mapRef.current = map;
     // The drawn map, once the list had its turn. Without it (no WebGL, or its file didn't load) pins and list still work.
     let base: ReturnType<typeof addBaseMap> | null = null, gone = false;
@@ -271,11 +291,9 @@ export default function MapView() {
     const pts = rows.filter(([, p]) => hasPos(p)).map(([, p]) => [p.lat, p.lng] as [number, number]);
     if (!pts.length) return;
     pts.push([HOME.lat, HOME.lng]);
-    const pad = isWide() ? { paddingTopLeft: [440, 120] as [number, number], paddingBottomRight: [40, 40] as [number, number] }
-      : { paddingTopLeft: [30, 120] as [number, number], paddingBottomRight: [30, sheetVisible() + 20] as [number, number] };
-    // A whole zoom level (sharpest tiles, and the ones the phone already keeps), like fitBounds with zoom snapping.
-    const bb = L.latLngBounds(pts), tl = L.point(pad.paddingTopLeft), br = L.point(pad.paddingBottomRight);
-    const z = Math.max(map.getMinZoom(), Math.min(16, Math.floor(map.getBoundsZoom(bb, false, tl.add(br)))));
+    // In half zoom levels: the map is drawn, not pictures, so it is as sharp in between.
+    const { left, top, right, bottom } = edges(), bb = L.latLngBounds(pts), tl = L.point(left, top), br = L.point(right, bottom);
+    const z = Math.max(map.getMinZoom(), Math.min(16, Math.floor(2 * map.getBoundsZoom(bb, false, tl.add(br))) / 2));
     if (!Number.isFinite(z)) return;
     const mid = map.project(bb.getSouthWest(), z).add(map.project(bb.getNorthEast(), z)).divideBy(2).add(br.subtract(tl).divideBy(2));
     map.setView(map.unproject(mid, z), z);

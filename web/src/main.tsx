@@ -26,6 +26,7 @@ import { start } from "./data/sync";
 import { setPhotoBase } from "./lib/places";
 import { setMapTrip } from "./map/offline";
 import { registerSW } from "./sw-register";
+import { Tripo } from "./ui/Tripo";
 import { GetIn } from "./ui/people/GetIn";
 import { bootLang, setLang, t } from "./i18n";
 
@@ -34,7 +35,7 @@ const root = createRoot(document.getElementById("root")!);
 /** Instead of a trip: a few words, and what to do. */
 function Door({ title, text, trips = [], again }: { title: string; text?: string; trips?: { slug: string; name: string }[]; again?: boolean }) {
   return (
-    <main className="signedout"><h1>{title}</h1>
+    <main className="signedout"><Tripo big /><h1>{title}</h1>
       {text && <p>{text}</p>}
       {trips.map((x) => <p key={x.slug}><a href={`/${x.slug}/`}>{x.name}</a></p>)}
       {again && <button className="btn" onClick={() => location.reload()}>{t("Try again")}</button>}

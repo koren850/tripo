@@ -1,4 +1,5 @@
 // The list: its heading, the meet banner, filters, sort and the cards.
+import { Tripo } from "../Tripo";
 import { useEffect, useState } from "react";
 import { useApp, prefs, fxCount, NO_FX } from "../../data/store";
 import { useVisible, type Row } from "../../lib/visible";
@@ -71,7 +72,7 @@ export function ListBody() {
       {!loaded && <div className="status" id="loadmsg">{error || t("Loading places…")}</div>}
       <div className="list">
         {rows.map(([id, p]: Row) => <Card key={id} id={id} p={p} q={query} bookMode={cat === "book"} lang={lang} from={atKey} />)}
-        {!rows.length && loaded && <div className="empty">{fxCount(useApp.getState().fx) ? <>{t("Nothing matches these filters.")} <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>{t("Clear filters")}</button></> : q ? t("Nothing matches.") : t("No places here yet. Tap + to add one.")}</div>}
+        {!rows.length && loaded && <div className="empty"><Tripo />{fxCount(useApp.getState().fx) ? <>{t("Nothing matches these filters.")} <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>{t("Clear filters")}</button></> : q ? t("Nothing matches.") : t("No places here yet. Tap + to add one.")}</div>}
       </div>
     </>
   );

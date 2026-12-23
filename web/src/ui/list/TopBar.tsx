@@ -20,7 +20,7 @@ export function TopBar() {
     const all = [...places.values()].filter((p) => !isStay(p));
     const n = (f: (p: Place) => boolean) => all.filter(f).length;
     const special: [string, string, number, string | null, string, string?][] = [
-      ["all", t("All"), all.length, null, "var(--accent)", "var(--accent-ink)"], ["must", "★ " + t("Wishlist"), n((p) => !!p.must), null, "#8f6208"],
+      ["all", t("All"), all.length, null, "var(--accent)", "var(--accent-ink)"], ["must", "★ " + t("Wishlist"), n((p) => !!p.must), null, "var(--star)", "var(--bg)"],
       ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "var(--book)", "var(--bg)"], ["claude", "✨ " + t("Claude picks"), n(byAssistant), null, "var(--claude)", "var(--bg)"],
     ];
     const cats = Object.keys(CATS).filter((c) => c !== "stay" && n((p) => catOf(p.cat) === c)).map((c) => [c, catName(c), n((p) => catOf(p.cat) === c), col(c), col(c)] as [string, string, number, string, string]);

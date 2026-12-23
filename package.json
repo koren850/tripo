@@ -1,7 +1,7 @@
 {
-  "name": "trip-map",
+  "name": "tripopotamus",
   "version": "1.0.0",
-  "description": "A private, shared trip map: live sync, offline, history, any language, Claude connector. Cloudflare Pages + D1, free plan.",
+  "description": "A shared, offline-capable map for a group trip: live sync, history, any language, an AI connector. One Cloudflare Worker, on the free plan.",
   "scripts": {
     "dev": "vite",
     "dev:worker": "vite build && wrangler dev -c wrangler.jsonc",

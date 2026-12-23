@@ -1,4 +1,5 @@
 // A place's detail view (a stay has its own body).
+import { Tripo } from "../Tripo";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
@@ -28,7 +29,7 @@ export function DetailBody() {
   useRoster();
   // The distance line names where it starts ("5 min walk from our Airbnb", or "from you").
   const from = useFrom();
-  if (!p) return <div className="empty">{t("This place was removed.")}</div>;
+  if (!p) return <div className="empty"><Tripo />{t("This place was removed.")}</div>;
   if (isStay(p)) return <StayBody id={id} p={p} canEdit={canNote} />;
   const w = walkTxt(walk(p));
   const set = (f: Record<string, unknown>) => db.patchPlace(id, f);

@@ -1,4 +1,13 @@
-# Trip map
+<h1 align="center">Tripopotamus</h1>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/tripo-3d-still.png">
+    <img src="docs/brand/tripo-3d.gif" width="480" alt="Tripo, a bored-looking yellow hippo toy with red headphones, one raised eyebrow and two square teeth">
+  </picture>
+</p>
+
+<p align="center">A friendly shared map for group trips.</p>
 
 A private map for planning a trip together with the people you travel with. Everyone gets the same map on their phone:
 the places you want to see, eat at and visit, where each person is staying, and what's done. It updates live, keeps
@@ -107,5 +116,6 @@ answers. After a change in `live/`, also run `npm run deploy:live`. For a databa
 | `lib/` | Shared by app and server: `shared.js` (languages, categories, fields, filters, settings and place checks), `presets.js` (trip templates), `store.js` (the only write path: change, history, broadcast), `instructions.js` (Claude's guide), `tiles.js` (offline tiles, map styles), `people.js` (links and sessions) |
 | `live/` | The live-updates worker |
 | `scripts/` | `new-trip.mjs`, `deploy.sh`, `migrate.sh`, `mcp.mjs` (call a connector), `copy-to-preview.mjs` (live → test copy), `import-media.mjs`, `optimize-media.mjs` (photos → phone-sized WebP) |
+| `docs/brand/` | The logo, the name with it, the picture for links, and Tripo, the mascot. The app's own icons are in `static/`; its colours in `web/src/styles/tokens.css` |
 | `translations/` | Ready-made interface translations (Russian, Ukrainian, Slovak) a trip can load with `set_ui_strings` |
 | `test/` | `local.sh` and the Playwright tests (`requests.mjs`: the request budget per phone) |

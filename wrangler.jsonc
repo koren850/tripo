@@ -1,7 +1,7 @@
 // The whole app: one Worker (pages, API, live sockets, connector). See docs/CONTRACTS.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "trip-map",
+  "name": "tripopotamus",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01", // 2026-02-24 or later: deleteAll() then also removes the alarm
   "workers_dev": true,

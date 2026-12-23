@@ -1,0 +1,53 @@
+// The first look at a trip: every pin is on the free part of the map, not behind the list, the buttons or the chips. For a
+// small city whose area is lower than the screen, a road trip across a country and a single place, on two phones and a
+// laptop. Then a finger moves the map to the south edge of the area, and a message leaves an open form free.   test/local.sh pins
+import { BASE, done, emptyTrip, must, ok, open, sleep, until } from "./helpers.mjs";
+
+const at = (name, lat, lng) => ({ name, lat, lng });
+const TRIPS = {
+  "a small city": { center: { lat: 38.711, lng: -9.139 }, bounds: [[38.69, -9.17], [38.73, -9.11]],
+    places: [at("North", 38.727, -9.14), at("South", 38.693, -9.141), at("East", 38.71, -9.113), at("West", 38.709, -9.167), at("Middle", 38.711, -9.138)] },
+  "a wide road trip": { center: { lat: 45, lng: 10 }, bounds: [[42, -5], [48, 25]],
+    places: [at("Start", 43.2, -4.2), at("Halfway", 45.1, 9.7), at("Mountains", 47.4, 12.2), at("End", 42.6, 24.1)] },
+  "a tall road trip": { center: { lat: 41, lng: -8 }, bounds: [[36.8, -9.8], [45, -6]],
+    places: [at("Top", 44.6, -7.5), at("Centre", 41, -8.4), at("Bottom", 37.1, -8.1)] },
+  "a single place": { center: { lat: 38.711, lng: -9.139 }, bounds: [[38.65, -9.25], [38.8, -9.05]], places: [at("Only", 38.66, -9.2)] },
+};
+const SCREENS = { phone: { viewport: { width: 390, height: 844 } }, "small phone": { viewport: { width: 375, height: 667 } }, laptop: { model: "Desktop Chrome", viewport: { width: 1280, height: 800 } } };
+
+/** The pins that something covers, by what is on the screen at the middle of each. The pins themselves are drawn on a canvas. */
+const hidden = (d) => d.p.evaluate(() => /** @type {any} */ (window).__pinPts().flatMap(({ id, x, y }) => {
+  const on = x > 8 && y > 8 && x < innerWidth - 8 && y < innerHeight - 8 ? document.elementFromPoint(x, y) : null;
+  return on?.closest("#map") ? [] : [`${id} (${Math.round(x)}, ${Math.round(y)}: ${on ? on.closest(".sheet") ? "the list" : on.className || on.tagName : "off the screen"})`];
+}));
+let phone;
+for (const [what, { places, ...config }] of Object.entries(TRIPS)) {
+  const t = await emptyTrip({ name: what, owner: "Anna", config: { title: what, ...config } });
+  for (const { name, ...p } of places) must(await t.api(t.owner, "PUT", `doc/places/${name.toLowerCase()}`, { name, cat: "sight", ...p }));
+  for (const [screen, options] of Object.entries(SCREENS)) {
+    const d = await open(t, "owner", { cards: places.length, ...options });
+    const good = await until(async () => await d.p.evaluate(() => /** @type {any} */ (window).__pinPts().length) === places.length && !(await hidden(d)).length, 15_000);
+    ok(`${what}, ${screen}: every pin is in sight`, !!good, good ? "" : (await hidden(d)).join("; "));
+    if (what === "a small city" && screen === "phone") phone = d; else await d.ctx.close();
+  }
+}
+
+// By hand: the south edge of the area comes up to the list, and stays when the finger lets go or the list is put away.
+const D = phone, spot = () => D.p.evaluate(() => { const m = /** @type {any} */ (window).__map; return m.latLngToContainerPoint([38.69, -9.139]).y; });
+await D.p.evaluate(() => /** @type {any} */ (window).__map.setZoom(15, { animate: false }));
+const cdp = await D.ctx.newCDPSession(D.p);
+for (let i = 0; i < 6; i++) { await cdp.send("Input.synthesizeScrollGesture", { x: 180, y: 380, yDistance: -260, speed: 1500, gestureSourceType: "touch" }); await sleep(300); }
+const south = await until(async () => { const a = await spot(); await sleep(300); return a === await spot() && a; }), list = await D.p.evaluate(() => document.querySelector("#sheet").getBoundingClientRect().top);
+ok("dragging brings the south edge of the area above the list, and no further", south < list && south > list - 120, `edge at ${Math.round(south)}, list from ${Math.round(list)}`);
+await D.p.locator("#map").click({ position: { x: 60, y: 200 } }); await D.has(".sheet.closed"); await sleep(500);
+ok("putting the list away doesn't move the map", Math.abs(await spot() - south) < 2, `${Math.round(await spot())}`);
+
+// A message never covers a form.
+await D.openPlace("middle"); await D.click("#edit"); await D.has("#f-name"); await D.until(() => document.querySelector("#app")?.classList.contains("sheet-high"));
+await sleep(500); // the drawer's way up
+await D.click('#f button[type="submit"]'); // nothing changed: "No changes"
+ok("a message is shown", await D.has("#toast"));
+const [toast, sheet] = await D.p.evaluate(() => ["#toast", "#sheet"].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom }; }));
+ok("…off the drawer", !!toast && (toast.bottom <= sheet.top + 1), JSON.stringify([toast, sheet]));
+ok("the site's pictures of Tripo are there", (await fetch(`${BASE}/tripo.svg`)).headers.get("content-type")?.startsWith("image/svg"));
+await done();

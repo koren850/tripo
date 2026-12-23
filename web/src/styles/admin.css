@@ -3,7 +3,7 @@
 .arow{border:1px solid var(--line);border-radius:var(--r-2);padding:var(--s-3) var(--s-3);margin:var(--s-2) 0;background:var(--panel)}
 .atop{display:flex;gap:var(--s-2);align-items:baseline;flex-wrap:wrap}.awhat{flex:1;min-width:0;overflow-wrap:anywhere}.atop time{color:var(--muted);font-size:var(--t-12)}
 .achip{font-size:var(--t-12);font-weight:700;padding:2px var(--s-2);border-radius:var(--r-pill);background:var(--soft);color:var(--ink)}
-.achip[style]{color:#14202b} /* always on a light pastel */
+.achip[style]{color:#0d0d0d} /* always on a light pastel */
 .arow ul{margin:var(--s-2) 0 0;padding-left:var(--s-4);color:var(--muted);font-size:var(--t-14);overflow-wrap:anywhere}
 .alink{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--accent);cursor:pointer;text-align:left}
 .small-btn{min-height:32px;font-size:var(--t-14);margin-top:var(--s-2);padding:0 var(--s-3)}
@@ -18,7 +18,7 @@ select.small-btn{min-height:44px} /* a select can't carry the ::after hit area *
 .admin .advanced{margin-top:var(--s-4)}.admin .advanced textarea{width:100%;box-sizing:border-box}
 .admin .devs .achip{margin-right:var(--s-1)}
 .pon.over{color:var(--warn)}
-#adminBtn{position:relative}.secbadge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:var(--r-1);background:var(--badge);color:#fff;font-size:var(--t-12);line-height:18px;text-align:center;padding:0 var(--s-1);font-weight:700}
+#adminBtn{position:relative}.secbadge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:var(--r-1);background:var(--danger);color:var(--bg);font-size:var(--t-12);line-height:18px;text-align:center;padding:0 var(--s-1);font-weight:700}
 .afilters{display:flex;flex-direction:column;gap:var(--s-2);margin-bottom:var(--s-2)}.afilters .seg.wide{margin:0}
 .asearch{flex:1;min-width:0;padding:var(--s-2) var(--s-3);border-radius:var(--r-1);border:1px solid var(--control);background:var(--panel);color:var(--ink);font-size:var(--t-16)}
 .stats .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--s-2);margin:var(--s-2) 0 var(--s-3)}

@@ -5,4 +5,10 @@ let visible = 0;
 export const sheetVisible = () => (isWide() ? 0 : visible);
 export const setSheetVisible = (v: number) => { visible = v; };
 export const visFor = (snap: number, sheetH: number, closed: number) =>
-  snap >= 2 ? sheetH : snap <= 0 ? closed : Math.min(sheetH, Math.max(140, Math.round(innerHeight * 0.5)));
+  snap >= 2 ? sheetH : snap <= 0 ? closed : Math.min(sheetH, half());
+/** The drawer's height when it is half open. */
+const half = () => Math.max(140, Math.round(innerHeight * 0.5));
+/** What lies over the edges of the map, in pixels: the chips, the buttons, and the list (the drawer half open, whatever it
+ *  is now, so that moving it never moves the map). The rest is where the trip's area and its pins have to fit. */
+export const edges = () => (isWide() ? { left: 440, top: 120, right: 84, bottom: 40 }
+  : { left: 24, top: 110, right: 70, bottom: half() + 84 });

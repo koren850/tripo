@@ -2,14 +2,10 @@
 // the setup secret. Plain HTML with one script; the policy below allows that script and nothing else.
 import { BRAND } from "../../lib/brand.js";
 import { SECURITY } from "../headers.js";
+import { HEAD, STYLE as LOOK, TRIPO } from "../look.js";
 
-const STYLE = `:root{color-scheme:light dark;--bg:#fbf9f4;--ink:#14202b;--muted:#52606d;--line:#7f8c99;--accent:#0f6e5c;--on:#fff;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#0f161c;--ink:#e7edf2;--muted:#98a6b3;--line:#6b7b89;--accent:#3cc2a6;--on:#06231d;--bad:#ff8a80}}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:28rem;margin:0 auto;padding:8vh 20px 40px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 8px}p{margin:0 0 16px;color:var(--muted)}label{display:block;font-weight:600;margin:12px 0 4px}
-input,button{box-sizing:border-box;width:100%;min-height:48px;font:inherit;border-radius:14px}input{padding:0 14px;border:1px solid var(--line);background:none;color:inherit}
-button{margin-top:16px;border:0;background:var(--accent);color:var(--on);font-weight:600}button.quiet{background:none;color:var(--accent);border:1px solid var(--line)}button:disabled{opacity:.6}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}li{margin:0 0 20px}ul{list-style:none;padding:0}a{color:var(--accent)}#msg{color:var(--bad);min-height:1.5em}[hidden]{display:none}output{display:block;margin-top:16px;overflow-wrap:anywhere}`;
+const STYLE = `${LOOK}h2{font-size:18px;margin:0 0 8px}label{margin-top:12px}button{margin-top:12px}button.quiet{background:none;color:var(--accent);border:1px solid var(--line)}button:disabled{opacity:.6}
+section>form{margin-top:24px;padding-top:20px;border-top:1px solid color-mix(in srgb,var(--line) 40%,transparent)}form p{margin:8px 0 0}li{margin:0 0 20px}ul{list-style:none;padding:0}a{color:var(--accent)}#msg{color:var(--bad);margin:0}#msg:not(:empty){margin:8px 0}[hidden]{display:none!important}output{display:block;margin-top:16px;overflow-wrap:anywhere}`;
 
 const BODY = `<h1>Host</h1><p id="msg" role="alert"></p>
 <section id="in" hidden><p>For whoever runs this site. Friends join with an invitation instead.</p>
@@ -87,9 +83,9 @@ let hash; // of SCRIPT, for the policy
 export async function page(req, open) {
   hash ||= btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SCRIPT)))));
   const closed = `<h1>Setup is closed</h1><p>This site has no setup secret yet. Whoever runs it sets one (at least 20 random characters) with <code>npx wrangler secret put SETUP_SECRET</code>, then opens this page again.</p>`;
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Host · ${BRAND.name}</title><style>${STYLE}</style><main>${open ? BODY : closed}</main>${open ? `<script>${SCRIPT}</script>` : ""}</html>`;
+  const html = `<!doctype html><html lang="en">${HEAD}<title>Host · ${BRAND.name}</title><style>${STYLE}</style><main>${TRIPO}<div class="card">${open ? BODY : closed}</div></main>${open ? `<script>${SCRIPT}</script>` : ""}</html>`;
   return new Response(req.method === "HEAD" ? null : html, {
     headers: { ...SECURITY, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
-      "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` },
+      "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` },
   });
 }

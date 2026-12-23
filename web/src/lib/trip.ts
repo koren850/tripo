@@ -2,6 +2,7 @@
 // so the same code serves any trip. Claude edits it with the connector (update_trip_config); the owner can also write it
 // in Admin. The server checks every change (checkTripConfig in lib/shared.js).
 import { lang } from "../i18n";
+import { BRAND } from "../../../lib/brand.js";
 import { isLangCode } from "../../../lib/shared.js";
 const okTz = (tz: string) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };
 export type Bounds = [[number, number], [number, number]]; // [[south, west], [north, east]]
@@ -24,7 +25,7 @@ export type TripCfg = {
   mapStyle?: "topo";             // the topographic map (contours, trails) instead of the street map
 };
 /** A trip with no settings yet: the whole world. */
-export const DEFAULT_CFG: TripCfg = { title: "Trip map", city: "", center: { lat: 20, lng: 0 }, bounds: [[-85, -180], [85, 180]] };
+export const DEFAULT_CFG: TripCfg = { title: BRAND.name, city: "", center: { lat: 20, lng: 0 }, bounds: [[-85, -180], [85, 180]] };
 
 /** Validated config (bad or missing fields fall back to the defaults). */
 export function readCfg(d: unknown): TripCfg {

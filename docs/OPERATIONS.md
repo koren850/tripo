@@ -133,6 +133,7 @@ about 60 requests and 7,000 rows written). `test/api/isolation.mjs` runs there t
 | Test | Checks |
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
+| `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
 | `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of the full run: `TEST_BROWSER=webkit test/local.sh webkit`. |

@@ -8,6 +8,7 @@ import type { Rejected } from "./data/outbox";
 import { VisibleContext, useComputeVisible } from "./lib/visible";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
+import { Tripo } from "./ui/Tripo";
 import { DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
 import { TripBody, TripHead } from "./ui/TripView";
 import { GetIn } from "./ui/people/GetIn";
@@ -37,7 +38,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <div className="status">{t("Something went wrong.")} <button className="btn" onClick={() => location.reload()}>{t("Reload")}</button></div>;
+    return <div className="empty"><Tripo />{t("Something went wrong.")} <button className="btn" onClick={() => location.reload()}>{t("Reload")}</button></div>;
   }
 }
 
@@ -76,7 +77,6 @@ function whyNot(r: Rejected) {
 }
 const Typed = ({ label, text }: { label: string; text: string }) =>
   <p style={{ margin: "4px 0", whiteSpace: "pre-wrap", userSelect: "text" }}><span className="status">{label}: </span>{text}</p>;
-const PILL: CSSProperties = { position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 68px)", zIndex: 850, border: 0, borderRadius: 999, padding: "9px 16px", background: "#b3261e", color: "#fff", font: "600 14px/1.2 var(--f-body)", whiteSpace: "nowrap", cursor: "pointer", boxShadow: "var(--shadow)" };
 const SHADE: CSSProperties = { position: "fixed", inset: 0, zIndex: 1500, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", padding: 16 };
 const PANEL: CSSProperties = { background: "var(--panel)", color: "var(--ink)", borderRadius: 16, padding: 16, width: "min(420px, 100%)", maxHeight: "80vh", overflowY: "auto", boxSizing: "border-box", overflowWrap: "anywhere" };
 function NotSaved() {
@@ -85,7 +85,7 @@ function NotSaved() {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!list.length) setOpen(false); }, [list.length]);
   if (!list.length) return null;
-  if (!open) return <button id="notSaved" style={PILL} onClick={() => setOpen(true)}>{tn(list.length, "{n} change not saved", "{n} changes not saved")}</button>;
+  if (!open) return <button id="notSaved" className="notsaved" onClick={() => setOpen(true)}>{tn(list.length, "{n} change not saved", "{n} changes not saved")}</button>;
   return (
     <div style={SHADE} onClick={() => setOpen(false)}>
       <div id="notSavedList" style={PANEL} role="dialog" aria-modal="true" aria-label={t("Not saved")} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
@@ -164,7 +164,7 @@ export default function App() {
         <NotSaved />
         {signedOut && <GetIn reason="signed-out" unsent={unsent} />}
         {passkey && !signedOut && !deleted && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}
-        {deleted && <div className="signedout" role="alert"><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p></div>}
+        {deleted && <div className="signedout" role="alert"><Tripo big /><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p></div>}
       </div>
     </VisibleContext.Provider>
   );

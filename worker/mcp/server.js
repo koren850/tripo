@@ -2,6 +2,7 @@
 // It runs inside the trip's object, after auth: only a person with role "assistant" gets in (a cookie never does), and
 // everything it writes goes through the store, which knows what this trip's owner lets an assistant do.
 // The address is <site>/mcp with "Authorization: Bearer <token>", or <site>/mcp/<token>.
+import { BRAND } from "../../lib/brand.js";
 import { read } from "../trip/store.js";
 import { GONE, failed, stillHere } from "./common.js";
 import { media } from "./tools/media.js";
@@ -37,7 +38,7 @@ async function rpc(m, X) {
   if (m.id === undefined) return null; // a notification
   switch (m.method) {
     case "initialize":
-      return reply({ protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "trip-map", version: "2.0.0" }, instructions: serverNote(X.db) });
+      return reply({ protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: BRAND.slug, version: "2.0.0" }, instructions: serverNote(X.db) });
     case "ping": return reply({});
     case "tools/list": return reply({ tools: LISTED });
     case "tools/call": {

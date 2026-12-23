@@ -11,6 +11,7 @@ import ActivityBody from "./ActivityView";
 import CategoryEditor from "./CategoryEditor";
 import { personColor } from "../lib/places";
 import { tk, tn, useT, t as tt, locale } from "../i18n";
+import { BRAND } from "../../../lib/brand.js";
 import { catName } from "../lib/places";
 
 const TABS: [AdminTab, string][] = [["people", tk("People")], ["online", tk("Devices")], ["history", tk("History")], ["stats", tk("Stats")], ["cats", tk("Categories")], ["langs", tk("Languages")], ["trip", tk("Settings")]];
@@ -99,7 +100,7 @@ function TripSettings() {
         save(() => saveTripConfig({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), travel: f.travel === "walk" ? null : f.travel, units: f.units === "mi" ? "mi" : null, mapStyle: f.mapStyle === "topo" ? "topo" : null,
           idleDays: f.idleDays.trim() === "" || Number(f.idleDays) === 0 ? null : Number(f.idleDays) }));
       }}>
-        <label>{t("Trip name")}<input value={f.title} onChange={set("title")} maxLength={60} placeholder="Trip map" /></label>
+        <label>{t("Trip name")}<input value={f.title} onChange={set("title")} maxLength={60} placeholder={BRAND.name} /></label>
         <label>{t("City")}<input value={f.city} onChange={set("city")} maxLength={60} /></label>
         <div className="row">
           <label>{t("From")}<input type="date" value={f.start} onChange={set("start")} /></label>

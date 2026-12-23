@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { BRAND } from "./lib/brand.js";
 
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const hash = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex").slice(0, 16);
@@ -18,7 +19,7 @@ function offlineManifest(): Plugin {
     closeBundle() {
       const dist = join(import.meta.dirname, "dist");
       const files = walk(dist).map((f) => "/" + relative(dist, f).split("\\").join("/"));
-      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff")) || /^\/(icon-[\w-]+\.png|favicon[\w.-]*)$/.test(u))];
+      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff")) || /^\/(icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|tripo\.svg)$/.test(u))];
       // (Photos and the map belong to the trips, not the code: web/src/data/media.ts and web/src/map/ keep those.)
       const version = createHash("sha256").update(JSON.stringify(shell.map((u) => u === "/" ? hash(join(dist, "index.html")) : u))).digest("hex").slice(0, 12);
       writeFileSync(join(dist, "precache.json"), JSON.stringify({ version, shell }));
@@ -66,10 +67,13 @@ function i18nKeys(): Plugin {
   };
 }
 
+/** %BRAND% in index.html is the product's name (lib/brand.js). */
+const brand: Plugin = { name: "brand", transformIndexHtml: (html) => html.replaceAll("%BRAND%", BRAND.name) };
+
 export default defineConfig({
   root: "web",
   publicDir: "../static",
-  plugins: [react(), offlineManifest(), i18nKeys()],
+  plugins: [react(), brand, offlineManifest(), i18nKeys()],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

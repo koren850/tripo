@@ -16,7 +16,7 @@ const DAY = 86_400_000, PORT = process.env.PORT;
 if (PORT) {
   const dir = mkdtempSync(join(tmpdir(), "tm-data-")), root = join(import.meta.dirname, "../..");
   writeFileSync(join(dir, "wrangler.json"), JSON.stringify({
-    name: "trip-map-data-test", main: join(import.meta.dirname, "data-harness.mjs"), compatibility_date: "2026-02-24",
+    name: "tripopotamus-data-test", main: join(import.meta.dirname, "data-harness.mjs"), compatibility_date: "2026-02-24",
     durable_objects: { bindings: [{ name: "TRIP", class_name: "Trip" }] }, migrations: [{ tag: "v1", new_sqlite_classes: ["Trip"] }],
   }));
   const child = spawn(process.execPath, [join(root, "node_modules/wrangler/bin/wrangler.js"), "dev", "--local", "--port", PORT, "--inspector-port", "0", "--persist-to", join(dir, "state"), "-c", join(dir, "wrangler.json")],

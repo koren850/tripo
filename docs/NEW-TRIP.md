@@ -15,7 +15,7 @@ and databases belong to a trip.
 
 ## 1. Once per computer
 ```sh
-git clone https://github.com/<owner>/trip-map.git && cd trip-map
+git clone https://github.com/<owner>/tripopotamus.git && cd tripopotamus
 npm install                             # a warning about workerd's install script is harmless
 npx wrangler login                      # opens the browser to sign in to Cloudflare
 npx wrangler whoami                     # check it's the right account; with several, add account_id to the trip file
@@ -90,7 +90,7 @@ First add everyone in the app (**Admin → People**, see step 9): stays list the
 and match. Then paste something like this into a chat with the connector on (edit the details):
 
 > Set up our trip map for Lisbon, 10–15 April 2027. We are Anna and Ben, staying at <address>. Call get_instructions first,
-> and follow docs/BUILD-A-MAP.md of the trip-map repo if you can read it.
+> and follow docs/BUILD-A-MAP.md of the tripopotamus repo if you can read it.
 > 1. Trip settings (update_trip_config): title "Lisbon trip", city "Lisbon", the dates, time zone, a map area covering the
 >    city and the day trips we might do, and an offline area covering the centre (keep it under about 1000 tiles).
 > 2. Languages: we read English and Portuguese. Translate the app into Portuguese (get_ui_strings missing → set_ui_strings;

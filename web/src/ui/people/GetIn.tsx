@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { Problem, call } from "./api";
+import { Tripo } from "../Tripo";
 import { Wrong, useWork } from "./ui";
 import { askKey, type GetOptions } from "./webauthn";
 
@@ -39,15 +40,17 @@ export function GetIn({ reason = "trip", unsent = 0, onIn = open }: { reason?: "
     if (to) onIn(to);
   };
   const page = (
-    <div className="getin">
+    <div className="getin ways">
+      <Tripo big />
       <h1>{reason === "signed-out" ? t("You’re signed out") : reason === "home" ? t("Open your trip") : t("Sign in to see this trip")}</h1>
+      <p className="lead">{t("One shared map for the whole trip.")}</p>
       {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
-      <form onSubmit={(e) => { e.preventDefault(); withCode(); }}>
+      <form className="first" onSubmit={(e) => { e.preventDefault(); withCode(); }}>
         <h2>{t("I have a code")}</h2>
         <label htmlFor="incode">{t("On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.")}</label>
         <input id="incode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={12} required autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD EFGH" />
         <Wrong text={byCode.problem} />
-        <button className="btn primary" disabled={byCode.busy || !code.trim()}>{t("Sign in with the code")}</button>
+        <button className="btn primary" disabled={byCode.busy}>{t("Sign in with the code")}</button>
       </form>
       <section>
         <h2>{t("I’m an owner")}</h2>

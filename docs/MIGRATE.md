@@ -33,7 +33,7 @@ npm ci && npx vite build
 npx wrangler login
 npx wrangler deploy -c wrangler.jsonc                       # prints the address
 openssl rand -base64 24 | tee $M/setup-secret | npx wrangler secret put SETUP_SECRET -c wrangler.jsonc
-SITE=https://trip-map.example.workers.dev                   # the address it printed
+SITE=https://tripopotamus.example.workers.dev                   # the address it printed
 ```
 Keep the setup secret in a password manager: it is the way back in for the host.
 

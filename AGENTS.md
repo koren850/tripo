@@ -1,6 +1,6 @@
 # Notes for AI assistants (Claude, or any other LLM or coding agent)
 
-This repo is a private, live, offline-capable trip map for **any** trip (city, hiking, road trip, beach, ski…).
+This repo is Tripopotamus: a private, live, offline-capable trip map for **any** trip (city, hiking, road trip, beach, ski…).
 Each trip has its own Cloudflare project and database (`trips/<trip>.toml`). Everything about a trip lives in its
 database, never in the code: places, photos, tiles, people, languages, translations, settings, and its **shape**
 (categories, sub-categories, place fields, filters, search ideas, map style).

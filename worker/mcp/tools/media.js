@@ -1,5 +1,6 @@
 // Photos from the web: downloaded once and kept in the trip (an outside address in a place would tell that server about
 // everyone who opens the trip).
+import { BRAND } from "../../../lib/brand.js";
 import { LIMITS, PLACE_FIELDS } from "../../../lib/schema.js";
 import { addBytes, byteLength, getMeta, inBudget } from "../../trip/db.js";
 import { read, write } from "../../trip/store.js";
@@ -19,7 +20,7 @@ function imageType(b) {
 /** Download an https image, never reading more than a photo may have. Throws with a message for the model. */
 async function download(url) {
   if (!/^https:\/\/\S+$/i.test(url)) throw new Error("url must be https");
-  const r = await fetch(url, { headers: { "User-Agent": "trip-map/2.0 (private trip planner)", Accept: "image/*" }, redirect: "follow", signal: AbortSignal.timeout(20_000) });
+  const r = await fetch(url, { headers: { "User-Agent": `${BRAND.slug}/2.0 (private trip planner)`, Accept: "image/*" }, redirect: "follow", signal: AbortSignal.timeout(20_000) });
   if (!r.ok || !r.body) throw new Error(`download failed (${r.status})`);
   if (Number(r.headers.get("content-length") || 0) > LIMITS.photoBytes) { await r.body.cancel(); throw new Error(TOO_LARGE); }
   const chunks = [], reader = r.body.getReader();
