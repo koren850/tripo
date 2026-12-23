@@ -26,7 +26,7 @@ await dialog(A, /Create my passkey/);
 ok("with the passkey they are the owner", await until(async () => (await me(A)).role === "owner"));
 ok("…and the app offers what owners have, without a reload", await A.has("#adminBtn"));
 const [key] = await A.keys();
-ok("the passkey belongs to this site and can be found without a name", key.rpId === "localhost" && key.isResidentCredential && !!key.userHandle);
+ok("the passkey belongs to this site and can be found without a name", key.rpId === new URL(BASE).hostname && key.isResidentCredential && !!key.userHandle);
 
 // 2. A new device: the passkey is enough, no link and no code.
 const A2 = await owner("Anna's laptop", { model: "Desktop Chrome" });

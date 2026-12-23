@@ -1,9 +1,9 @@
-// The invented sample trip on a deployed Worker with the real map (OpenFreeMap), on phones and a laptop, light and dark:
+// The invented sample trip on a deployed Worker with the real map (OpenFreeMap) and one real place search (Photon), on phones and a laptop, light and dark:
 // pictures to look at, then the real map saved for offline use and drawn without a connection.
 //   BASE=https://… SETUP_SECRET=… REAL_MAP=1 SHOTS=<folder> node test/cloud/map.mjs
 // Saving asks OpenFreeMap for some 200 files, within its terms (lib/geo.js, OFFLINE). Run it seldom.
 import { mkdirSync } from "node:fs";
-import { BASE, REAL_MAP, device, done, mapColours, mapDrawn, ok, open, requestsSoFar, sampleTrip, saveMap, savedMapFiles, savedPhotos, sleep, until } from "../helpers.mjs";
+import { BASE, REAL_MAP, device, docs, done, mapColours, mapDrawn, ok, open, requestsSoFar, sampleTrip, saveMap, savedMapFiles, savedPhotos, sleep, until } from "../helpers.mjs";
 
 if (!REAL_MAP) { console.log("  ✗ run it with REAL_MAP=1"); process.exit(1); }
 const t = await sampleTrip(), dir = process.env.SHOTS || "test/shots";
@@ -46,6 +46,21 @@ await shots("small-light", small, false);
 await shots("small-dark", { ...small, colorScheme: "dark" }, false);
 await shots("laptop-light", laptop, false);
 await shots("laptop-dark", { ...laptop, colorScheme: "dark" }, false);
+
+// One real search (a sight everybody knows), answered by Photon and saved as a place.
+{
+  const D = await open(t, "anna", phone), field = (id) => D.p.locator(id).inputValue();
+  await D.toList(); await D.click("#addBtn"); await D.has("#f-where"); await D.p.fill("#f-where", "Torre de Belém"); await D.p.keyboard.press("Enter");
+  ok("a real search finds the sight", await D.until(() => /Bel[ée]m/.test(document.querySelector("#f-found button")?.textContent || ""), undefined, 30_000) && D.outside.searches.length === 1, (await D.texts("#f-found button")).slice(0, 3).join(" | "));
+  await D.p.screenshot({ path: `${dir}/search-1.png` });
+  await D.click("#f-found button"); const name = await field("#f-name"), spot = await D.text("#f-ll");
+  await D.p.screenshot({ path: `${dir}/search-2.png` });
+  const [, lat, lng] = /(-?\d+\.\d+), (-?\d+\.\d+)/.exec(spot) || [];
+  ok("…its pin is where the tower stands (38.6916, -9.2160)", Math.abs(Number(lat) - 38.6916) < 0.003 && Math.abs(Number(lng) + 9.216) < 0.003, `${name}: ${spot}`);
+  await D.click('#f button[type="submit"]');
+  ok("…and it is saved", !!await until(async () => (await docs(t)).some((d) => d.col === "places" && d.data.name === name && Math.abs(d.data.lat - Number(lat)) < 1e-4)));
+  await D.ctx.close();
+}
 
 // The real map without a connection.
 const K = await open(t, "anna", { ...phone, worker: true });

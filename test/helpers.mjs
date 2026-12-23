@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium, devices, webkit } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
-import { TILE_HOST } from "../lib/geo.js";
+import { GEOCODER, TILE_HOST } from "../lib/geo.js";
 import { LIMITS } from "../lib/schema.js";
 import { BASE, addPerson, confirm, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
 import { keep, watch } from "./evidence.mjs";
@@ -42,10 +42,10 @@ export async function until(fn, ms = 20_000) {
 // (test/trip-config.mjs also runs against a real one).
 // TEST_BROWSER=webkit: the engine of Safari, which has no such switch; there everything outside goes to a proxy of ours.
 export const WEBKIT = process.env.TEST_BROWSER === "webkit";
-// REAL_MAP=1 (Chromium; test/cloud/map.mjs): the real map service answers, for a look at the real map. Never in the full run.
+// REAL_MAP=1 (Chromium; test/cloud/map.mjs): the real map and search services answer, for a look at the real thing. Never in the full run.
 export const REAL_MAP = process.env.REAL_MAP === "1";
 const HOST = new URL(BASE).hostname, DEPLOYED = HOST !== "localhost", proxy = WEBKIT ? await stubProxy() : null;
-export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: HOST } }) : await chromium.launch({ args: [`--host-resolver-rules=${["MAP * ~NOTFOUND", HOST, ...(REAL_MAP ? [new URL(TILE_HOST).hostname] : [])].join(", EXCLUDE ")}`, "--enable-unsafe-swiftshader"] });
+export const browser = proxy ? await webkit.launch({ proxy: { server: proxy.server, bypass: HOST } }) : await chromium.launch({ args: [`--host-resolver-rules=${["MAP * ~NOTFOUND", HOST, ...(REAL_MAP ? [TILE_HOST, GEOCODER.url].map((u) => new URL(u).hostname) : [])].join(", EXCLUDE ")}`, "--enable-unsafe-swiftshader"] });
 /** Requests of the browsers here that ran the Worker (wrangler.jsonc, run_worker_first): what counts toward the free plan. */
 let ran = 0;
 export const requestsSoFar = () => ran;
