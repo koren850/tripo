@@ -8,11 +8,13 @@ import { passkeyNeed } from "../trip/people.js";
 import { read } from "../trip/store.js";
 import { answer } from "./people.js";
 
+const number = (v) => (/^\d{1,15}$/.test(v || "") ? Number(v) : 0);
+
 /** @type {import("../../lib/schema.js").Handler} */
 function docs(req, { db, actor, now }) {
   const q = new URL(req.url).searchParams, lang = q.get("lang");
   const epoch = getMeta(db, "epoch");
-  const since = q.get("epoch") === epoch ? Math.max(0, Math.floor(Number(q.get("since"))) || 0) : 0;
+  const since = q.get("epoch") === epoch ? number(q.get("since")) : 0;
   // One synchronous run: nothing can be written between these reads, so seq never runs ahead of the documents.
   const rows = /** @type {any[]} */ (db.all("SELECT col, id, data, version, seq, deleted FROM docs WHERE seq > ? ORDER BY seq", since));
   const saved = /** @type {any} */ (db.all("SELECT lang FROM people WHERE id = ?", actor.id)[0])?.lang;

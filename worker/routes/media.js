@@ -83,7 +83,8 @@ function media(_req, { db }) {
   const assets = (values) => values.filter((v) => typeof v === "string" && v.startsWith("asset:")).map((v) => v.slice(6));
   const main = assets(places.map((p) => p.img)), gallery = assets(places.flatMap((p) => (Array.isArray(p.imgs) ? p.imgs : [])));
   // the small ones first (the list is usable at once), then the main photos; the gallery's full ones only when looked at
-  const ids = new Set([...[...main, ...gallery].map((id) => `${id}-s`), ...main].filter((id) => sizes.has(id)));
+  const small = (id) => (sizes.has(`${id}-s`) ? `${id}-s` : id); // one without a small version is fetched whole
+  const ids = new Set([...[...main, ...gallery].map(small), ...main].filter((id) => sizes.has(id)));
   return answer({ media: [...ids].map((id) => ({ id, size: sizes.get(id) })) });
 }
 
@@ -130,18 +131,19 @@ export function purgeUploads(db, now) {
   // Row by row from the key, a page at a time: the history of a big trip does not fit in memory at once.
   for (const table of ["docs", "activity"])
     for (let after = 0; old.size;) {
-      const rows = /** @type {any[]} */ (db.all(`SELECT rowid AS n, data FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT 200`, after));
+      const rows = /** @type {any[]} */ (db.all(`SELECT rowid AS n, data${table === "activity" ? ", changes" : ""} FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT 200`, after));
       if (!rows.length) break;
-      for (const r of rows) if (r.data) keep(r.data);
+      for (const r of rows) { keep(r.data || ""); keep(r.changes || ""); }
       after = rows[rows.length - 1].n;
     }
   if (!old.size) return;
   db.tx(() => {
+    let freed = 0;
     for (const id of old) {
-      const { n } = /** @type {any} */ (db.all("SELECT COALESCE(SUM(size), 0) AS n FROM blobs WHERE id IN (?, ?)", id, `${id}-s`)[0]);
+      freed += Number(/** @type {any} */ (db.all("SELECT COALESCE(SUM(size), 0) AS n FROM blobs WHERE id IN (?, ?)", id, `${id}-s`)[0]).n);
       db.run("DELETE FROM blobs WHERE id IN (?, ?)", id, `${id}-s`);
-      addBytes(db, -n);
     }
+    addBytes(db, -freed);
   });
 }
 
