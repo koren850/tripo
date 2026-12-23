@@ -6,13 +6,14 @@ import { db, refresh } from "./data/sync";
 import { HERE } from "./data/here";
 import type { Rejected } from "./data/outbox";
 import { VisibleContext, useComputeVisible } from "./lib/visible";
-import { stepBack } from "./lib/nav";
+import { stepBack, useBackStep } from "./lib/nav";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
 import { Tripo } from "./ui/Tripo";
 import { BackBtn, DetailBody, DetailHead, Fab, ListBody, ListHead, TopBar } from "./ui/views";
 import { UndoBar } from "./ui/detail/Undo";
 import { usePlaceLink } from "./lib/placelink";
+import { Leaving } from "./ui/Leaving";
 import { TripBody, TripHead } from "./ui/TripView";
 import { GetIn } from "./ui/people/GetIn";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
@@ -87,6 +88,7 @@ function NotSaved() {
   const list = useApp((s) => s.rejected), places = useApp((s) => s.places);
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!list.length) setOpen(false); }, [list.length]);
+  useBackStep(open && !!list.length, () => setOpen(false));
   if (!list.length) return null;
   if (!open) return <button id="notSaved" className="notsaved" onClick={() => setOpen(true)}>{tn(list.length, "{n} change not saved", "{n} changes not saved")}</button>;
   return (
@@ -116,16 +118,21 @@ function NotSaved() {
 
 /* The phone's back button/gesture closes what is open instead of leaving the app: a screen, or over the list its menu, the
    search and the filters. A step inside a screen goes first (lib/nav.ts). One history entry is kept while anything is open.
-   The browser goes back a moment after it is asked: what was opened in that moment stays open, and takes over the entry. */
+   The browser goes back a moment after it is asked: what was opened in that moment stays open, and takes over the entry.
+   Every entry of ours says so (pt: 1 while something is open, else 0). One without a mark was made by a link to a place
+   (#place/…) that was opened in this page: the browser reports it like a step back, but it is none. */
 let dropping = false;
+const fromLink = () => { if (history.state) return false; history.replaceState({ pt: inside(useApp.getState()) ? 1 : 0 }, ""); return true; };
 function useBackButton() {
   const open = useApp(inside);
+  useEffect(() => { fromLink(); addEventListener("hashchange", fromLink); return () => removeEventListener("hashchange", fromLink); }, []);
   useEffect(() => {
     if (open && !history.state?.pt) history.pushState({ pt: 1 }, "");
     if (!open && history.state?.pt && !dropping) { dropping = true; history.back(); } // closed in the app: drop our entry
   }, [open]);
   useEffect(() => {
     const onPop = () => {
+      if (fromLink()) return;
       const ours = dropping;
       dropping = false;
       if (!inside(useApp.getState())) return;
@@ -179,6 +186,7 @@ export default function App() {
         {toast && <div className="toast" id="toast" role="status">{toast}</div>}
         <UndoBar />
         <NotSaved />
+        <Leaving />
         {signedOut && <GetIn reason="signed-out" unsent={unsent} />}
         {passkey && !signedOut && !deleted && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}
         {deleted && <div className="signedout" role="alert"><Tripo big /><h2>{t("This trip was deleted")}</h2><p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p>{unsent > 0 && <p>{tn(unsent, "{n} change was not sent yet. It waits on this phone in case the trip is brought back.", "{n} changes were not sent yet. They wait on this phone in case the trip is brought back.")}</p>}<p><a href="/#trips">{t("Your trips")}</a></p></div>}

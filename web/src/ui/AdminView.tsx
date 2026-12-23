@@ -21,7 +21,6 @@ import { Devices } from "./admin/Devices";
 import { Export, Import, Raw } from "./admin/Files";
 import { Languages } from "./admin/Languages";
 import { StatsBody } from "./admin/Stats";
-import { Dialog } from "./people/sure";
 import { Basics, Cover, Look } from "./admin/Trip";
 
 type Screen = Exclude<AdminTab, "menu">;
@@ -85,18 +84,6 @@ const SCREENS: Record<Screen, () => ReactNode> = {
   people: () => <PeopleBody />, online: () => <Devices />, history: () => <ActivityBody />, stats: () => <StatsBody />,
   export: () => <Export />, import: () => <Import />, raw: () => <Raw />, danger: () => <Danger />, about: () => <About />,
 };
-/** Some of these forms take many minutes to fill in: one stray press must not empty them. */
-function Leaving() {
-  const t = useT(), go = useApp((s) => s.leaving), stay = () => useApp.setState({ leaving: null });
-  if (!go) return null;
-  return (
-    <Dialog title={t("Leave without saving?")} onClose={stay}>
-      <p>{t("Your changes on this screen are not saved yet.")}</p>
-      <div className="row"><button type="button" className="btn primary" autoFocus onClick={stay}>{t("Stay here")}</button>
-        <button type="button" className="btn danger" id="leaveUnsaved" onClick={() => { useApp.setState({ leaving: null, unsaved: false }); go(); }}>{t("Leave without saving")}</button></div>
-    </Dialog>
-  );
-}
 /** The list of settings, or the one that is open. */
 export default function AdminBody() {
   const t = useT(), role = useApp((s) => s.role), tab = useApp((s) => s.adminTab), loaded = useApp((s) => s.loaded), last = useRef(tab);
@@ -109,5 +96,5 @@ export default function AdminBody() {
   if (role !== "owner") return <div className="status">{t("Only the trip owner can open this.")}</div>;
   // The forms start from the settings as they are: not before those are here.
   if (!loaded) return <div className="status">{t("Loading…")}</div>;
-  return <div className={`admin${tab === "menu" ? "" : ` a-${tab}`}`}>{tab === "menu" ? <Rows /> : SCREENS[tab]()}<Leaving /></div>;
+  return <div className={`admin${tab === "menu" ? "" : ` a-${tab}`}`}>{tab === "menu" ? <Rows /> : SCREENS[tab]()}</div>;
 }

@@ -40,7 +40,7 @@ export function TripMenu() {
       <div className="menu" id="tripMenu" hidden={!open}>
         {item("homeBtn", "home", t("Where I stay"), () => { if (homeId && s().places.has(homeId)) s().openDetail(homeId); else dispatchEvent(new Event("pt:home")); })}
         {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
-        {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => useApp.setState({ view: "meet", meetSel: null, sel: null, snap: 2 }))}
+        {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
         {item("menuPeople", "people", group || !owner ? t("People") : t("Invite people"), () => s().openPeople("list"))}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner && item("adminBtn", "gear", t("Settings"), () => { if (sec) useApp.setState({ actKind: "access" }); s().openAdmin(sec ? "history" : undefined); }, sec, sec ? t("Settings: {n} refused sign-ins to check", { n: String(sec) }) : undefined)}

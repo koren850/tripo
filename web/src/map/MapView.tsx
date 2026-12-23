@@ -443,7 +443,7 @@ export default function MapView() {
         const lab = mk.getElement()?.querySelector(".meetpin span"); if (lab) lab.textContent = `${who} · ${time}`; // text, never HTML
         mk.getElement()?.setAttribute("aria-label", t("Meet here") + `: ${who} · ${time}`);
         (mk as any)._k = key;
-        opens(mk, () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) }));
+        opens(mk, () => useApp.getState().openMeet(mt.id, 1));
         meetMarkers.current.set(mt.id, mk);
       }
     }

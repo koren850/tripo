@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useApp } from "../data/store";
+import { useBackStep } from "../lib/nav";
+import { useWide } from "../lib/layout";
 import { lang, t, tk, useT } from "../i18n";
 import { Icon } from "../ui/icons";
 import { SaveError, covers, planAreas, removeMap, saveArea, savedMap, type Area, type Progress, type Saved } from "./offline";
@@ -90,8 +92,10 @@ export default function MapFoot() {
   const places = useApp((s) => s.places), trip = useApp((s) => s.trip), loaded = useApp((s) => s.loaded);
   const { saved, progress, drawn } = useSavedMap(), [open, setOpen] = useState(false);
   useEffect(() => { reload(); }, []);
+  const wide = useWide(), seen = useApp((s) => s.view === "list" && (wide || s.snap < 2)); // (else a screen lies over it, and that closes first)
   const area = useMemo(() => planAreas(places.values(), trip)[0], [places, trip, drawn, open]);
   const can = loaded && area && OFFLINE_RULES.allowed && "caches" in window;
+  useBackStep(!!can && open && seen, () => setOpen(false));
   const fine = saved?.state === "saved" && covers(saved, area ?? { ...saved, estBytes: 0 });
   const label = progress ? `${percent(progress)}%` : fine ? "" : saved ? t("Update offline map") : t("Save map offline");
   return (
