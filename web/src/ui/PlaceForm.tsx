@@ -218,6 +218,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     const { text, body, own } = toSave(values);
     if (id) {
       const before = toSave(opened), now = useApp.getState().places.get(id);
+      if (!now) { toast(t("That place was deleted on another phone, so your change wasn’t saved.")); return; } // the form keeps it, for when the place is brought back
       if (inBase) { Object.assign(body, text); Object.assign(before.body, before.text); }
       const diff = changed(before.body, body);
       // A pin is one thing: half of it could be put together with half of a pin someone else set meanwhile.

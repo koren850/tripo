@@ -99,5 +99,24 @@ const count = async (name) => (await docs(t)).filter((x) => x.col === "places" &
 await A.toList(); await A.click("#addBtn"); await A.has("#f-name"); await p.fill("#f-name", "Twice 🍕 مرحبا");
 await p.locator('#f button[type="submit"]').dblclick();
 ok("Save pressed twice makes one place", await until(async () => await count("Twice 🍕 مرحبا") >= 1) && (await sleep(1500), await count("Twice 🍕 مرحبا")) === 1, String(await count("Twice 🍕 مرحبا")));
-await A.toList();
+
+// --- a filter that is on also counts for a search ---
+await A.toList(); await A.click("#fOpen"); await A.clickText("#fpanel .chip", /Free/);
+await A.click("#sOpen"); await p.fill("#tq", "tasca exemplo");
+ok("a search that finds nothing because of a filter offers to clear it", await A.has("#emptyList") && await A.until(() => [...document.querySelectorAll("#emptyList button")].some((b) => b.textContent === "Clear filters"), undefined, 4000), await A.text("#emptyList"));
+await A.clickText("#emptyList button", /Clear filters/); ok("…and then finds it", await A.has('[data-id="tasca"]'));
+await A.click("#tqx");
+
+// --- the history says in words what was changed ---
+await A.api("PATCH", "doc/places/tasca", { day: "2027-04-13", time: "20:30", bookRef: "EX-1", crowd: "busy", veg: "ok" });
+await A.openPlace("tasca"); await A.click("#hist"); await A.says(".arow", "EX-1");
+const said = await A.texts(".arow:first-of-type li b");
+ok("the history has a name for every field of the form", said.length >= 4 && !said.some((x) => /^(day|time|bookRef|crowd|veg)$/.test(x)), said.join(" | "));
+
+// --- the place is deleted on another phone while its form is open ---
+await edit("sample-5"); await p.fill("#f-notes", "Typed for nothing?");
+await t.api(t.owner, "DELETE", "doc/places/sample-5"); await A.until(() => !document.querySelector('[data-id="sample-5"]')); await sleep(1500);
+await A.toasts(); await p.evaluate(() => { /** @type {any} */ (window).__toasts.length = 0; });
+await save(); await sleep(1500);
+ok("saving a place that was deleted meanwhile says so, never “Saved”, and keeps what was typed", !(await A.toasts()).includes("Saved") && (await A.toasts()).some((x) => x.includes("deleted on another phone")) && await val("#f-notes") === "Typed for nothing?", (await A.toasts()).join(" | "));
 await done();

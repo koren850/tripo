@@ -80,11 +80,12 @@ function SortLine() {
 /** Nothing to show: why, and what helps. */
 function Empty() {
   const t = useT(), fx = useApp((s) => s.fx), q = useApp((s) => s.q), cat = useApp((s) => s.cat), sub = useApp((s) => s.sub), places = useApp((s) => s.places.size), hidden = useApp((s) => s.hideDone || (s.hideClaude && s.assistant)), canEdit = useApp((s) => mayEdit(s.role));
+  const filtered = fxCount(fx) > 0 || (hidden && places > 0), unfiltered = { fx: NO_FX, hideDone: false, hideClaude: false }; // (a search looks only at what the filters let through)
   const button = (label: string, state: Partial<ReturnType<typeof useApp.getState>>) => <p><button className="btn" onClick={() => useApp.setState(state)}>{label}</button></p>;
   return (
     <div className="empty" id="emptyList"><Tripo />
-      {q ? <>{t("Nothing matches “{q}”.", { q })}{button(t("Clear the search"), { q: "", searching: false })}</>
-        : fxCount(fx) || (hidden && places) ? <>{t("Nothing matches these filters.")}{button(t("Clear filters"), { fx: NO_FX, hideDone: false, hideClaude: false })}</>
+      {q ? <>{t("Nothing matches “{q}”.", { q })}{filtered && button(t("Clear filters"), unfiltered)}{button(t("Clear the search"), { q: "", searching: false })}</>
+        : filtered ? <>{t("Nothing matches these filters.")}{button(t("Clear filters"), unfiltered)}</>
         : cat === "must" ? t("The wishlist is empty. Open a place and tap the star.")
         : cat === "book" ? t("Nothing to book.")
         : cat !== "all" || sub ? <>{t("Nothing here yet.")}{button(t("Show all places"), { cat: "all", sub: "" })}</>
