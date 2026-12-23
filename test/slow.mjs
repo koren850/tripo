@@ -87,7 +87,18 @@ const shown = () => M.p.evaluate(() => /** @type {any} */ (window).__shown);
 ok("where to meet can be read in peace, and then comes the news about the photos", await until(async () => (await shown()).some((x) => /Photos saved/.test(x.text))) && (await shown()).find((x) => /where to meet/.test(x.text))?.ms > 2300, JSON.stringify(await shown()));
 await M.ctx.close();
 
-// 5. The service worker takes over a page that came from the server: that page is new already, and isn't loaded again.
+// 5. Choosing a point where a house or a "meet here" pin is: it is the point, and nothing else opens.
+const P = await open(t, "anna", { model: "Desktop Chrome" });
+for (const pin of [".home.mine", ".meetpin"]) {
+  await P.click("#meetBtn"); await P.click("#meetPick"); await P.has("#pickHint");
+  await P.until((s) => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return !!r && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }, pin);
+  await P.p.locator(pin).first().click();
+  ok(`a point can be chosen on top of ${pin}`, await P.gone("#pickHint") && await P.until(() => /** @type {any} */ (document.querySelector("#meetShare"))?.disabled === false), await P.text("#sheethead"));
+  await P.toList();
+}
+await P.ctx.close();
+
+// 6. The service worker takes over a page that came from the server: that page is new already, and isn't loaded again.
 const N = await open(t, "mia", { worker: true });
 await N.until(() => !!navigator.serviceWorker.controller, undefined, 60_000);
 /** Load the page, let the service worker "take over", and see whether the page then loads itself again. */

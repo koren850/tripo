@@ -97,6 +97,9 @@ const canDraw = () => { const gl = document.createElement("canvas").getContext("
 /** Once the page has nothing more urgent to do. */
 const whenIdle = (go: () => void) => { "requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300); };
 
+/** A tap on a house or a "meet here" pin: while a point is being chosen it is that point, like anywhere on the map. */
+const tapped = (at: L.LatLng, open: () => void) => { const { picking } = useApp.getState(); if (picking) picking(at); else open(); };
+
 export default function MapView() {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -263,7 +266,7 @@ export default function MapView() {
           : L.divIcon({ className: "", html: `<div class="home fam" style="position:relative">${catSvg("stay")}<span class="stayl"></span></div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
         m = L.marker([sp.lat, sp.lng], { icon, zIndexOffset: mine ? 1000 : 950, keyboard: true, title: label }).addTo(map);
         (m as any)._k = key;
-        m.on("click", () => useApp.getState().openDetail(id));
+        m.on("click", (e: L.LeafletMouseEvent) => tapped(e.latlng, () => useApp.getState().openDetail(id)));
         stays.current.set(id, m);
         const lab = m.getElement()?.querySelector(".stayl");
         if (lab) lab.textContent = namesOf(sp.guests).join(" & ") || field(sp, "short") || t("Stay");
@@ -335,7 +338,7 @@ export default function MapView() {
         mk = L.marker([mt.lat, mt.lng], { icon, zIndexOffset: 1200, keyboard: true, title: `${who} · ${time}` }).addTo(map);
         const lab = mk.getElement()?.querySelector(".meetpin span"); if (lab) lab.textContent = `${who} · ${time}`; // text, never HTML
         (mk as any)._k = key;
-        mk.on("click", () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) }));
+        mk.on("click", (e: L.LeafletMouseEvent) => tapped(e.latlng, () => useApp.setState({ view: "meet", meetSel: mt.id, snap: Math.max(useApp.getState().snap, 1) })));
         meetMarkers.current.set(mt.id, mk);
       }
     }
