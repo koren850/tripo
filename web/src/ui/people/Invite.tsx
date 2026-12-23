@@ -4,10 +4,10 @@ import { useApp } from "../../data/store";
 import { tripTitle } from "../../lib/trip";
 import { t as tt, tn, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
-import { peopleApi, tripKeys, why, type Invite, type NewLink, type Role } from "./api";
+import { peopleApi, tripKeys, type NewLink, type Role } from "./api";
 import { DEVICES, type Shown } from "./PersonRow";
 import { sure } from "./sure";
-import { DAYS, LinkBox, Pick, ROLE, ROLE_MEANS, Wrong, days, until, useWork } from "./ui";
+import { DAYS, LinkBox, Pick, ROLE, ROLE_MEANS, Wrong, days, until, useList, useWork } from "./ui";
 
 /** What goes with a link that is sent to someone. */
 const message = () => tt("Join our trip map: {title}. Open this link and press “Join the trip”.", { title: tripTitle() });
@@ -50,16 +50,16 @@ export function AddPerson({ tripId, onLink, changed }: { tripId: string; onLink:
 }
 
 const CAPS = [5, 10, 20, 40, 60];
-/** One link for many people. Off until an owner makes one; a new one ends the one before. */
-export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: unknown; changed: () => void }) {
+/** One link for many people. Off until an owner makes one; a new one ends the one before. tick: changes when it may have ended. */
+export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: number; changed: () => void }) {
   const t = useT(), api = peopleApi(tripId), { busy, problem, run } = useWork();
-  const [live, setLive] = useState<Invite | null | undefined>(undefined), [failed, setFailed] = useState<string | null>(null), [shown, setShown] = useState<NewLink | null>(null), [making, setMaking] = useState(false);
+  const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).invites(), [tripId])), live = list?.find((i) => !i.person_id);
+  const [shown, setShown] = useState<(NewLink & { asked: number }) | null>(null), [making, setMaking] = useState(false);
   const [role, setRole] = useState<Role>("member"), [n, setN] = useState<number>(LIMITS.inviteDays.default), [cap, setCap] = useState(20);
-  const load = useCallback(() => peopleApi(tripId).invites().then((l) => { setLive(l.find((i) => !i.person_id) || null); setFailed(null); }, (e) => setFailed(why(e))), [tripId]);
   useEffect(() => { load(); }, [load, tick]);
   const make = async () => {
     const r = await run(() => sure(tripKeys(tripId), () => api.groupLink({ role, days: n, max_uses: cap })));
-    if (r) { setShown(r); setMaking(false); }
+    if (r) { setShown({ ...r, asked: asked() }); setMaking(false); }
     load(); changed();
   };
   return (
@@ -67,7 +67,7 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: unk
       <h3>{t("One link for the group")}</h3>
       <p className="small">{t("For a group chat, or to scan from your screen. Everyone who opens it types a name and joins. Whoever gets the link can join, so give it an end and turn it off when all are in.")}</p>
       <Wrong text={failed} />
-      {shown && <LinkBox title={t("Link for the group")} link={shown.join} message={message()} scan onDone={() => setShown(null)}><p>{t("Works until {when}.", { when: until(shown.expires_at) })}</p></LinkBox>}
+      {shown && (got <= shown.asked || live?.expires_at === shown.expires_at) && <LinkBox title={t("Link for the group")} link={shown.join} message={message()} scan onDone={() => setShown(null)}><p>{t("Works until {when}.", { when: until(shown.expires_at) })}</p></LinkBox>}
       {live && <p>{t("On: {role}, until {when}. {used} of {max} used.", { role: t(ROLE[live.role || "viewer"]), when: until(live.expires_at), used: live.uses, max: live.max_uses })}</p>}
       {making && (
         <div className="rollbox">
@@ -81,10 +81,10 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: unk
         </div>
       )}
       <Wrong text={problem} />
-      {!making && live !== undefined && (
+      {!making && list && (
         <div className="row">
           <button type="button" className="btn" onClick={() => { setMaking(true); setShown(null); }}>{live ? t("Make a new link…") : t("Make a group link…")}</button>
-          {live && <button type="button" className="btn" disabled={busy} onClick={async () => { await run(() => api.endInvite(live.id), t("The group link is off")); setShown(null); load(); }}>{t("Turn it off")}</button>}
+          {live && <button type="button" className="btn" disabled={busy} onClick={async () => { if (await run(() => api.endInvite(live.id), t("The group link is off"))) setShown(null); load(); }}>{t("Turn it off")}</button>}
         </div>
       )}
     </section>

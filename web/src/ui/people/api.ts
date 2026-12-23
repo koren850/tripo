@@ -68,7 +68,7 @@ export function peopleApi(tripId: string) {
     groupLink: (g: { role: Role; days: number; max_uses: number }) => call<NewLink>("POST", `${at}/invites`, g),
     endInvite: (id: string) => call("DELETE", `${at}/invites/${encodeURIComponent(id)}`),
     addAssistant: (name: string) => call<{ person: Person; token: string }>("POST", `${at}/people`, { name, role: "assistant" }),
-    newToken: (id: string) => call<{ token: string }>("POST", `${one(id)}/token`, {}),
+    newToken: (id: string) => call<{ person: { id: string }; token: string }>("POST", `${one(id)}/token`, {}),
     signEveryoneOut: (assistants: boolean) => call<{ signedOut: number }>("POST", `${at}/admin/lockdown`, { assistants }),
     code: () => call<{ code: string; expires_at: number }>("POST", `${at}/me/code`, {}),
     leave: () => call("DELETE", `${at}/me`),

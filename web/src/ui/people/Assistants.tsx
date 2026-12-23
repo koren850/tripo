@@ -6,20 +6,21 @@ import { peopleApi, tripKeys, type Person } from "./api";
 import { sure } from "./sure";
 import { LinkBox, Wrong, useWork } from "./ui";
 
-export function Assistants({ tripId, list, changed }: { tripId: string; list: Person[]; changed: () => void }) {
+/** got, asked: of the list (useList), to know whether it is newer than the address shown. */
+export function Assistants({ tripId, list, got, asked, changed }: { tripId: string; list: Person[]; got: number; asked: () => number; changed: () => void }) {
   const t = useT(), api = peopleApi(tripId), keys = tripKeys(tripId), { busy, problem, run } = useWork();
   const [name, setName] = useState(""), [adding, setAdding] = useState(false), [ask, setAsk] = useState<{ id: string; what: "token" | "remove" } | null>(null);
-  const [shown, setShown] = useState<{ name: string; token: string } | null>(null);
-  const make = async (who: string, work: () => Promise<{ token: string }>) => {
+  const [shown, setShown] = useState<{ id: string; name: string; token: string; asked: number } | null>(null);
+  const make = async (who: string, work: () => Promise<{ person: { id: string }; token: string }>) => {
     const r = await run(() => sure(keys, work));
-    if (r) { setShown({ name: who, token: r.token }); setAdding(false); setAsk(null); setName(""); }
+    if (r) { setShown({ id: r.person.id, name: who, token: r.token, asked: asked() }); setAdding(false); setAsk(null); setName(""); }
     changed();
   };
   return (
     <section className="pblock" id="assistants">
       <h3>{t("Connect an assistant")}</h3>
       <p className="small">{t("An assistant such as Claude can look up places and put them on the map for you. It gets its own address here. It can add and change places, and never manages people, invitations or passkeys.")}</p>
-      {shown && (
+      {shown && (got <= shown.asked || list.some((p) => p.id === shown.id && p.connected)) && (
         <LinkBox title={t("Address for {name}", { name: shown.name })} link={`${location.origin}/mcp/${shown.token}`} onDone={() => setShown(null)}>
           <p>{t("In Claude, open Connectors, choose “Add custom connector” and paste it there. Other apps call it an MCP server.")}</p>
           <p>{t("Keep it private: whoever has this address can read and change the trip’s places.")}</p>

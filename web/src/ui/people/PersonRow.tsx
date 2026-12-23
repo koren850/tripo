@@ -14,14 +14,16 @@ export const DEVICES = Array.from({ length: LIMITS.devices.max }, (_, i) => i + 
 
 type Props = {
   tripId: string; p: Person; mine: boolean; session: string | null; otherOwner: boolean; // otherOwner: the trip has an owner with a passkey besides this one
-  stay?: ReactNode; changed: () => void; onLink: (l: Shown) => void;
+  stay?: ReactNode; changed: () => Promise<void>; // changed: done when the list is there again
+  onLink: (l: Shown) => void;
 };
 export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed, onLink }: Props) {
   const t = useT(), api = peopleApi(tripId), { busy, problem, run } = useWork();
   const langs = useApp((s) => s.langs), online = useApp((s) => s.onlineDevices);
   const [open, setOpen] = useState(false), [ask, setAsk] = useState<null | "remove" | "invite" | "rename" | Role>(null), [name, setName] = useState(p.name), [inviteDays, setInviteDays] = useState<number>(LIMITS.inviteDays.default);
   const devices = p.devices || [], on = devices.filter((d) => online.includes(d.id)).length, waiting = !!p.owner_until && p.owner_until > Date.now(), role: Role = waiting ? "owner" : p.role;
-  const lastOwner = p.role === "owner" && !otherOwner, owns = p.role === "owner" || waiting;
+  const lastOwner = p.role === "owner" && !otherOwner, offered = p.role !== "owner" && !!p.owner_until, // offered: also after the time ran out, an invitation makes them an owner
+    owns = p.role === "owner" || waiting;
   /** Every change here may ask for the passkey first; the server decides which. */
   const act = async (work: () => Promise<unknown>, done: string) => { if (await run(() => sure(tripKeys(tripId), work), done)) setAsk(null); changed(); };
   const invite = async () => {
@@ -29,6 +31,8 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
     if (link) { setAsk(null); onLink({ person: p, ...link }); }
     changed();
   };
+  /** No longer to be an owner. The invitation box stays open, for an ordinary one. */
+  const keepRole = async () => { if (!(await run(async () => { await sure(tripKeys(tripId), () => api.change(p.id, { role: p.role })); await changed(); return true; }, t("Saved")))) changed(); };
   const setRole = (r: Role) => { if (r === role) return; if (r === "owner" || p.role === "owner") setAsk(r); else act(() => api.change(p.id, { role: r }), t("Saved")); };
   const state = devices.length ? (on ? tn(on, "{n} online", "{n} online") : t("active {when}", { when: ago(devices[0].last_seen ?? devices[0].created_at) })) : p.invite ? t("invited") : t("not signed in");
 
@@ -40,7 +44,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
         <span className={`pon${on ? " on" : ""}`}>{state}</span>
       </button>
       {waiting && <p className="small">{t("Becomes an owner after creating a passkey, until {when}. The app asks {name} for it.", { when: until(p.owner_until!), name: p.name })}</p>}
-      {p.owner_until && !waiting && <p className="small">{t("Didn’t create a passkey in time to become an owner. Choose Owner again to give {name} another week.", { name: p.name })}</p>}
+      {p.owner_until && !waiting && <p className="small">{t("Didn’t create a passkey in time to become an owner. A new invitation, or choosing Owner again, gives {name} at least another week.", { name: p.name })}</p>}
       {stay}
       {open && (
         <div className="pbody">
@@ -70,9 +74,15 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
               {ask === "invite" ? (
                 <div className="rollbox">
                   {p.role === "owner" && <p className="small">{t("For an owner who lost their passkey: with this link {name} creates a new one. Then the old passkeys stop working and their other devices are signed out.", { name: p.name })}</p>}
+                  {offered && (
+                    <>
+                      <p><b>{t("This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.", { name: p.name })}</b> {t("Owners can invite and remove people, change the settings and delete places.")}</p>
+                      <button type="button" className="btn small-btn" disabled={busy} onClick={keepRole}>{t("Not an owner: keep “{role}”", { role: t(ROLE[p.role]) })}</button>
+                    </>
+                  )}
                   {p.invite && <p className="small">{t("The one that is waiting stops working.")}</p>}
                   <Pick label={t("Works for")} value={inviteDays} options={DAYS.map((n) => [n, days(n)])} onChange={setInviteDays} />
-                  <div className="row"><button type="button" className="btn small-btn primary" disabled={busy} onClick={invite}>{t("Make the invitation")}</button><button type="button" className="btn small-btn" onClick={() => setAsk(null)}>{t("Cancel")}</button></div>
+                  <div className="row"><button type="button" className="btn small-btn primary" disabled={busy} onClick={invite}>{offered ? t("Make the owner’s invitation") : t("Make the invitation")}</button><button type="button" className="btn small-btn" onClick={() => setAsk(null)}>{t("Cancel")}</button></div>
                 </div>
               ) : (
                 <div className="row">

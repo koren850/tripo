@@ -4,14 +4,14 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
 import { t as tt, tn, useT } from "../../i18n";
-import { peopleApi, tripKeys, why, type Me, type Person } from "./api";
+import { peopleApi, tripKeys, type Me, type Person } from "./api";
 import { Assistants } from "./Assistants";
 import { AddPerson, GroupLink, PersonLink } from "./Invite";
 import { PasskeyCard, Passkeys } from "./Passkeys";
 import { PersonRow, type Shown } from "./PersonRow";
 import { ThisDevice } from "./ThisDevice";
 import { sure } from "./sure";
-import { ROLE, Wrong, ago, useWork } from "./ui";
+import { ROLE, Wrong, ago, useList, useWork } from "./ui";
 
 export type PeopleProps = {
   tripId: string; me: Me; session: string | null; // session: this device's id (`sid` in the socket's hello)
@@ -23,21 +23,23 @@ export type PeopleProps = {
 
 export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, stay }: PeopleProps) {
   const t = useT(), tick = useApp((s) => s.peopleTick), owner = me.role === "owner", keys = useMemo(() => tripKeys(tripId), [tripId]);
-  const [list, setList] = useState<Person[] | null>(null), [failed, setFailed] = useState<string | null>(null), [link, setLink] = useState<Shown | null>(null);
-  const load = useCallback(() => peopleApi(tripId).list().then((l) => { setList(l); setFailed(null); }, (e) => setFailed(why(e))), [tripId]);
+  const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));
+  const [link, setLink] = useState<(Shown & { asked: number }) | null>(null), onLink = (l: Shown) => setLink({ ...l, asked: asked() });
   useEffect(() => { load(); }, [load, tick, owner]);
   useEffect(() => { watch?.(true); return () => watch?.(false); }, [watch]);
-  const changed = () => { load(); onAccess(); };
+  const changed = () => { onAccess(); return load(); };
 
   const here = list?.filter((p) => !p.revoked_at) || [], people = here.filter((p) => p.role !== "assistant"), gone = list?.filter((p) => p.revoked_at) || [];
+  // The link shown, until a list asked for after it was made says that this invitation was used, cancelled or replaced.
+  const invited = link && list?.find((p) => p.id === link.person.id), linkWorks = !!link && (got <= link.asked || invited?.invite?.expires_at === link.expires_at);
   return (
     <div className="people">
       {me.passkey && <section className="pblock"><h3>{me.passkey === "create" ? t("Create your passkey") : t("Check your passkey")}</h3><PasskeyCard need={me.passkey} tripId={tripId} onDone={changed} /></section>}
       {failed && <div className="row pfailed"><Wrong text={failed} /><button type="button" className="btn small-btn" onClick={load}>{t("Try again")}</button></div>}
       {!list && !failed && <p className="status">{t("Loading…")}</p>}
-      {link && <PersonLink shown={link} onDone={() => setLink(null)} />}
+      {link && linkWorks && <PersonLink shown={{ ...link, person: got > link.asked && invited || link.person }} onDone={() => setLink(null)} />}
       {people.map((p) => (owner && p.devices ? (
-        <PersonRow key={p.id} tripId={tripId} p={p} mine={p.id === me.id} session={session} stay={stay?.(p)} changed={changed} onLink={setLink}
+        <PersonRow key={p.id} tripId={tripId} p={p} mine={p.id === me.id} session={session} stay={stay?.(p)} changed={changed} onLink={onLink}
           otherOwner={people.some((x) => x.id !== p.id && x.role === "owner" && !!x.passkeys)} />
       ) : (
         <div key={p.id} className="prow ptop"><span className="achip" style={{ background: personColor(p.id) || undefined }}>{p.name}</span><span className="small">{t(ROLE[p.role])}{p.id === me.id ? ` · ${t("you")}` : ""}</span></div>
@@ -45,17 +47,17 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, sta
       {list && !owner && <p className="small">{t("Only owners can invite people and change what they can do.")}</p>}
       {owner && list && (
         <>
-          <AddPerson tripId={tripId} onLink={setLink} changed={changed} />
-          <GroupLink tripId={tripId} tick={tick} changed={changed} />
+          <AddPerson tripId={tripId} onLink={onLink} changed={changed} />
+          <GroupLink tripId={tripId} tick={got} changed={changed} />
         </>
       )}
       <ThisDevice tripId={tripId} me={me} onLeft={onLeft} />
       {owner && list && (
         <>
           <Passkeys keys={keys} />
-          <Assistants tripId={tripId} list={here.filter((p) => p.role === "assistant")} changed={changed} />
+          <Assistants tripId={tripId} list={here.filter((p) => p.role === "assistant")} got={got} asked={asked} changed={changed} />
           {gone.length > 0 && <Removed tripId={tripId} list={gone} changed={changed} />}
-          <EveryoneOut tripId={tripId} assistants={here.some((p) => p.role === "assistant" && p.connected)} changed={changed} />
+          <EveryoneOut tripId={tripId} changed={changed} />
         </>
       )}
     </div>
@@ -81,10 +83,10 @@ function Removed({ tripId, list, changed }: { tripId: string; list: Person[]; ch
   );
 }
 
-function EveryoneOut({ tripId, assistants, changed }: { tripId: string; assistants: boolean; changed: () => void }) {
+function EveryoneOut({ tripId, changed }: { tripId: string; changed: () => void }) {
   const t = useT(), { busy, problem, run } = useWork(), [asking, setAsking] = useState(false), [tokens, setTokens] = useState(true), [done, setDone] = useState<string | null>(null);
   const go = async () => {
-    const r = await run(() => sure(tripKeys(tripId), () => peopleApi(tripId).signEveryoneOut(assistants && tokens)));
+    const r = await run(() => sure(tripKeys(tripId), () => peopleApi(tripId).signEveryoneOut(tokens)));
     if (r) { setAsking(false); setDone(tn(r.signedOut, "{n} device signed out.", "{n} devices signed out.")); }
     changed();
   };
@@ -95,7 +97,7 @@ function EveryoneOut({ tripId, assistants, changed }: { tripId: string; assistan
       {done && <p role="status">{done}</p>}
       {asking ? (
         <div className="rollbox">
-          {assistants && <label><input type="checkbox" checked={tokens} onChange={(e) => setTokens(e.target.checked)} /> {t("Also end the addresses of assistants")}</label>}
+          <label><input type="checkbox" checked={tokens} onChange={(e) => setTokens(e.target.checked)} /> {t("Also end the addresses of assistants")}</label>
           <div className="row"><button type="button" className="btn danger" disabled={busy} onClick={go}>{t("Sign everyone out now")}</button><button type="button" className="btn" onClick={() => setAsking(false)}>{t("Cancel")}</button></div>
         </div>
       ) : <button type="button" className="btn danger" onClick={() => { setAsking(true); setDone(null); }}>{t("Sign everyone out…")}</button>}

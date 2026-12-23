@@ -21,6 +21,17 @@ export function useWork() {
   }, []);
   return { busy, problem, run };
 }
+
+/** A list from the server. Answers may arrive out of order: an older one never replaces a newer one. `asked()` is the number
+ *  of the last request, `got` that of the list shown, so `got > n` means: asked for after `n = asked()`. */
+export function useList<T>(get: () => Promise<T>) {
+  const last = useRef(0), [{ list, got }, setList] = useState<{ list: T | null; got: number }>({ list: null, got: 0 }), [failed, setFailed] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const n = ++last.current;
+    try { const l = await get(); setList((x) => (n > x.got ? { list: l, got: n } : x)); setFailed(null); } catch (e) { setFailed(why(e)); }
+  }, [get]);
+  return { list, got, failed, load, asked: useCallback(() => last.current, []) };
+}
 export const Wrong = ({ text }: { text: string | null }) => (text ? <p className="pwrong" role="alert">{text}</p> : null);
 
 export const ago = (ms?: number | null) => {
