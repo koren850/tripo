@@ -131,7 +131,7 @@ export function DeleteTrip({ trip, days, onDelete, onCancel }: { trip: { id: str
   useEffect(() => { box.current?.focus(); }, []);
   return (
     <form className="deltrip" onSubmit={(e) => { e.preventDefault(); if (plain(typed) === plain(trip.name)) run(onDelete); }}>
-      <p>{t("The trip closes on every phone, and their saved copies go too, with changes that were not sent yet. You can bring it back for {n} days. After that it is erased.", { n: days })}</p>
+      <p>{t("The trip closes on every phone, and their saved copies go too. Changes that were not sent yet wait on those phones in case you bring it back, which you can do for {n} days. After that it is erased.", { n: days })}</p>
       {trip.mayExport && <details><summary>{t("Export it first")}</summary><ExportTrip trip={trip} /></details>}
       <label className="pfield"><span>{t("Type the trip’s name to delete it:")} <b>{trip.name}</b></span><input ref={box} id="delname" value={typed} autoComplete="off" autoCorrect="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} /></label>
       <Wrong text={problem} />

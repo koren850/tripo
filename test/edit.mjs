@@ -78,6 +78,21 @@ await A.p.fill("#f-to", ""); await save(A);
 ok("clearing a check-out with no check-in is saved", await becomes((x) => !x.to), JSON.stringify(A.sent));
 await benChanges({ cat: "food" });
 
+// --- when a place is planned ---
+await openForm(A);
+await A.p.fill("#f-day", "2027-04-13"); await A.p.fill("#f-time", "20:30"); await A.p.fill("#f-bookref", " EX-42 "); await save(A);
+ok("day, time and booking reference are saved", await becomes((x) => x.day === "2027-04-13" && x.time === "20:30" && x.bookRef === "EX-42") && Object.keys(A.sent[0]).sort().join() === "bookRef,day,time", JSON.stringify(A.sent));
+ok("…and shown on the place's page", await A.has(".planned") && (await A.texts(".planned")).join(" ").includes("13 April, 20:30") && (await A.texts(".planned")).join(" ").includes("EX-42"), (await A.texts(".planned")).join(" | "));
+await A.toList();
+ok("…and on its card", await A.says(`[data-id="${id}"] .facts`, "13 April, 20:30"), await A.text(`[data-id="${id}"]`));
+await openForm(A);
+ok("the form shows them again", await A.p.inputValue("#f-day") === "2027-04-13" && await A.p.inputValue("#f-time") === "20:30");
+await A.p.fill("#f-day", ""); await A.p.fill("#f-time", ""); await save(A);
+ok("clearing them takes the place out of the plan", await becomes((x) => !x.day && !x.time && x.bookRef === "EX-42"), JSON.stringify(A.sent));
+await openForm(A); await A.p.focus("#f-day"); await A.p.keyboard.type("13"); await save(A);
+ok("a date that is only half typed is not dropped without a word", await A.says("#f-plan-msg", "isn’t complete") && await A.count("#f") === 1);
+await A.click("#f-discard").catch(() => {}); await A.back(); await A.toList();
+
 // --- pasted links ---
 await openForm(A);
 await A.p.fill("#f-where", "https://www.google.com/maps/place/x/@38.7000,-9.1000,17z/data=!8m2!3d38.7123!4d-9.1345");

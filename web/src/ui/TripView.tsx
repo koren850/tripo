@@ -13,12 +13,15 @@ export const TripHead = () => { const t = useT(); return <><BackBtn label={t("Pl
 
 /** Language picker: saved to the person, so all their devices follow. */
 export function LangPicker() {
-  const cur = useApp((s) => s.lang), LANGS = useApp((s) => s.langs);
+  const t = useT(), cur = useApp((s) => s.lang), LANGS = useApp((s) => s.langs);
   if (LANGS.length < 2) return null; // an English-only trip
   return (
-    <nav className="langsel" aria-label="Language">
-      {LANGS.map((l) => <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>{l.name}</button>)}
-    </nav>
+    <>
+      <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
+      <nav className="langsel" aria-label="Language">
+        {LANGS.map((l) => <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>{l.name}</button>)}
+      </nav>
+    </>
   );
 }
 
@@ -80,14 +83,13 @@ export function TripBody() {
     );
   return (
     <>
-      <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
       <LangPicker />
       <p className="small">{t("Flights, stays, bookings and to-dos.")}{assistant && ` ${t("An assistant reads this too, so keep it up to date.")}`}</p>
       <div className="brief" id="briefView">{text ? <Brief text={text} /> : loaded ? t("Nothing here yet.") : t("Loading…")}</div>
       <div className="row" style={{ marginTop: 10 }}>
         {canEdit && <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text })}>{t("Edit")}</button>}
         <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>{t("History")}</button>
-        <button className="btn" id="peopleBtn" onClick={() => { const s = useApp.getState(); if (s.role === "owner") s.openAdmin("people"); else s.setView("people"); }}>{t("People")}</button>
+        <button className="btn" id="peopleBtn" onClick={() => useApp.getState().openPeople("trip")}>{t("People")}</button>
         <a className="btn" href="/#trips">{t("All your trips")}</a>
       </div>
     </>

@@ -28,12 +28,13 @@ const Import = lazy(() => import("./add/Import"));
 /** The heading of the form. */
 export function FormHead() {
   const t = useT();
-  const id = useApp((s) => s.formId), importing = usePage((s) => s.importing);
+  const id = useApp((s) => s.formId), stay = useApp((s) => s.formCat === "stay"), importing = usePage((s) => s.importing);
   if (importing && !id) return <><BackBtn label={t("New place")} onClick={() => turnTo(false)} /><h2 style={{ textAlign: "end" }}>{t("Import places")}</h2></>;
-  return <><BackBtn label={t("Back")} /><h2 style={{ textAlign: "end" }}>{id ? t("Edit place") : t("New place")}</h2></>;
+  return <><BackBtn label={t("Back")} /><h2 style={{ textAlign: "end" }}>{id ? t("Edit place") : stay ? t("Where you stay") : t("New place")}</h2></>;
 }
 
-const blank = (cat: string): Place => ({ cat: Object.hasOwn(CATS, cat) && cat !== "stay" ? cat : Object.keys(CATS).find((k) => k !== "stay") || "stay", name: "", address: "", about: "", tips: "", hours: "", notes: "", must: false, book: false, booked: false, done: false });
+/** asked: the category it was opened for, also a stay. open: that of the open list, which is never a stay. */
+const blank = (asked: string, open: string): Place => ({ cat: asked && Object.hasOwn(CATS, asked) ? asked : Object.hasOwn(CATS, open) && open !== "stay" ? open : Object.keys(CATS).find((k) => k !== "stay") || "stay", name: "", address: "", about: "", tips: "", hours: "", notes: "", must: false, book: false, booked: false, done: false });
 // The form's text fields (all in TR_FIELDS). Editing them in another language than the place was written in saves a translation.
 const TEXT = ["name", "about", "hours", "tips", "notes", "bookHow"] as const;
 
@@ -64,6 +65,7 @@ const formOf = (start: Place, id: string | null) => ({
     hours: field(start, "hours"), tips: field(start, "tips"), notes: field(start, "notes"), bookHow: field(start, "bookHow"), bookUrl: start.bookUrl || "",
     must: !!start.must, book: !!start.book, booked: !!start.booked, done: !!start.done, stayType: start.stayType || "apartment", from: start.from || "", to: start.to || "",
     sub: start.sub || (id ? "" : useApp.getState().sub), veg: start.veg || "", crowd: start.crowd || "",
+    day: start.day || "", time: start.time || "", bookRef: start.bookRef || "",
   },
   guests: Array.isArray(start.guests) ? start.guests : [] as string[],
   forList: forWho(start),
@@ -85,7 +87,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const t = useT();
   const role = useApp((s) => s.role), isOwner = role === "owner", places = useApp((s) => s.places), picking = useApp((s) => !!s.picking);
   const draft = useRef(draftOf<Values>(id)).current;
-  const start = useRef<Place>(draft?.start || (id ? { ...useApp.getState().places.get(id)! } : blank(useApp.getState().cat))).current;
+  const start = useRef<Place>(draft?.start || (id ? { ...useApp.getState().places.get(id)! } : blank(useApp.getState().formCat, useApp.getState().cat))).current;
   const L = lang(), base = start.srcLang || "en", inBase = !id || L === base;
   // What the form held when it was opened, and (from the first render) what it holds.
   const opened = useRef(formOf(start, id)).current, first = useRef<Values>(draft ? { ...opened, ...draft.values, f: { ...opened.f, ...draft.values.f } } : opened).current;
@@ -117,7 +119,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const settle = () => { settled.current = true; keepDraft(id, null); };
 
   // What a search result filled in gives way to the next result's; what the person typed or chose stays.
-  const filled = useRef({ name: "", address: "", catChosen: false }), latest = useRef(f);
+  const filled = useRef({ name: "", address: "", catChosen: !id && !!useApp.getState().formCat }), latest = useRef(f);
   latest.current = f;
   const choose = (c: Chosen) => {
     setLL({ lat: c.lat, lng: c.lng }); setSpot(c.label);
@@ -167,7 +169,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       cat: f.cat, address: f.address.trim(),
       must: stay ? false : f.must, book: stay ? false : f.book, booked: stay ? false : f.booked, done: stay ? false : f.done,
       bookUrl: /^https?:\/\//i.test(url) ? url : "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img,
-      ...(stay ? { stayType: f.stayType, from: f.from || null, to: f.from && f.to && f.to >= f.from ? f.to : null } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, veg: f.veg || null, crowd: f.crowd || null }),
+      ...(stay ? { stayType: f.stayType, from: f.from || null, to: f.from && f.to && f.to >= f.from ? f.to : null } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, veg: f.veg || null, crowd: f.crowd || null, day: f.day || null, time: f.time || null, bookRef: f.bookRef.trim() || null }),
     };
     const own: Record<string, unknown> = {}; // the trip's own fields
     for (const fd of fieldsFor(f.cat)) {
@@ -197,6 +199,8 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       const wrong: Slip | null = half ? { at: half, why: "half" } : dateSlip(f, opened.f.cat === "stay" ? opened.f : { from: "", to: "" }, TRIP);
       if (wrong) { setSlip(wrong); document.getElementById(`f-${wrong.at}`)?.focus(); return; }
     }
+    const halfPlan = stay ? undefined : (["day", "time"] as const).find((k) => document.querySelector<HTMLInputElement>(`#f-${k}`)?.validity.badInput);
+    if (halfPlan) { setSlip({ at: halfPlan, why: "half" }); document.getElementById(`f-${halfPlan}`)?.focus(); return; }
     const { text, body, own } = toSave(values);
     if (id) {
       const before = toSave(opened), now = useApp.getState().places.get(id);
@@ -222,7 +226,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       Object.assign(diff, listChanges(lists()));
       if (Object.keys(diff).length && !db.patchPlace(id, diff, start)) return; // not allowed (any more), and said so: the form stays
       settle();
-      useApp.setState({ view: "detail", sel: id });
+      useApp.getState().closeForm(id);
       toast(Object.keys(diff).length ? t("Saved") : t("No changes"));
     } else {
       const nid = "u-" + crypto.randomUUID();
@@ -234,7 +238,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       };
       if (!db.createPlace(nid, Object.fromEntries(Object.entries(all).filter(([, v]) => norm(v) !== null)))) return;
       settle();
-      useApp.setState({ view: "detail", sel: nid });
+      useApp.getState().closeForm(nid);
       toast(ll ? t("Saved") : t("Saved. Add a pin so it shows on the map"));
     }
   };
@@ -258,7 +262,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       </>}
     </div>
   );
-  const [moreOpen, setMoreOpen] = useState(!!draft && !!(f.about || f.tips || f.notes || f.hours || f.tags || f.bookHow || f.bookUrl || img || imgs.length));
+  const [moreOpen, setMoreOpen] = useState(!!draft && !!(f.about || f.tips || f.notes || f.hours || f.tags || f.bookHow || f.bookUrl || f.bookRef || f.day || f.time || img || imgs.length));
   const translating = !inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>;
   if (id && !mayEdit(role)) return (
     <form className="form" id="f" onSubmit={submit}>
@@ -305,6 +309,11 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   );
   const more = (
     <>
+      {!stay && <div className="row" id="f-plan">
+        <label>{t("Day")}<input type="date" id="f-day" value={f.day} min={TRIP.start} max={TRIP.end} aria-invalid={slip?.at === "day"} aria-describedby={slip?.at === "day" ? "f-plan-msg" : undefined} onChange={(e) => { up("day")(e); setSlip(null); }} /></label>
+        <label>{t("Time")}<input type="time" id="f-time" value={f.time} aria-invalid={slip?.at === "time"} aria-describedby={slip?.at === "time" ? "f-plan-msg" : undefined} onChange={(e) => { up("time")(e); setSlip(null); }} /></label>
+      </div>}
+      {!stay && slip && <p className="say wrong" id="f-plan-msg" role="alert">{slip.at === "time" ? t("That time isn’t complete.") : t("That date isn’t complete.")}</p>}
       {!stay && SUBS[f.cat] && <label>{t("Sub-category")}<select id="f-sub" value={f.sub} onChange={up("sub")}>
         <option value="">—</option>{SUBS[f.cat].map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
       </select></label>}
@@ -340,6 +349,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       {notesField}
       {!stay && <label>{t("How to book")}<input id="f-bookhow" maxLength={500} value={f.bookHow} onChange={up("bookHow")} placeholder={t("Where and when to book")} /></label>}
       {!stay && <label>{t("Booking link")}<input id="f-bookurl" maxLength={2000} value={f.bookUrl} onChange={up("bookUrl")} placeholder="https://…" inputMode="url" /></label>}
+      {!stay && <label>{t("Booking reference")}<input id="f-bookref" maxLength={100} value={f.bookRef} onChange={up("bookRef")} autoComplete="off" /></label>}
       <label>{t("Photo")}
         <div className="row" id="f-photo-row">
           <span className="small" id="f-photo">{photoMsg}</span>

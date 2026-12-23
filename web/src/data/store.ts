@@ -64,6 +64,8 @@ type State = {
   view: View;
   sel: string | null;      // selected place
   formId: string | null;   // place being edited (null = new)
+  formCat: string;         // the category a new place starts with ("": that of the open list)
+  formSnap: number;        // how high the drawer was before the form
   cat: string;
   sub: string;             // sub-category within cat ("" = all)
   fx: Fx;                  // quick filters across categories
@@ -71,6 +73,7 @@ type State = {
   sort: Sort;
   q: string;
   searching: boolean;
+  menuOpen: boolean;       // the ⋯ menu (ui/list/TripMenu.tsx)
   hideDone: boolean;
   hideClaude: boolean;
   hintOff: boolean;
@@ -81,6 +84,7 @@ type State = {
   fitTick: number;         // bump to make the map fit the visible places
   actDoc: string | null;   // activity view filtered to one place
   adminTab: AdminTab;      // the owner's settings: which screen
+  cameBy: "menu" | "list" | "trip"; // where that screen, or People, was opened from, for Back: the settings' own list, the trip's list, the trip info
   unsaved: boolean;        // the open settings screen holds edits that are not saved (ui/admin/save.tsx)
   leaving: (() => void) | null; // where to, once the person has agreed to lose them (ui/AdminView.tsx asks)
   actKind: string;         // History filter: "" (all) | access | deleted | places | settings
@@ -90,10 +94,12 @@ type State = {
   // actions
   toast: (t: string) => void;
   openDetail: (id: string) => void;
-  openForm: (id: string | null) => void;
+  openForm: (id: string | null, cat?: string) => void;
+  closeForm: (id: string) => void;
   setView: (v: View) => void;
   openHistory: (id: string) => void;
-  openAdmin: (tab?: AdminTab) => void;
+  openAdmin: (tab?: AdminTab, cameBy?: State["cameBy"]) => void;
+  openPeople: (cameBy: "list" | "trip") => void;
   back: () => void;
   setCat: (c: string) => void;
   setSub: (s: string) => void;
@@ -114,23 +120,27 @@ export const useApp = create<State>((set, get) => {
 const leave = (go: () => void) => { const s = get(); if (s.view === "admin" && s.unsaved) set({ leaving: go }); else go(); };
 return {
   places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], assistant: false, me: null, meId: null, role: "editor", passkey: null, status: "active", importing: false, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
-  view: "list", sel: null, formId: null, cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
+  view: "list", sel: null, formId: null, formCat: "", formSnap: 1, menuOpen: false, cameBy: "menu", cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
   hideDone: false, hideClaude: false, hintOff: false, startOff: false, doneOpen: false,
   snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "menu", unsaved: false, leaving: null, actKind: "", secUnseen: 0, toastMsg: null, undo: null,
 
   toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
   openDetail: (id) => leave(() => set({ sel: id, view: "detail", snap: Math.max(get().snap, isLow() ? 2 : 1) })),
-  openForm: (id) => leave(() => set({ view: "form", formId: id, sel: id, snap: 2 })),
+  openForm: (id, cat = "") => leave(() => set((s) => ({ view: "form", formId: id, formCat: cat, formSnap: s.view === "form" ? s.formSnap : s.snap, sel: id, snap: 2 }))),
+  closeForm: (id) => set((s) => ({ view: "detail", sel: id, picking: null, snap: Math.max(s.formSnap, isLow() ? 2 : 1) })),
   openHistory: (id) => set({ view: "activity", actDoc: id, snap: 2 }),
-  openAdmin: (tab) => leave(() => set({ view: "admin", adminTab: tab || "menu", actDoc: null, sel: null, snap: 2 })),
+  openAdmin: (tab, cameBy = "menu") => leave(() => set({ view: "admin", adminTab: tab || "menu", cameBy, actDoc: null, sel: null, snap: 2 })),
+  openPeople: (cameBy) => { if (get().role === "owner") get().openAdmin("people", cameBy); else { set({ cameBy }); get().setView("people"); } },
   setView: (view) => leave(() => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" || view === "admin" || view === "meet" ? { snap: 2, sel: null } : {}) })),
   back: () => {
-    const { view, formId } = get();
-    if (view === "form" && formId) set({ view: "detail", sel: formId, picking: null });
+    const { view, formId, formSnap, adminTab, cameBy } = get();
+    // In the list: what lies on top of it, one after the other (see inside).
+    if (view === "list") set(get().menuOpen ? { menuOpen: false } : get().searching ? { q: "", searching: false } : { filtersOpen: false });
+    else if (view === "form" && formId) get().closeForm(formId);
+    else if (view === "form") set({ view: "list", sel: null, picking: null, snap: formSnap });
     else if (view === "activity" && get().actDoc === "brief") set({ view: "trip", actDoc: null });
     else if (view === "activity" && get().actDoc && get().places.has(get().actDoc!)) set({ view: "detail", sel: get().actDoc, actDoc: null });
-    else if (view === "people") set({ view: "trip" });
-    else if (view === "admin" && get().adminTab !== "menu") leave(() => set({ adminTab: "menu", actDoc: null }));
+    else if (view === "people" || (view === "admin" && adminTab !== "menu")) leave(() => set(cameBy === "list" ? { view: "list", actDoc: null } : cameBy === "trip" || view === "people" ? { view: "trip", actDoc: null } : { adminTab: "menu", actDoc: null }));
     else set({ view: "list", sel: null, picking: null });
   },
   setCat: (c) => leave(() => set((s) => ({ cat: s.cat === c && c !== "all" ? "all" : c, sub: "", view: "list", sel: null, fitTick: s.fitTick + 1 }))),
@@ -153,6 +163,9 @@ return {
   },
 };
 });
+
+/** Whether Back has something to close: a screen, or what lies on top of the list. */
+export const inside = (s: State) => s.view !== "list" || s.menuOpen || s.searching || s.filtersOpen;
 
 const SORTS: Sort[] = ["near", "rating", "want"];
 /** This screen holds changes that are not saved yet (see lib/editing.ts). */

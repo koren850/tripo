@@ -17,12 +17,20 @@ const manifest = () => fetch(`/precache.json?v=${VERSION}`, { cache: "no-store" 
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
+    // In the seconds of a deploy, Cloudflare answers with files of the old and of the new version in turns. A mix must not be
+    // kept: an old page under the new version would ask for code that is gone, at every start, until the next release. So
+    // this fails, the version before stays, and the browser tries again at the next visit.
     const m = await manifest();
+    if (m.version !== VERSION) throw new Error(`the list is of version ${m.version}`);
     const c = await caches.open(SHELL);
     await Promise.all(m.shell.map(async (u) => {
       const r = await fetch(u, { cache: "reload" });
       // A file that isn't there is answered with the app page: that must not be kept under its name.
       if (!r.ok || (u !== "/" && (r.headers.get("content-type") || "").includes("text/html"))) throw new Error(`missing: ${u}`);
+      if (u === "/") {
+        const other = [...(await r.clone().text()).matchAll(/["'](\/assets\/[^"']+)["']/g)].map((x) => x[1]).filter((x) => !m.shell.includes(x));
+        if (other.length) throw new Error(`the page is of another version: ${other[0]}`);
+      }
       await c.put(u, r);
     }));
     await c.put("/precache.json", new Response(JSON.stringify(m)));

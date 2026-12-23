@@ -40,7 +40,6 @@
   "Also end the addresses of assistants": "Zrušiť aj adresy asistentov",
   "An assistant reads this too, so keep it up to date.": "Číta to aj asistent, preto to udržiavajte aktuálne.",
   "An assistant such as Claude can look up places and put them on the map for you. It gets its own address here. It can add and change places, and never manages people, invitations or passkeys.": "Asistent, napríklad Claude, môže za vás vyhľadávať miesta a dávať ich na mapu. Tu dostane vlastnú adresu. Môže pridávať a meniť miesta, ale nikdy nespravuje osoby, pozvánky ani prístupové kľúče.",
-  "An invitation works once and only for some days. If you already use the trip on another device, open it there and choose “Add a phone”. Otherwise ask the trip’s owner for a new invitation.": "Pozvánka funguje raz a len niekoľko dní. Ak už výlet používate na inom zariadení, otvorte ho tam a zvoľte „Pridať telefón“. Inak požiadajte vlastníka výletu o novú pozvánku.",
   "And bring back deleted ones. Every change stays in the history.": "A vracať odstránené. Každá zmena ostáva v histórii.",
   "Animal cafés": "Kaviarne so zvieratami",
   "Animals & nature": "Zvieratá a príroda",
@@ -1264,7 +1263,6 @@
   "The search service is busy. Try again in a moment.": "Vyhľadávacia služba je vyťažená. Skúste to o chvíľu.",
   "The site’s other trips can’t be shown.": "Ostatné výlety stránky sa nedajú zobraziť.",
   "The trip": "Výlet",
-  "The trip closes on every phone, and their saved copies go too, with changes that were not sent yet. You can bring it back for {n} days. After that it is erased.": "Výlet sa zatvorí vo všetkých telefónoch a zmiznú aj ich uložené kópie vrátane zmien, ktoré sa ešte neodoslali. Obnoviť sa dá, kým neuplynie tento počet dní: {n}. Potom sa vymaže.",
   "The trip is made, but this phone isn’t signed in to it yet.": "Výlet je vytvorený, ale tento telefón doň ešte nie je prihlásený.",
   "The trip is there, but not everything has arrived. You can also go on later, from its page.": "Výlet existuje, ale ešte neprišlo všetko. Pokračovať môžete aj neskôr z jeho stránky.",
   "The trip it is a copy of can’t be opened on this phone any more.": "Výlet, z ktorého je táto kópia, sa už v tomto telefóne nedá otvoriť.",
@@ -1354,6 +1352,12 @@
   "in a new order": "v novom poradí",
   "photo credits": "autori fotiek",
   "{n} photo added|{n} photos added": "pridaná {n} fotka|pridané {n} fotky|pridanej {n} fotky|pridaných {n} fotiek",
-  "{n} photo removed|{n} photos removed": "odstránená {n} fotka|odstránené {n} fotky|odstránenej {n} fotky|odstránených {n} fotiek"
+  "{n} photo removed|{n} photos removed": "odstránená {n} fotka|odstránené {n} fotky|odstránenej {n} fotky|odstránených {n} fotiek",
+  "An invitation works once and only for some days. If you already use the trip on another device, open it there and choose ⋯ → People → Add a phone. Otherwise ask the trip’s owner for a new invitation.": "Pozvánka funguje raz a len niekoľko dní. Ak už výlet používate na inom zariadení, otvorte ho tam a zvoľte ⋯ → Osoby → Pridať telefón. Inak požiadajte vlastníka výletu o novú pozvánku.",
+  "The trip closes on every phone, and their saved copies go too. Changes that were not sent yet wait on those phones in case you bring it back, which you can do for {n} days. After that it is erased.": "Výlet sa zatvorí vo všetkých telefónoch a zmiznú aj ich uložené kópie. Zmeny, ktoré sa ešte neodoslali, počkajú v týchto telefónoch pre prípad, že výlet obnovíte. Obnoviť sa dá, kým neuplynie tento počet dní: {n}. Potom sa vymaže.",
+  "Booking reference": "Číslo rezervácie",
+  "Day": "Deň",
+  "Time": "Čas",
+  "That time isn’t complete.": "Čas nie je úplný."
  }
 }

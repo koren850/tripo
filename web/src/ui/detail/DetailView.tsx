@@ -55,6 +55,7 @@ export function DetailBody() {
       <div className="meta what"><CatDot c={p.cat} />{p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}{w && <span className="dotted">{w}</span>}</div>
       <OpenNow p={p} />
       {planned && <p className="planned"><Icon n="clock" size={16} /> {planned}</p>}
+      {p.bookRef && !(p.book && p.booked) && <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <Actions id={id} p={p} name={name} />
       <WhoWants id={id} />
       {(p.status === "check" || p.status === "closed") &&

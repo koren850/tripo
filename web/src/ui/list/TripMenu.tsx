@@ -1,6 +1,6 @@
 // The trip's other screens, behind one button in the list's heading: where I stay, trip info, people, meeting points, and
 // the history or (owners) the settings.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { isWide } from "../../lib/layout";
 import { useGroup } from "../../lib/roster";
@@ -9,10 +9,11 @@ import { Icon, type IconName } from "../icons";
 
 /** The menu behind the ⋯ button. */
 export function TripMenu() {
-  const t = useT(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  const t = useT(), open = useApp((s) => s.menuOpen), setOpen = (menuOpen: boolean) => useApp.setState({ menuOpen }), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role), homeId = useApp((s) => s.homeId), sec = useApp((s) => s.secUnseen), group = useGroup(), owner = role === "owner";
   // On a low screen the half-open sheet has no room for it: open the sheet. What still doesn't fit scrolls (list.css).
   useLayoutEffect(() => { const m = box.current?.querySelector(".menu"); if (open && m && !isWide() && m.scrollHeight > m.clientHeight + 1) useApp.getState().setSnap(2); }, [open]);
+  useEffect(() => () => useApp.setState({ menuOpen: false }), []); // another screen: its menu is gone
   useEffect(() => {
     if (!open) return;
     box.current?.querySelector<HTMLElement>(".menu button")?.focus();
@@ -40,7 +41,7 @@ export function TripMenu() {
         {item("homeBtn", "home", t("Where I stay"), () => { if (homeId && s().places.has(homeId)) s().openDetail(homeId); else dispatchEvent(new Event("pt:home")); })}
         {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
         {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => useApp.setState({ view: "meet", meetSel: null, sel: null, snap: 2 }))}
-        {item("menuPeople", "people", group || !owner ? t("People") : t("Invite people"), () => (owner ? s().openAdmin("people") : s().setView("people")))}
+        {item("menuPeople", "people", group || !owner ? t("People") : t("Invite people"), () => s().openPeople("list"))}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner && item("adminBtn", "gear", t("Settings"), () => { if (sec) useApp.setState({ actKind: "access" }); s().openAdmin(sec ? "history" : undefined); }, sec, sec ? t("Settings: {n} refused sign-ins to check", { n: String(sec) }) : undefined)}
       </div>

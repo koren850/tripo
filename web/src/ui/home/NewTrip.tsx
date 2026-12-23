@@ -14,6 +14,8 @@ import { dates, dayAfter, daysBetween, today } from "./when";
 type Draft = { place?: Found; start: string; end: string; style: string; name: string; named?: boolean; owner: string; forOther?: boolean };
 const KEY = "tm-new", EMPTY: Draft = { start: "", end: "", style: "city", name: "", owner: "" };
 const read = (): Draft => { try { return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(KEY) || "{}") }; } catch { return EMPTY; } };
+/** Whether an earlier step wrote something down: not after the trip was made. (Yes, when the browser keeps nothing.) */
+const begun = () => { try { return sessionStorage.getItem(KEY) !== null; } catch { return true; } };
 const forget = () => { try { sessionStorage.removeItem(KEY); } catch {} };
 /** The steps, as they stand in the address: #new, then #new/when and so on. */
 export const STEPS = ["", "when", "style", "name"] as const;
@@ -61,10 +63,14 @@ export function DateFields({ start, end, onChange }: { start: string; end: strin
 
 /** One step of making a trip. */
 export function NewTrip({ step, go, onHome }: { step: string; go: (hash: string) => void; onHome: () => void }) {
-  const t = useT(), [d, setD] = useState(read), [plan, setPlan] = useState<Plan | null>(null);
-  const set = (x: Partial<Draft>) => setD((old) => { const n = { ...old, ...x }; try { sessionStorage.setItem(KEY, JSON.stringify(n)); } catch {} return n; });
+  const t = useT(), [d, setD] = useState(read), [plan, setPlan] = useState<Plan | null>(null), typed = useRef(false);
+  const set = (x: Partial<Draft>) => { typed.current = true; setD((old) => { const n = { ...old, ...x }; try { sessionStorage.setItem(KEY, JSON.stringify(n)); } catch {} return n; }); };
+  // A later step without the first: the phone's Back button after the trip was made. Then: the trips.
+  const lost = !!step && !plan && !typed.current && !begun();
+  useEffect(() => { if (lost) location.replace("#trips"); }, [lost]);
   const back = () => history.back(), next = (s: string) => go(`new/${s}`);
   if (plan) return <Build plan={plan} onBack={() => setPlan(null)} onHome={onHome} onMade={forget} />;
+  if (lost) return null;
 
   if (step === "when") {
     const wrong = !!d.start && !!d.end && d.end < d.start, n = d.start && d.end && !wrong ? daysBetween(d.start, d.end) + 1 : 0;

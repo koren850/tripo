@@ -36,6 +36,28 @@ ok("…and from there to the list", at(A) === page && await opens(A, "list"), aw
 await A.click("#tripBtn2"); await A.p.reload(); await A.loaded();
 await A.click("#meetBtn"); await sleep(1200);
 ok("after a reload with a screen open, the next screen stays open", at(A) === page && await opens(A, "meet"), await screen(A));
+await A.toList(); await sleep(600);
+// What lies over the list is closed by the phone's Back button too, one after the other, and the trip stays open.
+await A.click("#fOpen"); await A.has('#fOpen[aria-expanded="true"]');
+await A.click("#sOpen"); await A.p.fill("#tq", "tasca"); await A.has(".top.searching");
+await A.openPlace("tasca");
+await A.p.goBack();
+ok("Back from a place that was searched for: the search is still there", at(A) === page && await opens(A, "list") && await A.p.inputValue("#tq") === "tasca", A.p.url());
+await A.p.goBack();
+ok("Back closes the search", at(A) === page && await A.gone(".top.searching") && await A.p.inputValue("#tq") === "", A.p.url());
+ok("…but not yet the filters", await A.count('#fOpen[aria-expanded="true"]') === 1);
+await A.p.goBack();
+ok("Back closes the filters", at(A) === page && await A.has('#fOpen[aria-expanded="false"]'), A.p.url());
+await A.click("#menuBtn"); await A.has("#tripMenu:not([hidden])");
+await A.p.goBack();
+ok("Back closes the menu", at(A) === page && await A.has("#tripMenu[hidden]") && await opens(A, "list"), A.p.url());
+await A.click("#menuBtn"); await A.click("#menuPeople"); await A.has(".people");
+ok("People from the menu: its button leads to the list", await A.says("#back", "Places"), await A.text("#back"));
+await A.p.goBack();
+ok("…and so does Back", at(A) === page && await opens(A, "list"), await screen(A));
+await sleep(600); await A.click("#menuBtn"); await A.click("#menuBtn"); await sleep(1200); // opened and closed: nothing left behind
+const before = A.p.url(); await A.p.goBack().catch(() => {}); await sleep(600);
+ok("with nothing open, Back leaves the trip as usual", A.p.url() !== before || at(A) !== page, A.p.url());
 await A.ctx.close();
 
 // 2. A screen whose code is still on its way: there is a way back from the first moment.

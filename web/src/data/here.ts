@@ -1,9 +1,10 @@
 // Which trip this page shows. The page address holds its readable name (/lisbon-2027/); everything else goes by its id:
 // the API, the saved copy, the waiting edits, the photos and this phone's settings. So many trips can share one site, and
 // a new address loses nothing.
-import { createStore, del, entries, get, set } from "idb-keyval";
+import { del, entries, get, set, type UseStore } from "idb-keyval";
 import { SLUG } from "../../../lib/schema.js";
 import { editing } from "../lib/editing";
+import { storeOf } from "./idb";
 
 /** The open trip (set once, before the app starts). */
 export const HERE = { id: "", slug: "" };
@@ -55,12 +56,14 @@ export async function forget(id = HERE.id) {
 /* A deleted trip can be brought back for 30 days, and edits that wait here are nowhere else. So they stay that long, and a
    week more, since this phone may hear of it late. Which trips those are, and since when: a small database of its own. */
 const KEEP_EDITS = 37 * 86_400_000;
-let store: ReturnType<typeof createStore> | undefined;
-const gone = () => (store ??= createStore("tm-gone", "trips"));
+let store: UseStore | undefined;
+const gone = () => (store ??= storeOf("tm-gone", "trips"));
 /** Whether this phone has such notes: most never do, and asking must not make the database. */
 const anyGone = async () => (await indexedDB.databases()).some((d) => d.name === "tm-gone");
-/** Whether anything waits in this trip's edits database (which is not made by asking). When that can't be read: yes. */
+/** Whether anything waits in this trip's edits database (which is not made by asking). When that can't be read, also not
+ *  within 5 seconds (a tab with an older version of the app may hold on to it while it is being deleted): yes. */
 const editsWait = (id: string) => new Promise<boolean>((yes) => {
+  setTimeout(() => yes(true), 5000);
   const q = indexedDB.open(editsDb(id)); let none = false;
   q.onupgradeneeded = () => { none = true; q.transaction!.abort(); };
   q.onerror = () => yes(!none);
@@ -72,7 +75,8 @@ const editsWait = (id: string) => new Promise<boolean>((yes) => {
   };
 });
 /** The server says that this trip was deleted: everything goes but edits that wait.
- *  A database still open in some tab goes when that tab closes, and until then nobody can open it: only for a trip that is over. */
+ *  Tabs that have its databases open let go of them (idb.ts). One that doesn't, with an older version of the app, keeps them
+ *  until it closes, and until then nobody can open them. So don't make anyone wait for this. */
 export async function wipeDeleted(id: string) {
   await forget(id);
   try {

@@ -9,10 +9,11 @@
 //
 // Everything here belongs to the one trip of this page (here.ts). What only runs on demand is in calls.ts.
 import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
-import { clear, get, set, createStore } from "idb-keyval";
+import { clear, get, set, type UseStore } from "idb-keyval";
 import { useApp, type Meet, type Member } from "./store";
 import * as box from "./outbox";
 import type { Op } from "./outbox";
+import { storeOf } from "./idb";
 import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDeleted } from "./here";
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
@@ -28,7 +29,7 @@ type Me = { id: string; name: string; role: string; passkey?: "create" | "confir
 // One record, so that the documents and how far they go are always saved together. lang: of the translations in it.
 type Copy = { docs: Doc[]; seq: number; epoch: string; roster: Member[]; lang: string };
 const COPY = "copy", ME = "me";
-let idb: ReturnType<typeof createStore>;
+let idb: UseStore;
 
 const docs = new Map<string, Doc>(); // "col/id" → doc
 let seq = 0;
@@ -588,7 +589,7 @@ function connect() {
 /* ---------- start ---------- */
 /** Once, after here.ts has found the trip of this page. */
 export async function start() {
-  idb = createStore(copyDb(), "kv");
+  idb = storeOf(copyDb(), "kv");
   openOutbox();
   // Ask the browser not to throw away this site's storage (the saved trip and unsent edits) when space runs low.
   navigator.storage?.persist?.().catch(() => {});

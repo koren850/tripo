@@ -62,6 +62,8 @@ export function homeOf(places: Map<string, Place>, me: string | null, today = tr
 }
 /** A stay's dates in words: "30 November – 2 December". */
 export const stayDates = (p: Place) => (DAY.test(p.from || "") ? `${niceDate(p.from)}${DAY.test(p.to || "") ? ` – ${niceDate(p.to)}` : ""}` : "");
+/** When a place is planned, short: "Mon, 12 April, 20:30". "": it isn't. */
+export const plannedFor = (p: Place) => [DAY.test(p.day || "") ? new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${p.day}T00:00:00Z`)) : "", p.time].filter(Boolean).join(", ");
 /** "Our Airbnb" for the people staying there, "Anna and Ben’s Airbnb" for everyone else. mid: inside a sentence
  *  ("5 min walk from our Airbnb"; languages without capitals translate both the same). me: a person's id. */
 export function stayLabel(p: Place, me: string | null, mid = false): string {

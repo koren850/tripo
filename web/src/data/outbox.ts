@@ -2,7 +2,8 @@
 // the person retries or discards them). Each trip has a database, locks and a tab channel of its own, so an edit can never
 // be sent to another trip, and signing out (which drops the copy of the trip) keeps them.
 // Every read-and-write runs under a Web Lock, so two tabs (or a tab and the installed app) never overwrite each other.
-import { createStore, entries, set, del } from "idb-keyval";
+import { entries, set, del, type UseStore } from "idb-keyval";
+import { storeOf } from "./idb";
 import { applyPatch, touches, type Patch } from "../../../lib/merge.js";
 
 type Data = Record<string, unknown>;
@@ -20,8 +21,8 @@ export type Rejected = Op & { status: number; error: string; message?: string; n
 type NewOp = Omit<Op, "key" | "op" | "sent">;
 
 let names = { db: "", lock: "", send: "" };
-let store: ReturnType<typeof createStore>;
-const open = () => createStore(names.db, "ops");
+let store: UseStore;
+const open = () => storeOf(names.db, "ops");
 /** Before anything else here: which database. Its name also names the locks and the channel. */
 export function openBox(db: string) { names = { db, lock: `${db}.edit`, send: `${db}.send` }; store = open(); }
 const PENDING = "op:", REFUSED = "no:";

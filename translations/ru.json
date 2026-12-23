@@ -40,7 +40,6 @@
   "Also end the addresses of assistants": "Отключить и адреса ассистентов",
   "An assistant reads this too, so keep it up to date.": "Ассистент тоже это читает, так что держите всё актуальным.",
   "An assistant such as Claude can look up places and put them on the map for you. It gets its own address here. It can add and change places, and never manages people, invitations or passkeys.": "Ассистент, например Claude, может искать места и добавлять их на карту за вас. Здесь он получает свой адрес. Он может добавлять и менять места, но никогда не управляет людьми, приглашениями и ключами доступа.",
-  "An invitation works once and only for some days. If you already use the trip on another device, open it there and choose “Add a phone”. Otherwise ask the trip’s owner for a new invitation.": "Приглашение работает один раз и только несколько дней. Если поездка уже открыта на другом устройстве, откройте её там и выберите «Добавить телефон». Иначе попросите у владельца поездки новое приглашение.",
   "And bring back deleted ones. Every change stays in the history.": "И возвращать удалённые. Каждое изменение остаётся в истории.",
   "Animal cafés": "Кафе с животными",
   "Animals & nature": "Животные и природа",
@@ -1264,7 +1263,6 @@
   "The search service is busy. Try again in a moment.": "Служба поиска перегружена. Попробуйте через минуту.",
   "The site’s other trips can’t be shown.": "Другие поездки сайта сейчас нельзя показать.",
   "The trip": "Поездка",
-  "The trip closes on every phone, and their saved copies go too, with changes that were not sent yet. You can bring it back for {n} days. After that it is erased.": "Поездка закроется на всех телефонах, исчезнут и их сохранённые копии вместе с неотправленными изменениями. Вернуть её можно в течение {n} дн. После этого она будет стёрта.",
   "The trip is made, but this phone isn’t signed in to it yet.": "Поездка создана, но на этом телефоне в неё ещё не вошли.",
   "The trip is there, but not everything has arrived. You can also go on later, from its page.": "Поездка создана, но пришло ещё не всё. Продолжить можно и позже, с её страницы.",
   "The trip it is a copy of can’t be opened on this phone any more.": "Поездку, с которой снята эта копия, больше нельзя открыть на этом телефоне.",
@@ -1354,6 +1352,12 @@
   "in a new order": "в новом порядке",
   "photo credits": "авторы фото",
   "{n} photo added|{n} photos added": "добавлено {n} фото|добавлено {n} фото|добавлено {n} фото|добавлено {n} фото",
-  "{n} photo removed|{n} photos removed": "удалено {n} фото|удалено {n} фото|удалено {n} фото|удалено {n} фото"
+  "{n} photo removed|{n} photos removed": "удалено {n} фото|удалено {n} фото|удалено {n} фото|удалено {n} фото",
+  "An invitation works once and only for some days. If you already use the trip on another device, open it there and choose ⋯ → People → Add a phone. Otherwise ask the trip’s owner for a new invitation.": "Приглашение работает один раз и только несколько дней. Если поездка уже открыта на другом устройстве, откройте её там и выберите ⋯ → Люди → Добавить телефон. Иначе попросите у владельца поездки новое приглашение.",
+  "The trip closes on every phone, and their saved copies go too. Changes that were not sent yet wait on those phones in case you bring it back, which you can do for {n} days. After that it is erased.": "Поездка закроется на всех телефонах, исчезнут и их сохранённые копии. Ещё не отправленные изменения подождут на этих телефонах на случай, если вы вернёте поездку: это можно сделать в течение {n} дн. После этого она будет стёрта.",
+  "Booking reference": "Номер брони",
+  "Day": "День",
+  "Time": "Время",
+  "That time isn’t complete.": "Время указано не полностью."
  }
 }

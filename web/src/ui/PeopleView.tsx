@@ -10,7 +10,7 @@ import { PeopleScreen } from "./people";
 import type { Allow } from "./people/api";
 
 /** The heading of the people screen. */
-export const PeopleHead = () => { const t = useT(); return <><BackBtn label={t("Trip info")} /><h2 style={{ textAlign: "end" }}>{t("People")}</h2></>; };
+export const PeopleHead = () => { const t = useT(), list = useApp((s) => s.cameBy === "list"); return <><BackBtn label={list ? t("Places") : t("Trip info")} /><h2 style={{ textAlign: "end" }}>{t("People")}</h2></>; };
 
 /** Put a person (by id) in one stay, and take them out of the others. */
 function moveTo(person: string, to: string) {

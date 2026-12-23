@@ -1,7 +1,7 @@
 // The app's frame: the map, the bottom sheet with the current screen (list, place, form, trip info, people, activity),
 // the phone's back button, a sync badge and the "Not saved" list. Screens used less often load on demand.
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useApp, type View } from "./data/store";
+import { inside, useApp } from "./data/store";
 import { db, refresh } from "./data/sync";
 import { HERE } from "./data/here";
 import type { Rejected } from "./data/outbox";
@@ -114,24 +114,23 @@ function NotSaved() {
   );
 }
 
-/* The phone's back button/gesture closes the current screen instead of leaving the app; a step inside a screen goes first
-   (lib/nav.ts). One history entry is kept while any screen other than the list is open. The browser goes back a moment
-   after it is asked: a screen opened in that moment stays open, and takes over the entry. */
+/* The phone's back button/gesture closes what is open instead of leaving the app: a screen, or over the list its menu, the
+   search and the filters. A step inside a screen goes first (lib/nav.ts). One history entry is kept while anything is open.
+   The browser goes back a moment after it is asked: what was opened in that moment stays open, and takes over the entry. */
 let dropping = false;
-function useBackButton(view: View) {
-  const prev = useRef<View>("list");
+function useBackButton() {
+  const open = useApp(inside);
   useEffect(() => {
-    if (view !== "list" && prev.current === "list" && !history.state?.pt) history.pushState({ pt: 1 }, "");
-    if (view === "list" && history.state?.pt && !dropping) { dropping = true; history.back(); } // closed in the app: drop our entry
-    prev.current = view;
-  }, [view]);
+    if (open && !history.state?.pt) history.pushState({ pt: 1 }, "");
+    if (!open && history.state?.pt && !dropping) { dropping = true; history.back(); } // closed in the app: drop our entry
+  }, [open]);
   useEffect(() => {
     const onPop = () => {
-      const s = useApp.getState(), ours = dropping;
+      const ours = dropping;
       dropping = false;
-      if (s.view === "list") return;
+      if (!inside(useApp.getState())) return;
       if (!ours) stepBack();
-      if (useApp.getState().view !== "list") history.pushState({ pt: 1 }, ""); // still inside a screen: keep one entry
+      if (inside(useApp.getState())) history.pushState({ pt: 1 }, ""); // something is still open: keep one entry
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
@@ -145,7 +144,7 @@ export default function App() {
   const formId = useApp((s) => s.formId), actDoc = useApp((s) => s.actDoc), signedOut = useApp((s) => s.signedOut), deleted = useApp((s) => s.deleted);
   const adminTab = useApp((s) => s.adminTab), meetSel = useApp((s) => s.meetSel), unsent = useApp((s) => s.pending), passkey = useApp((s) => s.passkey);
   const visible = useComputeVisible();
-  useBackButton(view);
+  useBackButton();
   usePlaceLink();
   // From the home screen: /<slug>/#settings, once it is known that this is the owner.
   const owner = useApp((s) => s.role === "owner" && s.loaded);

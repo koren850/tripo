@@ -19,7 +19,7 @@ function offlineManifest(): Plugin {
     closeBundle() {
       const dist = join(import.meta.dirname, "dist");
       const files = walk(dist).map((f) => "/" + relative(dist, f).split("\\").join("/"));
-      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff") && !/^\/assets\/lang(s|-[\w-]+)\.json$/.test(u)) || /^\/(icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|tripo\.svg)$/.test(u))];
+      const shell = ["/", ...files.filter((u) => (u.startsWith("/assets/") && !u.endsWith(".woff") && !/^\/assets\/lang(s|-[\w-]+)\.json$/.test(u)) || /^\/(start\.js|icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|tripo\.svg)$/.test(u))];
       // (The ready-made translations, /assets/lang…: each phone keeps only its own, see web/src/i18n/packs.ts.)
       // (Photos and the map belong to the trips, not the code: web/src/data/media.ts and web/src/map/ keep those.)
       const version = createHash("sha256").update(JSON.stringify(shell.map((u) => u === "/" ? hash(join(dist, "index.html")) : u))).digest("hex").slice(0, 12);

@@ -6,6 +6,7 @@ import { HERE } from "../data/here";
 import { rawTripConfig } from "../data/sync";
 import { CATS } from "../lib/places";
 import { planAreas } from "../map/offline";
+import { useSavedMap } from "../map/OfflineMap";
 import { locale, t as tt, tk, tn, useT } from "../i18n";
 import { BackBtn } from "./views";
 import PeopleBody from "./PeopleView";
@@ -41,13 +42,14 @@ const ICONS: Record<Screen, string> = {
 
 /** The heading of the settings. */
 export function AdminHead() {
-  const t = useT(), tab = useApp((s) => s.adminTab);
-  return <><BackBtn label={tab === "menu" ? t("Places") : t("Settings")} /><h2 id="adminTitle" tabIndex={-1} style={{ textAlign: "end" }}>{tab === "menu" ? t("Settings") : t(TITLES[tab])}</h2></>;
+  const t = useT(), tab = useApp((s) => s.adminTab), from = useApp((s) => s.cameBy);
+  return <><BackBtn label={tab === "menu" || from === "list" ? t("Places") : from === "trip" ? t("Trip info") : t("Settings")} /><h2 id="adminTitle" tabIndex={-1} style={{ textAlign: "end" }}>{tab === "menu" ? t("Settings") : t(TITLES[tab])}</h2></>;
 }
 
 /** What is set now, in a few words. */
 function useNow(): Partial<Record<Screen, string>> {
   const trip = useApp((s) => s.trip), langs = useApp((s) => s.langs), roster = useApp((s) => s.roster), places = useApp((s) => s.places), raw = rawTripConfig();
+  useSavedMap((s) => s.drawn); // the size below is known better once the map was on the screen
   const [area] = planAreas(places.values(), trip), cats = Object.keys(CATS).filter((c) => c !== "stay").length;
   return {
     trip: [trip.title, dates(trip, locale())].filter(Boolean).join(" · "), cover: `/${HERE.slug}/`,
@@ -61,7 +63,7 @@ function Rows() {
   const t = useT(), now = useNow(), archived = useApp((s) => s.status === "archived"), sec = useApp((s) => s.secUnseen);
   const group = (title: string, rows: Screen[]) => (
     <section className="rows"><h3>{title}</h3><ul>{rows.map((k) => (
-      <li key={k}><button type="button" id={`at-${k}`} className={k === "danger" ? "bad" : undefined} onClick={() => useApp.setState({ adminTab: k })}>
+      <li key={k}><button type="button" id={`at-${k}`} className={k === "danger" ? "bad" : undefined} onClick={() => useApp.setState({ adminTab: k, cameBy: "menu" })}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[k] }} />
         <span><b>{t(TITLES[k])}</b>{now[k] && <small>{now[k]}</small>}</span>{k === "history" && sec > 0 && <em>{sec}</em>}<i aria-hidden="true" /></button></li>
     ))}</ul></section>

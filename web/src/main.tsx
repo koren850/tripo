@@ -59,7 +59,8 @@ async function open() {
   else if (found === "not_found") root.render(<GetIn reason="trip" />);
   else if (found === "trip_deleted") root.render(<Door title={t("This trip was deleted")} />);
   else root.render(<Door title={t("Can’t reach the map right now")} text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")} again />);
+  dispatchEvent(new Event("tm:started"));
 }
 dropOldEdits().catch(() => {});
-open();
+open().catch((e) => { console.warn("start", e); dispatchEvent(new Event("tm:failed")); }); // static/start.js loads the page again
 registerSW();

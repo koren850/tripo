@@ -95,18 +95,36 @@ ok("the settings are those that were chosen", cfg.city === "Vila Exemplo" && cfg
 ok("…the map reaches further than the town, and the offline part lies inside", cfg.bounds[0][0] < 38.69 && cfg.bounds[1][0] > 38.8 && cfg.offline.bounds[0][0] >= cfg.bounds[0][0] && cfg.offline.bounds[1][1] <= cfg.bounds[1][1], JSON.stringify([cfg.bounds, cfg.offline]));
 ok("Nora is its owner", made.me.role === "owner" && made.me.name === "Nora");
 
+// Back from the new trip: not to a form that would make it again
+await H.live(); await H.p.goBack();
+ok("Back from the new trip doesn't lead to its form, but to the trips", await H.has(`.tcard${card(at.id)}`) && !await H.count("#newname") && hash(H) === "#trips", `${H.p.url()} ${(await H.text("main")).slice(0, 200)}`);
+await H.p.goto(`${BASE}/${slug}/`); await H.has("#starter"); await H.live();
+
+// the first step: a stay, whatever the search says it is
+await H.clickText("#starter button", /Add where you stay/);
+ok("“Add where you stay” opens a stay", await H.has("#f-cats") && await H.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "stay") && await H.says("#sheet h2", "Where you stay"), await H.text("#sheet h2"));
+await H.p.fill("#f-where", "Vila"); await H.click("#f-search"); await H.click("#f-found button");
+ok("…and a search result doesn't make something else of it", await H.until(() => !!(/** @type {any} */ (document.querySelector("#f-name"))?.value)) && await H.p.locator("#f-cats input:checked").inputValue() === "stay");
+await H.click('#f button[type="submit"]'); await H.has(".staybox"); await H.toList();
+ok("…so the step is done, and distances start there", await H.until(() => document.querySelectorAll("#starter .ok").length === 1), (await H.texts("#starter li")).join(" | "));
+for (const p of (await docsOf(H)).docs.filter((x) => x.col === "places")) must({ ...await call(H, "DELETE", `${api}/doc/places/${p.id}`), text: "" });
+await H.until(() => !document.querySelectorAll("#starter .ok").length);
+
 // the first steps tick themselves off
 for (let i = 0; i < 3; i++) must({ ...await call(H, "PUT", `${api}/doc/places/p-${i}`, { name: `Trail ${i}`, cat: "trail", lat: 38.71 + i / 1000, lng: -9.14, notes: "private words", done: i === 0 }), text: "" });
 must({ ...await call(H, "PUT", `${api}/doc/places/s-1`, { name: "The hut", cat: "stay", stayType: "hut", lat: 38.72, lng: -9.14, from: "2030-06-10", to: "2030-06-14", guests: [made.me.id] }), text: "" });
 ok("the first steps tick themselves off", await H.until(() => document.querySelectorAll("#starter .ok").length === 2), (await H.texts("#starter li")).join(" | "));
 await H.clickText("#starter button", /Invite the others/);
 ok("…and lead to where it is done", await H.has(".addperson, #assistants"));
+await H.back(); ok("…from where Back leads to the list again", await H.has("#starter"));
 
 /* ---------- answers that get lost while a trip is made ---------- */
 const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);
 /** The server does it, but the first answer never arrives. */
 const loseFirst = async (d, url, method = "POST") => { let n = 0; await d.ctx.route(url, async (r) => { if (r.request().method() === method && n++ === 0) { await r.fetch({ maxRedirects: 0 }); await r.abort(); } else await r.continue(); }); };
-const newTripUpTo = async (d, name) => { await d.p.goto(`${BASE}/#new/name`); await d.p.reload(); await d.has("#newname"); await d.p.fill("#newname", name); await d.p.fill("#newowner", "Nora"); await d.click(".step .btn.big"); };
+/** To the last step, without a place or dates. */
+const lastStep = async (d) => { await d.p.goto(`${BASE}/#new`); await d.p.reload(); await d.clickText(".step .linkish", /Decide this later/); await d.has("input[type=date]"); await d.p.goto(`${BASE}/#new/name`); await d.has("#newname"); };
+const newTripUpTo = async (d, name) => { await lastStep(d); await d.p.fill("#newname", name); await d.p.fill("#newowner", "Nora"); await d.click(".step .btn.big"); };
 await loseFirst(H, "**/api/trips"); await newTripUpTo(H, "Lost answer"); await H.has(".pwrong"); await H.ctx.unroute("**/api/trips");
 await H.p.reload(); await H.has("#newname"); await H.click(".step .btn.big"); // also after a reload: the same trip
 ok("the answer to making a trip got lost: trying again goes on with it", await H.has(".pkcard") && (await siteTrips("Lost answer")).length === 1, `${(await siteTrips("Lost answer")).length} trips · ${await errorText(H)}`);
@@ -173,6 +191,7 @@ await H.p.evaluate(() => { for (const x of document.querySelectorAll(".tfold")) 
 await more(copyAt.id); await H.clickText(".tmenu button", /active again/);
 ok("…and back", await H.has(`.tcard${card(copyAt.id)}`));
 await more(copyAt.id); await H.clickText(".tmenu button", /^Delete/); await H.has("#delname");
+ok("before deleting it says what happens to changes that were not sent", /not sent yet wait on those phones/.test(await H.text(".deltrip")), await H.text(".deltrip"));
 ok("deleting offers an export and wants the name typed", /Export it first/.test(await H.text(".pdialog")) && await H.p.locator(".pdialog .btn.danger").isDisabled());
 await H.p.fill("#delname", "vila exemplo 2030 again"); await H.click(".pdialog .btn.danger");
 ok("a deleted trip waits in the trash", await H.has(`#trash ${card(copyAt.id)}`) && /30 days/.test(await H.text("#trash")), await errorText(H));
@@ -227,7 +246,7 @@ await H.click("#importToken");
 ok("no import key for a trip that has places", await H.says("#importKey .pwrong", "has places already"), await errorText(H));
 
 // a new, empty trip: the key works, once
-await H.p.goto(`${BASE}/#new/name`); await H.has("#newname");
+await lastStep(H);
 await H.forgetKeys(); ok("the next new trip starts empty", await H.p.inputValue("#newname") === "" && await H.says(".preview", "No dates yet"), await H.text(".preview"));
 await H.p.fill("#newname", "Empty one"); await H.p.fill("#newowner", "Nora"); await H.click(".btn.big"); await H.has(".pkcard"); await H.clickText(".pkcard button", /Create my passkey/);
 ok("a trip can be made without a place or dates", await H.has("#starter"), `${H.p.url()} ${(await H.p.evaluate(() => document.body.innerText)).slice(0, 500)}`); const emptyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;

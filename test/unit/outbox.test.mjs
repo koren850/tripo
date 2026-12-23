@@ -6,13 +6,13 @@ import { registerHooks } from "node:module";
 
 const stub = `export const disk = new Map(); export const ctl = { set: 0, del: 0, read: 0 };
 const fail = (k) => { if (ctl[k] > 0) { ctl[k]--; throw new Error("test"); } };
-export const opened = []; export const createStore = (db) => { opened.push(db); return {}; };
+export const opened = []; export const storeOf = (db) => { opened.push(db); return {}; };
 export const clear = async () => disk.clear();
 export const entries = async () => { fail("read"); return [...disk]; };
 export const set = async (k, v) => { fail("set"); disk.set(k, structuredClone(v)); };
 export const del = async (k) => { fail("del"); disk.delete(k); };`;
 const url = "data:text/javascript," + encodeURIComponent(stub);
-registerHooks({ resolve: (s, c, next) => (s === "idb-keyval" ? { url, shortCircuit: true } : next(s, c)) });
+registerHooks({ resolve: (s, c, next) => (s === "idb-keyval" || s === "./idb" ? { url, shortCircuit: true } : next(s, c)) });
 const { disk, ctl, opened } = await import(url);
 const box = await import("../../web/src/data/outbox.ts");
 

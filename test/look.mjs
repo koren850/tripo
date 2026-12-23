@@ -63,6 +63,15 @@ const near = await onScreen(B), closeUp = await B.p.evaluate(() => /** @type {an
 ok("a trip with two bases starts at one's own", near.length > 30 && !near.some((id) => id.startsWith("north-")) && closeUp >= 12 && await B.count(".home.mine") === 1, `${near.length}, zoom ${closeUp}`);
 await B.ctx.close();
 
+// A trip made on /setup has no area yet: with its first place it starts there, and not with the whole world.
+const bare = await emptyTrip({ name: "No area", owner: "Olga" });
+must(await bare.api(bare.owner, "PUT", "doc/places/first", { name: "First place", cat: "sight", lat: 39.6, lng: -8.41 }));
+const Z = await open(bare, "owner", { ...PHONE, cards: 1 });
+ok("a trip without an area starts at its places", await until(() => Z.p.evaluate(() => { const m = /** @type {any} */ (window).__map, c = m.getCenter(); return m.getZoom() >= 13 && Math.abs(c.lat - 39.6) < 0.1 && Math.abs(c.lng + 8.41) < 0.1; })), await Z.p.evaluate(() => { const m = /** @type {any} */ (window).__map; return `${m.getCenter()} ${m.getZoom()}`; }));
+await Z.click("#tripBtn2"); await Z.has("#peopleBtn");
+ok("a trip in one language has no heading “Language”", !(await Z.texts("#scroll h4")).includes("Language"), (await Z.texts("#scroll h4")).join());
+await Z.ctx.close();
+
 /* ---------- one line under the name ---------- */
 const lines = (d) => d.p.evaluate(() => [...document.querySelectorAll(".dtitle ~ .meta.what > *")].map((x) => { const r = x.getBoundingClientRect(); return { mid: Math.round(r.top + r.height / 2), w: Math.round(r.width) }; }));
 await A.openPlace("tasca"); await A.has(".meta.what .dotted");
@@ -76,6 +85,9 @@ await A.toList();
 await A.openPlace("tasca"); await A.click("#edit"); await A.has("#f .formbar"); await sleep(500);
 const tall = await A.p.evaluate(() => { const x = document.createElement("div"); x.className = "toast"; x.textContent = "A message"; document.querySelector("#app")?.append(x); const h = x.getBoundingClientRect().height; x.remove(); return h; });
 ok("a message over the form is as high as its words", tall < 60, `${tall} px`);
+must(await t.api(t.owner, "PATCH", "doc/places/city-1", { hours: "9-17" })); await A.has("#toast");
+const news = await A.p.evaluate(() => { const r = document.querySelector("#toast")?.getBoundingClientRect(); return { h: r?.height ?? 0, text: document.querySelector("#toast")?.textContent }; });
+ok("…also the news of someone else's change", news.h > 0 && news.h < 80, JSON.stringify(news));
 await A.toList();
 
 /* ---------- photos in the history ---------- */

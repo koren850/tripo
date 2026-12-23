@@ -48,6 +48,8 @@ ok("a search service that doesn't answer is said", await A.says("#f-where-msg", 
 A.outside.down = false;
 await save(); // the name came from the result
 ok("a name is enough to save", await A.has(".dtitle"));
+await A.toList();
+ok("after saving, the + button is there for the next place", await until(() => p.evaluate(() => { const x = document.querySelector("#addBtn"); return !!x && getComputedStyle(/** @type {Element} */ (x.closest(".fab"))).visibility === "visible"; })));
 
 // --- links ---
 await openAdd();

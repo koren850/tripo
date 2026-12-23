@@ -50,7 +50,7 @@ async function shots(tag, options) {
   await H.p.goto(`${BASE}/${trips[0].slug}/`); await H.has("#starter"); await H.live(); await shot(H, "20-first-steps");
   await H.p.goto("about:blank"); await H.p.goto(`${BASE}/${trips[0].slug}/#settings`); await H.has("#at-trip"); await H.live(); await shot(H, "21-settings");
   await H.p.evaluate(() => { const s = document.querySelector("#scroll"); s.scrollTop = s.scrollHeight; }); await shot(H, "22-settings-end");
-  for (const [k, sel, n] of [["trip", "#tripSettings", 23], ["cover", ".swatches", 24], ["area", "#areaForm", 25], ["look", "#lookForm", 26], ["cats", ".cated", 27], ["export", "#exportAll", 28], ["import", "#tripfile", 29], ["danger", "#archiveBtn", 30], ["assist", "#assistForm", 31]]) {
+  for (const [k, sel, n] of [["trip", "#tripSettings", 23], ["cover", ".swatches", 24], ["area", "#areaForm", 25], ["look", "#lookForm", 26], ["cats", ".cated", 27], ["export", "#exportAll", 28], ["import", "#tripfile", 29], ["danger", "#archiveBtn", 30], ["people", "#assistants", 31]]) {
     await H.click(`#at-${k}`); if (!await H.has(sel)) ok(`${tag}: ${k} opens`, false); await shot(H, `${n}-${k}`); await H.click("#back"); await H.has("#at-trip");
   }
   // two people change the name at once
@@ -59,7 +59,7 @@ async function shots(tag, options) {
   await H.clickText(".clash button", /Take theirs/); await H.gone(".clash");
   await H.p.locator("#tripSettings input").first().fill("Not saved yet"); await H.click("#back"); await H.has(".pdialog"); await shot(H, "33-leave", false); await H.click("#leaveUnsaved"); await H.has("#at-trip");
   // making a trip when the connection goes: before it is made, and before this phone is in it
-  await H.ctx.route("**/join/**", (r) => r.abort()); await H.p.goto(`${BASE}/#new/name`); await H.p.reload(); await H.has("#newname"); await H.p.fill("#newname", `Broken off ${tag}`); await H.p.fill("#newowner", "Nora"); await H.click(".btn.big"); await H.has(".pwrong"); await shot(H, "34-not-joined"); await H.ctx.unroute("**/join/**");
+  await H.ctx.route("**/join/**", (r) => r.abort()); await H.p.goto(`${BASE}/#new`); await H.p.reload(); await H.clickText(".step .linkish", /Decide this later/); await H.p.goto(`${BASE}/#new/name`); await H.has("#newname"); await H.p.fill("#newname", `Broken off ${tag}`); await H.p.fill("#newowner", "Nora"); await H.click(".btn.big"); await H.has(".pwrong"); await shot(H, "34-not-joined"); await H.ctx.unroute("**/join/**");
   // a copy that stopped, as its owner and as someone else would see it
   const E = await emptyTrip({ name: "Half a copy", owner: "Olga" }); must(await E.api(E.owner, "POST", "import", { key: "b".repeat(64), step: "begin", last: 0, bytes: 0 }));
   const O = await open(E, "owner", { cards: 0, ...options }); await O.has("#unfinished"); await O.live(); await shot(O, "35-unfinished-file");

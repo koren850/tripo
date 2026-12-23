@@ -194,9 +194,9 @@ const visitorLang = (db, req) => {
 /** The texts of these pages, for the list of what to translate (vite.config.ts reads such lists). */
 export const SERVER_KEYS = ["Join the trip", "You’re invited, {name}", "You’re invited to a trip", "This signs in this device. The link works once.", "Your name",
   "The others on the trip will see it.", "Someone on the trip already has this name. Add a letter or a last name.", "Use 1 to 40 letters or numbers.",
-  "This link doesn’t work any more", "An invitation works once and only for some days. If you already use the trip on another device, open it there and choose “Add a phone”. Otherwise ask the trip’s owner for a new invitation.",
-  "You’re signed in on as many devices as allowed", "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works."];
-const [JOIN, HELLO, INVITED, ONCE, YOUR_NAME, SEEN, TAKEN, BAD_NAME, DEAD, DEAD_HOW, FULL, FULL_HOW] = SERVER_KEYS;
+  "This link doesn’t work any more", "An invitation works once and only for some days. If you already use the trip on another device, open it there and choose ⋯ → People → Add a phone. Otherwise ask the trip’s owner for a new invitation.",
+  "Your trips", "You’re signed in on as many devices as allowed", "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works."];
+const [JOIN, HELLO, INVITED, ONCE, YOUR_NAME, SEEN, TAKEN, BAD_NAME, DEAD, DEAD_HOW, TRIPS, FULL, FULL_HOW] = SERVER_KEYS;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** kind: "invite" (with the button), "full" or "dead". A dead link says the same whatever the reason; only one that was
@@ -206,7 +206,7 @@ function joinPage(req, db, kind, { invite, known = true, problem, typed } = /** 
   let strings = {}, config = {};
   if (lang !== "en") strings = JSON.parse(/** @type {any} */ (db.all("SELECT data FROM docs WHERE col = 'i18n' AND id = ? AND deleted = 0", lang)[0])?.data || "{}").strings || {};
   const t = (s, v = {}) => esc((Object.hasOwn(strings, s) && strings[s]) || ready[s] || s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? esc(v[k]) : m));
-  let body = `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p>`;
+  let body = `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p><p><a href="/">${t(TRIPS)}</a></p>`; // (the same link for everyone: it says nothing about any trip)
   if (kind === "full") body = `<h1>${t(FULL)}</h1><p>${t(FULL_HOW)}</p>`;
   if (kind === "invite") {
     config = JSON.parse(/** @type {any} */ (db.all("SELECT data FROM docs WHERE col = 'trip' AND id = 'config' AND deleted = 0")[0])?.data || "{}");

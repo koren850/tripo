@@ -1,6 +1,6 @@
 // Many trips share one address. Two trips open on one phone, both offline, an edit in each: every edit goes to its own
 // trip, settings and saved maps too, a deleted trip leaves the phone alone and takes nothing of the other along.   test/local.sh two-trips
-import { BASE, done, freshHost, get, must, ok, open, sampleTrip, savedMapFiles, savedPhotos, saveMap, tab, until, waiting, withPasskey } from "./helpers.mjs";
+import { BASE, done, freshHost, get, invite, must, ok, open, press, sampleTrip, savedMapFiles, savedPhotos, saveMap, tab, until, waiting, withPasskey } from "./helpers.mjs";
 
 const one = await sampleTrip("First trip"), two = await sampleTrip("Second trip");
 for (const [t, title] of [[one, "First trip"], [two, "Second trip"]]) await t.api(t.owner, "PATCH", "doc/trip/config", { title });
@@ -64,5 +64,23 @@ if (gone.status === 200) {
   await Y.p.reload();
   ok("…and the other one is untouched", await Y.loaded() && await savedPhotos(Y) >= all && (await get(two, "places", "tasca")).data.notes === "for the second trip");
   must(await host.call("PATCH", `/api/trips/${one.id}`, { status: "active" }));
+
+  // A trip is deleted while a second tab still has it open: the home screen must not wait for that tab, whose databases are
+  // in use. K also has it open the way an older version of the app would: with a connection that nobody lets go of.
+  const three = await sampleTrip("Third trip"), P = await open(three, "ben"), K = await tab(P), Q = await tab(P);
+  await P.live(); await press(Q, await invite(two, "ben")); await Q.loaded();
+  await K.p.goto(`${BASE}/i18n-keys.json`);
+  const hold = () => K.p.evaluate((id) => Promise.all([`tm-${id}`, `tm-edits-${id}`].map((name) => new Promise((yes, no) => { const q = indexedDB.open(name); q.onsuccess = () => { (/** @type {any} */ (window).held ||= []).push(q.result); yes(0); }; q.onerror = no; }))), three.id);
+  const databases = () => Q.p.evaluate(async (id) => (await indexedDB.databases()).map((d) => d.name || "").filter((n) => n.includes(id)), three.id);
+  const homeIn = async () => { const from = Date.now(); await Q.p.goto(`${BASE}/#trips`); await Q.p.reload(); return await Q.has(`.tcard[data-trip="${two.id}"]`, 15_000) ? Date.now() - from : Infinity; };
+  must(await host.call("DELETE", `/api/trips/${three.id}`));
+  await P.has(".signedout", 30_000);
+  let ms = await homeIn();
+  ok("home shows the other trips while a tab still has the deleted one open", ms < 15_000, `${ms} ms`);
+  ok("…whose databases go although that tab is open", await until(async () => !(await databases()).length), (await databases()).join());
+  must(await host.call("PATCH", `/api/trips/${three.id}`, { status: "active" }));
+  await P.p.reload(); await P.loaded(); await hold(); must(await host.call("DELETE", `/api/trips/${three.id}`)); await P.has(".signedout", 30_000);
+  ms = await homeIn();
+  ok("…also when that tab holds on to them", ms < 15_000 && (await databases()).length > 0, `${ms} ms, ${(await databases()).join()}`);
 } else ok("the host deletes a trip", false, `${gone.status} ${gone.text}`);
 await done();

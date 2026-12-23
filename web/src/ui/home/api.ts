@@ -61,7 +61,7 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
   if (!mine) return { online: false, trips: await offlineOf(tripsHere()) };
   const here = known(), out: MyTrip[] = [];
   for (const x of mine) {
-    if (x.status === "deleted") { await wipeDeleted(x.id); continue; }
+    if (x.status === "deleted") { wipeDeleted(x.id); continue; } // (not waited for: the list is more urgent than cleaning up)
     if (x.status === "unavailable") { const k = here[x.id]; out.push({ ...saved(x.id), id: x.id, slug: k?.slug || null, name: k?.name, status: "unavailable" }); continue; }
     if (!x.slug) continue;
     remember(x.id, x.slug, x.name);

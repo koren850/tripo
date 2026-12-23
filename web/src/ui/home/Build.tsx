@@ -59,7 +59,11 @@ export function Build({ plan, onBack, onHome, onMade }: { plan: Plan; onBack: ()
     markNew(trip.id);
     setStep("passkey");
   });
-  const go = () => { location.assign(`/${made.current!.slug}/`); };
+  // In place of the steps that led here: Back must not come to a form that would make the trip again.
+  const go = () => {
+    addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); }); // (a browser that kept this page as it was)
+    location.replace(`/${made.current!.slug}/`);
+  };
   const fill = () => attempt(async () => {
     if (!plan.fill) { go(); return; }
     setStep("filling");

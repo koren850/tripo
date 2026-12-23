@@ -19,10 +19,10 @@ export function Checklist() {
   const list = [...places.values()], spots = list.filter((p) => !isStay(p)).length, s = useApp.getState();
   const off = () => { local.set("start", "0"); useApp.setState({ startOff: true }); };
   const steps: [boolean, string, () => void][] = [
-    [list.some(isStay), t("Add where you stay"), () => { useApp.setState({ cat: "all" }); s.openForm(null); }],
+    [list.some(isStay), t("Add where you stay"), () => s.openForm(null, "stay")],
     [spots >= 3, spots && spots < 3 ? t("Add three places ({n} so far)", { n: spots }) : t("Add three places"), () => s.openForm(null)],
-    [others || asked, t("Invite the others"), () => { local.set("asked", "1"); setAsked(true); s.openAdmin("people"); }],
-    ...(area && "caches" in window ? [[saved, t("Save the map on this phone"), () => s.openAdmin("area")] as [boolean, string, () => void]] : []),
+    [others || asked, t("Invite the others"), () => { local.set("asked", "1"); setAsked(true); s.openPeople("list"); }],
+    ...(area && "caches" in window ? [[saved, t("Save the map on this phone"), () => s.openAdmin("area", "list")] as [boolean, string, () => void]] : []),
   ];
   const done = steps.filter(([d]) => d).length, all = done === steps.length;
   useEffect(() => { if (all) { useApp.getState().toast(tt("All set. Have a good trip!")); off(); } }, [all]);
