@@ -1,7 +1,7 @@
 // The scripts a person runs: npm run demo (its trip), npm run setup (with a stand-in for wrangler: nothing reaches
 // Cloudflare) and npm run update (with small repositories made here).
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,22 +36,30 @@ test("the demo's trip: every document is one the app would accept, every photo i
 
 /* ---------- npm run setup ---------- */
 const stub = join(temp, "wrangler.mjs"), log = join(temp, "log");
-writeFileSync(stub, `import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+writeFileSync(stub, `import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const a = process.argv.slice(2), at = a.indexOf("--secrets-file"), how = process.env.HOW;
-appendFileSync(process.env.LOG, JSON.stringify({ a, secret: at > 0 ? JSON.parse(readFileSync(a[at + 1], "utf8")).SETUP_SECRET : undefined }) + "\\n");
-if (a[0] === "whoami") process.exit(how === "stranger" ? 1 : 0);
-if (a[0] === "secret") { if (how === "again") console.log('[{ "name": "SETUP_SECRET", "type": "secret_text" }]'); else { console.error(how === "down" ? "fetch failed" : 'Worker "tripopotamus" not found.'); process.exit(1); } }
+appendFileSync(process.env.LOG, JSON.stringify({ a, account: process.env.CLOUDFLARE_ACCOUNT_ID, secret: at > 0 ? JSON.parse(readFileSync(a[at + 1], "utf8")).SETUP_SECRET : undefined }) + "\\n");
+const state = process.env.LOG + ".state", there = existsSync(state) ? readFileSync(state, "utf8") : "";
+if (a[0] === "login") writeFileSync(state, "in");
+if (a[0] === "whoami") { if (how === "stranger" && !there) process.exit(1); console.log(JSON.stringify({ loggedIn: true, accounts: [{ id: "a1", name: "Anna's own" }, { id: "b2", name: "A client" }].slice(0, how === "two" ? 2 : 1) })); }
+if (a[0] === "secret") { if (there === "lost") { console.error("fetch failed"); process.exit(1); } if (how === "again" || there === "sent") console.log('[{ "name": "SETUP_SECRET", "type": "secret_text" }]'); else { console.error(how === "down" ? "fetch failed" : 'Worker "tripopotamus" not found.'); process.exit(1); } }
+if (a[0] === "deploy" && how === "refused") process.exit(1);
+if (a[0] === "deploy" && how === "lost") { writeFileSync(state, "lost"); process.exit(1); }
+if (a[0] === "deploy" && how === "halfway") { writeFileSync(state, "sent"); process.exit(1); } // uploaded, then no subdomain
+if (a[0] === "deploy" && how === "ctrl-c") { writeFileSync(state, "sent"); console.log("subdomain?"); await new Promise((r) => setTimeout(r, 60_000)); }
 if (a[0] === "deploy") writeFileSync(process.env.WRANGLER_OUTPUT_FILE_PATH, '{"type":"wrangler-session"}\\n{"type":"deploy","targets":["https://tripopotamus.example.workers.dev"]}\\n');
 `);
-const setup = (how) => {
-  writeFileSync(log, "");
-  const r = spawnSync(process.execPath, [script("setup.mjs")], { encoding: "utf8", env: { ...process.env, WRANGLER: stub, HOW: how, LOG: log, SKIP_BUILD: "1" } });
-  return { ...r, calls: readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) };
+const setupEnv = (how) => { const e = { ...process.env, WRANGLER: stub, HOW: how, LOG: log, SKIP_BUILD: "1" }; delete e.CLOUDFLARE_ACCOUNT_ID; return e; };
+const calls = () => readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const setup = (how, { input = "", again = false } = {}) => {
+  writeFileSync(log, ""); if (!again) rmSync(`${log}.state`, { force: true });
+  const r = spawnSync(process.execPath, [script("setup.mjs")], { encoding: "utf8", input, env: setupEnv(how) });
+  return { ...r, calls: calls() };
 };
 test("npm run setup: signs in when needed, sends the site with a new secret, and says where it is", () => {
   const r = setup("stranger"), deploy = r.calls.at(-1);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.calls.map((c) => c.a[0]), ["whoami", "login", "secret", "deploy"]);
+  assert.deepEqual(r.calls.map((c) => c.a[0]), ["whoami", "login", "whoami", "secret", "deploy"]);
   assert.ok(deploy.secret.length >= 20 && r.stdout.includes(deploy.secret), "the secret is shown, once");
   assert.equal(r.stdout.split(deploy.secret).length, 2);
   assert.ok(!deploy.a.join(" ").includes(deploy.secret), "never on the command line");
@@ -60,6 +68,34 @@ test("npm run setup: signs in when needed, sends the site with a new secret, and
 });
 test("npm run setup never replaces the secret of a site that is there, nor when Cloudflare can't say", () => {
   for (const how of ["again", "down"]) { const r = setup(how); assert.equal(r.status, 1, how); assert.ok(!r.calls.some((c) => c.a[0] === "deploy"), how); }
+});
+test("npm run setup: a site that was sent but not finished never leaves its secret unseen", () => {
+  for (const how of ["halfway", "lost"]) {
+    const r = setup(how), { secret } = r.calls.find((c) => c.a[0] === "deploy");
+    assert.equal(r.status, 1); assert.ok(r.stderr.includes(secret), how); assert.match(r.stderr, /npm run deploy/); assert.doesNotMatch(r.stderr, /Nothing is lost/);
+  }
+  setup("halfway");
+  assert.match(setup("halfway", { again: true }).stderr, /has the site already[\s\S]*before you saw the secret[\s\S]*npm run deploy/);
+  const r = setup("refused"), { secret } = r.calls.find((c) => c.a[0] === "deploy");
+  assert.match(r.stderr, /Nothing is lost: run npm run setup again/); assert.ok(!r.stderr.includes(secret), "it was not sent, so there is nothing to keep");
+});
+test("npm run setup: Ctrl+C at wrangler's question still shows the secret and removes its file", { skip: process.platform === "win32" }, async () => {
+  writeFileSync(log, ""); rmSync(`${log}.state`, { force: true });
+  const p = spawn(process.execPath, [script("setup.mjs")], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: setupEnv("ctrl-c") });
+  let out = "", err = "", pressed = false;
+  p.stdout.on("data", (d) => { out += d; if (!pressed && out.includes("subdomain?")) { pressed = true; process.kill(-Number(p.pid), "SIGINT"); } }); // like a terminal: to both
+  p.stderr.on("data", (d) => { err += d; });
+  await new Promise((r) => p.on("close", r));
+  const deploy = calls().find((c) => c.a[0] === "deploy");
+  assert.ok(pressed && err.includes(deploy.secret), out + err);
+  assert.ok(!existsSync(deploy.a[deploy.a.indexOf("--secrets-file") + 1]));
+});
+test("npm run setup: with several accounts it asks for one, and uses it everywhere", () => {
+  const r = setup("two", { input: "7\n2\n" });
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /1 {2}Anna's own\n +2 {2}A client/); assert.match(r.stdout, /Using the account "A client"/);
+  assert.deepEqual(r.calls.map((c) => [c.a[0], c.account]), [["whoami", undefined], ["secret", "b2"], ["deploy", "b2"]]);
+  const none = setup("two");
+  assert.equal(none.status, 1); assert.match(none.stderr, /No account chosen/); assert.ok(!none.calls.some((c) => c.a[0] === "deploy"));
 });
 
 /* ---------- npm run update ---------- */
@@ -110,4 +146,23 @@ test("npm run update: a clash changes nothing, unless asked", () => {
   }
   assert.match(update(copy("which", { history: false }), "v2.0.1").stdout, /to v2\.0\.1/);
   assert.match(update(copy("none", { history: true }), "v9.9.9").stderr, /no release v9\.9\.9/);
+});
+test("npm run update works where git knows no name, and says what git says when it can't go on", () => {
+  const nobody = { ...env, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.useConfigOnly", GIT_CONFIG_VALUE_0: "true" };
+  for (const k of ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"]) delete nobody[k];
+  for (const history of [true, false]) {
+    const dir = copy(`nobody-${history}`, { history }), run = () => spawnSync(process.execPath, [script("update.mjs")], { encoding: "utf8", env: { ...nobody, UPDATE_DIR: dir, UPSTREAM: upstream } });
+    put(dir, { "app.txt": LINES.replace("five", "mine") }); commit(dir, "mine");
+    assert.notEqual(spawnSync("git", ["var", "GIT_COMMITTER_IDENT"], { cwd: dir, env: nobody }).status, 0, "git knows nobody here");
+    // a hook that refuses: not a clash, and nothing stays half done
+    const hook = join(dir, ".git/hooks", history ? "pre-merge-commit" : "pre-commit"), head = git(dir, "rev-parse", "HEAD");
+    mkdirSync(join(dir, ".git/hooks"), { recursive: true }); writeFileSync(hook, "#!/bin/sh\necho not today >&2\nexit 1\n", { mode: 0o755 });
+    const no = run();
+    assert.equal(no.status, 1); assert.match(no.stderr, /Nothing was changed: git could not bring in[\s\S]*not today/); assert.doesNotMatch(no.stderr, /same lines|at .*update\.mjs/);
+    assert.equal(git(dir, "rev-parse", "HEAD"), head); assert.equal(git(dir, "status", "--porcelain"), "");
+    rmSync(hook);
+    const r = run();
+    assert.equal(r.status, 0, r.stderr); assert.equal(git(dir, "status", "--porcelain"), "");
+    assert.equal(git(dir, "log", "-1", "--format=%an, %s"), "npm run update, Update to v2.0.10");
+  }
 });

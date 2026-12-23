@@ -1,4 +1,6 @@
 # Every push to main or to a ci/ branch, and every pull request. Nothing here needs a secret, a Cloudflare account or a deploy.
+# Only in the project itself: the "Deploy to Cloudflare" button copies this file into the repository of everyone who uses it, and
+# they should not get failure mails about commits of their own, nor spend their minutes. (A pull request runs in the project.)
 name: CI
 on:
   push:
@@ -14,6 +16,7 @@ concurrency:
 
 jobs:
   repo:
+    if: github.repository_owner == 'koren850'
     name: Secrets, images, addresses
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -40,6 +43,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --config .gitleaks.toml .
 
   build:
+    if: github.repository_owner == 'koren850'
     name: Types, unit tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -61,6 +65,7 @@ jobs:
   # The tests in browsers and against local servers, in parts that run side by side. Each part asks test/list.mjs for its
   # share, so a new test file runs without a line here (test/unit/list.test.mjs checks that nothing is left out).
   app:
+    if: github.repository_owner == 'koren850'
     name: App tests ${{ matrix.part }} of 3
     needs: [repo, build]
     runs-on: ubuntu-latest

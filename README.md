@@ -43,7 +43,8 @@ npm run demo
 ```
 **You should see** three short steps, then a link. Your browser opens it, or you copy it. Press **Join the trip**, and you are
 Ben, on day 2 of an invented trip to Lisbon. A second link opens the same trip as Mia: put it in a private window beside the
-first, change something in one, and watch the other. Ctrl+C stops it, and nothing is kept.
+first, change something in one, and watch the other. Ctrl+C stops it and removes its data.
+Your browser may keep its own copy of the demo until you clear the site data for `localhost`.
 
 ## Put it on your own free Cloudflare account
 Cloudflare is the company whose computers will run your copy. Its free plan is enough, and it asks for no card. You need a
@@ -59,16 +60,17 @@ You also need a free [GitHub](https://github.com/signup) account, where your cop
    - *Setup secret:* let your password manager make a password of 20 characters or more, and **keep it there**. It is your way
      back in.
 2. **Press Create and deploy.** After some minutes you see your address, like `https://<name>.<you>.workers.dev`.
-3. **Open that address with `/setup` at the end**, paste the setup secret, and press **Create your passkey**. Your phone or
-   computer asks for your fingerprint, face or PIN. That is your key from now on; there is no password.
+3. **Open that address with `/setup` at the end**, paste the setup secret, press **Continue**, then **Create your passkey**. Your phone
+   or computer asks for your fingerprint, face or PIN. That is your key from now on; there is no password.
 
 ### Or from your computer
 In the `tripopotamus` folder from above:
 ```sh
 npm run setup
 ```
-Your browser opens for you to sign in to Cloudflare, and the rest happens by itself. **You should see** "Your site is ready", with
-your address and a setup secret, which is shown only once: save it in your password manager. Then do step 3 above.
+Your browser opens for you to sign in to Cloudflare. If you belong to several accounts, it asks which one; on a new account it
+asks to register a *workers.dev subdomain*: answer yes and choose any name, it becomes part of your address.
+**You should see** "Your site is ready", with your address and a setup secret, which is shown only once: save it in your password manager. Then do step 3 above.
 
 **Settle the address first.** Passkeys, sign-ins and installed apps belong to one address, so changing the name later means signing
 everyone in again. To use another name with `npm run setup`, change `name` in `wrangler.jsonc` before you run it.
@@ -82,6 +84,7 @@ everyone in again. To use another name with `npm run setup`, change `name` in `w
 4. **Invite the others** (below), and press **Save map offline** on your phone.
 
 On a phone, add it to the home screen: iPhone, Share → Add to Home Screen; Android, ⋮ → Install app.
+On an iPhone the new icon asks once for a code: get it in the browser under **Trip info → People → Add a phone**.
 
 ## Four examples
 **A city weekend, two people.** Template *City trip*. Add your hotel and ten places. On the day, the list shows the nearest first, and

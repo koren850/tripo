@@ -8,7 +8,10 @@ with the database `lisbon`, owned by Anna.
 The backup, the zip, the lists and the token are as private as the trip. Keep them in one folder outside the repo:
 ```sh
 umask 077; M=~/lisbon-move; mkdir -p $M
+OLD=~/old-trip-map                                          # the folder of the first version, on your computer
 ```
+The commands below run in the folder of this version. `$OLD/trips/lisbon.toml` is the old trip's own wrangler file, which names its
+database; it exists only in the folder the old site was deployed from.
 
 ## What moves
 Places (deleted ones too), stays, notes, ratings, the brief, settings, categories, filters, languages, photos, people and the
@@ -39,7 +42,7 @@ Save the setup secret in a password manager: it is the way back in for the host.
 ## 2. The backup
 Ask everyone to open the old app once with a connection, so that no edit is still waiting on a phone.
 ```sh
-node scripts/legacy-backup.mjs trips/lisbon.toml lisbon $M/backup
+node scripts/legacy-backup.mjs $OLD/trips/lisbon.toml lisbon $M/backup
 ```
 It only reads, and ends with "The backup is complete." If the trip changed meanwhile, take it again into a new folder.
 
@@ -47,7 +50,7 @@ It only reads, and ends with "The backup is complete." If the trip changed meanw
 In the old app, Admin → People: set each editor to **Can only view**, and make a **New link** for Claude, which disconnects it.
 The owner simply doesn't edit. Do this after the backup: the backup has everyone's real role.
 ```sh
-node scripts/legacy-backup.mjs trips/lisbon.toml lisbon $M/backup --check
+node scripts/legacy-backup.mjs $OLD/trips/lisbon.toml lisbon $M/backup --check
 ```
 "The trip has not changed": go on. (Sign-ins and changes of access don't count.) Otherwise someone edited in between: give the
 editors their role back, and repeat 2 with a new folder.
