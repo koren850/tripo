@@ -125,10 +125,11 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   useEffect(() => () => { gone.current = true; }, []);
   const late = (add: ((v: Values) => Values) | null) => {
     if (!gone.current) return false;
-    if (settled.current) return true; // thrown away, and the photo with it
+    const { signedOut, deleted, toast } = useApp.getState();
+    if (settled.current || signedOut || deleted) return true; // thrown away, and the photo with it; or nothing of the trip may stay here
     const d = draftOf<Values>(id);
     if (add) keepDraft(id, { start: d?.start || start, values: add(d?.values || held.current) });
-    useApp.getState().toast(add ? tt("Kept as a draft") : tt("Upload failed"));
+    toast(add ? tt("Kept as a draft") : tt("Upload failed"));
     return true;
   };
   /** Saved, deleted or thrown away: nothing to keep any more. */
