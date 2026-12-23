@@ -3,7 +3,7 @@
 // screen that isn't on the phone yet, a language chosen offline.   test/local.sh offline
 import { importTrip, openArchive } from "../lib/archive.js";
 import { sampleArchive } from "./fixtures/sample.mjs";
-import { BASE, device, done, emptyTrip, get, invite, must, ok, open, press, sampleTrip, savedMapFiles, savedPhotos, saveMap, sleep, tab, until, waiting } from "./helpers.mjs";
+import { BASE, device, docs, done, emptyTrip, get, invite, must, ok, open, press, sampleTrip, savedMapFiles, savedPhotos, saveMap, sleep, tab, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip(), page = `${BASE}/${t.slug}/`;
 /** A phone that is not signed in yet, so that something can be prepared before the app starts. */
@@ -127,6 +127,22 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await A.ctx.route("**/api/docs?*", async (r) => { const response = await r.fetch(); await sleep(1500); await r.fulfill({ response }); });
   await A.ctx.setOffline(false); await A.live(); await sleep(3000);
   ok("online again it stays, and the person's other devices follow", await until(async () => await known() === "ru") && await shown() === "ru", `${await shown()}, server: ${await known()}`);
+  await A.ctx.close();
+}
+
+{ // …and its texts, when the server is busy at first while the phone says that it is online. (Half a minute is a second here.)
+  const A = await fresh("mia"); let busy = true, asked = 0;
+  await A.p.addInitScript(() => { const wait = window.setTimeout; /** @type {any} */ (window).setTimeout = (f, ms, ...x) => wait(f, ms === 30_000 ? 1000 : ms, ...x); });
+  await A.p.route(/\/assets\/lang-sk/, (r) => { asked++; return busy ? r.fulfill({ status: 503, body: "busy" }) : r.continue(); });
+  await start(A); await A.click("#tripBtn2"); await A.click('#sheet button[lang="sk"]'); await until(() => asked > 0); busy = false;
+  ok("a language's texts come later when the server was busy", await A.until(async () => { const c = await caches.open("tm-lang"); return (await c.keys()).some((k) => /lang-sk/.test(k.url)); }), `asked ${asked} times`);
+  // Photos that others change and remove.
+  await A.toList(); await until(async () => await savedPhotos(A) >= 80); await A.live();
+  const photo = (await get(t, "places", "sample-1")).data.img.slice(6), here = () => A.p.evaluate(async ([id, p]) => (await (await caches.open(`tm-media-${id}`)).keys()).some((r) => r.url.includes(p)), [t.id, photo]);
+  const shows = (await docs(t)).filter((d) => d.col === "places" && !d.deleted && JSON.stringify(d.data).includes(photo));
+  ok("a photo is on the phone", await here(), `${shows.length} places show it`);
+  for (const d of shows) must(await t.api(t.owner, "PATCH", `doc/places/${d.id}`, { ...(d.data.img ? { img: null } : {}), ...(d.data.imgs ? { imgs: null } : {}) }));
+  ok("no place shows it any more: it leaves the phone", await until(async () => !await here(), 40_000));
   await A.ctx.close();
 }
 

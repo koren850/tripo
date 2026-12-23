@@ -210,12 +210,13 @@ export async function saveArea(area: Area, onProgress: (p: Progress) => void = (
 async function save(id: string, area: Area, onProgress: (p: Progress) => void, signal: AbortSignal | undefined, lang: string) {
   const cache = await caches.open(cacheName(id)).catch(() => null);
   if (!cache) throw new SaveError("unsupported");
+  const before = (await savedMap(id))?.bytes ?? 0; // still here until this save is complete
   const { maxBytes, parallel } = OFFLINE_RULES, keep = new Set<string>([NOTE]);
   const letters = new Set([0, 1, 0x20, 0x25]); // Latin, Latin Extended, punctuation, and the ▲ of a peak
   const tiles = areaTiles(area.bounds), counts = { done: 0, total: tiles.length + 4 + letters.size * FONTS.length, bytes: 0 };
   let full = true;
   /** Also finds out whether the map was removed meanwhile (in another tab, or by signing out): what is saved then is lost. */
-  const note = async (state: Saved["state"]) => { if (!await caches.has(cacheName(id))) throw new SaveError("removed"); await cache.put(NOTE, Response.json({ state, bounds: area.bounds, tiles: area.tiles, bytes: counts.bytes, full, at: Date.now() } satisfies Saved)).catch(outOfSpace); };
+  const note = async (state: Saved["state"]) => { if (!await caches.has(cacheName(id))) throw new SaveError("removed"); await cache.put(NOTE, Response.json({ state, bounds: area.bounds, tiles: area.tiles, bytes: state === "partial" ? Math.max(before, counts.bytes) : counts.bytes, full, at: Date.now() } satisfies Saved)).catch(outOfSpace); };
 
   /** One file into the cache (or found there). null: letters the host has no file for (404), which the phone's own font
    *  draws. Any other file must come: the host answers with a tile even where nothing is, so "no" means that it refuses us

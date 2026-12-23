@@ -186,6 +186,13 @@ test("save: the map is removed meanwhile, by another tab or by signing out: it e
   await assert.rejects(saveArea(area(), (p) => { if (p.done === 50) stores.delete("tm-map-aaa"); }), { code: "removed" });
   assert.equal(stores.size, 0); assert.ok(asked.length < 100 && all > 100, `${asked.length} of ${all}`);
 });
+test("save: another area, broken off at its start: the size is that of all that is still on the phone", async () => {
+  reset(); setMapTrip("aaa"); await saveArea(area()); const { bytes } = await savedMap();
+  answer = () => { throw new TypeError("offline"); };
+  await assert.rejects(saveArea(area([[41.88, 12.44], [41.92, 12.5]])), { code: "offline" });
+  const s = await savedMap(); assert.equal(s.state, "partial"); assert.ok(s.bytes >= bytes, `${s.bytes} of ${bytes}`);
+  await mapFile(`t/${areaTiles(CITY).at(-1).join("/")}`);
+});
 test("save: another area replaces the old one", async () => {
   reset(); setMapTrip("aaa"); await saveArea(area());
   const far = [[41.88, 12.44], [41.92, 12.5]]; await saveArea(area(far));
