@@ -1,0 +1,92 @@
+// Letting people in, for owners: one person with an invitation of their own, or a group with one link and its QR code.
+import { useCallback, useEffect, useState } from "react";
+import { useApp } from "../../data/store";
+import { tripTitle } from "../../lib/trip";
+import { t as tt, tn, useT } from "../../i18n";
+import { LIMITS } from "../../../../lib/schema.js";
+import { peopleApi, tripKeys, why, type Invite, type NewLink, type Role } from "./api";
+import { DEVICES, type Shown } from "./PersonRow";
+import { sure } from "./sure";
+import { DAYS, LinkBox, Pick, ROLE, ROLE_MEANS, Wrong, days, until, useWork } from "./ui";
+
+/** What goes with a link that is sent to someone. */
+const message = () => tt("Join our trip map: {title}. Open this link and press “Join the trip”.", { title: tripTitle() });
+
+export function PersonLink({ shown, onDone }: { shown: Shown; onDone: () => void }) {
+  const t = useT(), { person: p } = shown, owner = p.role === "owner" || !!p.owner_until;
+  return (
+    <LinkBox key={shown.join} title={t("Invitation for {name}", { name: p.name })} link={shown.join} message={message()} scan onDone={onDone}>
+      <p>{t("Send it only to {name}, or let them scan it. It works once, until {when}; looking at it doesn’t use it up.", { name: p.name, when: until(shown.expires_at) })}</p>
+      {owner && <p>{t("It is an owner’s invitation: the app then asks them to create a passkey.")}</p>}
+    </LinkBox>
+  );
+}
+
+const roles = (list: Role[]) => list.map((r) => [r, tt(ROLE[r])] as [Role, string]);
+
+export function AddPerson({ tripId, onLink, changed }: { tripId: string; onLink: (l: Shown) => void; changed: () => void }) {
+  const t = useT(), { busy, problem, run } = useWork(), langs = useApp((s) => s.langs), cur = useApp((s) => s.lang);
+  const [name, setName] = useState(""), [role, setRole] = useState<Role>("member"), [lang, setLang] = useState(cur), [max, setMax] = useState<number>(LIMITS.devices.default), [n, setN] = useState<number>(LIMITS.inviteDays.default);
+  const add = async () => {
+    const r = await run(() => sure(tripKeys(tripId), () => peopleApi(tripId).add({ name, role, lang, max_devices: max, days: n })));
+    if (r) { setName(""); onLink(r); }
+    changed();
+  };
+  return (
+    <form className="pblock" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <h3>{t("Invite someone")}</h3>
+      <label className="pfield">{t("Name")}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" /></label>
+      <div className="pfields">
+        <Pick label={t("What they can do")} value={role} options={roles(["viewer", "member", "editor", "owner"])} onChange={setRole} />
+        <Pick label={t("Invitation works for")} value={n} options={DAYS.map((d) => [d, days(d)])} onChange={setN} />
+        <Pick label={t("Devices allowed")} value={max} options={DEVICES.map((d) => [d, String(d)])} onChange={setMax} />
+        {langs.length > 1 && <Pick label={t("Language")} value={lang} options={langs.map((l) => [l.code, l.name])} onChange={setLang} />}
+      </div>
+      <p className="small">{t(ROLE_MEANS[role])}</p>
+      <Wrong text={problem} />
+      <button className="btn primary" disabled={busy || !name.trim()}>{t("Make their invitation")}</button>
+    </form>
+  );
+}
+
+const CAPS = [5, 10, 20, 40, 60];
+/** One link for many people. Off until an owner makes one; a new one ends the one before. */
+export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: unknown; changed: () => void }) {
+  const t = useT(), api = peopleApi(tripId), { busy, problem, run } = useWork();
+  const [live, setLive] = useState<Invite | null | undefined>(undefined), [failed, setFailed] = useState<string | null>(null), [shown, setShown] = useState<NewLink | null>(null), [making, setMaking] = useState(false);
+  const [role, setRole] = useState<Role>("member"), [n, setN] = useState<number>(LIMITS.inviteDays.default), [cap, setCap] = useState(20);
+  const load = useCallback(() => peopleApi(tripId).invites().then((l) => { setLive(l.find((i) => !i.person_id) || null); setFailed(null); }, (e) => setFailed(why(e))), [tripId]);
+  useEffect(() => { load(); }, [load, tick]);
+  const make = async () => {
+    const r = await run(() => sure(tripKeys(tripId), () => api.groupLink({ role, days: n, max_uses: cap })));
+    if (r) { setShown(r); setMaking(false); }
+    load(); changed();
+  };
+  return (
+    <section className="pblock" id="groupLink">
+      <h3>{t("One link for the group")}</h3>
+      <p className="small">{t("For a group chat, or to scan from your screen. Everyone who opens it types a name and joins. Whoever gets the link can join, so give it an end and turn it off when all are in.")}</p>
+      <Wrong text={failed} />
+      {shown && <LinkBox title={t("Link for the group")} link={shown.join} message={message()} scan onDone={() => setShown(null)}><p>{t("Works until {when}.", { when: until(shown.expires_at) })}</p></LinkBox>}
+      {live && <p>{t("On: {role}, until {when}. {used} of {max} used.", { role: t(ROLE[live.role || "viewer"]), when: until(live.expires_at), used: live.uses, max: live.max_uses })}</p>}
+      {making && (
+        <div className="rollbox">
+          <div className="pfields">
+            <Pick label={t("What they can do")} value={role} options={roles(["viewer", "member", "editor"])} onChange={setRole} />
+            <Pick label={t("Works for")} value={n} options={DAYS.map((d) => [d, days(d)])} onChange={setN} />
+            <Pick label={t("For at most")} value={cap} options={CAPS.map((c) => [c, tn(c, "{n} person", "{n} people")])} onChange={setCap} />
+          </div>
+          <p className="small">{t(ROLE_MEANS[role])}{live ? ` ${t("The link that is on now stops working.")}` : ""}</p>
+          <div className="row"><button type="button" className="btn small-btn primary" disabled={busy} onClick={make}>{t("Make the link")}</button><button type="button" className="btn small-btn" onClick={() => setMaking(false)}>{t("Cancel")}</button></div>
+        </div>
+      )}
+      <Wrong text={problem} />
+      {!making && live !== undefined && (
+        <div className="row">
+          <button type="button" className="btn" onClick={() => { setMaking(true); setShown(null); }}>{live ? t("Make a new link…") : t("Make a group link…")}</button>
+          {live && <button type="button" className="btn" disabled={busy} onClick={async () => { await run(() => api.endInvite(live.id), t("The group link is off")); setShown(null); load(); }}>{t("Turn it off")}</button>}
+        </div>
+      )}
+    </section>
+  );
+}

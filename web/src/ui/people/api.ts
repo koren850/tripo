@@ -79,6 +79,7 @@ export function peopleApi(tripId: string) {
 export function why(e: unknown): string {
   const { code, message } = e instanceof Problem ? e : { code: "", message: "" };
   switch (code) {
+    case "said": return message; // the screen's own words
     case "offline": return t("No connection. Try again when you’re online.");
     case "cancelled": return t("Nothing happened: it was cancelled, or this device has no passkey for this.");
     case "no_passkeys": return t("This browser can’t use passkeys. Open the page in Safari, Chrome, Edge or Firefox, on a device with a screen lock.");

@@ -10,3 +10,27 @@
 .addperson{margin:var(--s-2) 0 var(--s-1)}.addperson select{border:1px solid var(--control);border-radius:var(--r-1);background:var(--soft);padding:var(--s-2) var(--s-3);color:var(--ink)}
 .pstay{display:flex;gap:var(--s-2);align-items:center;margin-top:var(--s-2);font-size:var(--t-14);flex-wrap:wrap}
 .pstay select{border:1px solid var(--control);border-radius:var(--r-1);background:var(--soft);padding:var(--s-2) var(--s-2);color:var(--ink);font:inherit;font-size:var(--t-14);max-width:100%}
+/* The People screen, passkeys and getting in (web/src/ui/people/). */
+.people .pblock{margin-top:var(--s-5)}.people h3,.getin h2{font-family:var(--f-display);font-size:var(--t-16);margin:var(--s-4) 0 var(--s-1)}.people .pblock>h3:first-child{margin-top:0}
+.people p,.getin p,.pdialog p{margin:var(--s-1) 0 var(--s-2);overflow-wrap:anywhere}
+.people summary,.getin summary{cursor:pointer;min-height:44px;align-content:center}
+.phead{width:100%;min-height:44px;border:0;background:none;padding:0;text-align:start;cursor:pointer}
+.people .pon{margin-left:0;margin-inline-start:auto}.phead::after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);margin:0 var(--s-1)}.phead[aria-expanded="true"]::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.pbody h4{margin:var(--s-4) 0 var(--s-1);font-size:var(--t-14)}.pbody .small-btn,.devs .small-btn,.rollbox .small-btn,.pfailed .small-btn{margin-top:0}
+.pbody .row,.people .rollbox .row{gap:var(--s-3)}
+.devs li{flex-wrap:wrap}.devs .rollbox{flex:1 0 100%}
+.pfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s-2);margin:var(--s-2) 0}
+.pfield{display:flex;flex-direction:column;gap:var(--s-1);font-size:var(--t-14);color:var(--muted);min-width:0}
+.people .rollbox label.pfield{align-items:stretch;gap:var(--s-1)}
+.pfield input,.pfield select,.getin input{width:100%;border:1px solid var(--control);border-radius:var(--r-1);background:var(--soft);padding:var(--s-2) var(--s-3);color:var(--ink)}
+.rollbox .pfield input,.rollbox .pfield select{background:var(--panel)}
+.pwrong{color:var(--danger);font-size:var(--t-14)}.pfailed{align-items:center}
+.pcode{display:block;text-align:center;font:700 var(--t-24)/1.6 ui-monospace,Menlo,monospace;letter-spacing:.08em;user-select:all}
+.people ol.small{margin:var(--s-2) 0;padding-inline-start:var(--s-4)}
+.qr{display:block;width:min(240px,100%);margin:var(--s-3) auto;border-radius:var(--r-1)}
+.pdialog{width:min(420px,calc(100% - 32px));border:0;border-radius:var(--r-3);padding:var(--s-4);background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.pdialog::backdrop{background:rgba(0,0,0,.45)}.pdialog h2{font-family:var(--f-display);font-size:var(--t-20);margin:0 0 var(--s-2)}
+.getinpage{position:fixed;inset:0;z-index:2000;overflow-y:auto;background:var(--bg);padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.getin{max-width:26rem;margin:0 auto;padding:var(--s-5) var(--s-4)}.getin h1{font-family:var(--f-display);font-size:var(--t-24);line-height:1.25;margin:0 0 var(--s-3)}
+.getin label{display:block;font-size:var(--t-14);color:var(--muted);margin-bottom:var(--s-2)}.getin p{font-size:var(--t-14);color:var(--muted)}.getin .pwrong{color:var(--danger)}.getin .btn{margin-top:var(--s-2)}
+#incode{font:600 var(--t-20)/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em}

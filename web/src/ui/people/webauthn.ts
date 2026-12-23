@@ -36,7 +36,7 @@ export async function createKey(o: CreateOptions) {
   const r = c.response as AuthenticatorAttestationResponse;
   return answer(c, { clientDataJSON: text(r.clientDataJSON), attestationObject: text(r.attestationObject), transports: r.getTransports?.() || [] });
 }
-export async function useKey(o: GetOptions) {
+export async function askKey(o: GetOptions) {
   const c = await ask(() => navigator.credentials.get({ publicKey: { ...o, challenge: bytes(o.challenge), allowCredentials: list(o.allowCredentials) } }));
   const r = c.response as AuthenticatorAssertionResponse;
   return answer(c, { clientDataJSON: text(r.clientDataJSON), authenticatorData: text(r.authenticatorData), signature: text(r.signature), userHandle: r.userHandle ? text(r.userHandle) : undefined });
