@@ -269,6 +269,8 @@ nobody in. Each is shown once.
 - Each trip has a cookie of its own, `__Host-tm_<tripId>`, and checks it itself. The host's is `__Host-tm_host`. A cookie of one trip opens nothing in another.
 - A cookie lasts one year from its last renewal, and is renewed while the device is used (at most every 15 minutes). So a device that nobody uses for a year is signed out.
   An owner can make this shorter with `idleDays`.
+- When a session has ended, its cookie opens nothing, but the server doesn't take it back: such an answer could arrive just after a new sign-in on the same device, and remove the new cookie.
+  Signing out in the app removes it.
 - A person has at most `max_devices` devices (`LIMITS.devices`). Signing in again on a device takes no second place. When there is no place left:
   - **An invitation** shows a page that says so, and is not used up. After signing one device out, the same link still works.
   - **An owner's invitation** is not stopped by the limit, because it is there for phones that were lost. The other devices end when the new passkey is made.

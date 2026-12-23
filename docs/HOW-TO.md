@@ -17,6 +17,7 @@ An assistant may change settings and languages, or delete places, only if an own
 | Add many | **+ → Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
+| Plan a day | Edit → **Day**, **Time** and **Booking reference** (under *More details* for a new place). The card shows the day | `update_place {id, fields: {day: "2027-04-13", time: "20:30", bookRef: "…"}}` |
 | Photo | Edit → **Upload photo** (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
 | Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
 | Delete | open it → **Delete** (owners); **Undo** shows for a moment | `delete_place {id}` |

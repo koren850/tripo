@@ -75,6 +75,8 @@ npm ci
 npm run deploy      # or git push, when Cloudflare builds your site from GitHub (the button)
 ```
 Phones get the new version by themselves: they fetch it in the background and use it the next time the app opens. Tables are changed when a trip is first opened.
+For up to a minute after a deploy Cloudflare answers with files of the old and of the new version in turns. Who opens the site for the first time just then may see "Getting the newest version…" for some seconds: the page
+loads itself again. Phones that have the app already notice nothing.
 There is no going back to an older version after a change of the tables, so export what matters first. The release notes say when that is.
 
 ## Free-plan limits
@@ -125,7 +127,9 @@ until it is so (`until`, `d.has`, `d.says`), and looking for a message that has 
 
 **A deployed copy for testing only** (another name, its own secret, never one with a real trip): `BASE=https://… SETUP_SECRET=… node test/cloud/<name>.mjs`. Each run ends the host's older
 passkeys there and leaves its trips. `browsers`: passkeys in Chromium and cookies in WebKit over https. `live`: sockets after a long silence, many phones at once. `import`: times an
-import (`big-trip.mjs` makes an invented one).
+import (`big-trip.mjs` makes an invented one). `app`: the whole journey of a group. `load`: how long a trip takes to open, and what it costs. `map`: the real map and one real search, with `REAL_MAP=1`.
+Around a deploy, with `DEPLOY=<command that deploys>`: `update` (what the trips hold, sign-ins, passkeys, an open socket), `old-phones` and `new-version` (phones that have the older version open) and
+`rollout` (the first minutes). With `TRIP=<address>` they use a trip that is there already, because each import writes about 950 rows. How to run each one is at the top of its file.
 
 | Test | Checks |
 |---|---|
@@ -134,11 +138,13 @@ import (`big-trip.mjs` makes an invented one).
 | `home` | The home screen for a stranger, a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
-| `two-trips`, `offline-map` | Two trips on one phone stay apart; the map saved for offline. |
+| `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
+| `look` | A trip of real size: the first look, a trip without an area, messages over the form, photos in the history, languages translated in part. |
+| `mixed-files` | The seconds of a deploy, when files of two versions come in turns: the app starts by itself, and the next time too. |
 | `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of `test/local.sh` without names: `TEST_BROWSER=webkit test/local.sh webkit`. |
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
 | `e2e` | Two phones editing live, offline, history and restore, search. |
-| `slow` | What goes wrong only on a slow phone or with quick fingers, made slow on purpose: Back twice, a screen still loading, a better position while the map moves, two messages at once. |
+| `slow` | What goes wrong only on a slow phone or with quick fingers, made slow on purpose: Back twice, Back with the search, the filters or the menu open, a screen still loading, a better position while the map moves, two messages at once. |
 | `requests` | The free-plan request budget per phone. |
 | `crowd` | 1,000 places in one city: which keep a pin and which are dots, what a tap opens, the stay and the open place always in sight, drawing time. |
 | `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, choosing a point, less motion, the rows of the settings, and a wide road trip on a saved map with no connection. |
@@ -149,7 +155,7 @@ import (`big-trip.mjs` makes an invented one).
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
-| `edit` | Two phones edit one place: a save sends only what was changed in the form. |
+| `edit` | Two phones edit one place: a save sends only what was changed in the form. The day, time and booking reference of a place. |
 | `add` | Adding a place by search, link, "Here" or "Drop pin", also offline; drafts; stay dates; importing a file and undoing it. |
 | `assistants` | What assistants may do: the owner's switches, and an app that doesn't speak of assistants until one is connected. |
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out, another person, and a trip that was deleted and brought back. |

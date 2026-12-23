@@ -85,9 +85,11 @@ await A.toList();
 await A.openPlace("tasca"); await A.click("#edit"); await A.has("#f .formbar"); await sleep(500);
 const tall = await A.p.evaluate(() => { const x = document.createElement("div"); x.className = "toast"; x.textContent = "A message"; document.querySelector("#app")?.append(x); const h = x.getBoundingClientRect().height; x.remove(); return h; });
 ok("a message over the form is as high as its words", tall < 60, `${tall} px`);
-must(await t.api(t.owner, "PATCH", "doc/places/city-1", { hours: "9-17" })); await A.has("#toast");
-const news = await A.p.evaluate(() => { const r = document.querySelector("#toast")?.getBoundingClientRect(); return { h: r?.height ?? 0, text: document.querySelector("#toast")?.textContent }; });
-ok("…also the news of someone else's change", news.h > 0 && news.h < 80, JSON.stringify(news));
+const B2 = await open(t, "ben", PHONE); await A.live();
+await B2.api("PATCH", "doc/places/city-1", { hours: "9-17" });
+const news = await A.until(() => { const x = document.querySelector("#toast"); return x && { h: x.getBoundingClientRect().height, text: x.textContent }; });
+ok("…also the news of someone else's change", news && /Ben/.test(news.text) && news.h < 80, JSON.stringify(news));
+await B2.ctx.close();
 await A.toList();
 
 /* ---------- photos in the history ---------- */
@@ -133,6 +135,10 @@ await N.click("#tripBtn2");
 ok("the trip's own words go before the app's", await N.says("h2", "הטיול שלנו"), await N.text("h2"));
 ok("Hebrew: only its own texts are fetched", N.packs.join() === "lang-he", N.packs.join());
 const L = await open(t, "anna", PHONE);
+await W.click("#adminBtn"); await W.has("#at-area");
+const size = (/** @type {string} */ x) => /\d+ MB/.exec(x)?.[0], sizes = async () => [size(await W.text("#at-area")), size(await W.text("#offBtn"))];
+ok("the settings and the button on the map name the same size", await until(async () => { const [a, b] = await sizes(); return !!a && a === b; }), (await sizes()).join(" and "));
+await W.toList();
 await L.click("#adminBtn"); await L.click("#at-langs"); await L.has(".langs select");
 await L.p.selectOption(".langs select", "ru");
 ok("the owner sees that nothing is missing", await L.says(".langs", "Everything is translated."), (await L.text(".langs")).slice(0, 200));

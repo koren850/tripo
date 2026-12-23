@@ -29,6 +29,8 @@ Many trips share one address, so everything has the trip's id in its name. An ed
 | `tm-edits-<id>` | Edits: `op:…` wait to be sent, `no:…` were refused | `web/src/data/outbox.ts` |
 | `tm-gone` | Deleted trips with edits that still wait here, and since when | `web/src/data/here.ts` |
 
+A tab lets go of a database that is being deleted, and opens it again when it is needed (`web/src/data/idb.ts`). Otherwise one tab with a deleted trip open would block every other page that asks for it.
+
 The name `tm-edits-<id>` is also the name of the channel between tabs, and with `.edit` and `.send` that of the locks.
 
 The lock `tm-map-save` has no trip in its name on purpose: this phone saves one map at a time, for whatever trip or tab, because the limit of 4 requests at once to the map's host is for all of them together.
@@ -56,7 +58,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
 
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.place` (a place whose link was opened before signing in; one day), `pt.lang` (the language of pages without a trip).
-**sessionStorage:** `tm.reloaded` (the page was loaded again after a missing file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
+**sessionStorage:** `tm.starts` (how often the page loaded itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
 
 **When it goes.** Signing out, or a deleted trip (410), removes everything of the trip, also its name and drafts, **but not edits that were not sent**, because they are nowhere else. Those of a deleted trip go after 37 days: 30 in
 which it can come back, and a week because this phone may hear of it late. The browser keeps no photos of its own (`no-store`).
@@ -79,6 +81,8 @@ The state is in one Zustand store, `useApp` in `web/src/data/store.ts`. A few va
 phone's position sets `from` in `useLoc`. So a component that shows one of these values must also use the matching one from the store (for texts: `useT()` or `useLangKey()`).
 
 ## Messages between parts
+`static/start.js`, which the page loads before the app, listens to two events of `web/src/main.tsx`: `tm:started`, and `tm:failed` when a part of the app didn't come. It then loads the page again.
+
 Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/MapView.tsx`) listens to both.
 
 | Event | Sent by | The map |
@@ -94,7 +98,7 @@ Two events on `window` reach the map from screens that don't know it. The map (`
 | `/<slug>/#settings` | The settings (`web/src/App.tsx`) |
 | `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
 
-**The back button.** While a screen other than the list is open, there is one more entry in the browser's history, with `history.state.pt = 1`. The phone's back button takes it away, and the app goes one screen back. See
+**The back button.** While a screen other than the list is open, or the menu, the search or the filters over the list (`inside` in `web/src/data/store.ts`), there is one more entry in the browser's history, with `history.state.pt = 1`. The phone's back button takes it away, and the app closes what is on top. See
 `useBackButton` in `web/src/App.tsx`.
 
 ## For the tests
@@ -114,3 +118,4 @@ The page's security policy allows only the hosts named in `lib/geo.js`.
 ## The service worker
 `web/sw.template.js`, for the home page and all trips. It answers a page address from the saved app, so that the app opens without a connection. It never does that for `/join/…`, `/setup`, `/mcp…`, `/t/…` and `/api/…`: those
 answers must come from the server. Each build has its own version, and the one before is kept for tabs that still use it.
+It is installed only when the page and all files are of its own version: in the seconds of a deploy they come from two versions in turns, and a mix that is kept would not start any more. The browser tries again at the next visit.

@@ -128,7 +128,8 @@ const records = (d) => d.p.evaluate(async () => { let n = 0; for (const { name }
 const clean = async (d) => { await sleep(2500); const l = await left(d), n = await records(d), c = (await d.ctx.cookies()).filter((x) => x.name.includes(trip.id)).length; return { yes: !l.caches.length && !l.settings.length && !l.trips?.includes(trip.id) && !n, cookie: c > 0, info: JSON.stringify({ ...l, records: n, cookies: c }) }; };
 let c = await clean(B);
 ok("someone removed has nothing of the trip left on the phone", c.yes, c.info);
-ok("…and not even the sign-in cookie, which opens nothing any more", !c.cookie); // fails on ec63f96: the server never takes a dead cookie back
+// Its cookie may stay (docs/CONTRACTS.md, "Sessions": taking it back could remove the one of a new sign-in), but opens nothing.
+ok("…and a sign-in cookie that is left opens nothing", (await api(B, "GET", "docs")).status === 401 && (await B.ctx.request.get(`${BASE}/api/me/trips`).then((r) => r.json())).trips.every((x) => x.id !== trip.id));
 await people(A); await A.clickText(".people button", /^Sign out…/); await A.clickText(".people .rollbox button", /^Sign out$/);
 ok("Anna signs out", await isOut(A)); c = await clean(A);
 ok("…and nothing of the trip is left on hers", c.yes && !c.cookie, c.info);

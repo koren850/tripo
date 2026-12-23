@@ -72,7 +72,7 @@ if (gone.status === 200) {
   await K.p.goto(`${BASE}/i18n-keys.json`);
   const hold = () => K.p.evaluate((id) => Promise.all([`tm-${id}`, `tm-edits-${id}`].map((name) => new Promise((yes, no) => { const q = indexedDB.open(name); q.onsuccess = () => { (/** @type {any} */ (window).held ||= []).push(q.result); yes(0); }; q.onerror = no; }))), three.id);
   const databases = () => Q.p.evaluate(async (id) => (await indexedDB.databases()).map((d) => d.name || "").filter((n) => n.includes(id)), three.id);
-  const homeIn = async () => { const from = Date.now(); await Q.p.goto(`${BASE}/#trips`); await Q.p.reload(); return await Q.has(`.tcard[data-trip="${two.id}"]`, 15_000) ? Date.now() - from : Infinity; };
+  const homeIn = async () => { const from = Date.now(); await Q.p.goto(`${BASE}/#trips`); await Q.p.reload(); return await Q.says(`.tcard[data-trip="${two.id}"] .tmeta`, "work offline", 15_000) ? Date.now() - from : Infinity; }; // (what this line says is known only once everything has been looked at)
   must(await host.call("DELETE", `/api/trips/${three.id}`));
   await P.has(".signedout", 30_000);
   let ms = await homeIn();

@@ -206,7 +206,7 @@ function joinPage(req, db, kind, { invite, known = true, problem, typed } = /** 
   let strings = {}, config = {};
   if (lang !== "en") strings = JSON.parse(/** @type {any} */ (db.all("SELECT data FROM docs WHERE col = 'i18n' AND id = ? AND deleted = 0", lang)[0])?.data || "{}").strings || {};
   const t = (s, v = {}) => esc((Object.hasOwn(strings, s) && strings[s]) || ready[s] || s).replace(/\{(\w+)\}/g, (m, k) => (k in v ? esc(v[k]) : m));
-  let body = `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p><p><a href="/">${t(TRIPS)}</a></p>`; // (the same link for everyone: it says nothing about any trip)
+  let body = `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p><p style="text-align:center"><a href="/">${t(TRIPS)}</a></p>`; // (the same link for everyone: it says nothing about any trip)
   if (kind === "full") body = `<h1>${t(FULL)}</h1><p>${t(FULL_HOW)}</p>`;
   if (kind === "invite") {
     config = JSON.parse(/** @type {any} */ (db.all("SELECT data FROM docs WHERE col = 'trip' AND id = 'config' AND deleted = 0")[0])?.data || "{}");
