@@ -1,0 +1,7 @@
+{ // for test/unit/auth-runtime.mjs only; never deployed. No compatibility flags, like the app
+  "name": "auth-runtime-site",
+  "main": "site.js",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": { "bindings": [{ "name": "TRIP", "class_name": "Trip" }, { "name": "REGISTRY", "class_name": "Registry" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Trip", "Registry"] }]
+}
