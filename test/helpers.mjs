@@ -136,12 +136,13 @@ export async function freshHost() { const h = await theHost(); setChecked("Regis
 /** An empty trip with its owner's phone (no browser): what test/api/helpers.mjs newTrip gives. */
 export const emptyTrip = async (body) => newTrip(await theHost(), body);
 
-/** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. */
-export async function sampleTrip(name = "Sample trip") {
-  const file = path(STATE, "sample.zip");
-  if (STATE && !existsSync(file)) { const part = `${file}.${process.pid}`; writeFileSync(part, new Uint8Array(await (await sampleArchive()).arrayBuffer())); renameSync(part, file); }
+/** The sample trip (test/fixtures/sample.mjs), imported into a new trip the way the app does it. more: further
+ *  places, as [id, data]. */
+export async function sampleTrip(name = "Sample trip", more = /** @type {[string, any][]} */ ([])) {
+  const file = path(STATE, "sample.zip"), own = more.length > 0; // (with places of its own: made anew)
+  if (STATE && !own && !existsSync(file)) { const part = `${file}.${process.pid}`; writeFileSync(part, new Uint8Array(await (await sampleArchive()).arrayBuffer())); renameSync(part, file); }
   const t = await emptyTrip({ name, owner: "Me" });
-  await importTrip((p, init = {}) => fetch(`${BASE}/t/${t.id}/api/${p}`, { ...init, headers: { ...init.headers, Cookie: t.owner.cookie(), Origin: BASE } }), await openArchive(STATE ? await openAsBlob(file) : await sampleArchive()));
+  await importTrip((p, init = {}) => fetch(`${BASE}/t/${t.id}/api/${p}`, { ...init, headers: { ...init.headers, Cookie: t.owner.cookie(), Origin: BASE } }), await openArchive(STATE && !own ? await openAsBlob(file) : await sampleArchive(more)));
   for (const id of ["anna", "ben"]) must(await t.api(t.owner, "PATCH", `people/${id}`, { max_devices: 5 })); // the tests open several phones each
   return t;
 }

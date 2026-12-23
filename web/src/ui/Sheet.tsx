@@ -1,16 +1,21 @@
 // The bottom sheet that holds every screen on a phone: drag or tap its header to move between closed, half and full;
-// on a wide screen it is a side panel.
+// on a wide screen it is a side panel. By keyboard: the handle is a button (Enter, arrows, Home, End), and the focus follows
+// the screens (lib/focus.ts).
 import { t } from "../i18n";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useFocusOnView } from "../lib/focus";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useApp } from "../data/store";
-import { isWide, setSheetVisible, visFor } from "../lib/layout";
+import { isWide, setSheetVisible, useWide, visFor } from "../lib/layout";
+
+/** A tap on the handle or the header: closed → half → full → half. */
+const cycle = () => { const s = useApp.getState(); s.setSnap(s.snap === 0 ? 1 : s.snap === 1 ? 2 : 1); };
 
 /* Bottom sheet on phones (left panel on wide screens). Moved with transform (GPU). Snaps: closed (thin handle) / half / full.
    Drag the handle or header any time, or anywhere on the sheet while it is not full; when full the list scrolls natively and
    pulling down at the top drags the sheet. Fast flicks jump a snap. A tap on the header cycles closed → half → full → half. */
 export default function Sheet({ head, children, scrollKey, badge }: { head: ReactNode; children: ReactNode; scrollKey: string; badge?: ReactNode }) {
   const sheet = useRef<HTMLElement>(null), grab = useRef<HTMLDivElement>(null), headEl = useRef<HTMLDivElement>(null), sc = useRef<HTMLDivElement>(null);
-  const snap = useApp((s) => s.snap);
+  const snap = useApp((s) => s.snap), wide = useWide();
   const closedRef = useRef(30);
 
   // The sheet's height only changes on resize: measure it then, not on every touch move (that forced a layout each time).
@@ -25,18 +30,34 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
     el.style.setProperty("--ty", H - v + "px");
     app.style.setProperty("--vis", v + "px");
     app.classList.toggle("sheet-high", v > innerHeight * 0.7);
+    app.classList.toggle("sheet-low", v <= C + 4);
     setSheetVisible(v);
   };
   const setH = (n: number) => {
-    if (isWide()) { setSheetVisible(0); return; }
-    closedRef.current = Math.max(30, Math.round(grab.current?.offsetHeight || 30));
+    if (isWide()) { // (also a tablet that was turned: nothing of the drawer may stay behind)
+      const el = sheet.current!;
+      setSheetVisible(0); el.style.removeProperty("--ty"); el.classList.remove("closed", "tall");
+      appEl().classList.remove("sheet-high", "sheet-low");
+      if (sc.current) sc.current.style.touchAction = "";
+      return;
+    }
+    // Closed, only the handle shows, above the strip that a phone keeps for its own swipe up.
+    closedRef.current = Math.max(30, Math.round(grab.current?.offsetHeight || 30)) + (parseFloat(getComputedStyle(sheet.current!).paddingBottom) || 0);
     if (sc.current) sc.current.style.touchAction = n >= 2 ? "pan-y" : "none";
     applyVis(visFor(n, sheetH(), closedRef.current));
   };
   useLayoutEffect(() => { setH(snap); }, [snap]);
   useEffect(() => {
-    const r = () => { hRef.current = 0; isWide() ? sheet.current?.style.removeProperty("--ty") : setH(useApp.getState().snap); };
+    const r = () => { hRef.current = 0; setH(useApp.getState().snap); };
     addEventListener("resize", r); return () => removeEventListener("resize", r);
+  }, []);
+  // The Tab key moved to something below the edge of the screen: bring the drawer up.
+  useEffect(() => {
+    const el = sheet.current!, on = (e: FocusEvent) => {
+      const x = e.target as HTMLElement;
+      if (!isWide() && useApp.getState().snap === 1 && x.matches(":focus-visible") && x.getBoundingClientRect().bottom > innerHeight) useApp.getState().setSnap(2);
+    };
+    el.addEventListener("focusin", on); return () => el.removeEventListener("focusin", on);
   }, []);
   // Each view starts at the top, except the list, which comes back where you left it.
   const pos = useRef<Record<string, number>>({}), keyRef = useRef(scrollKey);
@@ -49,11 +70,13 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
   }, []);
+  useFocusOnView(scrollKey, sheet);
 
   useEffect(() => {
     const el = sheet.current!, list = sc.current!, g = grab.current!, h = headEl.current!;
     type Track = { id?: number; x0: number; y0: number; lastY: number; lastT: number; vel: number; v0: number; drag: boolean; inHead?: boolean; target?: Element; top?: boolean; done?: boolean };
-    let st: Track | null = null, t: Track | null = null, suppress = false;
+    let st: Track | null = null, t: Track | null = null;
+    let quiet = 0, pressed = 0; // until then a click (on the handle: a click there) is only the end of a touch that has done its work
     const cur = () => sheetH() - (parseFloat(el.style.getPropertyValue("--ty")) || 0);
     const startDrag = () => { hRef.current = 0; el.classList.add("dragging"); appEl().classList.add("sheet-dragging"); };
     const track = (o: Track, y: number) => {
@@ -76,6 +99,7 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
       if (s.snap === n) setH(n); else s.setSnap(n);
     };
     const down = (e: PointerEvent) => {
+      quiet = pressed = 0; // a new touch
       if (isWide() || e.button > 0 || st) return;
       const target = e.target as Element;
       if (target.closest("input,select,textarea")) return;
@@ -98,12 +122,14 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
     const up = (e: PointerEvent) => {
       if (!st || e.pointerId !== st.id) return;
       const o = st; st = null;
-      if (o.drag) { suppress = true; setTimeout(() => (suppress = false), 400); settle(e.type === "pointercancel" ? 0 : o.vel); return; }
-      if (e.type === "pointerup" && o.inHead && !o.target!.closest("button,a,label")) {
-        const s = useApp.getState(); s.setSnap(s.snap === 0 ? 1 : s.snap === 1 ? 2 : 1);
+      if (o.drag) { quiet = performance.now() + 400; settle(e.type === "pointercancel" ? 0 : o.vel); return; }
+      // (The handle is a button, but not every tap makes a click: a browser swallows the one right after a fling.)
+      if (e.type === "pointerup" && o.inHead && (o.target!.closest("#handle") || !o.target!.closest("button,a,label"))) {
+        pressed = performance.now() + 400;
+        cycle();
       }
     };
-    const click = (e: MouseEvent) => { if (suppress) { suppress = false; e.preventDefault(); e.stopPropagation(); } };
+    const click = (e: MouseEvent) => { if (performance.now() < ((e.target as Element).closest("#handle") ? Math.max(quiet, pressed) : quiet)) { quiet = pressed = 0; e.preventDefault(); e.stopPropagation(); } };
     const ts = (e: TouchEvent) => {
       t = null;
       if (isWide() || useApp.getState().snap < 2 || e.touches.length > 1) return;
@@ -120,7 +146,7 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
       }
       if (t.drag) { if (e.cancelable) e.preventDefault(); track(t, y); }
     };
-    const te = () => { if (t && t.drag) { suppress = true; setTimeout(() => (suppress = false), 400); settle(t.vel); } t = null; };
+    const te = () => { if (t && t.drag) { quiet = performance.now() + 400; settle(t.vel); } t = null; };
     el.addEventListener("pointerdown", down);
     addEventListener("pointermove", move, { passive: false });
     addEventListener("pointerup", up); addEventListener("pointercancel", up);
@@ -137,11 +163,20 @@ export default function Sheet({ head, children, scrollKey, badge }: { head: Reac
     };
   }, []);
 
+  const keys = (e: ReactKeyboardEvent) => {
+    const to = { ArrowUp: Math.min(2, snap + 1), ArrowDown: Math.max(0, snap - 1), Home: 2, End: 0 }[e.key];
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); useApp.getState().setSnap(to);
+  };
+  const shut = snap === 0 && !wide; // what is off the screen is out of reach for the keyboard and screen readers too
   return (
-    <section className="sheet" id="sheet" ref={sheet} aria-label={t("Places")}>
-      <div className="grab" id="grab" ref={grab}><span />{badge}</div>
-      <div className="sheethead" id="sheethead" ref={headEl}>{head}</div>
-      <div className="scroll" id="scroll" ref={sc}>{children}</div>
+    <section className="sheet" id="sheet" ref={sheet} aria-label={scrollKey === "list" ? t("Places") : t("Panel")}>
+      <div className="grab" id="grab" ref={grab}>
+        <button type="button" className="handle" id="handle" aria-expanded={snap > 0} onClick={cycle} onKeyDown={keys}
+          aria-label={snap === 0 ? t("Panel closed: open it") : snap === 1 ? t("Panel half open: make it full") : t("Panel full: make it smaller")}><span /></button>{badge}
+      </div>
+      <div className="sheethead" id="sheethead" ref={headEl} inert={shut}>{head}</div>
+      <div className="scroll" id="scroll" ref={sc} inert={shut}>{children}</div>
     </section>
   );
 }

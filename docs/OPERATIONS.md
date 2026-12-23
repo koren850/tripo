@@ -100,6 +100,8 @@ import (`big-trip.mjs` makes an invented one).
 | `trip-config` | Smoke test for any trip, local or deployed: name, map area, media, nothing public. |
 | `e2e` | Two phones editing live, offline, history and restore, search. |
 | `requests` | The free-plan request budget per phone. |
+| `crowd` | 1,000 places in one city: which keep a pin and which are dots, what a tap opens, the stay and the open place always in sight, drawing time. |
+| `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, less motion, Admin's tabs, and a wide road trip on a saved map with no connection. |
 | `pinch`, `drawer` | Map gestures and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |

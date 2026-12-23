@@ -37,8 +37,8 @@ const GENERATED = Array.from({ length: 120 }, (_, i) => {
 /** A coloured card with a number. */
 const card = (i, w) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${Math.round(w * 0.66)}"><rect width="100%" height="100%" fill="hsl(${(i * 47) % 360} 55% 55%)"/><circle cx="${(w * (1 + (i % 5))) / 6}" cy="50%" r="${w / 8}" fill="#fff"/></svg>`)).jpeg({ quality: 80 }).toBuffer();
 
-/** The trip as an exported zip file. */
-export async function sampleArchive() {
+/** The trip as an exported zip file. more: further places, as [id, data]. */
+export async function sampleArchive(more = /** @type {[string, any][]} */ ([])) {
   const parts = [], zip = zipTo((c) => parts.push(new Blob([c]))), media = [];
   for (let i = 0; i < PHOTOS; i++) for (const [id, w] of [[photoId(i), 800], [`${photoId(i)}-s`, 192]]) {
     const bytes = new Uint8Array(await card(i, w));
@@ -46,7 +46,7 @@ export async function sampleArchive() {
     media.push({ id, type: "image/jpeg", size: bytes.length, created_at: T0, sha256: createHash("sha256").update(bytes).digest("hex") });
   }
   const languages = ["ru", "uk", "sk"].map((l) => ["i18n", l, JSON.parse(readFileSync(new URL(`../../translations/${l}.json`, import.meta.url), "utf8"))]);
-  const places = [...NAMED, ...GENERATED].map(([id, d]) => ["places", id, { by: "assistant", ...d }]);
+  const places = [...NAMED, ...GENERATED, ...more].map(([id, d]) => ["places", id, { by: "assistant", ...d }]);
   const docs = [["trip", "config", CONFIG], ["trip", "brief", { text: "**Anna & Ben · Sample trip**\n\n## To do\n- Book the river cruise\n\n## Our taste\n- Local food, viewpoints, quirky museums" }], ...languages, ...places]
     .map(([col, id, data], i) => ({ col, id, version: 1, updated_at: T0 + i, data }));
   const history = places.map(([col, doc_id, data], i) => ({ id: i + 1, at: T0 + i, who_id: "anna", who: "Anna", action: "create", col, doc_id, name: data.name, changes: {}, version: 1, data }));

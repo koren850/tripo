@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { blobUrl, catName, col, galleryOf, imgSrc, type Place } from "../lib/places";
 import { useT } from "../i18n";
+import { still } from "../lib/layout";
 import { CatIcon } from "./icons";
 
 export const CatDot = ({ c }: { c: string }) => { useT(); return <span className="cat"><i style={{ background: col(c) }} />{catName(c)}</span>; };
@@ -39,7 +40,7 @@ export function Gallery({ p }: { p: Place }) {
   const strip = useRef<HTMLDivElement>(null);
   if (all.length < 2) return <Photo p={p} cls="hero" />;
   const onScroll = () => { const el = strip.current; if (el) setAt(Math.round(Math.abs(el.scrollLeft) / el.clientWidth)); };
-  const go = (i: number) => { const el = strip.current; if (el) el.scrollTo({ left: (getComputedStyle(el).direction === "rtl" ? -1 : 1) * i * el.clientWidth, behavior: "smooth" }); };
+  const go = (i: number) => { const el = strip.current; if (el) el.scrollTo({ left: (getComputedStyle(el).direction === "rtl" ? -1 : 1) * i * el.clientWidth, behavior: still() ? "auto" : "smooth" }); };
   return (
     <div className="gallery" role="group" aria-roledescription="carousel" aria-label={t("Photos")}>
       <div className="gstrip" ref={strip} onScroll={onScroll}>

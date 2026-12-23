@@ -66,6 +66,9 @@ do it, merges only the fields that were sent, adds a history row with a full sna
 Leaflet handles touches and pins (all pins are one canvas). Under it, MapLibre draws OpenFreeMap's vector tiles, so labels can be in the reader's
 language. The map loads after the list. If it can't be shown, the list and pins still work. Another map service means changing `web/src/map/provider.ts`, the styles, and
 `TILE_HOST` in `lib/geo.js`.
+- **Close together:** where pins would lie on each other, on a stay or on the open place, the less important ones are dots (`web/src/map/declutter.ts`:
+  wishlist, booked, planned, wanted, rating; done ones last). It works in pixels per zoom, so only zooming changes it, and a tap is matched with what is drawn.
+- **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it. Escape goes back.
 
 ## A trip's shape is data
 `tripCategories`, `tripFields` and `tripFilters` in `lib/shared.js` turn a trip's settings into its categories, place fields and filters. The server checks places
