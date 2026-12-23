@@ -1,6 +1,7 @@
 // Search: the query is split into words (with synonyms, e.g. "rain" → indoor places) and matched against each place's
 // name, keywords, category, texts and translations. score() ranks keyword hits first.
 import { FIELDS, fieldText, CATS, catName, tagsOf, subName, vegOk, forWho, isIndoor, isFree, type Place } from "./places";
+import { namesOf } from "./roster";
 import { t } from "../i18n";
 
 const norm = (t?: string) => (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -34,9 +35,9 @@ export function score(p: Place, q: Query): number {
   const tr = p.tr && typeof p.tr === "object" ? Object.values(p.tr) : [];
   const name = norm([p.name, ...tr.map((x) => x?.name)].join(" | ")), tags = tagsOf(p).map(norm), tagTxt = tags.join(" | ");
   const cn = CATS[p.cat] ? catName(p.cat) : "", sn = subName(p.cat, p.sub);
-  const extra = [sn, p.sub, p.vegDish, ...tr.map((x) => x?.vegDish), vegOk(p) ? "vegetarian veggie " + t("Vegetarian") : "", isIndoor(p) ? "indoor rainy day " + t("Indoor") : "", isFree(p) ? "free " + t("Free") : "", ...forWho(p),
+  const extra = [sn, p.sub, p.vegDish, ...tr.map((x) => x?.vegDish), vegOk(p) ? "vegetarian veggie " + t("Vegetarian") : "", isIndoor(p) ? "indoor rainy day " + t("Indoor") : "", isFree(p) ? "free " + t("Free") : "", ...namesOf(forWho(p)),
     ...FIELDS.map((f) => (f.type === "text" || f.type === "choice" ? fieldText(f, p.extra?.[f.key]) : ""))].join(" ");
-  const hay = norm([p.about, p.address, p.tips, p.notes, p.hours, ...tr.flatMap((x) => [x?.about, x?.tips, x?.notes, x?.hours]),
+  const hay = norm([p.about, p.address, p.tips, p.notes, p.hours, ...(Array.isArray(p.links) ? p.links : []).map((l) => l?.title), ...tr.flatMap((x) => [x?.about, x?.tips, x?.notes, x?.hours]),
     cn, cn && t(cn), p.cat, p.must ? "wishlist " + t("Wishlist") : "", p.book ? "book booking reserve tickets " + t("Book ahead") : "", extra].join(" "));
   let sc = 0;
   for (const vs of q.words) {

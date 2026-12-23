@@ -1,10 +1,11 @@
 // The list: its heading, the meet banner, filters, sort and the cards.
 import { useEffect, useState } from "react";
-import { TRIP } from "../../lib/trip";
 import { useApp, prefs, fxCount, NO_FX } from "../../data/store";
 import { useVisible, type Row } from "../../lib/visible";
 import { quickLabel, origin } from "../../lib/places";
-import { tn, useT, locale, useLangKey } from "../../i18n";
+import { hhmm, liveMeets } from "../../lib/meets";
+import { nameOf, useRoster } from "../../lib/roster";
+import { tn, useT, useLangKey } from "../../i18n";
 import { Icon } from "../icons";
 import { Card } from "./Card";
 import { FilterPanel, useQuick } from "./FilterPanel";
@@ -30,12 +31,12 @@ function MeetBanner() {
   const all = useApp((s) => s.meets);
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(i); }, []);
-  const live = all.filter((m) => m.until > Date.now()).sort((a, b) => b.at - a.at);
+  useRoster();
+  const live = liveMeets(all);
   if (!live.length) return null;
-  const time = (ms: number) => new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }).format(new Date(ms));
   return (
     <div className="meetbar" role="region">
-      {live.map((m) => <button key={m.id} className="meetrow" onClick={() => useApp.setState({ view: "meet", meetSel: m.id, snap: 2 })}>📍 <b>{m.by}</b> · {time(m.at)}{m.note ? ` · ${m.note}` : ""}</button>)}
+      {live.map((m) => <button key={m.id} className="meetrow" onClick={() => useApp.setState({ view: "meet", meetSel: m.id, snap: 2 })}>📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}{m.note ? ` · ${m.note}` : ""}</button>)}
     </div>
   );
 }

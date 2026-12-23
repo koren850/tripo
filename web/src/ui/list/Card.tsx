@@ -4,8 +4,8 @@ import { useApp } from "../../data/store";
 import { matchedTags, type Query } from "../../lib/search";
 import { subName, walk, walkTxt, type Place } from "../../lib/places";
 import { field, useT } from "../../i18n";
-import { BookBadge, CatDot, ClaudeBadge, Photo } from "../bits";
-import { CrowdDot, Facts, Stars, VegBadge } from "./badges";
+import { BookBadge, CatDot, Photo } from "../bits";
+import { AssistantBadge, CrowdDot, Facts, Stars, VegBadge } from "./badges";
 
 export const Card = memo(function Card({ id, p, q, bookMode }: { id: string; p: Place; q: Query; bookMode: boolean; lang: string; from: string }) {
   const t = useT();
@@ -24,7 +24,7 @@ export const Card = memo(function Card({ id, p, q, bookMode }: { id: string; p: 
           {p.done && <span className="badge b-done">✓ {t("Done")}</span>}
           {p.status === "check" && <span className="badge b-check">{t("Double-check")}</span>}
           {p.status === "closed" && <span className="badge b-check">{t("Closed")}</span>}
-          <BookBadge p={p} /><ClaudeBadge p={p} />
+          <BookBadge p={p} /><AssistantBadge p={p} />
           {matchedTags(p, q).map((tg) => <span key={tg} className="tagm">{tg}</span>)}
         </div>
         {bookMode && p.bookHow && !p.booked ? <div className="line2">{field(p, "bookHow")}</div> : !p.short && <div className="line2">{field(p, "about")}</div>}

@@ -1,5 +1,6 @@
 import { useApp } from "../../data/store";
 import { dirUrl, gmapsUrl, hasPos, stayLabel, walk, walkTxt, type Place } from "../../lib/places";
+import { namesOf, useMyId, useRoster } from "../../lib/roster";
 import { field, names, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { CatDot, Photo } from "../bits";
@@ -10,8 +11,9 @@ import { Address, EditRow } from "./parts";
 /** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
 export function StayBody({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
   const t = useT();
-  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), from = useFrom();
-  const guests = Array.isArray(p.guests) ? p.guests : [];
+  const me = useMyId(), homeId = useApp((s) => s.homeId), from = useFrom();
+  useRoster();
+  const guests = namesOf(p.guests);
   const w = from.phone || id !== homeId ? walkTxt(walk(p)) : "";
   return (
     <>

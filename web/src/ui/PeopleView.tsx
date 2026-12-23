@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { tripTitle } from "../lib/trip";
 import { useApp } from "../data/store";
 import { db, people, type Person } from "../data/sync";
-import { isStay, stayLabel, personColor } from "../lib/places";
+import { ASSISTANT_COLOR, isStay, listChanges, stayLabel, personColor } from "../lib/places";
+import { useMyId, useRoster } from "../lib/roster";
 import { locale, t as tt, tk, tn, useT } from "../i18n";
 import { BackBtn } from "./views";
 
@@ -17,7 +18,8 @@ export const ago = (ms?: number | null) => {
   return m < 2 ? tt("just now") : m < 60 ? tn(m, "{n} min ago", "{n} min ago") : m < 1440 ? tn(Math.round(m / 60), "{n} h ago", "{n} h ago")
     : new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: TRIP.tz }).format(new Date(ms));
 };
-const ROLE: Record<string, string> = { owner: tk("Admin"), editor: tk("Can edit"), viewer: tk("Can only view"), claude: tk("Claude connector") };
+const ROLE: Record<string, string> = { owner: tk("Admin"), editor: tk("Can edit"), member: tk("Can mark places done and write notes"), viewer: tk("Can only view"), assistant: tk("Assistant"), claude: tk("Claude connector") };
+const isBot = (p: Person) => p.role === "assistant" || p.role === "claude";
 
 /** A link shown once, with copy and share (WhatsApp etc.). */
 function LinkBox({ who, link, onDone }: { who: string; link: string; onDone: () => void }) {
@@ -40,20 +42,21 @@ function LinkBox({ who, link, onDone }: { who: string; link: string; onDone: () 
   );
 }
 
+/** Put a person (by id) in one stay, and take them out of the others. */
+function moveTo(person: string, to: string) {
+  for (const [id, p] of useApp.getState().places) {
+    if (!isStay(p)) continue;
+    const was = Array.isArray(p.guests) ? p.guests : [], now = was.filter((x) => x !== person);
+    const change = listChanges({ guests: [was, id === to ? [...now, person] : now] });
+    if (Object.keys(change).length) db.patchPlace(id, change);
+  }
+}
 /** Which stay a person sleeps at (stored on the stay as `guests`, so it syncs and is in the history). */
-function StayPicker({ name, stays, current }: { name: string; stays: [string, string][]; current: string }) {
+function StayPicker({ person, stays, current }: { person: string; stays: [string, string][]; current: string }) {
   const t = useT();
-  const move = (to: string) => {
-    const places = useApp.getState().places;
-    for (const [id] of stays) {
-      const g: string[] = Array.isArray(places.get(id)?.guests) ? places.get(id)!.guests! : [];
-      if (id === to && !g.includes(name)) db.patchPlace(id, { guests: [...g, name] });
-      if (id !== to && g.includes(name)) db.patchPlace(id, { guests: g.filter((x) => x !== name) });
-    }
-  };
   return (
     <label className="pstay">{t("Stays at")}
-      <select value={current} onChange={(e) => move(e.target.value)}>
+      <select value={current} onChange={(e) => moveTo(person, e.target.value)}>
         <option value="">{t("Not set")}</option>
         {stays.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select>
@@ -64,9 +67,10 @@ function StayPicker({ name, stays, current }: { name: string; stays: [string, st
 export default function PeopleBody() {
   const LANGS = useApp((s) => s.langs);
   const t = useT();
-  const role = useApp((s) => s.role), me = useApp((s) => s.me), mine = useApp((s) => s.mySession), tick = useApp((s) => s.peopleTick), online = useApp((s) => s.onlineDevices);
+  const role = useApp((s) => s.role), me = useMyId(), mine = useApp((s) => s.mySession), tick = useApp((s) => s.peopleTick), online = useApp((s) => s.onlineDevices);
   const places = useApp((s) => s.places), cur = useApp((s) => s.lang);
   const owner = role === "owner";
+  useRoster(); // the stays are called by their guests
   const [list, setList] = useState<Person[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [link, setLink] = useState<{ who: string; link: string } | null>(null);
@@ -78,7 +82,7 @@ export default function PeopleBody() {
   const [newLinks, setNewLinks] = useState<{ name: string; link: string }[] | null>(null);
   const toast = useApp.getState().toast;
   const stays = [...places].filter(([, p]) => isStay(p)).map(([id, p]) => [id, stayLabel(p, null)] as [string, string]);
-  const stayOf = (n: string) => stays.find(([id]) => places.get(id)?.guests?.includes(n))?.[0] || "";
+  const stayOf = (person: string) => stays.find(([id]) => places.get(id)?.guests?.includes(person))?.[0] || "";
 
   const load = useCallback(() => people.list().then((l) => { setList(l); setErr(null); }).catch(() => setErr(navigator.onLine ? tt("Couldn’t load people.") : tt("People needs a connection."))), []);
   useEffect(() => { load(); }, [load, tick]);
@@ -100,12 +104,12 @@ export default function PeopleBody() {
       {owner && !link && (
         <form className="form addperson" onSubmit={(e) => {
           e.preventDefault(); const n = name.trim(); if (!n) return;
-          act(async () => { const r = await people.add(n, newRole, newLang, newMax); if (newStay) { const g = places.get(newStay)?.guests || []; db.patchPlace(newStay, { guests: [...g, n] }); } return r; }, n);
+          act(async () => { const r = await people.add(n, newRole, newLang, newMax); if (newStay) moveTo(r.person.id, newStay); return r; }, n);
           setName(""); setNewStay(""); setNewMax(2);
         }}>
           <label>{t("Add someone")}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t("Name, e.g. Mom")} /></label>
           <div className="row">
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value)} aria-label={t("What they can do")}><option value="viewer">{t("Can only view")}</option><option value="editor">{t("Can edit")}</option></select>
+            <select value={newRole} onChange={(e) => setNewRole(e.target.value)} aria-label={t("What they can do")}><option value="viewer">{t("Can only view")}</option><option value="member">{t("Can mark places done and write notes")}</option><option value="editor">{t("Can edit")}</option></select>
             <select value={newLang} onChange={(e) => setNewLang(e.target.value)} aria-label={t("Language")}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
             <select value={newMax} onChange={(e) => setNewMax(Number(e.target.value))} aria-label={t("Devices allowed")}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{tn(n, "{n} device", "{n} devices")}</option>)}</select>
             {stays.length > 0 && <select value={newStay} onChange={(e) => setNewStay(e.target.value)} aria-label={t("Stays at")}><option value="">{t("Stays at…")}</option>{stays.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>}
@@ -118,11 +122,11 @@ export default function PeopleBody() {
         return (
           <article key={p.id} className="prow">
             <div className="ptop">
-              <span className="achip" style={{ background: personColor(p.name) || undefined }}>{p.name}</span>
-              <span className="small">{t(ROLE[p.role] || p.role)}{p.name === me ? " · " + t("you") : ""}{p.lang && p.role !== "claude" ? " · " + (LANGS.find((l) => l.code === p.lang)?.name || p.lang) : ""}</span>
-              {owner && p.role !== "claude" && <span className={`pon${on ? " on" : ""}${devs.length > (p.max_devices ?? 2) ? " over" : ""}`}>{on ? `● ${tn(on, "{n} online", "{n} online")} · ` : ""}{t("{n} of {max} devices", { n: String(devs.length), max: String(p.max_devices ?? 2) })}</span>}
+              <span className="achip" style={{ background: isBot(p) ? ASSISTANT_COLOR : personColor(p.id) }}>{p.name}</span>
+              <span className="small">{t(ROLE[p.role] || p.role)}{p.id === me ? " · " + t("you") : ""}{p.lang && !isBot(p) ? " · " + (LANGS.find((l) => l.code === p.lang)?.name || p.lang) : ""}</span>
+              {owner && !isBot(p) && <span className={`pon${on ? " on" : ""}${devs.length > (p.max_devices ?? 2) ? " over" : ""}`}>{on ? `● ${tn(on, "{n} online", "{n} online")} · ` : ""}{t("{n} of {max} devices", { n: String(devs.length), max: String(p.max_devices ?? 2) })}</span>}
             </div>
-            {owner && p.role !== "claude" && stays.length > 0 && <StayPicker name={p.name} stays={stays} current={stayOf(p.name)} />}
+            {owner && !isBot(p) && stays.length > 0 && <StayPicker person={p.id} stays={stays} current={stayOf(p.id)} />}
             {owner && devs.length > 0 && (
               <ul className="devs">
                 {devs.map((d) => (
@@ -136,24 +140,24 @@ export default function PeopleBody() {
             )}
             {owner && (
               <div className="row pact">
-                <button className="btn small-btn" aria-expanded={roll === p.id} onClick={() => p.role === "claude" ? act(() => people.newLink(p.id), p.name) : (setRoll(roll === p.id ? null : p.id), setRollOut(false))}>{t("New link")}</button>
-                {p.role !== "claude" && p.name !== me && (
+                <button className="btn small-btn" aria-expanded={roll === p.id} onClick={() => isBot(p) ? act(() => people.newLink(p.id), p.name) : (setRoll(roll === p.id ? null : p.id), setRollOut(false))}>{t("New link")}</button>
+                {!isBot(p) && p.id !== me && (
                   <select className="btn small-btn" value={p.lang || "en"} aria-label={t("Language")} onChange={(e) => act(() => people.setLang(p.id, e.target.value), t("Saved"))}>
                     {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
                   </select>
                 )}
-                {p.role !== "claude" && (
+                {!isBot(p) && (
                   <select className="btn small-btn" value={p.max_devices ?? 2} aria-label={t("Devices allowed")} onChange={(e) => act(() => people.setMaxDevices(p.id, Number(e.target.value)), t("Saved"))}>
                     {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{t("max {n}", { n: String(n) })}</option>)}
                   </select>
                 )}
-                {p.role !== "claude" && devs.length > 0 && p.name !== me && <button className="btn small-btn" onClick={() => act(() => people.signOutAll(p.id), t("Signed out all of {name}’s devices", { name: p.name }))}>{t("Sign out all")}</button>}
-                {p.role !== "claude" && (
+                {!isBot(p) && devs.length > 0 && p.id !== me && <button className="btn small-btn" onClick={() => act(() => people.signOutAll(p.id), t("Signed out all of {name}’s devices", { name: p.name }))}>{t("Sign out all")}</button>}
+                {!isBot(p) && (
                   <select className="btn small-btn" value={p.role} aria-label={t("What they can do")} onChange={(e) => act(() => people.setRole(p.id, e.target.value), t("Saved"))}>
-                    <option value="viewer">{t("Can only view")}</option><option value="editor">{t("Can edit")}</option><option value="owner">{t("Admin")}</option>
+                    <option value="viewer">{t("Can only view")}</option><option value="member">{t("Can mark places done and write notes")}</option><option value="editor">{t("Can edit")}</option><option value="owner">{t("Admin")}</option>
                   </select>
                 )}
-                {p.role !== "claude" && <button className="btn small-btn" onClick={() => setRenaming({ id: p.id, name: p.name })}>{t("Rename")}</button>}
+                {!isBot(p) && <button className="btn small-btn" onClick={() => setRenaming({ id: p.id, name: p.name })}>{t("Rename")}</button>}
                 {p.role !== "owner" && (confirm === p.id
                   ? <><button className="btn small-btn danger" onClick={() => act(() => people.revoke(p.id), t("{name} removed", { name: p.name }))}>{t("Remove {name}?", { name: p.name })}</button><button className="btn small-btn" onClick={() => setConfirm(null)}>{t("Keep")}</button></>
                   : <button className="btn small-btn danger" onClick={() => setConfirm(p.id)}>{t("Remove")}</button>)}
@@ -162,16 +166,16 @@ export default function PeopleBody() {
             {owner && renaming?.id === p.id && (
               <form className="rollbox" onSubmit={(e) => { e.preventDefault(); const n = renaming.name.trim(); setRenaming(null); if (n && n !== p.name) act(() => people.rename(p.id, n), t("Saved")); }}>
                 <label className="small">{t("New name")}<input value={renaming.name} onChange={(e) => setRenaming({ id: p.id, name: e.target.value })} maxLength={40} autoFocus /></label>
-                <p className="small">{t("Where they stay and the places for them follow. The history keeps the old name.")}</p>
+                <p className="small">{t("The new name shows everywhere, also in the history.")}</p>
                 <div className="row"><button className="btn small-btn primary">{t("Save")}</button><button type="button" className="btn small-btn" onClick={() => setRenaming(null)}>{t("Cancel")}</button></div>
               </form>
             )}
             {owner && roll === p.id && (
               <div className="rollbox">
                 <p className="small">{t("{name}’s current link will stop working. Opening it will say it has expired and to ask you for a new one.", { name: p.name })}</p>
-                {p.name !== me && <label className="small"><input type="checkbox" checked={rollOut} onChange={(e) => setRollOut(e.target.checked)} /> {t("Also sign out their devices (they’ll need the new link)")}</label>}
+                {p.id !== me && <label className="small"><input type="checkbox" checked={rollOut} onChange={(e) => setRollOut(e.target.checked)} /> {t("Also sign out their devices (they’ll need the new link)")}</label>}
                 <div className="row">
-                  <button className="btn small-btn primary" onClick={() => { const out = rollOut && p.name !== me; setRoll(null); act(() => people.newLink(p.id, out), p.name); }}>{t("Make the new link")}</button>
+                  <button className="btn small-btn primary" onClick={() => { const out = rollOut && p.id !== me; setRoll(null); act(() => people.newLink(p.id, out), p.name); }}>{t("Make the new link")}</button>
                   <button className="btn small-btn" onClick={() => setRoll(null)}>{t("Cancel")}</button>
                 </div>
               </div>

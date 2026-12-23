@@ -1,11 +1,12 @@
 // Add or edit a place. Only changed fields are sent; editing in another language than the place's own saves a
-// translation instead of changing the original.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+// translation instead of changing the original. A member of the trip gets only what a member may change: notes and done.
+import { useRef, useState, type FormEvent } from "react";
 import { TRIP, tripCity } from "../lib/trip";
 import { useApp } from "../data/store";
-import { db, uploadPhoto, people } from "../data/sync";
+import { db, uploadPhoto } from "../data/sync";
+import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
-import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, forWho, type Place } from "../lib/places";
+import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
 import { field, lang, useT } from "../i18n";
 import { BackBtn } from "./views";
 import { pinFromLink, isLink } from "../../../lib/maplink.js";
@@ -33,7 +34,7 @@ function changed(before: Record<string, unknown>, after: Record<string, unknown>
 export default function FormBody() {
   const t = useT();
   const id = useApp((s) => s.formId);
-  const isOwner = useApp((s) => s.role === "owner");
+  const role = useApp((s) => s.role), isOwner = role === "owner";
   const start = useRef<Place>(id ? { ...useApp.getState().places.get(id)! } : blank(useApp.getState().cat)).current;
   const L = lang(), base = start.srcLang || "en", inBase = !id || L === base;
   const [f, setF] = useState(() => ({
@@ -46,7 +47,7 @@ export default function FormBody() {
   // the trip's own fields, as typed (numbers parsed on save; yes/no and choices by key)
   const [extra, setExtra] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(start.extra || {}).filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === "boolean" ? (v ? "yes" : "no") : String(v)])));
   const [forList, setFor] = useState<string[]>(forWho(start));
-  const [everyone, setEveryone] = useState<string[]>([]);
+  const everyone = useRoster();
   const [ll, setLL] = useState<{ lat: number; lng: number } | null>(start.lat != null && start.lng != null ? { lat: start.lat, lng: start.lng } : null);
   const [img, setImg] = useState(start.img || "");
   const [photoMsg, setPhotoMsg] = useState(start.img ? t("Has a photo") : t("No photo"));
@@ -61,7 +62,6 @@ export default function FormBody() {
   // Everything the form holds, and (from the first render) what it held when it was opened.
   const values = { f, guests, forList, ll, img, imgs, extra };
   const opened = useRef(values).current;
-  useEffect(() => { people.list().then((l) => setEveryone(l.filter((p) => !p.revoked_at && p.role !== "claude").map((p) => p.name))).catch(() => {}); }, []);
   const up = (k: keyof typeof f) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
     setF((o) => ({ ...o, [k]: e.target.type === "checkbox" ? !!e.target.checked : e.target.value }));
   const toast = useApp.getState().toast;
@@ -95,75 +95,90 @@ export default function FormBody() {
     setGalMsg(""); } finally { setUploading((n) => n - 1); }
   };
 
-  /** The place fields a set of form values stands for: what to save, and (for the opened values) what to compare with. */
-  const toSave = ({ f, guests, forList, ll, img, imgs, extra }: typeof values) => {
+  /** What a set of form values stands for: to save, and (for the opened values) to compare with. */
+  const toSave = ({ f, ll, img, extra }: typeof values) => {
     const url = f.bookUrl.trim(), stay = f.cat === "stay";
     const text: Record<string, string> = { name: f.name.trim(), about: f.about.trim(), hours: f.hours.trim(), tips: f.tips.trim(), notes: f.notes.trim(), bookHow: f.bookHow.trim() };
     const body: Record<string, unknown> = {
       cat: f.cat, address: f.address.trim(),
-      tags: [...new Set(f.tags.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))].slice(0, 40),
       must: stay ? false : f.must, book: stay ? false : f.book, booked: stay ? false : f.booked, done: stay ? false : f.done,
-      bookUrl: /^https?:\/\//i.test(url) ? url : "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img, imgs: imgs.length ? imgs : null,
-      ...(stay ? { guests, stayType: f.stayType, from: f.from || null, to: f.from && f.to && f.to >= f.from ? f.to : null } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, for: forList, veg: f.veg || null, crowd: f.crowd || null }),
+      bookUrl: /^https?:\/\//i.test(url) ? url : "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img,
+      ...(stay ? { stayType: f.stayType, from: f.from || null, to: f.from && f.to && f.to >= f.from ? f.to : null } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, veg: f.veg || null, crowd: f.crowd || null }),
     };
-    if (FIELDS.length) {
-      const ex: Record<string, unknown> = { ...(start.extra || {}) };
-      for (const fd of fieldsFor(f.cat)) {
-        const raw = (extra[fd.key] ?? "").trim();
-        const n = Number(raw.replace(",", "."));
-        ex[fd.key] = !raw ? null : fd.type === "number" ? (Number.isFinite(n) ? n : null) : fd.type === "yesno" ? raw === "yes" : raw.slice(0, 200);
-      }
-      const kept = Object.fromEntries(Object.entries(ex).filter(([, v]) => v != null));
-      body.extra = Object.keys(kept).length ? kept : null;
+    const own: Record<string, unknown> = {}; // the trip's own fields
+    for (const fd of fieldsFor(f.cat)) {
+      const raw = (extra[fd.key] ?? "").trim(), n = Number(raw.replace(",", "."));
+      own[fd.key] = !raw ? null : fd.type === "number" ? (Number.isFinite(n) ? n : null) : fd.type === "yesno" ? raw === "yes" : raw.slice(0, 200);
     }
-    return { text, body };
+    return { text, body, own };
+  };
+  /** The lists, each [as stored, as wanted]. */
+  const lists = () => {
+    const was = tagsOf(start);
+    return {
+      tags: (f.tags === opened.f.tags ? [was, was] : [was, typedTags(f.tags, was)]) as [string[], string[]],
+      imgs: [opened.imgs, imgs] as [string[], string[]],
+      ...(stay ? { guests: [opened.guests, guests] as [string[], string[]] } : { for: [opened.forList, forList] as [string[], string[]] }),
+    };
   };
 
   const submit = (e: FormEvent) => {
-    if (uploading) { e.preventDefault(); return; } // a photo is still uploading: saving now would leave it out
     e.preventDefault();
+    if (uploading) return; // a photo is still uploading: saving now would leave it out
     useApp.setState({ picking: null });
-    const name = f.name.trim(), address = f.address.trim();
-    if (!name) return toast(t("Give it a name"));
-    const { text, body } = toSave(values);
-    if (inBase) Object.assign(body, text);
-    const gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((start.name && !inBase ? start.name : name) + ", " + (address || TRIP.city))}`;
+    if (!f.name.trim()) return toast(t("Give it a name"));
+    const { text, body, own } = toSave(values);
     if (id) {
-      const before = toSave(opened);
-      if (inBase) Object.assign(before.body, before.text);
+      const before = toSave(opened), now = useApp.getState().places.get(id);
+      if (inBase) { Object.assign(body, text); Object.assign(before.body, before.text); }
       const diff = changed(before.body, body);
       // A pin is one thing: half of it could be put together with half of a pin someone else set meanwhile.
       if ("lat" in diff || "lng" in diff) { diff.lat = body.lat; diff.lng = body.lng; }
       // These two can be stored in a form that toSave drops (a link without http, a check-out without a check-in), so
       // "before" looks empty. What was typed decides, or clearing such a value would save nothing.
-      if (f.bookUrl !== opened.f.bookUrl && "bookUrl" in body) diff.bookUrl = body.bookUrl;
+      if (f.bookUrl !== opened.f.bookUrl) diff.bookUrl = body.bookUrl;
       if (f.to !== opened.f.to && "to" in body) diff.to = body.to;
-      // A new map search only for a new name (the original one) or address; otherwise the stored link stays.
-      if ((inBase && name !== before.text.name) || address !== before.body.address) diff.gmaps = gmaps;
-      // Custom fields travel as one object: put the ones changed here on top of the place as it is now.
-      if ("extra" in diff) {
-        const ex: Record<string, unknown> = { ...(useApp.getState().places.get(id)?.extra || {}) };
-        const was = (before.body.extra || {}) as Record<string, unknown>, now = (body.extra || {}) as Record<string, unknown>;
-        for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) if (was[k] !== now[k]) now[k] === undefined ? delete ex[k] : (ex[k] = now[k]);
-        diff.extra = Object.keys(ex).length ? ex : null;
-      }
+      // The stored map link was for the old name or address: without one the app searches for the new ones (gmapsUrl).
+      if (now?.gmaps && ((inBase && text.name !== before.text.name) || body.address !== before.body.address)) diff.gmaps = null;
+      // Merged by the server per field, like the translations: only the ones changed here, null to remove one.
+      const mineOwn = Object.fromEntries(Object.entries(own).filter(([k, v]) => !same(before.own[k], v) || (v === false) !== (before.own[k] === false)));
+      if (Object.keys(mineOwn).length) diff.extra = mineOwn;
       if (!inBase) {
         // Editing in another language: save what changed as this language's translation; the original stays.
-        // The server merges tr per language and field, so only the changed translations are sent.
         const mine: Record<string, string> = {};
         for (const k of TEXT) if (text[k] !== before.text[k]) mine[k] = text[k];
         if (Object.keys(mine).length) diff.tr = { [L]: mine };
       }
+      Object.assign(diff, listChanges(lists()));
       if (Object.keys(diff).length) db.patchPlace(id, diff);
       useApp.setState({ view: "detail", sel: id });
       toast(Object.keys(diff).length ? t("Saved") : t("No changes"));
     } else {
-      const nid = "u-" + Date.now().toString(36);
-      db.createPlace(nid, { ...body, gmaps, ...(L !== "en" ? { srcLang: L } : {}), order: Date.now(), status: stay ? "ok" : "check", note: stay ? "" : t("Added by us, not verified yet."), reels: [], fav: false });
+      const nid = "u-" + crypto.randomUUID();
+      const extras = Object.fromEntries(Object.entries(own).filter(([, v]) => v != null));
+      const all: Record<string, unknown> = {
+        ...body, ...text, ...Object.fromEntries(Object.entries(lists()).map(([k, [, v]]) => [k, v])),
+        ...(Object.keys(extras).length ? { extra: extras } : {}), ...(L !== "en" ? { srcLang: L } : {}),
+        order: Date.now(), status: stay ? "ok" : "check", note: stay ? "" : t("Added by us, not verified yet."),
+      };
+      db.createPlace(nid, Object.fromEntries(Object.entries(all).filter(([, v]) => norm(v) !== null)));
       useApp.setState({ view: "detail", sel: nid });
       toast(ll ? t("Saved") : t("Saved. Add a pin so it shows on the map"));
     }
   };
+
+  // (Someone else's change of the notes meanwhile is noticed by db.patchPlace: "Not saved" then shows both texts.)
+  const notesField = <label>{t("Our notes")}<textarea id="f-notes" maxLength={3000} value={f.notes} onChange={up("notes")} placeholder={t("Anything for us: who wants it, what to order, booking ref…")} /></label>;
+  const doneField = <label><input type="checkbox" id="f-done" checked={f.done} onChange={up("done")} /> {t("Done")}</label>;
+  const translating = !inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>;
+  if (id && !mayEdit(role)) return (
+    <form className="form" id="f" onSubmit={submit}>
+      <h3>{f.name}</h3>
+      {translating}{notesField}
+      {!stay && <div className="checks">{doneField}</div>}
+      <button className="btn primary" type="submit">{t("Save")}</button>
+    </form>
+  );
 
   return (
     <form className="form" id="f" onSubmit={submit}>
@@ -177,8 +192,8 @@ export default function FormBody() {
       {!stay && (
         <div className="lbl">{t("Good for")}
           <div className="guests" id="f-for">
-            {[...new Set([...everyone, ...forList])].map((n) => (
-              <label key={n}><input type="checkbox" checked={forList.includes(n)} onChange={(e) => setFor((g) => e.target.checked ? [...g, n] : g.filter((x) => x !== n))} /> {n}</label>
+            {everyone.map(({ id: who, name }) => (
+              <label key={who}><input type="checkbox" checked={forList.includes(who)} onChange={(e) => setFor((g) => e.target.checked ? [...g, who] : g.filter((x) => x !== who))} /> {name}</label>
             ))}
           </div>
         </div>
@@ -209,10 +224,10 @@ export default function FormBody() {
           </select></label>
           <div className="lbl">{t("Who stays here")}
             <div className="guests" id="f-guests">
-              {[...new Set([...everyone, ...guests])].map((n) => (
-                <label key={n}><input type="checkbox" checked={guests.includes(n)} onChange={(e) => setGuests((g) => e.target.checked ? [...g, n] : g.filter((x) => x !== n))} /> {n}</label>
+              {everyone.map(({ id: who, name }) => (
+                <label key={who}><input type="checkbox" checked={guests.includes(who)} onChange={(e) => setGuests((g) => e.target.checked ? [...g, who] : g.filter((x) => x !== who))} /> {name}</label>
               ))}
-              {!everyone.length && !guests.length && <span className="small">{t("Loading…")}</span>}
+              {!everyone.length && <span className="small">{t("Loading…")}</span>}
             </div>
             <span className="small">{t("Their distances and home button use this place.")}</span>
           </div>
@@ -228,14 +243,14 @@ export default function FormBody() {
         {linkMsg && <span className="small" id="f-gm-msg" role="status">{linkMsg}</span>}
         <span className="small" id="f-ll">{ll ? t("Pin at {ll}", { ll: `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}` }) : t("No pin yet")}</span>
       </label>
-      {!inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>}
+      {translating}
       <label>{stay ? t("About this place") : t("What is it")}<textarea id="f-about" maxLength={2000} value={f.about} onChange={up("about")} /></label>
       {!stay && <label>{t("Keywords")} <span className="small">{t("(comma separated, for search: sushi, view, hot chocolate…)")}</span><input id="f-tags" value={f.tags} onChange={up("tags")} /></label>}
       <label>{stay ? t("Dates and check-in") : t("Hours")}<input id="f-hours" maxLength={500} value={f.hours} onChange={up("hours")} /></label>
       <label>{stay ? t("Good to know") : t("Tips")}<textarea id="f-tips" maxLength={3000} value={f.tips} onChange={up("tips")} /></label>
-      <label>{t("Our notes")}<textarea id="f-notes" maxLength={3000} value={f.notes} onChange={up("notes")} placeholder={t("Anything for us: who wants it, what to order, booking ref…")} /></label>
+      {notesField}
       {!stay && <label>{t("How to book")}<input id="f-bookhow" maxLength={500} value={f.bookHow} onChange={up("bookHow")} placeholder={t("Where and when to book")} /></label>}
-      {!stay && <label>{t("Booking link")}<input id="f-bookurl" value={f.bookUrl} onChange={up("bookUrl")} placeholder="https://…" inputMode="url" /></label>}
+      {!stay && <label>{t("Booking link")}<input id="f-bookurl" maxLength={2000} value={f.bookUrl} onChange={up("bookUrl")} placeholder="https://…" inputMode="url" /></label>}
       <label>{t("Photo")}
         <div className="row" id="f-photo-row">
           <span className="small" id="f-photo">{photoMsg}</span>
@@ -259,7 +274,7 @@ export default function FormBody() {
           <label><input type="checkbox" id="f-must" checked={f.must} onChange={up("must")} /> ★ {t("Wishlist")}</label>
           <label><input type="checkbox" id="f-book" checked={f.book} onChange={up("book")} /> {t("Book ahead")}</label>
           <label><input type="checkbox" id="f-booked" checked={f.booked} onChange={up("booked")} /> {t("Booked")}</label>
-          <label><input type="checkbox" id="f-done" checked={f.done} onChange={up("done")} /> {t("Done")}</label>
+          {doneField}
         </div>
       )}
       <div className="row" style={{ justifyContent: "space-between", marginTop: 6 }}>

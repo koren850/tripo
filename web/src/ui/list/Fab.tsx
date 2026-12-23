@@ -2,11 +2,12 @@
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { locateTap, useLoc } from "../../lib/locate";
+import { mayEdit } from "../../lib/roster";
 import { Icon } from "../icons";
 
 export function Fab() {
   const t = useT();
-  const canEdit = useApp((s) => s.role !== "viewer"), homeId = useApp((s) => s.homeId), owner = useApp((s) => s.role === "owner"), sec = useApp((s) => s.secUnseen);
+  const canEdit = useApp((s) => mayEdit(s.role)), viewer = useApp((s) => s.role === "viewer"), homeId = useApp((s) => s.homeId), owner = useApp((s) => s.role === "owner"), sec = useApp((s) => s.secUnseen);
   const loc = useLoc((s) => s.mode);
   return (
     <div className="fab">
@@ -16,7 +17,7 @@ export function Fab() {
         const s = useApp.getState();
         if (homeId && s.places.has(homeId)) s.openDetail(homeId); else dispatchEvent(new Event("pt:home"));
       }}><Icon n="home" /></button>
-      <button className="iconbtn" id="meetBtn" aria-label={t("Meet here: share a pin for everyone")} onClick={() => useApp.setState({ view: "meet", meetSel: null, sel: null, snap: 2 })}><Icon n="pin" /></button>
+      {!viewer && <button className="iconbtn" id="meetBtn" aria-label={t("Meet here: share a pin for everyone")} onClick={() => useApp.setState({ view: "meet", meetSel: null, sel: null, snap: 2 })}><Icon n="pin" /></button>}
       <button className="iconbtn" id="tripBtn2" aria-label={t("Trip info: flights, stays, to-dos")} onClick={() => useApp.getState().setView("trip")}><Icon n="bag" /></button>
       {/* Activity: admins have it inside Admin (History tab), so they get one button, not two. */}
       {!owner && <button className="iconbtn" id="actBtn" aria-label={t("Activity: who changed what")} onClick={() => useApp.getState().setView("activity")}><Icon n="clock" /></button>}

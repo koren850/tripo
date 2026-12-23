@@ -1,16 +1,19 @@
-// Activity: every change by anyone (people and Claude), newest first, with what changed; any earlier version of a
-// place or the brief can be brought back.
+// Activity: every change by anyone (people and assistants), newest first, with what changed; any earlier version of a
+// place or the brief can be brought back. Entries hold person ids: people have the name they have now, and someone who is
+// not here any more the one written down at the time.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { personColor } from "../lib/places";
+import { ASSISTANT_COLOR, personColor } from "../lib/places";
+import { mayEdit, nameOf, useRoster } from "../lib/roster";
 import { TRIP } from "../lib/trip";
 import { useApp } from "../data/store";
-import { fetchActivity, restoreEntry, markSecuritySeen, type Entry } from "../data/sync";
+import { fetchActivity, people, restoreEntry, markSecuritySeen, type Entry as SyncEntry } from "../data/sync";
 import { BackBtn } from "./views";
 import { Icon } from "./icons";
-import { field, locale, useT, t as tt, tk } from "../i18n";
+import { field, locale, names, useT, t as tt, tk, tn } from "../i18n";
 
+type Entry = SyncEntry & { who_id?: string | null };
 const LABEL: Record<string, string> = { device: tk("device"), role: tk("access"), must: tk("★ wishlist"), done: tk("✓ done"), fav: tk("♥ favourite"), booked: tk("booked"), img: tk("photo"), text: tk("text"), restoredFrom: tk("restored from"),
-  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language"), max_devices: tk("devices allowed"), links: tk("new links"), devices: tk("devices signed out") };
+  name: tk("name"), about: tk("description"), tips: tk("tips"), hours: tk("hours"), notes: tk("notes"), address: tk("address"), cat: tk("category"), tags: tk("keywords"), guests: tk("who stays here"), tr: tk("translations"), lang: tk("language"), max_devices: tk("devices allowed"), links: tk("links"), for: tk("good for"), sub: tk("sub-category"), book: tk("book ahead"), bookHow: tk("how to book"), bookUrl: tk("booking link"), imgs: tk("more photos"), extra: tk("details"), from: tk("check-in"), to: tk("check-out"), gmaps: tk("map link"), lat: tk("position"), lng: tk("position"), devices: tk("devices signed out") };
 const fmt = (v: unknown) => {
   if (v === null || v === undefined || v === "") return <i>{tt("empty")}</i>;
   if (v === true) return tt("yes");
@@ -19,11 +22,11 @@ const fmt = (v: unknown) => {
   return s.length > 140 ? s.slice(0, 140) + "…" : s;
 };
 const KIND: [string, string][] = [["", tk("All")], ["access", tk("🔒 Access")], ["places", tk("Places")], ["deleted", tk("Deleted")], ["settings", tk("Settings")]];
-const ACCESS: Record<string, string> = { editor: tk("can edit"), viewer: tk("can only view") };
+const ACCESS: Record<string, string> = { owner: tk("admin"), member: tk("can mark places done and write notes"), assistant: tk("assistant"), editor: tk("can edit"), viewer: tk("can only view") };
 const when = (ms: number) => new Intl.DateTimeFormat(locale(), { timeZone: TRIP.tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 const VERB: Record<string, string> = { create: tk("added"), delete: tk("deleted"), upload: tk("uploaded a photo"), restore: tk("restored"), import: tk("original version of"),
   invite: tk("gave access to"), revoke: tk("removed access for"), "new-link": tk("made a new link for"), signout: tk("signed out"), blocked: tk("blocked a new device for"),
-  signin: tk("signed in on a new device"), lockdown: tk("locked everything for"), rename: tk("renamed"), unrevoke: tk("brought back"), role: tk("changed access for"), update: tk("changed") };
+  signin: tk("signed in on a new device"), lockdown: tk("locked everything for"), rename: tk("renamed"), unrevoke: tk("brought back"), role: tk("changed access for"), joined: tk("joined with the group link:"), "end-link": tk("cancelled the link for"), passkey: tk("changed the passkeys of"), update: tk("changed") };
 
 export function ActivityHead() {
   const t = useT();
@@ -41,8 +44,13 @@ export default function ActivityBody() {
   const [more, setMore] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
-  const lastSync = useApp((s) => s.lastSync), tick = useApp((s) => s.peopleTick), canEdit = useApp((s) => s.role !== "viewer");
-  const [names, setNames] = useState<string[]>([]);
+  const lastSync = useApp((s) => s.lastSync), tick = useApp((s) => s.peopleTick), role = useApp((s) => s.role);
+  const roster = useRoster();
+  // Who the filter offers: the people of the trip and, for its owner, the assistants. The owner also gets removed people's names.
+  const [known, setKnown] = useState<{ id: string; name: string; bot: boolean; gone: boolean }[]>([]);
+  const nameNow = (pid: string) => known.find((p) => p.id === pid)?.name ?? nameOf(pid);
+  const author = (e: Entry) => (e.who_id && nameNow(e.who_id)) || e.who;
+  const isBot = (e: Entry) => known.some((p) => p.id === e.who_id && p.bot);
   const toast = useApp.getState().toast;
   const req = useRef(0);
 
@@ -65,7 +73,10 @@ export default function ActivityBody() {
   useEffect(() => { setRows(null); load(); }, [load]);
   // Live: refresh a moment after changes arrive (debounced, so a burst of changes is one request).
   useEffect(() => { if (!lastSync) return; const tm = setTimeout(() => load(), 700); return () => clearTimeout(tm); }, [lastSync, tick, load]);
-  useEffect(() => { fetch("/api/people", { credentials: "same-origin" }).then((r) => r.json()).then((l) => setNames(l.filter((p: any) => !p.revoked_at).map((p: any) => p.name))).catch(() => {}); }, [tick]);
+  useEffect(() => {
+    if (owner) people.list().then((l) => setKnown(l.map((p) => ({ id: p.id, name: p.name, bot: p.role === "assistant" || p.role === "claude", gone: !!p.revoked_at })))).catch(() => {});
+  }, [owner, tick]);
+  const filterBy = known.length ? known.filter((p) => !p.gone) : roster;
 
   const restore = async (e: Entry) => {
     setBusy(e.id);
@@ -85,19 +96,24 @@ export default function ActivityBody() {
     } catch { toast(t("That didn’t work. Try again.")); return; }
     const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [["when", "who", "action", "what", "id", "changes"].join(","),
-      ...all.map((e) => [new Date(e.at).toISOString(), e.who, e.action, e.name, e.doc_id, JSON.stringify(e.changes)].map(cell).join(","))];
+      ...all.map((e) => [new Date(e.at).toISOString(), author(e), e.action, e.name, e.doc_id, JSON.stringify(e.changes)].map(cell).join(","))];
     const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv" }));
     const a = document.createElement("a"); a.href = url; a.download = `activity-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
-  const placeName = (e: Entry) => { const p = useApp.getState().places.get(e.doc_id); return p ? field(p, "name") : e.doc_id === "brief" ? t("Trip brief") : e.name || e.doc_id; };
+  /** The place an entry is about ("" for anything else). A mark's id is <place>.<person>. */
+  const placeOf = (e: Entry) => { const at = e.col === "marks" ? e.doc_id.slice(0, e.doc_id.lastIndexOf(".")) : e.col === "places" ? e.doc_id : ""; return at && useApp.getState().places.has(at) ? at : ""; };
+  /** Whether this person may bring that version back (the rule is canWrite in lib/schema.js). */
+  const mayRestore = (e: Entry) => e.restorable && e.action !== "upload" && (e.col === "places" || (e.col === "trip" && e.doc_id === "brief") ? role === "owner" || (mayEdit(role) && e.action !== "delete" && (e.col === "trip" || !!placeOf(e))) : role === "owner" && e.col !== "marks" && e.col !== "meet");
+  const value = (k: string, v: unknown) => (k === "for" || k === "guests") && Array.isArray(v) ? (v.length ? names(v.map((x) => nameNow(String(x)) || t("someone no longer here"))) : fmt(null)) : fmt(v);
+  const subject = (e: Entry) => { if (e.col === "people") return e.doc_id === "group" ? t("the group link") : e.doc_id === "all" ? t("everyone") : nameNow(e.doc_id) || e.name; const p = useApp.getState().places.get(placeOf(e)); return p ? field(p, "name") : e.doc_id === "brief" ? t("Trip brief") : e.name || e.doc_id; };
 
   return (
     <div className="activity">
       {!doc && (
         <div className="afilters">
           <nav className="seg wide" aria-label={t("Filter by kind")}>
-            {KIND.map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => useApp.setState({ actKind: k })}>{t(l)}</button>)}
+            {KIND.filter(([k]) => k !== "access" || owner).map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => useApp.setState({ actKind: k })}>{t(l)}</button>)}
           </nav>
           <div className="row">
             <input type="search" className="asearch" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search the history…")} aria-label={t("Search the history…")} />
@@ -105,32 +121,32 @@ export default function ActivityBody() {
           </div>
         </div>
       )}
-      {!doc && <nav className="seg wide" aria-label={t("Filter by person")}>{["", ...names].map((w) => <button key={w} aria-pressed={who === w} onClick={() => setWho(w)}>{w || t("Everyone")}</button>)}</nav>}
+      {!doc && <nav className="seg wide" aria-label={t("Filter by person")}>{[{ id: "", name: t("Everyone") }, ...filterBy].map((w) => <button key={w.id} aria-pressed={who === w.id} onClick={() => setWho(w.id)}>{w.name}</button>)}</nav>}
       {err && <div className="status">{err}</div>}
       {rows && !rows.length && <div className="empty">{t("No changes yet.")}</div>}
       {rows?.map((e) => {
         const ch = Object.entries(e.changes || {});
-        const verb = t(VERB[e.action] || "changed");
+        const verb = t(e.col === "marks" ? (e.action === "delete" ? tk("no longer wants to go to") : tk("wants to go to")) : VERB[e.action] || tk("changed")), place = placeOf(e);
         return (
           <article key={e.id} className="arow">
             <div className="atop">
-              <span className="achip" style={{ background: personColor(e.who) || undefined }}>{e.who}</span>
-              <span className="awhat">{verb} {e.action !== "upload" && e.action !== "signin" && (e.col === "places" && useApp.getState().places.has(e.doc_id)
-                ? <button className="alink" onClick={() => useApp.getState().openDetail(e.doc_id)}>{placeName(e)}</button> : <b>{placeName(e)}</b>)}</span>
+              <span className="achip" style={{ background: isBot(e) ? ASSISTANT_COLOR : e.who_id ? personColor(e.who_id) : undefined }}>{author(e)}</span>
+              <span className="awhat">{verb} {e.action !== "upload" && e.action !== "signin" && (place
+                ? <button className="alink" onClick={() => useApp.getState().openDetail(place)}>{subject(e)}</button> : <b>{subject(e)}</b>)}</span>
               <time>{when(e.at)}</time>
             </div>
             {e.action === "restore" && typeof e.changes.restoredFrom?.[1] === "number" && (
               <p className="small" style={{ margin: "4px 0 0" }}>{t(e.changes.undeleted ? tk("Brought back as it was on {when}") : tk("Back to the version from {when}"), { when: when(e.changes.restoredFrom[1] as number) })}</p>
             )}
-            {e.action === "lockdown" && <p className="small" style={{ margin: "4px 0 0" }}>{t("{links} new links · {devices} devices signed out", { links: String(e.changes.links?.[1] ?? 0), devices: String(e.changes.devices?.[1] ?? 0) })}</p>}
+            {e.action === "lockdown" && <p className="small" style={{ margin: "4px 0 0" }}>{tn(Number(e.changes.devices?.[1]) || 0, "{n} device signed out", "{n} devices signed out")}</p>}
             {e.action === "rename" && <p className="small" style={{ margin: "4px 0 0" }}>{String(e.changes.name?.[0])} → {String(e.changes.name?.[1])}</p>}
             {e.col === "people" && (e.changes.device || e.changes.role) && e.action !== "update" && (
               <p className="small" style={{ margin: "4px 0 0" }}>{e.changes.device ? t("Device: {d}", { d: String(e.changes.device[0]) }) : t("Now: {r}", { r: t(ACCESS[String(e.changes.role![1])] || String(e.changes.role![1])) })}</p>
             )}
-            {(e.action === "update" || e.action === "restore") && ch.length > 0 && (
-              <ul>{ch.filter(([k]) => k !== "restoredFrom" && k !== "undeleted").map(([k, [a, b]]) => <li key={k}><b>{t(LABEL[k] || k)}</b>: {k === "tr" ? t("updated") : <>{fmt(a)} → {fmt(b)}</>}</li>)}</ul>
+            {(e.action === "update" || e.action === "restore") && e.col !== "marks" && ch.length > 0 && (
+              <ul>{ch.filter(([k]) => k !== "restoredFrom" && k !== "undeleted").map(([k, [a, b]]) => <li key={k}><b>{t(LABEL[k] || k)}</b>: {k === "tr" ? t("updated") : <>{value(k, a)} → {value(k, b)}</>}</li>)}</ul>
             )}
-            {canEdit && e.restorable && e.action !== "upload" && (
+            {mayRestore(e) && (
               <button className="btn small-btn" disabled={busy === e.id} onClick={() => restore(e)}>
                 <Icon n="undo" size={15} /> {e.action === "delete" ? t("Bring it back") : t("Restore this version")}
               </button>
