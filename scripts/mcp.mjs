@@ -1,4 +1,5 @@
-// Call a trip's Claude connector from the command line, so maintenance edits are logged as Claude like any other.
+// Call a trip's connector from the command line, so maintenance edits are checked and logged like any other.
+// The token file holds a connector token, made by the trip's owner in the app.
 //   node scripts/mcp.mjs <base-url> <token-file> <tool> ['<json args>']
 //   node scripts/mcp.mjs <base-url> <token-file> --batch <file.json>    (file: [{tool, args}, …]; runs in order)
 import { readFileSync } from "node:fs";
