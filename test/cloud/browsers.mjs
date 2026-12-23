@@ -41,7 +41,7 @@ try {
   await page.click("#out"); await page.click("#signin"); await page.waitForSelector("#home:not([hidden])");
   step("host: signed out, and in again with the passkey alone");
   const slug = `browser-${Date.now().toString(36)}`;
-  await page.fill("#name", "Browser trip"); await page.fill("#owner", "Anna"); await page.fill("#slug", slug); await page.click("#new button");
+  await page.click("#home summary"); await page.fill("#name", "Browser trip"); await page.fill("#owner", "Anna"); await page.fill("#slug", slug); await page.click("#new button");
   const link = await page.getAttribute("#link a", "href");
   await page.goto(link); await page.click("button");
   await page.waitForURL(`${BASE}/${slug}/`);

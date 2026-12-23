@@ -6,7 +6,8 @@ import { addTexts, zipTo } from "../../lib/archive.js";
 import { scene } from "./pictures.mjs";
 
 export const PEOPLE = [["anna", "Anna", "owner"], ["ben", "Ben", "editor"], ["mia", "Mia", "member"], ["noor", "Noor", "member"], ["leo", "Leo", "viewer"]];
-const DAY = 86_400_000, day = (now, n) => new Date(now + n * DAY).toISOString().slice(0, 10);
+const DAY = 86_400_000;
+export const day = (now, n) => new Date(now + n * DAY).toISOString().slice(0, 10);
 
 export const config = (now) => ({
   title: "Lisbon with friends", city: "Lisbon", start: day(now, -1), end: day(now, 4), tz: "Europe/Lisbon",
@@ -26,7 +27,7 @@ const BRIEF = `**Five friends, six days.** Everything in this trip is made up: c
 ## Our taste
 - Small places over famous ones, viewpoints at sunset, one lazy afternoon by the river`;
 
-/** [id, picture, latitude, longitude, the rest] */
+/** [id, picture, latitude, longitude, the rest]. In the rest, days count from today: plan [day, time], nights [first, last]. */
 const PLACES = [
   ["blue-door-flat", "room", 38.7122, -9.1303, { name: "The blue door flat", cat: "stay", stayType: "apartment", guests: ["anna", "ben", "noor"], address: "Beco Exemplo 4", about: "Third floor, no lift, the best balcony of the trip.", tips: "The key sticks: pull the door towards you." }],
   ["attic-room", "room", 38.7171, -9.1478, { name: "The attic room", cat: "stay", stayType: "airbnb", guests: ["mia", "leo"], address: "Travessa Exemplo 11", about: "Two beds under the roof, close to the garden." }],
@@ -63,8 +64,9 @@ function week(closedUntil, hours) { // open every day but Monday
   return { mon: closedUntil === "tue" ? [] : hours, tue: hours, wed: hours, thu: hours, fri: hours, sat: hours, sun: hours };
 }
 
-/** The trip as an exported zip file (docs/CONTRACTS.md), as of now. */
-export async function demoArchive(now = Date.now()) {
+const LISBON = { people: PEOPLE, config, brief: BRIEF, places: PLACES };
+/** A trip as an exported zip file (docs/CONTRACTS.md), as of now. Another invented one is in hike.mjs. */
+export async function demoArchive(now = Date.now(), trip = LISBON) {
   const parts = [], zip = zipTo((c) => parts.push(new Blob([c]))), media = [];
   const photo = async (kind, i) => {
     const id = createHash("sha256").update(`${kind} ${i}`).digest("hex").slice(0, 32), svg = Buffer.from(scene(kind, i));
@@ -77,17 +79,17 @@ export async function demoArchive(now = Date.now()) {
   };
   const docs = [], history = [];
   const add = (col, id, at, data) => docs.push({ col, id, version: 1, updated_at: at, data });
-  add("trip", "config", now - 20 * DAY, config(now));
-  add("trip", "brief", now - 19 * DAY, { text: BRIEF });
-  const humans = PEOPLE.slice(0, 3);
-  for (const [i, [id, kind, lat, lng, { want = [], more = [], plan, ...rest }]] of PLACES.entries()) {
+  add("trip", "config", now - 20 * DAY, trip.config(now));
+  add("trip", "brief", now - 19 * DAY, { text: trip.brief });
+  const humans = trip.people.slice(0, 3);
+  for (const [i, [id, kind, lat, lng, { want = [], more = [], plan, nights, ...rest }]] of trip.places.entries()) {
     const at = now - 15 * DAY + i * 9 * 3_600_000, [who_id, who] = humans[i % humans.length];
-    const data = { ...rest, lat, lng, order: i + 1, confidence: "high", img: await photo(kind, i), ...(more.length ? { imgs: await Promise.all(more.map((k, n) => photo(k, 100 + i * 10 + n))) } : {}), ...(plan ? { day: day(now, plan[0]), time: plan[1] } : {}) };
+    const data = { ...rest, lat, lng, order: i + 1, confidence: "high", img: await photo(kind, i), ...(more.length ? { imgs: await Promise.all(more.map((k, n) => photo(k, 100 + i * 10 + n))) } : {}), ...(plan ? { day: day(now, plan[0]), time: plan[1] } : {}), ...(nights ? { from: day(now, nights[0]), to: day(now, nights[1]) } : {}) };
     add("places", id, at, data);
     history.push({ id: i + 1, at, who_id, who, action: "create", col: "places", doc_id: id, name: data.name, changes: {}, version: 1, data });
     for (const person of want) add("marks", `${id}.${person}`, at + 3_600_000, { want: true });
   }
-  const people = PEOPLE.map(([id, name, role]) => ({ id, name, role, lang: "en", created_at: now - 20 * DAY }));
+  const people = trip.people.map(([id, name, role]) => ({ id, name, role, lang: "en", created_at: now - 20 * DAY }));
   addTexts(zip, { trip: { docs, media }, people, history, exportedAt: now });
   zip.end();
   return new Blob(parts, { type: "application/zip" });

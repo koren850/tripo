@@ -19,9 +19,15 @@ test("without a setup secret, or with a short one, setup is closed to everyone",
     }
     assert.equal(r.db.all("SELECT COUNT(*) n FROM sessions")[0].n, 0);
     const page = await (await r.fetch(new Request(`${SITE}/setup`))).text();
-    assert.ok(/Setup is closed/.test(page) && !/<form/.test(page));
+    assert.ok(/Setup is closed/.test(page) && !/<form|<script/.test(page));
+    // the true reason, and a way that needs no terminal before the one that does
+    assert.equal(/is too short\. It needs at least 20 characters/.test(page), env.SETUP_SECRET === "short");
+    assert.equal(/has no setup secret yet/.test(page), !env.SETUP_SECRET);
+    assert.ok(page.indexOf("Variables and Secrets") > 0 && page.indexOf("Variables and Secrets") < page.indexOf("npx wrangler"));
   }
-  assert.equal((await setup(install({ SETUP_SECRET: SECRET }), SECRET)).status, 200);
+  const open = install({ SETUP_SECRET: SECRET });
+  assert.match(await (await open.fetch(new Request(`${SITE}/setup`))).text(), /<form id="secret">/);
+  assert.equal((await setup(open, SECRET)).status, 200);
 });
 
 test("tries count per address, an IPv6 network as one, and end with time", async () => {

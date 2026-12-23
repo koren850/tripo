@@ -2,7 +2,7 @@
 // Cloudflare) and npm run update (with small repositories made here).
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
@@ -11,18 +11,19 @@ import { openArchive } from "../../lib/archive.js";
 import { checkWrite, placeContext } from "../../lib/schema.js";
 import { inBounds, countTiles, OFFLINE } from "../../lib/geo.js";
 import { tripCategories } from "../../lib/shared.js";
+import { HIKE } from "../../scripts/demo/hike.mjs";
 import { PEOPLE, demoArchive } from "../../scripts/demo/trip.mjs";
 
 const script = (name) => fileURLToPath(new URL(`../../scripts/${name}`, import.meta.url)), temp = mkdtempSync(join(tmpdir(), "tm-scripts-"));
 after(() => rmSync(temp, { recursive: true, force: true }));
 
-test("the demo's trip: every document is one the app would accept, every photo is there", async () => {
-  const now = Date.UTC(2027, 3, 11, 12), a = await openArchive(await demoArchive(now)), of = (col) => a.docs.filter((d) => d.col === col);
+for (const [name, trip, least] of /** @type {[string, any, number][]} */ ([["Lisbon", undefined, 25], ["the hike", HIKE, 15]])) test(`the invented trip, ${name}: every document is one the app would accept, every photo is there`, async () => {
+  const now = Date.UTC(2027, 3, 11, 12), a = await openArchive(await demoArchive(now, trip)), of = (col) => a.docs.filter((d) => d.col === col);
   assert.deepEqual(a.skipped, []);
   const config = a.docs.find((d) => d.id === "config").data, cats = tripCategories(config), ids = new Set(PEOPLE.map(([id]) => id));
   assert.equal(config.start, "2027-04-10");
   assert.ok(countTiles(config.offline.bounds) < OFFLINE.maxTiles);
-  assert.ok(of("places").length >= 25);
+  assert.ok(of("places").length >= least);
   for (const { id, data } of of("places")) {
     const r = checkWrite("places", id, "create", data, placeContext(config));
     assert.ok(!("error" in r), `${id}: ${"message" in r ? r.message : ""}`);
@@ -32,6 +33,28 @@ test("the demo's trip: every document is one the app would accept, every photo i
     for (const img of [data.img, ...(data.imgs || [])]) for (const s of ["", "-s"]) assert.ok(a.media.some((m) => m.id === img.slice(6) + s), `${id}: ${img}`);
   }
   for (const { id } of of("marks")) { const [place, person] = id.split("."); assert.ok(of("places").some((p) => p.id === place) && ids.has(person), id); }
+});
+
+/* ---------- the first time: npm run demo and npm run setup fetch the packages themselves ---------- */
+test("without its packages, a script fetches them once, and says so when that fails", () => {
+  const dir = join(temp, "fresh"), fake = join(temp, "npm-cli.js"), said = join(temp, "npm-args");
+  cpSync(fileURLToPath(new URL("../../scripts", import.meta.url)), join(dir, "scripts"), { recursive: true });
+  put(dir, { "package.json": '{"type":"module"}', "try.mjs": 'import { checkTools } from "./scripts/demo/site.mjs";\ncheckTools(); console.log("goes on");\n' });
+  put(temp, { "npm-cli.js": `const { appendFileSync, mkdirSync, writeFileSync } = require("node:fs");
+appendFileSync(${JSON.stringify(said)}, process.argv.slice(2).join(" ") + "\\n");
+if (process.env.OFFLINE) process.exit(1);
+for (const t of ["wrangler/bin/wrangler.js", "vite/bin/vite.js"]) { mkdirSync("node_modules/" + t.replace(/[^/]+$/, ""), { recursive: true }); writeFileSync("node_modules/" + t, ""); }
+` });
+  const start = (more = {}, file = "try.mjs") => spawnSync(process.execPath, [join(dir, file)], { encoding: "utf8", env: { ...process.env, npm_execpath: fake, ...more } });
+  const offline = start({ OFFLINE: "1" });
+  assert.equal(offline.status, 1); assert.match(offline.stderr, /npm ci/); assert.doesNotMatch(offline.stdout, /goes on/);
+  // the real scripts get as far as this too, without any package
+  for (const name of ["demo", "setup", "screenshots"]) assert.match(start({ OFFLINE: "1" }, `scripts/${name}.mjs`).stderr, /Not everything could be fetched/, name);
+  const first = start();
+  assert.equal(first.status, 0, first.stderr); assert.match(first.stdout, /The first time[\s\S]*goes on/);
+  const calls = readFileSync(said, "utf8");
+  assert.match(calls, /^ci /);
+  assert.equal(start().stdout, "goes on\n"); assert.equal(readFileSync(said, "utf8"), calls, "not fetched again");
 });
 
 /* ---------- npm run setup ---------- */

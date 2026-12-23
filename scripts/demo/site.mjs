@@ -1,6 +1,6 @@
 // The app on this computer with the invented trip in it, for scripts/demo.mjs and scripts/screenshots.mjs. Everything is
 // kept in a temporary folder that is removed at the end. Nothing is sent to Cloudflare, and no account is needed.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -13,10 +13,19 @@ const tool = (path) => join(ROOT, "node_modules", path);
 
 /** Stop with something a person can act on. */
 export function sayAndStop(message) { console.error(`\n${message}\n`); process.exit(1); }
+/** The right Node.js, and the packages in package-lock.json: the first time they are fetched here, so nobody has to know
+ *  `npm ci`. Whoever imports this file must import packages only after calling it. */
 export function checkTools() {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 22 || (major === 22 && minor < 19)) sayAndStop(`This needs Node.js 22.19 or newer, and this is ${process.versions.node}. Get it from https://nodejs.org`);
-  if (!existsSync(tool("wrangler/bin/wrangler.js")) || !existsSync(tool("vite/bin/vite.js"))) sayAndStop("Run this first, once:  npm ci");
+  const there = () => existsSync(tool("wrangler/bin/wrangler.js")) && existsSync(tool("vite/bin/vite.js"));
+  if (there()) return;
+  console.log("The first time: getting what it needs (some minutes)…");
+  const npm = process.env.npm_execpath || "", args = ["ci", "--no-audit", "--no-fund", "--loglevel=error"];
+  // `npm run` says where npm is. Started without it, look for npm the normal way (on Windows that needs a shell).
+  const r = /npm-cli\.js$/.test(npm) ? spawnSync(process.execPath, [npm, ...args], { cwd: ROOT, stdio: "inherit" })
+    : spawnSync("npm", args, { cwd: ROOT, stdio: "inherit", shell: process.platform === "win32" });
+  if (r.status !== 0 || !there()) sayAndStop("Not everything could be fetched (see above). Are you online? Then try again, or run:  npm ci");
 }
 const free = (port) => new Promise((yes) => { const s = createServer().once("error", () => yes(false)); s.listen(port, () => s.close(() => yes(true))); });
 /** The first port from here on that nothing uses (its neighbour, 1000 higher, is for wrangler). */
@@ -58,15 +67,26 @@ export async function startSite(port) {
   }
 }
 
+/** Make a trip and bring an archive into it, the way the app does it. */
+async function addTrip(site, host, body, archive) {
+  const { newTrip } = await import("../../test/api/helpers.mjs"), { importTrip, openArchive } = await import("../../lib/archive.js");
+  const trip = await newTrip(host, body);
+  await importTrip((path, init = {}) => fetch(`${site.url}/t/${trip.id}/api/${path}`, { ...init, headers: { ...init.headers, Cookie: trip.owner.cookie(), Origin: site.url } }), await openArchive(archive));
+  return trip;
+}
+/** The second invented trip, for the pictures only: a hike from hut to hut (hike.mjs). */
+export async function addHike(site, host) {
+  const { ok } = await import("../../test/api/helpers.mjs"), { demoArchive } = await import("./trip.mjs"), { HIKE } = await import("./hike.mjs");
+  const now = Date.now(), config = HIKE.config(now), trip = await addTrip(site, host, { name: config.title, owner: "Anna", config: { city: config.city, start: config.start } }, await demoArchive(now, HIKE));
+  return { trip, invite: async (person) => ok(await trip.api(trip.owner, "POST", "invites", { person })).join };
+}
 /** Put the invented trip into a site that has just started, the way the app does it. Gives an invitation for each person. */
 export async function fillSite(site) {
   process.env.BASE = site.url; process.env.SETUP_SECRET = site.secret; // read when the helpers are loaded
-  const { join: joinTrip, newHost, newTrip, ok, phone } = await import("../../test/api/helpers.mjs");
-  const { importTrip, openArchive } = await import("../../lib/archive.js");
+  const { join: joinTrip, newHost, ok, phone } = await import("../../test/api/helpers.mjs");
   const { config, demoArchive } = await import("./trip.mjs");
   const now = Date.now(), { title, city, start } = config(now), host = await newHost();
-  const trip = await newTrip(host, { name: title, owner: "Anna", config: { city, start } });
-  await importTrip((path, init = {}) => fetch(`${site.url}/t/${trip.id}/api/${path}`, { ...init, headers: { ...init.headers, Cookie: trip.owner.cookie(), Origin: site.url } }), await openArchive(await demoArchive(now)));
+  const trip = await addTrip(site, host, { name: title, owner: "Anna", config: { city, start } }, await demoArchive(now));
   const invite = async (person) => ok(await trip.api(trip.owner, "POST", "invites", { person })).join;
   // Mia is in town already and has said where to meet; pins like hers are never part of a file.
   const mia = await joinTrip(phone(), await invite("mia"));

@@ -241,7 +241,7 @@ export const ROUTES = table(level(OPEN, 0), level(SESSION, 1), level(HOSTS, 2), 
 /** @param {Request} req @param {Registry} reg @returns {Promise<Response>} */
 export async function handle(req, reg) {
   const { pathname } = new URL(req.url), { db } = reg, now = Date.now();
-  if (pathname === "/setup" && (req.method === "GET" || req.method === "HEAD")) return page(req, (reg.vars.SETUP_SECRET || "").length >= MIN_SECRET);
+  if (pathname === "/setup" && (req.method === "GET" || req.method === "HEAD")) return page(req, reg.vars.SETUP_SECRET || "", MIN_SECRET);
   const found = match(ROUTES, req.method, pathname.slice(1));
   if (!found) return no("not_found");
   if (found === "bad") return no("bad_path");

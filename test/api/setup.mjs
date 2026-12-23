@@ -20,10 +20,22 @@ test("from a new install to a trip, and back in", async () => {
   await page.locator("#msg", { hasText: "didn't work" }).waitFor();
   await page.fill("#s", process.env.SETUP_SECRET || ""); await page.click("#secret button");
   await page.click("#make");
+  // a new install: the one main button leads to the app's own "New trip", already signed in as the host
+  const first = page.locator("#home .go");
+  await first.waitFor();
+  assert.equal(await first.innerText(), "Make your first trip");
+  assert.ok(await page.locator("#first").isVisible() && !await page.locator("#new").isVisible());
+  await first.click();
+  await page.getByRole("heading", { name: "Where to?" }).waitFor();
+  // the small form, for when the app doesn't open
+  await page.goto(`${BASE}/setup`);
+  await page.click("#home summary");
   await page.fill("#name", "Lisbon with friends"); await page.fill("#owner", "Anna"); await page.fill("#slug", "lisbon-2027"); await page.click("#new button");
   await page.locator("#link a").waitFor();
   const owner = await join(phone(), await page.locator("#link a").getAttribute("href"));
   assert.equal(ok(await owner.get("/api/at/lisbon-2027")).name, "Lisbon with friends");
+  assert.equal(await first.innerText(), "New trip");
+  assert.equal(await page.locator("#first").isVisible(), false);
   assert.match(await page.locator("#trips li").innerText(), /Lisbon with friends · \/lisbon-2027\//);
 
   await page.click("#out"); await page.click("#signin");

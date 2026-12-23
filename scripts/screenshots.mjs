@@ -1,49 +1,129 @@
 #!/usr/bin/env node
-// The pictures in the README (docs/shots/*.png), taken from the invented trip of `npm run demo`, never from a real one:
-//   node scripts/screenshots.mjs [folder]     needs once: npx playwright install chromium
-// The map in them is the real one, so this needs the internet. Look at every picture before committing it, then add the
-// lines `npm run check:repo` prints to its list.
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { chromium } from "playwright";
-import { ROOT, checkTools, fillSite, freePort, run, startSite } from "./demo/site.mjs";
+// npm run screenshots: every picture of the app in the README and the guides (docs/shots), in one go. They show the real
+// app with the invented trips of scripts/demo, never a real trip. The map in them is the real one, so this needs the
+// internet, and once: npx playwright install chromium
+//   npm run screenshots                          all of them, into docs/shots
+//   npm run screenshots -- --only=live,hike      only these   ·   --to=<folder>   somewhere else   ·   SKIP_BUILD=1   use dist/ as it is
+// Afterwards: look at every picture, then put the lines this prints into the list in scripts/check-repo.mjs.
+//
+// Two things to know when a picture looks wrong:
+// - It uses the full Chromium, not Playwright's small headless one: that one left an empty strip across the map.
+// - There are no fixed waits for the map. A picture is taken when two in a row are the same.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { ROOT, addHike, checkTools, fillSite, freePort, run, sayAndStop, startSite } from "./demo/site.mjs";
 
 checkTools();
-const dir = process.argv[2] || join(ROOT, "docs/shots");
-mkdirSync(dir, { recursive: true });
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] }); // first: it says what to do when there is none
-await run("vite/bin/vite.js", ["build", "--logLevel", "error"]);
-const site = await startSite(await freePort(Number(process.env.PORT) || 4797));
-try {
-  const { invite } = await fillSite(site);
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  /** A device of Ben's with the trip open and its map drawn. */
-  async function ben(viewport, scale, more = {}) {
-    const p = await (await browser.newContext({ viewport, deviceScaleFactor: scale, locale: "en-GB", timezoneId: "Europe/Lisbon", ...more })).newPage();
-    p.setDefaultTimeout(180_000);
-    await p.goto(await invite("ben"));
-    await p.click("form button");
-    await p.waitForSelector("#scroll .card");
-    await p.waitForSelector(".livedot.on");
-    await p.evaluate(() => /** @type {any} */ ([...document.querySelectorAll("#scroll button")].find((b) => b.textContent === "Got it"))?.click());
-    p.on("pageerror", (e) => console.error(e)); p.on("console", (m) => { if (m.type() === "error") console.error(m.text()); });
-    await p.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {}); // the map's tiles and names
-    await wait(2500);
-    return p;
-  }
-  const shot = async (p, name) => { await p.addStyleTag({ content: "#toast{visibility:hidden}" }); await wait(900); await p.screenshot({ path: join(dir, `${name}.png`) }); console.log(join(dir, `${name}.png`)); };
-  const open = async (p, id) => { await p.evaluate((x) => /** @type {any} */ (document.querySelector(`[data-id="${x}"]`)).click(), id); await p.waitForSelector(".dtitle"); await wait(1500); };
+const { chromium } = await import("playwright"), { default: sharp } = await import("sharp");
 
-  const phone = await ben({ width: 390, height: 844 }, 2, { isMobile: true, hasTouch: true });
-  await shot(phone, "map-phone");
-  await open(phone, "canela"); await shot(phone, "place-phone");
-  await phone.evaluate(() => /** @type {any} */ (document.querySelector("#back")).click());
-  await phone.waitForSelector("#scroll .card"); await phone.locator("#grab").click(); // the list, over the whole screen
-  await phone.evaluate(() => { const l = document.querySelector("#scroll"), c = l.querySelector(".card"); l.scrollTop += c.getBoundingClientRect().top - l.getBoundingClientRect().top - 12; });
-  await shot(phone, "list-phone");
-  const laptop = await ben({ width: 1280, height: 800 }, 2);
-  await open(laptop, "miradouro-gatos"); await shot(laptop, "map-laptop");
-} finally {
+const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const dir = option("to") || join(ROOT, "docs/shots"), only = option("only")?.split(",");
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 };
+const LIMIT = 90_000; // for one thing to appear, and for a map to be complete
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+mkdirSync(dir, { recursive: true });
+// First, because it says what to do when there is none.
+const browser = await chromium.launch({ channel: "chromium", args: ["--enable-unsafe-swiftshader"] })
+  .catch((e) => sayAndStop(/Executable doesn't exist|playwright install/.test(e.message) ? "The browser for the pictures is missing. Run this once:  npx playwright install chromium" : e.message));
+if (!process.env.SKIP_BUILD) await run("vite/bin/vite.js", ["build", "--logLevel", "error"]);
+const site = await startSite(await freePort(Number(process.env.PORT) || 4797));
+
+/** A new device. Texts, dates and times are those of someone in Lisbon who reads English. */
+async function device(options) {
+  const p = await (await browser.newContext({ locale: "en-GB", timezoneId: "Europe/Lisbon", ...options })).newPage();
+  p.setDefaultTimeout(LIMIT);
+  p.on("pageerror", (e) => console.error(String(e)));
+  return p;
+}
+/** Open an invitation, press Join, and wait until the trip is there and live. */
+async function joinTrip(p, link) {
+  await p.goto(link);
+  await p.click("form button");
+  await p.waitForSelector("#scroll .card");
+  await p.waitForSelector(".livedot.on");
+  await p.evaluate(() => /** @type {any} */ ([...document.querySelectorAll("#scroll button")].find((b) => b.textContent === "Got it"))?.click()); // the first hint
+  return p;
+}
+/** The page as a PNG, once it has stopped changing: the map's tiles, its names and the photos are all there. */
+async function still(p) {
+  await p.addStyleTag({ content: "#toast,.toast{visibility:hidden}" });
+  await p.waitForLoadState("networkidle", { timeout: LIMIT }).catch(() => {});
+  const take = () => p.screenshot({ animations: "disabled", caret: "hide" });
+  let last = await take();
+  for (const end = Date.now() + LIMIT; Date.now() < end;) {
+    await wait(700);
+    const next = await take();
+    if (next.equals(last)) return next;
+    last = next;
+  }
+  throw new Error("the page never stopped changing");
+}
+const save = async (p, name) => { await sharp(await still(p)).webp({ quality: 82, effort: 6 }).toFile(join(dir, `${name}.webp`)); };
+const press = (p, selector) => p.evaluate((s) => /** @type {any} */ (document.querySelector(s)).click(), selector);
+const openPlace = async (p, id) => { await press(p, `[data-id="${id}"]`); await p.waitForSelector(".dtitle"); };
+/** Scroll the list or the open place until this is near the top. */
+const scrollTo = (p, selector, above = 12) => p.evaluate(([s, gap]) => { const l = document.querySelector("#scroll"), x = l.querySelector(String(s)); l.scrollTop += x.getBoundingClientRect().top - l.getBoundingClientRect().top - Number(gap); }, [selector, above]);
+/** Give a device the sign-in of a test phone (test/api/helpers.mjs). */
+const signIn = (p, phone) => p.context().addCookies([...phone.jar].map(([name, value]) => ({ name, value, url: site.url.replace("http:", "https:"), secure: true, httpOnly: true, sameSite: /** @type {const} */ ("Lax") })));
+
+/** Two phones side by side as one frame of the GIF. finger: where Ben's finger is, or null. */
+const LIVE = { width: 390, height: 700, shown: 350, gap: 20, top: 44 };
+async function pair(left, right, finger) {
+  const scale = LIVE.shown / LIVE.width, high = Math.round(LIVE.height * scale), width = LIVE.shown * 2 + LIVE.gap * 3, height = high + LIVE.top + LIVE.gap;
+  const at = (n) => LIVE.gap + n * (LIVE.shown + LIVE.gap);
+  const corners = Buffer.from(`<svg width="${LIVE.shown}" height="${high}"><rect width="100%" height="100%" rx="18"/></svg>`);
+  const screen = (png) => sharp(png).resize(LIVE.shown, high).composite([{ input: corners, blend: "dest-in" }]).png().toBuffer();
+  const names = ["Ben's phone", "Mia's phone"].map((n, i) => `<text x="${at(i) + LIVE.shown / 2}" y="29" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" fill="#0d0d0d">${n}</text>`).join("");
+  const tap = finger ? `<circle cx="${at(0) + finger.x * scale}" cy="${LIVE.top + finger.y * scale}" r="20" fill="#e8593b" fill-opacity=".45" stroke="#ffffff" stroke-width="3"/>` : "";
+  return sharp({ create: { width, height, channels: 3, background: "#e2f2f2" } }).composite([
+    { input: await screen(left), left: at(0), top: LIVE.top }, { input: await screen(right), left: at(1), top: LIVE.top },
+    { input: Buffer.from(`<svg width="${width}" height="${height}">${names}${tap}</svg>`), left: 0, top: 0 },
+  ]).png().toBuffer();
+}
+
+try {
+  const { trip, host, invite } = await fillSite(site), hike = await addHike(site, host);
+  const ben = async (options = PHONE) => joinTrip(await device(options), await invite("ben"));
+  /** Every picture by its name; the unit tests compare these names with the ones the README and the guides show. */
+  const PICTURES = {
+    "map-phone": async (name) => { await save(await ben(), name); },
+    "map-phone-dark": async (name) => { await save(await ben({ ...PHONE, colorScheme: "dark" }), name); },
+    "list-phone": async (name) => { const p = await ben(); await p.locator("#grab").click(); await scrollTo(p, ".card"); await save(p, name); },
+    "place-phone": async (name) => { const p = await ben(); await openPlace(p, "canela"); await p.locator("#grab").click(); await save(p, name); },
+    "map-laptop": async (name) => { const p = await ben(LAPTOP); await openPlace(p, "miradouro-gatos"); await save(p, name); },
+    "hike-phone": async (name) => { const p = await joinTrip(await device(PHONE), await hike.invite("ben")); await openPlace(p, "marmot-path"); await save(p, name); },
+    "home-phone": async (name) => { const p = await ben(); await joinTrip(p, await hike.invite("ben")); await p.goto(`${site.url}/`); await p.waitForSelector(".tcard"); await save(p, name); },
+    "new-trip-kind": async (name) => { const p = await device(PHONE); await signIn(p, host); await p.goto(`${site.url}/#new/style`); await p.waitForSelector(".style"); await save(p, name); },
+    "invite-phone": async (name) => { const p = await device(PHONE); await signIn(p, trip.owner); await p.goto(`${site.url}/${trip.slug}/`); await p.waitForSelector("#scroll .card"); await press(p, "#menuPeople"); await p.waitForSelector(".prow"); await save(p, name); },
+    "offline-phone": async (name) => { const p = await ben(); await p.click("#offBtn"); await p.click("#mapSave"); await p.waitForSelector("#mapRemove"); await save(p, name); },
+    live: async (name) => {
+      const size = { viewport: { width: LIVE.width, height: LIVE.height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+      const a = await joinTrip(await device(size), await invite("ben")), b = await joinTrip(await device({ ...size, colorScheme: "dark" }), await invite("mia"));
+      for (const p of [a, b]) { await openPlace(p, "canela"); await still(p); }
+      const before = [await still(a), await still(b)], box = await a.locator("#tDone").boundingBox(), finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await a.click("#tDone");
+      await b.waitForSelector("#tDone.on"); // it came by itself: nothing on Mia's phone was touched
+      const after = [await still(a), await still(b)];
+      const frames = [await pair(before[0], before[1], null), await pair(before[0], before[1], finger), await pair(after[0], before[1], finger), await pair(after[0], after[1], null)];
+      await sharp(frames, { join: { animated: true } }).gif({ delay: [1800, 700, 500, 3000], loop: 0, colours: 128, dither: 0.6, effort: 10 }).toFile(join(dir, `${name}.gif`));
+      await sharp(frames[3]).webp({ quality: 82 }).toFile(join(dir, `${name}-still.webp`)); // for who prefers less motion
+    },
+  };
+  for (const name of only || []) if (!PICTURES[name]) throw new Error(`no picture "${name}". There are: ${Object.keys(PICTURES).join(", ")}`);
+  for (const [name, take] of Object.entries(PICTURES)) {
+    if (only && !only.includes(name)) continue;
+    await take(name);
+    console.log(name);
+    for (const c of browser.contexts()) await c.close();
+  }
+} catch (e) { console.error(e); process.exitCode = 1; } finally {
   await browser.close();
   await site.stop();
+}
+if (!process.exitCode) {
+  const files = readdirSync(dir).filter((f) => /\.(webp|gif)$/.test(f)).sort().map((f) => join(dir, f));
+  console.log(`\n${files.length} pictures, ${(files.reduce((n, f) => n + statSync(f).size, 0) / 1e6).toFixed(2)} MB. Look at every one. Then these lines go into the list in scripts/check-repo.mjs:\n`);
+  for (const f of files) console.log(`  "${relative(ROOT, f).replaceAll("\\", "/")} ${execFileSync("git", ["hash-object", f], { encoding: "utf8" }).trim()}",`);
 }
