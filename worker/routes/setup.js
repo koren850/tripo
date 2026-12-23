@@ -164,7 +164,7 @@ const SESSION = {
 /** 80 bits from the request's own id (random when it has none), so that a repeated request finds the trip it made. */
 const tripIdOf = async (op) => { const h = await sha256(`trip:${op}`); return Array.from({ length: 16 }, (_, i) => "abcdefghijklmnopqrstuvwxyz234567"[parseInt(h.slice(2 * i, 2 * i + 2), 16) % 32]).join(""); };
 /** The suggested address, or with -2, -3… Never one that still leads to another trip. */
-function freeSlug(reg, city, start) {
+export function freeSlug(reg, city, start) {
   const slug = suggestSlug(city, start);
   for (let n = 1; ; n++) {
     const s = n === 1 ? slug : `${slug.slice(0, 35)}-${n}`;
@@ -199,7 +199,8 @@ const HOSTS = {
     if (op !== null && !OP_ID.test(op)) return no("invalid_argument", "x-op-id: 8 to 64 letters, digits, - or _");
     const id = await tripIdOf(op ?? randomText()), { token, hash } = await newToken(id);
     /** @type {string | undefined} */ let before; // the trip that this address led to
-    if (!reg.trip(id)) {
+    const listed = !!reg.trip(id);
+    if (!listed) {
       // From here to `add` nothing waits, so two trips never get one address. Listed first: a trip nobody can find would stay for ever.
       if (slug !== undefined && reg.taken(slug)) return no("exists", "another trip has this address");
       const at = slug ?? freeSlug(reg, config.city || title, config.start);
@@ -213,7 +214,10 @@ const HOSTS = {
     if ("error" in r && r.error !== "exists") { reg.forget(id, before); return answer(r); } // nothing was made
     if ("error" in r) r = await tripOf(reg, id).firstLink({ tokenHash: hash }); // it was made before: a new invitation
     else reg.log(now, "trip created", title);
-    if ("error" in r) return answer(r);
+    if ("error" in r) {
+      if (!listed && r.error === "trip_deleted") reg.forget(id, before); // in the trash or being erased: not back on the list
+      return answer(r);
+    }
     const t = reg.trip(id);
     if (!t) { await tripOf(reg, id).setStatus("deleted"); return no("trip_deleted"); } // the host deleted it meanwhile
     return answer({ id, slug: t.slug, join: joinUrl(req, token), expires_at: r.expires_at });

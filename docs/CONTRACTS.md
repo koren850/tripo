@@ -354,6 +354,7 @@ One route doesn't do this yet: `POST me` (your own language). Someone removed in
 ## Life of a trip
 `meta.status` is one of `active`, `archived` and `deleted`. The trip's object is the truth; the Registry keeps a copy for the list. So a change goes to the trip first, then to the
 Registry, and repeating it does no harm. Once a day the trip tells the Registry its name and status (`report`), so a message between them that got lost is put right.
+A trip that is not on the list, and not in the trash, is put back on it then.
 A new trip is listed first and then made. When the making was cut off, the same request again (`x-op-id`) finishes it; or the host deletes it from the list.
 
 - **Archived:** everything can be read, no document can be changed (403 `read_only`). People can still leave, choose their language, add a phone, use passkeys and fetch photos, and owners can still take

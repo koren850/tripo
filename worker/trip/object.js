@@ -267,7 +267,8 @@ export class Trip extends DurableObject {
     }
     for (const purge of PURGES) { try { purge(db, now); } catch (e) { console.error(e); } }
     // The Registry's copy, in case one of our messages to it got lost.
-    try { await this.registry.report(this.tripId, { name: this.config().title, status: getMeta(db, "status"), deletedAt: Number(getMeta(db, "deleted_at")) || null }); } catch (e) { console.error(e); }
+    const { title: name, city, start } = this.config();
+    try { await this.registry.report(this.tripId, { name, city, start, status: getMeta(db, "status"), deletedAt: Number(getMeta(db, "deleted_at")) || null }); } catch (e) { console.error(e); }
   }
 }
 const PURGES = [purgeOps, purgeAccess, archive.purgeArchive, meet.purgeMeet, media.purgeUploads];

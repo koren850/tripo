@@ -361,6 +361,28 @@ test("cancelling a second import of the same file keeps the history of the first
   assert.deepEqual(history(), had);
 });
 
+test("another file, begun and given up, moves nothing: the first one still finds its history, and it is not doubled", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 2, places: 5 }).request)), other = await openArchive(await exportTrip(sample({ photos: 0, places: 3 }).request)), b = trip("target");
+  await importTrip(b.request, archive);
+  for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete");
+  const rows = () => b.db.all("SELECT id, at, action, col, doc_id, data FROM activity ORDER BY id"), had = rows();
+  assert.equal((await b.post({ key: other.key, step: "begin", last: other.last, bytes: 0 })).ok, true);
+  assert.equal(await cancelImport(b.request), true);
+  assert.deepEqual(rows(), had);
+  assert.equal((await importTrip(b.request, archive)).places, 4);
+  assert.equal(rows().length, had.length + 1, "only the row that says it was imported");
+});
+
+test("the second import of a file can't be finished with what the first one left", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 0, places: 3 }).request)), b = trip("target"), { key, last, docs, people, history } = archive;
+  await importTrip(b.request, archive);
+  for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete");
+  await b.post({ key, step: "begin", last, bytes: 0 });
+  const finish = { key, step: "finish", people, docs: docs.map((d) => `${d.col}/${d.id}`), media: [], history: history.length };
+  assert.equal((await b.post(finish)).status, 400);
+  assert.equal((await importTrip(b.request, archive)).places, 2);
+});
+
 test("history rows the app could not show, and numbers that can't be counted on from", async () => {
   const from = sample({ photos: 0, places: 2 }), good = await openArchive(await exportTrip(from.request)), b = trip("target"), p0 = good.docs.find((d) => d.id === "p0");
   const row = good.history.find((r) => r.doc_id === "p0");

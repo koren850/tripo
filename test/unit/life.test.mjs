@@ -80,6 +80,28 @@ test("a trip deleted while it was being made ends in the trash, not where nobody
   assert.equal(getMeta(site.trip(id).db, "status"), "deleted");
 });
 
+test("a trip in the trash that is not on the list doesn't come back on it when its request is repeated", async () => {
+  const site = await install(), { id } = await site.make("request-1", { slug: "lisbon" });
+  await site.host("DELETE", `/api/trips/${id}`);
+  site.reg.forget(id); // as when the daily clean-up began to erase it and stopped half-way
+  assert.equal((await site.make("request-1", { slug: "lisbon" })).error, "trip_deleted");
+  assert.deepEqual(site.listed(), []);
+});
+
+test("a trip made in the moment its host deleted it from the list is on the list again after a day", async () => {
+  const site = await install(), { id } = await site.make("request-1", { config: { city: "Lisbon", start: "2027-04-10" } }), made = site.stores.get(id);
+  site.stores.delete(id); site.sleep(); // deleted while it was listed and not yet made; the answer "there is none" was still on its way
+  await site.host("DELETE", `/api/trips/${id}`);
+  site.stores.set(id, made); site.sleep();
+  assert.deepEqual([site.listed(), site.made()], [[], [id]]);
+  await site.trip(id).alarm();
+  const { slug, name, status } = site.reg.trip(id);
+  assert.deepEqual([slug, name, status], ["lisbon-2027", "Lisbon", "active"]);
+  await site.trip(id).setStatus("deleted"); site.reg.forget(id);
+  await site.trip(id).alarm();
+  assert.deepEqual(site.listed(), [], "one in the trash stays off the list");
+});
+
 test("a trip that could not be made gives back the old address it had taken", async () => {
   const site = await install(), a = await site.make("request-1", { slug: "lisbon" });
   site.reg.setSlug(a.id, "lisbon-2027");

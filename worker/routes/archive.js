@@ -12,9 +12,9 @@
 // From "begin" to "finish" the store refuses every edit (meta.importing), so nothing takes the archive's place.
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
- * @typedef {{key: string, seq: number, last: number, again?: boolean, mark?: number, photos?: number, before?: any}} Running  seq: documents
+ * @typedef {{key: string, seq: number, last: number, again?: boolean, mark?: number, moved?: number, photos?: number, before?: any}} Running  seq: documents
  *   above it came with the import. again: this archive was imported here before, so its history may be here already. mark: the
- *   history row that says so. photos: the last one (rowid) that was here already. before: what meta.imported said
+ *   history row that says so. moved: how far the trip's own history was moved. photos: the last one (rowid) that was here already. before: what meta.imported said
  */
 import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh, parseToken } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
@@ -187,13 +187,14 @@ function begin(db, actor, { key, last, bytes }, byToken, at) {
       // the archive's: without a number nobody's edit is compared with them, and they can still be restored.
       const max = Number(/** @type {any} */ (db.all("SELECT COALESCE(MAX(id), 0) AS n FROM activity")[0]).n);
       // The second time that has been done: only what happened since loses its version numbers.
+      const moved = again ? 0 : Math.max(last, max);
       if (again) db.run("UPDATE activity SET version = NULL WHERE id > ? AND col != 'people'", last);
-      else db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version END", Math.max(last, max));
+      else db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version END", moved);
       // Its id, behind every row there is, also makes sure that a row added during the import (a sign-in) lands behind the archive's.
       const mark = Math.max(last, max) + (again ? 0 : max) + 1, photos = Number(/** @type {any} */ (db.all("SELECT COALESCE(MAX(rowid), 0) AS n FROM blobs")[0]).n);
       db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", mark, at, actor.id, actor.name);
       addBytes(db, byteLength("{}"), { always: true }); // its empty list of changes
-      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, mark, photos, ...(before ? { before } : {}), ...(again ? { again } : {}) }));
+      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, mark, moved, photos, ...(before ? { before } : {}), ...(again ? { again } : {}) }));
       setMeta(db, "imported", null);
     });
   } else if (run.key !== key) return fail("exists", "an import of another file was begun here: finish that one, or cancel it");
@@ -224,6 +225,8 @@ function cancel(db, key) {
     setMeta(db, "seq", seq);
     // The second time, the archive's history was here before, and stays.
     if (!run.again) db.run("DELETE FROM activity WHERE id <= ?", run.last);
+    // Back to its own ids: an archive that was imported before finds its history there when it comes again.
+    if (run.moved) db.run("UPDATE activity SET id = id - ?1 WHERE id > ?1 AND id < ?2", run.moved, run.mark);
     db.run("DELETE FROM activity WHERE id = ?", run.mark);
     db.run("DELETE FROM blobs WHERE rowid > ?", run.photos);
     setMeta(db, "importing", null);
@@ -324,7 +327,7 @@ function finish(db, actor, { key, people, docs, media, history }, now) {
     || !people.every((p) => plain(p) && PERSON_ID.test(p.id) && text(p.name, 100).trim() && ROLES.includes(p.role))) return fail("invalid_argument", "people, docs, media");
   const missing = (list, has) => db.all(`SELECT value AS x FROM json_each(?) WHERE NOT EXISTS (${has}) LIMIT 5`, JSON.stringify(list)).map((r) => r.x);
   const lost = [...missing(media, "SELECT 1 FROM blobs WHERE id = value"),
-    ...missing(docs, "SELECT 1 FROM docs WHERE col = substr(value, 1, instr(value, '/') - 1) AND id = substr(value, instr(value, '/') + 1)")];
+    ...missing(docs, `SELECT 1 FROM docs WHERE col = substr(value, 1, instr(value, '/') - 1) AND id = substr(value, instr(value, '/') + 1) AND seq > ${Number(run.seq)}`)]; // (one from an earlier import doesn't count)
   const rows = count(db, "activity WHERE id <= ?", run.last);
   if (rows !== history) lost.push(`${rows} of ${history} history rows are here`);
   if (lost.length) return fail("invalid_argument", `not everything arrived: ${lost.join(", ")}`);
