@@ -36,7 +36,9 @@ Add a second passkey on another device under **Passkeys and log of this site**, 
 all, the setup secret lets you make a new one.
 
 ## 3. Make the trip
-<img align="right" src="shots/new-trip-kind.webp" width="220" alt="Making a trip, step 3 of 4: What kind of trip?">
+<p align="center">
+  <img src="shots/new-trip-kind.webp" width="240" alt="Making a trip, step 3 of 4: What kind of trip?">
+</p>
 
 Press **Make your first trip** on `/setup`, or **New trip** on your address.
 1. **Where to?** A town, a region or a country. The map opens there.
@@ -45,7 +47,7 @@ Press **Make your first trip** on `/setup`, or **New trip** on your address.
    change all of it later.
 4. **A name, and yours.** Someone else will own the trip? Tick that, and you get an invitation to send them.
 
-Then you create a passkey once more: each trip has its own. **You should see** the map, and a list of first steps. <br clear="right">
+Then you create a passkey once more: each trip has its own. **You should see** the map, and a list of first steps.
 
 ## 4. Fill it
 - **Where you stay:** **+**, category *Stay*, with who sleeps there. If you move during the trip, add each stay with its dates.
@@ -56,22 +58,26 @@ Then you create a passkey once more: each trip has its own. **You should see** t
 - **With Claude:** [below](#7-let-claude-help).
 
 ## 5. Invite the others
-<img align="right" src="shots/invite-phone.webp" width="220" alt="An invitation for one person, with a QR code to scan and a link to copy">
+<p align="center">
+  <img src="shots/invite-phone.webp" width="240" alt="An invitation for one person, with a QR code to scan and a link to copy">
+</p>
 
 The **⋯** button at the top of the list → **People** (while you are alone: **Invite people**).
 - **One person:** *Invite someone*, their name, what they may do, then **Share** or let them scan the code. It works once, for 7 days
   (you can choose 1 to 30). Looking at the link doesn't use it up; pressing **Join the trip** does.
 - **A group:** *Make a group link*, with what they may do, an end, and a largest number of people. Turn it off when all are in.
 
-Then set who sleeps where, so that everyone's distances start at their own door. <br clear="right">
+Then set who sleeps where, so that everyone's distances start at their own door.
 
 ## 6. On each phone, before you leave
-<img align="right" src="shots/offline-phone.webp" width="220" alt="The map with a green tick: saved on this phone">
+<p align="center">
+  <img src="shots/offline-phone.webp" width="240" alt="The map with a green tick: saved on this phone">
+</p>
 
 - Add the app to the home screen. iPhone: Share → Add to Home Screen. It then asks once for a code: get it in the browser under
   **⋯ → People → Add a phone**. Android: ⋮ → Install app.
 - On Wi-Fi, photos are saved by themselves. Press **Save map offline** for the map, and wait for the tick.
-- Turn on airplane mode and open the app. **You should see** the list, the pins and the map. <br clear="right">
+- Turn on airplane mode and open the app. **You should see** the list, the pins and the map.
 
 ## 7. Let Claude help
 1. **People → Add an assistant…**, name it, copy its address. Keep the address private: whoever has it can read and change the places.

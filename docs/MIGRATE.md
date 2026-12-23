@@ -65,7 +65,9 @@ Exit code 2 means that something is not in the zip. `$M/trip.zip.refused.txt` li
 ## 5. The owner's first sign-in, and the import key
 In the browser the owner will use, on a device with a fingerprint, face or PIN:
 1. Open `<site>/setup`, type the setup secret, **Create your passkey**. This one is the host's.
-2. **New trip**: its name, the owner's name (Anna) and the page address (`lisbon-2027`). An invitation appears, once, for 7 days.
+2. Open **If the app itself does not open** and fill in the small form there: the trip's name, the owner's name (Anna) and the page
+   address (`lisbon-2027`). Press **Create the trip**. An invitation appears, once, for 7 days.
+   (Not **Make your first trip**: that one asks for no page address and gives no invitation.)
 3. Open that link in the same browser, press **Join**, then **Create my passkey**: until she has one, Anna can only look.
 4. The **⋯** button at the top of the list → **Settings → Bring in a trip → From a computer's command line → Make an import key**, and copy it.
    (`scripts/import-token.console.js`, pasted into the browser's console on `<site>/setup`, does the same without the app.)

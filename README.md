@@ -100,7 +100,9 @@ asks to register a *workers.dev subdomain*: answer yes and choose any name, it b
 everyone in again. To use another name with `npm run setup`, change `name` in `wrangler.jsonc` before you run it.
 
 ## Your first trip
-<img align="right" src="docs/shots/new-trip-kind.webp" width="220" alt="Making a trip, step 3 of 4: What kind of trip? City, nature and hiking, road trip, beach and family, or ski">
+<p align="center">
+  <img src="docs/shots/new-trip-kind.webp" width="240" alt="Making a trip, step 3 of 4: What kind of trip? City, nature and hiking, road trip, beach and family, or ski">
+</p>
 
 1. Press **Make your first trip** on `/setup`, or **New trip** on your address. It asks where, when, what kind of trip, and your name.
    Then you **create a passkey once more**: the first one is for the site, and each trip has its own. **You should see** the map
@@ -110,7 +112,7 @@ everyone in again. To use another name with `npm run setup`, change `name` in `w
    Maps. You can also bring in a whole list from a file (Google My Maps, GPX, GeoJSON or a spreadsheet).
 4. **Invite the others** ([below](#invite-friends)), and press **Save map offline** on your phone.
 
-Your address shows all your trips. <br clear="right">
+Your address shows all your trips.
 
 ## Four examples
 **A city weekend, two people.** Template *City trip*. Add your hotel and ten places. On the day, the list shows the nearest first, and

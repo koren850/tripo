@@ -1,4 +1,5 @@
-# Newer versions of the libraries, once a month, as one pull request for each kind. GitHub reads this file also in the copies
+# Newer versions of the libraries, once a month: one pull request for the small updates of the npm packages, one for each
+# new major version, and one for the GitHub actions. GitHub reads this file also in the copies
 # the "Deploy to Cloudflare" button makes, and it has no way to limit it to this project. So it is kept rare; people can delete the file
 # in their copy (README, "Keep it up to date"). Security alerts don't depend on it: they are a setting of the repository.
 version: 2

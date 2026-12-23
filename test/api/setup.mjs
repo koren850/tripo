@@ -43,5 +43,17 @@ test("from a new install to a trip, and back in", async () => {
   await page.click("#out"); await page.click("#signin");
   await page.click("#trips button");
   await page.locator("#link", { hasText: "For Anna" }).waitFor();
+
+  // the list of trips can't be had: the page says so, and the small form still makes a trip and shows its invitation
+  await page.route("**/api/trips", (r) => (r.request().method() === "GET" ? r.fulfill({ status: 500, json: {} }) : r.continue()));
+  await page.goto(`${BASE}/setup`);
+  await page.locator("#msg", { hasText: "can't be listed" }).waitFor();
+  await first.waitFor();
+  assert.equal(await first.innerText(), "New trip");
+  assert.ok(await page.locator("#out").isVisible() && !await page.locator("#first").isVisible());
+  await page.click("#home summary");
+  await page.fill("#name", "Porto by train"); await page.fill("#owner", "Ben"); await page.click("#new button");
+  await page.locator("#link", { hasText: "Your trip is ready" }).waitFor();
+  assert.match(await page.locator("#msg").innerText(), /can't be listed/);
   assert.deepEqual(problems, []);
 });

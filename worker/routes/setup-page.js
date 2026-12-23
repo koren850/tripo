@@ -57,10 +57,12 @@ function showLink(who, join) {
 async function show() {
   let me = null;
   try { me = await api("GET", "/api/host"); } catch (e) { if (e.code !== "unauthorized") throw e; }
-  const trips = me && !me.passkey ? (await api("GET", "/api/trips")).trips : []; // before anything is shown: the button's text depends on it
+  let trips = [], failed = false;
+  // Before anything is shown: the button's text depends on it. Without the list the rest of the page still works.
+  if (me && !me.passkey) try { trips = (await api("GET", "/api/trips")).trips; } catch (e) { failed = true; say("Your trips can't be listed now. " + e.message); }
   $("in").hidden = !!me && me.passkey !== "confirm"; $("create").hidden = me?.passkey !== "create"; $("home").hidden = !me || !!me.passkey;
   if (!me || me.passkey) return;
-  $("first").hidden = trips.length > 0; $("newTrip").textContent = trips.length ? "New trip" : "Make your first trip";
+  $("first").hidden = failed || trips.length > 0; $("newTrip").textContent = failed || trips.length ? "New trip" : "Make your first trip";
   $("trips").replaceChildren(...trips.map((t) => {
     const li = document.createElement("li"), b = document.createElement("button");
     li.append(t.name + " \\u00b7 /" + t.slug + "/" + (t.status === "active" ? "" : " \\u00b7 " + t.status));

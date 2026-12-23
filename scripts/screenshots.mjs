@@ -99,7 +99,7 @@ try {
     "map-phone-dark": async (name) => { await save(await ben({ ...PHONE, colorScheme: "dark" }), name); },
     "list-phone": async (name) => { const p = await ben(); await p.locator("#grab").click(); await scrollTo(p, ".card"); await save(p, name); },
     "place-phone": async (name) => { const p = await ben(); await openPlace(p, "canela"); await p.locator("#grab").click(); await save(p, name); },
-    "map-laptop": async (name) => { const p = await ben(LAPTOP); await openPlace(p, "miradouro-gatos"); await save(p, name); },
+    "map-laptop": async (name) => { const p = await ben(LAPTOP); await openPlace(p, "patio-limoeiro"); await save(p, name); },
     "hike-phone": async (name) => { await save(await openTrip(await device(PHONE), hike, "ben"), name); },
     "hike-place": async (name) => { const p = await openTrip(await device(PHONE), hike, "ben"); await openPlace(p, "marmot-path"); await p.locator("#grab").click(); await save(p, name); },
     "home-phone": async (name) => { const p = await ben(); await openTrip(p, hike, "ben"); await p.goto(`${site.url}/`); await p.waitForSelector(".tcard"); await save(p, name); },
