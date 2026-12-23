@@ -55,7 +55,7 @@ export function Basics() {
   };
   const save = async () => {
     sent();
-    const was = s.data, d = await s.save({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz), ...(old ? { local: localWithout(local, gone) } : {}) });
+    const was = s.data, d = await s.save({ title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz) }, old ? { follows: (now) => ({ local: localWithout((now.local || {}) as typeof local, gone) }) } : {});
     if (d) saved(d, was);
   };
   return (

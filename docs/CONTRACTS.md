@@ -141,8 +141,9 @@ restore(db, {actor, entry, opId?}) -> like write, plus {col, id}   // a history 
 7. Nothing changed: `ok` with `action: "none"`; nothing is logged or broadcast.
 8. Document, history, `seq`, `bytes`, `ops`. The history cuts long values in `changes`, but keeps `for` and `guests` whole.
 
-The settings screens send the version they were opened with, and only what was changed in the form. On a 409 the owner
-chooses: their settings, or the draft over them.
+The settings screens send the version they were opened with, and only what was changed in the form. On a 409 both are shown
+and the form waits for the owner's choice: save mine over theirs, or take theirs where both changed the same setting (`TOGETHER` in `web/src/ui/admin/merge.ts`: some
+only go together) and keep the rest of mine in the form, unsaved. What is typed while a save is on its way stays in the form.
 
 When an edit of a guarded field is saved, the app gives the version it got back to its later waiting edits of the same
 field; otherwise its own first edit would refuse its second.
