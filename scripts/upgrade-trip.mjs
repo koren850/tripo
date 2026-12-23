@@ -9,7 +9,7 @@
 // Safe to run again. Run it right after the new version is live.
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { connector, signIn, signOut } from "./lib/connector.mjs";
+import { connector, listAll, signIn, signOut } from "./lib/connector.mjs";
 import { importMedia } from "./import-media.mjs";
 
 const [base, ownerFile, mcpFile, dir] = process.argv.slice(2);
@@ -28,7 +28,7 @@ for (const f of existsSync(join(dir, "i18n")) ? readdirSync(join(dir, "i18n")).f
 if (existsSync(join(dir, "config.json"))) { await call("update_trip_config", json("config.json")); step("trip settings saved"); }
 // 3. Values the code renamed
 if (existsSync(join(dir, "renames.json"))) {
-  const ren = json("renames.json"), { places } = await call("list_places");
+  const ren = json("renames.json"), places = await listAll(call, { fields: Object.keys(json("renames.json")) });
   for (const [field, map] of Object.entries(ren))
     for (const p of places.filter((p) => p[field] in map)) await call("update_place", { id: p.id, fields: { [field]: map[p[field]] } });
   step("renamed values updated");

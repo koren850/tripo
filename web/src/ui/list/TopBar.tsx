@@ -53,7 +53,7 @@ export function TopBar() {
           <Icon n="filter" sw={2.2} />{nfx > 0 && <b className="fn">{nfx}</b>}
         </button>
         <div className="chips" id="chips" role="toolbar" aria-label={t("Filter places")}>
-          {chips.special.map(chip)}<span className="chipsep" aria-hidden="true" />{chips.cats.map(chip)}
+          {chips.special.filter(([k, , n]) => k !== "claude" || n > 0 || cat === k).map(chip)}<span className="chipsep" aria-hidden="true" />{chips.cats.map(chip)}
         </div>
         <label className="sbox">
           <Icon n="search" sw={2.2} />

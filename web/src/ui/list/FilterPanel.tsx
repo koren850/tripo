@@ -1,7 +1,7 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
 import { Fragment, useMemo } from "react";
 import { useApp, prefs, fxCount, NO_FX } from "../../data/store";
-import { QUICK, quickLabel, forWho } from "../../lib/places";
+import { QUICK, byAssistant, quickLabel, forWho } from "../../lib/places";
 import { nameOf, present, useMyId, useRoster } from "../../lib/roster";
 import { useT } from "../../i18n";
 
@@ -23,6 +23,7 @@ export function FilterPanel() {
     return ids.sort((a, b) => +(b === me) - +(a === me) || nameOf(a)!.localeCompare(nameOf(b)!));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, me, roster]);
+  const picks = useMemo(() => [...places.values()].some(byAssistant), [places]);
   const set = useApp.getState().setFx;
   const tog = (k: string, label: string) => <button className="chip sm" aria-pressed={!!fx[k]} onClick={() => set({ [k]: !fx[k] } )}>{label}</button>;
   return (
@@ -33,7 +34,7 @@ export function FilterPanel() {
         {useQuick().map((q) => <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${quickLabel(q)}`)}</Fragment>)}</div>
       <div className="fgroup"><span className="flabel">{t("Hide")}</span>
         <button className="chip sm" id="hideDone" aria-pressed={hideDone} onClick={() => useApp.setState({ hideDone: !hideDone })}>✓ {t("Hide done")}</button>
-        {cat !== "claude" && <button className="chip sm" id="hideClaude" aria-pressed={hideClaude} onClick={() => prefs.hideClaude(!hideClaude)}>✨ {t("Claude picks")}</button>}
+        {cat !== "claude" && (picks || hideClaude) && <button className="chip sm" id="hideClaude" aria-pressed={hideClaude} onClick={() => prefs.hideClaude(!hideClaude)}>✨ {t("Claude picks")}</button>}
         {fxCount(fx) > 0 && <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>{t("Clear filters")}</button>}
       </div>
     </div>

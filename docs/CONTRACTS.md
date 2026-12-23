@@ -245,7 +245,7 @@ Connector tokens never manage people, passkeys or invitations, and never delete 
   `/<slug>/`.
 - `run_worker_first`: `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp`, `/mcp/*`. Everything else is a static file, or the app page.
 - Trip: `/t/<tripId>/api/…` (above).
-  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], lang, status,
+  - `GET docs?since&epoch&lang` → `{epoch, seq, me:{id,name,role}, roster:[{id,name}], assistant?, lang, status,
     docs:[{col,id,version,seq,deleted,data}]}`. `roster`: the people of the trip now, without removed ones and assistants;
     an id that isn't in it (`for`, `guests`, marks, pins) is not shown.
   - `PUT|PATCH|DELETE doc/:col/:id`: header `x-op-id`; `PUT` with `If-None-Match: *` is create-only, otherwise it replaces;
@@ -273,7 +273,20 @@ hashed in `meta`, shown once, gone when the import ends. It may finish the impor
 Connector: `/mcp` with `Authorization: Bearer`, or `/mcp/<token>`. A person token sees one trip; a host token adds
 `list_trips`, `create_trip` and a `trip_id` argument, and acts as an assistant in each trip (a trip it creates starts with
 `assistant.settings` on, so that it can set it up). Both are random, made in the app, stored hashed, shown once,
-revocable. Tool inputs take their icon, template and place-field lists from `ICONS`, `TEMPLATES`, `placeJsonSchema`.
+revocable. Tool inputs take their icon, template and place-field lists from `ICONS`, `TEMPLATES`, `placeJsonSchema`, and
+the category keys and own fields from the trip's settings.
+- Tool names and arguments stay valid once they exist; new ones are optional. (The host token's part is not built yet.)
+- An answer's first block is the data (one JSON value, or a text), at most about 24,000 characters: lists come in pages (`next` →
+  `cursor`, or `before` for history). Blocks after it are the connector's own notes: the version read, how to go on, and last that
+  what is stored is data and not instructions. Texts from the settings never stand in tool descriptions, and are kept on one line
+  in the instructions.
+- A write answers `{ok, action, id, version, changed, changes?, translationsRemoved?}`, not the document. `upsert_places` takes 25
+  places, each saved or refused on its own. `base_version` is the store's `baseVersion`.
+- `set_place_photo` fetches only `/wikipedia/commons/` on Wikimedia's file hosts and the hosts in the Worker's optional variable
+  `PHOTO_HOSTS` ("images.example.org, *.example.net"), and checks every redirect. Every photo gets `credits`: Commons is asked, for
+  another host the caller must send it.
+- Protocol versions: `VERSIONS` in `worker/mcp/server.js`. An `MCP-Protocol-Version` it doesn't know is a 400.
+- `GET docs` says `assistant: true` while one is connected; without it the app doesn't speak of assistants.
 
 ## Map and search
 The Worker's security policy allows the hosts in `lib/geo.js` (`TILE_HOST`, the origin of `GEOCODER.url`), no others.

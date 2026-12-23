@@ -151,7 +151,7 @@ function StatsBody() {
     <div className="stats">
       <h4>{t("Places")}</h4>
       <div className="cards">
-        {card(p.total, t("places"))}{card(p.done, t("✓ done"))}{card(p.must, t("★ wishlist"))}{card(p.to_book, t("to book"))}{card(p.booked, t("booked"))}{card(p.assistant, t("✨ Claude picks"))}
+        {card(p.total, t("places"))}{card(p.done, t("✓ done"))}{card(p.must, t("★ wishlist"))}{card(p.to_book, t("to book"))}{card(p.booked, t("booked"))}{p.assistant > 0 && card(p.assistant, t("✨ Claude picks"))}
       </div>
       <table><thead><tr><th>{t("Category")}</th><th className="n">{t("places")}</th><th className="n">{t("✓ done")}</th></tr></thead>
         <tbody>{s.cats.map((c) => <tr key={c.cat}><td>{catName(c.cat)}</td><td className="n">{c.n}</td><td className="n">{c.done || 0}</td></tr>)}</tbody></table>
@@ -195,7 +195,7 @@ function Languages() {
   };
   if (adding) return (
     <form className="form langs" onSubmit={(e) => { e.preventDefault(); add(); }}>
-      <p className="small">{t("Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here, or ask Claude to.")}</p>
+      <p className="small">{t("Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here.")}</p>
       <div className="row"><label>{t("Code")}<input value={code} onChange={(e) => setCode(e.target.value)} placeholder="de" autoCapitalize="off" maxLength={10} /></label>
         <label>{t("Name")}<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deutsch" maxLength={40} /></label></div>
       {err && <p className="small warn">{err}</p>}

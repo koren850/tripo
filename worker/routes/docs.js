@@ -28,9 +28,10 @@ function docs(req, { db, actor, now }) {
     return tr[lang] ? { ...rest, tr: { [lang]: tr[lang] } } : rest;
   };
   const passkey = passkeyNeed(db, actor, now);
+  const assistant = db.all("SELECT 1 FROM people WHERE role = 'assistant' AND token_hash IS NOT NULL AND revoked_at IS NULL LIMIT 1").length > 0; // the app speaks of assistants only when one can read along
   return answer({
     epoch, seq: Number(getMeta(db, "seq")) || 0, me: { id: actor.id, name: actor.name, role: actor.role, ...(passkey ? { passkey } : {}) },
-    roster, lang: own, status: getMeta(db, "status"),
+    roster, ...(assistant ? { assistant } : {}), lang: own, status: getMeta(db, "status"),
     docs: rows.map((r) => {
       const d = r.deleted ? null : data(r), gone = !d || (r.col === "meet" && d.until <= now); // an expired pin is not sent any more
       return { col: r.col, id: r.id, version: r.version, seq: r.seq, deleted: gone, data: gone ? null : d };

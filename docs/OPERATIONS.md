@@ -43,10 +43,10 @@ In claude.ai → Settings → Connectors → Add custom connector, URL `<trip si
 (make a new address any time: People → Claude → New link, then paste it into the connector). Tools: `get_instructions`, `get_trip_brief`, `update_trip_brief`,
 `get_trip_config`, `update_trip_config` (trip settings, checked by `checkTripConfig` in lib/shared.js), `list_languages`,
 `get_ui_strings`, `set_ui_strings` (the trip's languages), `list_places`, `search_places`, `get_place`, `create_place`,
-`update_place`, `delete_place`, `set_place_photo`, `get_activity`, `get_history`, `restore_version`, `apply_template` (start the
+`upsert_places` (up to 25 at once), `update_place`, `delete_place`, `set_place_photo`, `get_activity`, `get_history`, `restore_version`, `apply_template` (start the
 categories, fields, filters, ideas, map style and distances from a template). The connector tells Claude to use these tools only when
 the conversation is about that trip. Any other MCP client works with the same URL (Streamable HTTP, JSON-RPC `tools/list` and
-`tools/call`); without MCP, `scripts/mcp.mjs` calls the same tools from the command line.
+`tools/call`); without MCP, `scripts/mcp.mjs` calls the same tools from the command line (`--places` gives every place, all pages).
 
 ## History and restoring
 - In the app: clock button → Activity (filter by person), or a place → History. "Restore this version" / "Bring it back".

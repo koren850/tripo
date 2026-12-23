@@ -1,13 +1,13 @@
 // Connector tokens, for owners: an assistant (Claude, or any app that speaks MCP) that reads and fills this trip. It is a
 // person with the role "assistant"; its address is its key.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
-import { peopleApi, tripKeys, type Person } from "./api";
+import { peopleApi, tripKeys, type Allow, type Person } from "./api";
 import { sure } from "./sure";
 import { LinkBox, Wrong, useWork } from "./ui";
 
 /** got, asked: of the list (useList), to know whether it is newer than the address shown. */
-export function Assistants({ tripId, list, got, asked, changed }: { tripId: string; list: Person[]; got: number; asked: () => number; changed: () => void }) {
+export function Assistants({ tripId, list, got, asked, allow, changed }: { tripId: string; list: Person[]; got: number; asked: () => number; allow?: Allow; changed: () => void }) {
   const t = useT(), api = peopleApi(tripId), keys = tripKeys(tripId), { busy, problem, run } = useWork();
   const [name, setName] = useState(""), [adding, setAdding] = useState(false), [ask, setAsk] = useState<{ id: string; what: "token" | "remove" } | null>(null);
   const [shown, setShown] = useState<{ id: string; name: string; token: string; asked: number } | null>(null);
@@ -32,7 +32,7 @@ export function Assistants({ tripId, list, got, asked, changed }: { tripId: stri
             <span className="dname">{p.name}<br /><span className="small">{p.connected ? t("has an address") : t("no address: it can’t get in")}</span></span>
             {ask?.id !== p.id ? (
               <>
-                <button type="button" className="btn small-btn" onClick={() => setAsk({ id: p.id, what: "token" })}>{t("New address…")}</button>
+                <button type="button" className="btn small-btn" aria-label={t("New address for {name}", { name: p.name })} onClick={() => setAsk({ id: p.id, what: "token" })}>{t("New address…")}</button>
                 <button type="button" className="btn small-btn danger" aria-label={t("Remove {name}", { name: p.name })} onClick={() => setAsk({ id: p.id, what: "remove" })}>{t("Remove…")}</button>
               </>
             ) : (
@@ -48,6 +48,7 @@ export function Assistants({ tripId, list, got, asked, changed }: { tripId: stri
           </li>
         ))}
       </ul>
+      {list.length > 0 && <Rights tripId={tripId} allow={allow} changed={changed} />}
       <Wrong text={problem} />
       {adding ? (
         <form className="rollbox" onSubmit={(e) => { e.preventDefault(); make(name.trim(), () => api.addAssistant(name)); }}>
@@ -56,5 +57,28 @@ export function Assistants({ tripId, list, got, asked, changed }: { tripId: stri
         </form>
       ) : <button type="button" className="btn" onClick={() => setAdding(true)}>{t("Add an assistant…")}</button>}
     </section>
+  );
+}
+
+/** What the trip's assistants may do besides adding and changing places. Off until an owner turns it on. */
+function Rights({ tripId, allow = {}, changed }: { tripId: string; allow?: Allow; changed: () => void }) {
+  const t = useT(), { busy, problem, run } = useWork(), [want, setWant] = useState<Allow | null>(null), now = want || allow;
+  useEffect(() => setWant(null), [allow.delete, allow.settings]); // the settings as saved have arrived
+  const set = async (k: keyof Allow, on: boolean) => {
+    if (busy) return; // (not disabled meanwhile: that would take the keyboard's focus away)
+    const next = { ...now, [k]: on }; // now: the one before may not have come back yet
+    setWant(next);
+    if (await run(() => peopleApi(tripId).allowAssistants(next), t("Saved"))) changed(); else setWant(null);
+  };
+  const box = (k: keyof Allow, label: string, about: string) => (
+    <label className="pcheck"><input type="checkbox" checked={!!now[k]} onChange={(e) => set(k, e.target.checked)} aria-labelledby={`may-${k}`} aria-describedby={`may-${k}-about`} /><span><span id={`may-${k}`}>{label}</span><span className="small" id={`may-${k}-about`}>{about}</span></span></label>
+  );
+  return (
+    <fieldset className="pmay" aria-busy={busy}>
+      <legend>{t("What assistants may also do")}</legend>
+      {box("delete", t("Delete places"), t("And bring back deleted ones. Every change stays in the history."))}
+      {box("settings", t("Change the trip’s settings"), t("Dates, map area, categories, filters and languages."))}
+      <Wrong text={problem} />
+    </fieldset>
   );
 }
