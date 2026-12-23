@@ -12,7 +12,8 @@ get in. `/setup` does the most important of these too, and works even when nothi
 - **Change the setup secret:** `npx wrangler secret put SETUP_SECRET`, at least 20 characters.
 
 ## People, invitations and devices
-All in the app: the **⋯** button at the top of the list → **People**. Trip info, Activity and Settings are in the same menu. Owners can:
+All in the app: the **⋯** button at the top of the list → **People**. The same menu has Trip info, and Settings for owners (with the
+history in it) or Activity for the others. Owners can:
 - **invite someone** (works once, 1 to 30 days) or **make a group link** (what they may do, an end, a largest number);
 - change what someone may do, their name, language, and how many devices they may use (1 to 5, normally 3);
 - **sign out** one device or all of someone's, or **remove** a person. What they added stays, with their name. They can be brought back;
@@ -57,7 +58,15 @@ Cloudflare keeps the data safe, but not from mistakes, or from an account that g
 - **One change:** the history, *Restore*.
 - **A whole trip:** Settings → Export saves one file with places, photos, people's names and the history. It holds no invitations, passkeys or sign-ins. Bring it
   into any site with *Bring in a trip*. **The file is as private as the trip.**
-- **From a script:** `node scripts/import-trip.mjs <site> <file.zip> <token file>` fills an empty trip. How to get its one-time token: [MIGRATE.md](MIGRATE.md#5-the-owners-first-sign-in-and-the-import-token).
+- **From a script:** `node scripts/import-trip.mjs <site> <file.zip> <token file>` fills an empty trip. How to get its one-time token: [MIGRATE.md](MIGRATE.md#5-the-owners-first-sign-in-and-the-import-key).
+- **A copy or an import that stopped half-way** closes the trip for changes until it is decided. Its owner sees *This trip isn't complete yet* at the top of the
+  list: *Finish the copy* or *Choose the file* (the same one) goes on where it stopped; *Start with an empty trip* cancels it, and the trip is as it was before. From a
+  terminal: `node scripts/import-trip.mjs <site> --cancel <token file>`.
+
+## A trip that is full
+Settings → *Numbers and storage* shows how much of its 250 MB a trip uses. A full trip first drops the oldest versions in its history by itself. When that is not enough,
+nothing can be added until an owner presses **Make room…** there, which asks for the passkey. It removes for good: deleted places, all older versions, and the photos only
+they show. What is on the map stays, and so does the list of who changed what. Export the trip first if you may want something back.
 
 ## Updates
 ```sh
@@ -77,7 +86,7 @@ For the whole Cloudflare account, per day until 00:00 UTC (as of December 2026:
 | 100,000 Worker requests, 100,000 object requests | Opening a trip: a few. A new phone also fetches the photos, many in one request. Pages and code files cost nothing |
 | 13,000 GB-s of object time | An object counts while it works, and sleeps while phones are only connected |
 | 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: not several of them in one day |
-| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under Settings → *Numbers and storage*. A full trip drops the oldest versions in its history by itself; *Make room* there removes deleted places, all older versions and their photos for good (it asks for the owner's passkey) |
+| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under Settings → *Numbers and storage*. More: [a full trip](#a-trip-that-is-full) |
 
 So that one phone or assistant can't use up a day for everyone, each may only do so much in a minute and in a day (`RATES`): [all limits of the app](CONTRACTS.md#limits).
 

@@ -11,7 +11,7 @@ services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](
   link is off until an owner makes one, has an end and a cap, and never makes an owner.
 - **Owners and the host need a passkey** (WebAuthn, with fingerprint, face or PIN). Until it exists, an owner can only look. It is asked
   for again, at most five minutes old, before: deleting a trip, an export, making or removing an owner, a new invitation for an owner,
-  removing a person, giving someone more rights, making an assistant's address, making a token for the import script, adding or removing a passkey,
+  removing a person, giving someone more rights, making an assistant's address, making an import key, adding or removing a passkey,
   signing everyone out, making room.
 - **Devices:** 3 per person (1 to 5). The owner sees them and can sign any of them out, which takes effect at once.
 - **Assistants** have an address of their own that only works for the connector. They can never manage people, passkeys or
@@ -49,7 +49,8 @@ services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](
 - **Guessing:** wrong setup secrets, codes and passkeys are limited per internet address. Without a setup secret of 20 characters, setup
   stays closed.
 - **Sizes** of documents, requests, photos and trips are limited.
-- **History** can't be changed or erased from the app or by an assistant.
+- **History:** nobody can change it from the app, and an assistant can't erase any of it. An owner who makes room erases old versions, after the
+  passkey; who changed what, and when, stays.
 - **A shared address:** all trips of a site are on one address. A flaw in the app that let foreign code run would reach all trips open
   on that phone. The strict policy above is the protection, and tests check that trips stay apart.
 

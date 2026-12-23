@@ -42,7 +42,7 @@ export function TripMenu() {
         {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => useApp.setState({ view: "meet", meetSel: null, sel: null, snap: 2 }))}
         {item("menuPeople", "people", group || !owner ? t("People") : t("Invite people"), () => (owner ? s().openAdmin("people") : s().setView("people")))}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
-        {owner && item("adminBtn", "gear", t("Settings"), () => { if (sec) useApp.setState({ actKind: "access" }); s().openAdmin(sec ? "history" : undefined); }, sec, sec ? t("Admin: {n} refused sign-ins to check", { n: String(sec) }) : undefined)}
+        {owner && item("adminBtn", "gear", t("Settings"), () => { if (sec) useApp.setState({ actKind: "access" }); s().openAdmin(sec ? "history" : undefined); }, sec, sec ? t("Settings: {n} refused sign-ins to check", { n: String(sec) }) : undefined)}
       </div>
     </div>
   );

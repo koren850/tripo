@@ -251,7 +251,9 @@ other's words. These are guarded (`GUARDED`): every setting, the brief's `text`,
   marks a place as done never blocks an edit of its notes.
 - If the history no longer has that version, the answer is also `conflict`: nobody can say what changed.
 - `x-base-version: 0` says: it has changed since I began. The app sends it when it saw the other change arrive while the person was still typing.
-- The app then keeps the text under *Not saved*, shows both, and the person chooses. In the settings, the owner chooses between the saved ones and their own.
+- The app then keeps the text of a place or the trip info under *Not saved*, shows both, and the person chooses.
+- A form of the settings sends the version it was opened with, and only what was changed in it. After a conflict it shows both, and waits for the owner: save mine over theirs, or take
+  theirs. Taking theirs concerns only what both changed (some settings go together: `TOGETHER` in `web/src/ui/admin/merge.ts`); the rest stays in the form, not saved yet.
 
 ## Signing in
 What keeps a person signed in is the session of their device, never a link. How someone proves who they are is apart from that (`worker/auth.js`,
@@ -372,7 +374,7 @@ passkeys, sign-in history or pins.
 - **Giving up:** `{step: "cancel"}`, in the app *Start with an empty trip*. What the import brought goes, and what it replaced comes back. `importTrip` does this by itself when the server refuses something in the
   file. Cancelling in the app also ends the script's token, so that a script that still runs can't begin again.
 
-**The script's token.** `scripts/import-trip.mjs` has no passkey. So an owner makes a token for it (`POST import/token`, only while the trip has no places). It opens only this trip's import, for one
+**The script's token** (the app calls it the *import key*). `scripts/import-trip.mjs` has no passkey. So an owner makes a token for it (`POST import/token`, only while the trip has no places). It opens only this trip's import, for one
 import, for `LIMITS.importMs`. It can finish the import that it began, and never starts a second one.
 
 ## Limits

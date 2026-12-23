@@ -20,7 +20,7 @@ export function tripRequest(site, token) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [site, file, tokenFile] = process.argv.slice(2);
-  if (!site || !file || !tokenFile) { console.error("node scripts/import-trip.mjs <site> <archive.zip> <token file>"); process.exit(1); }
+  if (!site || !file || !tokenFile) { console.error("node scripts/import-trip.mjs <site> <archive.zip> <token file>\nnode scripts/import-trip.mjs <site> --cancel <token file>      give up an unfinished import"); process.exit(1); }
   try {
     if (statSync(tokenFile).mode & 0o077) console.warn(`Others on this computer can read ${tokenFile}: chmod 600 it.`);
     const request = tripRequest(site, readFileSync(tokenFile, "utf8").trim());
