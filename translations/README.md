@@ -29,3 +29,5 @@ npm run build && node scripts/translations.mjs     # what is missing, and what i
 A file is `{ "name": "<the language in itself>", "strings": { "<English>": "<translation>" } }`. Keep `{placeholders}` as they
 are. A text with `|` lists the plural forms of the language in the order zero, one, two, few, many, other (only those
 it has: Hebrew one, two, other; Russian one, few, many, other).
+In a right-to-left language, start a text that begins with a placeholder with `\u200f` when it stands alone (Hebrew: `{kind} שלנו`): a
+Latin word at its start would otherwise turn its order around.

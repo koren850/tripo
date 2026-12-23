@@ -137,6 +137,13 @@ const wide = (d) => d.p.evaluate(() => [...document.querySelectorAll("#scroll, #
 await N.toList();
 for (const [name, get] of screens.slice(0, 6)) { await get(N); await sleep(300); const out = await wide(N); ok(`Hebrew: nothing sticks out of the ${name} screen`, !out.length, out.join(" ")); }
 
+await N.toList(); await N.click("#homeBtn"); await N.has(".staybox");
+const order = await N.p.evaluate(() => {
+  const text = document.querySelector(".dtitle")?.firstChild, all = text?.textContent || "", at = (/** @type {string} */ w) => { const r = document.createRange(), i = all.indexOf(w); r.setStart(/** @type {Node} */ (text), i); r.setEnd(/** @type {Node} */ (text), i + w.length); return r.getBoundingClientRect().left; };
+  return all.includes("Airbnb") && all.includes("שלנו") ? at("Airbnb") - at("שלנו") : null;
+});
+ok("Hebrew: a stay's title reads from the right, also when it starts with a Latin word", order !== null && order > 0, String(order));
+
 if (process.env.SHOTS) {
   const dir = process.env.SHOTS; mkdirSync(dir, { recursive: true });
   const phones = [["390", "en", A], ["390", "he", N], ["390", "ru", await open(t, vera, PHONE)], ["1280", "en", W], ["1280", "he", await open(t, noa, WIDE)], ["1280", "ru", await open(t, vera, WIDE)]];
