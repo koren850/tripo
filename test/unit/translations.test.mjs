@@ -24,6 +24,13 @@ for (const lang of langs) test(`${lang}: a dictionary the server takes, with eve
   assert.ok(about.includes(`\`${lang}.json\``), "translations/README.md says who made it");
 });
 
+// A prefix is written together with its word: with a hyphen before a Latin one ("ה־Airbnb"), without before a Hebrew one. What
+// comes in for a placeholder can be either, so no prefix stands before one. Nor does a label end in a prefix without its word.
+test("he: no prefix hangs before a placeholder or at the end of a label", () => {
+  const { strings } = JSON.parse(readFileSync(new URL("he.json", dir), "utf8"));
+  assert.deepEqual(Object.values(strings).filter((x) => /(^|[\s(])ו?[בהכלמש]\{(kind|stay|style|names|name)\}/.test(x) || /(^|\s)[בהכלמש]$/.test(x)), []);
+});
+
 test("--batch gives jobs that add up to the file", () => {
   const jobs = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("../../scripts/translations.mjs", import.meta.url)), "--batch", "sk"], { encoding: "utf8" }));
   assert.ok(jobs.every((j) => j.tool === "set_ui_strings" && j.args.lang === "sk" && j.args.name));

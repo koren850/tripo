@@ -39,7 +39,7 @@ One Cloudflare Worker is the whole site. What its parts agree on, in detail: [CO
 | `web/src/ui/`, `web/src/styles/`, `web/src/i18n/` | Screens, styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
 | `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `notices`, moving an old trip |
-| `translations/` | Ready-made Russian, Slovak and Ukrainian |
+| `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
 ## Writing

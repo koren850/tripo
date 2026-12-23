@@ -55,6 +55,14 @@ ok("…and the map goes there", await still.at() !== before[0], `${before[0]} �
 ok("…but not when its person has moved it", await moved.at() === before[1], `${before[1]} → ${await moved.at()}`);
 await still.d.ctx.close(); await moved.d.ctx.close();
 
+// Two bases far apart, more places at the other one: a person still starts at their own.
+const twoBases = await sampleTrip("Two bases", [...Array.from({ length: 180 }, (_, i) => place(`north-${i}`, i, 41.15 + bell() * 0.03, -8.62 + bell() * 0.04))]);
+must(await twoBases.api(twoBases.owner, "PATCH", "doc/trip/config", { bounds: [[38.35, -9.6], [41.4, -8.2]] }));
+const B = await open(twoBases, "anna", PHONE); await sleep(1200);
+const near = await onScreen(B), closeUp = await B.p.evaluate(() => /** @type {any} */ (window).__map.getZoom());
+ok("a trip with two bases starts at one's own", near.length > 30 && !near.some((id) => id.startsWith("north-")) && closeUp >= 12 && await B.count(".home.mine") === 1, `${near.length}, zoom ${closeUp}`);
+await B.ctx.close();
+
 /* ---------- one line under the name ---------- */
 const lines = (d) => d.p.evaluate(() => [...document.querySelectorAll(".dtitle ~ .meta.what > *")].map((x) => { const r = x.getBoundingClientRect(); return { mid: Math.round(r.top + r.height / 2), w: Math.round(r.width) }; }));
 await A.openPlace("tasca"); await A.has(".meta.what .dotted");
@@ -93,6 +101,16 @@ ok("only this language is fetched, once", V.packs.join() === "lang-ru", V.packs.
 await until(() => V.p.evaluate(async () => (await caches.keys()).some((k) => k.startsWith("tm-shell-")) && !!navigator.serviceWorker.controller));
 const shell = await V.p.evaluate(async () => (await (await caches.open(/** @type {string} */ ((await caches.keys()).find((k) => k.startsWith("tm-shell-"))))).keys()).map((r) => r.url));
 ok("no translation is part of what every phone saves", shell.length > 20 && !shell.some((u) => u.includes("/lang")));
+// What an update of the app leaves behind: the texts of the version before, one of them since corrected and one not there yet.
+await V.p.evaluate(async () => {
+  const c = await caches.open("tm-lang"), url = "/assets/lang-ru.json", old = await (await c.match(url, { ignoreSearch: true }))?.json();
+  old.Directions = "OLD TEXT"; delete old["Mark done"];
+  await c.delete(url, { ignoreSearch: true });
+  await c.put(`${url}?v=before`, new Response(JSON.stringify(old), { headers: { "content-type": "application/json" } }));
+});
+await V.toList(); await V.p.reload(); await V.loaded(); await V.openPlace("tasca");
+ok("after an update of the app its new texts arrive, through the service worker", await V.says(".actbar", ru.Directions) && await V.says(".actbar", ru["Mark done"]), await V.text(".actbar"));
+ok("…and take the place of the old ones", (await V.p.evaluate(async () => (await (await caches.open("tm-lang")).keys()).map((r) => r.url))).filter((u) => !u.endsWith("before")).length === 1);
 await V.toList(); await V.ctx.setOffline(true); await V.p.reload(); await V.loaded(); await V.openPlace("tasca");
 ok("without a connection it is there too", await V.says(".actbar", ru.Directions), await V.text(".actbar"));
 await V.ctx.close();

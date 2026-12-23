@@ -37,6 +37,21 @@ for (const [name, screen] of [["phone", PHONE], ["laptop", LAPTOP]]) {
     const list = [0, 1, 2, 3].flatMap((i) => around(38 + i * 1.1, -8 + i * 0.9, 12, 2)), look = firstLook(list, null, screen);
     assert.equal(seen(list, look, screen).length, 48);
   });
+  test(`${name}: with two or three bases, the one where this person sleeps`, () => {
+    const A = [40.2, -3.1], B = [42.4, -1.9], C = [38.2, -4.6], at = ([lat, lng]) => ({ lat, lng });
+    for (const [bases, home] of [[[[A, 60], [B, 60]], A], [[[A, 60], [B, 60]], B], [[[A, 72], [B, 48]], A], [[[A, 72], [B, 48]], B], [[[A, 120], [B, 90], [C, 55]], A], [[[A, 120], [B, 90], [C, 55]], B]]) {
+      const groups = bases.map(([c, n]) => ({ c, list: around(...c, n, 4) })), look = firstLook(groups.flatMap((g) => g.list), at(home), screen), say = `${bases.map((b) => b[1])}, zoom ${look.zoom}`;
+      assert.ok(look.zoom >= 11, say);
+      assert.equal(seen([at(home)], look, screen).length, 1, `the stay is on the screen: ${say}`);
+      for (const { c, list } of groups) assert.ok(c === home ? seen(list, look, screen).length > list.length / 3 : !seen(list, look, screen).length, say);
+    }
+  });
+  test(`${name}: a road trip is shown whole wherever the stay is, also with places at uneven distances`, () => {
+    for (let k = 0; k < 40; k++) {
+      const list = Array.from({ length: 60 }, () => { const x = r(); return { lat: 38 + x * 5 + r() * 0.05, lng: -8 + x * 4 + r() * 0.05 }; }), look = firstLook(list, list[k], { ...screen, min: 4 });
+      assert.equal(seen(list, look, screen).length, 60, `stay ${k}, zoom ${look.zoom}`);
+    }
+  });
 }
 test("one place: that place, close; with a stay, both", () => {
   assert.deepEqual(Object.values(firstLook([{ lat: 10, lng: 20 }], null, PHONE)).map((x) => Math.round(x * 1e6) / 1e6), [10, 20, 16]);
