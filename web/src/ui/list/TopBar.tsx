@@ -4,7 +4,8 @@ import { TRIP, tripCity } from "../../lib/trip";
 import { useApp, fxCount, type Fx } from "../../data/store";
 import { passFx } from "../../lib/visible";
 import { parseQuery, score } from "../../lib/search";
-import { QUICK, TRIP_IDEAS, quickLabel, catOf, isStay, SUBS, CATS, catName, col, type Place } from "../../lib/places";
+import { nameOf, useMyId, useRoster } from "../../lib/roster";
+import { byAssistant, QUICK, TRIP_IDEAS, quickLabel, catOf, isStay, SUBS, CATS, catName, col, type Place } from "../../lib/places";
 import { tk, useT, useLangKey } from "../../i18n";
 import { Icon } from "../icons";
 import { chipColors } from "./colors";
@@ -13,13 +14,14 @@ import { chipColors } from "./colors";
 export function TopBar() {
   const t = useT();
   const places = useApp((s) => s.places), cat = useApp((s) => s.cat), searching = useApp((s) => s.searching), q = useApp((s) => s.q), lang = useLangKey();
-  const sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), hideDone = useApp((s) => s.hideDone), me = useApp((s) => s.me), trip = useApp((s) => s.trip);
+  const sub = useApp((s) => s.sub), fx = useApp((s) => s.fx), hideDone = useApp((s) => s.hideDone), me = useMyId(), trip = useApp((s) => s.trip);
+  useRoster();
   const chips = useMemo(() => {
     const all = [...places.values()].filter((p) => !isStay(p));
     const n = (f: (p: Place) => boolean) => all.filter(f).length;
     const special: [string, string, number, string | null, string, string?][] = [
       ["all", t("All"), all.length, null, "var(--accent)", "var(--accent-ink)"], ["must", "★ " + t("Wishlist"), n((p) => !!p.must), null, "#8f6208"],
-      ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "var(--book)", "var(--bg)"], ["claude", "✨ " + t("Claude picks"), n((p) => p.by === "claude"), null, "var(--claude)", "var(--bg)"],
+      ["book", "📅 " + t("Book ahead"), n((p) => !!p.book && !p.booked), null, "var(--book)", "var(--bg)"], ["claude", "✨ " + t("Claude picks"), n(byAssistant), null, "var(--claude)", "var(--bg)"],
     ];
     const cats = Object.keys(CATS).filter((c) => c !== "stay" && n((p) => catOf(p.cat) === c)).map((c) => [c, catName(c), n((p) => catOf(p.cat) === c), col(c), col(c)] as [string, string, number, string, string]);
     return { special, cats };
@@ -77,7 +79,7 @@ export function TopBar() {
 /** Labels for the quick filters that are on (shown as removable pills over the map). */
 function activePills(t: (s: string, v?: Record<string, string>) => string, f: Fx, me: string | null): [string, string, Record<string, string | boolean>][] {
   const out: [string, string, Record<string, string | boolean>][] = [];
-  if (f.who) out.push(["who", f.who === me ? t("For me") : t("For {name}", { name: f.who }), { who: "" }]);
+  if (f.who) out.push(["who", f.who === me ? t("For me") : t("For {name}", { name: nameOf(f.who) || "?" }), { who: "" }]);
   for (const q of QUICK) if (f[q.k]) out.push([q.k, `${q.emoji} ${quickLabel(q)}`, { [q.k]: false }]);
   return out;
 }

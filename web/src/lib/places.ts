@@ -5,13 +5,16 @@ export type Place = {
   about?: string; tips?: string; hours?: string; notes?: string; note?: string; status?: string;
   confidence?: string; sources?: { title?: string; url?: string }[];
   book?: boolean; bookPri?: number; bookHow?: string; bookUrl?: string; booked?: boolean;
-  by?: string; why?: string; whyFrom?: string; must?: boolean; done?: boolean; fav?: boolean;
-  reels?: string[]; img?: string; imgs?: string[]; gmaps?: string; verified?: string; order?: number;
+  by?: string; why?: string; whyFrom?: string; must?: boolean; done?: boolean;
+  links?: { url: string; title?: string; kind?: string }[];
+  reels?: string[];        // Instagram codes from older versions: read (linksOf), never written
+  img?: string; imgs?: string[]; gmaps?: string; verified?: string; order?: number;
   tags?: string[]; short?: string; updatedAt?: number; updatedBy?: string;
-  guests?: string[]; stayType?: string; from?: string; to?: string; // stays: check-in and check-out day (YYYY-MM-DD)
+  guests?: string[];       // person ids (names: lib/roster.ts)
+  stayType?: string; from?: string; to?: string; // stays: check-in and check-out day (YYYY-MM-DD)
   sub?: string;            // sub-category key (SUBS[cat])
   extra?: Record<string, string | number | boolean | null>; // the trip's own fields (trip/config.fields)
-  for?: string[];          // who it suits best (names as in the app)
+  for?: string[];          // who it suits best (person ids)
   veg?: "great" | "ok" | "limited" | "no"; vegDish?: string; // how good it is for vegetarians
   rating?: number | null; ratingCount?: number | null; ratingSrc?: string | null; // public stars out of 5
   crowd?: "quiet" | "moderate" | "busy" | "packed"; crowdTimes?: string;        // how busy on the trip dates, and when
@@ -21,6 +24,7 @@ export type Place = {
 
 import { t, tk, names, lang, locale } from "../i18n";
 import { TRIP } from "./trip";
+import { namesOf } from "./roster";
 import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFields, tripFilters, type FieldRule, type TripField } from "../../../lib/shared.js";
 
 /* ---------- stays: where each person sleeps (cat "stay"; "trip" is the old name) ---------- */
@@ -35,7 +39,7 @@ export const stayKind = (p: Place | string) => {
 /** Today in the trip's time zone, "YYYY-MM-DD". */
 export const tripToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TRIP.tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** The stay of a person: among the stays listing them as a guest (or, if none does, all stays), the one they're in
+/** The stay of a person (me: their id): among the stays listing them as a guest (or, if none does, all stays), the one they're in
  *  today when stays have dates (from = check-in, to = check-out day); else a stay without dates; else the next one
  *  coming up (before the trip: the first); else the last. Without dates: the first listing them, else the first by order. */
 export function homeOf(places: Map<string, Place>, me: string | null, today = tripToday()): string | null {
@@ -53,12 +57,11 @@ export function homeOf(places: Map<string, Place>, me: string | null, today = tr
 /** A stay's dates in words: "30 November – 2 December". */
 export const stayDates = (p: Place) => (DAY.test(p.from || "") ? `${niceDate(p.from)}${DAY.test(p.to || "") ? ` – ${niceDate(p.to)}` : ""}` : "");
 /** "Our Airbnb" for the people staying there, "Anna and Ben’s Airbnb" for everyone else. mid: inside a sentence
- *  ("5 min walk from our Airbnb"; languages without capitals translate both the same). */
+ *  ("5 min walk from our Airbnb"; languages without capitals translate both the same). me: a person's id. */
 export function stayLabel(p: Place, me: string | null, mid = false): string {
-  const g = Array.isArray(p.guests) ? p.guests.filter((x) => typeof x === "string") : [];
-  const kind = stayKind(p);
+  const g = namesOf(p.guests), kind = stayKind(p);
   if (!g.length) return p.name;
-  if (me && g.includes(me)) return mid ? (g.length > 1 ? t("our {kind}", { kind }) : t("my {kind}", { kind })) : g.length > 1 ? t("Our {kind}", { kind }) : t("My {kind}", { kind });
+  if (me && p.guests!.includes(me)) return mid ? (g.length > 1 ? t("our {kind}", { kind }) : t("my {kind}", { kind })) : g.length > 1 ? t("Our {kind}", { kind }) : t("My {kind}", { kind });
   return t("{names}’s {kind}", { names: names(g), kind });
 }
 
@@ -195,10 +198,14 @@ const ownFilter = (f: TripFilter): Quick => {
 export let QUICK: Quick[] = [...BUILT_IN];
 export const quickLabel = (q: Quick) => q.own?.tr?.[lang()] || t(q.label);
 export const CROWD: Record<string, [string, string]> = { quiet: [tk("Quiet"), "#2f9e44"], moderate: [tk("Moderate"), "#f08c00"], busy: [tk("Busy"), "#e8590c"], packed: [tk("Packed"), "#e03131"] };
-/** A stable pastel colour per person (Claude is always purple). */
+/** A stable pastel colour per person, by id (an assistant is always purple). */
 const PASTELS = ["#cfe3ff", "#ffd6e5", "#d3f9d8", "#fff3bf", "#ffe8cc", "#d0ebff", "#f3d9fa", "#c5f6fa"];
-export const personColor = (n: string) => n === "Claude" ? "#eadcff" : n === "Import" ? "" : PASTELS[[...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
+export const ASSISTANT_COLOR = "#eadcff";
+export const personColor = (id: string) => PASTELS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PASTELS.length];
+/** Who it suits best, as person ids. */
 export const forWho = (p: Place) => (Array.isArray(p.for) ? p.for : []);
+/** Suggested by an assistant ("claude" is what they were called before). */
+export const byAssistant = (p: Place) => p.by === "assistant" || p.by === "claude";
 
 /** A place's category key (an unknown or hidden one shows as the first category). */
 export const catOf = (c?: string) => (c === "trip" ? "stay" : c && Object.hasOwn(CATS, c) ? c : Object.keys(CATS)[0] || "stay");
@@ -246,10 +253,38 @@ export const far = (p: Place) => TRIP.travel === "walk" && (walk(p) ?? 0) > 2800
 export const safeUrl = (u?: string) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
 export const dirUrl = (p: Place) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : far(p) ? "transit" : "walking"}`;
 export const gmapsUrl = (p: Place) => safeUrl(p.gmaps) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p.name || "") + ", " + (p.address || TRIP.city))}`;
-export const reelUrl = (c: string) => `https://www.instagram.com/p/${encodeURIComponent(c)}/`;
+/** The place's links, with the Instagram posts older versions kept as codes. Without a title: the site's name, numbered
+ *  when there are several of one site. */
+export function linksOf(p: Place): { url: string; title: string }[] {
+  const old = (Array.isArray(p.reels) ? p.reels : []).filter((c) => typeof c === "string").map((c) => ({ url: `https://www.instagram.com/p/${encodeURIComponent(c)}/`, title: "" }));
+  const all = [...(Array.isArray(p.links) ? p.links : []), ...old].flatMap((l) => { const url = safeUrl(l?.url); return url ? [{ url, title: l.title || "" }] : []; });
+  const site = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
+  const sites = all.map((l) => (l.title ? "" : site(l.url))), nth: Record<string, number> = {};
+  return all.map((l, i) => {
+    const s = sites[i];
+    if (!s) return l;
+    nth[s] = (nth[s] || 0) + 1;
+    return { url: l.url, title: sites.filter((x) => x === s).length > 1 ? `${s} ${nth[s]}` : s };
+  });
+}
 
-/** A photo's address ("asset:<id>" → /_blob/<id>, or its small version). */
-export const blobUrl = (a: string, small = false) => `/_blob/${a.slice(6)}${small ? "-s" : ""}`;
+/** What changed in a place's lists, as the $add and $remove of a patch, so that two people's edits of one list both land.
+ *  lists: {field: [before, after]}. {} when nothing changed. */
+export function listChanges(lists: Partial<Record<"tags" | "for" | "guests" | "imgs", [string[], string[]]>>) {
+  const add: Record<string, string[]> = {}, remove: Record<string, string[]> = {};
+  for (const [k, [was, now]] of Object.entries(lists)) {
+    const plus = now.filter((x) => !was.includes(x)), minus = was.filter((x) => !now.includes(x));
+    if (plus.length) add[k] = plus;
+    if (minus.length) remove[k] = minus;
+  }
+  return { ...(Object.keys(add).length ? { $add: add } : {}), ...(Object.keys(remove).length ? { $remove: remove } : {}) };
+}
+
+let photos = "/_blob/";
+/** Where this trip's photos are: /t/<tripId>/api/blob/ (set once at the start, when the trip is known). */
+export const setPhotoBase = (path: string) => { photos = path; };
+/** A photo's address ("asset:<id>" → <base><id>, or its small version). */
+export const blobUrl = (a: string, small = false) => `${photos}${a.slice(6)}${small ? "-s" : ""}`;
 const isAsset = (a: unknown): a is string => typeof a === "string" && /^asset:[0-9a-f]{32}$/.test(a);
 /** The gallery: up to MAX_GALLERY more photos besides the main one (place.imgs). */
 export const MAX_GALLERY = 6;
@@ -258,8 +293,7 @@ export const galleryOf = (p: Place) => (Array.isArray(p.imgs) ? p.imgs.filter(is
 export function imgSrc(p: Place, small = false): string {
   const i = p.img;
   if (!i || typeof i !== "string") return "";
-  if (i.startsWith("asset:")) return `/_blob/${i.slice(6)}${small ? "-s" : ""}`;
-  return "";
+  return i.startsWith("asset:") ? blobUrl(i, small) : "";
 }
 
 export const niceDate = (d?: string) => {

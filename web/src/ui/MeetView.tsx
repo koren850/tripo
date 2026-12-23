@@ -2,19 +2,19 @@
 // disappears by itself after a few hours. Also shows an open pin: who, note, when, directions, remove.
 import { useEffect, useState } from "react";
 import { useApp, type Meet } from "../data/store";
+import { hhmm, liveMeets } from "../lib/meets";
+import { nameOf, useMyId, useRoster } from "../lib/roster";
 import { meet } from "../data/sync";
 import { personColor } from "../lib/places";
 import { TRIP } from "../lib/trip";
 import { BackBtn } from "./views";
-import { locale, useT } from "../i18n";
+import { useT } from "../i18n";
 
 /** Re-render every minute (pins expire, "5 min ago" moves on). */
 export function useMinute() {
   const [, set] = useState(0);
   useEffect(() => { const i = setInterval(() => set((n) => n + 1), 60_000); return () => clearInterval(i); }, []);
 }
-export const liveMeets = (m: Meet[]) => m.filter((x) => x.until > Date.now()).sort((a, b) => b.at - a.at);
-export const hhmm = (ms: number) => new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }).format(new Date(ms));
 const dir = (m: Meet) => `https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : "walking"}`;
 
 export function MeetHead() {
@@ -25,24 +25,24 @@ export function MeetHead() {
 
 export default function MeetBody() {
   const t = useT();
-  useMinute();
-  const meets = liveMeets(useApp((s) => s.meets)), sel = useApp((s) => s.meetSel), me = useApp((s) => s.me), admin = useApp((s) => s.role === "owner");
+  useMinute(); useRoster();
+  const meets = liveMeets(useApp((s) => s.meets)), sel = useApp((s) => s.meetSel), me = useMyId(), role = useApp((s) => s.role);
   const toast = useApp.getState().toast;
   const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null), [how, setHow] = useState<"" | "gps" | "map">("");
   const [note, setNote] = useState(""), [hours, setHours] = useState(3), [busy, setBusy] = useState(false);
   const open = sel ? meets.find((m) => m.id === sel) : null;
 
   if (open) {
-    const mine = open.by === me;
+    const mine = open.id === me;
     return (
       <div className="meet-open">
-        <p><span className="achip" style={{ background: personColor(open.by) || undefined }}>{open.by}</span> {t("shared where to meet at {time}", { time: hhmm(open.at) })}</p>
+        <p><span className="achip" style={{ background: personColor(open.id) }}>{nameOf(open.id)}</span> {t("shared where to meet at {time}", { time: hhmm(open.at) })}</p>
         {open.note && <p className="meetnote">“{open.note}”</p>}
         <p className="small">{t("Until {time}", { time: hhmm(open.until) })}</p>
         <div className="row">
           <a className="btn primary" href={dir(open)} target="_blank" rel="noopener noreferrer">{t("Directions")}</a>
           <button className="btn" onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: open.lat, lng: open.lng } }))}>{t("Show on map")}</button>
-          {(mine || admin) && <button className="btn danger" onClick={async () => {
+          {(mine || role === "owner") && <button className="btn danger" onClick={async () => {
             try { await meet.remove(open.id); toast(t("Removed")); useApp.setState({ meetSel: null, view: "list" }); } catch { toast(t("That didn’t work. Try again.")); }
           }}>{t("Remove")}</button>}
         </div>
@@ -67,6 +67,11 @@ export default function MeetBody() {
     catch { toast(navigator.onLine ? t("That didn’t work. Try again.") : t("Sharing needs a connection.")); }
     finally { setBusy(false); }
   };
+  const shared = meets.length > 0 && <>
+    <h4>{t("Shared now")}</h4>
+    {meets.map((m) => <button key={m.id} className="meetrow" onClick={() => useApp.setState({ meetSel: m.id })}>📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}{m.note ? ` · ${m.note}` : ""}</button>)}
+  </>;
+  if (role === "viewer") return <div className="form meet">{shared || <p className="small">{t("Nobody is sharing a place to meet now.")}</p>}</div>;
   return (
     <div className="form meet">
       <p className="small">{t("Drop a pin for everyone: where you are, or any point on the map. It disappears by itself.")}</p>
@@ -81,10 +86,7 @@ export default function MeetBody() {
         {[1, 2, 3, 6, 12].map((h) => <option key={h} value={h}>{t("{n} h", { n: String(h) })}</option>)}
       </select></label>
       <button className="btn primary" id="meetShare" disabled={!pt || busy} onClick={share}>{t("Share with everyone")}</button>
-      {meets.length > 0 && <>
-        <h4>{t("Shared now")}</h4>
-        {meets.map((m) => <button key={m.id} className="meetrow" onClick={() => useApp.setState({ meetSel: m.id })}>📍 <b>{m.by}</b> · {hhmm(m.at)}{m.note ? ` · ${m.note}` : ""}</button>)}
-      </>}
+      {shared}
     </div>
   );
 }
