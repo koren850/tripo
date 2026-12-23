@@ -67,6 +67,18 @@ test("a socket over a dead line: within a minute the screen no longer says live,
   assert.deepEqual([tab.state.live, tab.place("cafe").notes], [true, "news"]);
 });
 
+test("the phone goes offline: the screen says so at once, and is live again soon after the connection is back", async () => {
+  for (let seed = 1; seed <= 4; seed++) { // in some of them the browser says nothing about the socket
+    const { w, anna, tab } = await setup(seed);
+    anna.line(false);
+    await w.run(50);
+    assert.equal(tab.state.live, false);
+    anna.line(true);
+    await w.run(20_000);
+    assert.equal(tab.state.live, true);
+  }
+});
+
 test("two tabs: an edit doesn't leave the screen of one while the other sends it", async () => {
   const { w, anna, tab } = await setup();
   const second = anna.open();

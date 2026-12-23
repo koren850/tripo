@@ -21,6 +21,7 @@ async function story(seed) {
   w.write("cem", "create", "i18n", "ru", { name: "Русский", strings: {} });
   for (const id of PLACES) w.write("cem", "create", "places", id, { name: id, cat: "food", notes: `first ${id}`, address: `first ${id}` });
   const anna = new Phone(w, "anna"), ben = new Phone(w, "ben", "editor"), phones = [anna, ben];
+  for (const p of phones) { p.wants = new Map(); p.imports = new Map(); }
   /** @type {any[]} */ const did = [];
   let n = 0;
   const wrong = (what) => { throw new Error(`seed ${seed}: ${what}\n${told.slice(-60).join("\n")}`); };
@@ -66,7 +67,13 @@ async function story(seed) {
       const s = tab.state;
       if (s.loaded) {
         const there = [...s.places.keys()], id = w.pick(there), what = w.random(), v = `${phone.who}-${++n}`;
-        if (what < 0.1 || !id) { const fresh = `new-${n}`; tell(tab.name, "creates", fresh); if (tab.app.db.createPlace(fresh, { name: fresh, cat: "food", notes: v })) { note(tab, fresh, "$there", true); note(tab, fresh, "notes", v); } }
+        if (what < 0.04 && id) { const on = !(s.marks.get(id) || []).includes(phone.who); tell(tab.name, on ? "wants" : "no longer wants", id); tab.app.db.want(id, on); phone.wants.set(id, on); }
+        else if (what < 0.06) { // an import, and perhaps all of it taken back
+          const list = [1, 2, 3].map((k) => /** @type {[string, object]} */ ([`imp-${n}-${k}-3`, { name: v, cat: "food" }])), ids = list.map(([x]) => x);
+          tell(tab.name, "imports", ids[0]); tab.app.db.createPlaces(list); phone.imports.set(ids, true);
+          if (w.random() < 0.7) tab.later(w.pick([0, 30, 600, 4000]), () => { tell(tab.name, "takes the import back", ids[0]); if (tab.app.db.deletePlaces(ids)) phone.imports.set(ids, false); });
+        }
+        else if (what < 0.1 || !id) { const fresh = `new-${n}`; tell(tab.name, "creates", fresh); if (tab.app.db.createPlace(fresh, { name: fresh, cat: "food", notes: v })) { note(tab, fresh, "$there", true); note(tab, fresh, "notes", v); } }
         else if (what < 0.2) {
           const was = tab.place(id); tell(tab.name, "deletes", id);
           if (tab.app.db.deletePlace(id)) {
@@ -83,7 +90,7 @@ async function story(seed) {
       }
     }
     else if (r < 0.5) { tell("close", tab.name); tab.close(); if (w.random() < 0.8) open(phone); }
-    else if (r < 0.54) { if (phone.tabs.length < 2) open(phone); }
+    else if (r < 0.54) { if (phone.tabs.length < 2 && !phone.wasFull) open(phone); }
     else if (r < 0.62) { tell(phone.who, "offline"); phone.line(false, w.random() < 0.7); }
     else if (r < 0.74) { tell(phone.who, "online"); phone.line(true); }
     else if (r < 0.8) { tell(phone.who, "loses an answer"); phone.loseNext++; }
@@ -91,7 +98,8 @@ async function story(seed) {
     else if (r < 0.93) { const id = w.pick(PLACES), v = `cem-${++n}`; w.write("cem", "patch", "places", id, w.random() < 0.5 ? { notes: v } : { address: v }); }
     else if (r < 0.95) { const l = w.pick(["ru", "en"]); tell(tab.name, "language", l); tab.app.chooseLang(l); }
     else if (r < 0.96) { tell("a new epoch"); w.replace(); }
-    else if (r < 0.97) { phone.full = !phone.full; phone.wasFull = true; tell(phone.who, "storage", phone.full ? "refuses" : "works"); }
+    else if (r < 0.97) { if (phone.two) continue; // two tabs, each with edits that only it knows, have no order between them
+      phone.full = !phone.full; phone.wasFull = true; tell(phone.who, "storage", phone.full ? "refuses" : "works"); }
     else if (r < 0.98) { phone.broken = !phone.broken; tell(phone.who, "server", phone.broken ? "answers 503" : "works"); }
     else if (tab.state.rejected.length) { const x = tab.state.rejected[0]; tell(tab.name, "sends again", x.id, x.error); for (const e of did) if (e.id === x.id && e.phone === phone) { e.gone = true; e.again = true; } tab.app.db.retry(x.key); }
     watch();
@@ -122,6 +130,17 @@ async function story(seed) {
     if (at.length > 1 && !e.again) wrong(`"${e.value}" was written ${at.length} times`);
     e.row = at[0] ? log.indexOf(at[0]) : -1;
     if (!at.length && !settled(e) && !refused(e.phone, e)) wrong(`"${e.value}" (${e.field} of ${e.id}) of ${e.phone.who} is lost`);
+  }
+  const refusedOf = (p, id) => [...p.disk("tm-edits-sample")].some(([k, v]) => k.startsWith("no:") && v.id.startsWith(id));
+  for (const p of phones) {
+    // Deleted, and taken back: the last word of the only one who had something to say about it.
+    for (const id of new Set(did.filter((e) => e.phone === p && e.field === "$there").map((e) => e.id))) {
+      const last = did.findLast((e) => e.id === id && e.field === "$there");
+      if (log.some((m) => m.id === id && m.byId !== p.who && ["delete", "restore"].includes(m.action)) || last.phone !== p || last.again || refusedOf(p, id)) continue;
+      if (!!docs[`places/${id}`] !== last.value && !p.two) wrong(`${id} is ${last.value ? "gone" : "still there"}, and ${p.who} wanted it otherwise`);
+    }
+    if (!p.two) for (const [id, on] of p.wants) if (!!docs[`marks/${id}.${p.who}`] !== on && !refusedOf(p, id)) wrong(`${p.who}'s wish for ${id} should be ${on}`);
+    if (!p.two) for (const [ids, on] of p.imports) for (const id of ids) if (!!docs[`places/${id}`] !== on && !refusedOf(p, id) && !log.some((m) => m.id === id && m.action === "delete" && m.byId !== p.who) && !did.some((e) => e.id === id && e.field === "$there")) wrong(`${id} of an import should be ${on ? "there" : "gone"}`);
   }
   // Each tab's edits in the order they were made.
   for (const tab of new Set(did.map((e) => e.tab))) { let last = -1; for (const e of did) if (e.tab === tab && e.row >= 0 && !e.again) { if (e.row < last) wrong(`"${e.value}" came before an earlier edit`); last = e.row; } }

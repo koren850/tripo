@@ -521,14 +521,14 @@ export const rawTripConfig = (): Data => rawTripDoc().data;
 export const rawTripDoc = (): { data: Data; version: number } => { const d = docs.get(pathOf("trip", "config")); return { data: { ...(d?.data || {}) }, version: d?.version ?? 0 }; };
 
 /* ---------- live socket ---------- */
+/** Give a socket up now. Over a dead line the browser may take a minute to say itself that it is closed. */
+const drop = (s: WebSocket) => { s.close(); s.onclose?.(new Event("close") as CloseEvent); };
 /** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */
 function checkAlive(s: WebSocket) {
   if (s.readyState !== WebSocket.OPEN) return;
-  // Over a dead line the browser may take a minute to say that it is closed. So don't wait for that.
-  const dead = () => { s.close(); s.onclose?.(new Event("close") as CloseEvent); };
-  try { s.send("ping"); } catch { dead(); return; }
+  try { s.send("ping"); } catch { drop(s); return; }
   clearTimeout(pongT);
-  pongT = window.setTimeout(dead, 10000);
+  pongT = window.setTimeout(() => drop(s), 10000);
 }
 /** Screens that show who is here now. Only for them the server sends every sign-in and who is online. */
 const showsPeople = (view: string) => view === "people" || view === "admin";
@@ -675,6 +675,7 @@ export async function start() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") newDay(); });
   window.setInterval(newDay, 3_600_000);
   addEventListener("online", () => { wsBackoff = 1000; flushRetry = 1000; wake(); });
+  addEventListener("offline", () => { if (ws) drop(ws); }); // not "Live" any more, whatever the browser does with the socket
   addEventListener("focus", wake);
   // Safety net if the live socket stays down: catch up slowly while the app is on screen.
   setInterval(() => { if (!useApp.getState().live && navigator.onLine && document.visibilityState === "visible") pull().catch(() => {}); }, 60_000);
