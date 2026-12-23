@@ -1,7 +1,7 @@
 // Uploaded photos are shown as images, and a place shows its gallery.   test/local.sh photo-blob
 import { readFileSync } from "node:fs";
 import { photoId } from "./fixtures/sample.mjs";
-import { BASE, done, get, ok, open, sampleTrip } from "./helpers.mjs";
+import { BASE, done, get, ok, open, sampleTrip, until } from "./helpers.mjs";
 
 const t = await sampleTrip(), K = await open(t, "anna", { model: "iPhone 15" });
 const photo = { name: "x.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("./fixtures/photo-s.jpg", import.meta.url)) }, at = `${BASE}/t/${t.id}/api`;
@@ -24,7 +24,7 @@ ok("the form lists the gallery photos", await K.until(() => document.querySelect
 // Another phone adds a photo while the form is open: saving something else doesn't lose it.
 await t.api(t.owner, "PATCH", "doc/places/tasca", { $add: { imgs: [`asset:${photoId(7)}`] } });
 await K.p.fill("#f-hours", "10-18"); await K.click("#f button[type=submit]");
-await K.gone("#f");
-const now = (await get(t, "places", "tasca")).data;
-ok("saving the form keeps a photo added meanwhile on another phone", now.imgs.includes(`asset:${photoId(7)}`) && now.imgs.includes(a), JSON.stringify(now.imgs));
+let now = /** @type {any} */ ({});
+ok("the form is saved", await until(async () => { now = (await get(t, "places", "tasca")).data; return now.hours === "10-18"; }));
+ok("…and keeps a photo added meanwhile on another phone", now.imgs.includes(`asset:${photoId(7)}`) && now.imgs.includes(a), JSON.stringify(now.imgs));
 await done();

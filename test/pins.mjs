@@ -46,8 +46,9 @@ ok("putting the list away doesn't move the map", Math.abs(await spot() - south) 
 await D.openPlace("middle"); await D.click("#edit"); await D.has("#f-name"); await D.until(() => document.querySelector("#app")?.classList.contains("sheet-high"));
 await sleep(500); // the drawer's way up
 await D.click('#f button[type="submit"]'); // nothing changed: "No changes"
-ok("a message is shown", await D.has("#toast"));
-const [toast, sheet] = await D.p.evaluate(() => ["#toast", "#sheet"].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom }; }));
+const both = await D.until(() => { const [toast, sheet] = ["#toast", "#sheet"].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom }; }); return toast && [toast, sheet]; }); // (in one look: it is gone after 2.6 s)
+ok("a message is shown", !!both);
+const [toast, sheet] = both || [];
 ok("…off the drawer", !!toast && (toast.bottom <= sheet.top + 1), JSON.stringify([toast, sheet]));
 ok("the site's pictures of Tripo are there", (await fetch(`${BASE}/tripo.svg`)).headers.get("content-type")?.startsWith("image/svg"));
 await done();
