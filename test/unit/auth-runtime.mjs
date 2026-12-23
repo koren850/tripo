@@ -134,14 +134,25 @@ await serve("site.jsonc", async () => {
     assert.equal((await api(pp, "POST", "/api/code", { code })).status, 401);
     done("an owner's code signs in once, without an owner's rights");
 
-    await press(page, await ownerLink()); // the host's recovery invitation, on the same browser with an empty authenticator
+    // The host's recovery invitation, on a device that still has the old passkey, then on one that has none.
+    const recover = async () => {
+      await press(page, await ownerLink());
+      assert.equal(await role(page), "viewer");
+      const made = await create(page);
+      assert.equal(made.status, 200, JSON.stringify(made));
+      assert.equal(await role(page), "owner");
+      assert.deepEqual((await api(page, "GET", `${T}passkeys`)).map((k) => k.id), [made.id]);
+      return made.id;
+    };
+    const second = await recover(), kept = (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials;
+    assert.deepEqual(kept.map((c) => Buffer.from(c.credentialId, "base64").toString("base64url")), [second], "the device replaced its old key");
+    assert.equal((await api(pp, "GET", `${T}whoami`)).status, 401);
+    assert.equal((await confirm(page)).status, 200);
+    assert.match(await create(page).then((r) => `status ${r.status}`, (e) => String(e)), /InvalidStateError/, "adding one: a device holds one key");
+    done("recovery on a device with the old passkey: the new one replaces it and ends the other sessions");
     await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
     await add();
-    assert.equal(await role(page), "viewer");
-    assert.equal((await create(page)).status, 200);
-    assert.equal(await role(page), "owner");
-    assert.equal((await api(page, "GET", `${T}passkeys`)).length, 1);
-    assert.equal((await api(pp, "GET", `${T}whoami`)).status, 401);
-    done("recovery: a new passkey replaces the old one and ends the other sessions");
+    await recover();
+    done("recovery on a device without a passkey");
   } finally { await browser.close(); }
 });

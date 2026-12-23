@@ -2,12 +2,13 @@
 //   POST   me {lang}   on all your devices
 //   DELETE me          sign out this device
 //   POST   me/code     → {code, expires_at}: an "add this phone" code, once and for 10 minutes. It signs in as you, but
-//                      an owner still confirms with the passkey there. The Registry keeps its hash: ctx.saveCode.
+//                      an owner still confirms with the passkey there. It ends when this device is signed out. The
+//                      Registry keeps its hash (ctx.saveCode), the trip which session made it (keepCode).
 import { CODE, fail } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { signOutCookie } from "../auth.js";
 import { newCode, sha256 } from "../tokens.js";
-import { endSessions, sessionOf } from "../trip/people.js";
+import { endSessions, keepCode, sessionOf } from "../trip/people.js";
 import { answer, readBody } from "./people.js";
 
 /** @typedef {import("../../lib/schema.js").Ctx & {saveCode: (c: {hash: string, tripId: string, personId: string, expiresAt: number}) => Promise<void>}} MeCtx */
@@ -35,7 +36,8 @@ export const routes = {
     const { db, actor, params, now, saveCode } = /** @type {MeCtx} */ (ctx), code = newCode(), hash = await sha256(code);
     if (!actor.sessionId || !sessionOf(db, actor.sessionId)) return answer(fail("forbidden"));
     const expiresAt = now + CODE.ttlMs;
-    await saveCode({ hash, tripId: params.tripId, personId: actor.id, expiresAt });
+    await saveCode({ hash, tripId: params.tripId, personId: actor.id, expiresAt }); // first: it ends their earlier code, which must not go with the new session
+    keepCode(db, { personId: actor.id, sessionId: actor.sessionId, expiresAt });
     return answer({ code, expires_at: expiresAt });
   },
 };

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { memoryDb, softPasskey } from "./auth-helpers.mjs";
 import { CODE, LIMITS, REGISTRY_SQL, cookieName } from "../../lib/schema.js";
 import { SERVER_KEYS, authenticate, deviceName, join, renewCookie, signInWithCode, signInWithPasskey } from "../../worker/auth.js";
-import { getOptions, passkeyHome, takeChallenge } from "../../worker/passkeys.js";
+import { MAX_PASSKEYS, getOptions, passkeyHome, takeChallenge } from "../../worker/passkeys.js";
 import { newToken, readCode } from "../../worker/tokens.js";
 import { countBytes, getMeta, setMeta } from "../../worker/trip/db.js";
 import * as P from "../../worker/trip/people.js";
@@ -53,6 +53,16 @@ function site() {
     };
     d.confirm = async (key, o = {}) => d.api("POST", "passkeys/confirm", { response: key.get(await d.api("POST", "passkeys/options", { purpose: "confirm" }), o) });
     return d;
+  };
+  /** Make a code on device d; the result uses it on a new device, the way the Registry passes it on. */
+  s.code = async (d) => {
+    assert.equal((await d.api("POST", "me/code")).status, 200);
+    const { personId } = s.codes.at(-1), n = s.device();
+    return async () => {
+      const r = await signInWithCode(n.req("/api/code"), { db, tripId: TRIP, personId, now: s.now });
+      if ("cookie" in r) n.cookie = r.cookie.split(";")[0];
+      return { ...r, actor: await n.actor() };
+    };
   };
   /** The trip's first owner, on a device with a passkey just checked. */
   s.owner = async (key = softPasskey()) => {
@@ -390,6 +400,123 @@ test("an owner's invitation replaces lost passkeys, once; a code or an ordinary 
   assert.equal((await n.create(softPasskey())).error, "passkey_needed", "it works once");
 });
 
+test("an 'add this phone' code: once, for ten minutes, and only while the device that made it is signed in", async () => {
+  const s = site(), key = softPasskey(), o = await s.owner(key), ann = await guest(s, o, "Ann", "editor"), id = s.person("Ann").id;
+  const use = await s.code(ann), first = await use();
+  assert.deepEqual([first.actor.name, first.actor.role], ["Ann", "editor"]);
+  assert.equal((await use()).error, "unauthorized", "once");
+  const late = await s.code(ann);
+  s.now += CODE.ttlMs;
+  assert.equal((await late()).error, "unauthorized", "expired");
+  assert.equal((await o.confirm(key)).status, 200);
+  const by = await o.actor(), endings = {
+    "sign everyone out": () => P.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId, assistants: true }),
+    "signed out by an owner": () => o.api("POST", `people/${id}/signout`, {}),
+    "signed out by themselves": (d) => d.api("DELETE", "me"),
+    "removed and brought back": async () => { await o.api("DELETE", `people/${id}`); return o.api("POST", `people/${id}/restore`); },
+  };
+  for (const [name, end] of Object.entries(endings)) {
+    const d = s.device();
+    assert.equal((await d.join((await o.api("POST", "invites", { person: id })).join)).status, 303, name);
+    const code = await s.code(d);
+    await end(d);
+    assert.equal(await d.actor(), null, name);
+    const r = await code();
+    assert.deepEqual([r.error, r.actor], ["unauthorized", null], name);
+  }
+  const bot = await o.api("POST", "people", { name: "Helper", role: "assistant" });
+  const res = await me.routes["POST me/code"](new Request(SITE, { method: "POST" }), { db: s.db, actor: bot.person, now: s.now, params: { tripId: TRIP }, saveCode: () => assert.fail("saved") });
+  assert.equal(res.status, 403, "an assistant has no device to make one on");
+});
+
+test("a code does not get past the device limit; an owner's invitation does", async () => {
+  const s = site(), o = await s.owner(), ann = await guest(s, o, "Ann"), id = s.person("Ann").id, olga = s.person("Olga").id;
+  const sessions = (who) => s.db.all("SELECT id FROM sessions WHERE person_id = ? AND revoked_at IS NULL", who).length;
+  await o.api("PATCH", `people/${id}`, { max_devices: 1 });
+  const r = await (await s.code(ann))();
+  assert.deepEqual([r.error, r.status, r.actor, sessions(id)], ["forbidden", 403, null, 1]);
+  assert.equal(s.log("blocked").length, 1);
+  await o.api("PATCH", `people/${olga}`, { max_devices: 1 });
+  const l = (await o.api("POST", "invites", { person: olga })).join, d = s.device();
+  assert.equal((await d.join(l)).status, 303);
+  assert.equal((await d.create(softPasskey())).status, 200);
+  assert.equal(sessions(olga), 1);
+});
+
+test("an owner's invitation: options exclude no passkey, and confirming the old one ends the right to replace it", async () => {
+  const s = site(), key = softPasskey(), o = await s.owner(key), l = (await o.api("POST", "invites", { person: s.person("Olga").id })).join, d = s.device();
+  const options = (x) => x.api("POST", "passkeys/options", { purpose: "create" });
+  await d.join(l);
+  assert.deepEqual((await options(d)).excludeCredentials, [], "the device may still have the old one");
+  assert.deepEqual((await options(o)).excludeCredentials.map((k) => k.id), [key.id], "adding one");
+  assert.equal((await d.confirm(key)).status, 200);
+  assert.deepEqual((await options(d)).excludeCredentials.map((k) => k.id), [key.id], "now it is adding one, too");
+  s.now += LIMITS.freshMs + 1;
+  assert.equal((await d.create(softPasskey())).error, "passkey_needed");
+  assert.equal(P.passkeyNeed(s.db, await d.actor(), s.now), undefined);
+});
+
+/** A second owner, Bob, with his own passkey. */
+async function second(s, o, key = softPasskey()) {
+  const r = await o.api("POST", "people", { name: "Bob", role: "owner" }), d = s.device();
+  await d.join(r.join);
+  assert.equal((await d.create(key)).status, 200);
+  return { d, key, id: r.person.id };
+}
+
+test("two owners: each has their own passkey, and one who was removed comes back as an editor", async () => {
+  const s = site(), key = softPasskey(), o = await s.owner(key), bob = await second(s, o);
+  s.now += 10 * MIN;
+  assert.equal((await o.confirm(bob.key)).status, 403, "another owner's passkey");
+  assert.equal((await o.api("DELETE", `people/${bob.id}`)).error, "passkey_needed");
+  assert.equal((await o.confirm(key)).status, 200);
+  assert.equal((await o.api("DELETE", `people/${s.person("Olga").id}`)).status, 400, "not yourself, though there is another owner");
+  assert.ok(await o.actor());
+  assert.equal((await o.api("DELETE", `people/${bob.id}`)).status, 200);
+  assert.equal(await bob.d.actor(), null);
+  assert.equal((await o.api("POST", `people/${bob.id}/restore`)).status, 200);
+  const d = s.device();
+  await d.join((await o.api("POST", "invites", { person: bob.id })).join);
+  assert.equal((await d.actor()).role, "editor");
+  assert.equal((await d.create(softPasskey())).error, "forbidden");
+});
+
+test("an owner whose role is lowered: a request held open, their invitation and their import token end", async () => {
+  const s = site(), o = await s.owner(), bob = await second(s, o), actor = await bob.d.actor(), { token, hash } = await newToken(TRIP);
+  const importing = () => authenticate(s.db, new Request(`${SITE}/t/${TRIP}/api/import`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }), { tripId: TRIP, now: s.now });
+  const held = () => P.ownerCheck(s.db, actor, s.now)?.error, set = (sql) => s.db.run(`UPDATE people SET ${sql} WHERE id = ?`, bob.id);
+  const l = (await o.api("POST", "invites", { person: bob.id })).join;
+  setMeta(s.db, "import_token", JSON.stringify({ hash, person: bob.id, until: s.now + LIMITS.importMs }));
+  assert.ok(await importing());
+  assert.equal(held(), undefined);
+  // the role and the removal each count alone, whatever the session says
+  set("role = 'editor'"); assert.equal(held(), "owner_only"); set("role = 'owner'");
+  set("revoked_at = 1"); assert.equal(held(), "owner_only"); set("revoked_at = NULL");
+  assert.equal((await o.api("PATCH", `people/${bob.id}`, { role: "editor" })).status, 200);
+  assert.equal(held(), "owner_only");
+  assert.equal(await importing(), null);
+  assert.equal((await s.device().join(l)).status, 404);
+});
+
+test("someone who is to be an owner: joining gives them time again, and the passkey ends their other invitation", async () => {
+  const s = site(), o = await s.owner(), r = await o.api("POST", "people", { name: "Bob", role: "owner" }), d = s.device();
+  s.now += 6 * DAY;
+  await d.join(r.join);
+  s.now += 3 * DAY;
+  s.db.run("UPDATE sessions SET passkey_at = ? WHERE person_id = ?", s.now, s.person("Olga").id);
+  const { hash, token } = await newToken(TRIP);
+  s.db.run("INSERT INTO invites (id, token_hash, person_id, enroll, created_at, expires_at, max_uses) VALUES ('spare', ?, ?, 1, ?, ?, 1)", hash, r.person.id, s.now, s.now + DAY);
+  assert.equal((await d.create(softPasskey())).status, 200, "nine days after the invitation, three after joining");
+  assert.equal((await s.device().join(`${SITE}/join/${token}`)).status, 404);
+});
+
+test("at most ten passkeys", async () => {
+  const s = site(), o = await s.owner();
+  for (let n = 1; n < MAX_PASSKEYS; n++) assert.equal((await o.create(softPasskey())).status, 200);
+  assert.equal((await o.create(softPasskey())).status, 400);
+  assert.equal(s.db.all("SELECT id FROM passkeys").length, MAX_PASSKEYS);
+});
+
 test("several passkeys, never without the last one", async () => {
   const s = site(), a = softPasskey(), b = softPasskey({ alg: -257 }), o = await s.owner(a);
   assert.equal((await o.api("DELETE", `passkeys/${a.id}`)).status, 400);
@@ -479,10 +606,12 @@ test("signing in on a new device with the passkey alone", async () => {
 test("sign everyone out: other devices, all invitations, and tokens when asked", async () => {
   const s = site(), o = await s.owner(), ann = await guest(s, o, "Ann"), bot = await o.api("POST", "people", { name: "Helper", role: "assistant" }), l = (await o.api("POST", "invites", { role: "member" })).join;
   const by = await o.actor(), mcp = () => authenticate(s.db, new Request(`${SITE}/mcp/${bot.token}`), { tripId: TRIP, now: s.now });
+  setMeta(s.db, "import_token", JSON.stringify({ hash: "x", person: by.id, until: s.now + LIMITS.importMs }));
   assert.equal(P.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId }).sids.length, 1);
   assert.equal(await ann.actor(), null);
   assert.ok(await o.actor());
   assert.ok(await mcp());
+  assert.equal(getMeta(s.db, "import_token") ?? null, null);
   assert.equal((await s.device().join(l, { name: "Eve" })).status, 404);
   P.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId, assistants: true });
   assert.equal(await mcp(), null);

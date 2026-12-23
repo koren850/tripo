@@ -32,9 +32,11 @@ function newChallenge(db, purpose, sessionId, now) {
 /**
  * What navigator.credentials.create() needs, as JSON (PublicKeyCredential.parseCreationOptionsFromJSON).
  * @param {DB} db @param {Request} req
- * @param {{prefix: string, person: {id: string, name: string}, sessionId: string, now: number}} o prefix: the trip's id, or "host"
+ * prefix: the trip's id, or "host". replace: the new key takes the place of the ones there are (an `enroll` session). Then
+ * none is excluded: a device that still has the old one would refuse, and with the same handle it replaces it instead.
+ * @param {{prefix: string, person: {id: string, name: string}, sessionId: string, replace: boolean, now: number}} o
  */
-export function createOptions(db, req, { prefix, person, sessionId, now }) {
+export function createOptions(db, req, { prefix, person, sessionId, replace, now }) {
   const have = passkeysOf(db, person.id);
   const handle = have[0]?.handle || `${prefix}~${randomText(16)}`; // the same for all of a person's passkeys
   return {
@@ -44,7 +46,7 @@ export function createOptions(db, req, { prefix, person, sessionId, now }) {
     pubKeyCredParams: ALGS.map((alg) => ({ type: "public-key", alg })),
     timeout: LIMITS.challengeMs, attestation: "none",
     authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" },
-    excludeCredentials: have.map((p) => ({ type: "public-key", id: p.id })),
+    excludeCredentials: replace ? [] : have.map((p) => ({ type: "public-key", id: p.id })),
   };
 }
 

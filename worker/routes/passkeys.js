@@ -30,8 +30,9 @@ export const routes = {
     const { person, session } = at;
     if (purpose === "confirm") return person.role === "owner" ? answer(getOptions(db, req, { personId: person.id, sessionId: session.id, now })) : answer(fail("forbidden"));
     if (purpose !== "create") return answer(fail("invalid_argument", "purpose: create or confirm"));
-    if (!mayCreatePasskey(person, session, now)) return answer(refusal(at));
-    return answer(createOptions(db, req, { prefix: params.tripId, person, sessionId: session.id, now }));
+    const why = mayCreatePasskey(person, session, now);
+    if (!why) return answer(refusal(at));
+    return answer(createOptions(db, req, { prefix: params.tripId, person, sessionId: session.id, replace: why === "enroll", now }));
   },
   "POST passkeys": async (req, ctx) => {
     const b = await readAnswer(req), { db, now, actor } = ctx;

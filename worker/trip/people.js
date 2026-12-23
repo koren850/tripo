@@ -3,6 +3,7 @@
 // changes something returns its result or a Failure, and does it all in one transaction or not at all.
 import { LIMITS, ROLES, fail, isFresh } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
+import { randomText } from "../tokens.js";
 import { addBytes, byteLength, getMeta, setMeta } from "./db.js";
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
@@ -217,6 +218,24 @@ export function renewAssistant(db, { by, now, id, tokenHash }) {
 export function endSessions(db, personId, now, { sessionId = "", except = "" } = {}) {
   return db.all("UPDATE sessions SET revoked_at = ?1, enroll = 0 WHERE person_id = ?2 AND revoked_at IS NULL AND (?3 = '' OR id = ?3) AND id != ?4 RETURNING id", now, personId, sessionId, except)
     .map((s) => /** @type {string} */ (s.id));
+}
+
+/**
+ * Note which session made someone's "add this phone" code (one at a time), so that the code ends with it: a phone that was
+ * signed out must not bring itself back. The Registry has the code's hash and knows nothing of sessions.
+ * @param {DB} db @param {{personId: string, sessionId: string, expiresAt: number}} o
+ */
+export function keepCode(db, { personId, sessionId, expiresAt }) {
+  db.tx(() => {
+    db.run("DELETE FROM challenges WHERE purpose = ?", `code:${personId}`);
+    db.run("INSERT INTO challenges (challenge, purpose, session_id, expires_at) VALUES (?, ?, ?, ?)", randomText(), `code:${personId}`, sessionId, expiresAt);
+  });
+}
+/** Use up someone's code: who it signs in, or null when it ended. @param {DB} db @param {string} personId @param {number} now @returns {Person | null} */
+export function takeCode(db, personId, now) {
+  const c = /** @type {any} */ (db.all("DELETE FROM challenges WHERE purpose = ? RETURNING session_id, expires_at", `code:${personId}`)[0]);
+  const at = c && c.expires_at > now ? sessionOf(db, c.session_id) : null;
+  return at?.person.id === personId ? at.person : null;
 }
 
 /** An owner signs out one device of someone, or all of them but the owner's own one.

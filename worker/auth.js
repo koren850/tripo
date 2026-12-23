@@ -6,7 +6,7 @@ import { LIMITS, actingRole, cookieName, fail, parseToken } from "../lib/schema.
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
 import { checkAnswer } from "./passkeys.js";
 import { clearCookie, newToken, readCookie, sameSite, setCookie, sha256 } from "./tokens.js";
-import { OWNER_MS, addPerson, endSessions, importOwner, liveInvite, logAccess, personOf, sessionOf } from "./trip/people.js";
+import { OWNER_MS, addPerson, endSessions, importOwner, liveInvite, logAccess, personOf, sessionOf, takeCode } from "./trip/people.js";
 /**
  * @typedef {import("../lib/schema.js").DB} DB
  * @typedef {import("../lib/schema.js").Actor} Actor
@@ -102,15 +102,16 @@ function announce(broadcast, sids) {
 }
 
 /**
- * Sign in with an "add this phone" code, after the Registry has used it up. Never brings an owner's rights: an owner
+ * Sign in with an "add this phone" code, after the Registry has used it up. The device that made it must still be signed
+ * in (so it is never an assistant's). Never brings an owner's rights: an owner
  * confirms with the passkey. @param {Request} req
  * @param {{db: DB, tripId: string, personId: string, now: number, broadcast?: Broadcast}} o @returns {Promise<{cookie: string} | Failure>}
  */
 export async function signInWithCode(req, { db, tripId, personId, now, broadcast }) {
   const here = await deviceSession(db, req, { tripId, now }), { token, hash } = await newToken(tripId);
   const r = db.tx(() => {
-    const p = personOf(db, personId);
-    if (!p || p.role === "assistant") return fail("unauthorized");
+    const p = takeCode(db, personId, now);
+    if (!p) return fail("unauthorized");
     if (isFull(db, p, here)) { logFull(db, req, p, now); return fail("forbidden", "signed in on as many devices as allowed: sign one out, or ask an owner"); }
     return openSession(db, req, { person: p, hash, here, now });
   });
