@@ -3,6 +3,7 @@
 //   test/local.sh passkeys
 import { BASE, checkedAgo, device, done, freshHost, must, ok, open, press, sampleTrip, theHost, until } from "./helpers.mjs";
 
+let uses = 0;
 /** A device with a passkey store (as Face ID, Windows Hello or a phone's screen lock). verified: the person's face or PIN. */
 async function owner(who, { verified = true, ...o } = {}) {
   const d = await device({ who, ...o }), cdp = await d.ctx.newCDPSession(d.p);
@@ -11,8 +12,12 @@ async function owner(who, { verified = true, ...o } = {}) {
   return Object.assign(d, {
     verified: (yes) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: yes }),
     keys: async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials,
-    /** The same passkey on this device, as a password manager brings it along. */
-    bring: (credential) => cdp.send("WebAuthn.addCredential", { authenticatorId, credential }),
+    /** The same passkey on this device, as a password manager brings it along. Those don't count their uses, this one
+     *  does, so it always starts above what the server has seen: a count that goes back is refused as a copied key. */
+    async bring(credential) {
+      await cdp.send("WebAuthn.removeCredential", { authenticatorId, credentialId: credential.credentialId }).catch(() => {});
+      await cdp.send("WebAuthn.addCredential", { authenticatorId, credential: { ...credential, signCount: (uses += 100) } });
+    },
   });
 }
 const trip = await host(), at = `/t/${trip.id}/api`;
@@ -42,7 +47,7 @@ ok("the passkey belongs to this site and can be found without a name", key.rpId 
 
 // 2. A new device: the passkey is enough, no link and no code.
 const A2 = await owner("Anna's laptop", { model: "Desktop Chrome" });
-await A2.bring({ ...key, signCount: key.signCount + 10 });
+await A2.bring(key);
 await A2.p.goto(`${BASE}/${trip.slug}/`);
 await A2.clickText(".getin button", /Sign in with my passkey/);
 ok("signed in on a new device with the passkey alone", await until(async () => (await me(A2))?.role === "owner") && await lands(A2), A2.p.url());
@@ -59,6 +64,7 @@ ok("after five minutes: making someone an owner needs the passkey", (await call(
 ok("…a connector, an export, a removal and signing everyone out too", (await Promise.all([["POST", "people", { name: "Helper", role: "assistant" }], ["GET", "export"], ["DELETE", `people/${ben.person.id}`], ["POST", "admin/lockdown", {}]].map(([m, u, b]) => call(A, m, `${at}/${u}`, b)))).every((r) => r.body.error === "passkey_needed"));
 ok("…renaming a place doesn't", (await call(A, "PUT", `${at}/doc/places/cafe`, { name: "Café", cat: "food", lat: 38.71, lng: -9.14 })).status === 200);
 const row = async (d, name) => { await d.until((n) => [...document.querySelectorAll(".prow .phead")].some((x) => x.textContent.includes(n)), name); await d.p.evaluate((n) => { const h = /** @type {any} */ ([...document.querySelectorAll(".prow .phead")].find((x) => x.textContent.includes(n))); if (h.getAttribute("aria-expanded") !== "true") h.click(); }, name); await d.has(".pbody"); };
+await A.bring(key);
 await people(A); await row(A, "Ben");
 await A.p.locator(".pbody select").first().selectOption("owner");
 await A.clickText(".pbody button", /^Make Ben an owner/);
@@ -93,7 +99,7 @@ await dialog(N, /Create my passkey/);
 ok("…with it Anna is the owner again", await until(async () => (await me(N)).role === "owner"));
 ok("…and her old devices are out", (await call(A, "GET", `${at}/docs`)).status === 401 && (await call(A2, "GET", `${at}/docs`)).status === 401);
 const O = await owner("someone with the old phone");
-await O.bring({ ...key, signCount: key.signCount + 100 });
+await O.bring(key);
 await O.p.goto(`${BASE}/${trip.slug}/`); await O.clickText(".getin button", /Sign in with my passkey/);
 ok("…the old passkey opens nothing any more", await O.has(".getin .pwrong") && (await call(O, "GET", `${at}/docs`)).status === 401);
 ok("the history shows that the host did it", (await call(N, "GET", `${at}/activity?kind=access&limit=50`)).body.some((e) => e.who === "Host" && e.action === "new-link"));
@@ -101,7 +107,7 @@ ok("the history shows that the host did it", (await call(N, "GET", `${at}/activi
 // 7. A code for another phone signs in, without the owner's rights until the passkey is checked there.
 const { body: code } = await call(N, "POST", `${at}/me/code`);
 const P = await owner("Anna's tablet", { model: "iPad Mini" });
-await P.bring({ ...(await N.keys())[0], signCount: 1000 });
+await P.bring((await N.keys())[0]);
 await P.p.goto(`${BASE}/${trip.slug}/`); await P.has("#incode");
 await P.p.fill("#incode", code.code); await P.clickText(".getin button", /Sign in with the code/);
 ok("a code from a signed-in phone signs in another", await until(async () => (await me(P))?.name === "Anna") && (await me(P)).passkey === "confirm" && (await me(P)).role === "viewer");

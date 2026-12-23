@@ -10,6 +10,7 @@ const row = (d, name) => d.p.locator(".prow").filter({ has: d.p.locator(".achip"
 const openRow = async (d, name) => { const h = row(d, name).locator(".phead"); await h.waitFor(); if (await h.getAttribute("aria-expanded") !== "true") await h.click(); return row(d, name); };
 const joinAs = async (link, options, name) => { const d = await device({ who: "invited", ...options }); await d.p.goto(link); if (name) await d.p.fill("#name", name); await d.p.click("form button"); d.trip = t; return d; };
 
+await A.live();
 // The owner invites Vera, who may only look, from the screen.
 await people(A);
 await A.p.locator("form", { hasText: "Invite someone" }).locator("input").first().fill("Vera");
