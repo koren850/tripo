@@ -23,7 +23,8 @@ export const local = {
 };
 
 /* ---------- the trips this phone knows: their addresses, for a start without a connection ---------- */
-type Known = Record<string, { slug: string; name?: string }>;
+// old: earlier addresses. They keep leading to the trip, also offline, until another trip takes them.
+type Known = Record<string, { slug: string; name?: string; old?: string[] }>;
 const KNOWN = "tm.trips";
 export function known(): Known {
   try { const k = JSON.parse(localStorage.getItem(KNOWN) || "{}"); return k && typeof k === "object" ? k : {}; } catch { return {}; }
@@ -33,8 +34,8 @@ const saveKnown = (k: Known) => { try { localStorage.setItem(KNOWN, JSON.stringi
 export function remember(id: string, slug: string, name?: string) {
   const k = known(), was = k[id];
   if (was?.slug === slug && (!name || was.name === name)) return;
-  for (const [other, t] of Object.entries(k)) if (other !== id && t.slug === slug) k[other] = { ...t, slug: "" };
-  k[id] = { slug, name: name || was?.name };
+  for (const [other, t] of Object.entries(k)) if (other !== id) k[other] = { ...t, slug: t.slug === slug ? "" : t.slug, old: t.old?.filter((x) => x !== slug) };
+  k[id] = { slug, name: name || was?.name, old: [...new Set([...(was?.old || []), was?.slug || ""])].filter((x) => x && x !== slug).slice(-5) };
   saveKnown(k);
 }
 
@@ -85,8 +86,8 @@ export async function findTrip(): Promise<"open" | "home" | "not_found" | "trip_
   if (!slug) return "home";
   if (!SLUG.test(slug)) return "not_found";
   let at: At | undefined;
-  for (const [id, t] of Object.entries(known())) if (t.slug === slug) at = { id, slug };
-  if (at) checkAddress(at);
+  const mine = Object.entries(known()), [id, t] = mine.find(([, x]) => x.slug === slug) || mine.find(([, x]) => x.old?.includes(slug)) || [];
+  if (id && t) { at = { id, slug: t.slug || slug }; checkAddress(at, slug); }
   else {
     const found = await ask(slug);
     if (typeof found === "string") return found;
@@ -97,9 +98,9 @@ export async function findTrip(): Promise<"open" | "home" | "not_found" | "trip_
   show(at.slug);
   return "open";
 }
-/** A trip opened from memory: its address may have changed since, or belong to another trip now. */
-async function checkAddress(open: At) {
-  let now = await ask(open.slug);
+/** A trip opened from memory, by this address: it may have changed since, or belong to another trip now. */
+async function checkAddress(open: At, slug: string) {
+  let now = await ask(slug);
   if (now === "not_found") { // the address went to a trip this device can't open (or it is signed out: sync.ts finds that)
     const mine = (await myTrips())?.find((t) => t.id === open.id);
     if (!mine?.slug) return;

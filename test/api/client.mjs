@@ -205,7 +205,7 @@ test("a new address, a start without a connection, and photos kept for it", asyn
   assert.match(await page.locator('link[rel="manifest"]').getAttribute("href"), new RegExp(`^/t/${B.id}/manifest`));
 
   await ctx.setOffline(true);
-  await page.reload();
+  await page.goto(`${BASE}/beta-2027/`); // the old address, too
   await shown(page, "b1").waitFor({ state: "attached" });
   assert.equal(await page.evaluate(async (u) => (await (await fetch(u)).arrayBuffer()).byteLength, `/t/${B.id}/api/blob/${blob}`), big.length);
   await tap(page, "b3", "#tMust");
