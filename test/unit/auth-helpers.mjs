@@ -4,8 +4,9 @@ import { DatabaseSync } from "node:sqlite";
 import { sqliteDb } from "../../worker/trip/db.js";
 import { createTrip } from "../../worker/trip/migrations.js";
 
-/** A trip's (or, with sql, the Registry's) database in memory. */
+/** A trip's (or, with sql, the Registry's) database in memory. In auth-runtime.mjs it is a real object's storage. */
 export function memoryDb(sql) {
+  if (/** @type {any} */ (globalThis).runtimeDb) return /** @type {any} */ (globalThis).runtimeDb(sql);
   const db = sqliteDb(new DatabaseSync(":memory:"));
   if (sql) for (const s of sql) db.run(s); else createTrip(db);
   return db;
