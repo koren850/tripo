@@ -1,10 +1,10 @@
 // The map without a connection: saved only when the person asks, drawn from the phone's own copy, removed on request, and
 // the list works even if there is no map at all.   test/local.sh offline-map
 import { OFFLINE } from "../lib/geo.js";
-import { done, mapDrawn, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { done, mapDrawn, ok, open, sampleTrip, saveMap, savedMapFiles, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip(), K = await open(t, "anna", { worker: true });
-const kept = () => K.p.evaluate(async (id) => (await caches.has(`tm-map-${id}`)) ? (await (await caches.open(`tm-map-${id}`)).keys()).map((r) => new URL(r.url).pathname) : [], t.id);
+const kept = () => savedMapFiles(K);
 const zooms = () => new Set(K.outside.tiles.map((p) => Number(/\/(\d+)\/\d+\/\d+\.\w+$/.exec(p)?.[1])));
 
 ok("the map is drawn", await mapDrawn(K, 60_000));
@@ -19,8 +19,7 @@ ok("the panel says how much it is", /\d+ MB/.test(await K.text("#offPanel")), aw
 let busy = 0, most = 0;
 K.ctx.on("request", (r) => { if (/\.pbf$/.test(r.url())) most = Math.max(most, ++busy); });
 for (const e of /** @type {const} */ (["requestfinished", "requestfailed"])) K.ctx.on(e, (r) => { if (/\.pbf$/.test(r.url())) busy--; });
-await K.click("#mapSave");
-ok("saved", await K.has("#mapRemove", 120_000) && await K.gone("#mapStop", 120_000), await K.text("#offPanel"));
+ok("saved", await saveMap(K), await K.text("#offPanel"));
 const files = await kept(), asked = K.outside.tiles.slice(before);
 ok(`within the terms: at most ${OFFLINE.maxTiles} tiles, ${OFFLINE.parallel} at a time, zooms ${OFFLINE.minZoom} to ${OFFLINE.maxZoom}`, files.length > 20 && asked.length <= OFFLINE.maxTiles && most <= OFFLINE.parallel + 2 && Math.min(...zooms()) >= OFFLINE.minZoom - 1 && Math.max(...zooms()) <= OFFLINE.maxZoom, `${files.length} files, ${most} at a time, zooms ${[...zooms()].sort((a, b) => a - b).join()}`);
 ok("kept without the provider's dated address, which changes", !files.some((f) => /2027/.test(f)), files[0]);
@@ -33,7 +32,7 @@ await K.p.evaluate(() => /** @type {any} */ (window).__map.setView([38.7105, -9.
 ok("…also after moving to another zoom", await mapDrawn(K, 60_000));
 await K.ctx.setOffline(false); K.outside.down = false;
 
-// Another trip's saved map is its own; removing gives the space back.
+// Removing gives the space back. (Another trip's saved map stays: test/two-trips.mjs.)
 if (!await K.count("#offPanel")) await K.click("#offBtn");
 await K.click("#mapRemove");
 ok("removed on request", await until(async () => !(await kept()).length) && await K.has("#mapSave"));

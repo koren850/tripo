@@ -4,18 +4,24 @@
 //   BASE=https://<site> CODE_FILE=<file with an “add this phone” code> node test/trip-config.mjs
 // The code (10 minutes, once) comes from the app of someone in the trip; the test signs in as that person.
 import { readFileSync } from "node:fs";
-import { BASE, device, done, mapDrawn, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { join } from "./api/helpers.mjs";
+import { BASE, device, done, invite, mapDrawn, must, ok, phone, sampleTrip, until } from "./helpers.mjs";
 
-let D, used = 0;
-const file = process.env.CODE_FILE, count = (d) => d.ctx.on("request", (r) => { if (r.url().startsWith(BASE) && /^\/(api|t|join|setup|mcp)(\/|$)/.test(new URL(r.url()).pathname)) used++; });
-if (file) {
-  D = await device({ model: "iPhone 15", who: "the smoke test" }); count(D);
-  await D.p.goto(`${BASE}/i18n-keys.json`);
-  const r = await D.p.evaluate(async (code) => { const x = await fetch("/api/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) }); return { status: x.status, ...await x.json() }; }, readFileSync(file, "utf8").trim());
-  if (r.status !== 200) throw new Error(`the code was refused (${r.status} ${r.error}): make a new one`);
-  D.trip = { id: r.id, slug: r.slug };
-  await D.p.goto(`${BASE}/${r.slug}/`); await D.loaded(1);
-} else { D = await open(await sampleTrip(), "ben", { model: "iPhone 15" }); count(D); }
+/** Without CODE_FILE: a code for a new sample trip, from someone whose app is in Russian, where the trip has another title. */
+async function sampleCode() {
+  const t = await sampleTrip();
+  must(await t.api(t.owner, "PATCH", "people/ben", { lang: "ru" }));
+  return must(await t.api(await join(phone(), await invite(t, "ben")), "POST", "me/code", {})).code;
+}
+const file = process.env.CODE_FILE, code = file ? readFileSync(file, "utf8").trim() : await sampleCode();
+let used = 0;
+const D = await device({ model: "iPhone 15", who: "the smoke test" });
+D.ctx.on("request", (r) => { if (r.url().startsWith(BASE) && /^\/(api|t|join|setup|mcp)(\/|$)/.test(new URL(r.url()).pathname)) used++; });
+await D.p.goto(`${BASE}/i18n-keys.json`);
+const r = await D.p.evaluate(async (code) => { const x = await fetch("/api/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) }); return { status: x.status, ...await x.json() }; }, code);
+if (r.status !== 200) throw new Error(`the code was refused (${r.status} ${r.error}): make a new one`);
+D.trip = { id: r.id, slug: r.slug };
+await D.p.goto(`${BASE}/${r.slug}/`); await D.loaded(file ? 1 : 100);
 const { id, slug } = D.trip, at = `/t/${id}`;
 
 for (const u of [`${at}/api/docs`, `${at}/api/media`, `${at}/manifest.webmanifest`]) ok(`signed out: ${u.replace(id, "…")} is private`, (await fetch(BASE + u)).status === 401);
@@ -23,7 +29,10 @@ ok("signed out: the address doesn't say whether there is a trip", await (await f
 const { m, media, docs } = await D.p.evaluate(async (at) => { const j = async (u) => (await fetch(at + u)).json(); return { m: await j("/manifest.webmanifest"), media: (await j("/api/media")).media, docs: (await j("/api/docs")).docs }; }, at);
 const c = docs.find((d) => d.col === "trip" && d.id === "config")?.data || {}, places = docs.filter((d) => d.col === "places" && !d.deleted);
 ok("the trip has its settings (title, city, map area)", !!(c.title && c.city && c.bounds));
-ok("page and installed app are called what the trip is called", (await D.p.title()) === c.title && m.name === c.title);
+// The page has the title in the person's language, when the trip has one; the app switches to it just after signing in.
+const page = () => D.p.evaluate(() => ({ lang: document.documentElement.lang, title: document.title }));
+if (!file) ok("the app is in the person's language", await until(async () => (await page()).lang === "ru"));
+ok("page and installed app are called what the trip is called", await until(async () => { const p = await page(); return p.title === (c.local?.[p.lang]?.title || c.title); }) && m.name === c.title, `${(await page()).lang}: ${(await page()).title} · ${m.name}`);
 ok("the installed app opens the trip's page and keeps its id", m.start_url === `/${slug}/` && m.id === `${at}/`);
 ok("the list shows the trip's places", (await D.cards()).length === places.filter((p) => p.data.cat !== "stay").length, `${(await D.cards()).length} of ${places.length}, stays apart`);
 if (media.length) {

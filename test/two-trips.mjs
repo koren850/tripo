@@ -1,6 +1,6 @@
 // Many trips share one address. Two trips open on one phone, both offline, an edit in each: every edit goes to its own
-// trip, a deleted trip leaves the phone alone and takes nothing of the other along.   test/local.sh two-trips
-import { BASE, done, freshHost, get, must, ok, open, sampleTrip, savedPhotos, tab, until, waiting, withPasskey } from "./helpers.mjs";
+// trip, settings and saved maps too, a deleted trip leaves the phone alone and takes nothing of the other along.   test/local.sh two-trips
+import { BASE, done, freshHost, get, must, ok, open, sampleTrip, savedMapFiles, savedPhotos, saveMap, tab, until, waiting, withPasskey } from "./helpers.mjs";
 
 const one = await sampleTrip("First trip"), two = await sampleTrip("Second trip");
 for (const [t, title] of [[one, "First trip"], [two, "Second trip"]]) await t.api(t.owner, "PATCH", "doc/trip/config", { title });
@@ -14,12 +14,25 @@ ok("both trips are open, each with its own places and name", /Tasca Exemplo/.tes
 const all = must(await one.api(one.owner, "GET", "media")).media.length;
 ok("each keeps its own photos", await until(async () => await savedPhotos(X) >= all && await savedPhotos(Y) >= all, 120_000), `${await savedPhotos(X)} and ${await savedPhotos(Y)}`);
 
-// A setting of one trip is not the other's.
+// A setting of one trip is not the other's: the first is sorted by rating, the second still by distance after a new start.
+const sorted = (d) => d.p.evaluate(() => ["#sortNear", "#sortBtn"].filter((s) => document.querySelector(s)?.getAttribute("aria-checked") === "true").join());
 await X.click("#sortBtn");
-await Y.p.reload(); await Y.loaded(); await Y.live();
-// ("pt.lang" is the phone's: the language of the pages before a trip is open.)
-const sorts = await X.p.evaluate(([a, b]) => { const of = (id) => Object.keys(localStorage).filter((k) => k.startsWith(`tm.${id}.`)); return { a: of(a), b: of(b), loose: Object.keys(localStorage).filter((k) => !/^tm\./.test(k) && k !== "pt.lang") }; }, [one.id, two.id]);
-ok("settings are kept per trip", sorts.a.length > 0 && !sorts.loose.length, JSON.stringify(sorts));
+ok("the first trip is sorted by rating", await until(async () => await sorted(X) === "#sortBtn"));
+for (const d of [X, Y]) { await d.p.reload(); await d.loaded(); await d.live(); }
+ok("after a new start it still is, and the second trip is not", await sorted(X) === "#sortBtn" && await sorted(Y) === "#sortNear", `${await sorted(X)} · ${await sorted(Y)}`);
+const keys = await X.p.evaluate(() => Object.keys(localStorage)), has = (t, k) => keys.includes(`tm.${t.id}.${k}`);
+ok("…and only the first keeps an order", has(one, "sort") && !has(two, "sort"));
+// What belongs to the phone and not to a trip: the trips it knows, and the language of the pages before a trip is open.
+const shared = keys.filter((k) => ![one, two].some((t) => k.startsWith(`tm.${t.id}.`)) && !["tm.trips", "pt.lang"].includes(k));
+ok("every other setting has its trip in its name", !shared.length, shared.join());
+
+// Each trip's saved map is its own: removing one leaves the other as it was.
+ok("both trips save their map", await saveMap(X) && await saveMap(Y));
+const mapY = await savedMapFiles(Y), same = async () => JSON.stringify(await savedMapFiles(Y)) === JSON.stringify(mapY);
+ok("…each in a place of its own", (await savedMapFiles(X)).length > 20 && mapY.length > 20, `${(await savedMapFiles(X)).length} and ${mapY.length} files`);
+await X.click("#mapRemove");
+ok("removing the first trip's map leaves the second's", await until(async () => !(await savedMapFiles(X)).length) && await same());
+ok("the first one is saved again", await saveMap(X) && (await savedMapFiles(X)).length > 20 && await same());
 
 // Both offline, the same place, a different edit in each.
 await X.ctx.setOffline(true);
@@ -46,7 +59,8 @@ await X.ctx.setOffline(false); await X.live(); await Y.live();
 const host = await freshHost();
 const gone = await host.call("DELETE", `/api/trips/${one.id}`);
 if (gone.status === 200) {
-  ok("a deleted trip leaves the phone", await X.until(() => !document.querySelector("#scroll .card"), undefined, 30_000) && await until(async () => !await savedPhotos(X)), `${await savedPhotos(X)} photos left`);
+  ok("a deleted trip leaves the phone", await X.until(() => !document.querySelector("#scroll .card"), undefined, 30_000) && await until(async () => !await savedPhotos(X) && !(await savedMapFiles(X)).length), `${await savedPhotos(X)} photos and ${(await savedMapFiles(X)).length} map files left`);
+  ok("…and the other one's photos and map stay", await savedPhotos(Y) >= all && await same());
   await Y.p.reload();
   ok("…and the other one is untouched", await Y.loaded() && await savedPhotos(Y) >= all && (await get(two, "places", "tasca")).data.notes === "for the second trip");
   must(await host.call("PATCH", `/api/trips/${one.id}`, { status: "active" }));

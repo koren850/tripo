@@ -33,8 +33,9 @@ export async function until(fn, ms = 20_000) {
 }
 
 /* ---------- the browser ---------- */
-// Whatever is not answered by the stubs must not get out either: no outside name resolves in this browser.
-export const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1", "--enable-unsafe-swiftshader"] });
+// Whatever is not answered by the stubs must not get out either: in this browser only the site under test has an address
+// (test/trip-config.mjs also runs against a real one).
+export const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
 const opened = [];
 /** Close, report, and end the process. Errors on a page and requests to unknown outside hosts count as failures. */
 export async function done() {
@@ -195,6 +196,20 @@ export const waiting = (d) => d.p.evaluate(async (id) => {
 }, d.trip.id);
 /** How many photos this phone keeps for this trip. */
 export const savedPhotos = (d) => d.p.evaluate(async (id) => { let n = 0; for (const name of await caches.keys()) if (name.includes(`media-${id}`)) n += (await (await caches.open(name)).keys()).length; return n; }, d.trip.id);
+/** The map this phone saved for this trip: its files, and the note of what it holds (web/src/map/offline.ts); [] when none. */
+export const savedMapFiles = (d) => d.p.evaluate(async (id) => {
+  const name = `tm-map-${id}`, out = /** @type {string[]} */ ([]);
+  if (!await caches.has(name)) return out;
+  const c = await caches.open(name);
+  for (const r of await c.keys()) { const path = new URL(r.url).pathname; out.push(path.endsWith("/saved") ? `${path} ${await (await c.match(r))?.text()}` : path); }
+  return out;
+}, d.trip.id);
+/** Save the map with the app's own button. */
+export async function saveMap(d) {
+  if (!await d.count("#offPanel")) await d.click("#offBtn");
+  await d.click("#mapSave");
+  return await d.has("#mapRemove", 120_000) && d.gone("#mapStop", 120_000);
+}
 
 /** How the map looks now, without pins and buttons: the share of the picture each colour has, largest first. A map that is
  *  not drawn is one plain colour; the stub's tiles are half water. */
