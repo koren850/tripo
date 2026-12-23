@@ -1,47 +1,38 @@
-// Smoke test for any trip: the app takes its name, map area and media from the trip's database, and nothing is public.
-// Light on requests (no offline download). Works on any trip's preview (or live site) with one person's link:
-//   BASE=https://v2.<trip>.pages.dev TOKENS_FILE=.tokens-<trip>-preview.json node test/trip-config.mjs
-// TOKENS_FILE: {"<link token>": "<name>"} (scripts/new-trip.mjs writes one); OWNER=<name> picks the person (default: the first).
-import { chromium, devices } from "playwright"; import fs from "fs";
-const BASE = process.env.BASE, T = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(process.env.TOKENS_FILE, "utf8"))).map(([k, v]) => [v, k]));
-const WHO = process.env.OWNER || Object.keys(T)[0];
-let fails = 0; const ok = (n, c, i = "") => { console.log(`${c ? "  ✓" : "  ✗"} ${n}${i ? " — " + i : ""}`); if (!c) fails++; };
-const b = await chromium.launch();
-const c = await b.newContext({ serviceWorkers: "block",  ...devices["iPhone 15"] }); const p = await c.newPage();
-// count what this run costs on the free plan (app code files under /assets/ don't count: static/_routes.json)
-let used = 3; c.on("request", (r) => { if (r.url().startsWith(BASE) && !new URL(r.url()).pathname.startsWith("/assets/")) used++; });
-// signed out: nothing leaks
-for (const u of ["/tiles/14/8848/5552.jpg", "/api/media", "/manifest.webmanifest"]) ok(`signed out: ${u} is private`, (await (await fetch(BASE + u)).status) === 401);
-await p.goto(BASE + `/join/${T[WHO]}`); await p.waitForSelector("#scroll", { timeout: 30000 }); await p.waitForTimeout(2000);
-const cfg = await p.evaluate(async () => {
-  const m = await (await fetch("/manifest.webmanifest")).json(), md = await (await fetch("/api/media")).json();
-  const docs = (await (await fetch("/api/docs?since=0&lang=en")).json()).docs;
-  const c = docs.find((d) => d.col === "trip" && d.id === "config")?.data || {};
-  return { m, md: Object.keys(md.media), c, places: docs.filter((d) => d.col === "places" && !d.deleted).length };
-});
-const title = cfg.c.title || "Trip map";
-ok("home-screen name comes from the trip settings", cfg.m.name === title, JSON.stringify(cfg.m.name));
-ok("page title comes from the trip settings", (await p.title()) === title, await p.title());
-ok("the trip has its settings (title, city, map area)", !!(cfg.c.title && cfg.c.city && cfg.c.bounds), JSON.stringify({ title: cfg.c.title, city: cfg.c.city }));
-const tiles = cfg.md.filter((u) => u.startsWith("/tiles/")), photos = cfg.md.filter((u) => u.startsWith("/_blob/"));
-ok("offline list: map tiles of the trip area", cfg.c.offline ? tiles.length > 0 && tiles.length <= 1500 : tiles.length === 0, `${tiles.length}`);
-ok("offline list: place photos (main photo and small version, plus small gallery photos)", photos.length <= 8 * cfg.places, `${photos.length} for ${cfg.places} places`);
-if (tiles.length) {
-const t1 = await p.evaluate(async (u) => { const r = await fetch(u); return [r.status, r.headers.get("content-type"), (await r.arrayBuffer()).byteLength]; }, tiles[0]);
-ok("a stored tile is served from the database", t1[0] === 200 && t1[1] === "image/jpeg" && t1[2] > 30000, JSON.stringify(t1));
+// Smoke test for any trip, also a real one on Cloudflare: nothing is public, and the app takes its name, area and photos
+// from the trip. It changes nothing, stays light on requests, and signs its device out at the end.
+//   test/local.sh trip-config
+//   BASE=https://<site> CODE_FILE=<file with an “add this phone” code> node test/trip-config.mjs
+// The code (10 minutes, once) comes from the app of someone in the trip; the test signs in as that person.
+import { readFileSync } from "node:fs";
+import { BASE, device, done, mapDrawn, ok, open, sampleTrip, until } from "./helpers.mjs";
+
+let D, used = 0;
+const file = process.env.CODE_FILE, count = (d) => d.ctx.on("request", (r) => { if (r.url().startsWith(BASE) && /^\/(api|t|join|setup|mcp)(\/|$)/.test(new URL(r.url()).pathname)) used++; });
+if (file) {
+  D = await device({ model: "iPhone 15", who: "the smoke test" }); count(D);
+  await D.p.goto(`${BASE}/i18n-keys.json`);
+  const r = await D.p.evaluate(async (code) => { const x = await fetch("/api/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) }); return { status: x.status, ...await x.json() }; }, readFileSync(file, "utf8").trim());
+  if (r.status !== 200) throw new Error(`the code was refused (${r.status} ${r.error}): make a new one`);
+  D.trip = { id: r.id, slug: r.slug };
+  await D.p.goto(`${BASE}/${r.slug}/`); await D.loaded(1);
+} else { D = await open(await sampleTrip(), "ben", { model: "iPhone 15" }); count(D); }
+const { id, slug } = D.trip, at = `/t/${id}`;
+
+for (const u of [`${at}/api/docs`, `${at}/api/media`, `${at}/manifest.webmanifest`]) ok(`signed out: ${u.replace(id, "…")} is private`, (await fetch(BASE + u)).status === 401);
+ok("signed out: the address doesn't say whether there is a trip", await (await fetch(`${BASE}/api/at/${slug}`)).text() === await (await fetch(`${BASE}/api/at/no-such-trip-here`)).text());
+const { m, media, docs } = await D.p.evaluate(async (at) => { const j = async (u) => (await fetch(at + u)).json(); return { m: await j("/manifest.webmanifest"), media: (await j("/api/media")).media, docs: (await j("/api/docs")).docs }; }, at);
+const c = docs.find((d) => d.col === "trip" && d.id === "config")?.data || {}, places = docs.filter((d) => d.col === "places" && !d.deleted);
+ok("the trip has its settings (title, city, map area)", !!(c.title && c.city && c.bounds));
+ok("page and installed app are called what the trip is called", (await D.p.title()) === c.title && m.name === c.title);
+ok("the installed app opens the trip's page and keeps its id", m.start_url === `/${slug}/` && m.id === `${at}/`);
+ok("the list shows the trip's places", (await D.cards()).length === places.filter((p) => p.data.cat !== "stay").length, `${(await D.cards()).length} of ${places.length}, stays apart`);
+if (media.length) {
+  const p = await D.p.evaluate(async (u) => { const r = await fetch(u); return [r.status, r.headers.get("content-type"), r.headers.get("cache-control")]; }, `${at}/api/blob/${media[0].id}`);
+  ok("a photo is served as an image that phones may keep", p[0] === 200 && /^image\//.test(p[1]) && /immutable/.test(p[2]), p.join(" · "));
 }
-if (photos.length) {
-const ph = await p.evaluate(async (u) => { const r = await fetch(u); return [r.status, r.headers.get("content-type")]; }, photos[0]);
-ok("a photo is served from the database", ph[0] === 200 && /^image\//.test(ph[1]), JSON.stringify(ph));
-}
-ok("bad tile address → 404", (await p.evaluate(() => fetch("/tiles/99/1/1.jpg").then((r) => r.status))) === 404);
-ok("no place still points at a bundled photo file", await p.evaluate(() => ![...document.querySelectorAll("#scroll .card img")].some((i) => /\/(photos|sm|thumbs)\//.test(i.src))));
-const shown = await p.evaluate(() => [...document.querySelectorAll(".leaflet-tile")].filter((i) => i.complete && i.naturalWidth > 0).length);
-ok("the map draws its tiles", shown > 3, `${shown}`);
-// signed-in devices are checked again every 10 s on each server, so the refusal can take that long to reach all of them
-const out = await p.evaluate(async () => { await fetch("/api/me", { method: "DELETE" }); let s = 0;
-  for (let i = 0; i < 6 && s !== 401; i++) { if (i) await new Promise((r) => setTimeout(r, 2500)); s = (await fetch("/api/docs?since=999999999")).status; } return s; });
-ok("the test signs its device out again", out === 401, String(out)); // leaves no device behind on a real trip
-await b.close();
-console.log(`(${used} Cloudflare requests)`);
-console.log(fails ? `\n${fails} failed` : "\nall passed"); process.exit(fails ? 1 : 0);
+// Against a real site the map's services are stand-ins here too: the check is that the app asks for the map and draws it.
+ok("the map is drawn", await mapDrawn(D, 60_000));
+const out = await D.p.evaluate(async (at) => { await fetch(`${at}/api/me`, { method: "DELETE" }); return (await fetch(`${at}/api/docs`)).status; }, at);
+ok("the test signs its device out again", out === 401 && await until(async () => !(await D.ctx.cookies()).some((x) => x.name.includes(id))), String(out));
+console.log(`(${used} requests that ran the Worker)`);
+await done();

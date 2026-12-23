@@ -1,70 +1,103 @@
-// People and devices: only the owner manages access; new links work; signing a device out cuts it off at once;
-// view-only people can't change anything; removing someone locks every device. Runs on the test copy.
-//   test/local.sh people    (or BASE=<preview> TOKENS_FILE=<{"token":"name"} file> node test/people.mjs)
-import { chromium, devices } from "playwright"; import fs from "fs";
-const BASE = (process.env.BASE || "http://localhost:8788"), T = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(process.env.TOKENS_FILE || ".tokens-sample.json", "utf8"))).map(([k, v]) => [v, k]));
-let fails = 0; const ok = (n, c, i = "") => { console.log(`${c ? "  ✓" : "  ✗"} ${n}${i ? " — " + i : ""}`); if (!c) fails++; };
-const b = await chromium.launch();
-const until = async (p, fn, arg, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await p.evaluate(fn, arg).catch(() => false)) return true; await p.waitForTimeout(250); } return false; };
-const open = async (path, dev = "Pixel 7") => { const c = await b.newContext({ serviceWorkers: "block",  ...devices[dev] }); const p = await c.newPage(); await p.goto(BASE + path); return { c, p }; };
-const api = (p, path, body) => p.evaluate(async ([path, body]) => { const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, j: await r.json().catch(() => null) }; }, [path, body]);
+// People and devices through the screens: inviting (the page, one use, a new one ends the old), what a viewer and a member
+// may do, signing a device out, adding a phone with a code, the group link, removing someone.   test/local.sh people
+import { BASE, device, done, get, isOut, must, ok, open, press, sampleTrip, until } from "./helpers.mjs";
 
-const K = await open(`/join/${T.Anna}`); await until(K.p, () => document.querySelectorAll("#scroll .card").length > 100);
-const Ty = await open(`/join/${T.Ben}`, "iPhone 15"); await until(Ty.p, () => document.querySelectorAll("#scroll .card").length > 100);
+const t = await sampleTrip(), A = await open(t), at = `${BASE}/t/${t.id}/api`;
+const list = async () => must(await t.api(t.owner, "GET", "people")), named = async (n) => (await list()).find((p) => p.name === n);
+/** Open the People screen, and (row) someone's part of it. */
+const people = async (d) => { await d.toList(); await d.click("#tripBtn2"); await d.click("#peopleBtn"); await d.has(".people"); };
+const row = (d, name) => d.p.locator(".prow").filter({ has: d.p.locator(".achip", { hasText: new RegExp(`^${name}$`) }) });
+const openRow = async (d, name) => { const h = row(d, name).locator(".phead"); await h.waitFor(); if (await h.getAttribute("aria-expanded") !== "true") await h.click(); return row(d, name); };
+const joinAs = async (link, options, name) => { const d = await device({ who: "invited", ...options }); await d.p.goto(link); if (name) await d.p.fill("#name", name); await d.p.click("form button"); d.trip = t; return d; };
 
-let r = await api(Ty.p, "/api/people", { name: "Sneaky", role: "editor" });
-ok("only the owner can add people", r.status === 403);
-r = await api(Ty.p, "/api/people");
-ok("others don't see devices", Array.isArray(r.j) && r.j.every((p) => !("devices" in p)));
-r = await api(K.p, "/api/people", { name: "Quiet" + Date.now().toString(36).slice(-4) });
-ok("someone added without a role can only view", r.j?.person?.role === "viewer", r.j?.person?.role);
-if (r.j?.person?.id) await api(K.p, `/api/people/${r.j.person.id}`, { action: "revoke" });
+// The owner invites Vera, who may only look, from the screen.
+await people(A);
+await A.p.locator("form", { hasText: "Invite someone" }).locator("input").first().fill("Vera");
+await A.p.locator("form", { hasText: "Invite someone" }).locator("select").first().selectOption("viewer");
+await A.p.locator("form", { hasText: "Invite someone" }).locator("button.primary").click();
+await A.has(".linkbox code");
+const link = await A.text(".linkbox code");
+ok("the owner gets an invitation to send, with a QR code", link.startsWith(`${BASE}/join/${t.id}~`) && await A.count(".linkbox svg.qr") === 1, link.replace(/~.+/, "~…"));
+ok("the role chosen is kept", (await named("Vera")).role === "viewer");
 
-// owner adds Mom (view-only) through the screen
-await K.p.evaluate(() => document.querySelector("#tripBtn2").click());
-await until(K.p, () => document.querySelector("#peopleBtn")); await K.p.evaluate(() => document.querySelector("#peopleBtn").click());
-await until(K.p, () => document.querySelector(".addperson input"));
-const name = "TestMom" + Date.now().toString(36).slice(-4);
-await K.p.fill(".addperson input", name); await K.p.selectOption(".addperson select", "viewer"); await K.p.click(".addperson button");
-await until(K.p, () => document.querySelector(".linkbox code"));
-const link = await K.p.textContent(".linkbox code");
-ok("owner makes a link from the People screen", /\/join\/[A-Za-z0-9_-]{20,}$/.test(link), link.replace(/join\/.+/, "join/…"));
+const V = await device({ model: "iPhone 15", who: "Vera" });
+await V.p.goto(link);
+ok("the invitation greets her and says which trip", /Vera/.test(await V.text("h1")) && (await V.text("main")).includes("Sample trip"));
+await V.p.reload(); // looking again (or a chat's preview) uses nothing up
+await press(V, link);
+ok("pressing Join opens the trip", await V.loaded(), V.p.url());
+const again = await device({ who: "someone else" });
+const used = await again.p.goto(link);
+ok("the link worked once: now it says how to get in again", used.status() === 404 && /new invitation/.test(await again.text("main")) && !/Sample trip|Vera/.test(await again.text("main")));
+await V.openPlace("pastelaria");
+ok("a viewer sees no buttons to edit or add", !await V.count("#tDone") && !await V.count("#edit") && !await V.count("#addBtn"));
+const asVera = (m, u, b) => V.ctx.request.fetch(`${at}/${u}`, { method: m, headers: m === "GET" ? {} : { Origin: BASE }, data: b });
+ok("…and the server refuses changes", (await asVera("PATCH", "doc/places/pastelaria", { must: true })).status() === 403 && (await asVera("PUT", "doc/marks/pastelaria.anna", { want: true })).status() === 403);
+ok("only an owner sees devices and invitations, or adds people", (await (await asVera("GET", "people")).json()).every((p) => !("devices" in p)) && (await asVera("POST", "people", { name: "Sneaky", role: "editor" })).status() === 403 && (await asVera("GET", "invites")).status() === 403);
 
-// Mom opens it on a phone
-const M = await open(link.replace(BASE, ""), "iPhone 15");
-ok("the new link signs Mom in", await until(M.p, () => document.querySelectorAll("#scroll .card").length > 100));
-ok("view-only: no edit or add buttons", await M.p.evaluate(() => { document.querySelector("[data-id]").click(); return new Promise((r) => setTimeout(() => r(!document.querySelector("#addBtn") && !document.querySelector("#tDone") && !document.querySelector("#edit")), 600)); }));
-r = await api(M.p, "/api/doc/places/pastelaria", undefined).catch(() => null);
-const w = await M.p.evaluate(async () => (await fetch("/api/doc/places/pastelaria", { method: "PATCH", headers: { "content-type": "application/json" }, body: '{"fav":true}' })).status);
-ok("view-only: the server refuses changes", w === 403, String(w));
+// A member: marks done, writes notes, adds nothing.
+const M = await open(t, "mia");
+await M.openPlace("tasca"); await M.click("#tDone");
+ok("a member marks a place done", await until(async () => (await get(t, "places", "tasca")).data.done === true));
+ok("…and may not change more than that", (await M.api("PATCH", "doc/places/tasca", { name: "Mine" })).status === 403 && !await M.count("#addBtn"));
 
-// owner sees Mom's device online, then signs it out
-await K.p.evaluate(() => document.querySelector("#back").click()); await K.p.waitForTimeout(300);
-await K.p.evaluate(() => document.querySelector("#adminBtn").click()); // the owner's People live in Admin
-await until(K.p, (n) => [...document.querySelectorAll(".prow")].some((x) => x.textContent.includes(n) && x.querySelector(".dot.on")), name);
-const row = await K.p.evaluate((n) => [...document.querySelectorAll(".prow")].find((x) => x.textContent.includes(n))?.textContent, name);
-ok("owner sees Mom's device, online, with its type", /iPhone/.test(row || "") && /online/.test(row || ""), (row || "").slice(0, 90));
-await K.p.evaluate((n) => [...document.querySelectorAll(".prow")].find((x) => x.textContent.includes(n)).querySelector(".devs button").click(), name);
-ok("signed-out phone is cut off immediately", await until(M.p, () => !!document.querySelector(".signedout"), undefined, 8000));
-await M.p.waitForTimeout(11000); // login caches expire
-const after = await M.p.evaluate(async () => (await fetch("/api/docs?since=0")).status);
-ok("signed-out phone can't load data any more", after === 401, String(after));
-const again = await open(link.replace(BASE, ""), "iPhone 15");
-ok("the link still works for a new sign-in", await until(again.p, () => document.querySelectorAll("#scroll .card").length > 100));
+// The owner sees Vera's device, online, and signs it out.
+let vera = await openRow(A, "Vera");
+ok("the owner sees her device, online, with its type", await until(async () => /iPhone/.test(await vera.innerText()) && await vera.locator(".dot.on").count() === 1), (await vera.innerText()).slice(0, 160).replace(/\n/g, " "));
+await vera.locator(".devs button").first().click();
+ok("a signed-out phone is cut off at once", await isOut(V, 15_000));
+ok("…also on the server", (await asVera("GET", "docs")).status() === 401);
+ok("…and the trip is gone from it", await V.until(() => !document.querySelector("#scroll .card")));
 
-// remove Mom: link and devices stop
-const people = (await api(K.p, "/api/people")).j, mom = people.find((p) => p.name === name);
-r = await api(K.p, `/api/people/${mom.id}`, { action: "revoke" });
-ok("owner removes Mom", r.status === 200);
-ok("her device is cut off", await until(again.p, () => !!document.querySelector(".signedout"), undefined, 8000));
-const gone = await open(link.replace(BASE, ""));
-ok("her link no longer works: it says expired and who to ask", /expired/i.test(await gone.p.content()) && (await gone.p.content()).includes("Anna"));
-r = await api(K.p, "/api/activity?limit=5");
-ok("access changes are in the history", r.j.some((e) => e.action === "revoke" && e.name === name) && r.j.some((e) => e.action === "signout"));
-// owner can't remove themselves
-const me = people.find((p) => p.role === "owner");
-r = await api(K.p, `/api/people/${me.id}`, { action: "revoke" });
-ok("owner can't remove themselves", r.status === 400);
+// A new invitation ends the one before it.
+const first = must(await t.api(t.owner, "POST", "invites", { person: (await named("Vera")).id })).join;
+await A.p.reload(); await A.loaded(); await people(A); vera = await openRow(A, "Vera");
+await vera.getByRole("button", { name: /New invitation/ }).click(); await vera.getByRole("button", { name: "Make the invitation" }).click();
+await A.has(".linkbox code");
+const second = await A.text(".linkbox code");
+ok("a new invitation ends the earlier one", second !== first && (await again.p.goto(first)).status() === 404 && (await again.p.goto(second)).status() === 200);
+await press(V, second);
+ok("she is back", await V.loaded());
 
-console.log(fails ? `${fails} FAILED` : "ALL PASS");
-await b.close(); process.exit(fails ? 1 : 0);
+// A second phone, with the code the first one shows.
+await people(V); await V.clickText(".people button", /Show a code/); await V.has(".pcode");
+const code = await V.text(".pcode"), W = await device({ who: "Vera's tablet", model: "iPad Mini" });
+await W.p.goto(`${BASE}/${t.slug}/`); await W.has("#incode");
+await W.p.fill("#incode", code.toLowerCase()); await W.clickText(".getin button", /Sign in with the code/);
+ok("a code from a signed-in phone adds another one", await W.loaded(), W.p.url());
+await again.p.goto(`${BASE}/`); await again.has("#incode");
+await again.p.fill("#incode", code); await again.clickText(".getin button", /Sign in with the code/);
+ok("the code worked once", await again.has(".getin .pwrong"), await again.text(".getin .pwrong"));
+
+// No more devices than allowed: refused, nothing used up, and the owner can see that it happened.
+must(await t.api(t.owner, "PATCH", `people/${(await named("Vera")).id}`, { max_devices: 2 }));
+const third = must(await t.api(t.owner, "POST", "invites", { person: (await named("Vera")).id })).join;
+const F = await joinAs(third);
+ok("one device too many is refused, and told why", /as many devices as allowed/.test(await F.text("main")), (await F.text("main")).slice(0, 80));
+ok("…the owner sees it in the history", must(await t.api(t.owner, "GET", "activity?kind=access&limit=20")).some((e) => e.action === "blocked"));
+await W.ctx.request.fetch(`${at}/me`, { method: "DELETE", headers: { Origin: BASE } });
+await press(F, third);
+ok("…and once a device is signed out, the same invitation still works", await F.loaded());
+
+// The group link.
+await A.p.reload(); await A.loaded(); await people(A);
+await A.clickText("#groupLink button", /Make a group link/); await A.clickText("#groupLink button", /Make the link/);
+await A.has("#groupLink .linkbox code");
+const group = await A.text("#groupLink .linkbox code"), G = await joinAs(group, {}, "Gus");
+ok("someone joins with the group link and a name", await G.loaded() && (await named("Gus")).role === "member");
+const twin = await joinAs(group, {}, "Gus");
+ok("a name that is taken is refused, and can be changed", /already has this name/.test(await twin.text("main")));
+await A.clickText("#groupLink button", /Turn it off/);
+ok("switched off, it lets nobody in", await until(async () => (await again.p.goto(group)).status() === 404));
+
+// Removing someone.
+await openRow(A, "Vera").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+await row(A, "Vera").getByRole("button", { name: "Remove Vera" }).click();
+ok("someone who is removed is out on every device", await isOut(V, 15_000) && await isOut(F, 15_000));
+ok("the history shows it, and nothing about her devices any more", must(await t.api(t.owner, "GET", "activity?kind=access&limit=50")).some((e) => e.action === "revoke" && e.name === "Vera") && !must(await t.api(t.owner, "GET", "activity?kind=access&limit=200")).some((e) => e.name === "Vera" && e.changes.device));
+ok("an owner can't remove themselves", (await t.api(t.owner, "DELETE", "people/anna")).status === 400);
+
+// Leaving by oneself.
+await people(G); await G.clickText(".people button", /^Sign out…/); await G.clickText(".people .rollbox button", /^Sign out$/);
+ok("signing out here removes the trip from the phone", await G.until(() => !document.querySelector("#scroll .card")) && !(await G.ctx.cookies()).some((c) => c.name.includes(t.id)));
+await done();
