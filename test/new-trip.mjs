@@ -47,7 +47,7 @@ ok("Trip info offers the trip's languages", (await D.texts(".langsel button")).j
 // 4. Portuguese
 await D.clickText(".langsel button", /Português/); await D.toList();
 ok("the app is in Portuguese, from the trip's own data", await D.until(() => document.documentElement.lang === "pt" && /** @type {any} */ (document.querySelector("#tq"))?.placeholder === "Pesquisar lugares · Lisboa…" && document.title === "Viagem a Lisboa"), await D.p.title());
-ok("texts without a translation stay in English", await D.p.evaluate(() => document.body.textContent.includes("Filters")));
+ok("texts without a translation stay in English", await D.until(() => document.querySelector("#sortBtn")?.textContent === "Top rated"));
 const { person } = must(await t.api(t.owner, "POST", "people", { name: "Rui", role: "editor" })), P = await device({ locale: "pt-PT" });
 await P.p.goto(await invite(t, person.id));
 ok("the invitation speaks Portuguese to a Portuguese phone", (await P.text("form button")) === "Entrar na viagem");

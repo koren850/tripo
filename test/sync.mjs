@@ -49,7 +49,7 @@ const why = await listed(A);
 ok("it says why", why.includes("test refusal"), why);
 refuse = false;
 await A.p.getByRole("button", { name: "Try again" }).click();
-ok("trying again sends it", await A.gone("#notSaved") && await sent(A) && await until(async () => (await place("tasca")).must === true) && !(await waiting(A)).length);
+ok("trying again sends it", await A.gone("#notSaved") && await sent(A) && await until(async () => (await place("tasca")).must === true) && await until(async () => !(await waiting(A)).length)); // (the server has it a moment before the phone knows)
 
 // 3. The place is gone (404): what was typed is shown, and Discard removes it.
 await A.ctx.route(PATCHES("pastelaria"), (r) => r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not_found"}' }));
