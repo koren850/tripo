@@ -8,15 +8,19 @@ import { t } from "../i18n";
 import { TRIP, inArea, tripCity } from "./trip";
 import { PHONE } from "./places";
 
-/** Where the phone is. acc: how exact, in metres. at: when. */
-export type Pos = { lat: number; lng: number; acc: number; at: number };
+/** Where the phone is. acc: how exact, in metres. at: when. old: the phone has lost it since. */
+export type Pos = { lat: number; lng: number; acc: number; at: number; old?: boolean };
 type At = { lat: number; lng: number };
+// mode "wait": the phone is asked and there is nothing to show, because it hasn't answered yet or is outside the trip's area
 type S = { mode: "off" | "wait" | "on"; pos: Pos | null; from: At | null; follow: number; centred: boolean };
 // from: where distances and "Nearest" start (pos, moved only after a real walk) · follow: bump to centre the map on me · centred: the map stays on me (until something else moves it)
 export const useLoc = create<S>(() => ({ mode: "off", pos: null, from: null, follow: 0, centred: false }));
 
 // GPS readings wobble: the list only re-sorts after this many metres.
 const RESORT_M = 75;
+/** Known less exactly than this (metres), a position says nothing about what is near: a phone that shares only its rough
+ *  position is off by kilometres. */
+export const ROUGH_M = 1000;
 const metres = (a: At, b: At) => 111_320 * Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180));
 function measureFrom(at: At | null) {
   const was = useLoc.getState().from;
@@ -28,10 +32,11 @@ function measureFrom(at: At | null) {
 const KEY = "locOn";
 const remember = (on: boolean) => local.set(KEY, on ? "1" : "0");
 let watch: number | null = null, centreNext = false;
+let inside = false; // it was in the trip's area since it was switched on
 
 function stop(msg?: string) {
   if (watch != null) navigator.geolocation.clearWatch(watch);
-  watch = null; useLoc.setState({ mode: "off", pos: null, centred: false });
+  watch = null; centreNext = inside = false; useLoc.setState({ mode: "off", pos: null, centred: false });
   measureFrom(null);
   if (msg) useApp.getState().toast(msg);
 }
@@ -45,25 +50,35 @@ export function startLocating(centre = true) {
   watch = navigator.geolocation.watchPosition(
     (g) => {
       const { latitude: lat, longitude: lng, accuracy: acc } = g.coords;
-      if (!inArea(lat, lng)) { remember(false); return stop(TRIP.city ? t("Your location shows once you’re in {city}.", { city: tripCity() }) : t("Your location shows once you’re in the trip area.")); }
+      if (!inArea(lat, lng)) {
+        const why = TRIP.city ? t("Your location shows once you’re in {city}.", { city: tripCity() }) : t("Your location shows once you’re in the trip area.");
+        if (!inside) { remember(false); return stop(why); }
+        // A day trip out of the area, or one wrong reading: the dot goes, and comes back by itself.
+        if (useLoc.getState().mode === "on") { useLoc.setState({ mode: "wait", pos: null, centred: false }); measureFrom(null); useApp.getState().toast(why); }
+        return;
+      }
+      inside = true;
       remember(true);
       useLoc.setState((s) => ({ mode: "on", pos: { lat, lng, acc, at: Date.now() }, ...(centreNext || s.centred ? { centred: true, follow: s.follow + 1 } : {}) })); // keep following while the map is on me
       centreNext = false;
-      measureFrom({ lat, lng });
+      if (acc <= ROUGH_M) measureFrom({ lat, lng });
     },
     (e) => {
       if (e.code === e.PERMISSION_DENIED) { remember(false); stop(t("Location is blocked. Allow it for this site in your phone’s settings.")); }
-      else if (useLoc.getState().mode === "wait") stop(t("Couldn’t find your location. Try again outside."));
+      else if (!inside) stop(t("Couldn’t find your location. Try again outside."));
+      else useLoc.setState((s) => (s.pos ? { pos: { ...s.pos, old: true } } : {}));
     },
     { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
   );
 }
 
-/** The button: off → start and centre; on → centre on me again, or turn off if the map is already there. */
+/** The button: off → start and centre; waiting → off, or (it looks by itself since the app opened) centre once it is found;
+ *  on → centre on me again, or turn off if the map is already there. */
 export function locateTap() {
   const s = useLoc.getState(), centred = s.centred;
   if (s.mode === "off") return startLocating(true);
-  if (s.mode === "on" && centred) { remember(false); return stop(t("Location off")); }
+  if (s.mode === "wait" && !centreNext && !inside) { centreNext = true; return; }
+  if (s.mode === "wait" || centred) { remember(false); return stop(t("Location off")); }
   if (s.pos) useLoc.setState({ centred: true, follow: s.follow + 1 });
 }
 

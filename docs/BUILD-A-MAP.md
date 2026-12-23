@@ -109,7 +109,7 @@ first), `stayType` (`apartment, hotel, house, airbnb, hostel, camping, hut`), an
 
 Each person's **home** (the big house on the map, the home button, the point distances are measured from) is chosen
 like this, from the stays that list them as a guest, or all stays if none does:
-1. the dated stay they're in today, in the trip's time zone (check-out day already counts as the next stay);
+1. the dated stay they're in today, in the trip's time zone (check-out day already counts as the next stay; of several, the one that began last);
 2. otherwise a stay without dates;
 3. otherwise the next one coming up (before the trip: the first one);
 4. otherwise the last one.

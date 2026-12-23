@@ -1,11 +1,12 @@
 // "Meet here": share a pin for everyone (where you are now, or a point you tap on the map) with a short note; it
 // disappears by itself after a few hours. Also shows an open pin: who, note, when, directions, remove.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp, type Meet } from "../data/store";
 import { hhmm, liveMeets } from "../lib/meets";
 import { nameOf, useMyId, useRoster } from "../lib/roster";
 import { meet } from "../data/sync";
 import { personColor } from "../lib/places";
+import { ROUGH_M } from "../lib/locate";
 import { TRIP } from "../lib/trip";
 import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
@@ -21,7 +22,8 @@ const dir = (m: Meet) => `https://www.google.com/maps/dir/?api=1&destination=${m
 /** The heading of a meeting point. */
 export function MeetHead() {
   const t = useT();
-  const sel = useApp((s) => s.meetSel);
+  useMinute(); useRoster();
+  const sel = useApp((s) => s.meetSel && liveMeets(s.meets).some((m) => m.id === s.meetSel));
   return <><BackBtn label={t("Places")} /><h2 style={{ textAlign: "end" }}>{sel ? t("Meet here") : t("Share where to meet")}</h2></>;
 }
 
@@ -33,6 +35,7 @@ export default function MeetBody() {
   const toast = useApp.getState().toast;
   const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null), [how, setHow] = useState<"" | "gps" | "map">("");
   const [note, setNote] = useState(""), [hours, setHours] = useState(3), [busy, setBusy] = useState(false);
+  const asked = useRef(0); // which question the phone's position answers: none any more once a point is picked on the map
   const open = sel ? meets.find((m) => m.id === sel) : null;
 
   useUnsaved(!open && (!!pt || !!note.trim()));
@@ -58,11 +61,12 @@ export default function MeetBody() {
   const gps = () => {
     if (!("geolocation" in navigator)) { toast(t("This phone can’t share its location.")); return; }
     setHow("gps"); setPt(null);
-    navigator.geolocation.getCurrentPosition((p) => setPt({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => { setHow(""); toast(t("Couldn’t get your location. Pick the point on the map instead.")); }, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 });
+    const mine = ++asked.current, no = () => { if (mine === asked.current) { setHow(""); toast(t("Couldn’t get your location. Pick the point on the map instead.")); } };
+    // (a rough position would send everyone to a wrong place)
+    navigator.geolocation.getCurrentPosition((p) => { if (p.coords.accuracy > ROUGH_M) no(); else if (mine === asked.current) setPt({ lat: p.coords.latitude, lng: p.coords.longitude }); }, no, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 });
   };
   const pick = () => {
-    setHow("map");
+    asked.current++; setHow("map");
     useApp.setState({ snap: 0, picking: (p) => { setPt({ lat: p.lat, lng: p.lng }); useApp.setState({ picking: null, snap: 2 }); } });
   };
   const share = async () => {
