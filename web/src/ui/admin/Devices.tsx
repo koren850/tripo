@@ -5,7 +5,7 @@ import { people, type Person } from "../../data/sync";
 import { personColor } from "../../lib/places";
 import { t as tt, tn, useT } from "../../i18n";
 import { ago } from "../people";
-import { Trouble, useSave } from "./save";
+import { Trouble, useFields, useSave } from "./save";
 
 /** Every signed-in device, online ones first, with a sign-out button. */
 export function Devices() {
@@ -44,12 +44,12 @@ export function Devices() {
 }
 
 function IdleDays() {
-  const t = useT(), s = useSave(), read = (d: Record<string, unknown>) => (Number.isInteger(d.idleDays) ? Number(d.idleDays) : 0), [n, setN] = useState(() => read(s.data));
+  const t = useT(), s = useSave(), read = (d: Record<string, unknown>) => (Number.isInteger(d.idleDays) ? Number(d.idleDays) : 0), { f: n, setF: setN, sent, answered } = useFields(() => read(s.data));
   const options = [...new Set([0, 30, 90, 180, 365, n])].sort((a, b) => a - b);
   return (
-    <form className="form gapped" id="idleForm" onSubmit={async (e) => { e.preventDefault(); const d = await s.save({ idleDays: n || null }); if (d) setN(read(d)); }}>
+    <form className="form gapped" id="idleForm" onSubmit={async (e) => { e.preventDefault(); sent(); const d = await s.save({ idleDays: n || null }); if (d) answered(read(d)); }}>
       <label>{t("Sign out devices nobody uses")}<select value={n} onChange={(e) => setN(Number(e.target.value))}>{options.map((d) => <option key={d} value={d}>{d ? tn(d, "After {n} day", "After {n} days") : t("Never")}</option>)}</select></label>
-      <Trouble s={s} onData={(d) => setN(read(d))} />
+      <Trouble s={s} onData={(d) => answered(read(d))} />
       <button className="btn" disabled={s.busy || n === read(s.data)}>{t("Save")}</button>
     </form>
   );

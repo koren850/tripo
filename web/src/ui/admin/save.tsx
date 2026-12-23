@@ -1,10 +1,10 @@
 // Saving settings from a form. A form remembers the version it started from and sends only what was changed in it. When
 // someone else has changed the same setting meanwhile, nothing is overwritten: both are shown, and the person decides.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp, useDraft } from "../../data/store";
 import { rawTripDoc, saveTripConfig } from "../../data/sync";
 import { t as tt, tk, useT } from "../../i18n";
-import { changes, clashes, theirsAndMine, type Data } from "./merge";
+import { changes, clashes, theirsAndMine, typedOn, type Data } from "./merge";
 
 type Base = { data: Data; version: number };
 const NAMES: Record<string, string> = {
@@ -17,6 +17,14 @@ const NAMES: Record<string, string> = {
 export function useUnsaved(unsaved: boolean) {
   useDraft(unsaved);
   useEffect(() => { useApp.setState({ unsaved }); return () => useApp.setState({ unsaved: false, leaving: null }); }, [unsaved]);
+}
+
+/** What a settings form holds. `sent()` just before a save; `answered(…)` shows what was saved, and keeps what was typed
+ *  while that was on its way. */
+export function useFields<F>(first: () => F) {
+  const [f, setF] = useState(first), now = useRef(f), sent = useRef(f);
+  now.current = f;
+  return { f, setF, sent: () => { sent.current = now.current; }, answered: (to: F) => { const next = typedOn(now.current, sent.current, to); setF(next); return next; } };
 }
 
 export function useSave() {
@@ -54,12 +62,21 @@ export type Save = ReturnType<typeof useSave>;
 const short = (v: unknown) => (v === undefined || v === null || v === "" ? tt("not set") : typeof v === "string" || typeof v === "number" ? String(v) : null);
 /** Why it wasn't saved. onData: the form shows these settings now; `over`: they were saved, in place of these. */
 export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data) => void }) {
-  const t = useT(), c = s.conflict;
+  const t = useT(), c = s.conflict, box = useRef<HTMLDivElement>(null);
+  // First the decision: what is typed meanwhile would belong to neither version.
+  useEffect(() => {
+    const el = box.current;
+    if (!c || !el) return;
+    const rest = [...el.parentElement!.children].filter((x): x is HTMLElement => x instanceof HTMLElement && x !== el && !x.matches("dialog"));
+    for (const x of rest) x.inert = true;
+    el.focus();
+    return () => { for (const x of rest) x.inert = false; };
+  }, [c]);
   if (s.problem) return <p className="small warn" role="alert">{s.problem}</p>;
   if (!c) return null;
   const names = [...new Set(c.keys.map((k) => (NAMES[k] ? t(NAMES[k]) : k)))];
   return (
-    <div className="clash" role="alert">
+    <div className="clash" role="alert" ref={box} tabIndex={-1}>
       <b>{t("Someone else changed this while you were editing")}</b>
       <ul>{names.map((n) => { const k = c.keys.find((x) => (NAMES[x] ? t(NAMES[x]) : x) === n)!, a = short(c.body[k]), b = short(c.theirs.data[k]); return <li key={n}><b>{n}</b>{a !== null && b !== null && <>: {t("yours “{a}”, theirs “{b}”", { a, b })}</>}</li>; })}</ul>
       <p className="small">{c.all ? t("“Take theirs” drops all your changes on this screen.") : t("“Take theirs” drops your version of these. Your other changes stay here, to be saved.")}</p>

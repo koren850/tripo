@@ -10,7 +10,7 @@ import { field, t as tt, tn, useT } from "../../i18n";
 import { areaOf, around, boxAround, common, middle, offlineSize, outside, union } from "../home/area";
 import { Destination } from "../home/Destination";
 import { mb } from "../home/Move";
-import { Trouble, useSave, useUnsaved } from "./save";
+import { Trouble, useFields, useSave, useUnsaved } from "./save";
 
 type Data = Record<string, unknown>;
 type Area = { center: LatLng; bounds: Bounds | null; offline: Bounds | null; city?: string };
@@ -38,14 +38,14 @@ function Picture({ a, places }: { a: Area; places: Place[] }) {
 
 export function AreaSettings() {
   const t = useT(), s = useSave(), all = useApp((x) => x.places), trip = useApp((x) => x.trip), places = useMemo(() => [...all.values()], [all]);
-  const [a, setA] = useState(() => read(s.data)), [pick, setPick] = useState(!s.data.bounds), dirty = !same(a, read(s.data)), left = a.bounds ? outside(places, a.bounds) : [];
+  const { f: a, setF: setA, sent, answered } = useFields(() => read(s.data)), [pick, setPick] = useState(!s.data.bounds), dirty = !same(a, read(s.data)), left = a.bounds ? outside(places, a.bounds) : [];
   useUnsaved(dirty);
   const saved = useMemo(() => planAreas(places, trip)[0], [places, trip]);
   /** Choices for the offline part, as long as they may be saved. */
   const sizes = useMemo(() => (!a.bounds ? [] : RADII.flatMap((km) => { const b = common(boxAround(a.center, km), a.bounds!); if (!b) return []; const o = offlineSize(b); return o.fits ? [{ km, b, bytes: o.bytes }] : []; }).filter((o, i, l) => !i || !same(o.b, l[i - 1].b))), [a.bounds, a.center]);
   const chosen = sizes.find((o) => same(o.b, a.offline)), name = (p: Place) => field(p, "name");
   const include = (b: Bounds) => setA((x) => ({ ...x, bounds: x.bounds ? union(x.bounds, b) : b }));
-  const save = async () => { const d = await s.save({ center: a.center, bounds: a.bounds, offline: a.offline ? { bounds: a.offline } : null, ...(a.city && !s.data.city ? { city: a.city } : {}) }); if (d) setA(read(d)); };
+  const save = async () => { sent(); const d = await s.save({ center: a.center, bounds: a.bounds, offline: a.offline ? { bounds: a.offline } : null, ...(a.city && !s.data.city ? { city: a.city } : {}) }); if (d) answered(read(d)); };
   return (
     <div className="form" id="areaForm">
       <Picture a={a} places={places} />
@@ -71,7 +71,7 @@ export function AreaSettings() {
           <span className="small">{t("Each phone saves it only when its owner presses the button.")}</span>
         </label>
       )}
-      <Trouble s={s} onData={(d, over) => setA((x) => ({ ...read(d), ...(over ? {} : { city: x.city }) }))} />
+      <Trouble s={s} onData={(d, over) => answered({ ...read(d), ...(over ? {} : { city: a.city }) })} />
       <button type="button" className="btn primary" id="areaSave" disabled={s.busy || !dirty || !a.bounds} onClick={save}>{t("Save the area")}</button>
       {!dirty && saved && "caches" in window && <OfflinePanel area={saved} />}
     </div>

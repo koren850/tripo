@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../data/store";
 import { rawTripConfig } from "../data/sync";
-import { Trouble, useSave, useUnsaved } from "./admin/save";
+import { Trouble, useFields, useSave, useUnsaved } from "./admin/save";
 import { ICON_KEYS, iconSvg } from "../lib/places";
 import { BUILT_IN_QUICK, isEmoji, tripCategories, tripFields, type FieldRule, type Sub, type TripField } from "../../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../../lib/presets.js";
@@ -41,7 +41,7 @@ function fromConfig(raw: Record<string, unknown>): Draft {
 export default function CategoryEditor() {
   const t = useT();
   const places = useApp((x) => x.places);
-  const s = useSave(), { busy } = s, [d, setD] = useState<Draft>(() => fromConfig(s.data));
+  const s = useSave(), { busy } = s, { f: d, setF: setD, sent, answered } = useFields<Draft>(() => fromConfig(s.data));
   const [open, setOpen] = useState<string | null>(null), [dirty, setDirty] = useState(false);
   const [tpl, setTpl] = useState<string | null>(null);
   useUnsaved(dirty);
@@ -50,6 +50,7 @@ export default function CategoryEditor() {
   const allSubs = d.cats.flatMap((c) => c.subs.map((s) => [s[0], `${s[1]} · ${c.name}`] as [string, string]));
 
   const save = async () => {
+    sent();
     const raw = s.data, stay = (raw.categories as Record<string, unknown> | undefined)?.stay;
     const categories: Record<string, unknown> = {};
     for (const c of d.cats) categories[c.key] = { name: c.name.trim() || c.key, icon: c.icon, color: c.color, indoor: c.indoor, subs: c.subs.filter((s) => s[1].trim()), ...(c.about ? { about: c.about } : {}), ...(c.tr ? { tr: c.tr } : {}) };
@@ -60,10 +61,12 @@ export default function CategoryEditor() {
     const filters = d.filters.map((f) => (f.field && (!fkeys.has(f.field.key) || empty(f.field)) ? { ...f, field: undefined } : f))
       .filter((f) => f.label.trim() && ((f.tags || []).length || (f.subs || []).length || f.field));
     const saved = await s.save({ base: "none", categories, filters: JSON.parse(JSON.stringify(filters)), quick: d.quick, ideas: d.ideas.filter(([e, w]) => e.trim() && w.trim()), fields: JSON.parse(JSON.stringify(fields)) });
-    if (saved) show(saved);
+    if (saved) stored(saved);
   };
   const show = (data: Record<string, unknown>) => { setDirty(false); setTpl(null); setD(fromConfig(data)); };
-  const applyTemplate = async (name: string) => { const saved = await s.save(presetConfig(name)!, { all: true }); if (saved) show(saved); };
+  /** Saved; what was changed here while that was on its way stays, still to be saved. */
+  const stored = (data: Record<string, unknown>) => { const to = fromConfig(data); setDirty(JSON.stringify(answered(to)) !== JSON.stringify(to)); setTpl(null); };
+  const applyTemplate = async (name: string) => { sent(); const saved = await s.save(presetConfig(name)!, { all: true }); if (saved) show(saved); };
 
   const tplCats = (name: string) => Object.keys(name === "city" ? tripCategories({}) : PRESETS[name].categories || {});
   const lost = (name: string) => { const keep = new Set([...tplCats(name), "stay"]); return [...places.values()].filter((p) => !keep.has(p.cat === "trip" ? "stay" : p.cat)).length; };
@@ -195,7 +198,7 @@ export default function CategoryEditor() {
       ))}
       {d.ideas.length < 16 && <button className="btn small-btn" onClick={() => change((x) => { x.ideas.push(["🔎", ""]); })}>+ {t("Idea")}</button>}
 
-      <Trouble s={s} onData={(x, over) => { show(x); setDirty(!over && JSON.stringify(x) !== JSON.stringify(s.conflict?.theirs.data)); }} />
+      <Trouble s={s} onData={(x, over) => { if (over) stored(x); else { show(x); setDirty(JSON.stringify(x) !== JSON.stringify(s.conflict?.theirs.data)); } }} />
       <div className="savebar">
         <button className="btn primary" id="catSave" disabled={!dirty || busy} onClick={save}>{t("Save categories")}</button>
         {dirty && <button className="btn" onClick={() => { show(s.data); s.setProblem(null); }}>{t("Undo my edits")}</button>}

@@ -36,8 +36,8 @@ async function shots(tag, options) {
   await H.ctx.addCookies([...host.jar].map(([name, value]) => ({ name, value, url: BASE.replace("http:", "https:"), secure: true, httpOnly: true, sameSite: /** @type {const} */ ("Lax") })));
   H.trip = trips[1]; await signInAs(H, "anna"); await towns(H.ctx);
   await H.p.goto(`${BASE}/`); await H.has(".tline"); await H.p.evaluate(() => { for (const x of document.querySelectorAll(".tfold")) /** @type {any} */ (x).open = true; }); await shot(H, "05-host");
-  await H.click(".tcard .tmore"); await H.has(".menu"); await shot(H, "06-menu", false);
-  await H.clickText(".menu button", /^Delete/); await H.has("#delname"); await shot(H, "07-delete", false);
+  await H.click(".tcard .tmore"); await H.has(".tmenu"); await shot(H, "06-menu", false);
+  await H.clickText(".tmenu button", /^Delete/); await H.has("#delname"); await shot(H, "07-delete", false);
   await H.p.goto(`${BASE}/#new`); await H.p.reload(); await H.has(".destq"); await H.p.fill(".destq", "Porto Exemplo"); await H.p.keyboard.press("Enter"); await H.has(".destlist"); await shot(H, "10-where");
   await H.click(".destlist button"); await H.has("input[type=date]"); await H.p.locator("input[type=date]").first().fill(day(100)); await H.p.locator("input[type=date]").last().fill(day(106)); await shot(H, "11-when");
   await H.click(".btn.big"); await H.has(".style"); await shot(H, "12-style"); await shot(H, "12-style-screen", false);

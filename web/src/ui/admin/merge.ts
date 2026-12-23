@@ -22,3 +22,11 @@ export function theirsAndMine(mine: Data, base: Data, theirs: Data, keys: string
   }
   return out;
 }
+
+/** A form once an answer to its save is here: what the answer says, except where the person has typed on since it was
+ *  sent. Those parts stay as they are, still unsaved. */
+export function typedOn<F>(now: F, sent: F, answer: F): F {
+  if (!now || typeof now !== "object" || Array.isArray(now)) return norm(now) === norm(sent) ? answer : now;
+  const a = answer as Data, s = sent as Data;
+  return Object.fromEntries(Object.entries({ ...a, ...now }).map(([k, v]) => [k, norm(v) === norm(s[k]) ? a[k] : v])) as F;
+}

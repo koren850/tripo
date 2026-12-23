@@ -124,8 +124,8 @@ for (const name of ["Lost answer", "Lost join", "Join never arrived"]) must(awai
 /* ---------- copy ---------- */
 await H.p.goto(`${BASE}/`);
 ok("the host stays on the home screen, also with one trip", await H.has(`.tcard${card(at.id)}`) && hash(H) === "");
-const more = async (id) => { await H.click(`${card(id)} .tmore`); await H.has(".pdialog .menu"); };
-await more(at.id); await H.clickText(".menu button", /Copy as a new trip/);
+const more = async (id) => { await H.click(`${card(id)} .tmore`); await H.has(".pdialog .tmenu"); };
+await more(at.id); await H.clickText(".tmenu button", /Copy as a new trip/);
 await H.has(".choices"); await H.clickText(".step .btn.big", /Copy the trip/);
 ok("a copy is made up to its passkey", await H.has(".pkcard", 40_000), await errorText(H));
 await H.clickText(".pkcard button", /Create my passkey/);
@@ -157,7 +157,7 @@ const O = await open(E, "owner", { cards: 0 });
 await O.has("#scroll .empty");
 must(await send("begin", { last: 0, bytes: 0 })); must(await send("docs", { docs: [{ col: "places", id: "half", version: 1, updated_at: 1, data: { name: "Half", cat: "food", lat: 38.7, lng: -9.1 } }] }));
 ok("while a file is being brought in, an open phone says so", await O.has("#unfinished"));
-await O.click("#addBtn"); await O.has("form"); await O.p.locator("form input").first().fill("Mine"); await O.click("form button[type=submit]");
+await O.click("#addBtn"); await O.has("#f-name"); await O.p.fill("#f-name", "Mine"); await O.click("#f button[type=submit]");
 ok("…and an edit is refused with the reason, and stays in its form", await O.says("#toast", "still being brought") && !await O.count("#notSaved") && await O.p.inputValue("#f-name") === "Mine", await O.text("#toast"));
 await O.toList(); await O.clickText("#unfinished button", /Choose the file/);
 ok("it leads to where the file is chosen", await O.has("#tripfile") && await O.has("#unfinished"));
@@ -167,12 +167,12 @@ await O.ctx.close(); must(await (await freshHost()).call("DELETE", `/api/trips/$
 
 /* ---------- archive, delete, bring back ---------- */
 await H.p.goto(`${BASE}/`); await H.has(card(copyAt.id));
-await more(copyAt.id); await H.clickText(".menu button", /^Archive/);
+await more(copyAt.id); await H.clickText(".tmenu button", /^Archive/);
 ok("an archived trip moves to its own list", await H.has(`.tfold ${card(copyAt.id)}`) && (await docsOf(H, copyAt.id)).status === "archived");
 await H.p.evaluate(() => { for (const x of document.querySelectorAll(".tfold")) /** @type {any} */ (x).open = true; });
-await more(copyAt.id); await H.clickText(".menu button", /active again/);
+await more(copyAt.id); await H.clickText(".tmenu button", /active again/);
 ok("…and back", await H.has(`.tcard${card(copyAt.id)}`));
-await more(copyAt.id); await H.clickText(".menu button", /^Delete/); await H.has("#delname");
+await more(copyAt.id); await H.clickText(".tmenu button", /^Delete/); await H.has("#delname");
 ok("deleting offers an export and wants the name typed", /Export it first/.test(await H.text(".pdialog")) && await H.p.locator(".pdialog .btn.danger").isDisabled());
 await H.p.fill("#delname", "vila exemplo 2030 again"); await H.click(".pdialog .btn.danger");
 ok("a deleted trip waits in the trash", await H.has(`#trash ${card(copyAt.id)}`) && /30 days/.test(await H.text("#trash")), await errorText(H));
@@ -181,14 +181,14 @@ await H.p.evaluate(() => { /** @type {any} */ (document.querySelector("#trash"))
 await H.clickText("#trash button", /Bring back/);
 ok("bringing it back brings everything back", await H.has(`.tcard${card(copyAt.id)}`) && (await docsOf(H, copyAt.id)).docs.filter((x) => x.col === "places").length === 3);
 // Too late: the 30 days are over (the server's answer then).
-await more(copyAt.id); await H.clickText(".menu button", /^Delete/); await H.p.fill("#delname", "Vila Exemplo 2030 again"); await H.click(".pdialog .btn.danger"); await H.has(`#trash ${card(copyAt.id)}`);
+await more(copyAt.id); await H.clickText(".tmenu button", /^Delete/); await H.p.fill("#delname", "Vila Exemplo 2030 again"); await H.click(".pdialog .btn.danger"); await H.has(`#trash ${card(copyAt.id)}`);
 await H.ctx.route(`**/api/trips/${copyAt.id}`, (r) => r.fulfill({ status: 410, json: { error: "trip_deleted" } }));
 await H.p.evaluate(() => { /** @type {any} */ (document.querySelector("#trash")).open = true; }); await H.clickText("#trash button", /Bring back/);
 ok("a trip that is being erased says that it is too late", await H.says(".toast", "too late"), await H.text(".toast"));
 await H.ctx.unroute(`**/api/trips/${copyAt.id}`);
 
 /* ---------- the owner who can't get in, the host's security ---------- */
-await more(one.id); await H.clickText(".menu button", /can’t get in/); await H.clickText(".pdialog button", /can’t get in/); await H.clickText(".pdialog button", /Make the invitation/);
+await more(one.id); await H.clickText(".tmenu button", /can’t get in/); await H.clickText(".pdialog button", /can’t get in/); await H.clickText(".pdialog button", /Make the invitation/);
 ok("the host makes an invitation for an owner who lost their passkey", await H.has(".pdialog .linkbox .qr"), await errorText(H));
 await H.p.goto(`${BASE}/#host`);
 ok("the host's passkeys and log are there", await H.has(".people .devs li") && /What happened lately/.test(await H.text(".people")));
@@ -248,7 +248,7 @@ must(await (await freshHost()).call("DELETE", `/api/trips/${emptyAt.id}`));
 ok("a trip that is deleted closes on the open phone, with a way home", await H.has('.signedout a[href="/#trips"]', 30_000));
 await H.p.goto(`${BASE}/`); await H.has(".tcard .tmore");
 ok("it is gone from this phone's trips", await H.has(`#trash ${card(emptyAt.id)}`) && await H.gone(`.tcard${card(emptyAt.id)}`));
-await H.p.focus(".tcard .tmore"); await H.p.keyboard.press("Enter"); await H.has(".pdialog .menu");
+await H.p.focus(".tcard .tmore"); await H.p.keyboard.press("Enter"); await H.has(".pdialog .tmenu");
 ok("the menu opens with the keyboard and takes the focus", await H.until(() => !!document.activeElement?.closest(".pdialog")));
 await H.p.keyboard.press("Escape");
 ok("…Escape closes it, and the focus goes back", await H.gone(".pdialog") && await H.until(() => document.activeElement?.className === "tmore"));

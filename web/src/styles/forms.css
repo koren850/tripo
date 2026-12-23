@@ -19,7 +19,7 @@
 .form input[aria-invalid="true"]{border-color:var(--danger)}
 .where{display:flex;flex-direction:column;gap:var(--s-2)}
 .findrow{display:flex;gap:var(--s-2)}.findrow input{flex:1;min-width:0}.findrow .btn{flex:0 0 auto}
-.ways{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-2)}.ways .btn{justify-content:center}
+.where .ways{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-2)}.where .ways .btn{justify-content:center}
 .where .btn svg,.spot svg{flex:0 0 auto}
 .found{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-2);overflow:hidden}
 .found li+li{border-top:1px solid var(--line)}

@@ -25,7 +25,7 @@ export type Plan = {
 type Step = "making" | "passkey" | "filling" | "link" | "done";
 
 export function Bar({ done, total, label }: { done: number; total: number; label: string }) {
-  return <progress className="bar" max={Math.max(1, total)} value={total ? done : undefined} aria-label={label} />;
+  return <progress className="progress" max={Math.max(1, total)} value={total ? done : undefined} aria-label={label} />;
 }
 
 export function Build({ plan, onBack, onHome, onMade }: { plan: Plan; onBack: () => void; onHome: () => void; onMade?: () => void }) {

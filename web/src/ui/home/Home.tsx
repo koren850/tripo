@@ -63,7 +63,7 @@ function Menu({ x, host, onClose, go, act }: { x: Item; host: boolean; onClose: 
   const status = (to: "active" | "archived", done: string) => async () => { if (await act(() => site.setStatus(x.id, to), done)) onClose(); };
   return (
     <Dialog title={name} onClose={onClose}>
-      <ul className="menu">
+      <ul className="tmenu">
         {owner && x.slug && <li><a href={`/${x.slug}/#settings`}><Icon n="gear" size={20} />{t("Settings")}</a></li>}
         {owner && host && x.status !== "unavailable" && row("copy", t("Copy as a new trip"), () => { onClose(); go(`copy/${x.id}`); })}
         {owner && row("bag", t("Export as a file"), () => setOpen("export"))}

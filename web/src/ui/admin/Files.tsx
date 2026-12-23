@@ -17,7 +17,7 @@ import { Bar } from "../home/Build";
 import { copyNote } from "../home/api";
 import Unfinished from "../home/Unfinished";
 import { ChooseFile, ExportTrip, Inside, said } from "../home/Move";
-import { Trouble, useSave, useUnsaved } from "./save";
+import { Trouble, useFields, useSave, useUnsaved } from "./save";
 
 export function Export() {
   const t = useT(), places = useApp((s) => s.places), [stays, setStays] = useState(false);
@@ -75,20 +75,21 @@ export function Import() {
 }
 
 export function Raw() {
-  const t = useT(), s = useSave(), write = (d: Record<string, unknown>) => JSON.stringify(d, null, 2), [json, setJson] = useState(() => write(s.data));
+  const t = useT(), s = useSave(), write = (d: Record<string, unknown>) => JSON.stringify(d, null, 2), { f: json, setF: setJson, sent, answered } = useFields(() => write(s.data));
   useUnsaved(json !== write(s.data));
   const save = async () => {
     let o: unknown;
     try { o = JSON.parse(json); } catch { o = null; }
     if (!o || typeof o !== "object" || Array.isArray(o)) { s.setProblem(t("That isn’t valid JSON.")); return; }
+    sent();
     const d = await s.save(o as Record<string, unknown>, { whole: true });
-    if (d) setJson(write(d));
+    if (d) answered(write(d));
   };
   return (
     <div className="form">
       <p className="small">{t("Everything in one text, for those who know what they do. It is checked before it’s saved.")}</p>
       <textarea id="cfgJson" dir="ltr" aria-label={t("All settings as text")} value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} autoCapitalize="none" />
-      <Trouble s={s} onData={(d) => setJson(write(d))} />
+      <Trouble s={s} onData={(d, over) => (over ? answered : setJson)(write(d))} />
       <div className="row"><button type="button" className="btn primary" disabled={s.busy} onClick={save}>{t("Save all settings")}</button><button type="button" className="btn" onClick={() => { setJson(write(s.data)); s.setProblem(null); }}>{t("Undo my edits")}</button></div>
     </div>
   );

@@ -94,7 +94,7 @@ ok("everyone is told that an assistant reads the brief", await M.says(".sheet, #
 await M.toList();
 const made = await mcp("upsert_places", { places: [{ id: "bot-1", name: "Found one", cat: "food", lat: 38.712, lng: -9.14 }, { id: "bot-2", name: "Found two", cat: "food", lat: 38.713, lng: -9.14 }] });
 ok("several places in one call reach the open phones", JSON.parse(made.content[0].text).created === 2 && await M.has('[data-id="bot-1"]') && await M.has('[data-id="bot-2"]'));
-ok("…with a filter for them", await M.until(() => /Claude picks/.test(document.querySelector("#chips")?.textContent || "")));
+ok("…with a filter for them", await M.until(() => /Assistant’s picks/.test(document.querySelector("#chips")?.textContent || "")));
 ok("a member can't change what assistants may do", (await M.api("PATCH", "doc/trip/config", { assistant: { delete: true } })).status === 403);
 
 if (dir) {

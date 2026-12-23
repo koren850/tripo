@@ -22,7 +22,7 @@ const { areaOf, around, boxAround, common, offlineSize, outside } = await import
 const { geoJson, kml } = await import("../../web/src/data/geofiles.ts");
 const { copyOf, whyArchive } = await import("../../web/src/data/archive.ts");
 const { localWithout } = await import("../../web/src/lib/trip.ts");
-const { changes, clashes, theirsAndMine } = await import("../../web/src/ui/admin/merge.ts");
+const { changes, clashes, theirsAndMine, typedOn } = await import("../../web/src/ui/admin/merge.ts");
 
 test("when: soon, under way, over, without dates", () => {
   const trip = { start: "2027-04-10", end: "2027-04-15" };
@@ -36,6 +36,13 @@ test("when: soon, under way, over, without dates", () => {
   assert.equal(dayAfter("2027-12-31", 1), "2028-01-01");
   assert.equal(daysBetween("2027-03-27", "2027-03-29"), 2, "also over the change to summer time");
   assert.equal(dates(trip, "en-GB").replace(/\s/g, " ").replace(" – ", "–"), "10–15 April 2027");
+});
+test("typing on while a save is on its way loses nothing", () => {
+  const sent = { title: "Mine ", city: "Porto" };
+  assert.deepEqual(typedOn(sent, sent, { title: "Mine", city: "Porto" }), { title: "Mine", city: "Porto" }, "nothing typed: what was saved");
+  assert.deepEqual(typedOn({ title: "Mine again", city: "Porto" }, sent, { title: "Mine", city: "Lisbon" }), { title: "Mine again", city: "Lisbon" });
+  assert.deepEqual(typedOn({ bounds: [1], city: undefined }, { bounds: [1], city: "X" }, { bounds: [2] }), { bounds: [2], city: undefined });
+  assert.equal(typedOn("{}", "{}", "{ }"), "{ }"); assert.equal(typedOn("{1}", "{}", "{ }"), "{1}"); assert.equal(typedOn(30, 0, 0), 30);
 });
 test("trips in order: under way, next, without dates, over (latest first)", () => {
   const t = (name, start, end) => ({ name, start, end });

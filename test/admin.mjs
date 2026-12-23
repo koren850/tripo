@@ -62,6 +62,12 @@ await tab("trip"); await A.has("#tripSettings"); await A.p.fill("#tripSettings i
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { units: "mi" }));
 await A.click("#tripSettings button.primary");
 ok("someone else's change of another setting is no conflict", await until(async () => { const c = await config(); return c.title === "Mine" && c.units === "mi"; }));
+// typed on while the save is on its way: that stays in the form
+let saveArrives = () => {}; const held = new Promise((r) => { saveArrives = () => r(null); });
+await A.p.route("**/api/doc/trip/config", async (r) => { const answer = await r.fetch(); await held; await r.fulfill({ response: answer }); });
+await A.p.fill("#tripSettings input", "Sent"); await A.click("#tripSettings button.primary"); await until(async () => (await config()).title === "Sent");
+await A.p.fill("#tripSettings input", "Typed on"); saveArrives(); await A.p.unroute("**/api/doc/trip/config");
+ok("what is typed while a save is on its way stays", await A.until(() => !(/** @type {any} */ (document.querySelector("#tripSettings button.primary")).disabled)) && await A.p.inputValue("#tripSettings input") === "Typed on" && (await config()).title === "Sent");
 await A.p.fill("#tripSettings input", "Mine again"); await A.p.locator("#tripSettings input").nth(1).fill("My typed place");
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Theirs" }));
 await A.click("#tripSettings button.primary");

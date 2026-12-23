@@ -10,7 +10,8 @@ const more = Array.from({ length: 880 }, (_, i) => { const wide = i % 6 ? 0.018 
 // Two in the same building as the café, which zooming in can never part.
 const twins = ["a", "b"].map((x) => [`twin-${x}`, { name: `Upstairs ${x}`, cat: "shopping", lat: 38.7139, lng: -9.1394 }]);
 const t = await sampleTrip("Crowded trip", [...more, ...twins, ["wish", { name: "The one we want", cat: "sight", lat: 38.7110, lng: -9.1361, must: true, booked: true }]]);
-const D = await open(t, "anna", { viewport: { width: 390, height: 844 }, cards: 1000 }), p = D.p;
+const D = await open(t, "anna", { viewport: { width: 390, height: 844 }, cards: 900 }), p = D.p;
+await D.click('#doneFold[aria-expanded="false"]'); ok("the list has them all, the done ones behind one press", await D.loaded(1000));
 const marks = () => p.evaluate(() => /** @type {any} */ (window).__pinPts());
 const look = async (at, z) => { await p.evaluate(([q, y]) => /** @type {any} */ (window).__map.setView(q, y, { animate: false }), [at, z]); await sleep(150); };
 const free = ({ x, y }) => x > 30 && x < 320 && y > 125 && y < 330; // clear of the chips, the buttons and the drawer
