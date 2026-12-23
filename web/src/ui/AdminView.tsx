@@ -108,8 +108,7 @@ function TripSettings() {
         <div className="row">
           <label>{t("Distances")}<select value={f.travel} onChange={set("travel")}><option value="walk">{t("Walking")}</option><option value="drive">{t("Driving")}</option><option value="hike">{t("Hiking (distance only)")}</option></select></label>
           <label>{t("Units")}<select value={f.units} onChange={set("units")}><option value="km">km</option><option value="mi">mi</option></select></label>
-          <label>{t("Map")}<select id="s-mapstyle" value={f.mapStyle} onChange={set("mapStyle")}><option value="streets">{t("Streets")}</option><option value="topo">{t("Topographic (trails, contours)")}</option></select></label>
-          {f.mapStyle !== (raw.mapStyle === "topo" ? "topo" : "streets") && <p className="small warn">{t("Changing the map redraws it: phones download the map again (offline maps too).")}</p>}
+          <label>{t("Map")}<select id="s-mapstyle" value={f.mapStyle} onChange={set("mapStyle")}><option value="streets">{t("Streets")}</option><option value="topo">{t("Topographic (paths and peaks, no contour lines)")}</option></select></label>
         </div>
         <label>{t("Sign out devices unused for (days, 0 = never)")}<input type="number" inputMode="numeric" min={0} max={365} value={f.idleDays} onChange={set("idleDays")} /></label>
         <button className="btn primary" disabled={busy}>{t("Save")}</button>

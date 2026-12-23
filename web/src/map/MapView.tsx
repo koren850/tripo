@@ -1,15 +1,19 @@
-// The map (Leaflet): the trip's tiles (/tiles, Esri World Street Map style), place pins drawn on a canvas, stays as
-// houses, the "where am I" dot, and the limits and start view from the trip settings.
+// The map (Leaflet): place pins drawn on a canvas, stays as houses, the "where am I" dot, and the limits and start view
+// from the trip settings. The drawn map under them (streets, names) is base.ts: it is big, so it loads after the list is
+// on screen, and everything here works without it.
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useApp } from "../data/store";
 import { useVisible } from "../lib/visible";
 import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, personColor, stayLabel, type Place } from "../lib/places";
-import { field, locale, t, useLangKey } from "../i18n";
+import { field, lang, locale, t, useLangKey } from "../i18n";
 import { isWide, sheetVisible } from "../lib/layout";
 import { resumeLocating, useLoc } from "../lib/locate";
 import { TRIP, tripCity, type TripCfg } from "../lib/trip";
+import { OFFLINE } from "../../../lib/geo.js";
+import type { Look, addBaseMap } from "./base";
+import MapFoot, { useSavedMap } from "./OfflineMap";
 
 /* All pins except the selected one are drawn on ONE canvas: pinch-zoom moves a single element instead of ~180 DOM markers.
    Each pin look is an SVG rasterised once to an offscreen canvas ("sprite"). */
@@ -60,9 +64,17 @@ const fitZoom = (t: TripCfg) => {
   const zx = Math.log2((innerWidth * 360) / (256 * (e - w))), zy = Math.log2((innerHeight * 2 * Math.PI) / (256 * (my(n) - my(s))));
   return Math.max(2, Math.floor(Math.min(zx, zy)));
 };
-/** With an offline map: its widest zoom (map zoom z shows tiles of z - 1, 1024 px), so zooming out never shows missing
- *  tiles offline (a road trip sets a low offline minZoom). Without one: far enough out to see the whole trip area. */
-const minZoomFor = (t: TripCfg) => (isWorld(t) ? 2 : t.offline ? t.offline.minZoom + 1 : Math.min(13, fitZoom(t)));
+/** Far enough out to see the whole trip area. With no connection and a saved map: not so far that nothing is saved for it
+ *  (map zoom z draws tiles of z - 1). */
+const minZoomFor = (t: TripCfg) => {
+  const z = isWorld(t) ? 2 : Math.min(13, fitZoom(t));
+  return !navigator.onLine && useSavedMap.getState().saved ? Math.max(z, OFFLINE.minZoom + 1) : z;
+};
+
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : darkQuery.matches; };
+/** Once the page has nothing more urgent to do. */
+const whenIdle = (go: () => void) => { "requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300); };
 
 export default function MapView() {
   const el = useRef<HTMLDivElement>(null);
@@ -71,10 +83,11 @@ export default function MapView() {
   const layerRef = useRef<any>(null);
   const selMarker = useRef<L.Marker | null>(null);
   const stays = useRef(new Map<string, L.Marker>());
+  const [noMap, setNoMap] = useState(false);
   const { rows } = useVisible();
   const places = useApp((s) => s.places), sel = useApp((s) => s.sel), view = useApp((s) => s.view);
   const fitTick = useApp((s) => s.fitTick), q = useApp((s) => s.q), loaded = useApp((s) => s.loaded);
-  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), lang = useLangKey(), cats = useApp((s) => s.trip);
+  const me = useApp((s) => s.me), homeId = useApp((s) => s.homeId), langKey = useLangKey(), cats = useApp((s) => s.trip);
 
   /* create the map once */
   useEffect(() => {
@@ -88,24 +101,30 @@ export default function MapView() {
       maxBounds: tr.bounds, maxBoundsViscosity: 1,
     }).setView([HOME.lat, HOME.lng], startZoom(tr));
     mapRef.current = map;
-    // Tiles are 1024 px pictures (4 MB each once decoded): keep only one ring of them around the screen, so a phone's
-    // memory isn't filled with dozens of off-screen tiles (that made pinching and dragging sluggish), and decode them
-    // off the main thread.
-    const Tiles = (L.TileLayer as any).extend({
-      createTile(this: any, coords: L.Coords, done: L.DoneCallback) {
-        const img = (L.TileLayer.prototype as any).createTile.call(this, coords, done) as HTMLImageElement;
-        img.decoding = "async";
-        return img;
-      },
-    });
-    const tileUrl = () => `/tiles/{z}/{x}/{y}${TRIP.mapStyle === "topo" ? "t" : ""}.jpg`;
-    const tileLayer = new Tiles(tileUrl(), {
-      tileSize: 512, zoomOffset: -1, minZoom: 2, maxZoom: 19, minNativeZoom: 2, maxNativeZoom: 17,
-      updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 1, errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
-    }).addTo(map);
-    // The owner switched the map style (Admin → Settings): the new tiles at once.
-    const unsubStyle = useApp.subscribe((s, o) => { if (s.trip !== o.trip && tileLayer._url !== tileUrl()) tileLayer.setUrl(tileUrl()); });
-
+    // The drawn map, once the list had its turn. Without it (no WebGL, or its file didn't load) pins and list still work.
+    let base: ReturnType<typeof addBaseMap> | null = null, gone = false;
+    const look = (): Look => ({ dark: isDark(), topo: useApp.getState().trip.mapStyle === "topo", lang: lang() });
+    const loadBase = async (tries = 0) => {
+      try {
+        const { addBaseMap } = await import("./base");
+        if (gone) return;
+        base = addBaseMap(map, look());
+        (window as any).__gl = base.gl; // for the tests
+        setNoMap(false);
+      } catch (e) {
+        if (gone) return;
+        console.warn("map", e);
+        setNoMap(true);
+        // Not loaded for lack of a connection: when it is back. (A phone that can't draw it fails the same way again.)
+        if (tries < 3) addEventListener("online", () => { if (!gone) loadBase(tries + 1); }, { once: true });
+      }
+    };
+    whenIdle(() => { if (!gone) loadBase(); });
+    // The owner switched the map style, or this person the language: drawn anew at once.
+    const unsubLook = useApp.subscribe((s, o) => { if (s.trip !== o.trip || s.lang !== o.lang) base?.setLook(look()); });
+    const limitZoom = () => map.setMinZoom(minZoomFor(TRIP));
+    addEventListener("online", limitZoom); addEventListener("offline", limitZoom);
+    const unsubSaved = useSavedMap.subscribe((s, o) => { if (!s.saved !== !o.saved) limitZoom(); });
 
     map.createPane("pins").style.zIndex = "590";
     const smallPins = () => map.getZoom() < 15;
@@ -141,15 +160,18 @@ export default function MapView() {
         }
         ctx.globalAlpha = 1;
       },
+      // After a jump of more than a screen L.Canvas "redraws its paths" here; it has none, so it only wiped the pins.
+      _updatePaths(this: any) { this._postponeUpdatePaths = false; this.paint(); },
       // Many sprites finish loading at start-up: one repaint per frame, not one per sprite.
       paintSoon(this: any) { if (this._raf) return; this._raf = requestAnimationFrame(() => { this._raf = 0; this.paint(); }); },
     });
     const layer = new PinLayer().addTo(map);
     layerRef.current = layer;
     // Pin colours come from CSS variables: read them once, and again when the phone switches light/dark.
-    const mq = matchMedia("(prefers-color-scheme: dark)");
-    const onTheme = () => { pal = null; layer.paint(); };
-    mq.addEventListener?.("change", onTheme);
+    const onTheme = () => { pal = null; layer.paint(); base?.setLook(look()); };
+    darkQuery.addEventListener("change", onTheme);
+    const forced = new MutationObserver(onTheme); // <html data-theme="dark">
+    forced.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     const hitPin = (cp: L.Point) => {
       const s = smallPins() ? 22 : 30, rad = Math.max(s / 2 + 5, 19);
@@ -176,7 +198,12 @@ export default function MapView() {
     let resizeRaf = 0;
     const onResize = () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(() => map.invalidateSize({ pan: false })); };
     addEventListener("resize", onResize);
-    return () => { unsubStyle(); removeEventListener("resize", onResize); mq.removeEventListener?.("change", onTheme); map.remove(); };
+    return () => {
+      gone = true;
+      unsubLook(); unsubSaved(); base?.stop(); forced.disconnect(); darkQuery.removeEventListener("change", onTheme);
+      removeEventListener("online", limitZoom); removeEventListener("offline", limitZoom); removeEventListener("resize", onResize);
+      map.remove();
+    };
   }, []);
 
   /* pins */
@@ -218,7 +245,7 @@ export default function MapView() {
       } else m.setLatLng([sp.lat, sp.lng]);
     }
     for (const [id, m] of stays.current) if (!seen.has(id)) { m.remove(); stays.current.delete(id); }
-  }, [rows, sel, places, me, homeId, lang, cats]); // (cats: new category icons or colours repaint the pins)
+  }, [rows, sel, places, me, homeId, langKey, cats]); // (cats: new category icons or colours repaint the pins)
 
   /* centre the selected place above the drawer */
   useEffect(() => {
@@ -339,5 +366,11 @@ export default function MapView() {
     setTimeout(() => { zooming.current = false; useLoc.setState({ centred: true }); }, 400);
   }, [follow]);
 
-  return <div id="map" ref={el} aria-label={trip.city ? t("Map of {city}", { city: tripCity() }) : t("Map")} />;
+  return (
+    <>
+      <div id="map" ref={el} aria-label={trip.city ? t("Map of {city}", { city: tripCity() }) : t("Map")} />
+      {noMap && <p className="nomap" role="status">{t("The map can’t be shown here. The list and the pins still work.")}</p>}
+      <MapFoot />
+    </>
+  );
 }
