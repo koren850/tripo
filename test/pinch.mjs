@@ -1,5 +1,6 @@
 // Map gestures on a slow phone (4x slower CPU): pinch in, pinch out, drag. Measures smoothness (frame times and long
 // tasks), jumps, and whether the pins stay on the map under them.   test/local.sh pinch
+import { cpus, loadavg } from "node:os";
 import { done, mapDrawn, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const K = await open(await sampleTrip()), { p } = K;
@@ -34,9 +35,15 @@ const moves = rec.frames.slice(1).map((f, i) => (f.z === rec.frames[i].z ? Math.
 const blocking = rec.long.reduce((s, d) => s + Math.max(0, d - 50), 0);
 console.log(`frames ${gaps.length}, 95th percentile ${Math.round([...gaps].sort((a, b) => a - b)[Math.floor(gaps.length * 0.95)] || 0)} ms, ${slow} over 50 ms · long tasks ${rec.long.length}`);
 ok("a pinch keeps the spot under the fingers (no jump after letting go)", Math.max(...drift) <= 12, `drift ${drift.join(", ")} px`);
-ok("no sudden jump while dragging", Math.max(...moves) < 150, `biggest move in one frame ${Math.round(Math.max(...moves))} px`);
-ok("smooth on a slow phone: few frames over 50 ms", slow <= gaps.length * 0.1, `${slow} of ${gaps.length}`);
-ok("the page isn't blocked during gestures", blocking < 400, `${Math.round(blocking)} ms`);
+// The finger moves 900 px a second: a frame that took longer may move further, never much more than the finger did.
+const jump = Math.max(...moves.map((m, i) => m - 1.35 * gaps[i]));
+ok("no sudden jump while dragging", jump < 100, `biggest move in one frame ${Math.round(Math.max(...moves))} px`);
+// Speed says something about the app only while this computer has time to run it.
+if (loadavg()[0] > cpus().length) console.log(`  – smoothness NOT CHECKED: this computer is too busy (load ${Math.round(loadavg()[0])} on ${cpus().length} cores). Run test/local.sh pinch again later`);
+else {
+  ok("smooth on a slow phone: few frames over 50 ms", slow <= gaps.length * 0.1, `${slow} of ${gaps.length}`);
+  ok("the page isn't blocked during gestures", blocking < 400, `${Math.round(blocking)} ms`);
+}
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 // after a jump of more than a screen the pins are still there (W2B: Leaflet's canvas wiped them until the next move)
 await p.evaluate(() => /** @type {any} */ (window).__map.setView([38.7215, -9.1293], 15, { animate: false })); await still();
