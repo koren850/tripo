@@ -25,6 +25,7 @@ the trip id, so a new address loses nothing.
   `GET /api/at/<slug>` → `{id, slug, name}`, `slug` being the current one (the app replaces an old one in the address bar).
   Without a valid session of that trip the answer is the same 404 `not_found` whether or not the trip exists; the
   Worker looks only at trips this device has a cookie for. The page then shows how to get in (below).
+- `/<slug>/#place/<id>` opens one place (`web/src/lib/placelink.ts`). The part after `#` never reaches the server, and the page asks for a sign-in like any other.
 - `GET /t/<tripId>/` redirects to `/<slug>/` with a valid session, and otherwise to `/`, for unknown trips too.
 
 ## A trip's tables
