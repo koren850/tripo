@@ -109,6 +109,8 @@ import (`big-trip.mjs` makes an invented one).
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. |
+| `add` | Adding a place by search, link, "Here" or "Drop pin", also offline; drafts; stay dates; importing a file and undoing it. |
+| `assistants` | What assistants may do: the owner's switches, and an app that doesn't speak of assistants until one is connected. |
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out and another person. |
 
 `perf`, `latency` and `shots` are measurements and pictures, run only by name: `test/local.sh shots` writes pictures of every screen to
