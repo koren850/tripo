@@ -175,6 +175,17 @@ test("save: never over 50 MB; the middle first, and it says that the edges are m
 test("save: too big an area is refused before any request", async () => {
   reset(); await assert.rejects(saveArea(area([[44, 8], [48, 16]])), { code: "too_big" }); assert.deepEqual(asked, []);
 });
+test("save: a network that answers with a page of its own (200): no map file, so nothing of it is kept", async () => {
+  reset((u) => (u.includes("/v1/14/") ? new Response("<h1>Welcome</h1>", { headers: { "content-type": "text/html" } }) : null)); setMapTrip("aaa");
+  await assert.rejects(saveArea(area()), { code: "refused" });
+  assert.ok(![...stores.get("tm-map-aaa").keys()].some((k) => k.includes("/t/14/")));
+  await assert.rejects(mapFile(`t/${areaTiles(CITY).at(-1).join("/")}`));
+});
+test("save: the map is removed meanwhile, by another tab or by signing out: it ends, and brings nothing back", async () => {
+  reset(); setMapTrip("aaa"); const all = areaTiles(CITY).length;
+  await assert.rejects(saveArea(area(), (p) => { if (p.done === 50) stores.delete("tm-map-aaa"); }), { code: "removed" });
+  assert.equal(stores.size, 0); assert.ok(asked.length < 100 && all > 100, `${asked.length} of ${all}`);
+});
 test("save: another area replaces the old one", async () => {
   reset(); setMapTrip("aaa"); await saveArea(area());
   const far = [[41.88, 12.44], [41.92, 12.5]]; await saveArea(area(far));

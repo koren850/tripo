@@ -15,7 +15,7 @@ export type Progress = { done: number; total: number; bytes: number };
 export type Saved = { state: "partial" | "saved"; bounds: Bounds; tiles: number; bytes: number; full: boolean; at: number };
 /** Why the map was not saved, or not all of it. */
 export class SaveError extends Error {
-  code: "too_big" | "busy" | "no_space" | "offline" | "refused" | "unsupported";
+  code: "too_big" | "busy" | "no_space" | "offline" | "refused" | "unsupported" | "removed";
   constructor(code: SaveError["code"]) { super(code); this.code = code; }
 }
 
@@ -38,7 +38,8 @@ async function get(url: string, ms: number, signal?: AbortSignal) {
   signal?.addEventListener("abort", stop);
   try {
     const res = await fetch(url, { signal: c.signal });
-    return { status: res.status, ok: res.ok, buf: res.ok ? await res.arrayBuffer() : null, type: res.headers.get("content-type") || "application/octet-stream" };
+    const type = res.headers.get("content-type") || "application/octet-stream", ok = res.ok && !type.includes("text/html"); // (a hotel's or an office's own page: no map file)
+    return { status: res.status, ok, buf: ok ? await res.arrayBuffer() : null, type };
   } finally { clearTimeout(timer); signal?.removeEventListener("abort", stop); }
 }
 
@@ -213,7 +214,8 @@ async function save(id: string, area: Area, onProgress: (p: Progress) => void, s
   const letters = new Set([0, 1, 0x20, 0x25]); // Latin, Latin Extended, punctuation, and the ▲ of a peak
   const tiles = areaTiles(area.bounds), counts = { done: 0, total: tiles.length + 4 + letters.size * FONTS.length, bytes: 0 };
   let full = true;
-  const note = (state: Saved["state"]) => cache.put(NOTE, Response.json({ state, bounds: area.bounds, tiles: area.tiles, bytes: counts.bytes, full, at: Date.now() } satisfies Saved)).catch(outOfSpace);
+  /** Also finds out whether the map was removed meanwhile (in another tab, or by signing out): what is saved then is lost. */
+  const note = async (state: Saved["state"]) => { if (!await caches.has(cacheName(id))) throw new SaveError("removed"); await cache.put(NOTE, Response.json({ state, bounds: area.bounds, tiles: area.tiles, bytes: counts.bytes, full, at: Date.now() } satisfies Saved)).catch(outOfSpace); };
 
   /** One file into the cache (or found there). null: letters the host has no file for (404), which the phone's own font
    *  draws. Any other file must come: the host answers with a tile even where nothing is, so "no" means that it refuses us

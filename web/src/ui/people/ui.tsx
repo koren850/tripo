@@ -1,5 +1,6 @@
 // Small pieces the screens of this folder share: running an action, dates, the names of roles, and a link shown once.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { holdDraft } from "../../lib/editing";
 import { useApp } from "../../data/store";
 import { locale, t as tt, tk, tn, useT } from "../../i18n";
 import { why, type Role } from "./api";
@@ -10,6 +11,7 @@ export function useWork() {
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
   const run = useCallback(async <T,>(work: () => Promise<T>, done?: string): Promise<T | null> => {
     setBusy(true); setProblem(null);
+    const release = holdDraft(); // a new version of the app must not break this off (an import takes minutes)
     try {
       const r = await work();
       if (done) useApp.getState().toast(done);
@@ -17,7 +19,7 @@ export function useWork() {
     } catch (e) {
       if ((e as { code?: string })?.code !== "dismissed") setProblem(why(e)); // dismissed: they closed the passkey question themselves
       return null;
-    } finally { setBusy(false); }
+    } finally { setBusy(false); release(); useApp.setState({}); } // tells who waits for it (sw-register.ts)
   }, []);
   return { busy, problem, run };
 }
