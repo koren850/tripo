@@ -381,7 +381,7 @@ export default function MapView() {
   const look = () => {
     const map = mapRef.current!, { left, top, right, bottom } = edges(), size = map.getSize(), stay = homeId ? places.get(homeId) : null;
     const to = firstLook(rows.map(([, p]) => p).filter(hasPos), hasPos(stay) ? stay : null,
-      { w: Math.max(80, size.x - left - right), h: Math.max(80, size.y - top - bottom), min: minZoomFor(TRIP), max: 16 });
+      { w: Math.max(80, size.x - left - right), h: Math.max(80, size.y - top - bottom), min: minZoomFor(TRIP), max: 15 }); // 15: with the streets around it
     if (to) go(map, map.unproject(map.project([to.lat, to.lng], to.zoom).add([(right - left) / 2, (bottom - top) / 2]), to.zoom), to.zoom);
   };
   const fit = () => {

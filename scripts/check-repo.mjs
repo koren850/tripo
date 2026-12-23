@@ -15,7 +15,21 @@ const IMAGES = new Set([
   "docs/brand/logo.svg 3c5d8f2d22080064449180e4e34dda66f059c1a9",
   "docs/brand/social.png cc1c99083f507386b78c14f0bac3e1936a77f1d6",
   "docs/brand/tripo-3d-still.png 6a19cfa9d91b1ca111b68c378302fefdd4406f08",
-  "docs/brand/tripo-3d.gif f69935fb8cc068fde4c202383550411e2c10585f",
+  "docs/brand/tripo-3d.gif 2841c8a327ff7e66d1a4f64f350fbf04466616f0",
+  // npm run screenshots: the app with invented trips. The link and QR code in invite-phone led to localhost
+  "docs/shots/hike-phone.webp 0deb4de8230257f94b5a285eed495c3e76470353",
+  "docs/shots/hike-place.webp b6ba46a36132a78b3a7f606cdc743955689143cb",
+  "docs/shots/home-phone.webp 659d1908a4d9144be617a581a8570207f5bca20e",
+  "docs/shots/invite-phone.webp eb92ef41e33bf618c61030140eebce07e8bdc85e",
+  "docs/shots/list-phone.webp 1d7c2e98bd0bab315986ebf8d41cefb2fe6a930a",
+  "docs/shots/live-still.webp e2432166eed45a2cbc292e9c8e1c075f5cb7eb64",
+  "docs/shots/live.gif dfda359c8d4f2ff79c07420864203d00ec4cacde",
+  "docs/shots/map-laptop.webp 1f1331249a67ef866e2e4f68641f526c46bbf41c",
+  "docs/shots/map-phone-dark.webp 3f724ef78d7e40400937f7ca46636163cedd3f9e",
+  "docs/shots/map-phone.webp 8626e1b90e9fe9ef5a43a2698003d7cf06a39e03",
+  "docs/shots/new-trip-kind.webp 521f0fb7ec27431eb5519ea76ee951c0636a5d28",
+  "docs/shots/offline-phone.webp 42fa27b18257a90d86e8074a82a284239d8c672a",
+  "docs/shots/place-phone.webp 7eea2066be45fc6d910589eabff9ab455191673c",
   "static/apple-touch-icon.png f21ccdd1651ce4b55492606a08428fb891dc5cc4",
   "static/favicon.ico 532614433c67e7699b940898c98028bb4b785074",
   "static/favicon.svg a1ca3533a9df72a2e1d00c12dbf419cffbc2eddc",
@@ -23,7 +37,8 @@ const IMAGES = new Set([
   "static/icon-512.png 3e62f1e179ceec40aa9893aaa1687eb4eae4653d",
   "static/icon-maskable-512.png 954070361df81a9e97e9505970c3d78a05c66a3c",
   "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
-  // earlier icons, still in the history
+  // earlier ones, still in the history
+  "docs/brand/tripo-3d.gif f69935fb8cc068fde4c202383550411e2c10585f",
   "static/favicon-32.png 58f15571b4e450eda4eab2532e066c2358fb2814",
   "static/favicon.svg 2c262fe3553ff8145e34945cdec7f2f042e8cc1e",
   "static/icon-180.png 729774afca52897042638a218d1a7e2893d7b710",
