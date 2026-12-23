@@ -16,6 +16,7 @@ const TRIPS = "SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at
 export class Registry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    /** @type {import("./index.js").Env} */ this.vars = env; // (env itself is protected)
     this.db = doDb(ctx.storage);
     runMigrations(this.db, MIGRATIONS);
   }
@@ -40,7 +41,7 @@ export class Registry extends DurableObject {
   /** @param {string} id @param {string} slug checked with okSlug */
   setSlug(id, slug) {
     const { db } = this;
-    if (!this.trip(id)) return fail("not_found");
+    if (!db.all("SELECT 1 FROM trips WHERE id = ?", id).length) return fail("not_found");
     if (this.taken(slug, id)) return fail("exists", "another trip has this address");
     db.tx(() => {
       db.run("UPDATE slugs SET current = 0 WHERE trip_id = ? AND slug != ?", id, slug); // first: only one may be current

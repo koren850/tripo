@@ -1,25 +1,14 @@
 // The daily alarm of a trip's object, on node:sqlite: what it removes, and above all when it erases a deleted trip.
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { memoryStorage } from "./workers-stub.mjs";
 
-// The Workers runtime, as far as the object's constructor and alarm need it.
-registerHooks({
-  resolve: (name, ctx, next) => (name === "cloudflare:workers" ? { url: "data:text/javascript,export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }", shortCircuit: true } : next(name, ctx)),
-});
-Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
 const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.js");
-const { sqliteDb, setMeta, getMeta } = await import("../../worker/trip/db.js");
+const { setMeta, getMeta } = await import("../../worker/trip/db.js");
 const DAY = 86_400_000;
 
 async function trip() {
-  const inner = sqliteDb(new DatabaseSync(":memory:")), did = [];
-  const storage = {
-    sql: { exec: (sql, ...args) => ({ toArray: () => inner.all(sql, ...args) }) }, transactionSync: (fn) => inner.tx(fn),
-    alarm: null, setAlarm: async (at) => { storage.alarm = at; }, getAlarm: async () => storage.alarm,
-    deleteAll: async () => { did.push("erased"); storage.alarm = null; },
-  };
+  const did = [], storage = memoryStorage(did);
   const registry = { forget: async (id) => { if (registry.down) throw new Error("away"); did.push(`forgot ${id}`); }, down: false };
   const o = new Trip({ storage, id: { name: "sampletrip" }, getWebSockets: () => [], setWebSocketAutoResponse() {} }, { REGISTRY: { idFromName: () => 1, get: () => registry } });
   return { o, db: o.db, storage, registry, did };
@@ -77,4 +66,15 @@ test("the daily clean-up removes old writes, expired pins and unused uploads, an
   assert.deepEqual(db.all("SELECT op_id FROM ops").map((r) => r.op_id), ["op-new-01"]);
   assert.deepEqual({ ...db.all("SELECT data, deleted FROM docs WHERE col = 'meet'")[0] }, { data: null, deleted: 1 });
   assert.equal(db.all("SELECT COUNT(*) n FROM blobs")[0].n, 0);
+});
+
+test("looking at the trip list also keeps a device signed in: it says when to send the cookie again", async () => {
+  const { o, db } = await trip(), secret = "s".repeat(32), hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))).toString("hex");
+  assert.ok((await o.create({ config: { title: "Sample" }, owner: "Anna", tokenHash: hash })).ok);
+  const url = `https://trips.example/join/sampletrip~${secret}`;
+  const cookie = (await o.fetch(new Request(url, { method: "POST", headers: { Origin: "https://trips.example" }, body: new URLSearchParams() }))).headers.get("Set-Cookie").split(";")[0];
+  assert.equal((await o.card(cookie)).renew, false);
+  db.run("UPDATE sessions SET last_seen = ?", Date.now() - DAY);
+  assert.deepEqual([(await o.card(cookie)).renew, (await o.card(cookie)).renew], [true, false]);
+  assert.equal(await o.card("__Host-tm_sampletrip=sampletrip~" + "x".repeat(32)), null);
 });

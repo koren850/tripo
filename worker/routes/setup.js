@@ -45,7 +45,7 @@ async function triesKey(req, what) {
 }
 /** Only what a sign-in in a trip's object looks at: the body has been read here, and can't be sent on. */
 const bare = (req) => new Request(req.url, { headers: { Cookie: req.headers.get("Cookie") || "", "User-Agent": req.headers.get("User-Agent") || "" } });
-const tripOf = (reg, id) => reg.env.TRIP.get(reg.env.TRIP.idFromName(id));
+const tripOf = (reg, id) => reg.vars.TRIP.get(reg.vars.TRIP.idFromName(id));
 
 /* ---------- the host's sessions ---------- */
 const hostHash = async (req) => { const t = readCookie(req, HOST_COOKIE); return t && /^[\w-]{16,100}$/.test(t) ? sha256(t) : null; };
@@ -69,7 +69,7 @@ const REFUSED = "the passkey was not accepted: try again";
 /** @type {Record<string, (req: Request, ctx: HostCtx) => Response | Promise<Response>>} */
 const OPEN = {
   "POST setup": async (req, ctx) => {
-    const { reg, now, body } = ctx, secret = reg.env.SETUP_SECRET;
+    const { reg, now, body } = ctx, secret = reg.vars.SETUP_SECRET;
     // An install without its secret is closed, not open to whoever comes first.
     if (typeof secret !== "string" || secret.length < MIN_SECRET) return no("forbidden", `setup is closed: set the secret SETUP_SECRET (at least ${MIN_SECRET} characters) first`);
     const k = await triesKey(req, "setup"), [sent, right] = await Promise.all([sha256(String(body.secret ?? "")), sha256(secret)]);
@@ -125,7 +125,8 @@ const SESSION = {
     const s = me();
     if (purpose === "confirm") return answer(getOptions(db, req, { personId: HOST.id, sessionId: s.id, now }));
     if (purpose !== "create") return no("invalid_argument", "purpose: create or confirm");
-    return mayCreate(s, now) ? answer(createOptions(db, req, { prefix: HOST.id, person: HOST, sessionId: s.id, now })) : no("passkey_needed");
+    const why = mayCreate(s, now);
+    return why ? answer(createOptions(db, req, { prefix: HOST.id, person: HOST, sessionId: s.id, replace: why === "enroll", now })) : no("passkey_needed");
   },
   "POST api/host/passkeys": async (req, { reg, db, now, me, body: { response, label } }) => {
     const challenge = takeChallenge(db, response, { purpose: "create", sessionId: me().id, now });
@@ -169,8 +170,9 @@ function freeSlug(reg, city, start) {
   }
 }
 const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
-/** Change the trip first (it is the truth), then the copy here. */
-async function setStatus({ reg, now, params: { id } }, status) {
+/** Change the trip first (it is the truth), then the copy here. @param {HostCtx} ctx @param {string} status */
+async function setStatus({ reg, now, params }, status) {
+  const id = params.id;
   if (!reg.trip(id)) return no("not_found");
   const r = await tripOf(reg, id).setStatus(status), name = reg.trip(id)?.name;
   if ("error" in r) {
@@ -232,7 +234,7 @@ const ROUTES = table(level(OPEN, 0), level(SESSION, 1), level(HOSTS, 2), level(F
 /** @param {Request} req @param {Registry} reg @returns {Promise<Response>} */
 export async function handle(req, reg) {
   const { pathname } = new URL(req.url), { db } = reg, now = Date.now();
-  if (pathname === "/setup" && (req.method === "GET" || req.method === "HEAD")) return page(req, (reg.env.SETUP_SECRET || "").length >= MIN_SECRET);
+  if (pathname === "/setup" && (req.method === "GET" || req.method === "HEAD")) return page(req, (reg.vars.SETUP_SECRET || "").length >= MIN_SECRET);
   const found = match(ROUTES, req.method, pathname.slice(1));
   if (!found) return no("not_found");
   if (found === "bad") return no("bad_path");

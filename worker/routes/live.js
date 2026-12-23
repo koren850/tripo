@@ -2,7 +2,7 @@
 // moment between the first message and the changes after it.
 // To the app: {type: "hello", epoch, seq, status, me, sid, lang} first; then "doc", "epoch", "status", to clients that
 // show people also "people" and "presence" {online: person ids, devices: session ids}; last "signedout" (close 4001) or
-// "deleted" (close 4010). Closed with 4000 and no message: this person's role changed, connect again.
+// "deleted" (close 4010).
 // From the app: "ping" (answered without waking the object), "people:on" and "people:off" when it starts or stops showing
 // people. Anything else closes the socket.
 import { fail } from "../../lib/schema.js";

@@ -68,9 +68,13 @@ export async function addPerson(trip, name, role) {
   const r = ok(await trip.api(trip.owner, "POST", "people", { name, role }));
   return role === "assistant" ? { id: r.person.id, token: r.token } : Object.assign(await join(phone(), r.join), { id: r.person.id });
 }
+const sockets = [];
+/** Call it in after(): an open socket keeps the test running. */
+export const closeSockets = () => { for (const ws of sockets) ws.close(); };
 /** The live socket of a phone: what it got so far, and until(test) for the next message that fits. */
 export async function socket(p, tripId, { people = false, origin = BASE } = {}) {
   const ws = new WebSocket(`${BASE.replace("http", "ws")}/t/${tripId}/api/live${people ? "?people=1" : ""}`, /** @type {any} */ ({ headers: { Cookie: p.cookie(), Origin: origin } }));
+  sockets.push(ws);
   const got = [], waiting = [];
   ws.addEventListener("message", (e) => { got.push(e.data === "pong" ? { type: "pong" } : JSON.parse(e.data)); for (const w of [...waiting]) w(); });
   const closed = new Promise((r) => ws.addEventListener("close", (e) => r(e.code)));

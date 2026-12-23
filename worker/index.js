@@ -33,7 +33,7 @@ function cookieTrips(req) {
 /** What a trip says about itself to this device, with its address and, when it is time, the cookie to send again. null:
  *  the cookie doesn't work there. @param {Request} req @param {Env} env @param {string} id @param {string | null} [slug] */
 async function look(req, env, id, slug) {
-  const card = await tripOf(env, id).card(req.headers.get("Cookie") || "");
+  /** @type {import("./trip/object.js").Card | null} */ const card = await /** @type {any} */ (tripOf(env, id)).card(req.headers.get("Cookie") || "");
   if (!card) return null;
   const { renew, ...rest } = card, gone = card.status === "deleted";
   return { ...rest, slug: gone ? null : slug === undefined ? (await registry(env).trip(id))?.slug ?? null : slug, cookie: renew ? renewCookie(req, id) : null };

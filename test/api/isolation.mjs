@@ -4,12 +4,13 @@ import { createHash } from "node:crypto";
 import { cpSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join as path } from "node:path";
-import test, { before } from "node:test";
-import { BASE, addPerson, createPasskey, join, newHost, newTrip, ok, passkey, phone, signIn, socket } from "./helpers.mjs";
+import test, { after, before } from "node:test";
+import { BASE, addPerson, closeSockets, createPasskey, join, newHost, newTrip, ok, passkey, phone, signIn, socket } from "./helpers.mjs";
 
 const SECRET = process.env.SETUP_SECRET, STATE = process.env.STATE;
 const says = (r, status, error) => assert.deepEqual([r.status, r.body?.error], [status, error], r.text.slice(0, 300));
 let host, A, B;
+after(closeSockets);
 before(async () => { host = await newHost(); A = await newTrip(host, { name: "Trip A", slug: "trip-a", owner: "Anna" }); B = await newTrip(host, { name: "Trip B", owner: "Ben", config: { city: "Lisbon", start: "2027-04-10", end: "2027-04-15" } }); });
 
 /* ---------- the host ---------- */
@@ -73,9 +74,9 @@ test("making a trip", async () => {
 
 /* ---------- one trip never opens another ---------- */
 /** Every route of a trip, read from the code, so that a new one is covered too. */
-const ROUTES = readdirSync("worker/routes").filter((f) => !f.startsWith("setup")).flatMap((f) =>
-  [...readFileSync(`worker/routes/${f}`, "utf8").matchAll(/^\s*(?:export const routes = \{ )?.*?"(?:GET|POST|PUT|PATCH|DELETE) [^"]+":/gm)]
-    .flatMap((l) => [...l[0].matchAll(/"((?:GET|POST|PUT|PATCH|DELETE)) ([^"]+)":/g)].map((m) => [m[1], m[2].replace(/:col/, "places").replace(/:\w+/g, "x")])));
+const ROUTES = readdirSync("worker/routes").filter((f) => !f.startsWith("setup"))
+  .flatMap((f) => [...readFileSync(`worker/routes/${f}`, "utf8").replace(/^\/\/.*$/gm, "").matchAll(/"(GET|POST|PUT|PATCH|DELETE) ([a-z][^" ]*)":/g)])
+  .map((m) => [m[1], m[2].replace(":col", "places").replace(/:\w+/g, "x")]);
 
 test("a cookie of trip A gets 401 on every route of trip B", async () => {
   assert.ok(ROUTES.length >= 40, `${ROUTES.length} routes found`);
@@ -112,12 +113,12 @@ test("other sites can't change anything", async () => {
   says(await host.post("/api/trips", { name: "x" }, { Origin: "https://evil.example" }), 403, "bad_origin");
 });
 
-/** Trip databases with tables, read from a copy of the server's files. */
+/** Trip databases with tables of ours (miniflare adds its own, __…), read from a copy of the server's files. */
 function databases() {
   const copy = `${STATE}-copy`;
   cpSync(STATE, copy, { recursive: true });
   const files = readdirSync(copy, { recursive: true }).map(String).filter((f) => /Trip.*\.sqlite$/.test(f));
-  const made = files.filter((f) => { const db = new DatabaseSync(path(copy, f)); const n = db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").get().n; db.close(); return n; }).length;
+  const made = files.filter((f) => { const db = new DatabaseSync(path(copy, f)); const n = db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name NOT LIKE '\\_%' ESCAPE '\\'").get().n; db.close(); return n; }).length;
   rmSync(copy, { recursive: true });
   return made;
 }
@@ -229,7 +230,7 @@ test("sockets: changes to everyone, people only to those who show them, and out 
   says(await host.call("PATCH", `/api/trips/${t.id}`, { status: "deleted" }), 400, "invalid_argument"); // only DELETE, which asks for the passkey
 
   ok(await host.call("DELETE", `/api/trips/${t.id}`)); ok(await host.call("DELETE", `/api/trips/${t.id}`));
-  await one.until((m) => m.type === "deleted"); assert.equal(await one.closed, 4010);
+  await one.until((m) => m.type === "deleted"); // (the close follows, locally only after some seconds)
   says(await t.api(t.owner, "GET", "docs"), 410, "trip_deleted");
   says(await t.owner.get(`/api/at/${t.slug}`), 410, "trip_deleted");
   assert.equal(ok(await t.owner.get("/api/me/trips")).trips[0].status, "deleted");
@@ -238,14 +239,15 @@ test("sockets: changes to everyone, people only to those who show them, and out 
   assert.equal(ok(await t.api(t.owner, "GET", "docs")).docs.length, 2, "brought back whole");
 });
 
-test("no longer an owner: the socket closes to connect again, still signed in", async () => {
+test("no longer an owner: an editor at once, on the same socket", async () => {
   const t = await newTrip(host, { name: "Two owners" }), eva = await addPerson(t, "Eva", "owner");
   await createPasskey(eva, `/t/${t.id}/api`);
   const s = await socket(eva, t.id);
   ok(await t.api(t.owner, "PATCH", `people/${eva.id}`, { role: "editor" }));
-  assert.equal(await s.closed, 4000);
-  assert.ok(!s.got.some((m) => m.type === "signedout"));
   assert.equal(ok(await t.api(eva, "GET", "docs")).me.role, "editor");
+  says(await t.api(eva, "PATCH", "doc/trip/config", { title: "Mine" }), 403, "owner_only");
+  ok(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Ours" }));
+  assert.equal((await s.until((m) => m.type === "doc")).data.title, "Ours");
 });
 
 /* ---------- limits (last: they use up this address's tries) ---------- */

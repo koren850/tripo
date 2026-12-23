@@ -28,6 +28,7 @@ import { purgeOps, read, write } from "./store.js";
 
 /** @typedef {import("../../lib/schema.js").Client} Client */
 /** @typedef {import("../../lib/schema.js").Failure} Failure */
+/** @typedef {{id: string, status: string, name: string, renew: boolean, city?: string, start?: string, end?: string, color?: string, local?: object, role?: string, person?: string}} Card */
 
 const { answer } = people;
 const DAY = 86_400_000;
@@ -128,11 +129,7 @@ export class Trip extends DurableObject {
   /** Tell the open apps. "kick" is not sent: it closes those sessions' sockets. "people" goes only to those that show people. */
   broadcast = (msg, filter = msg.type === "people" ? (c) => c.people : undefined) => {
     if (msg.type === "kick") {
-      const live = this.roles(); // a session that still works only got another role: its app connects again
-      for (const ws of this.ctx.getWebSockets()) {
-        const sid = ws.deserializeAttachment()?.sessionId;
-        if (msg.sids?.includes(sid)) { if (live[sid]) ws.close(4000, "reconnect"); else bye(ws, 4001, "signedout"); }
-      }
+      for (const ws of this.ctx.getWebSockets()) if (msg.sids?.includes(ws.deserializeAttachment()?.sessionId)) bye(ws, 4001, "signedout");
       return this.presence();
     }
     if (msg.type === "epoch" || (msg.type === "doc" && msg.col === "trip" && msg.id === "config")) this.tellName();
@@ -163,7 +160,8 @@ export class Trip extends DurableObject {
   webSocketError() { this.presence(); }
 
   /* ---------- for the front door and the Registry (never reachable from outside) ---------- */
-  /** This trip in a few words for a device whose cookie works here; null otherwise. renew: send the cookie again. */
+  /** This trip in a few words for a device whose cookie works here; null otherwise. renew: send the cookie again.
+   *  @returns {Promise<Card | null>} */
   async card(/** @type {string} */ cookies) {
     if (!this.open()) return null;
     const { db, tripId } = this, status = getMeta(db, "status");
