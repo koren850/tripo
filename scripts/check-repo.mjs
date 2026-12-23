@@ -8,15 +8,30 @@ import { execFileSync } from "node:child_process";
 
 // git ls-files -s <image> prints the blob id.
 const IMAGES = new Set([
+  "docs/brand/lockup-dark.svg c062558ca244684e920bd526efc308725b1488fe",
+  "docs/brand/lockup.svg ed351d27847d4f13ae68f599d2fa0bc9a2d1ae99",
+  "docs/brand/logo-clear.svg ad6fcb027cd9956ffa6a905e04fec8dd509ee9da",
+  "static/tripo.svg ad6fcb027cd9956ffa6a905e04fec8dd509ee9da",
+  "docs/brand/logo.svg 3c5d8f2d22080064449180e4e34dda66f059c1a9",
+  "docs/brand/social.png cc1c99083f507386b78c14f0bac3e1936a77f1d6",
+  "docs/brand/tripo-3d-still.png 6a19cfa9d91b1ca111b68c378302fefdd4406f08",
+  "docs/brand/tripo-3d.gif f69935fb8cc068fde4c202383550411e2c10585f",
+  "static/apple-touch-icon.png f21ccdd1651ce4b55492606a08428fb891dc5cc4",
+  "static/favicon.ico 532614433c67e7699b940898c98028bb4b785074",
+  "static/favicon.svg a1ca3533a9df72a2e1d00c12dbf419cffbc2eddc",
+  "static/icon-192.png 2724f76e1a55bc6bdb464c9c51d3b9c9cf981207",
+  "static/icon-512.png 3e62f1e179ceec40aa9893aaa1687eb4eae4653d",
+  "static/icon-maskable-512.png 954070361df81a9e97e9505970c3d78a05c66a3c",
+  "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
+  // earlier icons, still in the history
   "static/favicon-32.png 58f15571b4e450eda4eab2532e066c2358fb2814",
   "static/favicon.svg 2c262fe3553ff8145e34945cdec7f2f042e8cc1e",
   "static/icon-180.png 729774afca52897042638a218d1a7e2893d7b710",
   "static/icon-192.png 7ac094fbe84d0cae06b4c7789a6308e1ac4614e0",
-  "static/icon-192.png 5a086b62b63f1afba49d26480c677f4e2e5d8a17", // the first icons, still in the history
+  "static/icon-192.png 5a086b62b63f1afba49d26480c677f4e2e5d8a17",
   "static/icon-512.png 92746ef36569f70e84659cf51b96dc203f1aae6c",
   "static/icon-512.png 86545cd72d1bfc539ddae4d765d947fb2a1f689b",
   "static/icon-maskable-512.png 53aca01ba8c7f28b01f140062b8c18cf0e1990f4",
-  "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
 ]);
 const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?|ico|svg)$/i;
 const NOREPLY = /^([^@]+@users\.noreply\.github\.com|noreply@github\.com|noreply@anthropic\.com)$/i;

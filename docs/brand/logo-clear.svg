@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Tripopotamus">
+<title>Tripopotamus</title>
+<defs>
+<path id="tc-band" d="M400 88C566 88 664 160 664 316V340H136V316C136 160 234 88 400 88Z"/>
+<path id="tc-head" d="M180 450V316C180 196 268 142 400 142C532 142 620 196 620 316V450Z"/>
+<path id="tc-muzzle" d="M400 388C330 388 280 376 228 376C126 376 72 446 72 550C72 648 142 710 252 710H548C658 710 728 648 728 550C728 446 674 376 572 376C520 376 470 388 400 388Z"/>
+<rect id="tc-cup" y="250" width="124" height="196" rx="56"/>
+<circle id="tc-ear" cy="130" r="58"/>
+<clipPath id="tc-c-band"><use href="#tc-band"/></clipPath>
+<clipPath id="tc-c-head"><use href="#tc-head"/></clipPath>
+<clipPath id="tc-c-muzzle"><use href="#tc-muzzle"/></clipPath>
+<clipPath id="tc-c-cup"><use href="#tc-cup"/></clipPath>
+<clipPath id="tc-c-ear"><use href="#tc-ear"/></clipPath>
+<clipPath id="tc-c-inner"><path transform="translate(400 370) scale(.957) translate(-400 -370)" d="M400 388C330 388 280 376 228 376C126 376 72 446 72 550C72 626 128 683.5 233 683.5H548V710C658 710 728 648 728 550C728 446 674 376 572 376C520 376 470 388 400 388Z"/></clipPath>
+</defs>
+<g clip-path="url(#tc-c-band)">
+<use href="#tc-band" fill="#FF1F4B"/>
+<use href="#tc-head" fill="none" stroke="#C20F3A" stroke-width="34"/>
+</g>
+<g clip-path="url(#tc-c-head)">
+<use href="#tc-head" fill="#EFA500"/>
+<path fill="#FFD500" d="M170 100H470C560 170 598 240 598 330V352C540 340 480 362 400 362C320 362 260 340 202 352L170 360Z"/>
+</g>
+<g transform="translate(191)" clip-path="url(#tc-c-ear)">
+<use href="#tc-ear" fill="#EFA500"/>
+<circle cx="-10" cy="121" r="54" fill="#FFD500"/>
+<circle cy="130" r="23" fill="#0D0D0D"/>
+</g>
+<g transform="translate(609)" clip-path="url(#tc-c-ear)">
+<use href="#tc-ear" fill="#EFA500"/>
+<circle cx="-10" cy="121" r="54" fill="#FFD500"/>
+<circle cy="130" r="23" fill="#0D0D0D"/>
+</g>
+<g transform="translate(84)" clip-path="url(#tc-c-cup)">
+<use href="#tc-cup" fill="#C20F3A"/>
+<rect x="-16" y="238" width="118" height="146" rx="52" fill="#FF1F4B"/>
+</g>
+<g transform="translate(592)" clip-path="url(#tc-c-cup)">
+<use href="#tc-cup" fill="#C20F3A"/>
+<rect x="-16" y="238" width="118" height="146" rx="52" fill="#FF1F4B"/>
+</g>
+<g clip-path="url(#tc-c-muzzle)">
+<use href="#tc-muzzle" fill="#B0BDD4"/>
+<g clip-path="url(#tc-c-inner)">
+<path transform="translate(-30 -40)" fill="#FFFFFF" d="M400 388C330 388 280 376 228 376C126 376 72 446 40 550C72 648 142 710 252 710H548C658 710 728 648 728 550C728 446 674 330 572 330Z"/>
+</g>
+</g>
+<rect x="104" y="276" width="22" height="66" rx="11" fill="#FFFFFF"/>
+<path d="M250 231Q307 193 361 218" fill="none" stroke="#0D0D0D" stroke-width="24" stroke-linecap="round"/>
+<g fill="#0D0D0D">
+<path d="M246 288H374A10 10 0 0 1 384 298A74 68 0 0 1 236 298A10 10 0 0 1 246 288ZM426 288H554A10 10 0 0 1 564 298A74 68 0 0 1 416 298A10 10 0 0 1 426 288Z"/>
+<rect x="426" y="240" width="132" height="24" rx="12"/>
+<ellipse cx="268" cy="478" rx="20" ry="26"/><ellipse cx="532" cy="478" rx="20" ry="26"/>
+<path d="M196 560H604A12 12 0 0 1 604 584H494V642A20 20 0 0 1 474 662H414A14 14 0 0 1 400 648A14 14 0 0 1 386 662H326A20 20 0 0 1 306 642V584H196A12 12 0 0 1 196 560Z"/>
+</g>
+<path fill="#FFFFFF" d="M264 312H311C311 330 318 344 332 352A56 50 0 0 1 264 312ZM444 312H491C491 330 498 344 512 352A56 50 0 0 1 444 312ZM328 584H390V640H336A8 8 0 0 1 328 632ZM410 584H472V632A8 8 0 0 1 464 640H410Z"/>
+<path fill="#D3DAE8" d="M328 584H390V598H328ZM410 584H472V598H410Z"/>
+</svg>
