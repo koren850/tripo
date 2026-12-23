@@ -148,10 +148,12 @@ async function story(seed) {
   for (const tab of new Set(did.map((e) => e.tab))) { let last = -1; for (const e of did) if (e.tab === tab && e.row >= 0 && !e.again) { if (e.row < last) wrong(`"${e.value}" came before an earlier edit`); last = e.row; } }
   // Nobody's edit clashes with their own.
   for (const p of phones) if (!p.wasFull) for (const [k, v] of p.disk("tm-edits-sample")) if (k.startsWith("no:") && v.error === "conflict" && JSON.stringify(v.theirs).includes(`${p.who}-`) && !did.some((e) => e.again)) wrong(`${p.who}'s edit was refused because of their own: ${JSON.stringify(v)}`);
+  return did.length;
 }
 
-test(`random stories, from seed ${FIRST}`, async () => {
-  const bad = [];
-  for (let seed = FIRST; seed < FIRST + STORIES; seed++) try { await story(seed); } catch (e) { if (!process.env.ALL) throw e; bad.push(e.message.split("\n")[0]); }
+test(`random stories, from seed ${FIRST}`, async (t) => {
+  const bad = []; let edits = 0;
+  for (let seed = FIRST; seed < FIRST + STORIES; seed++) try { edits += await story(seed); } catch (e) { if (!process.env.ALL) throw e; bad.push(e.message.split("\n")[0]); }
+  t.diagnostic(`seeds ${FIRST} to ${FIRST + STORIES - 1}: ${edits} edits`);
   assert.deepEqual(bad, []);
 });
