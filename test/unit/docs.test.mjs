@@ -3,7 +3,7 @@
 // what the host's routes need; the error codes; the names of the tools; the variables of the Worker.
 // Not compared: the values a setting may have, who may call a route of a trip, what a tool needs, and any explaining text.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import "./workers-stub.mjs"; // first: the Worker's files import "cloudflare:workers"
 import { CODE, ERRORS, LIMITS, PLACE_FIELDS, PLACE_TR_FIELDS, REGISTRY_SQL, REMOVED_FIELDS, TABLES_SQL } from "../../lib/schema.js";
@@ -139,4 +139,17 @@ test("OPERATIONS: every variable of the Worker", () => {
   const vars = [...env.matchAll(/\b([A-Z_]+)\??: string/g)].map((m) => m[1]);
   assert.ok(vars.includes("SETUP_SECRET"), "the Env type in worker/index.js names the variables");
   same(rows(section("OPERATIONS", "Settings of the Worker")).flatMap((r) => names(r[0])), vars);
+});
+
+test("every link and picture in the guides that points into the project leads to a file", () => {
+  const root = new URL("../../", import.meta.url), guides = ["", "docs/", "translations/"].flatMap((dir) => readdirSync(new URL(dir, root)).filter((f) => f.endsWith(".md")).map((f) => dir + f)), broken = [];
+  for (const g of guides) {
+    const text = readFileSync(new URL(g, root), "utf8");
+    for (const [, a, b] of text.matchAll(/\]\(([^)\s]+)\)|(?:src|href|srcset)="([^"]+)"/g)) {
+      const to = (a || b).split("#")[0];
+      if (to && !/^[a-z]+:/.test(to) && !existsSync(new URL(to, new URL(g, root)))) broken.push(`${g}: ${to}`);
+    }
+  }
+  assert.ok(guides.includes("README.md"));
+  assert.deepEqual(broken, []);
 });
