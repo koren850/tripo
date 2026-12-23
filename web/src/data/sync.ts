@@ -146,7 +146,8 @@ function tellLang(meId: string) {
 
 let prevHome: { lat?: number | null; lng?: number | null } = {};
 let publishT = 0;
-const publishSoon = () => { if (publishT) return; publishT = requestAnimationFrame(() => { publishT = 0; publish(); }); };
+let copyRead = false; // before that there is nothing to show
+const publishSoon = () => { if (publishT || !copyRead) return; publishT = requestAnimationFrame(() => { publishT = 0; publish(); }); };
 
 let persistT: number | undefined;
 /** Saves the copy of the trip on this phone, a second after the last change. */
@@ -161,7 +162,9 @@ async function persistNow() {
   if (persistT === undefined) return;
   clearTimeout(persistT); persistT = undefined;
   if (over || !epoch) return;
-  await set(COPY, { docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang } satisfies Copy, idb).catch(() => {});
+  await set(COPY, { docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang } satisfies Copy, idb).catch(() => {
+    if (persistT === undefined && !over) persistT = window.setTimeout(persistNow, 60_000); // the storage may be full only now
+  });
 }
 
 // Only the viewer's language of each translation is kept (the server sends just that one; live messages carry all).
@@ -312,12 +315,15 @@ async function reloadOutbox() {
   publishSoon();
 }
 const boxChanged = () => { tabs?.postMessage(1); return reloadOutbox(); };
+/** Take over what a closed tab left: at the start, and of the tabs open now when they close. */
+const recoverBox = () => box.recover(() => { boxChanged().then(flush).catch(() => {}); }).catch(() => {});
 function openOutbox() {
   box.openBox(editsDb());
   if (!("BroadcastChannel" in window)) return;
   tabs = new BroadcastChannel(editsDb());
   tabs.onmessage = ({ data }) => {
     if (data?.doc && !over && apply(data.doc)) persist();
+    if (data?.opened) recoverBox();
     reloadOutbox().then(flush).catch(() => {});
   };
 }
@@ -383,6 +389,9 @@ async function send(op: Op): Promise<boolean> {
     const doc: Doc = { col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data };
     apply(doc); persist(); tabs?.postMessage({ doc });
   }
+  // (While the whole trip is on its way again, there is no copy to save the edit in: first that, else the edit is sent once more.)
+  if (r.ok) try { while (!over && !epoch) await pull(); } catch { return false; }
+  if (over) return false;
   if (r.ok) { await persistNow(); await box.sent(op.key, res); return true; }
   // A place this phone never got from the server was not deleted by anyone: it was never saved.
   const error = r.status === 404 && !docs.has(pathOf(op.col, op.id)) ? "never_saved" : String(res.error);
@@ -626,18 +635,21 @@ export async function start() {
   openOutbox();
   // Ask the browser not to throw away this site's storage (the saved trip and unsent edits) when space runs low.
   navigator.storage?.persist?.().catch(() => {});
+  // The edits before the copy: one that another tab saves in this moment is in the copy before it leaves the outbox.
+  await recoverBox();
+  tabs?.postMessage({ opened: true });
+  await reloadOutbox().catch(() => {});
   try {
     const [c, me] = await Promise.all([get<Copy>(COPY, idb), get<Me>(ME, idb)]);
     if (c?.epoch && Array.isArray(c.docs)) {
-      for (const x of c.docs) docs.set(pathOf(x.col, x.id), x);
+      for (const x of c.docs) if (!((docs.get(pathOf(x.col, x.id))?.seq ?? 0) > x.seq)) docs.set(pathOf(x.col, x.id), x); // (another tab may have told of a newer one by now)
       ({ seq, epoch, lang: copyLang } = c);
       useApp.setState({ roster: c.roster || [] });
       if (copyLang !== lang()) needFull = true; // it has another language's translations
     }
     if (me?.id) useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
   } catch { /* private mode etc.: run from the network only */ }
-  await box.recover(() => { boxChanged().then(flush).catch(() => {}); }).catch(() => {});
-  await reloadOutbox().catch(() => {});
+  copyRead = true;
   if (docs.size) { publish(); useApp.setState({ loaded: true }); }
 
   if (docs.size && !needFull && seq > 0) {

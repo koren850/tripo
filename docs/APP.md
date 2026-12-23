@@ -59,7 +59,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
 
 **localStorage, for a moment:** `tm-edits-<id>:<time>-…`, a new edit until it is stored in the database of the same name. The database needs a moment,
-and an app closed in that moment would lose the edit. It also stays there while the phone's storage refuses to write. What is left is queued at the next start (`recover` in `web/src/data/outbox.ts`)
+and an app closed in that moment would lose the edit. `tm-edits-<id>:0-…` holds what the database refuses to write, for as long as it does. What is left is queued at the next start (`recover` in `web/src/data/outbox.ts`)
 
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.place` (a place whose link was opened before signing in; one day), `pt.lang` (the language of pages without a trip).
 **sessionStorage:** `tm.starts` (how often the page loaded itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).

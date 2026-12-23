@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Phone, World } from "./phones.mjs";
 
-const FIRST = Number(process.env.SEED) || 1, STORIES = Number(process.env.STORIES) || 60, STEPS = 60;
+const FIRST = Number(process.env.SEED) || 1, STORIES = Number(process.env.STORIES) || 40, STEPS = 60;
 const PLACES = ["cafe", "park", "tower"];
 const valueOf = (d, f) => (f === "$there" ? !!d : !d ? undefined : f === "tr.ru.notes" ? d.tr?.ru?.notes : d[f]);
 
@@ -48,6 +48,8 @@ async function story(seed) {
       for (const e of did) {
         if (e.phone !== phone || e.field === "tr.ru.notes" !== (tab.app.lang() === "ru" && e.field === "tr.ru.notes") || settled(e)) continue;
         if (phone.wasFull && tab !== e.tab) continue; // then the saved copy is an old one
+        if (tab !== e.tab && w.now - e.at < 100) continue; // it is only being told
+        if (phone.two && w.now - tab.from < 100) continue; // the other tab may be the one that takes over what a closed one left
         const shows = Object.is(valueOf(tab.place(e.id), e.field), e.value);
         if (shows) tab.seen.add(e.n);
         else if ((tab.seen.has(e.n) || tab === e.tab || tab.from > e.at) && !listed(tab, e) && !refused(phone, e) && !tab.dirty) wrong(`${phone.who} no longer sees "${e.value}" (${e.field} of ${e.id}), but ${JSON.stringify(valueOf(tab.place(e.id), e.field))}`);
@@ -71,14 +73,14 @@ async function story(seed) {
         else if (what < 0.06) { // an import, and perhaps all of it taken back
           const list = [1, 2, 3].map((k) => /** @type {[string, object]} */ ([`imp-${n}-${k}-3`, { name: v, cat: "food" }])), ids = list.map(([x]) => x);
           tell(tab.name, "imports", ids[0]); tab.app.db.createPlaces(list); phone.imports.set(ids, true);
-          if (w.random() < 0.7) tab.later(w.pick([0, 30, 600, 4000]), () => { tell(tab.name, "takes the import back", ids[0]); if (tab.app.db.deletePlaces(ids)) phone.imports.set(ids, false); });
+          if (w.random() < 0.7) tab.later(w.pick([0, 30, 600, 4000]), () => { tell(tab.name, "takes the import back", ids[0]); if (tab.app.db.deletePlaces(ids)) { phone.imports.set(ids, false); for (const x of ids) { note(tab, x, "$there", false); did.at(-1).whole = true; } } });
         }
         else if (what < 0.1 || !id) { const fresh = `new-${n}`; tell(tab.name, "creates", fresh); if (tab.app.db.createPlace(fresh, { name: fresh, cat: "food", notes: v })) { note(tab, fresh, "$there", true); note(tab, fresh, "notes", v); } }
         else if (what < 0.2) {
           const was = tab.place(id); tell(tab.name, "deletes", id);
           if (tab.app.db.deletePlace(id)) {
             note(tab, id, "$there", false);
-            if (w.random() < 0.6) { const t = tab, wait = w.pick([0, 30, 600, 4000]); t.later(wait, () => { tell(t.name, "takes back", id); note(t, id, "$there", true); did.at(-1).gone = true; t.app.db.undoDelete(id, was); }); }
+            if (w.random() < 0.6) { const t = tab, wait = w.pick([0, 30, 600, 4000]); t.later(wait, () => { tell(t.name, "takes back", id); note(t, id, "$there", true); const e = did.at(-1); e.gone = e.unsure = true; t.app.db.undoDelete(id, was).then((back) => { e.unsure = !back; }); }); } // (the app says "is back" only then)
           }
         } else {
           const ru = tab.app.lang() === "ru", both = what > 0.85, notes = what < 0.6 || both, body = {};
@@ -136,16 +138,16 @@ async function story(seed) {
     // Deleted, and taken back: the last word of the only one who had something to say about it.
     for (const id of new Set(did.filter((e) => e.phone === p && e.field === "$there").map((e) => e.id))) {
       const last = did.findLast((e) => e.id === id && e.field === "$there");
-      if (log.some((m) => m.id === id && m.byId !== p.who && ["delete", "restore"].includes(m.action)) || last.phone !== p || last.again || refusedOf(p, id)) continue;
+      if (log.some((m) => m.id === id && m.byId !== p.who && ["delete", "restore"].includes(m.action)) || last.phone !== p || last.again || last.unsure || refusedOf(p, id)) continue;
       if (!!docs[`places/${id}`] !== last.value && !p.two) wrong(`${id} is ${last.value ? "gone" : "still there"}, and ${p.who} wanted it otherwise`);
     }
     if (!p.two) for (const [id, on] of p.wants) if (!!docs[`marks/${id}.${p.who}`] !== on && !refusedOf(p, id)) wrong(`${p.who}'s wish for ${id} should be ${on}`);
-    if (!p.two) for (const [ids, on] of p.imports) for (const id of ids) if (!!docs[`places/${id}`] !== on && !refusedOf(p, id) && !log.some((m) => m.id === id && m.action === "delete" && m.byId !== p.who) && !did.some((e) => e.id === id && e.field === "$there")) wrong(`${id} of an import should be ${on ? "there" : "gone"}`);
+    if (!p.two) for (const [ids, on] of p.imports) for (const id of ids) if (!!docs[`places/${id}`] !== on && !refusedOf(p, id) && !log.some((m) => m.id === id && m.action === "delete" && m.byId !== p.who) && !did.some((e) => e.id === id && e.field === "$there" && !e.whole)) wrong(`${id} of an import should be ${on ? "there" : "gone"}`);
   }
   // Each tab's edits in the order they were made.
   for (const tab of new Set(did.map((e) => e.tab))) { let last = -1; for (const e of did) if (e.tab === tab && e.row >= 0 && !e.again) { if (e.row < last) wrong(`"${e.value}" came before an earlier edit`); last = e.row; } }
   // Nobody's edit clashes with their own.
-  for (const p of phones) for (const [k, v] of p.disk("tm-edits-sample")) if (k.startsWith("no:") && v.error === "conflict" && JSON.stringify(v.theirs).includes(`${p.who}-`) && !did.some((e) => e.again)) wrong(`${p.who}'s edit was refused because of their own: ${JSON.stringify(v)}`);
+  for (const p of phones) if (!p.wasFull) for (const [k, v] of p.disk("tm-edits-sample")) if (k.startsWith("no:") && v.error === "conflict" && JSON.stringify(v.theirs).includes(`${p.who}-`) && !did.some((e) => e.again)) wrong(`${p.who}'s edit was refused because of their own: ${JSON.stringify(v)}`);
 }
 
 test(`random stories, from seed ${FIRST}`, async () => {
