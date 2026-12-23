@@ -28,5 +28,5 @@ else
   fi
 fi
 FAILED=$(echo $(cat "$TEMP/failed"))
-[ -z "$FAILED" ] || { echo "════ the end of the server's log"; grep -v '^\[wrangler:info\]' "$LOG" | tail -30; }
+[ -z "$FAILED" ] || { echo "════ the end of the server's log"; grep -v '^\[wrangler:info\]' "$LOG" | grep -iE -A8 'error|uncaught|exception' | tail -40; }
 [ -z "$FAILED" ] && echo "ALL TESTS PASSED" || { echo "FAILED: $FAILED"; exit 1; }

@@ -90,12 +90,13 @@ export async function device({ model = "Pixel 7", worker = false, who = "a stran
   opened.push({ who, ...about });
   return tab({ who, ...about });
 }
+// The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.
+const NO_WORKER = /Worker failed to load/;
 /** Another tab of the same phone. */
 export async function tab(d) {
   const p = await d.ctx.newPage();
-  // (The map's own worker can't load without a connection when the service worker is blocked, as it is in most tests.)
-  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!/^(Error: )?Worker failed to load/.test(what)) d.errors.push(what); });
-  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text())) d.errors.push(m.text()); });
+  p.on("pageerror", (e) => { const what = String(e?.message || e?.stack || e); if (!NO_WORKER.test(what)) d.errors.push(what); });
+  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_|WebSocket connection/.test(m.text()) && !NO_WORKER.test(m.text())) d.errors.push(m.text()); });
   /** What came in over the live connection. */
   const news = /** @type {any[]} */ ([]);
   p.on("websocket", (ws) => ws.on("framereceived", ({ payload }) => { try { news.push(JSON.parse(String(payload))); } catch { /* pong */ } }));
