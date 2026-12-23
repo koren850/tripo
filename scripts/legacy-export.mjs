@@ -5,8 +5,8 @@
 // The folder holds the raw rows of the old tables (schema.sql) as JSON lists, docs.json, activity.json, people.json and
 // blobs.json ({id, type, created_at, n, sha256}), and each photo as blobs/<id>.
 // Whoever imports the zip becomes the old trip's owner. If it had several, say which one.
-// The zip is as private as the trip: keep it out of the repo. Only counts are printed; what could not be converted is listed
-// in <out.zip>.refused.txt.
+// The zip is as private as the trip: keep it out of the repo. Only counts and field names are printed. Everything
+// that did not make it into the zip is listed in <out.zip>.refused.txt, by document and field, and the exit code is then 2.
 import { createHash } from "node:crypto";
 import { closeSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -21,12 +21,48 @@ const same = (name) => name.trim().toLowerCase();
 const madeId = (kind, text) => `${kind}-${createHash("sha256").update(text).digest("hex").slice(0, 16)}`;
 export const reelUrl = (code) => (/^https?:\/\//i.test(code) ? code : `https://www.instagram.com/p/${encodeURIComponent(code)}/`);
 
+/** Holds nothing: leaving it out loses nothing. */
+const empty = (v) => v === null || v === undefined || v === "" || (typeof v === "object" && Object.values(v).every(empty));
+/** Whether `b` is `a`, or `a` with parts left out. */
+const partOf = (b, a) => Object.is(a, b) || (Array.isArray(a) ? Array.isArray(b) && !dropped(a, b).changed
+  : plain(a) && plain(b) && Object.entries(b).every(([k, v]) => Object.hasOwn(a, k) && partOf(v, a[k])));
+/**
+ * What of `before` is not in `after`: {paths: ["sources[1].date", "tr.ru.sub"], changed}. `changed`: `after` has something
+ * that `before` had not, so it is not just `before` with parts left out. A list may have lost items anywhere.
+ */
+function dropped(before, after, path = "") {
+  const paths = [];
+  let changed = false;
+  const inside = (a, b, at) => { const r = dropped(a, b, at); paths.push(...r.paths); changed ||= r.changed; };
+  if (Array.isArray(before) && Array.isArray(after)) {
+    let next = 0;
+    before.forEach((item, i) => {
+      if (next < after.length && partOf(after[next], item)) inside(item, after[next++], `${path}[${i}]`);
+      else if (!empty(item)) paths.push(`${path}[${i}]`);
+    });
+    changed ||= next < after.length;
+  } else if (plain(before) && plain(after)) {
+    for (const [k, v] of Object.entries(before)) {
+      const at = path ? `${path}.${k}` : k;
+      if (Object.hasOwn(after, k)) inside(v, after[k], at);
+      else if (path && plain(v)) inside(v, {}, at); // tr.ru: say which of its texts
+      else if (!empty(v)) paths.push(at);
+    }
+  } else if (!Object.is(before, after)) { paths.push(path); changed = true; }
+  return { paths, changed };
+}
+/** The path for counting: without positions, languages, photo ids, dates and the app's texts. */
+const countedAs = (col, path) => (col === "places" ? "" : `${col}.`) + path
+  .replace(/^tr\.[^.]+/, "tr").replace(/^credits\.[^.]+/, "credits[]").replace(/^open\.except\..*/s, "open.except[]").replace(/^strings\..*/s, "strings[]").replace(/\[\d+\]/g, "[]");
+
 /**
  * The old rows as {trip, people, history} of an archive, and `report`, counts of what was changed or left out.
+ * report.fieldsDropped: what documents of today lost, by field; oldFieldsDropped: the same for deleted documents and old
+ * versions; report.dropped: each of them, with its document. Left out on purpose and not in there: REMOVED_FIELDS.
  * rows: {docs, activity, people, blobs}, as in the backup. owner: the name of the one who will import, if there are several.
  */
 export function convertLegacy({ docs, activity, people, blobs }, { owner } = {}) {
-  const report = { docs: {}, history: 0, people: 0, photos: blobs.length, removedPeople: 0, signInRowsLeftOut: 0, meetPinsLeftOut: 0, creditsFound: 0, photoSourcesCutShort: 0, photosReferredToButMissing: 0, fieldsDropped: {}, refused: [] };
+  const report = { docs: {}, history: 0, people: 0, photos: blobs.length, removedPeople: 0, signInRowsLeftOut: 0, meetPinsLeftOut: 0, creditsFound: 0, photoSourcesCutShort: 0, photosReferredToButMissing: 0, fieldsDropped: {}, oldFieldsDropped: {}, dropped: [], refused: [] };
 
   /* people: names become ids */
   const byName = new Map(), idOf = new Map(), out = [];
@@ -71,10 +107,16 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
 
   const have = new Set(blobs.map((b) => b.id)), missing = new Set(), credited = new Set();
   /** An old place in the new shape. What the new model doesn't know is dropped (by cleanDoc, as in any restore). */
-  const place = (old, live) => {
+  const place = (old, live, lost) => {
     const p = { ...old };
-    for (const k of LISTS) if (Array.isArray(p[k])) p[k] = ids(p[k]);
+    for (const k of REMOVED_FIELDS) delete p[k];
+    for (const k of LISTS) if (Array.isArray(p[k])) {
+      p[k].forEach((n, i) => { if (typeof n !== "string" && !empty(n)) lost.push(`${k}[${i}]`); });
+      p[k] = ids(p[k]);
+    }
     if (Array.isArray(p.reels)) {
+      p.reels.forEach((c, i) => { if (typeof c !== "string" && !empty(c)) lost.push(`reels[${i}]`); });
+      if (!Array.isArray(p.links) && !empty(p.links)) lost.push("links");
       const links = p.reels.filter((c) => typeof c === "string" && c.trim()).map((c) => ({ url: reelUrl(c.trim()), kind: "reel" }));
       const known = new Set((Array.isArray(p.links) ? p.links : []).map((l) => l?.url));
       const all = [...(Array.isArray(p.links) ? p.links : []), ...links.filter((l) => !known.has(l.url))];
@@ -85,15 +127,25 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
       if (live && !have.has(id)) missing.add(id);
       if (!source.has(id)) continue;
       const own = plain(p.credits?.[id]) ? p.credits[id] : {};
+      if (!empty(p.credits?.[id]) && !plain(p.credits[id])) lost.push(`credits.${id}`);
       p.credits = { ...p.credits, [id]: { source: source.get(id), ...own } };
       credited.add(id);
     }
     return p;
   };
-  const convert = (col, id, old, live) => {
+  /** where: what the private list calls it. */
+  const convert = (col, id, old, live, where) => {
     if (!plain(old)) return { error: "invalid_argument", message: "not an object" };
-    const data = col === "places" ? place(old, live) : old, r = cleanDoc(col, id, data);
-    if (live && r.data) for (const k of Object.keys(data)) if (data[k] !== null && !(k in r.data)) report.fieldsDropped[k] = (report.fieldsDropped[k] || 0) + 1;
+    const lost = [], data = col === "places" ? place(old, live, lost) : old, r = cleanDoc(col, id, data);
+    if (!r.data) return r;
+    // "claude" is called "assistant" now
+    lost.push(...dropped(col === "places" && data.by === "claude" ? { ...data, by: "assistant" } : data, r.data).paths);
+    const counts = live ? report.fieldsDropped : report.oldFieldsDropped;
+    for (const path of lost) {
+      const k = countedAs(col, path);
+      counts[k] = (counts[k] || 0) + 1;
+      report.dropped.push(`${where}: ${JSON.stringify(path).slice(1, -1)}`);
+    }
     return r;
   };
 
@@ -102,7 +154,7 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
     if (d.col === "meet") { report.meetPinsLeftOut++; continue; }
     const row = { col: d.col, id: d.id, version: d.version, updated_at: d.updated_at, ...(d.deleted ? { deleted: true } : {}) };
     if (d.deleted && !d.data) { newDocs.push({ ...row, data: null }); continue; }
-    const r = ARCHIVED.includes(d.col) ? convert(d.col, d.id, JSON.parse(d.data), !d.deleted) : { error: "not a collection" };
+    const r = ARCHIVED.includes(d.col) ? convert(d.col, d.id, JSON.parse(d.data), !d.deleted, `${d.col}/${d.id}${d.deleted ? " (deleted)" : ""}`) : { error: "not a collection" };
     if (r.error) { report.refused.push(`${d.col}/${d.id}: ${r.message || r.error}`); continue; }
     newDocs.push({ ...row, data: r.data });
     report.docs[d.col] = (report.docs[d.col] || 0) + 1;
@@ -119,7 +171,7 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
     }
     let data = null;
     if (r.data && r.col !== "meet") {
-      const c = ARCHIVED.includes(r.col) ? convert(r.col, r.doc_id, JSON.parse(r.data), false) : { error: "not a collection" };
+      const c = ARCHIVED.includes(r.col) ? convert(r.col, r.doc_id, JSON.parse(r.data), false, `history row ${r.id} (${r.col}/${r.doc_id})`) : { error: "not a collection" };
       if (c.error) report.refused.push(`history row ${r.id}: ${c.message || c.error}`); else data = c.data;
     }
     history.push({ id: r.id, at: r.at, who_id: r.who ? personId(r.who) : null, who: r.who, action: r.action, col: r.col, doc_id: r.doc_id, name: r.name, changes: r.col === "meet" ? {} : changes, version: r.version ?? null, data });
@@ -162,12 +214,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!dir || !file) { console.error("node scripts/legacy-export.mjs <backup folder> <out.zip> [owner's name]"); process.exit(1); }
   if (!relative(repo, resolve(file)).startsWith("..")) { console.error("Write the zip outside the repo: it holds the trip's private data."); process.exit(1); }
   try {
-    const { refused, ...report } = legacyExport(dir, file, { owner }), list = `${file}.refused.txt`;
+    const { refused, dropped: fields, ...report } = legacyExport(dir, file, { owner }), list = `${file}.refused.txt`;
     rmSync(list, { force: true });
     console.log(JSON.stringify({ ...report, refused: refused.length }, null, 1));
-    if (refused.length) {
-      writeFileSync(list, refused.join("\n") + "\n", { mode: 0o600 });
-      console.error(`${refused.length} documents or old versions could not be converted and are not in the zip. They are listed in ${list}`);
+    if (refused.length || fields.length) {
+      writeFileSync(list, [...refused.map((x) => `not converted: ${x}`), ...fields.map((x) => `left out: ${x}`)].join("\n") + "\n", { mode: 0o600 });
+      console.error(`Not in the zip: ${refused.length} documents or old versions, and ${fields.length} fields or list items of others. They are listed in ${list}`);
       process.exitCode = 2;
     }
   } catch (e) { console.error(e.message); process.exit(1); }

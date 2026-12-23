@@ -11,7 +11,8 @@
 // From "begin" to "finish" the store refuses every edit (meta.importing), so nothing takes the archive's place.
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
- * @typedef {{key: string, seq: number, last: number}} Running  seq: documents above it came with the import
+ * @typedef {{key: string, seq: number, last: number, again?: boolean}} Running  seq: documents above it came with the import.
+ *   again: this archive was imported here before, so its history may be here already
  */
 import { BLOB_ID, LIMITS, PERSON_ID, ROLES, fail, isFresh } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
@@ -132,25 +133,35 @@ const notRunning = () => fail("invalid_argument", "no import of this archive is 
 function begin(db, actor, { key, last, bytes }, byToken, at) {
   if (!Number.isSafeInteger(last) || last < 0 || !(bytes >= 0)) return fail("invalid_argument", "last, bytes");
   const before = getJson(db, "imported"), run = getJson(db, "importing");
+  let again = !!run?.again;
   if (!run) {
-    if (before?.key === key) return { ok: true, done: true, result: before.result };
-    if (byToken && getJson(db, "import_token")?.used) return fail("unauthorized"); // one import each
-    if (hasPlaces(db)) return fail("exists", "this trip has places already: import into a new trip");
-    if (Number(getMeta(db, "bytes") || 0) + bytes > LIMITS.tripBytes) return fail("quota");
+    const used = byToken && !!getJson(db, "import_token")?.used, full = hasPlaces(db);
+    again = before?.key === key;
+    // Finished before: say so, with the counts of then. When its places are gone since, it is imported again.
+    if (again && (full || used)) return { ok: true, done: true, alreadyImported: before.at, result: before.result };
+    if (used) return fail("unauthorized"); // one import each
+    if (full) return fail("exists", "this trip has places already: import into a new trip");
+    // the photos still here from the last time are not sent again
+    const here = again ? Number(/** @type {any} */ (db.all("SELECT COALESCE(SUM(size), 0) AS n FROM blobs")[0]).n) : 0;
+    if (Number(getMeta(db, "bytes") || 0) + Math.max(0, bytes - here) > LIMITS.tripBytes) return fail("quota");
     db.tx(() => {
       // The archive's history keeps its ids, so what happened here so far moves behind it. Those document versions are not
       // the archive's: without a number nobody's edit is compared with them, and they can still be restored.
       const max = Number(/** @type {any} */ (db.all("SELECT COALESCE(MAX(id), 0) AS n FROM activity")[0]).n);
-      db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version END", Math.max(last, max));
+      // The second time that has been done: only what happened since loses its version numbers.
+      if (again) db.run("UPDATE activity SET version = NULL WHERE id > ? AND col != 'people'", last);
+      else db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version END", Math.max(last, max));
       // Its id also makes sure that a row added during the import (a sign-in) lands behind the archive's.
-      db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", last + Math.max(last, max) + 1, at, actor.id, actor.name);
+      db.run("INSERT INTO activity (id, at, who_id, who, action, col, doc_id) VALUES (?, ?, ?, ?, 'import', 'trip', 'config')", (again ? 0 : last) + Math.max(last, max) + 1, at, actor.id, actor.name);
       addBytes(db, byteLength("{}")); // its empty list of changes
-      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last }));
+      setMeta(db, "importing", JSON.stringify({ key, seq: Number(getMeta(db, "seq") || 0), last, ...(again ? { again } : {}) }));
+      setMeta(db, "imported", null);
     });
   } else if (run.key !== key) return fail("exists", "an import of another file was begun here: finish that one, or use a new trip");
   return {
     ok: true,
-    history: /** @type {any} */ (db.all("SELECT COALESCE(MAX(id), 0) AS n FROM activity WHERE id <= ?", last)[0]).n,
+    // the second time every row is offered, and takeHistory passes over those that are here
+    history: again ? 0 : /** @type {any} */ (db.all("SELECT COALESCE(MAX(id), 0) AS n FROM activity WHERE id <= ?", last)[0]).n,
     media: db.all("SELECT id FROM blobs").map((r) => r.id),
   };
 }
