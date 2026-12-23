@@ -185,7 +185,7 @@ test("an owner back with a code: the edit waits for the passkey, also after a re
   await tap(page, "a2", "#tDone");
   await until("it waits", async () => (await edits(page, A.id)).length === 1);
   ok(await (await same()).call("DELETE", `/t/${A.id}/api/me`));
-  await page.locator(".signedout").waitFor();
+  await page.locator(".getin").waitFor();
 
   block = false;
   await withCode();
@@ -371,8 +371,8 @@ test("signed out: the copy goes, unsent edits stay and are sent after signing in
   await tap(page, "a3", "#tDone");
   await until("it waits", async () => (await edits(page, A.id)).length === 1);
   ok(await A.api(A.owner, "POST", `people/${who.person.id}/signout`, {}));
-  await page.locator(".signedout").waitFor();
-  assert.match(await page.locator(".signedout").innerText(), /not sent yet/);
+  await page.locator(".getin").waitFor();
+  assert.match(await page.locator(".getin").innerText(), /not sent yet/);
   assert.equal((await edits(page, A.id)).length, 1);
   const kept = await page.evaluate((id) => new Promise((done) => { const r = indexedDB.open(`tm-${id}`); r.onsuccess = () => { const g = r.result.transaction("kv").objectStore("kv").count(); g.onsuccess = () => { r.result.close(); done(g.result); }; }; }), A.id);
   assert.equal(kept, 0);

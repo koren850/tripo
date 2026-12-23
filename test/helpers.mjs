@@ -3,7 +3,7 @@
 import { existsSync, openAsBlob, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join as path } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { chromium, devices } from "playwright";
+import { chromium, devices, webkit } from "playwright";
 import sharp from "sharp";
 import { importTrip, openArchive } from "../lib/archive.js";
 import { BASE, addPerson, newHost, newTrip, ok as must, phone } from "./api/helpers.mjs";
@@ -35,7 +35,9 @@ export async function until(fn, ms = 20_000) {
 /* ---------- the browser ---------- */
 // Whatever is not answered by the stubs must not get out either: in this browser only the site under test has an address
 // (test/trip-config.mjs also runs against a real one).
-export const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
+// TEST_BROWSER=webkit: the engine of Safari, which has no such switch; there the stubs alone keep the test inside.
+export const WEBKIT = process.env.TEST_BROWSER === "webkit";
+export const browser = WEBKIT ? await webkit.launch() : await chromium.launch({ args: [`--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(BASE).hostname}`, "--enable-unsafe-swiftshader"] });
 const opened = [];
 /** Close, report, and end the process. Errors on a page and requests to unknown outside hosts count as failures. */
 export async function done() {
@@ -86,7 +88,7 @@ function pageOf(p, who) {
  * worker run (offline tests); otherwise it is blocked, which keeps tests light.
  */
 export async function device({ model = "Pixel 7", worker = false, who = "a stranger", ...options } = {}) {
-  const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ...options });
+  const ctx = await browser.newContext({ ...devices[model], serviceWorkers: worker ? "allow" : "block", ignoreHTTPSErrors: WEBKIT, ...options });
   const about = { ctx, outside: await stubOutside(ctx, BASE), errors: /** @type {string[]} */ ([]), trip: /** @type {any} */ (null), api: /** @type {any} */ (null) };
   opened.push({ who, ...about });
   return tab({ who, ...about });
