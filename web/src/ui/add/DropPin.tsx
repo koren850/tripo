@@ -11,7 +11,7 @@ import { useT } from "../../i18n";
 
 /** A point on the map. */
 export type At = { lat: number; lng: number };
-/** The open map (map/MapView.tsx puts it there). */
+/** The open map (map/useLeafletMap.ts puts it there). */
 const theMap = () => (window as { __map?: L.Map }).__map;
 /** Half the width of the panel on a wide screen: the free part of the map has its middle that much to the right. */
 const HALF_PANEL = 217;

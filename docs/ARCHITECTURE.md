@@ -41,20 +41,24 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `worker/router.js` | Finds the handler for a method and path |
 | `worker/routes/` | The API, one file per subject. `setup.js` is the host's |
 | `worker/mcp/` | The connector for assistants: its tools and instructions |
-| `worker/auth.js`, `passkeys.js`, `tokens.js` | Sessions, invitations, passkeys |
+| `worker/http.js` | What the routes share: answers, reading a body, who is asking now, the shape of an owner's change |
+| `worker/auth.js`, `join-page.js`, `passkeys.js`, `tokens.js` | Sessions, invitations and their page (`/join`), passkeys |
 | `worker/registry.js` | The list of trips, page addresses, the host, codes and limits on guessing |
 | `worker/headers.js`, `look.js` | Security headers; how the pages made by the Worker look (`/join`, `/setup`) |
 | `lib/` | Rules shared by app, Worker and scripts ([below](#the-shared-files-in-lib)) |
-| `web/src/data/` | The app's data: `sync.ts`, `outbox.ts` (unsent edits), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
-| `web/src/map/` | The map, its source and "save offline" |
-| `web/src/ui/`, `web/src/styles/`, `web/src/i18n/` | Screens, styles (tokens first), languages |
+| `web/src/data/` | The app's data. `sync.ts` tells the life of an edit and brings in what changed; beside it `memory.ts` (the documents of the open trip), `edits.ts` (what a screen can change), `outbox.ts` (unsent edits), `send.ts` (sending them), `publish.ts` (from the documents to the screens), `live.ts` (the live connection), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
+| `web/src/lib/` | What the screens and the map share, without a screen: places, stays, distances, search, which places show, focus |
+| `web/src/map/` | The map: `MapView.tsx` puts its parts together, each a file of its own; its source and "save offline" |
+| `web/src/ui/` | The screens, with a folder for the parts of the big ones: `list/`, `detail/` (a place's page), `add/` (the place form, import from a file), `activity/` (the history), `people/`, `admin/` (the settings), `home/`, `sheet/` (the drawer) |
+| `web/src/styles/`, `web/src/i18n/` | Styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
-| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version) |
+| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). For the build: `build/` |
 | `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
 ### The shared files in lib
 - `schema.js`: documents, roles, limits
+- `tables.js`: the database tables, as `schema.js` passes them on
 - `shared.js`: settings and categories
 - `merge.js`: partial edits
 - `archive.js`: export and import
@@ -62,11 +66,12 @@ to look for what](#i-want-to-change-where-do-i-look).
 - `geo.js`: map services and maths
 - `maplink.js`: pins in pasted links
 - `brand.js`: the name
+- `util.js`: small helpers
 
 ## I want to change… where do I look?
 | I want to change… | Look at |
 |---|---|
-| what a place can hold | `PLACE_FIELDS` in `lib/schema.js`; the form `web/src/ui/PlaceForm.tsx`; the page `web/src/ui/detail/` |
+| what a place can hold | `PLACE_FIELDS` in `lib/schema.js`; the form `web/src/ui/PlaceForm.tsx`, its longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/` |
 | who may do what | `canWrite` in `lib/schema.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
 | a setting of a trip | `checkTripConfig` in `lib/shared.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
 | categories, templates, icons | `lib/shared.js`, `lib/presets.js`, `web/src/lib/places.ts` |
@@ -75,11 +80,11 @@ to look for what](#i-want-to-change-where-do-i-look).
 | a tool of the connector | `worker/mcp/tools/`; [how](CONNECTOR.md#adding-a-tool) |
 | what assistants are told | `worker/mcp/instructions.js` |
 | signing in, invitations | `worker/auth.js`, `worker/trip/people.js`, `worker/passkeys.js`; [the rules](CONTRACTS.md#signing-in) |
-| the database tables | `TABLES_SQL` in `lib/schema.js`, and a new entry in `worker/trip/migrations.js`; [the tables](CONTRACTS.md#database-tables) |
-| what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/object.js`, `connect` in `web/src/data/sync.ts` |
-| edits without a connection | `web/src/data/outbox.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
+| the database tables | `TABLES_SQL` in `lib/tables.js` says what is there; a change is a new entry in `worker/trip/migrations.js`; [the tables](CONTRACTS.md#database-tables) |
+| what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/object.js`, `connect` in `web/src/data/live.ts` |
+| edits without a connection | `web/src/data/outbox.ts`, `web/src/data/send.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
 | the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts` |
-| the pins | `web/src/map/MapView.tsx`, `web/src/map/declutter.ts` |
+| the pins | `web/src/map/usePins.ts` (which and in what order), `web/src/map/pinLayer.ts` (drawing them), `web/src/map/declutter.ts` (close together), `web/src/map/sprites.ts` (their looks) |
 | the look of the map, or its service | `web/src/map/source.ts`, `web/src/map/provider.ts`, `lib/geo.js` |
 | colours, spacing, fonts | `web/src/styles/` |
 | a text, a language | `t("…")` where it stands; `translations/` |
@@ -145,7 +150,7 @@ instructions list them. A template is a set of such settings.
 
 ## Stays
 A stay is a place with `cat: "stay"`, the people who sleep there (`guests`) and optionally dates. Each person's home,
-from which distances are measured, is `homeOf` in `web/src/lib/places.ts`: of the stays that list them (else all), the
+from which distances are measured, is `homeOf` in `web/src/lib/stays.ts`: of the stays that list them (else all), the
 dated one they are in today (of several, the one that began last), else one without dates, else the next one, else the
 last.
 

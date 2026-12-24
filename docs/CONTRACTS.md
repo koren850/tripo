@@ -394,8 +394,8 @@ of code as the write, with no wait between them:
 
 | In | Function |
 |---|---|
-| routes that write documents or photos, and your own language | `callerNow` (`worker/routes/doc.js`) |
-| an owner's routes | `ownerCheck` (`worker/trip/people.js`), mostly through `ownerRoute` |
+| routes that write documents or photos, and your own language | `callerNow` (`worker/http.js`) |
+| an owner's routes | `ownerCheck` (`worker/trip/people.js`), mostly through `ownerRoute` (`worker/http.js`) |
 | passkeys | `mine` (`worker/routes/passkeys.js`) |
 | the import | `importer` (`worker/routes/archive.js`) |
 | the connector | `stillHere` (`worker/mcp/common.js`) |
@@ -493,7 +493,7 @@ that is not enough. Who changed what, and when, always stays. If that frees too 
 versions, and the photos that only they name go for good.
 
 ## Database tables
-Each object has its own SQLite database. The statements are `TABLES_SQL` (a trip) and `REGISTRY_SQL` in `lib/schema.js`.
+Each object has its own SQLite database. The statements are `TABLES_SQL` (a trip) and `REGISTRY_SQL` in `lib/tables.js`.
 They are migration 1. A change of the tables is a new entry in `worker/trip/migrations.js`, or in `worker/registry.js`,
 never a change of an old one, because sites that are online have already run it. An object brings itself up to date on
 its first request. An object without tables is a trip that doesn't exist: it answers 404 and writes nothing.

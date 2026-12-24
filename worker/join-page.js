@@ -7,7 +7,7 @@ import { randomText } from "./tokens.js";
 import { personOf } from "./trip/people.js";
 /** @typedef {import("../lib/schema.js").DB} DB @typedef {import("./trip/people.js").Invite} Invite */
 
-/** The texts of the page, for the list of what to translate (vite.config.ts reads such lists). */
+/** The texts of the page, for the list of what to translate (scripts/build/i18n-keys.ts reads such lists). */
 export const SERVER_KEYS = [
   "Join the trip",
   "You’re invited, {name}",

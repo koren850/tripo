@@ -9,17 +9,17 @@ address](#the-page-address) · [For the tests](#for-the-tests) · [The map and t
 service worker](#the-service-worker)
 
 ## From an edit to the server
-1. A screen calls `db.patchPlace(…)` or a function like it (`web/src/data/sync.ts`).
+1. A screen calls `db.patchPlace(…)` or a function like it (`web/src/data/edits.ts`).
 2. The edit is shown at once, and saved in the **outbox** (`web/src/data/outbox.ts`), with a random id (`x-op-id`) and
    the id of the person who made it. An edit is never sent under someone else's name.
-3. `flush()` sends the edits one after another, in the order they were made. Several patches to one document become one
+3. `flush()` (`web/src/data/send.ts`) sends the edits one after another, in the order they were made. Several patches to one document become one
    while they wait. A request that has started is never changed again.
 4. Saved: the document it became is kept on the phone (`persistDoc` in `sync.ts`, a `doc:…` record beside the saved
    copy), other tabs are told of it, and only then the edit leaves the outbox. So at every moment the screen and the
    next start have the edit from one of the two. If later edits of the same guarded text wait, they get the new version
    as their base. Otherwise a person's own first edit would refuse their second.
 5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an
-   import runs, and until an owner has used the passkey (`held` in `sync.ts`).
+   import runs, and until an owner has used the passkey (`held` in `send.ts`).
 6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a
    conflict, both texts are shown. After a 403 the app first asks what this person may do now. If it is allowed by then
    (a role or an archived trip changed while the request was on its way), the edit is sent once more, and only the
@@ -111,12 +111,12 @@ because functions that are not components read them, for each pin and row:
 | `HERE` (which trip this page is) | `web/src/data/here.ts` | `findTrip`, once, before the first render |
 | `TRIP` (the settings) | `web/src/lib/trip.ts` | `setTrip` |
 | `CATS`, `SUBS`, `FIELDS`, `QUICK`, `TRIP_IDEAS` | `web/src/lib/places.ts` | `setCategories` |
-| `HOME` (your stay) | `web/src/lib/places.ts` | `setHome` |
-| `PHONE` (where the phone is) | `web/src/lib/places.ts` | `web/src/lib/locate.ts` |
+| `HOME` (your stay) | `web/src/lib/distance.ts` | `setHome` |
+| `PHONE` (where the phone is) | `web/src/lib/distance.ts` | `web/src/lib/locate.ts` |
 | the texts of the language | `web/src/i18n/index.ts` | `setLang`, `dictChanged` |
 
 **React doesn't see such a change.** The code that makes it must change something in the store right after it, so that
-the screen is drawn again: `publish()` in `sync.ts` sets new `places` and `trip`, a new home sets `homeId`, a language
+the screen is drawn again: `publish()` in `web/src/data/publish.ts` sets new `places` and `trip`, a new home sets `homeId`, a language
 sets `dictTick`, and the phone's position sets `from` in `useLoc`. So a component that shows one of these values must
 also use the matching one from the store (for texts: `useT()` or `useLangKey()`).
 
@@ -124,7 +124,7 @@ also use the matching one from the store (for texts: `useT()` or `useLangKey()`)
 `static/start.js`, which the page loads before the app, listens to two events of `web/src/main.tsx`: `tm:started`, and
 `tm:failed` when a part of the app didn't come. It then loads the page again.
 
-Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/MapView.tsx`) listens to
+Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/useMapMoves.ts`) listens to
 both.
 
 | Event | Sent by | The map |

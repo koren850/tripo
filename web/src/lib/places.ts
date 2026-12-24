@@ -242,7 +242,7 @@ const AUTO = [
 /** A colour for a category without its own. */
 export const autoColor = (key: string) => AUTO[hash(key) % AUTO.length];
 /** The category colour: its own (the defaults have theirs in lib/shared.js), else one picked from its key. Stays follow
- *  the theme (styles.css --c-stay). */
+ *  the theme (styles/tokens.css --c-stay). */
 export const categoryColor = (c?: string) => {
   const key = catOf(c);
   return CATS[key]?.color || (key === "stay" ? "var(--c-stay)" : autoColor(key));

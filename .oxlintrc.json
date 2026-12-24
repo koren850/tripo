@@ -14,13 +14,7 @@
       "files": ["web/**"],
       "plugins": ["react"],
       "rules": {
-        "react/rules-of-hooks": "error",
-        // to do: remove these two lines when npm run lint shows no warnings any more
-        "no-unused-vars": [
-          "warn",
-          { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "ignoreRestSiblings": true }
-        ],
-        "prefer-const": ["warn", { "destructuring": "all" }]
+        "react/rules-of-hooks": "error"
       }
     }
   ],

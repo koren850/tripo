@@ -247,7 +247,7 @@ the path after `/api/`. `:name` stands for one part of the path. A new file is a
 ```
 1. `worker/trip/object.js` has already checked who is asking (`actor`), the rates, and whether the trip takes changes. A
    route that must also work in an archived trip goes in `ALWAYS`.
-2. Check the role. For owners, wrap the handler in `ownerRoute` (`worker/routes/people.js`).
+2. Check the role. For owners, wrap the handler in `ownerRoute` (`worker/http.js`).
 3. Read the body with `readBody`, which limits its size.
 4. **After the last `await`, ask again who is calling**, in the same stretch of code as the write ([why, and with
    what](CONTRACTS.md#who-is-asking-asked-again)).
@@ -282,7 +282,7 @@ In a route, `broadcast(message, filter)` sends to the clients that `filter` pick
 `client = {personId, role, sessionId, people}`. The message `{type: "kick", sids}` is not sent to anyone: it makes the
 object close the sockets of those sessions.
 
-**What the app does with it** (`web/src/data/sync.ts`): it sends `ping` every 25 seconds and expects an answer within 10.
+**What the app does with it** (`web/src/data/live.ts`): it sends `ping` every 25 seconds and expects an answer within 10.
 When the connection breaks, it tries again after 1 second, then more slowly, up to 30 seconds. A gap in `seq` means that
 something was missed, so it asks `GET docs?since=`. While there is no socket, it asks every 60 seconds.
 

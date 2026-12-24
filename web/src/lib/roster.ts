@@ -4,7 +4,7 @@ import { useApp } from "../data/store";
 
 /** Someone who is on the trip now. */
 export type Member = { id: string; name: string };
-// sync.ts publishes these two with the other data (GET docs: roster, me.id).
+// publish.ts publishes these two with the other data (GET docs: roster, me.id).
 type Published = { roster?: Member[]; meId?: string | null };
 const NOBODY: Member[] = [];
 const rosterOf = (s: object) => (s as Published).roster ?? NOBODY;

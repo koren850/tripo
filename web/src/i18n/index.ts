@@ -33,14 +33,14 @@ export function markPage() {
   const html = document.documentElement;
   html.lang = current;
   html.dir = isRtl(current) ? "rtl" : "ltr";
-  // Headings use a Latin-only display font; other scripts get the body font (see styles.css).
+  // Headings use a Latin-only display font; other scripts get the body font (see styles/tokens.css).
   html.dataset.script =
     current !== "en" && /[^\u0000-\u024F\u1E00-\u1EFF\s\p{P}]/u.test(langName(current)) ? "other" : "latin";
 }
 /** A language's name in itself ("Русский"), from the trip's languages; the code until they are known. */
 const langName = (code: string) => useApp.getState().langs.find((x) => x.code === code)?.name || code;
 let source: (lang: string) => Record<string, string> | null = () => null;
-/** sync.ts tells us where the trip's dictionaries are (its local copy of the database). */
+/** publish.ts tells us where the trip's dictionaries are (its local copy of the database). */
 export const dictSource = (f: typeof source) => {
   source = f;
 };
