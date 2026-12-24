@@ -127,6 +127,21 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await A.ctx.route("**/api/docs?*", async (r) => { const response = await r.fetch(); await sleep(1500); await r.fulfill({ response }); });
   await A.ctx.setOffline(false); await A.live(); await sleep(3000);
   ok("online again it stays, and the person's other devices follow", await until(async () => await known() === "ru") && await shown() === "ru", `${await shown()}, server: ${await known()}`);
+  await A.ctx.unrouteAll({ behavior: "ignoreErrors" });
+  // Two tabs: chosen in one, which is closed before there is a connection. The other one still shows the language before.
+  const B = await tab(A); await B.p.goto(page); await B.loaded(); await B.live();
+  if (!await A.count('#sheet button[lang="en"]')) await A.click("#tripBtn2");
+  await A.ctx.setOffline(true); await A.click('#sheet button[lang="en"]'); await until(async () => await shown() === "en"); await A.p.close();
+  await A.ctx.setOffline(false);
+  const other = must(await t.api(t.owner, "POST", "people", { name: "Noa", role: "editor", lang: "en" })); 
+  must(await t.api(t.owner, "PATCH", "doc/places/tasca", { for: [other.person.id] })); // a name that tab doesn't know: it asks, and hears who it is
+  ok("the other tab tells which language was chosen, not its own", await until(async () => await known() === "en", 8000), await known());
+  // Chosen offline by one person; then somebody else signs in on this phone, whose language it isn't.
+  await B.p.reload(); await B.loaded(); await B.live(); await B.click("#tripBtn2"); await A.ctx.setOffline(true); await B.click('#sheet button[lang="ru"]');
+  await B.until(() => document.documentElement.lang === "ru"); await B.p.goto("about:blank"); await A.ctx.setOffline(false);
+  await press(B, other.join); await B.loaded(); await B.live(); await sleep(1500);
+  const noa = must(await t.api(t.owner, "GET", "people")).find((x) => x.name === "Noa");
+  ok("somebody else signs in here: their own language stays as it was", noa.lang === "en" && await B.until(() => document.documentElement.lang === "en", undefined, 5000), `${noa.lang}`);
   await A.ctx.close();
 }
 
@@ -150,24 +165,26 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
 {
   const A = await open(t, "anna", { worker: true }), B = await tab(A); await hasWorker(A);
   await A.p.reload(); await A.loaded(); await B.p.goto(page); await B.loaded();
-  const slow = async (r) => { await sleep(150); await r.fallback(); };
-  await A.ctx.route(/\.pbf/, slow);
+  // The map's files come when the test says so.
+  let come = () => {}, gate = Promise.resolve(); const hold = () => { gate = new Promise((r) => { come = () => r(undefined); }); };
+  await A.ctx.route(/\.pbf/, async (r) => { await gate; await r.fallback(); });
+  hold();
   await A.p.touchscreen.tap(200, 200); if (!await A.count("#offPanel")) await A.click("#offBtn");
   await A.click("#mapSave"); await sleep(800);
   await A.p.evaluate(() => { /** @type {any} */ (window).__same = true; navigator.serviceWorker.dispatchEvent(new Event("controllerchange")); Object.defineProperty(document, "visibilityState", { get: () => "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
   await sleep(1500);
   const same = () => A.p.evaluate(() => /** @type {any} */ (window).__same === true);
   ok("a new version waits while the map is being saved", await same() && await A.count("#mapStop") === 1);
-  await A.ctx.unroute(/\.pbf/, slow);
+  come();
   ok("…and comes when it is", await A.until(() => !(/** @type {any} */ (window).__same), undefined, 60_000) && await A.loaded() && (await savedMapFiles(A)).some((f) => /"state":"saved"/.test(f)));
   await B.click("#offBtn"); await B.click("#mapRemove"); await until(async () => !(await savedMapFiles(B)).length);
   await A.click("#offBtn");
   ok("removed in another tab: this one offers to save it again", await A.has("#mapSave") && await A.gone("#mapRemove"), await A.text("#offPanel"));
-  await A.ctx.route(/\.pbf/, slow); await A.click("#mapSave"); await sleep(1000);
-  await B.p.reload(); await B.loaded(); await B.click("#offBtn"); await B.click("#mapRemove");
+  await B.p.reload(); await B.loaded();
+  hold(); await A.click("#mapSave"); await A.has("#mapStop"); await sleep(500);
+  await B.click("#offBtn"); await B.click("#mapRemove"); await until(async () => !(await savedMapFiles(B)).length); come();
   await A.gone("#mapStop", 60_000);
   ok("removed while this tab was saving: it doesn't say that the map is saved", !(await A.toasts()).some((x) => /map is saved/.test(x)) && !(await savedMapFiles(A)).length && await A.has("#mapSave"), JSON.stringify(await A.toasts()));
-  await A.ctx.unroute(/\.pbf/, slow);
   ok("saved", await saveMap(A));
   must(await t.api(t.owner, "PATCH", "doc/trip/config", { bounds: [[35, -12], [43, -5]], offline: { bounds: [[36, -11], [42, -6]] } }));
   ok("the trip's area grew too big to save: it says so", await A.says("#offPanel", "too big"), await A.text("#offPanel"));

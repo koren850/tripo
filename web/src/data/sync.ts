@@ -128,7 +128,7 @@ let langLocal = false; // chosen on this device during this session: don't let a
 export async function chooseLang(l: string) {
   if (!isLang(l)) return;
   langLocal = true;
-  local.set("lang", l); local.set("langNew", "1");
+  local.set("lang", l); local.set("langNew", useApp.getState().meId || "");
   await setLang(l);
   lastStrings = null; publish();
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
@@ -136,14 +136,15 @@ export async function chooseLang(l: string) {
 }
 let telling = "";
 /** Save the chosen language to the person, so that their other devices follow. Until the server has it, it stays noted
- *  (langNew): chosen without a connection, it must not give way to the older one at the next start. */
+ *  (langNew: who chose it): chosen without a connection, it must not give way to the older one at the next start. It may have
+ *  been chosen in another tab, so it is the noted one that is sent, not this tab's. */
 function tellLang() {
-  const l = lang();
+  const l = local.get("lang") || lang(), told = () => { if (telling === l) telling = ""; };
   if (telling === l) return;
   telling = l;
-  langLocal = true; // an answer asked for before this one arrived may still name the older language
-  call("POST", "me", { lang: l }).then(() => { if (lang() === l) local.set("langNew", ""); telling = ""; },
-    (e) => { if (!(e.status >= 400 && e.status < 500) || e.status === 429 || e.code === "unavailable") telling = ""; }); // (refused: not again until the next start)
+  if (l === lang()) langLocal = true; // an answer asked for before this one arrived may still name the older language
+  call("POST", "me", { lang: l }).then(() => { if ((local.get("lang") || lang()) === l) local.set("langNew", ""); told(); },
+    (e) => { if (!(e.status >= 400 && e.status < 500) || e.status === 429 || e.code === "unavailable") told(); }); // (refused: not again until the next start)
 }
 
 let prevHome: { lat?: number | null; lng?: number | null } = {};
@@ -230,7 +231,9 @@ function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; impor
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (changed) publish();
   if (changed || may || first) flush(); // edits may have been waiting to know who is signed in, or for the passkey
-  if (local.get("langNew") === "1") { tellLang(); return false; }
+  const chose = local.get("langNew");
+  if (chose === me.id) { tellLang(); return false; }
+  if (chose) local.set("langNew", ""); // somebody else, who was signed in here before
   // The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
   if (isLang(j.lang) && (j.lang === "en" || docs.get(pathOf("i18n", j.lang))?.data) && j.lang !== lang() && !langLocal) {
     local.set("lang", j.lang);

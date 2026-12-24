@@ -48,7 +48,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | Key | Holds |
 |---|---|
 | `lang` | The person's language here |
-| `langNew` | `1`: it was chosen here, and the server hasn't heard of it yet |
+| `langNew` | The id of the person who chose it here, until the server has heard of it |
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
 | `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
