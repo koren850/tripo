@@ -13,7 +13,10 @@ export const set = async (k, v) => { fail("set"); disk.set(k, structuredClone(v)
 export const del = async (k) => { fail("del"); disk.delete(k); };`;
 const url = "data:text/javascript," + encodeURIComponent(stub);
 registerHooks({
-  resolve: (s, c, next) => (s === "idb-keyval" || s === "./idb" ? { url, shortCircuit: true } : next(s, c)),
+  resolve: (s, c, next) => {
+    if (s === "idb-keyval" || s === "../idb") return { url, shortCircuit: true };
+    return next(s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/") ? `${s}.ts` : s, c);
+  },
 });
 const { disk, ctl, opened } = await import(url);
 const box = await import("../../web/src/data/outbox.ts");

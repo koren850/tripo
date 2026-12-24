@@ -57,7 +57,8 @@ const bundled = await build({
     {
       name: "phone",
       enforce: "pre",
-      resolveId: (id) => (id.endsWith(ENTRY) ? ENTRY : id === "idb-keyval" || id === "./idb" ? IDB : undefined),
+      resolveId: (id) =>
+        id.endsWith(ENTRY) ? ENTRY : id === "idb-keyval" || /^\.\.?\/idb$/.test(id) ? IDB : undefined,
       load: (id) =>
         id === ENTRY
           ? `export { useApp } from "${web}data/store.ts"; export { lang, setLang } from "${web}i18n/index.ts"; export * from "${web}data/sync.ts"; export { HERE } from "${web}data/here.ts";`
