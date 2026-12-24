@@ -279,3 +279,36 @@ test("the first trip info of a new trip, written twice before the first is saved
     assert.deepEqual([w.docs()["trip/brief"].text, refused(anna).map((r) => r.error)], other ? ["cem", ["conflict", "conflict"]] : ["two", []]);
   }
 });
+
+test("the database refuses an edit and there is no room for all that waits: the edit's own note stays, and is queued at the next start", async () => {
+  const { w, anna, tab, notes } = await setup();
+  anna.line(false); anna.full = true;
+  tab.app.db.patchPlace("cafe", { notes: "typed" }); // noted at once
+  anna.shelfFull = true;
+  await w.run(1000);
+  tab.close(); anna.full = anna.shelfFull = false; anna.line(true); anna.open();
+  await w.run(20_000);
+  assert.deepEqual([notes(), [...anna.shelf.keys()].filter((k) => k.startsWith("tm-edits-"))], ["typed", []]);
+});
+
+test("a tab opened later closes with an edit it could not store: the one that was open before takes it over", async () => {
+  const { w, anna, tab } = await setup();
+  const second = anna.open();
+  await w.run(10_000);
+  anna.line(false); anna.full = true;
+  second.app.db.patchPlace("cafe", { notes: "typed" });
+  await w.run(1000);
+  second.close();
+  await w.run(1000);
+  assert.deepEqual([tab.state.pending, tab.place("cafe").notes], [1, "typed"]);
+});
+
+test("a tab that opens while another one sends an edit shows it from the start", async () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    const { w, anna, tab } = await setup(seed);
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(w.some(20, 700));
+    const second = anna.open();
+    await w.run(3000, () => { if (second.state.loaded) assert.equal(second.place("cafe").notes, "typed", `seed ${seed}`); });
+  }
+});

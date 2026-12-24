@@ -109,6 +109,8 @@ async function story(seed) {
     else if (r < 0.97) { if (phone.two) continue; // two tabs, each with edits that only it knows, have no order between them
       phone.full = !phone.full; phone.wasFull = true; tell(phone.who, "storage", phone.full ? "refuses" : "works"); }
     else if (r < 0.98) { phone.broken = !phone.broken; tell(phone.who, "server", phone.broken ? "answers 503" : "works"); }
+    else if (r < 0.985) { phone.noLive = !phone.noLive; tell(phone.who, phone.noLive ? "gets no live connection" : "gets a live connection again"); if (phone.noLive) for (const s of [...w.sockets]) if (s.tab.phone === phone) s.end(); }
+    else if (tab.state.rejected.length && w.random() < 0.3) { const x = tab.state.rejected[0]; tell(tab.name, "discards", x.id); for (const e of did) if (e.id === x.id && e.phone === phone) e.gone = e.again = true; tab.app.db.discard(x.key); }
     else if (tab.state.rejected.length) { const x = tab.state.rejected[0]; tell(tab.name, "sends again", x.id, x.error); for (const e of did) if (e.id === x.id && e.phone === phone) { e.gone = true; e.again = true; } tab.app.db.retry(x.key); }
     watch();
     await w.run(w.pick([0, 1, 5, 20, 100, 400, 2000, 2000, 20_000]), watch);
@@ -117,7 +119,7 @@ async function story(seed) {
   if (w.imports) w.importing(false);
   if (anna.passkey) { anna.passkey = ""; anna.role = "owner"; }
   w.broadcast({ type: "people" });
-  for (const p of phones) { p.line(true); p.loseNext = 0; p.full = p.broken = false; if (!p.tabs.length) open(p); for (const t of p.tabs) t.show(true); }
+  for (const p of phones) { p.line(true); p.loseNext = 0; p.full = p.broken = p.noLive = false; if (!p.tabs.length) open(p); for (const t of p.tabs) t.show(true); }
   await w.run(200_000, watch);
   // What the storage refused at the time is put right at the next start.
   for (const p of phones) if (p.wasFull) { for (const t of [...p.tabs]) t.close(); open(p); }

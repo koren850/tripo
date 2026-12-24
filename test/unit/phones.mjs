@@ -111,6 +111,7 @@ export class Phone {
   full = false;                // the database refuses to write
   shelfFull = false;           // localStorage too
   broken = false;              // the server answers 503
+  noLive = false;              // no live connection is possible, only requests
   passkey = "";                // what the server asks of an owner: "create" or "confirm"
   slow = 1;
   /** @type {Map<string, Map<string, any>>} */ disks = new Map();
@@ -235,7 +236,7 @@ const socketOf = (tab) => class Socket {
     tab.later(w.some(5, 400), async () => {
       if (!p.reach) { if (!p.onLine) this.end(); return; } // else it tries for a long time
       if (this.readyState) return;
-      if (!p.who || p.broken || getMeta(w.db, "status") === "deleted") return this.end();
+      if (!p.who || p.broken || p.noLive || getMeta(w.db, "status") === "deleted") return this.end();
       this.readyState = 1; w.sockets.add(this);
       this.onopen?.();
       this.fromServer(w.hello(p));

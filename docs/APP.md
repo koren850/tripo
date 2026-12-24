@@ -10,10 +10,10 @@ How the React app in `web/src/` keeps, sends and shows a trip, and the names in 
 2. The edit is shown at once, and saved in the **outbox** (`web/src/data/outbox.ts`), with a random id (`x-op-id`) and the id of the person who made it. An edit is never sent under someone else's name.
 3. `flush()` sends the edits one after another, in the order they were made. Several patches to one document become one while they wait. A request that has started is never changed again.
 4. Saved: the edit leaves the outbox. If later edits of the same guarded text wait, they get the new version as their base. Otherwise a person's own first edit would refuse their second.
-5. No connection, or an error that says nothing about the edit: it stays and is sent later.
+5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an import runs, and until an owner has used the passkey (`held` in `sync.ts`).
 6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a conflict, both texts are shown.
 
-- `x-base-version: 0` tells the server: someone changed this text after the person began to write. See [conflicts](CONTRACTS.md#two-people-change-the-same-text).
+- `x-base-version: 0` tells the server: someone changed this text after the person began to write. (In the outbox that is `CHANGED`, because 0 is also the trip info that nobody has written yet.) See [conflicts](CONTRACTS.md#two-people-change-the-same-text).
 - Undoing a delete that is on its way waits in the outbox too (kind `restore`). It looks for the delete in the history and restores the version before it. So it also works after a restart of the app.
 - Every read and write of the outbox holds a Web Lock, because two tabs, or a tab and the installed app, share it.
 - An import from a file gives its places the ids `imp-<import>-<n>-<how many>`. So an owner can undo it on any phone, and sees when a part is missing.
