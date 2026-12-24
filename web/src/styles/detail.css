@@ -56,37 +56,101 @@
   margin: 0 0 var(--s-2);
 }
 
-/* the name and what kind of place it is */
+/* the name, one line about it, and what kind of place it is */
 .dtitle {
   font-family: var(--f-display);
   font-size: var(--t-24);
   line-height: 1.15;
   margin: var(--s-3) 0 var(--s-2);
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-/* the dots between what it is and how far: at the end of a line, never at the start of the next */
+.dtitle.long {
+  font-size: var(--t-20);
+}
+.dshort {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: -4px 0 var(--s-2);
+  font-size: var(--t-16);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* The dot between two parts belongs to the second one. Where that begins a line there is nothing to part: every part has
+   room for a dot before it, and what sticks out at the start of a line is cut off. */
+.dtitle ~ .meta.what {
+  --dot: 13px;
+  column-gap: 0;
+  margin-inline-start: calc(-1 * var(--dot));
+  clip-path: inset(0 0 0 var(--dot));
+}
+html[dir="rtl"] .dtitle ~ .meta.what {
+  clip-path: inset(0 var(--dot) 0 0);
+}
+.dtitle ~ .what > * {
+  margin-inline-start: var(--dot);
+}
+.dtitle ~ .what > .dotted {
+  position: relative;
+  margin-inline-start: 0;
+  padding-inline-start: var(--dot);
+}
 .dtitle ~ .what > .dotted::before {
-  content: none;
+  position: absolute;
+  inset-inline-start: 0;
+  width: var(--dot);
+  margin: 0;
+  text-align: center;
 }
-.dtitle ~ .what > .badge + .dotted::before {
-  content: "·";
+/* a low phone: what to do with the place has to fit under this, with the drawer half open */
+@media (max-width: 743px) and (max-height: 640px) {
+  .dtitle {
+    margin-top: 0;
+    font-size: var(--t-20);
+  }
+  .dtitle.long {
+    font-size: var(--t-16);
+  }
+  .dshort {
+    -webkit-line-clamp: 1;
+    font-size: var(--t-14);
+  }
+  .dtitle ~ .meta.what {
+    flex-wrap: nowrap;
+    margin-top: 0;
+    white-space: nowrap;
+  }
+  .dtitle ~ .what > * {
+    flex: 0 0 auto;
+  }
+  .dtitle ~ .what > :last-child {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
-.dtitle ~ .what > :not(.badge):has(+ .dotted)::after {
-  content: "·";
-  margin-inline-start: 5px;
-}
-.dtitle ~ .what > .cat:has(+ .dotted)::after {
-  margin-inline-start: 1px;
+/* its name in the heading, on a wide screen, once the title has scrolled away */
+.headname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-weight: 600;
 }
 /* texts of a place may be in another language than the app: each runs in its own direction, on the side of the app's */
 .card :is(h3, .short),
 .dtitle,
 .dshort,
-.block p {
+.block p,
+.brief :is(p, li) {
   unicode-bidi: plaintext;
   text-align: left;
 }
-html[dir="rtl"] :is(.card :is(h3, .short), .dtitle, .dshort, .block p) {
+html[dir="rtl"] :is(.card :is(h3, .short), .dtitle, .dshort, .block p, .brief :is(p, li)) {
   text-align: right;
 }
 /* what to do with it: in reach however far the page is scrolled */
@@ -154,6 +218,27 @@ a.btn.primary {
   color: var(--accent);
   flex: 0 0 auto;
 }
+/* some names and how many more: a press shows them all */
+.namesbtn {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.namesbtn::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
 .opennow,
 .planned {
   display: flex;
@@ -197,6 +282,10 @@ a.btn.primary {
 .week dt::first-letter {
   text-transform: uppercase;
 }
+/* no line ends between "from" and "to" */
+.range {
+  white-space: nowrap;
+}
 .week dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
@@ -213,19 +302,6 @@ a.btn.primary {
 .lastrow .btn {
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-.dtitle,
-.dshort {
-  overflow-wrap: anywhere;
-}
-.dtitle.long {
-  font-size: var(--t-20);
-}
-.dshort {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 /* one button of that row: directions, want, done, share */
@@ -264,6 +340,28 @@ a.btn.primary {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
+}
+/* under a mouse, and pressed */
+@media (hover: hover) {
+  .act:hover {
+    border-color: var(--accent);
+    background: var(--soft);
+  }
+  .act.on:hover {
+    background: var(--tint);
+  }
+  .act.primary:hover {
+    background: var(--accent);
+    box-shadow: inset 0 0 0 99px rgba(0, 0, 0, 0.12);
+  }
+}
+.act:active {
+  background: var(--tint);
+  transform: scale(0.97);
+}
+.act.primary:active {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 99px rgba(0, 0, 0, 0.2);
 }
 
 /* texts under a heading, notes, address, links */
@@ -348,7 +446,8 @@ a.btn.primary {
 }
 .brief ul {
   margin: var(--s-1) 0;
-  padding-left: var(--s-4);
+  padding: 0;
+  padding-inline-start: var(--s-4);
 }
 .brief li {
   margin: var(--s-1) 0;
@@ -395,11 +494,11 @@ a.btn.primary {
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-1);
   font-size: var(--t-14);
-  background: color-mix(in srgb, #2f9e44 12%, transparent);
+  background: rgba(47, 158, 68, 0.12);
 }
 .vegline.v-limited,
 .vegline.v-no {
-  background: color-mix(in srgb, #e8590c 12%, transparent);
+  background: rgba(232, 89, 12, 0.12);
 }
 /* ratings & crowds */
 .rc {
@@ -439,6 +538,9 @@ a.btn.primary {
 .starsbig .on {
   color: #f59f00;
 }
+html[dir="rtl"] .starsbig .half {
+  transform: scaleX(-1);
+}
 .starsbig .half {
   background: linear-gradient(90deg, #f59f00 50%, color-mix(in srgb, var(--ink) 22%, transparent) 50%);
   -webkit-background-clip: text;
@@ -470,9 +572,12 @@ a.btn.primary {
 .crowdlvl i.on {
   background: var(--cl);
 }
-/* gallery: swipe sideways through the place's photos */
+/* The photos: swiped sideways, each 16:10 and as wide as there is room. Never higher than half the screen: on a wide, low
+   one the row is narrower instead, so that a photo is not cut down to a strip. */
 .gallery {
+  --photo: min(50vh, 480px);
   position: relative;
+  max-width: calc(1.6 * var(--photo));
 }
 .gstrip {
   display: flex;
@@ -482,8 +587,77 @@ a.btn.primary {
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
-.gstrip::-webkit-scrollbar {
+:is(.gstrip, .vstrip)::-webkit-scrollbar {
   display: none;
+}
+.gpic {
+  flex: 0 0 100%;
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: none;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  cursor: zoom-in;
+}
+/* (inside: the row cuts off what sticks out) */
+.gpic:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.gpic:focus-visible > * {
+  box-shadow: inset 0 0 0 5px var(--panel);
+}
+.gpic img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/10;
+  max-height: var(--photo);
+  object-fit: cover;
+  background-size: cover;
+  background-position: center;
+}
+/* to the one before and after: with a mouse, which can't swipe */
+.gnav {
+  display: none;
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translateY(-50%);
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+.gnav.before {
+  inset-inline-start: 8px;
+}
+.gnav.after {
+  inset-inline-end: 8px;
+}
+html:not([dir="rtl"]) .gnav.after svg,
+html[dir="rtl"] .gnav.before svg {
+  transform: scaleX(-1);
+}
+.gnav:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+.gnav[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
+}
+.gnav:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gnav {
+    display: grid;
+  }
 }
 .photos {
   margin: var(--s-3) 0 0;
@@ -551,53 +725,173 @@ a.btn.primary {
   width: 22px;
   height: 22px;
 }
-.gstrip img {
-  flex: 0 0 100%;
-  width: 100%;
-  aspect-ratio: 16/10;
-  max-height: 260px;
-  object-fit: cover;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-  background-size: cover;
-  background-position: center;
-  display: block;
+/* which one it is: a dot for each, or the number */
+.gdots,
+.gcount {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
 }
 .gdots {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 8px;
   display: flex;
-  justify-content: center;
-  gap: var(--s-2);
-  pointer-events: none;
+  padding: 0 4px;
+}
+.gcount {
+  padding: 2px 10px;
+  font: 600 var(--t-12) / 20px var(--f-body);
 }
 .gdots button {
   position: relative;
-  pointer-events: auto;
-  width: 7px;
-  height: 7px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+/* 44px high to hit */
+.gdots button::after {
+  content: "";
+  position: absolute;
+  inset: -12px 0 -8px;
+}
+.gdots button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.6;
+}
+.gdots button[aria-current="true"]::before {
+  width: 18px;
+  opacity: 1;
+}
+.gdots button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  border-radius: var(--r-pill);
+}
+
+/* the photos over the whole screen (PhotoViewer.tsx) */
+.pdialog:has(.viewer) {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #0b1517;
+  color: #fff;
+}
+.pdialog:has(.viewer) > h2 {
+  position: absolute;
+  z-index: 1;
+  top: env(safe-area-inset-top, 0px);
+  inset-inline: max(16px, env(safe-area-inset-left, 0px)) 64px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-16);
+  line-height: 56px;
+  unicode-bidi: plaintext;
+}
+.viewer {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: calc(env(safe-area-inset-top, 0px) + 56px) 0 env(safe-area-inset-bottom, 0px);
+}
+.vclose {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  inset-inline-end: max(8px, env(safe-area-inset-right, 0px));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
   cursor: pointer;
 }
-.gdots button[aria-current="true"] {
-  background: #fff;
-  width: 18px;
-  border-radius: 4px;
+.viewer :is(.vclose, .vstrip):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
 }
-.dshort {
-  margin: -4px 0 var(--s-2);
-  font-size: var(--t-16);
-  color: var(--muted);
+.vstrip {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+/* whole, with its small version under it until it is there */
+.vstrip img {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: center / contain no-repeat;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.viewer .gnav {
+  display: grid;
+}
+.viewer .vfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 44px;
+  margin: 0;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+}
+.viewer .credit {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+}
+.vcount {
+  flex: 0 0 auto;
+  font-weight: 600;
+  font-size: var(--t-14);
 }
 
 /* the form and the page of a meeting point (ui/MeetView.tsx) */
 .meet .row .btn {
   flex: 1;
+}
+.meetpoint {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--t-14);
+}
+.meetpoint:empty {
+  display: none;
+}
+.meetpoint svg {
+  flex: 0 0 auto;
+  color: var(--ok);
 }
 .meetnote {
   font-size: var(--t-16);
@@ -628,8 +922,51 @@ a.btn.primary {
   margin: 0;
   font-weight: 600;
 }
-.gdots button::after {
-  content: "";
-  position: absolute;
-  inset: -19px -3px;
+
+/* Colours that the person's device sets: what is on stands out by them; stars, bars and dots of a colour keep theirs. */
+@media (forced-colors: active) {
+  .act.on,
+  .btn.on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .cat i,
+  .opennow::before,
+  .starsbig,
+  .crowdlvl i,
+  .gdots,
+  .gcount,
+  .gnav,
+  .achip {
+    forced-color-adjust: none;
+  }
+  .crowdlvl i {
+    background: GrayText;
+  }
+  .starsbig {
+    color: GrayText;
+  }
+}
+
+/* A browser that can't mix colours (Chrome before version 111) gets plain ones. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  .bookbox {
+    border-color: var(--book);
+    background: var(--warn-bg);
+  }
+  .bookbox.ok {
+    border-color: var(--ok);
+    background: var(--ok-bg);
+  }
+  .starsbig {
+    color: var(--line);
+  }
+  .starsbig .half {
+    background-image: linear-gradient(90deg, #f59f00 50%, var(--line) 50%);
+  }
+  .crowdlvl i:not(.on) {
+    background: var(--line);
+  }
 }

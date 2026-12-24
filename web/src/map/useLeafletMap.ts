@@ -8,7 +8,7 @@ import { still } from "../lib/layout";
 import { HOME } from "../lib/places";
 import { TRIP, type TripCfg } from "../lib/trip";
 import { onThemeChange, startDrawnMap } from "./drawnMap";
-import { useSavedMap } from "./OfflineMap";
+import { useSavedMap } from "./savedMapState";
 import type { MapParts } from "./parts";
 import { addPinLayer } from "./pinLayer";
 import { nameUnderMouse, openOnTap } from "./pointer";

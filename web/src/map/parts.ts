@@ -14,9 +14,11 @@ export type MapParts = {
   map: L.Map; // there from the first effect on (useLeafletMap.ts), like pinLayer
   pinLayer: PinLayer;
   pins: Pin[]; // the most important first
+  sought: boolean; // these pins are what the person looks for: a search is on, or there are only a few. Set with `pins`
   fixed: Fixed[]; // stays and the open place
   meetFixed: Fixed[]; // "meet here" pins
   movedByHand: boolean; // from then on only what the person does moves the map
 };
 /** The parts before there is a map. */
-export const noParts = () => ({ pins: [], fixed: [], meetFixed: [], movedByHand: false }) as unknown as MapParts;
+export const noParts = () =>
+  ({ pins: [], sought: false, fixed: [], meetFixed: [], movedByHand: false }) as unknown as MapParts;

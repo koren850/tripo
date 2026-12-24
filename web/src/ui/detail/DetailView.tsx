@@ -1,4 +1,5 @@
 // A place's page (a stay has its own body). First what it is, whether it is open and what to do with it; then the rest.
+import { useEffect, useState } from "react";
 import { Tripo } from "../Tripo";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
@@ -11,37 +12,66 @@ import {
   linksOf,
   niceDate,
   safeUrl,
+  stayLabel,
   tagsOf,
   type Place,
 } from "../../lib/places";
+import { useWide } from "../../lib/layout";
 import { dayName } from "../../lib/open";
-import { FEW, mayEdit, mayNote, namesOf, useGroup, useRoster } from "../../lib/roster";
+import { mayEdit, mayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
-import { field, locale, names, tk, tn, useT } from "../../i18n";
+import { field, locale, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
-import { CatDot, Gallery } from "../bits";
+import { CatDot } from "../bits";
 import { AssistantBadge, Facts, VegBadge } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
 import { listTitle } from "../list/title";
 import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
+import { Gallery } from "./Gallery";
+import { Names } from "./Names";
 import { HoursBlock, OpenNow } from "./Open";
 import { Address, EditRow, TextBlock } from "./parts";
 import { RatingCrowd } from "./RatingCrowd";
 import { StayBody } from "./StayBody";
 
-/** The heading of a place's page. */
+/** Whether the name in the page has scrolled out of sight. */
+function useTitleGone(id: string | null) {
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    setGone(false);
+    const title = document.querySelector("#scroll .dtitle");
+    if (!title) return;
+    const watch = new IntersectionObserver(([entry]) => setGone(!entry.isIntersecting), {
+      root: document.getElementById("scroll"),
+    });
+    watch.observe(title);
+    return () => watch.disconnect();
+  }, [id]);
+  return gone;
+}
+
+/** The heading of a place's page. On a wide screen it says the name once that has scrolled away. */
 export function DetailHead() {
   const t = useT();
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
   const id = useApp((s) => s.sel);
-  const there = useApp((s) => s.places.has(s.sel || ""));
+  const place = useApp((s) => s.places.get(s.sel || ""));
+  const there = !!place;
   const canNote = useApp((s) => mayNote(s.role));
+  const me = useMyId();
+  const titleGone = useTitleGone(there ? id : null);
+  const wide = useWide();
   return (
     <>
       <BackBtn label={listTitle(t, q, cat, sub)} />
+      {wide && titleGone && place && (
+        <span className="headname" aria-hidden="true">
+          <bdi>{isStay(place) ? stayLabel(place, me) : field(place, "name")}</bdi>
+        </span>
+      )}
       {there && canNote && (
         <button className="btn editbtn" id="edit" onClick={() => useApp.getState().openForm(id)}>
           <Icon n="edit" size={16} /> {t("Edit")}
@@ -114,9 +144,7 @@ export function DetailBody() {
         <VegBadge p={p} />
         {suits.length > 0 && (
           <span className="badge b-for">
-            {suits.length <= FEW
-              ? t("Good for {names}", { names: names(suits) })
-              : tn(suits.length, "Good for {n} person", "Good for {n} people")}
+            <Names key={id} list={suits} say={(names) => t("Good for {names}", { names })} />
           </span>
         )}
         {p.must && !canEdit && <span className="badge b-must">★ {t("Wishlist")}</span>}
@@ -198,7 +226,7 @@ function Links({ p }: { p: Place }) {
       <div className="reels">
         {links.map((link, i) => (
           <a key={i} href={link.url} target="_blank" rel="noopener noreferrer">
-            {link.title} ↗
+            <bdi>{link.title}</bdi> ↗
           </a>
         ))}
       </div>

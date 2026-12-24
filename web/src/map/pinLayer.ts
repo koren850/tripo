@@ -44,7 +44,7 @@ function marksFor(map: L.Map, parts: MapParts) {
       return { x, y, size: zoom < BIG_FROM || place.done ? SMALL : BIG };
     });
     const taken = [...fixed, ...meetFixed].flatMap((thing) => takenBy(map, thing, zoom));
-    made = { zoom, pins, fixed, meetFixed, marks: arrange(spots, taken) };
+    made = { zoom, pins, fixed, meetFixed, marks: arrange(spots, taken, parts.sought) };
     return made.marks;
   };
 }

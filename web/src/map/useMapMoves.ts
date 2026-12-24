@@ -2,7 +2,7 @@
 // place that is opened, a filter or a search, "Where I stay", "Show on map", and a trip area that changed. Once the person
 // has moved the map, it stays where they left it until they ask for something.
 import { useEffect, useRef } from "react";
-import L from "leaflet";
+import type L from "leaflet";
 import { filterCount, useApp } from "../data/store";
 import { edges, still } from "../lib/layout";
 import { letGo } from "../lib/locate";
@@ -12,7 +12,8 @@ import { useVisible, type Row } from "../lib/visible";
 import { firstLook } from "./firstlook";
 import type { MapParts } from "./parts";
 import { forgetPalette } from "./sprites";
-import { STREETS, centreFor, go, isWorld, minZoomFor, startZoom } from "./view";
+import { staysNear } from "./stays";
+import { STREETS, centreFor, freeMiddle, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
 
 /** Centres the open place above the drawer. */
 export function useCentreOnOpened(parts: MapParts) {
@@ -26,45 +27,30 @@ export function useCentreOnOpened(parts: MapParts) {
     letGo();
     requestAnimationFrame(() => {
       const zoom = Math.max(map.getZoom(), STREETS);
-      go(map, centreFor(map, place, zoom), zoom);
+      lookAt(map, place, zoom);
     });
   }, [sel, view]);
 }
 
 /** Shows where most of the trip happens (firstlook.ts). stay: the viewer's own. */
 function lookAround(map: L.Map, rows: Row[], stay: Place | null | undefined) {
-  const { left, top, right, bottom } = edges();
+  const free = edges();
   const size = map.getSize();
   const look = firstLook(rows.map(([, place]) => place).filter(hasPos), hasPos(stay) ? stay : null, {
-    w: Math.max(80, size.x - left - right),
-    h: Math.max(80, size.y - top - bottom),
+    w: Math.max(80, size.x - free.left - free.right),
+    h: Math.max(80, size.y - free.top - free.bottom),
     min: minZoomFor(TRIP),
     max: 15, // with the streets around it
   });
-  if (!look) return;
-  const middle = map.project([look.lat, look.lng], look.zoom).add([(right - left) / 2, (bottom - top) / 2]);
-  go(map, map.unproject(middle, look.zoom), look.zoom);
+  if (look) lookAt(map, look, look.zoom, freeMiddle(free));
 }
 
-/** Shows all of these places, and where distances start. */
-function showAll(map: L.Map, rows: Row[]) {
-  const spots = rows.filter(([, p]) => hasPos(p)).map(([, p]) => [p.lat, p.lng] as [number, number]);
-  if (!spots.length) return;
-  if (hasStart()) spots.push([HOME.lat, HOME.lng]);
-  const { left, top, right, bottom } = edges();
-  const area = L.latLngBounds(spots);
-  const topLeft = L.point(left, top);
-  const bottomRight = L.point(right, bottom);
-  // In half zoom levels: the map is drawn, not pictures, so it is as sharp in between.
-  const fits = Math.floor(2 * map.getBoundsZoom(area, false, topLeft.add(bottomRight))) / 2;
-  const zoom = Math.max(map.getMinZoom(), Math.min(STREETS, fits));
-  if (!Number.isFinite(zoom)) return;
-  const middle = map
-    .project(area.getSouthWest(), zoom)
-    .add(map.project(area.getNorthEast(), zoom))
-    .divideBy(2)
-    .add(bottomRight.subtract(topLeft).divideBy(2));
-  go(map, map.unproject(middle, zoom), zoom);
+/** Shows all of these places, where distances start, and the stays among them, which show whatever the filters say. */
+function showAll(map: L.Map, rows: Row[], places: Map<string, Place>, homeId: string | null) {
+  const pins = rows.flatMap(([, place]) => (hasPos(place) ? [pinAt(place)] : []));
+  if (!pins.length) return;
+  if (hasStart()) pins.push(pinAt(HOME));
+  lookAtAll(map, [...pins, ...staysNear(pins, places, homeId)]);
 }
 
 /** What the person does to the map with their own hands. */
@@ -83,7 +69,7 @@ export function useShowPlaces(parts: MapParts) {
     const { cat, sub, filters, q } = useApp.getState();
     const everything = cat === "all" && !sub && !q && !filterCount(filters);
     if (everything) lookAround(parts.map, rows, stay);
-    else showAll(parts.map, rows);
+    else showAll(parts.map, rows, places, homeId);
   };
 
   useEffect(() => {
@@ -125,7 +111,7 @@ export function useGoHome(parts: MapParts) {
   useEffect(() => {
     const { map } = parts;
     const goHome = () => {
-      if (hasStart()) go(map, centreFor(map, HOME, STREETS), STREETS);
+      if (hasStart()) lookAt(map, HOME, STREETS);
       else useApp.setState((s) => ({ fitTick: s.fitTick + 1 })); // no stay, no area: to the places
     };
     addEventListener("pt:home", goHome);
@@ -149,8 +135,8 @@ export function useFlyTo(parts: MapParts) {
       useApp.setState({ snap: 1 });
       const { map } = parts;
       const zoom = Math.max(map.getZoom(), STREETS);
-      if (still()) go(map, spot, zoom);
-      else map.flyTo(spot, zoom);
+      if (still()) lookAt(map, spot, zoom);
+      else map.flyTo(centreFor(map, spot, zoom), zoom);
     };
     addEventListener("pt:fly", fly);
     return () => removeEventListener("pt:fly", fly);

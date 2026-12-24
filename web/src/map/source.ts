@@ -1,22 +1,19 @@
-// How the map is drawn, and SOURCE, the whole description of where it comes from (docs/APP.md). Loads with MapLibre
-// (base.ts): the styles are big. What the list screen needs before that is in provider.ts.
+// How the map is drawn (docs/APP.md). Loads with MapLibre (base.ts): the styles are big. Where the map's files come from,
+// which the list screen needs before that, is in provider.ts.
 //
 // styles/liberty.json and styles/fiord.json are OpenFreeMap's own styles, unchanged (https://tiles.openfreemap.org/styles/…,
 // December 2026; code BSD 3-Clause, design CC BY 4.0). They are part of the app, so the map needs no request for its style.
 // Everything we change is below. Every address in them becomes tm://…, which offline.ts answers from the saved map or the net.
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { OFFLINE } from "../../../lib/geo.js";
-import { CREDITS, OFFLINE_RULES, PROVIDER, TILE_JSON } from "./provider";
+import { CREDITS } from "./provider";
 import liberty from "./styles/liberty.json" with { type: "json" };
 import fiord from "./styles/fiord.json" with { type: "json" };
 
-/** What the app needs to know about a map service. */
+/** What the drawn map needs to know about a map service. */
 export type MapSource = {
-  id: string;
   style(dark: boolean, topo: boolean, lang?: string): StyleSpecification;
-  tileJson: string;
   attribution: string;
-  offline: { allowed: boolean; maxTiles: 3000; maxBytes: 50_000_000; parallel: 4 };
 };
 
 /** Behind the map while it loads, and wherever there is none (map.css has the same two in #map). */
@@ -161,11 +158,8 @@ function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
 
 /** The one in use: OpenFreeMap. */
 export const SOURCE: MapSource = {
-  id: PROVIDER,
   style,
-  tileJson: TILE_JSON,
   attribution: CREDITS.map((c) => `${c.before}<a href="${c.url}" target="_blank" rel="noopener">${c.name}</a>`).join(
     " ",
   ),
-  offline: OFFLINE_RULES,
 };

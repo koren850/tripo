@@ -11,14 +11,17 @@ import { TRIP } from "../lib/trip";
 import { labelWidth, opens, type Drawn } from "./markers";
 import type { Fixed, MapParts } from "./parts";
 
-function addMeetPin(map: L.Map, meet: Meet, who: string) {
-  const label = `${who} · ${hhmm(meet.at)}`;
-  const icon = L.divIcon({
+/** The look of such a pin. named: with room for a name above it. */
+export const meetIcon = (color: string, named = false) =>
+  L.divIcon({
     className: "",
-    html: `<div class="meetpin" style="--pc:${personColor(meet.id)}"><i>📍</i><span></span></div>`,
+    html: `<div class="meetpin" style="--pc:${color}"><i>📍</i>${named ? "<span></span>" : ""}</div>`,
     iconSize: [36, 44],
     iconAnchor: [18, 40],
   });
+function addMeetPin(map: L.Map, meet: Meet, who: string) {
+  const label = `${who} · ${hhmm(meet.at)}`;
+  const icon = meetIcon(personColor(meet.id), true);
   const marker = L.marker([meet.lat, meet.lng], { icon, zIndexOffset: 1200, keyboard: true, title: label }).addTo(map);
   const text = marker.getElement()?.querySelector(".meetpin span");
   if (text) text.textContent = label; // text, never HTML

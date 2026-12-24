@@ -20,6 +20,9 @@ const pinsOf = (rows: Row[], open: string | null, wants: (id: string) => number 
     .sort((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : 1))
     .map(({ id, place }) => ({ id, place, at: L.latLng(place.lat as number, place.lng as number) }));
 
+/** Up to so many places each get a full pin first, also right beside a stay or a meeting point. */
+const FEW_PINS = 10;
+
 /** The open place's pin: a marker, on top of all others. */
 function addOpenPin(parts: MapParts, id: string, place: Place & { lat: number; lng: number }) {
   const { map } = parts;
@@ -71,6 +74,7 @@ export function usePins(parts: MapParts) {
   useEffect(() => {
     const { map } = parts;
     parts.pins = pinsOf(rows, sel, (id) => marks.get(id)?.length);
+    parts.sought = !!useApp.getState().q.trim() || parts.pins.length <= FEW_PINS;
 
     openPin.current?.remove();
     openPin.current = null;

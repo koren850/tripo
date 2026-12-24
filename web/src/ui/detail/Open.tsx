@@ -1,5 +1,5 @@
 // Opening hours on a place's page: open now or not, and the week.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { allDay, dayName, hoursText, openState, tripClock, weekOf, type Hours, type OpenState } from "../../lib/open";
 import { niceDate, type Place } from "../../lib/places";
 import { field, locale, useT } from "../../i18n";
@@ -27,6 +27,20 @@ export function OpenNow({ p }: { p: Place }) {
   );
 }
 
+/** "09:00–12:00", "10-18", "9.30 am - 5 pm": from one time to another. */
+const RANGE = /(\d{1,2}(?:[:.]\d{2})?(?:\s?[ap]m)?\s?[–-]\s?\d{1,2}(?:[:.]\d{2})?(?:\s?[ap]m)?,?)/i;
+/** Opening hours as text, in which no line ends inside a time range. */
+export const keepRanges = (text: string): ReactNode[] =>
+  text.split(RANGE).map((part, i) =>
+    i % 2 ? (
+      <span key={i} className="range">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 /** For a place that is closed now. today: whether it has opening hours today. next: when it opens again, if that is known. */
 function closedText(t: ReturnType<typeof useT>, today: boolean, next: Extract<OpenState, { open: false }>["next"]) {
   if (!next) return today ? t("Closed now") : t("Closed today");
@@ -46,7 +60,7 @@ export function HoursBlock({ p }: { p: Place }) {
   );
   const say = (hours: Hours) => {
     if (!hours.length) return t("Closed");
-    return allDay(hours) ? t("All day") : hoursText(hours);
+    return allDay(hours) ? t("All day") : keepRanges(hoursText(hours));
   };
   const other = Object.entries(open.except || {})
     .filter(([d]) => d >= now)
@@ -56,7 +70,7 @@ export function HoursBlock({ p }: { p: Place }) {
   return (
     <div className="block">
       <h3>{t("Hours")}</h3>
-      {p.hours && <p>{field(p, "hours")}</p>}
+      {p.hours && <p>{keepRanges(field(p, "hours"))}</p>}
       {week.length + other.length > 0 && (
         <dl className="week">
           {week.map(([d, name, h]) => (

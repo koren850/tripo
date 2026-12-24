@@ -1,0 +1,26 @@
+// Plus and minus above the location button, for a mouse without a wheel to zoom with. Fingers pinch, so map.css shows them
+// only where there is a mouse or a trackpad.
+import { useT } from "../i18n";
+import { letGo } from "../lib/locate";
+import { Icon } from "../ui/icons";
+import type { MapParts } from "./parts";
+
+/** The two buttons. */
+export function ZoomButtons({ parts }: { parts: MapParts }) {
+  const t = useT();
+  const zoom = (by: 1 | -1) => {
+    letGo(); // like the wheel: from now on the person moves the map
+    parts.movedByHand = true;
+    parts.map.zoomIn(by); // (zoomOut() is the same with a minus)
+  };
+  return (
+    <div className="zoompair" role="group" aria-label={t("Zoom")}>
+      <button type="button" id="zoomIn" aria-label={t("Zoom in")} onClick={() => zoom(1)}>
+        <Icon n="plus" size={18} />
+      </button>
+      <button type="button" id="zoomOut" aria-label={t("Zoom out")} onClick={() => zoom(-1)}>
+        <Icon n="minus" size={18} />
+      </button>
+    </div>
+  );
+}

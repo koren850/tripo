@@ -4,7 +4,7 @@ import type L from "leaflet";
 import { useApp } from "../data/store";
 import { lang } from "../i18n";
 import type { Look, addBaseMap } from "./base";
-import { useSavedMap } from "./OfflineMap";
+import { useSavedMap } from "./savedMapState";
 
 /* ---------- light or dark ---------- */
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");

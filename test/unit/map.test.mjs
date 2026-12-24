@@ -6,8 +6,14 @@ import { registerHooks } from "node:module";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import { OFFLINE, TILE_HOST } from "../../lib/geo.js";
 
-// The app's files leave out ".ts" (Vite adds it).
-registerHooks({ resolve: (s, c, next) => next(/^\.\/(provider|source|offline)$/.test(s) ? `${s}.ts` : s, c) });
+// The app's files leave out ".ts" (Vite adds it). A new copy of offline.ts ("offline.ts?fresh") gets new copies of the files
+// beside it too, which are the ones that remember something.
+registerHooks({
+  resolve: (name, from, next) => {
+    const query = from.parentURL?.includes("/web/src/map/") ? new URL(from.parentURL).search : "";
+    return next(/^\.\/\w+$/.test(name) ? `${name}.ts${query}` : name, from);
+  },
+});
 
 /* ---------- stand-ins ---------- */
 const stores = new Map();
@@ -252,6 +258,31 @@ test("save: everything, at most 4 at once, into this trip's cache only; reading 
   assert.equal(await savedMap(), null);
   await removeMap("aaa");
   assert.equal(stores.size, 0);
+});
+test("save: works in a browser that has no Response.json (Safari before 17)", async () => {
+  const { json } = Response;
+  reset((u) => (u === `${TILE_HOST}/planet` ? new Response(JSON.stringify({ tiles: [TILES] })) : null));
+  delete Response.json;
+  try {
+    setMapTrip("aaa");
+    await saveArea(area());
+  } finally {
+    Response.json = json;
+  }
+  assert.equal((await savedMap()).state, "saved");
+});
+test("a map that an older version of the app saved is still found and read", async () => {
+  reset(() => {
+    throw new TypeError("offline");
+  });
+  setMapTrip("aaa");
+  const old = { state: "saved", bounds: CITY, tiles: 60, bytes: 9_000_000, full: true, at: 1_800_000_000_000 };
+  const kept = await caches.open("tm-map-aaa");
+  await kept.put("/__map/saved", new Response(JSON.stringify(old)));
+  await kept.put("/__map/ofm/t/14/1/2", new Response(new Uint8Array(7)));
+  assert.deepEqual(await savedMap(), old);
+  assert.equal((await mapFile("t/14/1/2")).byteLength, 7);
+  assert.ok(covers(await savedMap(), area()));
 });
 test("save: stopped half-way, it goes on where it was", async () => {
   reset();

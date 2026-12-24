@@ -1,6 +1,6 @@
 // Where the map looks: how far out it may zoom, and moving it so that a spot is in the part of the screen that is free.
 import L from "leaflet";
-import { edges, isWide, sheetVisible, still } from "../lib/layout";
+import { edges, isWide, sheetVisible, still, visFor } from "../lib/layout";
 import type { TripCfg } from "../lib/trip";
 import { OFFLINE } from "../../../lib/geo.js";
 
@@ -32,11 +32,64 @@ export const SAVED_FROM = OFFLINE.minZoom + 1;
 /** Close enough to see the streets around one spot. */
 export const STREETS = 16;
 
+/* ---------- the free part of the screen ---------- */
+type Edges = ReturnType<typeof edges>;
+/** The middle of what these edges leave free, in pixels from the map's top left corner. */
+export const freeMiddle = ({ left, top, right, bottom }: Edges) =>
+  L.point((left + innerWidth - right) / 2, (top + innerHeight - bottom) / 2);
+
+/** The edges around one spot. The few buttons at the side don't count, so that a phone shows it in the middle of its width;
+ *  and a drawer that is closed leaves more free than a half open one. (A full one covers the map: then where it will be
+ *  seen when the drawer is half open again.) */
+function edgesAround(drawer = sheetVisible()): Edges {
+  const all = edges();
+  if (isWide()) return { ...all, right: 0 };
+  const buttons = all.bottom - visFor(1, innerHeight, 0); // that ride on the drawer
+  return { ...all, left: 0, right: 0, bottom: Math.min(all.bottom, drawer + buttons) };
+}
+
 /* ---------- moving ---------- */
-/** Where the middle of the map has to be for this spot to be in the middle of what the list or the drawer leaves free. */
-export function centreFor(map: L.Map, spot: { lat: number; lng: number }, zoom: number) {
-  const offset = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
-  return map.unproject(map.project([spot.lat, spot.lng], zoom).add(offset), zoom);
+type LatLng = { lat: number; lng: number };
+/** Where the middle of the map has to be, for this spot to be at a point of the screen: `at`, or the middle of what the list
+ *  or the drawer leaves free. */
+export function centreFor(map: L.Map, spot: LatLng, zoom: number, at = freeMiddle(edgesAround())) {
+  const fromMiddle = map.getSize().divideBy(2).subtract(at);
+  return map.unproject(map.project([spot.lat, spot.lng], zoom).add(fromMiddle), zoom);
+}
+/** Moves the map so that this spot is there. */
+export const lookAt = (map: L.Map, spot: LatLng, zoom: number, at?: L.Point) =>
+  go(map, centreFor(map, spot, zoom, at), zoom);
+/** The middle of the free part, as if this much of the drawer showed. */
+export const middleAbove = (drawer?: number) => freeMiddle(edgesAround(drawer));
+
+/** Something that has to be on the screen: where it is, and how far it reaches from there, in pixels. */
+export type Thing = LatLng & { left: number; right: number; up: number; down: number };
+/** A pin. The free part of the screen has room for one at its edges already. */
+export const pinAt = ({ lat, lng }: LatLng): Thing => ({ lat, lng, left: 0, right: 0, up: 0, down: 0 });
+/** The box around all of them at a zoom, in the pixels of the whole world. */
+const boxOf = (map: L.Map, things: Thing[], zoom: number) =>
+  L.bounds(
+    things.flatMap(({ lat, lng, left, right, up, down }) => {
+      const { x, y } = map.project([lat, lng], zoom);
+      return [L.point(x - left, y - up), L.point(x + right, y + down)];
+    }),
+  );
+/** Shows all of these in the free part of the screen, as close as they fit. */
+export function lookAtAll(map: L.Map, things: Thing[]) {
+  if (!things.length) return;
+  const free = edges();
+  const width = Math.max(80, innerWidth - free.left - free.right);
+  const height = Math.max(80, innerHeight - free.top - free.bottom);
+  const least = map.getMinZoom();
+  // In half zoom levels: the map is drawn, not pictures, so it is as sharp in between.
+  let zoom = Math.max(least, STREETS);
+  const fits = () => {
+    const { x, y } = boxOf(map, things, zoom).getSize();
+    return x <= width && y <= height;
+  };
+  while (zoom > least && !fits()) zoom = Math.max(least, zoom - 0.5);
+  const middle = boxOf(map, things, zoom).getCenter();
+  lookAt(map, map.unproject(middle, zoom), zoom, freeMiddle(free));
 }
 
 let waiting: (() => void) | null = null;
@@ -56,20 +109,31 @@ export function go(map: L.Map, to: L.LatLngExpression, zoom: number) {
   });
 }
 
+let crosshair: L.Point | null = null;
+/** A point is being chosen under a crosshair at this point of the screen: every spot of the trip's area can come there, also
+ *  those at its edge. null: not any more. */
+export const setCrosshair = (at: L.Point | null) => {
+  crosshair = at;
+};
+/** What has to stay inside the trip's area, as distances from the edges of the screen. */
+const wall = (): Edges =>
+  crosshair
+    ? { left: crosshair.x, top: crosshair.y, right: innerWidth - crosshair.x, bottom: innerHeight - crosshair.y }
+    : edges();
 /** Leaflet keeps the trip's area against the edges of the whole map, half of which is under the drawer: places in the south
  *  of a small area could then never be seen. Here the wall is around the free part of the screen. */
 export function wallAroundFreePart(map: L.Map) {
   const inner = map as any;
   const whole = inner._getBoundsOffset;
   inner._getBoundsOffset = (view: L.Bounds, area: L.LatLngBounds, zoom?: number) => {
-    const { left, top, right, bottom } = edges();
+    const { left, top, right, bottom } = wall();
     return whole.call(inner, L.bounds(view.min!.add([left, top]), view.max!.subtract([right, bottom])), area, zoom);
   };
   // while a finger drags, Leaflet uses limits it worked out at the start
   map.on("dragstart", () => {
     const drag = inner.dragging;
     if (!drag._offsetLimit) return;
-    const { left, top, right, bottom } = edges();
+    const { left, top, right, bottom } = wall();
     const size = map.getSize();
     const area = map.options.maxBounds as L.LatLngBounds;
     const nw = map.latLngToContainerPoint(area.getNorthWest());

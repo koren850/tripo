@@ -4,10 +4,12 @@ import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { dirUrl, gmapsUrl, hasPos, isStay, type Place } from "../../lib/places";
 import { isWide, sheetVisible } from "../../lib/layout";
-import { FEW, mayEdit, mayNote, namesOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { mayEdit, mayNote, namesOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { sharePlace } from "../../lib/placelink";
-import { names, tn, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import { Icon } from "../icons";
+import { Names } from "./Names";
+import { raiseDrawer } from "./raise";
 
 const NOBODY: string[] = [];
 const useWants = (id: string) => present(useApp((s) => s.marks.get(id)) || NOBODY);
@@ -23,21 +25,15 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
   const place = !isStay(p);
   const bar = useRef<HTMLDivElement>(null);
   useRoster();
-  // A long name on a small phone can push the row below the edge of the half-open sheet: then the sheet opens fully. A
-  // moment later, because after a search the keyboard is still closing.
+  // A long name on a small phone can push the row below the edge of the half-open sheet. A moment later, because after a
+  // search the keyboard is still closing.
   useEffect(() => {
     const timer = setTimeout(() => {
       const row = bar.current;
       const sheet = row?.closest("#sheet");
-      const s = useApp.getState();
-      if (
-        row &&
-        sheet &&
-        !isWide() &&
-        s.snap === 1 &&
-        row.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top > sheetVisible()
-      )
-        s.setSnap(2);
+      if (!row || !sheet || isWide() || useApp.getState().snap !== 1) return;
+      const reach = row.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
+      if (reach > sheetVisible()) raiseDrawer();
     }, 250);
     return () => clearTimeout(timer);
   }, [id]);
@@ -85,21 +81,19 @@ export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" 
   );
 }
 
-/** Who wants to go: by name in a small group, else how many. */
+/** Who wants to go, by name; you first. */
 export function WhoWants({ id }: { id: string }) {
   const t = useT();
   const group = useGroup();
-  const few = useRoster().length <= FEW;
+  useRoster();
   const me = useMyId();
   const ids = useWants(id);
   if (!group || !ids.length) return null;
   const list = [...(me && ids.includes(me) ? [t("you")] : []), ...namesOf(ids.filter((x) => x !== me))];
   return (
-    <p className="whowants" id="whoWants">
-      <Icon n="heart" size={16} />{" "}
-      {few
-        ? t("Want to go: {names}", { names: names(list) })
-        : tn(ids.length, "{n} person wants to go", "{n} people want to go")}
-    </p>
+    <div className="whowants" id="whoWants">
+      <Icon n="heart" size={16} />
+      <Names key={id} list={list} say={(names) => t("Want to go: {names}", { names })} />
+    </div>
   );
 }

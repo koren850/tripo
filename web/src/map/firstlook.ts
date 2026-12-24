@@ -52,6 +52,24 @@ function crowded(dots: Dot[], scale: number) {
   return close.length > dots.length / 2;
 }
 
+/** A screen: the places on it, and whether the stay is on it too. */
+type Seen = { places: Dot[]; atHome: boolean };
+/** Of all screens of this size that have a place (or the stay) in their middle, the best one that holds more than this share
+ *  of the places: one with the stay goes before one without (homeOnly: only those count), then the fullest. null: none. */
+function bestScreenAt(dots: Dot[], home: Dot | null, half: Dot, share: number, homeOnly: boolean): Seen | null {
+  const holds = (middle: Dot, dot: Dot) => Math.abs(dot.x - middle.x) <= half.x && Math.abs(dot.y - middle.y) <= half.y;
+  let best: Seen | null = null;
+  for (const middle of home ? [home, ...dots] : dots) {
+    const atHome = !!home && holds(middle, home);
+    if (homeOnly && !atHome) continue;
+    const places = dots.filter((dot) => holds(middle, dot));
+    if (places.length <= dots.length * share) continue;
+    const better = !best || (atHome === best.atHome ? places.length > best.places.length : atHome);
+    if (better) best = { places, atHome };
+  }
+  return best;
+}
+
 /** The view to start with; null when there is nothing to look at yet (then the trip's area is). stay: where this person sleeps. */
 export function firstLook(places: Spot[], stay: Spot | null, { w, h, min, max }: Screen): Look | null {
   const at = (mid: Dot, zoom: number): Look => ({ ...toSpot(mid), zoom: Math.max(min, Math.min(max, zoom)) });
@@ -66,34 +84,22 @@ export function firstLook(places: Spot[], stay: Spot | null, { w, h, min, max }:
   const whole = Math.max(min, Math.min(max, Math.floor(2 * fits) / 2)); // (one spot: Infinity, so max)
 
   // Closer, half a level at a time, while the pins still lie on each other and one screen still holds this share of them.
-  // Of the screens that do, one with the stay goes first (homeOnly: no other counts), then the fullest.
   const closer = ({ share, closer: levels }: typeof MOST, homeOnly: boolean) => {
     let found: { look: Look; atHome: boolean } | null = null;
     let seen = dots;
     for (let z = whole + 0.5; z <= max && crowded(seen, 2 ** (z - 0.5)); z += 0.5) {
-      const rx = w / 2 / 2 ** z;
-      const ry = h / 2 / 2 ** z;
-      const holds = (c: Dot, d: Dot) => Math.abs(d.x - c.x) <= rx && Math.abs(d.y - c.y) <= ry;
-      let best: Dot[] = [];
-      let atHome = false;
-      for (const c of home ? [home, ...dots] : dots) {
-        const here = dots.filter((d) => holds(c, d));
-        const withHome = !!home && holds(c, home);
-        if (
-          here.length > dots.length * share &&
-          (withHome || !homeOnly) &&
-          (withHome === atHome ? here.length > best.length : withHome)
-        ) {
-          best = here;
-          atHome = withHome;
-        }
-      }
-      if (!best.length) break;
-      seen = best;
-      found = { look: at(box(atHome ? [...best, home!] : best).mid, z), atHome };
+      const half = { x: w / 2 / 2 ** z, y: h / 2 / 2 ** z };
+      const best = bestScreenAt(dots, home, half, share, homeOnly);
+      if (!best) break;
+      seen = best.places;
+      found = { look: at(box(best.atHome ? [...seen, home!] : seen).mid, z), atHome: best.atHome };
     }
     return found && found.look.zoom - Math.max(whole, fits) >= levels ? found : null;
   };
+
+  // Where most places are, if the stay is among them; else around the stay, if enough are there; else where most are.
   const most = closer(MOST, false);
-  return ((!most?.atHome && home && closer(BASE, true)) || most)?.look ?? at(all.mid, whole);
+  const aroundStay = home && !most?.atHome ? closer(BASE, true) : null;
+  const chosen = aroundStay ?? most;
+  return chosen?.look ?? at(all.mid, whole);
 }

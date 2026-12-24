@@ -4,10 +4,12 @@ import { gmapsUrl, stayLabel, type Place } from "../../lib/places";
 import { mayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { field, names, useT } from "../../i18n";
 import { Icon } from "../icons";
-import { CatDot, Gallery } from "../bits";
+import { CatDot } from "../bits";
 import { Facts } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
 import { Actions } from "./Actions";
+import { Gallery } from "./Gallery";
+import { keepRanges } from "./Open";
 import { Address, EditRow, TextBlock } from "./parts";
 
 /** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
@@ -36,7 +38,9 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
       <div className="staybox">
         {name !== label && (
           <p>
-            <b>{name}</b>
+            <b>
+              <bdi>{name}</bdi>
+            </b>
           </p>
         )}
         {group && (
@@ -46,7 +50,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
               : t("No one is linked to this stay yet.")}
           </p>
         )}
-        {p.hours && <p>{field(p, "hours")}</p>}
+        {p.hours && <p>{keepRanges(field(p, "hours"))}</p>}
         <p>
           <a className="btn" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer">
             <Icon n="map" size={18} />

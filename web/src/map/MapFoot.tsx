@@ -1,0 +1,132 @@
+// The foot of the map, just above the drawer (on a wide screen: beside the list): the button for the offline map with its
+// panel, and who made the map, which must always be readable on it.
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useApp } from "../data/store";
+import { t, useT } from "../i18n";
+import { isWide, useWide } from "../lib/layout";
+import { useBackStep } from "../lib/nav";
+import { Icon } from "../ui/icons";
+import { covers, planAreas, type Area, type Progress, type Saved } from "./offline";
+import { OfflinePanel, PANEL_TITLE } from "./OfflinePanel";
+import { CREDITS, OFFLINE_RULES } from "./provider";
+import { lookAgain, mb, percent, tooBig, useSavedMap } from "./savedMapState";
+
+/** What the button says. "": the map is saved and up to date, which a tick shows. */
+function buttonLabel(progress: Progress | null, saved: Saved | null, fine: boolean) {
+  if (progress) return `${percent(progress)}%`;
+  if (fine) return "";
+  return saved ? t("Update offline map") : t("Save map offline");
+}
+
+/** Lower than this, half a screen is too little for the panel. */
+const LOW = 480;
+
+/** Opens and closes the panel: its title gets the focus, Escape and Back close it, and the button has the focus again. */
+function usePanel(seen: boolean) {
+  const [open, setOpen] = useState(false);
+  const foot = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    const inside = foot.current?.contains(document.activeElement);
+    setOpen(false);
+    if (inside) button.current?.focus({ preventScroll: true });
+  };
+  const toggle = () => {
+    if (!open) {
+      lookAgain();
+      if (!isWide() && innerHeight < LOW) useApp.getState().setSnap(0); // there is no room above a half open drawer
+    }
+    setOpen(!open);
+  };
+  useBackStep(open && seen, close);
+  useEffect(() => {
+    if (open) foot.current?.querySelector<HTMLElement>(`#${PANEL_TITLE}`)?.focus({ preventScroll: true });
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    // (On the document: after a tap on the map, or on nothing, the focus is no longer in here.)
+    const onKey = (e: KeyboardEvent) => {
+      const at = e.target as Element;
+      const nowhere = seen && (at === document.body || at.id === "map");
+      const ours = nowhere || !!foot.current?.contains(at);
+      if (e.key !== "Escape" || e.defaultPrevented || !ours || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      close();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, seen]);
+  return { open, toggle, foot, button };
+}
+
+function OfflineButton({
+  area,
+  open,
+  toggle,
+  ref,
+}: {
+  area: Area;
+  open: boolean;
+  toggle: () => void;
+  ref: Ref<HTMLButtonElement>;
+}) {
+  const { saved, progress } = useSavedMap();
+  const fine = saved?.state === "saved" && covers(saved, area);
+  const label = buttonLabel(progress, saved, fine);
+  return (
+    <button
+      ref={ref}
+      className={`offbtn${fine && !progress ? " ok" : ""}`}
+      id="offBtn"
+      aria-expanded={open}
+      aria-label={label ? undefined : t("Offline map: saved")}
+      onClick={toggle}
+    >
+      <Icon n="map" size={18} />
+      {fine && !progress && <Icon n="check" size={16} sw={3} />}
+      {label && <span>{label}</span>}
+      {!saved && !progress && !tooBig(area) && (
+        <small>
+          <bdi>{mb(area.estBytes)}</bdi>
+        </small>
+      )}
+    </button>
+  );
+}
+
+/** The button and who made the map. */
+export default function MapFoot() {
+  useT();
+  const places = useApp((s) => s.places);
+  const trip = useApp((s) => s.trip);
+  const loaded = useApp((s) => s.loaded);
+  const drawn = useSavedMap((s) => s.drawn);
+  useEffect(() => {
+    lookAgain();
+  }, []);
+  const wide = useWide();
+  const seen = useApp((s) => s.view === "list" && (wide || s.snap < 2)); // (else a screen lies over it, and that closes first)
+  const { open, toggle, foot, button } = usePanel(seen);
+  const area = useMemo(() => planAreas(places.values(), trip)[0], [places, trip, drawn, open]);
+  const can = loaded && area && OFFLINE_RULES.allowed && "caches" in window;
+  return (
+    <div className="mapfoot" ref={foot}>
+      {can && (
+        <>
+          <OfflineButton area={area} open={open} toggle={toggle} ref={button} />
+          {open && <OfflinePanel area={area} />}
+        </>
+      )}
+      <div className="mapcredits" dir="ltr">
+        {CREDITS.map((c) => (
+          <span key={c.name}>
+            {c.before}
+            <a href={c.url} target="_blank" rel="noopener noreferrer">
+              {c.name}
+            </a>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

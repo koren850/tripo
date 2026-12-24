@@ -6,13 +6,14 @@ import { useRef } from "react";
 import { useApp } from "../data/store";
 import { useT } from "../i18n";
 import { tripCity } from "../lib/trip";
-import MapFoot from "./OfflineMap";
+import MapFoot from "./MapFoot";
 import { noParts } from "./parts";
 import { useLeafletMap } from "./useLeafletMap";
 import { useCentreOnOpened, useFlyTo, useGoHome, useShowPlaces, useTripArea } from "./useMapMoves";
 import { useMeetPins } from "./useMeetPins";
 import { useMyLocation } from "./useMyLocation";
 import { usePins } from "./usePins";
+import { ZoomButtons } from "./ZoomButtons";
 
 /** The map with its pins: Leaflet for touches and pins, the drawn map (base.ts) below it. */
 export default function MapView() {
@@ -67,6 +68,7 @@ export default function MapView() {
           {t("The map can’t be shown here. The list and the pins still work.")}
         </p>
       )}
+      <ZoomButtons parts={parts} />
       <MapFoot />
     </>
   );

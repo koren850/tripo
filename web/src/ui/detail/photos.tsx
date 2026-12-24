@@ -1,0 +1,117 @@
+// What the photos on a place's page (Gallery.tsx) and those over the whole screen (PhotoViewer.tsx) have in common: a row
+// of pictures that is swiped sideways, one at a time.
+import { useRef, useState, type KeyboardEvent } from "react";
+import { useT } from "../../i18n";
+import { still } from "../../lib/layout";
+import { blobUrl, catOf, categoryColor, creditOf, type Place } from "../../lib/places";
+import { useOnline } from "../bits";
+import { CatIcon, Icon } from "../icons";
+
+/** The category's colour with its icon on it. Stays are near-white in the dark, so theirs is dark then. */
+export const fill = (c: string) => ({
+  background: categoryColor(c),
+  color: catOf(c) === "stay" ? "var(--panel)" : "#fff",
+});
+
+/** One photo. whole: all of it shows, with nothing beside it. Without the full one (no connection) its small version stays; without that, a plain card that says so, until
+ *  the phone is online again. */
+export function Pic(props: { p: Place; a: string; alt: string; eager: boolean; whole?: boolean }) {
+  const { p, a, alt, eager, whole } = props;
+  const t = useT();
+  const [step, setStep] = useState(0);
+  useOnline(() => setStep(0));
+  if (step > 1)
+    return (
+      <span className="nopic" style={fill(p.cat)} role="img" aria-label={alt}>
+        <CatIcon c={p.cat} />
+        <span>{navigator.onLine ? t("This photo can’t be shown.") : t("This photo isn’t on this phone yet.")}</span>
+      </span>
+    );
+  return (
+    <img
+      src={blobUrl(a, step === 1)}
+      alt={alt}
+      decoding="async"
+      loading={eager ? "eager" : "lazy"}
+      draggable={false}
+      referrerPolicy="no-referrer"
+      style={{ backgroundColor: whole ? undefined : categoryColor(p.cat), backgroundImage: `url(${blobUrl(a, true)})` }}
+      onError={() => setStep((n) => n + 1)}
+    />
+  );
+}
+
+/** A row of `count` pictures, each as wide as the row. at: the one that shows. go: to another one. onKey: the arrow keys. */
+export function useStrip(count: number, start = 0) {
+  const [at, setAt] = useState(start);
+  const strip = useRef<HTMLDivElement>(null);
+  const isRtl = () => !!strip.current && getComputedStyle(strip.current).direction === "rtl";
+  const onScroll = () => {
+    const row = strip.current;
+    if (row?.clientWidth) setAt(Math.min(count - 1, Math.round(Math.abs(row.scrollLeft) / row.clientWidth)));
+  };
+  const go = (to: number, atOnce = still()) => {
+    const row = strip.current;
+    const next = Math.max(0, Math.min(count - 1, to));
+    row?.scrollTo({ left: (isRtl() ? -1 : 1) * next * row.clientWidth, behavior: atOnce ? "auto" : "smooth" });
+    return next;
+  };
+  /** The picture that this key leads to, if it is one of ours. */
+  const keyTo = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return undefined;
+    const forward = isRtl() ? "ArrowLeft" : "ArrowRight";
+    const back = isRtl() ? "ArrowRight" : "ArrowLeft";
+    return { [forward]: at + 1, [back]: at - 1, Home: 0, End: count - 1 }[e.key];
+  };
+  return { at, strip, onScroll, go, keyTo };
+}
+
+/** The buttons for the one before and the one after. At an end the button stays, so that it keeps the focus, and does
+ *  nothing. */
+export function BeforeAndAfter({ at, count, go }: { at: number; count: number; go: (to: number) => void }) {
+  const t = useT();
+  if (count < 2) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="gnav before"
+        aria-label={t("Previous photo")}
+        aria-disabled={at === 0}
+        onClick={() => go(at - 1)}
+      >
+        <Icon n="back" size={22} sw={2.4} />
+      </button>
+      <button
+        type="button"
+        className="gnav after"
+        aria-label={t("Next photo")}
+        aria-disabled={at === count - 1}
+        onClick={() => go(at + 1)}
+      >
+        <Icon n="back" size={22} sw={2.4} />
+      </button>
+    </>
+  );
+}
+
+/** Who made a photo, and where it is from. Nothing when that isn't known. */
+export function CreditText({ p, a }: { p: Place; a: string }) {
+  const t = useT();
+  const credit = creditOf(p, a);
+  if (!credit) return null;
+  const { author, license, source } = credit;
+  return (
+    <>
+      {[author ? t("Photo: {author}", { author }) : t("Photo"), license].filter(Boolean).join(" · ")}
+      {source && (
+        <>
+          {" · "}
+          <a href={source} target="_blank" rel="noopener noreferrer">
+            {t("Source")}
+          </a>
+        </>
+      )}
+    </>
+  );
+}

@@ -56,6 +56,24 @@ test("a dot under the head of a pin comes out beside it, near its place", () => 
   assert.ok(Math.hypot(dot.x - 101, dot.y - 88) < 25);
 });
 
+test("what the person looks for keeps its full pin beside a stay or a meeting point, and comes out from under it", () => {
+  const meeting = { x: 200, y: 178, r: 17 };
+  const name = { x0: 140, x1: 260, y0: 140, y1: 159 };
+  const at = [spot(200, 200), spot(212, 205), spot(300, 170)];
+  assert.deepEqual(dots(arrange(at.slice(0, 1), [meeting, name])), [true], "else it is a dot");
+  const [on] = arrange(at.slice(0, 1), [meeting, name], true);
+  assert.equal(on.dot, false);
+  assert.ok(Math.hypot(on.x - meeting.x, on.y - meeting.y) > meeting.r, "most of it can be seen");
+  const [behind] = arrange([spot(200, 164)], [name], true);
+  assert.ok(!behind.dot && (behind.y < name.y0 || behind.y > name.y1), "not behind a name");
+  assert.deepEqual(
+    dots(arrange(at, [meeting, name], true)),
+    [false, true, false],
+    "two pins still don't lie on each other",
+  );
+  assert.equal(hit([on], on.x, on.y), 0);
+});
+
 test("a tap opens what is drawn there", () => {
   const m = arrange([spot(100, 100), spot(118, 100), spot(300, 100)]);
   assert.equal(hit(m, 100, 85), 0);

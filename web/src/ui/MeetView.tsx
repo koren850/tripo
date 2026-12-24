@@ -1,17 +1,19 @@
-// "Meet here": share a pin for everyone (where you are now, or a point you tap on the map) with a short note; it
+// "Meet here": share a pin for everyone (where you are now, or a point you choose on the map) with a short note; it
 // disappears by itself after a few hours. Also shows an open pin: who, note, when, directions, remove.
 import { useEffect, useRef, useState } from "react";
 import { useApp, type Meet } from "../data/store";
 import { hhmm, liveMeets } from "../lib/meets";
 import { nameOf, useMyId, useRoster } from "../lib/roster";
 import { meet } from "../data/sync";
-import { personColor } from "../lib/places";
+import { personColor, type Place } from "../lib/places";
 import { ROUGH_M } from "../lib/locate";
 import { TRIP } from "../lib/trip";
 import { useAsks, useUnsaved } from "../lib/unsaved";
-import { useBackStep } from "../lib/nav";
-import { BackBtn } from "./views";
 import { useT } from "../i18n";
+import { DropPin, useMeetOnMap, type At } from "./add/DropPin";
+import { Icon } from "./icons";
+import { fromText, useFrom } from "./list/from";
+import { BackBtn } from "./views";
 
 /** Re-render every minute (pins expire, "5 min ago" moves on). */
 function useMinute() {
@@ -36,18 +38,48 @@ export function MeetHead() {
   );
 }
 
-/** A meeting point that someone shared. onRemove: only for who may take it away. */
-function OpenMeet({ m, onRemove }: { m: Meet; onRemove?: () => void }) {
+/** Call it before asking the server. What it gives back goes to the list, unless the person is somewhere else by then. */
+type LeaveLater = () => () => void;
+
+/** A meeting point that someone shared. onRemoving: whether it is being taken away from here. */
+function OpenMeet(props: { m: Meet; onRemoving: (yes: boolean) => void; leaveLater: LeaveLater }) {
+  const { m, onRemoving, leaveLater } = props;
   const t = useT();
+  const mine = useMyId() === m.id;
+  const owner = useApp((s) => s.role === "owner");
+  const visit = useRef(true);
+  useEffect(() => {
+    visit.current = true;
+    return () => {
+      visit.current = false;
+    };
+  }, []);
+  const remove = async () => {
+    const { toast } = useApp.getState();
+    const leave = leaveLater();
+    onRemoving(true);
+    try {
+      await meet.remove(m.id);
+      toast(t("Removed"));
+      leave();
+    } catch {
+      toast(t("That didn’t work. Try again."));
+      if (visit.current) onRemoving(false);
+    }
+  };
   return (
     <div className="meet-open">
       <p>
-        <span className="achip" style={{ background: personColor(m.id) }}>
+        <bdi className="achip" style={{ background: personColor(m.id) }}>
           {nameOf(m.id)}
-        </span>{" "}
+        </bdi>{" "}
         {t("shared where to meet at {time}", { time: hhmm(m.at) })}
       </p>
-      {m.note && <p className="meetnote">“{m.note}”</p>}
+      {m.note && (
+        <p className="meetnote">
+          “<bdi>{m.note}</bdi>”
+        </p>
+      )}
       <p className="small">{t("Until {time}", { time: hhmm(m.until) })}</p>
       <div className="row">
         <a className="btn primary" href={directionsUrl(m)} target="_blank" rel="noopener noreferrer">
@@ -59,8 +91,8 @@ function OpenMeet({ m, onRemove }: { m: Meet; onRemove?: () => void }) {
         >
           {t("Show on map")}
         </button>
-        {onRemove && (
-          <button className="btn danger" onClick={onRemove}>
+        {(mine || owner) && (
+          <button className="btn danger" onClick={remove}>
             {t("Remove")}
           </button>
         )}
@@ -77,80 +109,40 @@ function SharedNow({ meets }: { meets: Meet[] }) {
       <h4>{t("Shared now")}</h4>
       {meets.map((m) => (
         <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}
-          {m.note ? ` · ${m.note}` : ""}
+          📍{" "}
+          <b>
+            <bdi>{nameOf(m.id)}</bdi>
+          </b>{" "}
+          · {hhmm(m.at)}
+          {m.note && (
+            <>
+              {" "}
+              · <bdi>{m.note}</bdi>
+            </>
+          )}
         </button>
       ))}
     </>
   );
 }
 
-/** A meeting point that someone shared, or the form to share your own. */
-export default function MeetBody() {
+/** Where the point of a new meeting pin comes from: the phone's position, or the map. */
+function usePoint() {
   const t = useT();
-  useMinute();
-  useRoster();
-  const meets = liveMeets(useApp((s) => s.meets));
-  const sel = useApp((s) => s.meetSel);
-  const me = useMyId();
-  const role = useApp((s) => s.role);
-  const toast = useApp.getState().toast;
-  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [point, setPoint] = useState<At | null>(null);
   const [how, setHow] = useState<"" | "gps" | "map">("");
-  const [note, setNote] = useState("");
-  const [hours, setHours] = useState(3);
-  const [busy, setBusy] = useState(false);
-  const open = sel ? meets.find((m) => m.id === sel) : null;
-
-  useUnsaved(!open && (!!point || !!note.trim()));
-  useAsks(!open && !!note.trim());
-  const turn = useRef(0); // the last way chosen to say where: a position that comes after another choice is not wanted any more
-  const visit = useRef(0); // this pin or form, as long as it is the one that is open: an answer that comes later leaves the next one alone
-  const [removing, setRemoving] = useState(false);
-  const gone = !!sel && !open;
-  useEffect(() => {
-    // taken away, or over: the heading would go on naming it, and the person's next point would take the place of the form
-    if (gone && !removing) {
-      useApp.setState({ meetSel: null });
-      toast(t("That place isn’t on this map any more."));
-    }
-  }, [gone, removing]);
-  // Back ends the choosing on the map first; and it doesn't go on when another screen has taken this one's place.
-  const picking = useApp((s) => !!s.picking);
-  useBackStep(picking, () => useApp.setState({ picking: null, snap: 2 }));
+  const [picking, setPicking] = useState(false);
+  // The last way chosen to say where: a position that comes after another choice is not wanted any more.
+  const turn = useRef(0);
   useEffect(
     () => () => {
       turn.current++;
-      visit.current++;
-      setHow("");
-      setRemoving(false);
-      useApp.setState({ picking: null });
     },
-    [sel],
+    [],
   );
-  /** Done, and back to the list, unless the person has gone somewhere else since that visit. */
-  const leave = (then: number) => {
-    if (then === visit.current) useApp.setState({ view: "list", meetSel: null });
-  };
-
-  if (open) {
-    const remove = async () => {
-      const now = visit.current;
-      setRemoving(true);
-      try {
-        await meet.remove(open.id);
-        toast(t("Removed"));
-        leave(now);
-      } catch {
-        toast(t("That didn’t work. Try again."));
-        if (now === visit.current) setRemoving(false);
-      }
-    };
-    return <OpenMeet m={open} onRemove={open.id === me || role === "owner" ? remove : undefined} />;
-  }
-
   /** The point is where this phone is. */
   const fromPosition = () => {
+    const { toast } = useApp.getState();
     if (!("geolocation" in navigator)) {
       toast(t("This phone can’t share its location."));
       return;
@@ -158,7 +150,7 @@ export default function MeetBody() {
     const mine = ++turn.current;
     setHow("gps");
     setPoint(null);
-    useApp.setState({ picking: null }); // one way at a time
+    setPicking(false); // one way at a time
     const failed = () => {
       if (mine === turn.current) {
         setHow("");
@@ -175,41 +167,51 @@ export default function MeetBody() {
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
     );
   };
-  /** The point is where they tap: the drawer goes down for it. */
+  /** The point is chosen on the map: the drawer goes down for it (add/DropPin.tsx). */
   const fromMap = () => {
     turn.current++;
-    setHow("map");
-    useApp.setState({
-      snap: 0,
-      picking: (p) => {
-        setPoint({ lat: p.lat, lng: p.lng });
-        useApp.setState({ picking: null, snap: 2 });
-      },
-    });
+    setPicking(true);
   };
+  /** Chosen, or not after all: then the point stays the one it was. */
+  const picked = (at?: At) => {
+    setPicking(false);
+    if (at) setPoint(at);
+    setHow(at || point ? "map" : "");
+    useApp.setState({ snap: 2 });
+  };
+  return { point, how, picking, fromPosition, fromMap, picked };
+}
+
+/** The form to share your own. */
+function ShareMeet({ leaveLater }: { leaveLater: LeaveLater }) {
+  const t = useT();
+  const { point, how, picking, fromPosition, fromMap, picked } = usePoint();
+  const [note, setNote] = useState("");
+  const [hours, setHours] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const from = useFrom();
+  useUnsaved(!!point || !!note.trim());
+  useAsks(!!note.trim());
+  useMeetOnMap(point, useMyId());
+  const distance = point && fromText(t, { name: "", cat: "", ...point } as Place, from);
+
   const share = async () => {
     if (!point) return;
-    const now = visit.current;
+    const { toast } = useApp.getState();
+    const leave = leaveLater();
     setBusy(true);
     try {
       await meet.share(point.lat, point.lng, note, hours);
       toast(t("Shared with everyone"));
-      leave(now);
+      leave();
     } catch {
       toast(navigator.onLine ? t("That didn’t work. Try again.") : t("Sharing needs a connection."));
     } finally {
       setBusy(false);
     }
   };
-  const shared = meets.length > 0 && <SharedNow meets={meets} />;
-  if (role === "viewer")
-    return (
-      <div className="form meet">
-        {shared || <p className="small">{t("Nobody is sharing a place to meet now.")}</p>}
-      </div>
-    );
   return (
-    <div className="form meet">
+    <>
       <p className="small">
         {t("Drop a pin for everyone: where you are, or any point on the map. It disappears by itself.")}
       </p>
@@ -221,8 +223,18 @@ export default function MeetBody() {
           🗺️ {t("Pick on the map")}
         </button>
       </div>
-      {how === "gps" && !point && <p className="small">{t("Finding you…")}</p>}
-      {point && <p className="small">✓ {t("Point set")}</p>}
+      <p className="meetpoint" role="status">
+        {how === "gps" && !point && t("Finding you…")}
+        {point && (
+          <>
+            <Icon n="check" size={18} sw={2.6} />
+            <span>
+              {t("Point set")}
+              {distance && ` · ${distance}`}
+            </span>
+          </>
+        )}
+      </p>
       <label>
         {t("Note (optional)")}
         <input
@@ -246,6 +258,52 @@ export default function MeetBody() {
       <button className="btn primary" id="meetShare" disabled={!point || busy} onClick={share}>
         {t("Share with everyone")}
       </button>
+      {picking && <DropPin at={point} onDone={picked} onCancel={() => picked()} />}
+    </>
+  );
+}
+
+/** A meeting point that someone shared, or the form to share your own. */
+export default function MeetBody() {
+  const t = useT();
+  useMinute();
+  useRoster();
+  const meets = liveMeets(useApp((s) => s.meets));
+  const sel = useApp((s) => s.meetSel);
+  const viewer = useApp((s) => s.role === "viewer");
+  const open = sel ? meets.find((m) => m.id === sel) : null;
+  const [removing, setRemoving] = useState(false);
+  // This pin or form, as long as it is the one that is open: an answer that comes later leaves the next one alone.
+  const visit = useRef(0);
+  useEffect(
+    () => () => {
+      visit.current++;
+      setRemoving(false);
+    },
+    [sel],
+  );
+  /** Gives back how to go to the list, unless the person has gone somewhere else since. */
+  const leaveLater = () => {
+    const now = visit.current;
+    return () => {
+      if (now === visit.current) useApp.setState({ view: "list", meetSel: null });
+    };
+  };
+  const gone = !!sel && !open;
+  useEffect(() => {
+    // taken away, or over: the heading would go on naming it, and the person's next point would take the place of the form
+    if (gone && !removing) {
+      useApp.setState({ meetSel: null });
+      useApp.getState().toast(t("That place isn’t on this map any more."));
+    }
+  }, [gone, removing]);
+
+  if (open) return <OpenMeet key={open.id} m={open} onRemoving={setRemoving} leaveLater={leaveLater} />;
+  const shared = meets.length > 0 && <SharedNow meets={meets} />;
+  return (
+    <div className="form meet">
+      {!viewer && !gone && <ShareMeet leaveLater={leaveLater} />}
+      {viewer && !shared && <p className="small">{t("Nobody is sharing a place to meet now.")}</p>}
       {shared}
     </div>
   );

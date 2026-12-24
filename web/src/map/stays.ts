@@ -3,10 +3,11 @@
 import L from "leaflet";
 import { useApp } from "../data/store";
 import { field, t } from "../i18n";
-import { catSvg, hasPos, isStay, stayLabel, type Place } from "../lib/places";
+import { catSvg, hasPos, isStay, stayKind, stayLabel, type Place } from "../lib/places";
 import { namesOf } from "../lib/roster";
 import { MORE_BADGE, ONE_SPOT, after, labelWidth, opens, showMore, type Drawn } from "./markers";
 import type { Fixed } from "./parts";
+import type { Thing } from "./view";
 
 /** The houses that are drawn, by the stay's id. sameSpot: the other stays on the spot of this one. */
 export type Stays = { drawn: Map<string, Drawn>; sameSpot: (id: string) => string[] };
@@ -47,8 +48,35 @@ function addHouse(
   const el = marker.getElement();
   const names = el?.querySelector(".stayl");
   if (names) names.textContent = sleepers;
-  el?.setAttribute("aria-label", label); // a screen reader would read only the names under the house
+  el?.setAttribute("aria-label", label); // (else only the names under the house would be read)
   return marker;
+}
+
+/** The words under a house that isn't the viewer's: who sleeps there, else a short name. */
+const wordsUnder = (stay: Place) => namesOf(stay.guests).join(" & ") || field(stay, "short") || t("Stay");
+/** What a screen reader says for a house. It starts with the words on the map, so that both can be asked for by them. */
+function nameOfHouse(stay: Place, mine: boolean, me: string | null) {
+  if (mine) return stayLabel(stay, me);
+  const words = wordsUnder(stay);
+  const kind = namesOf(stay.guests).length ? stayKind(stay) : field(stay, "name");
+  return kind && kind !== words ? `${words}: ${kind}` : words;
+}
+
+/** Half a house, and the line of words under it, in pixels. */
+const HOUSE = 20;
+const WORDS = 42;
+/** The stays that lie among these spots or right beside them, with the room they and their words take: they show whatever the
+ *  filters say, so the screen should not cut them. One that is far away doesn't count. */
+export function staysNear(spots: Thing[], places: Map<string, Place>, homeId: string | null): Thing[] {
+  const around = L.latLngBounds(spots.map(({ lat, lng }) => [lat, lng] as [number, number])).pad(0.2);
+  const near = (stay: { lat: number; lng: number }) => around.contains([stay.lat, stay.lng]);
+  return [...places].flatMap(([id, stay]) => {
+    if (!isStay(stay) || !hasPos(stay) || !near(stay)) return [];
+    const { lat, lng } = stay;
+    if (id === homeId) return [{ lat, lng, left: HOUSE, right: HOUSE, up: 0, down: HOUSE }];
+    const half = Math.max(HOUSE, labelWidth(wordsUnder(stay)) / 2);
+    return [{ lat, lng, left: half, right: half, up: 0, down: WORDS }];
+  });
 }
 
 /** Whose map it is: sel is the open place, homeId the viewer's own stay, me the viewer. */
@@ -61,8 +89,8 @@ export function drawStays(map: L.Map, stays: Stays, places: Map<string, Place>, 
     if (!isStay(stay) || !hasPos(stay)) continue;
     there.add(id);
     const mine = id === homeId;
-    const label = stayLabel(stay, me);
-    const sleepers = namesOf(stay.guests).join(" & ") || field(stay, "short") || t("Stay");
+    const label = nameOfHouse(stay, mine, me);
+    const sleepers = wordsUnder(stay);
     const key = `${mine}|${label}|${sleepers}`;
     let house = stays.drawn.get(id);
     if (house && house.key === key) house.marker.setLatLng([stay.lat, stay.lng]);

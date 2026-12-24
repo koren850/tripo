@@ -57,19 +57,18 @@ export function addBaseMap(map: L.Map, first: Look) {
   // when it comes back online. MapLibre alone would leave the gap until the map moves.
   let failed = false;
   let tries = 0;
-  let timer = 0;
+  let timer = 0; // 0: none is running
+  let stopped = false;
+  const askAgain = () => {
+    timer = 0;
+    tries++;
+    failed = false;
+    gl.refreshTiles("openmaptiles");
+  };
   gl.on("error", () => {
     failed = true;
-    if (navigator.onLine && !timer)
-      timer = window.setTimeout(
-        () => {
-          timer = 0;
-          tries++;
-          failed = false;
-          gl.refreshTiles("openmaptiles");
-        },
-        Math.min(5000 * 2 ** tries, 120_000),
-      );
+    if (navigator.onLine && !timer && !stopped)
+      timer = window.setTimeout(askAgain, Math.min(5000 * 2 ** tries, 120_000));
   });
   gl.on("idle", () => {
     if (!failed) tries = 0;
@@ -94,8 +93,8 @@ export function addBaseMap(map: L.Map, first: Look) {
     },
     /** Before map.remove() (which removes the layer itself). */
     stop() {
+      stopped = true;
       clearTimeout(timer);
-      timer = -1;
       removeEventListener("online", online);
     },
   };
