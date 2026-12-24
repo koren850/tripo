@@ -14,6 +14,7 @@ import { useApp, type Meet, type Member } from "./store";
 import * as box from "./outbox";
 import type { Op } from "./outbox";
 import { storeOf } from "./idb";
+import { loadCopy, openCopy, saveCopy, saveDoc, type Data, type Doc } from "./copy";
 import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDeleted } from "./here";
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
@@ -22,13 +23,9 @@ import { call, checkSecurity, type Entry } from "./calls";
 export * from "./calls";
 export { uploadPhoto } from "./media";
 
-type Data = Record<string, unknown>;
-type Doc = { col: string; id: string; version: number; seq: number; deleted?: boolean; data: Data | null };
 type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" }; // also the saved record ME
 
-// One record, so that the documents and how far they go are always saved together. lang: of the translations in it.
-type Copy = { docs: Doc[]; seq: number; epoch: string; roster: Member[]; lang: string };
-const COPY = "copy", ME = "me";
+const ME = "me";
 let idb: UseStore;
 
 const docs = new Map<string, Doc>(); // "col/id" → doc
@@ -165,15 +162,21 @@ function persist() {
   if (over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
   persistT = window.setTimeout(persistNow, 1000);
 }
-/** The same at once, when something waits to be saved: before an edit leaves the outbox, and when the app is put away. Without
- *  this the phone could open offline with the text from before its own edit, and the next one would clash with it. */
+/** The same at once, when something waits to be saved: when the app is put away. */
 async function persistNow() {
   if (persistT === undefined) return;
   clearTimeout(persistT); persistT = undefined;
   if (over || !epoch) return;
-  await set(COPY, { docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang } satisfies Copy, idb).catch(() => {
+  await saveCopy({ docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang }).catch(() => {
     if (persistT === undefined && !over) persistT = window.setTimeout(persistNow, 60_000); // the storage may be full only now
   });
+}
+/** Before an edit leaves the outbox: what it became is kept. Without this the phone could open offline with the text from
+ *  before its own edit, and the next one would clash with it. The document alone, because everything takes long (copy.ts). */
+async function persistDoc(col: string, id: string) {
+  const d = docs.get(pathOf(col, id));
+  if (over || !epoch || !d) return;
+  if (!(await saveDoc(epoch, d).catch(() => false))) await persistNow();
 }
 
 // Only the viewer's language of each translation is kept (the server sends just that one; live messages carry all).
@@ -372,6 +375,7 @@ async function send(op: Op): Promise<boolean> {
     if (entry === "back") {
       await pull();
       const now = docs.get(pathOf(op.col, op.id));
+      await persistDoc(op.col, op.id);
       await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
       return true;
     }
@@ -407,7 +411,7 @@ async function send(op: Op): Promise<boolean> {
   // (While the whole trip is on its way again, there is no copy to save the edit in: first that, else the edit is sent once more.)
   if (r.ok) try { while (!over && !epoch) await pull(); } catch { return false; }
   if (over) return false;
-  if (r.ok) { await persistNow(); await box.sent(op.key, res); return true; }
+  if (r.ok) { await persistDoc(op.col, op.id); await box.sent(op.key, res); return true; }
   // A place this phone never got from the server was not deleted by anyone: it was never saved.
   const error = r.status === 404 && !docs.has(pathOf(op.col, op.id)) ? "never_saved" : r.status === 403 && useApp.getState().status === "archived" ? "archived" : String(res.error);
   const kept = await refuse(op, {
@@ -647,6 +651,7 @@ function connect() {
 /** Once, after here.ts has found the trip of this page. */
 export async function start() {
   idb = storeOf(copyDb(), "kv");
+  openCopy(idb);
   openOutbox();
   // Ask the browser not to throw away this site's storage (the saved trip and unsent edits) when space runs low.
   navigator.storage?.persist?.().catch(() => {});
@@ -655,8 +660,8 @@ export async function start() {
   tabs?.postMessage({ opened: true });
   await reloadOutbox().catch(() => {});
   try {
-    const [c, me] = await Promise.all([get<Copy>(COPY, idb), get<Me>(ME, idb)]);
-    if (c?.epoch && Array.isArray(c.docs)) {
+    const { copy: c, rest } = await loadCopy(), me = rest.get(ME) as Me | undefined;
+    if (c) {
       for (const x of c.docs) if (!((docs.get(pathOf(x.col, x.id))?.seq ?? 0) > x.seq)) docs.set(pathOf(x.col, x.id), x); // (another tab may have told of a newer one by now)
       ({ seq, epoch, lang: copyLang } = c);
       useApp.setState({ roster: c.roster || [] });

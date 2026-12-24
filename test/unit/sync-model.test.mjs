@@ -135,8 +135,7 @@ async function story(seed) {
       try { assert.deepEqual(is, should); } catch (e) { wrong(`${t.name} shows something else than the server has\n${e.message}`); }
     }
     for (const t of p.tabs) if (t.state.brief?.text !== docs["trip/brief"]?.text) wrong(`${t.name} shows another trip info than the server has`);
-    const copy = p.disk("tm-sample").get("copy");
-    for (const d of copy.docs) if (d.col === "places" && d.data) try { assert.deepEqual({ ...d.data, tr: 0 }, { ...docs[`places/${d.id}`], tr: 0 }); } catch (e) { wrong(`${p.who}'s saved copy is behind\n${e.message}`); }
+    for (const d of p.kept()) if (d.col === "places" && d.data) try { assert.deepEqual({ ...d.data, tr: 0 }, { ...docs[`places/${d.id}`], tr: 0 }); } catch (e) { wrong(`${p.who}'s saved copy is behind\n${e.message}`); }
   }
   for (const e of did) {
     if (e.field === "$there") continue;

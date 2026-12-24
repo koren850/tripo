@@ -1,22 +1,6 @@
-// The app's start: fonts, styles, which trip this address is, then the first render once the saved language is set, then
+// The app's start: styles (with the fonts), which trip this address is, then the first render once the saved language is set, then
 // sync, photos and the service worker. At "/": the home screen (ui/home/), which loads only there.
-// Fonts: each subset only downloads when the page uses its characters (latin-ext, cyrillic, greek). Other scripts
-// (Hebrew, Arabic, CJK, Thai…) use the phone's own fonts.
 import { createRoot } from "react-dom/client";
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-500.css";
-import "@fontsource/inter/latin-600.css";
-import "@fontsource/inter/latin-ext-400.css";
-import "@fontsource/inter/latin-ext-500.css";
-import "@fontsource/inter/latin-ext-600.css";
-import "@fontsource/inter/cyrillic-400.css";
-import "@fontsource/inter/cyrillic-500.css";
-import "@fontsource/inter/cyrillic-600.css";
-import "@fontsource/inter/greek-400.css";
-import "@fontsource/inter/greek-500.css";
-import "@fontsource/inter/greek-600.css";
-import "@fontsource/bricolage-grotesque/latin-700.css";
-import "@fontsource/bricolage-grotesque/latin-ext-700.css";
 import "./styles.css";
 import App from "./App";
 import { api, dropOldEdits, findTrip, HERE, local } from "./data/here";

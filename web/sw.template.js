@@ -24,7 +24,8 @@ self.addEventListener("install", (e) => {
     if (m.version !== VERSION) throw new Error(`the list is of version ${m.version}`);
     const c = await caches.open(SHELL);
     await Promise.all(m.shell.map(async (u) => {
-      const r = await fetch(u, { cache: "reload" });
+      // no-cache: the server is asked about every file, but what the page has just loaded doesn't come a second time.
+      const r = await fetch(u, { cache: "no-cache" });
       // A file that isn't there is answered with the app page: that must not be kept under its name.
       if (!r.ok || (u !== "/" && (r.headers.get("content-type") || "").includes("text/html"))) throw new Error(`missing: ${u}`);
       if (u === "/") {

@@ -246,7 +246,7 @@ test("an edit leaves the outbox only when the saved copy has it, also while the 
     tab.app.db.patchPlace("cafe", { notes: "typed" });
     await w.run(20_000, () => {
       if (waiting(anna).length) was = true;
-      else if (was) assert.equal(anna.disk("tm-sample").get("copy").docs.find((d) => d.id === "cafe").data.notes, "typed", `seed ${seed}`);
+      else if (was) assert.equal(anna.kept().find((d) => d.id === "cafe").data.notes, "typed", `seed ${seed}`);
     });
     assert.ok(was);
   }

@@ -175,7 +175,11 @@ export default function MapView() {
         if (tries < 3) addEventListener("online", () => { if (!gone) loadBase(tries + 1); }, { once: true });
       }
     };
-    whenIdle(() => { if (!gone) loadBase(); });
+    // Not before the places are there: on a phone's first visit both come over the same slow connection, and the map is the
+    // larger one by far. (error: no places can be had now, so there is nothing to wait for.)
+    const ready = (s = useApp.getState()) => s.loaded || !!s.error, begin = () => whenIdle(() => { if (!gone) loadBase(); });
+    const unsubReady = ready() ? null : useApp.subscribe((s) => { if (ready(s)) { unsubReady!(); begin(); } });
+    if (!unsubReady) begin();
     // The owner switched the map style, or this person the language: drawn anew at once.
     const unsubLook = useApp.subscribe((s, o) => { if (s.trip !== o.trip || s.lang !== o.lang) base?.setLook(look()); });
     // Further out than the saved map goes, with no connection: say why there are only pins.
@@ -285,7 +289,7 @@ export default function MapView() {
     addEventListener("resize", onResize);
     return () => {
       gone = true;
-      unsubLook(); unsubSaved(); base?.stop(); forced.disconnect(); darkQuery.removeEventListener("change", onTheme);
+      unsubReady?.(); unsubLook(); unsubSaved(); base?.stop(); forced.disconnect(); darkQuery.removeEventListener("change", onTheme);
       removeEventListener("online", checkFar); removeEventListener("offline", checkFar); removeEventListener("resize", onResize);
       map.remove();
     };

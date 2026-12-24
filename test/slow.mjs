@@ -136,4 +136,21 @@ async function takenOver(fromServer) {
 await N.p.addInitScript(() => { if (sessionStorage.fromServer) Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null }); });
 ok("a page from the server is not loaded a second time when offline use is ready", !await takenOver(true));
 ok("a page of the version before is, while nobody has touched it", await takenOver(false));
+await N.ctx.close();
+
+// 7. The first visit over a slow connection: first what the list needs, and only that.
+const F = await open(t, "ben"), asked = [];
+F.p.on("request", (r) => { asked.push(new URL(r.url()).pathname); });
+await F.p.goto(new URL("/i18n-keys.json", F.p.url()).href); // signed in, but with nothing kept
+await F.p.evaluate((id) => new Promise((gone) => { indexedDB.deleteDatabase(`tm-${id}`).onsuccess = gone; }), t.id);
+let answer = /** @type {any} */ (null);
+await F.p.route(/\/api\/docs\?/, async (r) => { await new Promise((go) => { answer = go; }); await r.continue(); });
+asked.length = 0; await F.p.goto(new URL(page, F.p.url()).href); await until(() => !!answer); await sleep(2500);
+const map = () => asked.some((x) => /\/assets\/base-[^/]+\.js$/.test(x));
+ok("while the places are on their way, the map's code (the largest part) doesn't hold them up", !map() && !await F.count("#scroll .card[data-id]"), asked.filter((x) => /base-|docs/.test(x)).join(" "));
+answer();
+ok("…and it comes right after them", await F.loaded() && await until(map));
+ok("a phone in English fetches no Greek or Cyrillic letters", asked.some((x) => /inter-latin-400/.test(x)) && !asked.some((x) => /-(greek|cyrillic)-/.test(x)), asked.filter((x) => x.endsWith(".woff2")).map((x) => x.split("/").pop()).join(" "));
+const faces = await F.p.evaluate(() => Promise.all(["a", "č", "Ж", "Ω"].map(async (x) => (await document.fonts.load("16px Inter", x)).length)));
+ok("…but each script has its font when it is needed", faces.join() === "1,1,1,1", faces.join());
 await done();

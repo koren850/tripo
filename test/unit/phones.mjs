@@ -24,7 +24,7 @@ const bundled = await build({
     name: "phone", enforce: "pre",
     resolveId: (id) => (id.endsWith(ENTRY) ? ENTRY : id === "idb-keyval" || id === "./idb" ? IDB : undefined),
     load: (id) => (id === ENTRY ? `export { useApp } from "${web}data/store.ts"; export { lang, setLang } from "${web}i18n/index.ts"; export * from "${web}data/sync.ts"; export { HERE } from "${web}data/here.ts";`
-      : id === IDB ? `export const storeOf = (db) => ({ db }); ${["get", "set", "del", "entries", "clear"].map((f) => `export const ${f} = (...a) => __idb.${f}(...a);`).join(" ")}` : undefined),
+      : id === IDB ? `export const storeOf = (db) => Object.assign((mode, fn) => __idb.transaction(db, fn), { db }); export const promisifyRequest = () => {}; ${["get", "set", "del", "entries", "clear"].map((f) => `export const ${f} = (...a) => __idb.${f}(...a);`).join(" ")}` : undefined),
   }],
 });
 const code = /** @type {any} */ (Array.isArray(bundled) ? bundled[0] : bundled).output[0].code;
@@ -122,6 +122,12 @@ export class Phone {
   /** @type {Record<string, string>} */ langs = {};
   constructor(world, who, role = "owner") { this.world = world; this.who = who; this.role = role; }
   disk(db) { if (!this.disks.has(db)) this.disks.set(db, new Map()); return /** @type {Map<string, any>} */ (this.disks.get(db)); }
+  /** The documents of the trip as this phone would show them without a connection (web/src/data/copy.ts). */
+  kept() {
+    const d = this.disk("tm-sample"), { docs, epoch } = d.get("copy"), all = new Map(docs.map((x) => [`${x.col}/${x.id}`, x]));
+    for (const [k, v] of d) if (k.startsWith("doc:") && v.epoch === epoch && !(all.get(`${v.doc.col}/${v.doc.id}`)?.seq >= v.doc.seq)) all.set(`${v.doc.col}/${v.doc.id}`, v.doc);
+    return [...all.values()];
+  }
   open() { const t = new Tab(this); this.tabs.push(t); return t; }
   /** The connection comes or goes. told: whether the browser notices. */
   line(up, told = true) {
@@ -203,6 +209,7 @@ export class Tab {
       });
     });
     return {
+      transaction: (db, fn) => { const all = []; fn({ put: (v, k) => { v = clone(v); all.push((d) => d.set(k, v)); }, delete: (k) => all.push((d) => d.delete(k)) }); return ask(db, true, (d) => { for (const f of all) f(d); }); }, // all of it, or nothing
       get: (k, s) => ask(s.db, false, (d) => clone(d.get(k))), entries: (s) => ask(s.db, false, (d) => clone([...d])),
       set: (k, v, s) => { v = clone(v); return ask(s.db, true, (d) => void d.set(k, v)); }, del: (k, s) => ask(s.db, true, (d) => void d.delete(k)), clear: (s) => ask(s.db, true, (d) => d.clear()),
     };

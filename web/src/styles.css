@@ -1,4 +1,5 @@
-/* The app's styles. The order matters: tokens, then the shared rules, then each area. */
+/* The app's styles. The order matters: fonts, tokens, then the shared rules, then each area. */
+@import "./styles/fonts.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
 @import "./styles/map.css";
