@@ -1,9 +1,9 @@
 // GET activity?limit&who&doc&before&imports=1&kind=access|deleted|places|settings&q → the trip's history, newest first.
 // Rows about people, invitations and sign-ins are the owner's: the others get the rest, and kind=access is refused.
 import { answer, refuse } from "../http.js";
-import { activity } from "../trip/store.js";
+import { HISTORY_KINDS, activity } from "../trip/store.js";
 
-const KINDS = ["access", "deleted", "places", "settings"];
+const KINDS = Object.keys(HISTORY_KINDS);
 
 /** @type {import("../../lib/schema.js").Handler} */
 function get(req, { db, actor }) {

@@ -1,4 +1,22 @@
-// Types for lib/schema.js, and the types the Worker's parts share. What they mean: docs/CONTRACTS.md and docs/API.md.
+// Types for lib/schema.js, which passes on what the files below hold, and the types the Worker's parts share. What they
+// mean: docs/CONTRACTS.md and docs/API.md.
+export * from "./limits.js";
+export * from "./ids.js";
+export {
+  type FieldSpec,
+  type PlaceContext,
+  PEOPLE_LISTS,
+  PLACE_FIELDS,
+  PLACE_TR_FIELDS,
+  REMOVED_FIELDS,
+  SERVER_FIELDS,
+  byAssistant,
+  placeContext,
+  placeJsonSchema,
+} from "./place-fields.js";
+export * from "./check-doc.js";
+export * from "./permissions.js";
+
 export type Role = "owner" | "editor" | "member" | "viewer" | "assistant";
 /** A kind of document. */
 export type Collection = "trip" | "places" | "marks" | "meet" | "i18n";
@@ -44,8 +62,6 @@ export type Written = {
   data: Doc | null;
   changes: Record<string, [unknown, unknown]>;
 };
-/** What a write answers. */
-export type WriteResult = Written | Failure;
 /** A document as it is now, or null. */
 export type ReadResult = { data: Doc; version: number; seq: number } | null;
 /** What to find in the history. */
@@ -71,14 +87,6 @@ export type ActivityRow = {
   changes: Record<string, [unknown, unknown]>;
   version: number | null;
   restorable: boolean;
-};
-/** What worker/trip/store.js offers. */
-export type Store = {
-  write(db: DB, req: WriteRequest): WriteResult;
-  read(db: DB, col: Collection, id: string): ReadResult;
-  list(db: DB, col: Collection): { id: string; data: Doc; version: number; seq: number }[];
-  activity(db: DB, query?: ActivityQuery): ActivityRow[];
-  restore(db: DB, req: { actor: Actor; entry: number; opId?: string }): WriteResult & { col?: Collection; id?: string };
 };
 
 /* ---------- routes, run inside the Trip object after auth ---------- */
@@ -143,160 +151,17 @@ export type Handler = (req: Request, ctx: Ctx) => Response | Promise<Response>;
 /** What a module in worker/routes/ exports as `routes`: "METHOD path" (under /t/<id>/api/) → handler. */
 export type Routes = Record<string, Handler>;
 
-/** GET /t/<id>/api/docs?since&epoch&lang */
-export type DocsResponse = {
-  epoch: string;
-  seq: number;
-  me: { id: string; name: string; role: Role; passkey?: "create" | "confirm" };
-  roster: { id: string; name: string }[];
-  assistant?: true;
-  lang: string;
-  status: TripStatus;
-  importing?: true;
-  docs: { col: Collection; id: string; version: number; seq: number; deleted: boolean; data: Doc | null }[];
-};
-
 /** How many migrations a trip has when it is up to date (worker/trip/migrations.js counts them itself; a test compares the two). */
 export const SCHEMA_VERSION: number;
-/** The kinds of documents (docs.col). */
-export const COLLECTIONS: Collection[];
-/** The ids in the collection "trip": the settings and the trip info. */
-export const TRIP_DOCS: string[];
-/** What the doc route takes. */
-export const DOC_COLLECTIONS: Collection[];
-/** What a person can be in a trip. */
-export const ROLES: Role[];
 /** A trip's state (meta.status). archived: everything reads, nothing writes. deleted: every trip route answers 410. */
 export const STATUSES: TripStatus[];
-/** The names of the icons (lib/shared.js). */
+/** The names of the icons (lib/categories.js). */
 export const ICONS: string[];
 /** The names of the templates (lib/presets.js). */
 export const TEMPLATES: string[];
-/** Every size, number and time that is limited, for the Worker, the app and the scripts. Listed in docs/CONTRACTS.md, "Limits". */
-export const LIMITS: {
-  tripBytes: number;
-  versions: number[];
-  docChars: number;
-  requestBytes: number;
-  photoBytes: number;
-  thumbBytes: number;
-  opDays: number;
-  devices: { min: number; max: number; default: number };
-  inviteDays: { min: number; max: number; default: number };
-  challengeMs: number;
-  freshMs: number;
-  importMs: number;
-  idleDays: number;
-  note: number;
-  number: number;
-};
-/** The code of "Add a phone". */
-export const CODE: { length: number; ttlMs: number; alphabet: string };
-/** Error code → HTTP status. */
-export const ERRORS: Record<string, number>;
-/** An error result, as write() returns it and routes send it. */
-export function fail(error: string, message?: string, more?: Record<string, unknown>): Failure;
-/** A trip's id. */
-export const TRIP_ID: RegExp;
-/** A person's id. No dots: a mark's id is <placeId>.<personId>. */
-export const PERSON_ID: RegExp;
-/** A document's id (the languages, marks and pins have stricter ones: validId). */
-export const DOC_ID: RegExp;
-/** The header x-op-id: random, made by the app once per edit. */
-export const OP_ID: RegExp;
-/** A photo's id; with -s its small version. */
-export const BLOB_ID: RegExp;
-/** "<tripId>~<secret>" (invitations, session cookies, assistants' tokens) → {tripId, secret}, or null. */
-export function parseToken(token: unknown): { tripId: string; secret: string } | null;
-/** The cookie of one trip. __Host- : only over https, only for this address, for all of its paths. */
-export function cookieName(tripId: string): string;
-/** The cookie of the site's host. */
-export const HOST_COOKIE: string;
-/** The id of someone's "want to go" on a place. */
-export function markId(placeId: string, personId: string): string;
-/** The two ids in a mark's id, or null. */
-export function parseMarkId(id: string): { placeId: string; personId: string } | null;
-/** First path parts that mean something else. */
-export const RESERVED_SLUGS: string[];
-/** The shape of a page address. okSlug also refuses the reserved words. */
-export const SLUG: RegExp;
-/** Whether a trip may be called this (that no other trip is: ask the Registry). */
-export function okSlug(slug: unknown): slug is string;
-/** A first suggestion from the trip's city and start date: "lisbon-2027". The Registry adds -2, -3… when it is taken. */
-export function suggestSlug(city?: string | null, start?: string | null): string;
-/** The role a session acts with. */
-export function actingRole(person: { role: Role }, session: { passkey_at?: number | null } | null | undefined): Role;
-/** Whether the passkey was checked in the last few minutes (the actions that need this are listed in docs/CONTRACTS.md). */
-export function isFresh(session: { passkey_at?: number | null } | null | undefined, now: number): boolean;
 /** The tables of a trip (lib/tables.js). */
 export const TABLES_SQL: string[];
 /** The tables of the Registry (lib/tables.js). */
 export const REGISTRY_SQL: string[];
-/** What a field of a place can hold. */
-export type FieldSpec = {
-  type: string;
-  max?: number;
-  min?: number;
-  values?: string[];
-  of?: FieldSpec;
-  pattern?: RegExp;
-  hard?: boolean;
-};
-/** Every field a place can have, with its type and limit. */
-export const PLACE_FIELDS: Record<string, FieldSpec>;
-/** Fields older versions wrote. */
-export const REMOVED_FIELDS: string[];
-/** The fields of a place that can be translated ("text" is the trip info's). */
-export const PLACE_TR_FIELDS: string[];
-/** Whether an assistant suggested this place ("claude" is what assistants were called before). */
-export function byAssistant(p: { by?: unknown } | null | undefined): boolean;
-/** What the trip's settings say about places: its categories and its own fields. */
-export type PlaceContext = { cats?: string[]; fields?: import("./shared").TripField[] };
-/** The trip's category keys and own fields, for checking places. */
-export function placeContext(config: unknown): Required<PlaceContext>;
-/** Whether col/id names a document at all. */
-export function validId(col: string, id: unknown): boolean;
-/**
- * Check and clean what a write sends, before it is applied. mode: "create" | "set" | "patch" | "delete" | "restore".
- * Returns {body} (what to apply) or {error, status, message}. ctx: placeContext(config) for places.
- */
-export function checkWrite(
-  col: string,
-  id: string,
-  mode: Mode,
-  body: unknown,
-  ctx?: PlaceContext,
-): { body: Doc | null; error?: undefined } | Failure;
-/** Check the whole document as it will be stored (a patch sends only part of it). patch: the cleaned patch, if it was one. */
-export function checkDoc(col: string, id: string, doc: Doc, opts?: { mode?: Mode; patch?: Doc | null }): Failure | null;
-/** Fields where a lost change hurts: a write that names the version it started from (x-base-version) is refused when someone else changed them since. "*" is any field. */
-export const GUARDED: Record<string, string[]>;
-/** Would this write undo someone's change to a guarded field? Only fields it touches count, so marking a place done never blocks an edit of its notes. w: {mode, body (cleaned), base: the document as it was at the version the writer started from (null: not known any more), current}. */
-export function conflicts(
-  col: string,
-  id: string,
-  w: { mode: Mode; body: Doc | null; base: Doc | null; current: Doc | null },
-): boolean;
-/** May this actor make this write? Returns null or {error, status}. w: {col, id, mode, body (cleaned), deleted: the document is deleted now (pass it for every mode), allow: the trip's config.assistant, what its owner lets an assistant do; langs: the trip's languages (null: not checked), the only ones a member may write notes in}. */
-export function canWrite(
-  actor: Actor,
-  w: {
-    col: string;
-    id: string;
-    mode: Mode;
-    body?: Doc | null;
-    deleted?: boolean;
-    allow?: { delete?: boolean; settings?: boolean } | null;
-    langs?: string[] | null;
-  },
-): Failure | null;
-/** A text cut in the middle of an emoji holds half a character, and an address made from it throws: "\ufffd" instead. */
-export function wholeText(s: string): string;
 /** The live message for a successful write. result: what write() returned. */
 export function docMessage(actor: Actor, col: Collection, id: string, result: Written, now: number): DocMessage;
-/** A place's fields as a JSON schema. cats: the trip's category keys (default: the built-in ones). */
-export function placeJsonSchema(cats?: string[]): {
-  type: "object";
-  properties: Record<string, object>;
-  additionalProperties: false;
-};

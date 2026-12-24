@@ -4,8 +4,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import * as S from "../../lib/schema.js";
+import { cleanDoc } from "../../lib/archive.js";
 import { applyPatch, touches } from "../../lib/merge.js";
-import { CATEGORIES, ICON_NAMES, checkTripConfig, checkTripConfigWhole, okIcon } from "../../lib/shared.js";
+import {
+  CATEGORIES,
+  CONFIG_KEYS,
+  ICON_NAMES,
+  OLD_CONFIG_KEYS,
+  checkTripConfig,
+  checkTripConfigWhole,
+  okIcon,
+} from "../../lib/shared.js";
 import { PRESETS, presetConfig } from "../../lib/presets.js";
 import { GEOCODER, countTiles, distanceM, inBounds } from "../../lib/geo.js";
 import { search, setGeocoder, GeocodeError } from "../../web/src/lib/geocode.ts";
@@ -336,9 +345,26 @@ test("the settings and the brief can't be deleted", () => {
   assert.deepEqual(S.checkWrite("places", "a", "delete"), { body: null });
 });
 
+test("settings of older versions are taken, and not kept: old exports and old phones still send them", () => {
+  assert.deepEqual(OLD_CONFIG_KEYS, ["name", "tr"]);
+  for (const key of OLD_CONFIG_KEYS) assert.ok(!CONFIG_KEYS.includes(key), key);
+  const old = { title: "T", name: "Trip", tr: { ru: { name: "Поездка" } } };
+  assert.equal(checkTripConfig(old), null);
+  for (const mode of /** @type {const} */ (["create", "set", "patch", "restore"]))
+    assert.deepEqual(S.checkWrite("trip", "config", mode, old).body, { title: "T" }, mode);
+  assert.deepEqual(cleanDoc("trip", "config", { ...old, updatedAt: 5, updatedBy: "Ann" }), {
+    data: { title: "T", updatedAt: 5, updatedBy: "Ann" },
+  });
+  // what never was a setting is still refused, and the message doesn't offer the old ones
+  const { error, message } = S.checkWrite("trip", "config", "patch", { nmae: "x" });
+  assert.equal(error, "invalid_config");
+  assert.match(message, /unknown setting "nmae" \(allowed: title, /);
+  assert.doesNotMatch(message, /\bname\b|\btr\b/);
+});
+
 test("who may write what", () => {
   const can = (role, col, id, mode, body, deleted, allow) =>
-    S.canWrite(who(role), { col, id, mode, body, deleted, allow })?.error || "yes";
+    S.writeRefusal(who(role), { col, id, mode, body, deleted, allow })?.error || "yes";
   assert.equal(can("owner", "places", "a", "delete"), "yes");
   assert.equal(can("owner", "places", "a", "restore", {}, true), "yes");
   assert.equal(can("editor", "places", "a", "create", { name: "A" }), "yes");
@@ -364,7 +390,7 @@ test("who may write what", () => {
   assert.equal(can("owner", "meet", "p2", "delete"), "yes");
   assert.equal(can("viewer", "marks", "a.p1", "set"), "read_only");
   assert.equal(
-    S.canWrite({ role: "member" }, { col: "marks", id: "nodot", mode: "set" }).error,
+    S.writeRefusal({ role: "member" }, { col: "marks", id: "nodot", mode: "set" }).error,
     "read_only",
     "no id matches no mark",
   );

@@ -8,7 +8,7 @@ import { LIMITS, fail } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { DAY_MS, isObject } from "../../lib/util.js";
 import { answer, answerWrite, callerNow, ownerRoute, readJson, readOpId, refuse } from "../http.js";
-import { getMeta } from "../trip/db.js";
+import { getMeta, lockedBecause } from "../trip/db.js";
 import { signOutEveryone } from "../trip/people.js";
 import { freeSpace } from "../trip/space.js";
 import { read, write } from "../trip/store.js";
@@ -69,7 +69,7 @@ const makeRoom = ownerRoute({
   fresh: true,
   change({ db, actor, now }) {
     // asked again: an import may have begun while the request was read
-    if (getMeta(db, "status") !== "active" || getMeta(db, "importing")) return fail("read_only");
+    if (lockedBecause(db)) return fail("read_only");
     return freeSpace(db, { by: actor, now });
   },
 });

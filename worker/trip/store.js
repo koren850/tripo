@@ -14,21 +14,21 @@ import {
   COLLECTIONS,
   LIMITS,
   OP_ID,
-  canWrite,
+  PEOPLE_LISTS,
+  SERVER_FIELDS,
   checkDoc,
   checkWrite,
   conflicts,
   fail,
   parseMarkId,
   placeContext,
+  writeRefusal,
 } from "../../lib/schema.js";
 import { applyPatch } from "../../lib/merge.js";
 import { DAY_MS } from "../../lib/util.js";
-import { addBytes, byteLength, getMeta, inBudget, setMeta } from "./db.js";
+import { addBytes, byteLength, getMeta, inBudget, lockedBecause, setMeta } from "./db.js";
 
 const MODES = ["create", "set", "patch", "delete", "restore"];
-/** Set by the store itself: not worth a line in the history. */
-const NOISE = ["updatedAt", "updatedBy", "createdAt", "createdBy"];
 
 /* ---------- reading ---------- */
 /** The row, deleted or not. Undefined: there never was one. @param {DB} db @param {string} col @param {string} id */
@@ -62,8 +62,8 @@ const shorten = (value) => {
   const text = typeof value === "string" ? value : JSON.stringify(value);
   return text.length > SHOWN ? text.slice(0, SHOWN) + "…" : value;
 };
-const PEOPLE_LISTS = ["for", "guests"]; // at most 60 ids each: kept whole, so the history can say who was added or taken off
-/** {field: [before, after]}, long values cut (the whole document is in the history row's snapshot). */
+/** {field: [before, after]}, long values cut (the whole document is in the history row's snapshot). Lists of people, at
+ *  most 60 ids, stay whole, so that the history can say who was added or taken off. */
 function diff(prev, next) {
   /** @type {Record<string, [unknown, unknown]>} */
   const out = {};
@@ -71,15 +71,15 @@ function diff(prev, next) {
   for (const field of new Set([...Object.keys(prev || {}), ...Object.keys(next || {})])) {
     const before = prev?.[field];
     const after = next?.[field];
-    if (NOISE.includes(field) || JSON.stringify(before) === JSON.stringify(after)) continue;
+    if (SERVER_FIELDS.includes(field) || JSON.stringify(before) === JSON.stringify(after)) continue;
     out[field] = [shown(field, before), shown(field, after)];
   }
   return out;
 }
-/** What the history calls a document. A mark is called by its place. */
+/** What the history calls a document. A mark is called by its place. ("Trip info" was "Trip brief" in older rows.) */
 function nameOf(db, col, id, doc) {
   if (col === "marks") return String(read(db, "places", parseMarkId(id)?.placeId || "")?.data.name || id);
-  return String(doc?.name || (col === "trip" && id === "brief" ? "Trip brief" : id));
+  return String(doc?.name || (col === "trip" && id === "brief" ? "Trip info" : id));
 }
 
 /* ---------- writing ---------- */
@@ -114,8 +114,9 @@ function apply(db, { actor, col, id, mode, body = null, opId, baseVersion }, not
   if (wrong) return wrong;
 
   const changes = diff(prev, next);
-  const isSame = prev ? next && !Object.keys(changes).length : !next;
-  if (isSame) {
+  const nothingThere = !prev && !next; // a delete of what is gone already
+  const unchanged = prev && next && !Object.keys(changes).length;
+  if (nothingThere || unchanged) {
     remember(db, opId, now, { action: "none", col, id }); // sent again later, it must not undo what others did meanwhile
     return { ok: true, action: "none", seq: row?.seq || 0, version: row?.version || 0, data: prev, changes: {} };
   }
@@ -138,11 +139,8 @@ function answerAtOnce(db, { col, id, mode, opId, baseVersion }) {
   }
   if (baseVersion != null && !(Number.isInteger(baseVersion) && baseVersion >= 0))
     return fail("invalid_argument", "x-base-version: a version number");
-  const status = getMeta(db, "status");
-  if (status === "deleted") return fail("trip_deleted");
-  // an edit during an import would take a history id of the archive
-  if (status !== "active" || getMeta(db, "importing")) return fail("read_only");
-  return null;
+  const locked = lockedBecause(db);
+  return locked ? fail(locked) : null;
 }
 
 /** Why this actor can't make this change to the document as it is now, or null. sent: what was sent, checked. row and
@@ -152,7 +150,7 @@ function refusal(db, { actor, col, id, mode, sent, baseVersion, config, row, pre
   const current = { data: prev, version, seq: row?.seq || 0 };
   const langs = actor.role === "member" ? tripLangs(db) : null;
   const allow = /** @type {any} */ (config)?.assistant;
-  const refused = canWrite(actor, { col, id, mode, body: sent, deleted: !!row?.deleted, allow, langs });
+  const refused = writeRefusal(actor, { col, id, mode, body: sent, deleted: !!row?.deleted, allow, langs });
   if (refused) return refused;
   if (mode === "create" && prev) return fail("exists", undefined, { current });
   if (mode === "patch" && !prev && col === "places") return fail("not_found"); // an edit must not bring a deleted place back as a ghost
@@ -193,11 +191,12 @@ function remember(db, opId, now, result) {
 
 /** Write the document and its history row, and move seq and bytes. notes: more for the history row. */
 function save(db, { actor, col, id, action, row, prev, next, changes, notes, now }) {
-  const isPin = col === "meet"; // where someone was is never kept: not in the history, nor in a deleted pin
-  const shownChanges = isPin ? {} : changes;
   const snapshot = JSON.stringify(next || prev);
-  const stored = next || !isPin ? snapshot : null; // a deleted document keeps its data
+  // A pin says where someone is. Where they were is never kept: not in a deleted pin, and not in the history.
+  const isPin = col === "meet";
+  const stored = isPin && !next ? null : snapshot; // any other deleted document keeps its data
   const logged = isPin ? null : snapshot;
+  const shownChanges = isPin ? {} : changes;
   const loggedChanges = JSON.stringify({ ...shownChanges, ...notes });
   const version = (row?.version || 0) + 1;
   const seq = Number(getMeta(db, "seq") || 0) + 1;
@@ -286,8 +285,8 @@ export function restore(db, { actor, entry, opId }) {
   return "error" in written ? written : { ...written, col, id };
 }
 
-/** What activity() can be asked for, as part of its query. */
-const KINDS = {
+/** The kinds of rows activity() can be asked for, and the condition for each. "access" is for owners only. */
+export const HISTORY_KINDS = {
   access: "col = 'people'",
   deleted: "action = 'delete'",
   places: "col = 'places'",
@@ -308,7 +307,7 @@ export function activity(db, { limit, who, doc, before, withImports = false, kin
   };
   if (!withImports) and("action != 'import'");
   if (!withAccess) and("col != 'people'");
-  if (kind && Object.hasOwn(KINDS, kind)) and(KINDS[kind]);
+  if (kind && Object.hasOwn(HISTORY_KINDS, kind)) and(HISTORY_KINDS[kind]);
   if (who) and("(who_id = ? OR who = ?)", who, who);
   if (doc) and("doc_id = ?", doc);
   if (Number.isSafeInteger(Number(before)) && Number(before) > 0) and("id < ?", Number(before));

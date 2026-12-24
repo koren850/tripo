@@ -9,11 +9,13 @@ import {
   countBytes,
   getMeta,
   inBudget,
+  lockedBecause,
   newEpoch,
   setMeta,
   sqliteDb,
 } from "../../worker/trip/db.js";
 import { MIGRATIONS, createTrip, hasTables, openTrip, runMigrations } from "../../worker/trip/migrations.js";
+import { eachStoredText, photosNamedIn } from "../../worker/trip/photos.js";
 import { freeSpace } from "../../worker/trip/space.js";
 import { activity, list, purgeOps, read, restore, write } from "../../worker/trip/store.js";
 
@@ -57,6 +59,40 @@ const unchanged = (db, fn) => {
 };
 
 /* ---------- db and migrations ---------- */
+test("why a trip takes no changes now", () => {
+  const db = trip();
+  const why = (status, importing) => {
+    setMeta(db, "status", status);
+    setMeta(db, "importing", importing);
+    return lockedBecause(db);
+  };
+  assert.deepEqual(
+    [why("active", null), why("active", "{}"), why("archived", null), why("deleted", null), why("deleted", "{}")],
+    [null, "read_only", "read_only", "trip_deleted", "trip_deleted"],
+  );
+});
+
+test("photos: which ones a text names, and every stored text is looked at", () => {
+  const [a, b] = ["a", "b"].map((letter) => letter.repeat(32));
+  const text = JSON.stringify({ img: `asset:${a}`, credits: { [b]: { author: "A. Author" } } });
+  assert.deepEqual(photosNamedIn(text), [a], "surely a photo");
+  assert.deepEqual(photosNamedIn(text, { perhaps: true }), [a, b], "anything that may be one");
+
+  const db = trip();
+  for (let i = 0; i < 60; i++) ok(w(db, ann, "create", `places/p${i}`, { name: `Place ${i}` }));
+  ok(w(db, ann, "delete", "places/p7"));
+  const seen = (options) => {
+    const texts = [];
+    eachStoredText(db, (one) => void texts.push(one), options);
+    return texts.length;
+  };
+  assert.equal(seen(), 60 + 2 * 61, "documents, versions and changes, over several pages");
+  assert.equal(seen({ withChanges: false }), 60 + 61);
+  let n = 0;
+  eachStoredText(db, () => ++n === 5);
+  assert.equal(n, 5, "it stops when it has seen enough");
+});
+
 test("an unknown trip writes nothing; a new one starts empty; making it again changes nothing", () => {
   const db = sqliteDb(new DatabaseSync(":memory:"));
   assert.equal(openTrip(db), false);
@@ -140,6 +176,12 @@ test("create, patch, set, delete: versions, seq, stamps and history", () => {
   );
   assert.equal(getMeta(db, "seq"), "4");
   assert.equal(Number(getMeta(db, "bytes")), countBytes(db));
+});
+
+test("the trip info goes by its name on the screen", () => {
+  const db = trip();
+  ok(w(db, ann, "patch", "trip/brief", { text: "Bring a hat" }));
+  assert.equal(activity(db)[0].name, "Trip info");
 });
 
 test("create is create-only", () => {

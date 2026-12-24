@@ -11,8 +11,8 @@ import { imageType, pack } from "../../lib/archive.js";
 import { BLOB_ID, LIMITS } from "../../lib/schema.js";
 import { DAY_MS } from "../../lib/util.js";
 import { answer, callerNow, httpsUrl, readBytes, readJson, refuse } from "../http.js";
-import { newPhotoId } from "../tokens.js";
-import { addBytes, byteLength, getMeta, inBudget } from "../trip/db.js";
+import { addBytes, getMeta, inBudget, lockedBecause } from "../trip/db.js";
+import { deletePhoto, eachStoredText, photosNamedIn, savePhoto } from "../trip/photos.js";
 import { list } from "../trip/store.js";
 /** @typedef {import("../../lib/schema.js").DB} DB @typedef {import("../../lib/schema.js").Handler} Handler */
 
@@ -25,58 +25,33 @@ const mayAdd = (role) => role === "owner" || role === "editor" || role === "assi
 /** @type {Handler} */
 async function upload(req, ctx) {
   if (!mayAdd(ctx.actor.role)) return refuse("read_only");
-  const bytes = await readBytes(req, LIMITS.photoBytes + LIMITS.thumbBytes + 10_000); // and the form around them
-  if (!bytes) return refuse("too_large");
-  const form = await new Response(bytes, { headers: { "Content-Type": req.headers.get("content-type") || "" } })
+  const sent = await readBytes(req, LIMITS.photoBytes + LIMITS.thumbBytes + 10_000); // and the form around them
+  if (!sent) return refuse("too_large");
+  const form = await new Response(sent, { headers: { "Content-Type": req.headers.get("content-type") || "" } })
     .formData()
     .catch(() => null);
   const full = form?.get("full");
   const small = form?.get("small");
   if (!(full instanceof File) || (small && !(small instanceof File)))
     return refuse("invalid_argument", "full, small: image files");
-  const photos = [];
-  for (const [file, end, max] of /** @type {[File, string, number][]} */ ([
-    [full, "", LIMITS.photoBytes],
-    ...(small ? [[small, "-s", LIMITS.thumbBytes]] : []),
+  const files = [];
+  for (const [file, isSmall, max] of /** @type {[File, boolean, number][]} */ ([
+    [full, false, LIMITS.photoBytes],
+    ...(small ? [[small, true, LIMITS.thumbBytes]] : []),
   ])) {
     if (file.size > max) return refuse("too_large");
-    const data = new Uint8Array(await file.arrayBuffer());
-    const type = imageType(data); // by its bytes, whatever the sender calls it
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = imageType(bytes); // by its bytes, whatever the sender calls it
     if (!type) return refuse("invalid_argument", "a JPEG, PNG or WebP image");
-    photos.push({ end, data, type });
+    files.push({ type, bytes, isSmall });
   }
   const { actor, error: signedOut } = callerNow(ctx);
   const { db, now } = ctx; // from here on nothing waits
   if (signedOut) return signedOut;
   if (!mayAdd(actor.role)) return refuse("read_only");
-  if (getMeta(db, "status") !== "active" || getMeta(db, "importing")) return refuse("read_only");
-  const id = newPhotoId();
-  const changes = JSON.stringify({ size: [null, full.size] });
-  return answer(
-    inBudget(db, () => {
-      for (const { end, data, type } of photos)
-        db.run(
-          "INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, ?, ?, ?, ?)",
-          id + end,
-          type,
-          data.length,
-          now,
-          data,
-        );
-      db.run(
-        `INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes)
-         VALUES (?, ?, ?, 'upload', 'blobs', ?, 'Photo upload', ?)`,
-        now,
-        actor.id,
-        actor.name,
-        id,
-        changes,
-      );
-      const added = photos.reduce((sum, photo) => sum + photo.data.length, byteLength(changes));
-      addBytes(db, added);
-      return { id };
-    }),
-  );
+  if (lockedBecause(db)) return refuse("read_only");
+  const changes = { size: [null, full.size] };
+  return answer(inBudget(db, () => ({ id: savePhoto(db, { actor, now, files, changes }) })));
 }
 
 /** The photo stored for this id (or, for a small one that is missing, the photo itself), without its bytes.
@@ -182,45 +157,23 @@ async function resolveLink(req, { actor }) {
 /**
  * Part of the object's daily purge: photos older than UNUSED_MS that nothing uses.
  * One that any document (deleted ones too) or any version in the history names stays, so everything can be restored.
- * @param {DB} db @param {number} now @param {number} [before] photos made before this moment
+ * @param {DB} db @param {number} now
  */
-export function purgeUploads(db, now, before = now - UNUSED_MS) {
+export function purgeUploads(db, now) {
   if (getMeta(db, "importing")) return; // its photos arrive before what names them is complete
   const old = /** @type {any[]} */ (
-    db.all(
-      "SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?",
-      Math.min(before, Number.MAX_SAFE_INTEGER),
-    )
+    db.all("SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?", now - UNUSED_MS)
   );
   const unused = new Set(old.map((row) => row.id));
-  const keepNamedIn = (text) => {
-    for (const [id] of text.matchAll(/[0-9a-f]{32}/g)) unused.delete(id);
-  };
-  // Row by row from the key, a page at a time: the history of a big trip does not fit in memory at once.
-  for (const table of ["docs", "activity"])
-    for (let after = 0; unused.size;) {
-      const columns = table === "activity" ? "data, changes" : "data";
-      const rows = /** @type {any[]} */ (
-        db.all(`SELECT rowid AS n, ${columns} FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT 200`, after)
-      );
-      if (!rows.length) break;
-      for (const row of rows) {
-        keepNamedIn(row.data || "");
-        keepNamedIn(row.changes || "");
-      }
-      after = rows[rows.length - 1].n;
-    }
+  if (!unused.size) return;
+  eachStoredText(db, (text) => {
+    for (const id of photosNamedIn(text, { perhaps: true })) unused.delete(id);
+    return !unused.size;
+  });
   if (!unused.size) return;
   db.tx(() => {
     let freed = 0;
-    for (const id of unused) {
-      const both = [id, `${id}-s`];
-      const sum = /** @type {any} */ (
-        db.all("SELECT COALESCE(SUM(size), 0) AS n FROM blobs WHERE id IN (?, ?)", ...both)[0]
-      );
-      freed += Number(sum.n);
-      db.run("DELETE FROM blobs WHERE id IN (?, ?)", ...both);
-    }
+    for (const id of unused) freed += deletePhoto(db, id);
     addBytes(db, -freed);
   });
 }

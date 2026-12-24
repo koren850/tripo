@@ -60,6 +60,8 @@ export function sqliteDb(sqlite) {
 /* ---------- meta: single values, all stored as text. Every key: docs/CONTRACTS.md, "Meta: single values of a trip" ---------- */
 /** A value, as text. @param {DB} db @param {string} k @returns {string | null} */
 export const getMeta = (db, k) => /** @type {any} */ (db.all("SELECT v FROM meta WHERE k = ?", k)[0])?.v ?? null;
+/** A value that is JSON, or null. @param {DB} db @param {string} k @returns {any} */
+export const getJson = (db, k) => JSON.parse(getMeta(db, k) || "null");
 /** Set a value. @param {DB} db @param {string} k @param {string | number | null} v null removes it */
 export function setMeta(db, k, v) {
   if (v === null) db.run("DELETE FROM meta WHERE k = ?", k);
@@ -70,6 +72,14 @@ export function newEpoch(db) {
   const epoch = crypto.randomUUID();
   setMeta(db, "epoch", epoch);
   return epoch;
+}
+
+/** Why nobody can change the trip now, as an error code, or null when it takes changes. While an import is unfinished it
+ *  takes none: an edit would get a history id of the archive. @param {DB} db @returns {"trip_deleted" | "read_only" | null} */
+export function lockedBecause(db) {
+  const status = getMeta(db, "status");
+  if (status === "deleted") return "trip_deleted";
+  return status !== "active" || getMeta(db, "importing") ? "read_only" : null;
 }
 
 /* ---------- the byte budget: photos, history and documents together ---------- */

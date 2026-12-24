@@ -91,6 +91,8 @@ export const BATCH: { bytes: number; rows: number; docs: number; media: number }
 export const MAX_FILE: number;
 /** The collections an archive holds. */
 export const ARCHIVED: Collection[];
+/** The last moment a date can say (ms). */
+export const LATEST: number;
 /** What export and import throw. code: "bad_archive" (the file), or the server's error code with its HTTP status. */
 export class ArchiveError extends Error {
   constructor(code: string, message?: string, status?: number);
