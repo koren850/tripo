@@ -378,3 +378,15 @@ test("signed out while an edit is on its way: nothing of the trip stays on the p
     assert.deepEqual([again.state.pending, refused(anna).length, notes(), w.docs()["places/cafe"].address], [0, 0, "typed", "Harbour 1"], `seed ${seed}`);
   }
 });
+
+test("an edit of a place that was deleted before it was sent: \"Not saved\" says which place it was", async () => {
+  const { w, anna, tab } = await setup();
+  anna.line(false);
+  tab.app.db.patchPlace("cafe", { notes: "typed on the plane" });
+  await w.run(1000);
+  w.write("cem", "delete", "places", "cafe");
+  tab.close(); anna.line(true);
+  const again = anna.open(); // the deletion comes first, and then the edit is refused
+  await w.run(20_000);
+  assert.deepEqual(again.state.rejected.map((r) => [r.error, r.name, r.body.notes]), [["not_found", "Cafe", "typed on the plane"]]);
+});

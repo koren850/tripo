@@ -14,10 +14,11 @@ export type Op = {
   who?: string;   // the id of the person who made it: never sent under someone else's name
   base?: number;  // the version its text started from (guarded texts only; 0: there was none yet), or CHANGED
   sent?: boolean; // a request for it has started: later edits no longer merge into it
+  name?: string;  // of its place, for the list "Not saved": the place may be deleted before this is sent
 };
 /** error: the server's, or "other_person" (another person is signed in on this device now), or "never_saved" (the place
  *  was never on the server). theirs, now: after a conflict, the text that is there and its version. */
-export type Rejected = Op & { status: number; error: string; message?: string; name?: string; theirs?: Data; now?: number };
+export type Rejected = Op & { status: number; error: string; message?: string; theirs?: Data; now?: number };
 /** As the base of an edit: someone else has changed its text since, so it is a conflict. */
 export const CHANGED = -1;
 const changed = (o: Pick<Op, "base" | "col">) => o.base === CHANGED || (o.base === 0 && o.col !== "trip"); // (0: from an earlier version of the app; a place starts at 1)

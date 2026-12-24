@@ -128,7 +128,7 @@ let langLocal = false; // chosen on this device during this session: don't let a
 export async function chooseLang(l: string) {
   if (!isLang(l)) return;
   langLocal = true;
-  local.set("lang", l); local.set("langNew", useApp.getState().meId || "");
+  local.set("lang", l);
   await setLang(l);
   lastStrings = null; publish();
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
@@ -353,10 +353,11 @@ function openOutbox() {
   };
 }
 
-/** Move a refused edit to the "Not saved" list (with the place's name, which it may not have any more). */
+/** The name of an edit's place on this phone, if it has one. */
+const nameOf = (op: Pick<Op, "col" | "id" | "body">) => { const n = op.body?.name ?? docs.get(pathOf(op.col, op.id))?.data?.name; return typeof n === "string" ? n : undefined; };
+/** Move a refused edit to the "Not saved" list, with the place's name, which a place that was deleted meanwhile doesn't have any more. */
 function refuse(op: Op, why: { status: number; error: string; message?: string; theirs?: Data; now?: number }) {
-  const name = op.body?.name ?? docs.get(pathOf(op.col, op.id))?.data?.name;
-  return box.reject(op, { ...why, name: typeof name === "string" ? name : undefined });
+  return box.reject(op, { ...why, name: nameOf(op) ?? op.name });
 }
 const WHY: Record<string, string> = {
   not_found: tk("That place was deleted on another phone, so your change wasn’t saved."),
@@ -501,7 +502,8 @@ function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = f
     if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
     // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
     const base = !box.guards(edit).length ? undefined : changed ? box.CHANGED : docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined);
-    return { ...edit, at: Date.now(), who: st.meId || undefined, ...(base === undefined ? {} : { base }) };
+    const name = edit.kind === "patch" ? nameOf(edit) : undefined;
+    return { ...edit, at: Date.now(), who: st.meId || undefined, ...(name && { name }), ...(base === undefined ? {} : { base }) };
   });
   const now = new Set<Op>(ops.map((op) => ({ ...op, key: "", op: "" })));
   adding = [...adding, ...now];
