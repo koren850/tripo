@@ -1,0 +1,115 @@
+// What can be done with one trip, behind its ⋯ button on the home screen: its owner's settings, copy and export; and for
+// the host archiving, a way back in for its owner, and deleting.
+import { useState } from "react";
+import { useT } from "../../i18n";
+import { Icon, type IconName } from "../icons";
+import { OwnerRecovery, hostKeys, sure } from "../people";
+import { Dialog } from "../people/sure";
+import { TRASH_DAYS, site } from "./api";
+import { nameOf } from "./cards";
+import { DeleteTrip, ExportTrip } from "./Move";
+import type { HomeItem } from "./useTrips";
+
+/** Does `work`, says `done` or what went wrong, and loads the lists again. True when it worked. */
+export type Act = (work: () => Promise<unknown>, done: string) => Promise<boolean>;
+
+/** The dialog with everything this person may do with the trip. */
+export function TripActions({
+  trip,
+  isHost,
+  onClose,
+  go,
+  act,
+}: {
+  trip: HomeItem;
+  isHost: boolean;
+  onClose: () => void;
+  go: (hash: string) => void;
+  act: Act;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState<"export" | "delete" | "owner" | null>(null);
+  const owner = trip.role === "owner" && !trip.elsewhere;
+  const name = nameOf(trip);
+  const close = (
+    <button type="button" className="btn dlgclose" onClick={onClose}>
+      {t("Close")}
+    </button>
+  );
+  if (open === "delete")
+    return (
+      <Dialog title={t("Delete “{title}”?", { title: name })} onClose={onClose}>
+        <DeleteTrip
+          trip={{ id: trip.id, slug: trip.slug, name, mayExport: owner }}
+          days={TRASH_DAYS}
+          onCancel={onClose}
+          onDelete={async () => {
+            await sure(hostKeys, () => site.remove(trip.id));
+            await act(async () => {}, t("“{title}” is deleted", { title: name }));
+            onClose();
+          }}
+        />
+      </Dialog>
+    );
+  if (open === "export")
+    return (
+      <Dialog title={t("Export “{title}”", { title: name })} onClose={onClose}>
+        <ExportTrip trip={trip} />
+        {close}
+      </Dialog>
+    );
+  if (open === "owner")
+    return (
+      <Dialog title={name} onClose={onClose}>
+        <OwnerRecovery trip={{ id: trip.id, name }} />
+        {close}
+      </Dialog>
+    );
+  const row = (icon: IconName, text: string, onClick: () => void, cls = "") => (
+    <li>
+      <button type="button" className={cls} onClick={onClick}>
+        <Icon n={icon} size={20} />
+        {text}
+      </button>
+    </li>
+  );
+  const setStatus = async (to: "active" | "archived", done: string) => {
+    if (await act(() => site.setStatus(trip.id, to), done)) onClose();
+  };
+  const archived = trip.status === "archived";
+  return (
+    <Dialog title={name} onClose={onClose}>
+      <ul className="tmenu">
+        {owner && trip.slug && (
+          <li>
+            <a href={`/${trip.slug}/#settings`}>
+              <Icon n="gear" size={20} />
+              {t("Settings")}
+            </a>
+          </li>
+        )}
+        {owner &&
+          isHost &&
+          trip.status !== "unavailable" &&
+          row("copy", t("Copy as a new trip"), () => {
+            onClose();
+            go(`copy/${trip.id}`);
+          })}
+        {owner && row("bag", t("Export as a file"), () => setOpen("export"))}
+        {isHost &&
+          archived &&
+          row("undo", t("Make it active again"), () =>
+            setStatus("active", t("“{title}” is active again", { title: name })),
+          )}
+        {isHost &&
+          !archived &&
+          row("clock", t("Archive: keep it, change nothing"), () =>
+            setStatus("archived", t("“{title}” is archived", { title: name })),
+          )}
+        {isHost && row("home", t("The owner can’t get in"), () => setOpen("owner"))}
+        {isHost && row("trash", t("Delete…"), () => setOpen("delete"), "bad")}
+      </ul>
+      {close}
+    </Dialog>
+  );
+}
