@@ -19,6 +19,9 @@ const { passFx } = await import("../../web/src/lib/visible.ts");
 const people = (...names) => useApp.setState({ roster: names.map((name, i) => ({ id: `p${i + 1}`, name })), meId: "p1" });
 people("Anna", "Ben");
 
+test("any word can be searched, also one that every object has", () => {
+  for (const q of ["constructor", "__proto__ coffee"]) assert.equal(score({ name: "Café", cat: "food" }, parseQuery(q)), 0);
+});
 test("names come from the roster; someone who isn't in it is not shown", () => {
   assert.equal(nameOf("p2"), "Ben");
   assert.equal(nameOf(null), undefined);

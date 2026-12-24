@@ -2,6 +2,7 @@
 // name, keywords, category, texts and translations. score() ranks keyword hits first.
 import { FIELDS, fieldText, CATS, catName, tagsOf, subName, vegOk, forWho, isIndoor, isFree, type Place } from "./places";
 import { namesOf } from "./roster";
+import { own } from "./own";
 import { t } from "../i18n";
 
 const norm = (t?: string) => (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -25,7 +26,7 @@ export type Query = { raw: string; words: string[][] };
 export function parseQuery(q: string): Query {
   const words = norm(q).trim().split(/\s+/).filter(Boolean).map((w) => {
     const st = w.length > 3 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w;
-    return [...new Set([w, st, ...(SYN[w] || SYN[st] || []).map(norm)])];
+    return [...new Set([w, st, ...(own(SYN, w) || own(SYN, st) || []).map(norm)])];
   });
   return { raw: norm(q).trim(), words };
 }
