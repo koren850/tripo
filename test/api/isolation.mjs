@@ -14,6 +14,7 @@ import {
   createPasskey,
   join,
   newHost,
+  reopenSetup,
   newTrip,
   ok,
   passkey,
@@ -38,8 +39,16 @@ before(async () => {
 });
 
 /* ---------- the host ---------- */
+test("the setup secret has made its passkey: it opens nothing any more, and setup doesn't ask for it", async () => {
+  says(await phone().post("/setup", { secret: SECRET }), 403, "forbidden");
+  says(await phone().post("/setup", { secret: "wrong" }), 403, "forbidden");
+  const page = (await phone().get("/setup")).text;
+  assert.ok(!page.includes('id="secret"') && page.includes('id="signin"'));
+});
+
 test("the setup secret only opens the way to a passkey", async () => {
   const p = phone();
+  reopenSetup();
   says(await p.post("/setup", { secret: "wrong" }), 401, "unauthorized");
   says(await p.post("/setup", {}), 401, "unauthorized");
   says(await p.post("/setup", { secret: SECRET }, { Origin: "https://evil.example" }), 403, "bad_origin");
@@ -499,6 +508,7 @@ test("an assistant's calls count one by one, and searches of the history are lim
 });
 
 test("guessing is limited", async () => {
+  reopenSetup();
   for (const [url, body, right] of [
     ["/setup", { secret: "guess" }, { secret: SECRET }],
     ["/api/code", { code: "AAAAAAAA" }, null],

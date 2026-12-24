@@ -36,8 +36,9 @@ anyone joins.
 Open `https://<your address>/setup`, paste the setup secret, press **Continue**, then **Create your passkey**.
 **You should see** a button, **Make your first trip**. From now on your passkey opens this page.
 
-Add a second passkey on another device under **Passkeys and log of this site**, on the page with all your trips. If you
-lose them all, the setup secret lets you make a new one.
+Add a second passkey on another device under **Passkeys and log of this site**, on the page with all your trips. The setup
+secret has done its work: it opens nothing any more. If you lose all your passkeys, set
+[a new one](OPERATIONS.md#the-host).
 
 ## 3. Make the trip
 <p align="center">
@@ -115,7 +116,7 @@ assistants may also do**. Tips for a good map, for you and for Claude: [BUILD-A-
 | "This link doesn't work any more" | It was used or is too old. On a device that is signed in: **Add a phone**. Otherwise the owner makes a new invitation |
 | "You're signed in on as many devices as allowed" | Sign out an old one under People, or ask the owner to allow one more |
 | An owner lost every passkey | Another owner makes them a new invitation. No other owner? The host does: on the page with all trips, the trip's menu → *The owner can't get in* |
-| The host lost every passkey | `/setup` with the setup secret. The secret is gone too? Set a new one with `npx wrangler secret put SETUP_SECRET` |
+| The host lost every passkey | Set a new setup secret with `npx wrangler secret put SETUP_SECRET` (the old one worked once), then open `/setup` with it |
 | The map is grey, but the list works | OpenFreeMap can't be reached. A map you saved keeps working |
 | "This trip isn't complete yet" | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses *Start with an empty trip* ([more](OPERATIONS.md#backups)) |
 | "This trip has no space left" | An owner makes room: Settings → *Numbers and storage* → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |

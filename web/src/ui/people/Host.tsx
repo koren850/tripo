@@ -41,7 +41,8 @@ export function useHost(): Host {
   return { ...h, reload };
 }
 
-/** Everything until `host.need` is null. onIn: a passkey of a trip, not the host's, was used. */
+/** Everything until `host.need` is null. The setup secret is typed only on /setup (worker/routes/setup-page.js), never
+ *  here. onIn: a passkey of a trip, not the host's, was used. */
 export function HostSignIn({
   host,
   onIn = (to) => location.assign(to.slug ? `/${to.slug}/` : "/"),
@@ -51,8 +52,6 @@ export function HostSignIn({
 }) {
   const t = useT();
   const byKey = useWork();
-  const bySecret = useWork();
-  const [secret, setSecret] = useState("");
   if (host.loading) return <p className="status">{t("Loading…")}</p>;
   if (host.failed)
     return (
@@ -95,32 +94,13 @@ export function HostSignIn({
         if (e.code === "old_passkey")
           throw new Problem(
             "said",
-            t("This passkey isn’t used here any more. Try another one, or use the setup secret."),
+            t("This passkey isn’t used here any more. Try another one, or ask for a new invitation."),
           );
         throw e;
       }),
     );
     if (to?.host) await host.reload();
     else if (to) onIn(to);
-  };
-  const recover = async () => {
-    const ok = await bySecret.run(() =>
-      call("POST", "/setup", { secret: secret.trim() }).catch((e) => {
-        if (e.code === "unauthorized") throw new Problem("said", t("That isn’t the setup secret."));
-        if (e.code === "forbidden")
-          throw new Problem(
-            "said",
-            t(
-              "This site has no setup secret yet, or it’s too short. Set SETUP_SECRET, at least 20 characters, with: npx wrangler secret put SETUP_SECRET",
-            ),
-          );
-        throw e;
-      }),
-    );
-    if (ok) {
-      setSecret("");
-      await host.reload();
-    }
   };
   return (
     <div className="getin">
@@ -130,34 +110,6 @@ export function HostSignIn({
       <button type="button" className="btn primary" disabled={byKey.busy} onClick={signIn}>
         {t("Sign in with my passkey")}
       </button>
-      <details>
-        <summary>{t("First time here, or lost your passkey?")}</summary>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            recover();
-          }}
-        >
-          <label htmlFor="hostsecret">{t("Setup secret")}</label>
-          <input
-            id="hostsecret"
-            type="password"
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-            autoComplete="off"
-            required
-          />
-          <p className="small">
-            {t(
-              "The long text you set when you put this site online (SETUP_SECRET). With it you create a new passkey, which replaces the older ones.",
-            )}
-          </p>
-          <Wrong text={bySecret.problem} />
-          <button className="btn" disabled={bySecret.busy || !secret.trim()}>
-            {t("Continue")}
-          </button>
-        </form>
-      </details>
     </div>
   );
 }

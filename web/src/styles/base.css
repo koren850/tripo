@@ -23,8 +23,11 @@ body {
   background: #fff;
   color: #000;
 }
+/* pictures are not for dragging out of the page (main.tsx does the same for browsers that don't know this) */
 img {
   max-width: 100%;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 [hidden]:not([hidden="until-found" i]) {
   display: none !important;

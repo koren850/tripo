@@ -64,16 +64,17 @@ const head = (
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">${structured(site)}</script>`;
 
-const pairs = (list, tag) =>
-  list.map(([one, two]) => `<${tag}><h3>${escape(one)}</h3><p>${escape(two)}</p></${tag}>`).join("");
 /** The words, with the same marks as Intro.tsx, so that nothing jumps when the app takes over. */
-const words = () => `<div class="homepage" id="before-app">
+const words = () => `<div class="homepage wide" id="before-app">
       <header class="homebar"><a href="/#trips" draggable="false"><img src="/favicon.svg" alt="" width="32" height="32" draggable="false" />${escape(BRAND.name)}</a></header>
-      <main>
-        <div class="intro"><h1>${escape(HOME.title)}</h1><p class="lead">${escape(HOME.lead)}</p></div>
-        <div class="introwait"></div>
-        <section class="features"><h2>${escape(HOME.featuresTitle)}</h2><ul>${pairs(HOME.features, "li")}</ul></section>
-        <section class="questions"><h2>${escape(HOME.questionsTitle)}</h2>${pairs(HOME.questions, "div")}</section>
+      <main class="welcome">
+        <div class="hero">
+          <div class="intro"><img class="tripo" src="/tripo.svg" alt="" width="120" height="120" draggable="false" /><h1>${escape(HOME.title)}</h1><p class="lead">${escape(HOME.lead)}</p></div>
+          <div class="introwait"></div>
+        </div>
+        <div class="shots">${HOME.shots.map(([name, shows]) => `<img src="/shot-${name}.webp" alt="${escape(shows)}" width="480" height="1039" draggable="false" />`).join("")}</div>
+        <section class="features"><h2>${escape(HOME.featuresTitle)}</h2><ul>${HOME.features.map(([what, how]) => `<li><i aria-hidden="true"></i><h3>${escape(what)}</h3><p>${escape(how)}</p></li>`).join("")}</ul></section>
+        <section class="questions"><h2>${escape(HOME.questionsTitle)}</h2>${HOME.questions.map(([question, answer]) => `<details><summary><h3>${escape(question)}</h3></summary><p>${escape(answer)}</p></details>`).join("")}</section>
       </main>
     </div>`;
 

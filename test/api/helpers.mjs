@@ -90,9 +90,22 @@ export async function signIn(p, key) {
   const options = ok(await p.post("/api/passkey/options"));
   return p.post("/api/passkey", { response: key.get(options, { userHandle: key.handle }) });
 }
+/** The setup secret makes one passkey. Here it may make another, as after a new secret: written straight into the local
+ *  server's database. On a deployed Worker nobody can. */
+export function reopenSetup() {
+  if (!process.env.STATE) return;
+  const files = readdirSync(process.env.STATE, { recursive: true }).map(String);
+  for (const file of files.filter((name) => name.includes("Registry") && name.endsWith(".sqlite"))) {
+    const db = new DatabaseSync(path(process.env.STATE, file), { timeout: 10_000 });
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'meta'").get())
+      db.exec("DELETE FROM meta WHERE k = 'setup_used'");
+    db.close();
+  }
+}
 /** The host's phone, signed in with the setup secret and a new passkey (which ends an earlier host's). */
 export async function newHost() {
   const p = phone();
+  reopenSetup();
   ok(await p.post("/setup", { secret: SECRET }));
   return Object.assign(p, { key: await createPasskey(p, "/api/host") });
 }

@@ -96,7 +96,7 @@ ok(
 await S.p.goto(`${BASE}/#new`);
 ok(
   "a stranger can't start a trip: the page asks for the host's passkey",
-  (await S.has("#hostsecret")) && !(await S.count(".destq")),
+  (await S.has(".getin .btn")) && !(await S.count(".destq")),
 );
 await S.ctx.close();
 

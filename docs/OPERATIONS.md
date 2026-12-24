@@ -10,9 +10,9 @@ else does.
 - **A deleted trip** can be brought back for 30 days. Then it is erased, photos and history included.
 - **An owner lost their passkey:** the trip's menu → *The owner can't get in* gives an invitation for them. With it they
   make a new passkey, and the old ones stop working. The trip's history shows that you did it.
-- **You lost yours:** open `/setup` with the setup secret. The new passkey replaces all older ones, and ends other
+- **You lost yours:** set a new setup secret (next line), and open `/setup` with it. The new passkey replaces all older ones, and ends other
   sessions of the host.
-- **Change the setup secret:** `npx wrangler secret put SETUP_SECRET`, at least 20 characters.
+- **Change the setup secret:** `npx wrangler secret put SETUP_SECRET`, at least 20 characters. Each one makes one passkey.
 
 ## People, invitations and devices
 All in the app: the **⋯** button at the top of the list → **People**. The same menu has Trip info, and Settings for

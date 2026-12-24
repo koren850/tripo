@@ -383,7 +383,9 @@ asked for.
 itself which trip it is for, and nobody has to type an address. The Registry keeps the challenge and uses it up. The
 trip then checks the answer. Every failure is the same 401, and a trip that doesn't exist writes nothing.
 
-**The host's way back.** `POST /setup` with the setup secret gives a session that can only create a host passkey.
+**The host's way in, and back.** `POST /setup` with the setup secret gives a session that can only create a host passkey.
+Each secret makes one passkey (`meta.setup_used` holds its hash); then setup refuses it with 403, until whoever runs the
+site sets another one on Cloudflare.
 Creating it ends all older host passkeys and sessions, and stands in the host's log. The host can then make an owner's
 invitation for any trip; that trip's history shows it. This is also the way back after a change of the site's address.
 

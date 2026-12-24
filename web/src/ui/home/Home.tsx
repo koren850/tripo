@@ -78,9 +78,9 @@ export default function Home() {
     if (leave) location.replace(`/${only!.slug}/`);
   }, [leave]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const page = (body: ReactNode, wide = false) => (
+  const page = (body: ReactNode, look?: "wide" | "welcome") => (
     <Page
-      wide={wide}
+      look={look}
       onLogo={() => {
         first.current = false;
       }}
@@ -89,10 +89,12 @@ export default function Home() {
     </Page>
   );
   const [screen, detail = ""] = hash.split("/");
-  if (SCREENS.includes(screen))
+  // (a stranger gets no page for the host: they sign in with their passkey like every owner, or on /setup)
+  const isForHost = screen === "host" && !host.loading && !host.failed && host.need === "signin";
+  if (SCREENS.includes(screen) && !isForHost)
     return page(<NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} />);
 
-  if (!settled && !here.length && !leave) return page(<Intro />); // most likely a first visit
+  if (!settled && !here.length && !leave) return page(<Intro />, "welcome"); // most likely a first visit
   if (leave)
     return page(
       <div className="tgrid" aria-busy="true" aria-label={t("Loading…")}>
@@ -108,37 +110,39 @@ export default function Home() {
         <Intro>
           <GetIn reason="home" below />
         </Intro>
-        <Foot host={host} isHost={isHost} />
+        <Foot isHost={isHost} />
       </>,
+      "welcome",
     );
   const chosen = menu ? lists.byId.get(menu) : undefined;
   return page(
     <>
       <YourTrips host={host} isHost={isHost} trips={trips} act={act} onMore={setMenu} />
-      <Foot host={host} isHost={isHost} />
+      <Foot isHost={isHost} />
       {chosen && (
         <TripActions key={chosen.id} trip={chosen} isHost={isHost} onClose={() => setMenu(null)} go={go} act={act} />
       )}
     </>,
-    true,
+    "wide",
   );
 }
 
 /** Signed in as the host, but the passkey is still to be made or checked. */
 const needsKey = (host: Host) => host.need === "confirm" || host.need === "create";
 
-/** The frame of every screen here: the logo, which leads to the trips, and the short messages. */
-function Page({ wide, onLogo, children }: { wide: boolean; onLogo: () => void; children: ReactNode }) {
+/** The frame of every screen here: the logo, which leads to the trips, and the short messages. look: "wide" for lists,
+ *  "welcome" for someone in no trip; else narrow, for one step. */
+function Page({ look, onLogo, children }: { look?: "wide" | "welcome"; onLogo: () => void; children: ReactNode }) {
   const toast = useApp((s) => s.toastMsg);
   return (
-    <div className={`homepage${wide ? " wide" : ""}`}>
+    <div className={`homepage${look ? " wide" : ""}`}>
       <header className="homebar">
         <a href="/#trips" onClick={onLogo} draggable={false}>
           <img src="/favicon.svg" alt="" width="32" height="32" draggable={false} />
           {BRAND.name}
         </a>
       </header>
-      <main>{children}</main>
+      <main className={look}>{children}</main>
       {toast && (
         <div className="toast" role="status">
           {toast}
@@ -150,18 +154,13 @@ function Page({ wide, onLogo, children }: { wide: boolean; onLogo: () => void; c
 
 /** Each link carries the name it leads to as its id: accessibility checkers take a link to "#…" for one that jumps within the
  *  page, and look for what it jumps to. */
-function Foot({ host, isHost }: { host: Host; isHost: boolean }) {
+function Foot({ isHost }: { isHost: boolean }) {
   const t = useT();
   return (
     <footer className="homefoot">
       {isHost && (
         <a id="host" href="/#host">
           {t("Passkeys and log of this site")}
-        </a>
-      )}
-      {!isHost && host.need === "signin" && (
-        <a id="host" href="/#host">
-          {t("I run this site")}
         </a>
       )}
       <a id="about" href="/#about">

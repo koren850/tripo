@@ -5,7 +5,17 @@ import "../unit/workers-stub.mjs"; // first: the routers import "cloudflare:work
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { before } from "node:test";
-import { addPerson, confirm, createPasskey, newHost, newTrip, ok, passkey as newKey, phone } from "./helpers.mjs";
+import {
+  addPerson,
+  confirm,
+  createPasskey,
+  newHost,
+  reopenSetup,
+  newTrip,
+  ok,
+  passkey as newKey,
+  phone,
+} from "./helpers.mjs";
 
 const { ROUTES: TRIP } = await import("../../worker/trip/object.js");
 const { ROUTES: HOST } = await import("../../worker/routes/setup.js");
@@ -617,6 +627,7 @@ for (const [route, rules] of Object.entries(HOST_RULES))
     test(`the host: ${route}${rule.what ? `: ${rule.what}` : ""}`, async () => {
       if (!hosts.setup) {
         Object.assign(hosts, { visitor: phone(), member: main.owner, assistant: phone(), setup: phone(), host });
+        reopenSetup();
         ok(await hosts.setup.post("/setup", { secret: process.env.SETUP_SECRET }));
       }
       ok(await confirm(host, "/api/host", host.key));

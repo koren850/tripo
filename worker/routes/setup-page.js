@@ -1,5 +1,5 @@
-// GET /setup: the host's own small page. It works on a new install, before there is any trip, and is the way back in with
-// the setup secret. Trips are made in the app (/#new), which asks for the place, the days and the kind of trip; the small
+// GET /setup: the host's own small page. It works on a new install, before there is any trip, and with a
+// new setup secret it is the way back in. Trips are made in the app (/#new), which asks for the place, the days and the kind of trip; the small
 // form here is only for when the app doesn't open. Plain HTML with one script; the policy below allows that script and
 // nothing else.
 import { BRAND } from "../../lib/brand.js";
@@ -9,11 +9,15 @@ import { HEAD, STYLE as LOOK, TRIPO } from "../look.js";
 const STYLE = `${LOOK}h2{font-size:18px;margin:0 0 8px}label{margin-top:12px}button{margin-top:12px}button.quiet{background:none;color:var(--accent);border:1px solid var(--line)}button:disabled{opacity:.6}
 section>form,details{margin-top:24px;padding-top:20px;border-top:1px solid color-mix(in srgb,var(--line) 40%,transparent)}form p{margin:8px 0 0}summary{cursor:pointer;color:var(--muted)}.go{display:block;padding:12px;border-radius:14px;background:var(--accent);color:var(--on);font-weight:600;text-align:center;text-decoration:none}li{margin:0 0 20px}ul{list-style:none;padding:0}a:not(.go){color:var(--accent)}#msg{color:var(--bad);margin:0}#msg:not(:empty){margin:8px 0}[hidden]{display:none!important}output{display:block;margin-top:16px;overflow-wrap:anywhere}`;
 
-const BODY = `<h1>Host</h1><p id="msg" role="alert"></p>
+/** The setup secret makes one passkey. */
+const SECRET_FORM = `<form id="secret"><h2>First time here?</h2><label for="s">Setup secret</label><input id="s" type="password" autocomplete="off" required>
+<p>It is the SETUP_SECRET of the Worker. It works once: for the passkey you make now, which replaces any older ones.</p><button class="quiet">Continue</button></form>`;
+const USED = `<p style="margin-top:20px">Lost your passkey? Set another <code>SETUP_SECRET</code> for this site on Cloudflare, then open this page again.</p>`;
+/** used: the setup secret has made its passkey already. */
+const body = (used) => `<h1>Host</h1><p id="msg" role="alert"></p>
 <section id="in" hidden><p>For whoever runs this site. Friends join with an invitation instead.</p>
 <button id="signin">Sign in with your passkey</button>
-<form id="secret"><h2>First time, or lost your passkey?</h2><label for="s">Setup secret</label><input id="s" type="password" autocomplete="off" required>
-<p>It is the SETUP_SECRET of the Worker. A new passkey replaces the older ones.</p><button class="quiet">Continue</button></form></section>
+${used ? USED : SECRET_FORM}</section>
 <section id="create" hidden><p>Your passkey is your face, fingerprint or device PIN. It is what opens this page from now on.</p><button id="make">Create your passkey</button></section>
 <section id="home" hidden><p id="first" hidden>Your passkey works. Now make your first trip. Each trip has a passkey of its own, so you are asked to create one more.</p>
 <ul id="trips"></ul><a id="newTrip" class="go" href="/#new">New trip</a>
@@ -72,7 +76,7 @@ async function show() {
     return li;
   }));
 }
-on($("secret"), "submit", async () => { await api("POST", "/setup", { secret: $("s").value.trim() }); $("s").value = ""; await show(); });
+if ($("secret")) on($("secret"), "submit", async () => { await api("POST", "/setup", { secret: $("s").value.trim() }); $("s").value = ""; await show(); });
 on($("make"), "click", async () => { await api("POST", "/api/host/passkeys", { response: await key(await api("POST", "/api/host/passkeys/options", { purpose: "create" }), "create") }); await show(); });
 on($("signin"), "click", async () => {
   const r = await api("POST", "/api/passkey", { response: await key(await api("POST", "/api/passkey/options")) });
@@ -93,13 +97,13 @@ const closed = (
 <p>Whoever runs this site sets it in the Cloudflare dashboard: Workers &amp; Pages, this site, Settings, Variables and Secrets, <code>SETUP_SECRET</code> (type: Secret). Or on a computer, in the folder of the code: <code>npx wrangler secret put SETUP_SECRET</code>. Then open this page again.</p>`;
 
 let hash; // of SCRIPT, for the policy
-/** @param {Request} req @param {string} secret the install's setup secret, or "" @param {number} min how long it must be */
-export async function page(req, secret, min) {
+/** @param {Request} req @param {string} secret the install's setup secret, or "" @param {number} min how long it must be @param {boolean} used whether it has made its passkey */
+export async function page(req, secret, min, used) {
   const open = secret.length >= min;
   hash ||= btoa(
     String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SCRIPT)))),
   );
-  const html = `<!doctype html><html lang="en">${HEAD}<title>Host · ${BRAND.name}</title><style>${STYLE}</style><main>${TRIPO}<div class="card">${open ? BODY : closed(secret ? "The setup secret of this site is too short." : "This site has no setup secret yet.", min)}</div></main>${open ? `<script>${SCRIPT}</script>` : ""}</html>`;
+  const html = `<!doctype html><html lang="en">${HEAD}<title>Host · ${BRAND.name}</title><style>${STYLE}</style><main>${TRIPO}<div class="card">${open ? body(used) : closed(secret ? "The setup secret of this site is too short." : "This site has no setup secret yet.", min)}</div></main>${open ? `<script>${SCRIPT}</script>` : ""}</html>`;
   return new Response(req.method === "HEAD" ? null : html, {
     headers: {
       ...SECURITY,

@@ -49,6 +49,8 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **Photos** are checked by their first bytes (JPEG, PNG, WebP) and come only from the site itself.
 - **The server fetches almost nothing:** short Google Maps links, only from Google's own hosts and only for where they
   lead, and photos for the assistant from a short list of hosts.
+- **Running the site:** no page for visitors leads to it. The setup secret works once, so afterwards only the host's
+  passkey, or someone who can change the Worker on Cloudflare, gets in as the host.
 - **Guessing:** wrong setup secrets, codes and passkeys are limited per internet address. Without a setup secret of 20
   characters, setup stays closed.
 - **Sizes** of documents, requests, photos and trips are limited.
@@ -63,5 +65,6 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **An invitation:** People → cancel it. An assistant's address: People → New address.
 - **Not sure what leaked:** People → **Sign everyone out…**, if you like with the assistants' addresses. Owners come
   back with their passkey, the others with a new invitation.
-- **The setup secret:** `npx wrangler secret put SETUP_SECRET` with a new one. Then use it on `/setup`: the new passkey
-  ends all older host passkeys and sessions.
+- **The setup secret:** it makes one passkey and is worth nothing after that. If it leaked before you used it, or a host
+  passkey is in wrong hands: `npx wrangler secret put SETUP_SECRET` with a new one, and use it on `/setup`. The new
+  passkey ends all older host passkeys and sessions.

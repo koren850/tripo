@@ -224,6 +224,21 @@ export function LinkBox({
         <button type="button" className="btn primary" onClick={() => copy(text)}>
           {t("Copy")}
         </button>
+        {message && (
+          <a
+            className="btn"
+            href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            WhatsApp
+          </a>
+        )}
+        {message && matchMedia("(pointer: coarse)").matches && (
+          <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>
+            SMS
+          </a>
+        )}
         {message && "share" in navigator && (
           <button
             type="button"

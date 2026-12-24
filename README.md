@@ -81,8 +81,8 @@ commands for this. (To [update](#keep-it-up-to-date) it later you do.)
 
 1. **Press the button** and sign in. Cloudflare asks for a name and for `SETUP_SECRET`.
    - *Name:* it becomes part of your address, so choose one you will keep.
-   - *Setup secret:* let your password manager make a password of 20 characters or more, and **keep it there**. It is
-     your way back in.
+   - *Setup secret:* let your password manager make a password of 20 characters or more, and keep it there until
+     step 3. It works once.
 2. **Press Create and deploy.** After some minutes you see your address, like `https://<name>.<you>.workers.dev`.
 3. **Open that address with `/setup` at the end**, paste the setup secret, press **Continue**, then **Create your
    passkey**. Your phone or computer asks for your fingerprint, face or PIN. That is your key from now on; there is no

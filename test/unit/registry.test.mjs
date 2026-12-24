@@ -79,6 +79,13 @@ test("the host's second passkey: when the check gets too old while it is made, t
   assert.ok((await post("/confirm", { response: first.get(await post("/options", { purpose: "confirm" })) })).ok);
   assert.ok((await post("", { response })).ok);
   assert.equal(r.db.all("SELECT * FROM passkeys").length, 2);
+
+  // the secret has made its passkey: it opens nothing any more, until another one is set
+  assert.equal((await setup(r, SECRET)).status, 403);
+  assert.doesNotMatch(await (await r.fetch(new Request(`${SITE}/setup`))).text(), /<form id="secret">/);
+  r.vars.SETUP_SECRET = `${SECRET}-another`;
+  assert.equal((await setup(r, SECRET)).status, 401);
+  assert.equal((await setup(r, `${SECRET}-another`)).status, 200);
 });
 
 test("making a trip can be repeated when the answer got lost: one trip, and only the newest invitation", async () => {

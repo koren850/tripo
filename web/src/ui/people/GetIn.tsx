@@ -117,57 +117,59 @@ export function GetIn({
   };
   const page = (
     <div className="getin ways">
-      <Tripo big />
+      {!below && <Tripo big />}
       <Title className="gettitle">{t(TITLE[reason])}</Title>
       {!below && <p className="lead">{t("One shared map for the whole trip.")}</p>}
       {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
-      <form
-        className="first"
-        onSubmit={(e) => {
-          e.preventDefault();
-          withCode();
-        }}
-      >
-        <Way>{t("I have a code")}</Way>
-        <label htmlFor="incode">
-          {t(
-            "On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.",
-          )}
-        </label>
-        <input
-          id="incode"
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          maxLength={12}
-          required
-          autoComplete="one-time-code"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="ABCD EFGH"
-        />
-        <Wrong text={byCode.problem} />
-        <button className="btn primary" disabled={byCode.busy}>
-          {t("Sign in with the code")}
-        </button>
-      </form>
-      <section>
-        <Way>{t("I’m an owner")}</Way>
-        <p>{t("Owners need no code and no link, only their passkey.")}</p>
-        <Wrong text={byKey.problem} />
-        <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>
-          {t("Sign in with my passkey")}
-        </button>
-      </section>
-      <section>
-        <Way>{t("I have an invitation")}</Way>
-        <p>
-          {t(
-            "Open its link and press “Join the trip”. A personal invitation works once, usually for {n} days. If yours is used up, ask the trip’s owner for a new one.",
-            { n: LIMITS.inviteDays.default },
-          )}
-        </p>
-      </section>
+      <div className="waycard">
+        <form
+          className="first"
+          onSubmit={(e) => {
+            e.preventDefault();
+            withCode();
+          }}
+        >
+          <Way>{t("I have a code")}</Way>
+          <label htmlFor="incode">
+            {t(
+              "On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.",
+            )}
+          </label>
+          <input
+            id="incode"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            maxLength={12}
+            required
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="ABCD EFGH"
+          />
+          <Wrong text={byCode.problem} />
+          <button className="btn primary" disabled={byCode.busy}>
+            {t("Sign in with the code")}
+          </button>
+        </form>
+        <section>
+          <Way>{t("I’m an owner")}</Way>
+          <p>{t("Owners need no code and no link, only their passkey.")}</p>
+          <Wrong text={byKey.problem} />
+          <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>
+            {t("Sign in with my passkey")}
+          </button>
+        </section>
+        <section>
+          <Way>{t("I have an invitation")}</Way>
+          <p>
+            {t(
+              "Open its link and press “Join the trip”. A personal invitation works once, usually for {n} days. If yours is used up, ask the trip’s owner for a new one.",
+              { n: LIMITS.inviteDays.default },
+            )}
+          </p>
+        </section>
+      </div>
     </div>
   );
   return reason === "home" ? page : <main className="getinpage">{page}</main>;

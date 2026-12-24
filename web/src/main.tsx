@@ -86,6 +86,10 @@ async function open() {
     );
   dispatchEvent(new Event("tm:started"));
 }
+// Pictures and the links around them can't be dragged out of the page. (Text can, and files can be dropped in.)
+addEventListener("dragstart", (e) => {
+  if (e.target instanceof Element && e.target.closest("img, svg, a")) e.preventDefault();
+});
 dropOldEdits().catch(() => {});
 open().catch((e) => {
   console.warn("start", e);

@@ -1,6 +1,7 @@
 // The host: whoever runs this install. Runs inside the Registry. The rules: docs/CONTRACTS.md, "Signing in"; the routes: docs/API.md.
 //   GET    /setup                       the host's page (setup-page.js): works before anything else does
-//   POST   /setup {secret}              a session that can only create a host passkey. Also the way back in
+//   POST   /setup {secret}              a session that can only create a host passkey. Each secret makes one:
+//                                      after that setup is closed, until whoever runs the site sets another secret on Cloudflare
 //   GET    /api/host                    {passkey?: "create" | "confirm", fresh, log?} · DELETE: sign out this device
 //   *      /api/host/passkeys…          as in a trip (worker/routes/passkeys.js)
 //   GET    /api/trips                   {trips: [{id, slug, name, status, created_at, deleted_at}]}
@@ -118,6 +119,14 @@ function mayCreate(session, now) {
 }
 const REFUSED = "the passkey was not accepted: try again";
 
+/** Whether the host's passkey was made with the setup secret that is set now. Then it opens nothing any more, so a secret
+ *  that leaks later is worth nothing. Another secret, which only someone with the Cloudflare account can set, opens setup again.
+ *  @param {Registry} registry */
+async function isUsedUp({ db, vars }) {
+  const used = /** @type {any} */ (db.all("SELECT v FROM meta WHERE k = 'setup_used'")[0])?.v;
+  return !!used && used === (await sha256(vars.SETUP_SECRET || ""));
+}
+
 /* ---------- without a session ---------- */
 /** @type {HostRoutes} */
 const FOR_ANYONE = {
@@ -130,6 +139,8 @@ const FOR_ANYONE = {
         "forbidden",
         `setup is closed: set the secret SETUP_SECRET (at least ${MIN_SECRET} characters) first`,
       );
+    if (await isUsedUp(registry))
+      return refuse("forbidden", "setup is closed: this setup secret was used already. Set another SETUP_SECRET first");
     const tries = await triesKey(req, "setup");
     const [sentHash, rightHash] = await Promise.all([sha256(String(body.secret ?? "")), sha256(secret)]);
     if (!registry.mayTry(tries, now, TRIES.setup)) return refuse("rate_limited");
@@ -213,7 +224,8 @@ const FOR_SESSIONS = {
     const key = challenge && (await checkCreated(req, response, challenge));
     if (!key) return refuse("invalid_argument", REFUSED);
     const name = typeof label === "string" && label.trim() ? label.trim().slice(0, 60) : null;
-    return answer(db.tx(() => saveHostPasskey(ctx, key, name)));
+    const secretHash = await sha256(ctx.registry.vars.SETUP_SECRET || "");
+    return answer(db.tx(() => saveHostPasskey(ctx, key, name, secretHash)));
   },
   "POST api/host/passkeys/confirm": async (req, { db, now, currentSession, body: { response } }) => {
     const challenge = takeChallenge(db, response, { purpose: "confirm", sessionId: currentSession().id, now });
@@ -225,8 +237,9 @@ const FOR_SESSIONS = {
   },
 };
 /** Checking the new passkey took a moment, so whether this session may do it is looked at again, together with the change.
- *  Call it in a transaction. @param {HostCtx} ctx @param {any} key what checkCreated() returned @param {string | null} label */
-function saveHostPasskey({ registry, db, now, currentSession }, key, label) {
+ *  Call it in a transaction. @param {HostCtx} ctx @param {any} key what checkCreated() returned @param {string | null} label
+ *  @param {string} secretHash of the setup secret, which is used up by the passkey it makes */
+function saveHostPasskey({ registry, db, now, currentSession }, key, label, secretHash) {
   const session = currentSession();
   const why = mayCreate(session, now);
   const existing = passkeysOf(db, HOST.id);
@@ -239,6 +252,7 @@ function saveHostPasskey({ registry, db, now, currentSession }, key, label) {
     db.run("DELETE FROM passkeys");
     db.run("DELETE FROM sessions WHERE id != ?", session.id);
     db.run("UPDATE tokens SET revoked_at = ? WHERE revoked_at IS NULL", now);
+    db.run("INSERT OR REPLACE INTO meta (k, v) VALUES ('setup_used', ?)", secretHash);
   }
   savePasskey(db, HOST.id, key, { label, now });
   db.run("UPDATE sessions SET passkey_at = ?, enroll = 0 WHERE id = ?", now, session.id);
@@ -388,7 +402,7 @@ export async function handle(req, registry) {
   const { db } = registry;
   const now = Date.now();
   if (pathname === "/setup" && (req.method === "GET" || req.method === "HEAD"))
-    return page(req, registry.vars.SETUP_SECRET || "", MIN_SECRET);
+    return page(req, registry.vars.SETUP_SECRET || "", MIN_SECRET, await isUsedUp(registry));
   const found = match(ROUTES, req.method, pathname.slice(1));
   if (!found) return refuse("not_found");
   if (found === "bad") return refuse("bad_path");

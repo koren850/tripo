@@ -3,7 +3,7 @@
 /** The start of the head: encoding, size and icons. */
 export const HEAD = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">`;
 /** The app's figure. */
-export const TRIPO = `<img class="tripo" src="/tripo.svg" alt="" width="104" height="104">`;
+export const TRIPO = `<img class="tripo" src="/tripo.svg" alt="" width="104" height="104" draggable="false">`;
 /** The styles of both pages. */
 export const STYLE = `:root{color-scheme:light dark;--bg:#e2f2f2;--panel:#fff;--ink:#0d0d0d;--muted:#475659;--line:#6b8184;--accent:#0c6b74;--on:#fff;--bad:#96101a}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1517;--panel:#15262a;--ink:#eef5f5;--muted:#a3b5b8;--line:#6b8184;--accent:#5cc8d1;--on:#0d0d0d;--bad:#ff8f85}}

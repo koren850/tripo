@@ -2,6 +2,7 @@
 export const HOME: {
   title: string;
   lead: string;
+  shots: [string, string][];
   featuresTitle: string;
   features: [string, string][];
   questionsTitle: string;
