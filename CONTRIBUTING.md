@@ -25,6 +25,8 @@ More on one part: [the API](docs/API.md), [the connector](docs/CONNECTOR.md), [t
 
 ## Before you send it
 ```sh
+npm run format                        # lays out the code; the check on GitHub refuses anything else
+npm run lint                          # a few rules that find mistakes (.oxlintrc.json)
 npm run typecheck && npm run typecheck:server
 npm test
 npm run build

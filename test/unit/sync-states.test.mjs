@@ -46,7 +46,7 @@ test("a language chosen without a connection is kept, also after the next start,
   assert.equal(tab.app.lang(), "ru");
   tab.close();
   anna.line(true);
-  const again = anna.open();
+  anna.open();
   await w.run(20_000);
   assert.deepEqual([anna.shelf.get("tm.sample.lang"), anna.langs.anna], ["ru", "ru"]);
 });

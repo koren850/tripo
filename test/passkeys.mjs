@@ -58,7 +58,7 @@ const lands = (d) => until(() => new URL(d.p.url()).pathname === `/${trip.slug}/
 const A = await owner("Anna");
 await press(A, trip.link);
 await lands(A);
-let who = await me(A);
+const who = await me(A);
 ok(
   "an owner's invitation signs in without an owner's rights",
   who?.role === "viewer" && who.passkey === "create",

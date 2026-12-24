@@ -8,7 +8,6 @@ const HERE = { latitude: 38.7131, longitude: -9.1372, accuracy: 12 };
 const A = await open(t, "anna", { geolocation: HERE, permissions: ["geolocation"] });
 await A.live();
 const { p } = A;
-const trimmed = async (sel) => (await A.text(sel)).trim();
 const val = (sel) => p.evaluate((s) => /** @type {any} */ (document.querySelector(s))?.value ?? "", sel);
 const cat = () => p.evaluate(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value);
 const openAdd = async (d = A) => {

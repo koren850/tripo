@@ -17,6 +17,7 @@
     "screenshots": "node scripts/screenshots.mjs",
     "check:repo": "node scripts/check-repo.mjs",
     "test:local": "test/local.sh",
+    "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

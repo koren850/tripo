@@ -325,7 +325,7 @@ test("every version of every place can be put back", async () => {
     "the others need an invitation",
   );
   let before;
-  let rows = [];
+  const rows = [];
   for (;;) {
     const page = ok(await T.api(T.owner, "GET", `activity?imports=1&limit=200${before ? `&before=${before}` : ""}`));
     if (!page.length) break;

@@ -23,8 +23,8 @@ list of trips. Everything about a trip is data in its object, never in the code:
 
 ## Working on the code
 - Code stays trip-generic: no trip's text, place or person in it. A new kind of trip is data (at most a template in `lib/presets.js`).
-- Work on a branch. Before you are done: `npm run typecheck && npm run typecheck:server && npm test && npm run build`, then `test/api.sh` and
-  `test/local.sh` (free, on this computer; add names to run only some).
+- Work on a branch. Before you are done: `npm run format && npm run lint && npm run typecheck && npm run typecheck:server && npm test && npm run build`,
+  then `test/api.sh` and `test/local.sh` (free, on this computer; add names to run only some).
 - `lib/` is shared by the app, the Worker and the scripts: no browser or Node things in it. The server's rules live in `lib/schema.js` once; routes and
   the connector don't add their own.
 - After every `await` in a route, ask again who is calling (`callerNow`, `ownerCheck`) in the same synchronous stretch as the write.

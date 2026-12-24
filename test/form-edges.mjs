@@ -1,6 +1,5 @@
 // The place form where something is slow, wrong or changed under it: numbers and links that can't be saved, a photo chosen twice or
 // replaced while it uploads, an upload that never ends, and another language chosen while something is typed.   test/local.sh form-edges
-import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { done, docs, get, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
 
