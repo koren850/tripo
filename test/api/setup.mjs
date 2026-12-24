@@ -28,6 +28,13 @@ test("from a new install to a trip, and back in", async () => {
     },
   });
   await page.goto(`${BASE}/setup`);
+  // the secret is what a new site needs, so it comes first; the passkey is the quiet choice below it
+  const heading = page.locator("h1");
+  await page.locator("#secret").waitFor();
+  assert.equal(await heading.innerText(), "Set up your site");
+  const [secret, passkey] = [page.locator("#secret button"), page.locator("#signin")];
+  assert.ok((await secret.boundingBox()).y < (await passkey.boundingBox()).y);
+  assert.deepEqual([await secret.getAttribute("class"), await passkey.getAttribute("class")], [null, "quiet"]);
   await page.fill("#s", "a wrong secret");
   await page.click("#secret button");
   await page.locator("#msg", { hasText: "didn't work" }).waitFor();
@@ -59,8 +66,18 @@ test("from a new install to a trip, and back in", async () => {
   assert.equal(await first.innerText(), "New trip");
   assert.equal(await page.locator("#first").isVisible(), false);
   assert.match(await page.locator("#trips li").innerText(), /Lisbon with friends · \/lisbon-2027\//);
+  assert.equal(
+    await page.locator("#trips a", { hasText: "Lisbon with friends" }).getAttribute("href"),
+    "/lisbon-2027/",
+  );
+  assert.equal(await page.locator("#home a", { hasText: "All your trips" }).getAttribute("href"), "/");
+  assert.match(await page.locator("#trips li").innerText(), /The owner can't get in\s+Makes an invitation .* replaces/);
+  assert.equal(await heading.innerText(), "Host");
 
   await page.click("#out");
+  await page.goto(`${BASE}/setup`); // the secret is used up: the passkey is the way in, and how to get another secret is said
+  await page.locator("#in", { hasText: "Settings, Variables and Secrets, SETUP_SECRET" }).waitFor();
+  assert.ok(!(await page.locator("#secret").count()) && (await passkey.getAttribute("class")) === null);
   await page.click("#signin");
   await page.click("#trips button");
   await page.locator("#link", { hasText: "For Anna" }).waitFor();

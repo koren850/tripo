@@ -88,16 +88,31 @@ function showInvitation(whoFor, address) {
 /** One trip of the list, with a way back in for its owner. */
 function tripRow(trip) {
   const row = document.createElement("li");
-  row.append(`${trip.name} · /${trip.slug}/${trip.status === "active" ? "" : ` · ${trip.status}`}`);
-  if (trip.status === "deleted") return row;
+  const address = `/${trip.slug}/`;
+  const about = ` · ${address}${trip.status === "active" ? "" : ` · ${trip.status}`}`;
+  if (trip.status === "deleted") {
+    row.append(trip.name + about);
+    return row;
+  }
+  const link = document.createElement("a");
+  link.href = address;
+  link.textContent = trip.name;
+
+  const consequence = document.createElement("p");
+  consequence.id = `rescue-${trip.id}`;
+  consequence.textContent = "Makes an invitation for a new passkey, which replaces the owner's older ones.";
   const button = document.createElement("button");
   button.className = "quiet";
-  button.textContent = "New invitation for its owner";
+  button.textContent = "The owner can't get in";
+  button.setAttribute("aria-describedby", consequence.id);
   when(button, "click", async () => {
     const made = await withFreshPasskey(() => api("POST", `/api/trips/${trip.id}/owner-link`, {}));
     showInvitation(`For ${made.person.name}, to make a new passkey (this replaces the older ones).`, made.join);
   });
-  row.append(button);
+  const rescue = document.createElement("div");
+  rescue.className = "rescue";
+  rescue.append(button, consequence);
+  row.append(link, about, rescue);
   return row;
 }
 /** Who this browser is to the site: {passkey?: "create" | "confirm"}, or null when it isn't signed in as the host. */
@@ -129,6 +144,7 @@ async function show() {
   byId("home").hidden = !isIn;
   if (!isIn) return;
   const isNew = !listFailed && trips.length === 0;
+  if (!isNew) byId("title").textContent = "Host"; // no longer "Set up your site"
   byId("first").hidden = !isNew;
   byId("newTrip").textContent = isNew ? "Make your first trip" : "New trip";
   byId("trips").replaceChildren(...trips.map(tripRow));

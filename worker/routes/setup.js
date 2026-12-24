@@ -28,7 +28,7 @@ import {
 } from "../passkeys.js";
 import { match, table } from "../router.js";
 import { clearCookie, newToken, randomText, readCode, readCookie, setCookie, sha256 } from "../tokens.js";
-import { page } from "./setup-page.js";
+import { MIN_SECRET, page } from "./setup-page.js";
 /**
  * @typedef {import("../registry.js").Registry} Registry
  * @typedef {{id: string, token_hash: string, created_at: number, last_seen: number | null, revoked_at: number | null, passkey_at: number | null, enroll: number}} HostSession
@@ -38,7 +38,6 @@ import { page } from "./setup-page.js";
  */
 
 const HOST = { id: "host", name: "Host" }; // person_id in the Registry's tables
-const MIN_SECRET = 20; // characters
 const MAX_BODY = 20_000;
 const TOUCH_MS = 15 * 60_000; // how often a device's last use is written down
 /** Tries for one address (an IPv6 network counts as one). */
@@ -406,7 +405,7 @@ export async function handle(req, registry) {
   const { db } = registry;
   const now = Date.now();
   if (pathname === "/setup" && (req.method === "GET" || req.method === "HEAD"))
-    return page(req, registry.vars.SETUP_SECRET || "", MIN_SECRET, await isUsedUp(registry));
+    return page(req, registry.vars.SETUP_SECRET || "", await isUsedUp(registry));
   const found = match(ROUTES, req.method, pathname.slice(1));
   if (!found) return refuse("not_found");
   if (found === "bad") return refuse("bad_path");
