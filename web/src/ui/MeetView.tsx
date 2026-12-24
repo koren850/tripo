@@ -14,14 +14,14 @@ import { BackBtn } from "./views";
 import { useT } from "../i18n";
 
 /** Re-render every minute (pins expire, "5 min ago" moves on). */
-export function useMinute() {
+function useMinute() {
   const [, set] = useState(0);
   useEffect(() => {
     const i = setInterval(() => set((n) => n + 1), 60_000);
     return () => clearInterval(i);
   }, []);
 }
-const dir = (m: Meet) =>
+const directionsUrl = (m: Meet) =>
   `https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : "walking"}`;
 
 /** The heading of a meeting point. */
@@ -36,6 +36,55 @@ export function MeetHead() {
   );
 }
 
+/** A meeting point that someone shared. onRemove: only for who may take it away. */
+function OpenMeet({ m, onRemove }: { m: Meet; onRemove?: () => void }) {
+  const t = useT();
+  return (
+    <div className="meet-open">
+      <p>
+        <span className="achip" style={{ background: personColor(m.id) }}>
+          {nameOf(m.id)}
+        </span>{" "}
+        {t("shared where to meet at {time}", { time: hhmm(m.at) })}
+      </p>
+      {m.note && <p className="meetnote">“{m.note}”</p>}
+      <p className="small">{t("Until {time}", { time: hhmm(m.until) })}</p>
+      <div className="row">
+        <a className="btn primary" href={directionsUrl(m)} target="_blank" rel="noopener noreferrer">
+          {t("Directions")}
+        </a>
+        <button
+          className="btn"
+          onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: m.lat, lng: m.lng } }))}
+        >
+          {t("Show on map")}
+        </button>
+        {onRemove && (
+          <button className="btn danger" onClick={onRemove}>
+            {t("Remove")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What is shared now, under the form. */
+function SharedNow({ meets }: { meets: Meet[] }) {
+  const t = useT();
+  return (
+    <>
+      <h4>{t("Shared now")}</h4>
+      {meets.map((m) => (
+        <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
+          📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}
+          {m.note ? ` · ${m.note}` : ""}
+        </button>
+      ))}
+    </>
+  );
+}
+
 /** A meeting point that someone shared, or the form to share your own. */
 export default function MeetBody() {
   const t = useT();
@@ -46,14 +95,14 @@ export default function MeetBody() {
   const me = useMyId();
   const role = useApp((s) => s.role);
   const toast = useApp.getState().toast;
-  const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null);
+  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
   const [how, setHow] = useState<"" | "gps" | "map">("");
   const [note, setNote] = useState("");
   const [hours, setHours] = useState(3);
   const [busy, setBusy] = useState(false);
   const open = sel ? meets.find((m) => m.id === sel) : null;
 
-  useUnsaved(!open && (!!pt || !!note.trim()));
+  useUnsaved(!open && (!!point || !!note.trim()));
   useAsks(!open && !!note.trim());
   const turn = useRef(0); // the last way chosen to say where: a position that comes after another choice is not wanted any more
   const visit = useRef(0); // this pin or form, as long as it is the one that is open: an answer that comes later leaves the next one alone
@@ -85,62 +134,33 @@ export default function MeetBody() {
   };
 
   if (open) {
-    const mine = open.id === me;
-    return (
-      <div className="meet-open">
-        <p>
-          <span className="achip" style={{ background: personColor(open.id) }}>
-            {nameOf(open.id)}
-          </span>{" "}
-          {t("shared where to meet at {time}", { time: hhmm(open.at) })}
-        </p>
-        {open.note && <p className="meetnote">“{open.note}”</p>}
-        <p className="small">{t("Until {time}", { time: hhmm(open.until) })}</p>
-        <div className="row">
-          <a className="btn primary" href={dir(open)} target="_blank" rel="noopener noreferrer">
-            {t("Directions")}
-          </a>
-          <button
-            className="btn"
-            onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: open.lat, lng: open.lng } }))}
-          >
-            {t("Show on map")}
-          </button>
-          {(mine || role === "owner") && (
-            <button
-              className="btn danger"
-              onClick={async () => {
-                const now = visit.current;
-                setRemoving(true);
-                try {
-                  await meet.remove(open.id);
-                  toast(t("Removed"));
-                  leave(now);
-                } catch {
-                  toast(t("That didn’t work. Try again."));
-                  if (now === visit.current) setRemoving(false);
-                }
-              }}
-            >
-              {t("Remove")}
-            </button>
-          )}
-        </div>
-      </div>
-    );
+    const remove = async () => {
+      const now = visit.current;
+      setRemoving(true);
+      try {
+        await meet.remove(open.id);
+        toast(t("Removed"));
+        leave(now);
+      } catch {
+        toast(t("That didn’t work. Try again."));
+        if (now === visit.current) setRemoving(false);
+      }
+    };
+    return <OpenMeet m={open} onRemove={open.id === me || role === "owner" ? remove : undefined} />;
   }
 
-  const gps = () => {
+  /** The point is where this phone is. */
+  const fromPosition = () => {
     if (!("geolocation" in navigator)) {
       toast(t("This phone can’t share its location."));
       return;
     }
-    const my = ++turn.current;
+    const mine = ++turn.current;
     setHow("gps");
-    setPt(null);
+    setPoint(null);
     useApp.setState({ picking: null }); // one way at a time
-    const no = () => {
-      if (my === turn.current) {
+    const failed = () => {
+      if (mine === turn.current) {
         setHow("");
         toast(t("Couldn’t get your location. Pick the point on the map instead."));
       }
@@ -148,30 +168,31 @@ export default function MeetBody() {
     // (a rough position would send everyone to a wrong place)
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        if (p.coords.accuracy > ROUGH_M) no();
-        else if (my === turn.current) setPt({ lat: p.coords.latitude, lng: p.coords.longitude });
+        if (p.coords.accuracy > ROUGH_M) failed();
+        else if (mine === turn.current) setPoint({ lat: p.coords.latitude, lng: p.coords.longitude });
       },
-      no,
+      failed,
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
     );
   };
-  const pick = () => {
+  /** The point is where they tap: the drawer goes down for it. */
+  const fromMap = () => {
     turn.current++;
     setHow("map");
     useApp.setState({
       snap: 0,
       picking: (p) => {
-        setPt({ lat: p.lat, lng: p.lng });
+        setPoint({ lat: p.lat, lng: p.lng });
         useApp.setState({ picking: null, snap: 2 });
       },
     });
   };
   const share = async () => {
-    if (!pt) return;
+    if (!point) return;
     const now = visit.current;
     setBusy(true);
     try {
-      await meet.share(pt.lat, pt.lng, note, hours);
+      await meet.share(point.lat, point.lng, note, hours);
       toast(t("Shared with everyone"));
       leave(now);
     } catch {
@@ -180,17 +201,7 @@ export default function MeetBody() {
       setBusy(false);
     }
   };
-  const shared = meets.length > 0 && (
-    <>
-      <h4>{t("Shared now")}</h4>
-      {meets.map((m) => (
-        <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}
-          {m.note ? ` · ${m.note}` : ""}
-        </button>
-      ))}
-    </>
-  );
+  const shared = meets.length > 0 && <SharedNow meets={meets} />;
   if (role === "viewer")
     return (
       <div className="form meet">
@@ -203,15 +214,15 @@ export default function MeetBody() {
         {t("Drop a pin for everyone: where you are, or any point on the map. It disappears by itself.")}
       </p>
       <div className="row">
-        <button className={`btn${how === "gps" ? " primary" : ""}`} id="meetGps" onClick={gps}>
+        <button className={`btn${how === "gps" ? " primary" : ""}`} id="meetGps" onClick={fromPosition}>
           📍 {t("Where I am now")}
         </button>
-        <button className={`btn${how === "map" ? " primary" : ""}`} id="meetPick" onClick={pick}>
+        <button className={`btn${how === "map" ? " primary" : ""}`} id="meetPick" onClick={fromMap}>
           🗺️ {t("Pick on the map")}
         </button>
       </div>
-      {how === "gps" && !pt && <p className="small">{t("Finding you…")}</p>}
-      {pt && <p className="small">✓ {t("Point set")}</p>}
+      {how === "gps" && !point && <p className="small">{t("Finding you…")}</p>}
+      {point && <p className="small">✓ {t("Point set")}</p>}
       <label>
         {t("Note (optional)")}
         <input
@@ -232,7 +243,7 @@ export default function MeetBody() {
           ))}
         </select>
       </label>
-      <button className="btn primary" id="meetShare" disabled={!pt || busy} onClick={share}>
+      <button className="btn primary" id="meetShare" disabled={!point || busy} onClick={share}>
         {t("Share with everyone")}
       </button>
       {shared}
