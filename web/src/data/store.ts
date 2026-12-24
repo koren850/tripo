@@ -5,8 +5,7 @@ import { create } from "zustand";
 import { holdDraft } from "../lib/editing";
 import { QUICK, type Place } from "../lib/places";
 import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
-import { EN, tk, type LangInfo } from "../i18n";
-import { t, tn } from "../i18n";
+import { EN, t, tk, tn, type LangInfo } from "../i18n";
 import type { Rejected } from "./outbox";
 import { local } from "./here";
 import { isLow } from "../lib/layout";
@@ -45,7 +44,7 @@ export type AdminTab =
 export type Member = { id: string; name: string };
 
 type State = {
-  // data (written by sync.ts)
+  // data (written by the sync engine: publish.ts, sync.ts, send.ts, live.ts)
   places: Map<string, Place>;
   brief: { text?: string } | null;
   trip: TripCfg; // trip settings (doc trip/config)
@@ -128,10 +127,20 @@ type State = {
   setQ: (q: string) => void;
   setSnap: (n: number) => void;
   expand: (n: number) => void;
+  /** Someone changed a document just now: say so. */
   onRemote: (m: { col: string; id: string; by: string; action: string; data: Place | null; byId?: string }) => void;
 };
 
-let toastT: number | undefined;
+/** What a toast says about someone else's change of a place; any other change is an update. */
+const CHANGED: Record<string, string> = {
+  create: tk("{who} added {name}"),
+  delete: tk("{who} deleted {name}"),
+  restore: tk("{who} restored {name}"),
+};
+/** Screens that need the whole drawer. */
+const FULL: View[] = ["trip", "activity", "people", "admin", "meet"];
+
+let toastTimer: number | undefined;
 // Many changes by one author in a row (an assistant filling the map) become one counting toast, not a flood.
 const BURST_MS = 8000;
 let burst = { by: "", n: 0, at: 0 };
@@ -207,9 +216,9 @@ export const useApp = create<State>((set, get) => {
     undo: null,
 
     toast: (t) => {
-      clearTimeout(toastT);
+      clearTimeout(toastTimer);
       set({ toastMsg: t });
-      toastT = window.setTimeout(() => set({ toastMsg: null }), 2600);
+      toastTimer = window.setTimeout(() => set({ toastMsg: null }), 2600);
     },
     openDetail: (id) => leave(() => set({ sel: id, view: "detail", snap: Math.max(get().snap, isLow() ? 2 : 1) })),
     openForm: (id, cat = "") =>
@@ -243,37 +252,28 @@ export const useApp = create<State>((set, get) => {
           view,
           actDoc: null,
           ...(view === "list" ? { sel: null } : {}),
-          ...(view === "trip" || view === "activity" || view === "people" || view === "admin" || view === "meet"
-            ? { snap: 2, sel: null }
-            : {}),
+          ...(FULL.includes(view) ? { snap: 2, sel: null } : {}),
         }),
       ),
     back: () => {
-      const { view, formId, formSnap, adminTab, cameBy } = get();
-      if (get().leaving) {
-        set({ leaving: null });
-        return;
-      } // the question is on top: Back is "Stay here"
+      const { view, formId, formSnap, adminTab, cameBy, actDoc, places, leaving, menuOpen, searching } = get();
+      if (leaving)
+        set({ leaving: null }); // the question is on top: Back is "Stay here"
       // In the list: what lies on top of it, one after the other (see inside).
-      if (view === "list")
-        set(
-          get().menuOpen ? { menuOpen: false } : get().searching ? { q: "", searching: false } : { filtersOpen: false },
-        );
+      else if (view === "list" && menuOpen) set({ menuOpen: false });
+      else if (view === "list" && searching) set({ q: "", searching: false });
+      else if (view === "list") set({ filtersOpen: false });
       else if (view === "form" && formId) get().closeForm(formId);
       else if (view === "form") set({ view: "list", sel: null, picking: null, snap: formSnap });
-      else if (view === "activity" && get().actDoc === "brief") set({ view: "trip", actDoc: null });
-      else if (view === "activity" && get().actDoc && get().places.has(get().actDoc!))
-        set({ view: "detail", sel: get().actDoc, actDoc: null });
+      else if (view === "activity" && actDoc === "brief") set({ view: "trip", actDoc: null });
+      else if (view === "activity" && actDoc && places.has(actDoc)) set({ view: "detail", sel: actDoc, actDoc: null });
+      // People, and a screen of the settings: to where it was opened from.
       else if (view === "people" || (view === "admin" && adminTab !== "menu"))
-        leave(() =>
-          set(
-            cameBy === "list"
-              ? { view: "list", actDoc: null }
-              : cameBy === "trip" || view === "people"
-                ? { view: "trip", actDoc: null }
-                : { adminTab: "menu", actDoc: null },
-          ),
-        );
+        leave(() => {
+          if (cameBy === "list") set({ view: "list", actDoc: null });
+          else if (cameBy === "trip" || view === "people") set({ view: "trip", actDoc: null });
+          else set({ adminTab: "menu", actDoc: null });
+        });
       else leave(() => set({ view: "list", sel: null, picking: null }));
     },
     setCat: (c) =>
@@ -311,23 +311,15 @@ export const useApp = create<State>((set, get) => {
         return;
       }
       if (!m.by || mine || m.col !== "places") return;
-      const d = m.data as Record<string, any> | null;
-      const l = get().lang;
-      const name = d?.tr?.[l]?.name || d?.name || t("a place");
+      const place = m.data as Record<string, any> | null;
+      const name = place?.tr?.[get().lang]?.name || place?.name || t("a place");
       const now = Date.now();
       burst = { by: m.by, n: burst.by === m.by && now - burst.at < BURST_MS ? burst.n + 1 : 1, at: now };
-      const msg =
-        m.action === "create"
-          ? tk("{who} added {name}")
-          : m.action === "delete"
-            ? tk("{who} deleted {name}")
-            : m.action === "restore"
-              ? tk("{who} restored {name}")
-              : tk("{who} updated {name}");
+      const text = Object.hasOwn(CHANGED, m.action) ? CHANGED[m.action] : tk("{who} updated {name}");
       get().toast(
         burst.n > 1
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
-          : t(msg, { who: m.by, name }),
+          : t(text, { who: m.by, name }),
       );
       if (m.action === "delete" && get().sel === m.id && get().view !== "form") set({ view: "list", sel: null });
     },
@@ -337,7 +329,6 @@ export const useApp = create<State>((set, get) => {
 /** Whether Back has something to close: a screen, or what lies on top of the list. */
 export const inside = (s: State) => s.view !== "list" || s.steps > 0 || s.menuOpen || s.searching || s.filtersOpen;
 
-const SORTS: Sort[] = ["near", "rating", "want"];
 /** This screen holds changes that are not saved yet (see lib/editing.ts). */
 export function useDraft(unsaved: boolean) {
   useEffect(() => {
@@ -345,11 +336,12 @@ export function useDraft(unsaved: boolean) {
     const release = holdDraft();
     return () => {
       release();
-      useApp.setState({});
-    }; // tells who waits for it (sw-register.ts)
+      useApp.setState({}); // tells who waits for it (sw-register.ts)
+    };
   }, [unsaved]);
 }
 
+const SORTS: Sort[] = ["near", "rating", "want"];
 /** This phone's settings for the open trip (once it is known which one that is). */
 export const loadPrefs = () =>
   useApp.setState({
