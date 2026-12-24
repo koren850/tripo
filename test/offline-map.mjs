@@ -33,9 +33,13 @@ ok("…also after moving to another zoom", await mapDrawn(K, 60_000));
 await K.ctx.setOffline(false); K.outside.down = false;
 
 // Removing gives the space back. (Another trip's saved map stays: test/two-trips.mjs.)
-if (!await K.count("#offPanel")) await K.click("#offBtn");
-await K.click("#mapRemove");
+// The look at what is saved, when the panel opens, may answer only after that: it must not say "saved" again.
+if (await K.count("#offPanel")) await K.click("#offBtn");
+await K.p.evaluate(() => { const real = caches.match.bind(caches); let first = true; caches.match = async (/** @type {any} */ ...a) => { const slow = first; first = false; const r = await real(.../** @type {[any]} */ (a)); if (slow) await new Promise((go) => { setTimeout(go, 1000); }); return r; }; });
+await K.click("#offBtn"); await K.click("#mapRemove");
 ok("removed on request", await until(async () => !(await kept()).length) && await K.has("#mapSave"));
+await sleep(1500);
+ok("…and the panel doesn't say again that it is saved", !await K.count("#mapRemove") && await K.count("#mapSave") === 1, await K.text("#offPanel"));
 await K.ctx.close();
 
 // The map service is down on a new phone: everything but the map works.

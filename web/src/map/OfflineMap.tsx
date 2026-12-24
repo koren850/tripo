@@ -15,7 +15,9 @@ type S = { saved: Saved | null; progress: Progress | null; error: string | null;
 /** What this phone has saved of the trip's map, and a save that is running (it goes on when the panel is closed).
  *  drawn: the map has been on screen once, which makes the size a better guess. */
 export const useSavedMap = create<S>(() => ({ saved: null, progress: null, error: null, drawn: false }));
-const reload = async () => useSavedMap.setState({ saved: await savedMap() });
+let looks = 0;
+/** Look again what is saved. Only the last look counts: one from before "Remove" may answer after it. */
+const reload = async () => { const my = ++looks, saved = await savedMap(); if (my === looks) useSavedMap.setState({ saved }); };
 
 let running: { stop: AbortController; done: Promise<void> } | null = null;
 const WHY: Record<SaveError["code"], string> = {
