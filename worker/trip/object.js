@@ -5,6 +5,7 @@ import { DurableObject } from "cloudflare:workers";
 import { BRAND } from "../../lib/brand.js";
 import { STATUSES, actingRole, fail } from "../../lib/schema.js";
 import { authenticate, join, renewCookie, signInWithCode, signInWithPasskey } from "../auth.js";
+import { answer } from "../http.js";
 import { mcp } from "../mcp/server.js";
 import { match, table } from "../router.js";
 import * as activity from "../routes/activity.js";
@@ -30,7 +31,6 @@ import { purgeOps, read, write } from "./store.js";
 /** @typedef {import("../../lib/schema.js").Failure} Failure */
 /** @typedef {{id: string, status: string, name: string, renew: boolean, city?: string, start?: string, end?: string, color?: string, preset?: string, local?: object, role?: string, person?: string}} Card */
 
-const { answer } = people;
 const DAY = 86_400_000;
 export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
 /** How much one device or connector may do in a minute and in a day: changes (a change writes about 10 rows, and the free

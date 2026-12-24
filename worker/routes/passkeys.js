@@ -4,6 +4,7 @@
 //   POST   passkeys/confirm {response}                        this session has checked the passkey: owner's rights, and "fresh"
 //   GET    passkeys · DELETE passkeys/:id                     your own; never the last one
 import { fail } from "../../lib/schema.js";
+import { answer, readBody, refuse } from "../http.js";
 import {
   MAX_PASSKEYS,
   checkAnswer,
@@ -15,105 +16,114 @@ import {
   takeChallenge,
 } from "../passkeys.js";
 import { logAccess, mayCreatePasskey, ownerCheck, passkeyCreated, sessionOf } from "../trip/people.js";
-import { answer, readBody } from "./people.js";
 
 /** Answers carry a certificate-free attestation and a signature: far below this. */
 const MAX_BODY = 20_000;
+/** What the browser made: {response, label?}, or null. */
 async function readAnswer(req) {
   const text = await req.text();
   if (text.length > MAX_BODY) return null;
   try {
-    const b = JSON.parse(text);
-    return b?.response && typeof b.response === "object" ? b : null;
+    const body = JSON.parse(text);
+    return body?.response && typeof body.response === "object" ? body : null;
   } catch {
     return null;
   }
 }
 const REFUSED = "the passkey was not accepted: try again";
-const tell = (ctx, sids = []) => {
-  if (sids.length) ctx.broadcast({ type: "kick", sids });
-  ctx.broadcast({ type: "people" }, (c) => c.people || c.personId === ctx.actor.id);
-}; // their other devices too: those have to show the passkey now
-/** The session asking, read now. A connector or import token has none. */
-const mine = ({ db, actor }) => (actor.sessionId ? sessionOf(db, actor.sessionId) : null);
+/** Tell the apps that show people, and this person's other devices: those have to show the passkey now. */
+function announce(ctx, endedSessions = []) {
+  if (endedSessions.length) ctx.broadcast({ type: "kick", sids: endedSessions });
+  ctx.broadcast({ type: "people" }, (client) => client.people || client.personId === ctx.actor.id);
+}
+/** The session asking and its person, read now. A connector or import token has none. */
+const signedInNow = ({ db, actor }) => (actor.sessionId ? sessionOf(db, actor.sessionId) : null);
 /** Why it may not create a passkey: an owner has to confirm first, for anyone else it is not theirs to have. */
-const refusal = (at) => fail(at?.person.role === "owner" ? "passkey_needed" : "forbidden");
+const refusal = (signedIn) => fail(signedIn?.person.role === "owner" ? "passkey_needed" : "forbidden");
 
 /** @type {import("../../lib/schema.js").Routes} */
 export const routes = {
   "POST passkeys/options": async (req, ctx) => {
     const purpose = (await readBody(req))?.purpose;
-    const at = mine(ctx);
+    const signedIn = signedInNow(ctx);
     const { db, now, params } = ctx;
-    if (!at) return answer(fail("forbidden"));
-    const { person, session } = at;
-    if (purpose === "confirm")
-      return person.role === "owner"
-        ? answer(getOptions(db, req, { personId: person.id, sessionId: session.id, now }))
-        : answer(fail("forbidden"));
-    if (purpose !== "create") return answer(fail("invalid_argument", "purpose: create or confirm"));
+    if (!signedIn) return refuse("forbidden");
+    const { person, session } = signedIn;
+    if (purpose === "confirm") {
+      if (person.role !== "owner") return refuse("forbidden");
+      return answer(getOptions(db, req, { personId: person.id, sessionId: session.id, now }));
+    }
+    if (purpose !== "create") return refuse("invalid_argument", "purpose: create or confirm");
     const why = mayCreatePasskey(person, session, now);
-    if (!why) return answer(refusal(at));
+    if (!why) return answer(refusal(signedIn));
     return answer(
       createOptions(db, req, { prefix: params.tripId, person, sessionId: session.id, replace: why === "enroll", now }),
     );
   },
   "POST passkeys": async (req, ctx) => {
-    const b = await readAnswer(req);
+    const body = await readAnswer(req);
     const { db, now, actor } = ctx;
-    const asks = mine(ctx);
+    const asking = signedInNow(ctx);
     // Before the challenge is used up: after "passkey_needed" the app asks for the passkey and sends the same answer again.
-    if (!asks || !mayCreatePasskey(asks.person, asks.session, now)) return answer(refusal(asks));
+    if (!asking || !mayCreatePasskey(asking.person, asking.session, now)) return answer(refusal(asking));
     const challenge =
-      b && actor.sessionId && takeChallenge(db, b.response, { purpose: "create", sessionId: actor.sessionId, now });
-    const key = challenge && (await checkCreated(req, b.response, challenge));
-    if (!key) return answer(fail("invalid_argument", REFUSED));
-    const label = typeof b.label === "string" && b.label.trim() ? b.label.trim().slice(0, 60) : null;
+      body &&
+      actor.sessionId &&
+      takeChallenge(db, body.response, { purpose: "create", sessionId: actor.sessionId, now });
+    const key = challenge && (await checkCreated(req, body.response, challenge));
+    if (!key) return refuse("invalid_argument", REFUSED);
+    const label = typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, 60) : null;
     // The check took a moment, so whether this session may do it is looked at again, together with the change.
-    const r = db.tx(() => {
-      const at = mine(ctx);
-      const why = at && mayCreatePasskey(at.person, at.session, now);
-      if (!why) return refusal(at);
-      if (why === "add" && passkeysOf(db, at.person.id).length >= MAX_PASSKEYS)
+    const saved = db.tx(() => {
+      const signedIn = signedInNow(ctx);
+      const why = signedIn && mayCreatePasskey(signedIn.person, signedIn.session, now);
+      if (!why) return refusal(signedIn);
+      const { person } = signedIn;
+      if (why === "add" && passkeysOf(db, person.id).length >= MAX_PASSKEYS)
         return fail("invalid_argument", `at most ${MAX_PASSKEYS} passkeys`);
       if (db.all("SELECT 1 FROM passkeys WHERE id = ?", key.id).length) return fail("exists");
-      if (why === "enroll") db.run("DELETE FROM passkeys WHERE person_id = ?", at.person.id);
-      savePasskey(db, at.person.id, key, { label, now });
-      return { sids: passkeyCreated(db, { ...at, why, now }) };
+      if (why === "enroll") db.run("DELETE FROM passkeys WHERE person_id = ?", person.id);
+      savePasskey(db, person.id, key, { label, now });
+      return { sids: passkeyCreated(db, { ...signedIn, why, now }) };
     });
-    if ("error" in r) return answer(r);
-    tell(ctx, r.sids);
+    if ("error" in saved) return answer(saved);
+    announce(ctx, saved.sids);
     return answer({ ok: true, id: key.id, role: "owner" });
   },
   "POST passkeys/confirm": async (req, ctx) => {
-    const b = await readAnswer(req);
+    const body = await readAnswer(req);
     const { db, now, actor } = ctx;
     const challenge =
-      b && actor.sessionId && takeChallenge(db, b.response, { purpose: "confirm", sessionId: actor.sessionId, now });
-    const key = challenge && (await checkAnswer(db, req, b.response, challenge, now));
-    const at = mine(ctx);
-    if (!key || at?.person.role !== "owner" || key.person_id !== at.person.id)
-      return answer(fail("forbidden", REFUSED)); // not a 401: the device is still signed in
-    db.run("UPDATE sessions SET passkey_at = ?, enroll = 0 WHERE id = ?", now, at.session.id); // enroll: they still have the passkey, so nothing needs replacing
+      body &&
+      actor.sessionId &&
+      takeChallenge(db, body.response, { purpose: "confirm", sessionId: actor.sessionId, now });
+    const key = challenge && (await checkAnswer(db, req, body.response, challenge, now));
+    const signedIn = signedInNow(ctx);
+    if (!key || signedIn?.person.role !== "owner" || key.person_id !== signedIn.person.id)
+      return refuse("forbidden", REFUSED); // not a 401: the device is still signed in
+    // enroll = 0: they still have the passkey, so nothing needs replacing
+    db.run("UPDATE sessions SET passkey_at = ?, enroll = 0 WHERE id = ?", now, signedIn.session.id);
     return answer({ ok: true, role: "owner" });
   },
-  "GET passkeys": (req, { db, actor, now }) =>
-    answer(
-      ownerCheck(db, actor, now) ||
-        passkeysOf(db, actor.id).map(({ id, label, created_at, last_used }) => ({ id, label, created_at, last_used })),
-    ),
-  "DELETE passkeys/:id": (req, ctx) => {
+  "GET passkeys": (_req, { db, actor, now }) => {
+    const refused = ownerCheck(db, actor, now);
+    if (refused) return answer(refused);
+    return answer(
+      passkeysOf(db, actor.id).map(({ id, label, created_at, last_used }) => ({ id, label, created_at, last_used })),
+    );
+  },
+  "DELETE passkeys/:id": (_req, ctx) => {
     const { db, actor, now, params } = ctx;
-    const no = ownerCheck(db, actor, now, { fresh: true });
-    if (no) return answer(no);
-    const have = passkeysOf(db, actor.id);
-    if (!have.some((k) => k.id === params.id)) return answer(fail("not_found"));
-    if (have.length < 2) return answer(fail("invalid_argument", "an owner's last passkey can't be removed"));
+    const refused = ownerCheck(db, actor, now, { fresh: true });
+    if (refused) return answer(refused);
+    const existing = passkeysOf(db, actor.id);
+    if (!existing.some((key) => key.id === params.id)) return refuse("not_found");
+    if (existing.length < 2) return refuse("invalid_argument", "an owner's last passkey can't be removed");
     db.tx(() => {
       db.run("DELETE FROM passkeys WHERE id = ?", params.id);
       logAccess(db, { now, by: actor, action: "passkey", person: actor, changes: { removed: [null, true] } });
     });
-    tell(ctx);
+    announce(ctx);
     return answer({ ok: true });
   },
 };

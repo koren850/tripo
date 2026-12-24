@@ -21,7 +21,7 @@ import { isLangCode } from "../../lib/shared.js";
 import { ARCHIVED, BATCH, MAX_FILE, cleanDoc, imageType, pack, sha256, unpack } from "../../lib/archive.js";
 import { addBytes, byteLength, countBytes, getMeta, inBudget, newEpoch, setMeta } from "../trip/db.js";
 import { importOwner } from "../trip/people.js";
-import { callerNow } from "./doc.js";
+import { callerNow } from "../http.js";
 
 const MAX_BODY = 12_000_000;
 const KEY = /^[0-9a-f]{64}$/;

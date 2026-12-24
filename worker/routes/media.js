@@ -9,14 +9,15 @@
 //   POST resolve-link {url}   → {url}: where a short Google Maps link leads (it has no pin in it)
 import { imageType, pack } from "../../lib/archive.js";
 import { BLOB_ID, LIMITS } from "../../lib/schema.js";
+import { DAY_MS } from "../../lib/util.js";
+import { answer, callerNow, httpsUrl, readBytes, readJson, refuse } from "../http.js";
+import { newPhotoId } from "../tokens.js";
 import { addBytes, byteLength, getMeta, inBudget } from "../trip/db.js";
 import { list } from "../trip/store.js";
-import { callerNow, readBytes, readJson, refuse } from "./doc.js";
-import { answer } from "./people.js";
 /** @typedef {import("../../lib/schema.js").DB} DB @typedef {import("../../lib/schema.js").Handler} Handler */
 
-const DAY = 86_400_000;
-const UNUSED_MS = LIMITS.opDays * DAY; // as long as an edit that names the photo may wait on a phone without a connection
+const UNUSED_MS = LIMITS.opDays * DAY_MS; // as long as an edit that names the photo may wait on a phone without a connection
+/** The most in one answer of "POST pack". */
 const PACK = { ids: 200, bytes: 4_000_000 };
 /** Who adds photos and places. The store decides about documents; a photo is not one. */
 const mayAdd = (role) => role === "owner" || role === "editor" || role === "assistant";
@@ -44,12 +45,12 @@ async function upload(req, ctx) {
     if (!type) return refuse("invalid_argument", "a JPEG, PNG or WebP image");
     photos.push({ end, data, type });
   }
-  const { actor, error } = callerNow(ctx);
+  const { actor, error: signedOut } = callerNow(ctx);
   const { db, now } = ctx; // from here on nothing waits
-  if (error) return error;
+  if (signedOut) return signedOut;
   if (!mayAdd(actor.role)) return refuse("read_only");
   if (getMeta(db, "status") !== "active" || getMeta(db, "importing")) return refuse("read_only");
-  const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const id = newPhotoId();
   const changes = JSON.stringify({ size: [null, full.size] });
   return answer(
     inBudget(db, () => {
@@ -63,24 +64,24 @@ async function upload(req, ctx) {
           data,
         );
       db.run(
-        "INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes) VALUES (?, ?, ?, 'upload', 'blobs', ?, 'Photo upload', ?)",
+        `INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes)
+         VALUES (?, ?, ?, 'upload', 'blobs', ?, 'Photo upload', ?)`,
         now,
         actor.id,
         actor.name,
         id,
         changes,
       );
-      addBytes(
-        db,
-        photos.reduce((n, p) => n + p.data.length, byteLength(changes)),
-      );
+      const added = photos.reduce((sum, photo) => sum + photo.data.length, byteLength(changes));
+      addBytes(db, added);
       return { id };
     }),
   );
 }
 
-/** Without the bytes: {id, type, size} of what is stored for this id. @param {DB} db @param {string} id */
-const find = (db, id) =>
+/** The photo stored for this id (or, for a small one that is missing, the photo itself), without its bytes.
+ *  @param {DB} db @param {string} id */
+const findPhoto = (db, id) =>
   /** @type {{id: string, type: string, size: number} | undefined} */ (
     db.all(
       "SELECT id, type, size FROM blobs WHERE id IN (?, ?) ORDER BY LENGTH(id) DESC LIMIT 1",
@@ -93,10 +94,10 @@ const bytesOf = (db, id) => /** @type {any} */ (db.all("SELECT data FROM blobs W
 
 /** @type {Handler} */
 function blob(_req, { db, params }) {
-  const b = BLOB_ID.test(params.id) ? find(db, params.id) : null;
-  if (!b) return refuse("not_found");
-  return new Response(bytesOf(db, b.id), {
-    headers: { "Content-Type": b.type, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+  const photo = BLOB_ID.test(params.id) ? findPhoto(db, params.id) : null;
+  if (!photo) return refuse("not_found");
+  return new Response(bytesOf(db, photo.id), {
+    headers: { "Content-Type": photo.type, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   });
 }
 
@@ -105,27 +106,26 @@ async function packed(req, ctx) {
   const { body, error } = await readJson(req, 10_000);
   const { db } = ctx;
   if (error) return error;
-  const { error: gone } = callerNow(ctx);
-  if (gone) return gone;
+  const { error: signedOut } = callerNow(ctx);
+  if (signedOut) return signedOut;
   const { ids } = body;
-  if (
-    !Array.isArray(ids) ||
-    !ids.length ||
-    ids.length > PACK.ids ||
-    !ids.every((id) => typeof id === "string" && BLOB_ID.test(id))
-  )
-    return refuse("invalid_argument", `ids: up to ${PACK.ids} photo ids`);
+  const isRight =
+    Array.isArray(ids) &&
+    ids.length > 0 &&
+    ids.length <= PACK.ids &&
+    ids.every((id) => typeof id === "string" && BLOB_ID.test(id));
+  if (!isRight) return refuse("invalid_argument", `ids: up to ${PACK.ids} photo ids`);
   const items = [];
   let size = 0;
   for (const id of new Set(ids)) {
-    const b = find(db, id);
-    if (!b) {
+    const photo = findPhoto(db, id);
+    if (!photo) {
       items.push({ head: { id, missing: true }, bytes: new Uint8Array(0) });
       continue;
     }
-    if (size && size + b.size > PACK.bytes) break;
-    items.push({ head: { id, type: b.type }, bytes: new Uint8Array(bytesOf(db, b.id)) });
-    size += b.size;
+    if (size && size + photo.size > PACK.bytes) break;
+    items.push({ head: { id, type: photo.type }, bytes: new Uint8Array(bytesOf(db, photo.id)) });
+    size += photo.size;
   }
   return new Response(pack(items), {
     headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" },
@@ -134,52 +134,46 @@ async function packed(req, ctx) {
 
 /** @type {Handler} */
 function media(_req, { db }) {
-  const sizes = new Map(/** @type {any[]} */ (db.all("SELECT id, size FROM blobs")).map((b) => [b.id, b.size]));
-  const places = list(db, "places").map((p) => p.data);
-  const assets = (values) =>
-    values.filter((v) => typeof v === "string" && v.startsWith("asset:")).map((v) => v.slice(6));
-  const main = assets(places.map((p) => p.img));
-  const gallery = assets(places.flatMap((p) => (Array.isArray(p.imgs) ? p.imgs : [])));
+  const rows = /** @type {any[]} */ (db.all("SELECT id, size FROM blobs"));
+  const sizes = new Map(rows.map((row) => [row.id, row.size]));
+  const places = list(db, "places").map((place) => place.data);
+  const idsIn = (values) =>
+    values.filter((v) => typeof v === "string" && v.startsWith("asset:")).map((v) => v.slice("asset:".length));
+  const main = idsIn(places.map((place) => place.img));
+  const gallery = idsIn(places.flatMap((place) => (Array.isArray(place.imgs) ? place.imgs : [])));
   // the small ones first (the list is usable at once), then the main photos; the gallery's full ones only when looked at
-  const small = (id) => (sizes.has(`${id}-s`) ? `${id}-s` : id); // one without a small version is fetched whole
-  const ids = new Set([...[...main, ...gallery].map(small), ...main].filter((id) => sizes.has(id)));
+  const smallOf = (id) => (sizes.has(`${id}-s`) ? `${id}-s` : id); // one without a small version is fetched whole
+  const wanted = [...[...main, ...gallery].map(smallOf), ...main];
+  const ids = new Set(wanted.filter((id) => sizes.has(id)));
   return answer({ media: [...ids].map((id) => ({ id, size: sizes.get(id) })) });
 }
 
 /* ---------- short map links ---------- */
-const short = (u) => u.hostname === "maps.app.goo.gl" || (u.hostname === "goo.gl" && u.pathname.startsWith("/maps/"));
-const isMap = (u) =>
-  /^(www\.|maps\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(u.hostname) &&
-  (u.hostname.startsWith("maps.") || /^\/maps(\/|$)/.test(u.pathname));
-/** An https address without a user name or port of its own, or null. */
-function parse(url, base) {
-  try {
-    const u = new URL(url, base);
-    return u.protocol === "https:" && !u.port && !u.username && !u.password ? u : null;
-  } catch {
-    return null;
-  }
-}
+const isShortLink = (url) =>
+  url.hostname === "maps.app.goo.gl" || (url.hostname === "goo.gl" && url.pathname.startsWith("/maps/"));
+const isGoogleMap = (url) =>
+  /^(www\.|maps\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(url.hostname) &&
+  (url.hostname.startsWith("maps.") || /^\/maps(\/|$)/.test(url.pathname));
 
 /** Only the short links' own servers are ever asked, and only for where they lead: never a page, never another host. @type {Handler} */
 async function resolveLink(req, { actor }) {
   if (!mayAdd(actor.role)) return refuse("read_only");
   const { body, error } = await readJson(req, 10_000);
   if (error) return error;
-  let u = typeof body.url === "string" && body.url.length <= 2000 ? parse(body.url.trim()) : null;
-  if (!u || !short(u)) return refuse("invalid_argument", "url: a https://maps.app.goo.gl/… link");
+  let link = typeof body.url === "string" && body.url.length <= 2000 ? httpsUrl(body.url.trim()) : null;
+  if (!link || !isShortLink(link)) return refuse("invalid_argument", "url: a https://maps.app.goo.gl/… link");
   for (let hops = 0; hops < 4; hops++) {
-    /** @type {Response} */ let r;
+    /** @type {Response} */ let res;
     try {
-      r = await fetch(u.href, { redirect: "manual", signal: AbortSignal.timeout(5000) });
+      res = await fetch(link.href, { redirect: "manual", signal: AbortSignal.timeout(5000) });
     } catch {
       break;
     }
-    await r.body?.cancel().catch(() => {});
-    const to = r.status >= 300 && r.status < 400 && r.headers.get("location");
-    u = to ? parse(to, u.href) : null;
-    if (u && isMap(u)) return answer({ url: u.href });
-    if (!u || !short(u)) break;
+    await res.body?.cancel().catch(() => {});
+    const leadsTo = res.status >= 300 && res.status < 400 && res.headers.get("location");
+    link = leadsTo ? httpsUrl(leadsTo, link.href) : null;
+    if (link && isGoogleMap(link)) return answer({ url: link.href });
+    if (!link || !isShortLink(link)) break;
   }
   return refuse("not_found", "no map found behind this link");
 }
@@ -192,43 +186,40 @@ async function resolveLink(req, { actor }) {
  */
 export function purgeUploads(db, now, before = now - UNUSED_MS) {
   if (getMeta(db, "importing")) return; // its photos arrive before what names them is complete
-  const old = new Set(
-    /** @type {any[]} */ (
-      db.all(
-        "SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?",
-        Math.min(before, Number.MAX_SAFE_INTEGER),
-      )
-    ).map((b) => b.id),
+  const old = /** @type {any[]} */ (
+    db.all(
+      "SELECT DISTINCT substr(id, 1, 32) AS id FROM blobs WHERE created_at < ?",
+      Math.min(before, Number.MAX_SAFE_INTEGER),
+    )
   );
-  const keep = (text) => {
-    for (const [id] of text.matchAll(/[0-9a-f]{32}/g)) old.delete(id);
+  const unused = new Set(old.map((row) => row.id));
+  const keepNamedIn = (text) => {
+    for (const [id] of text.matchAll(/[0-9a-f]{32}/g)) unused.delete(id);
   };
   // Row by row from the key, a page at a time: the history of a big trip does not fit in memory at once.
   for (const table of ["docs", "activity"])
-    for (let after = 0; old.size;) {
+    for (let after = 0; unused.size;) {
+      const columns = table === "activity" ? "data, changes" : "data";
       const rows = /** @type {any[]} */ (
-        db.all(
-          `SELECT rowid AS n, data${table === "activity" ? ", changes" : ""} FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT 200`,
-          after,
-        )
+        db.all(`SELECT rowid AS n, ${columns} FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT 200`, after)
       );
       if (!rows.length) break;
-      for (const r of rows) {
-        keep(r.data || "");
-        keep(r.changes || "");
+      for (const row of rows) {
+        keepNamedIn(row.data || "");
+        keepNamedIn(row.changes || "");
       }
       after = rows[rows.length - 1].n;
     }
-  if (!old.size) return;
+  if (!unused.size) return;
   db.tx(() => {
     let freed = 0;
-    for (const id of old) {
-      freed += Number(
-        /** @type {any} */ (
-          db.all("SELECT COALESCE(SUM(size), 0) AS n FROM blobs WHERE id IN (?, ?)", id, `${id}-s`)[0]
-        ).n,
+    for (const id of unused) {
+      const both = [id, `${id}-s`];
+      const sum = /** @type {any} */ (
+        db.all("SELECT COALESCE(SUM(size), 0) AS n FROM blobs WHERE id IN (?, ?)", ...both)[0]
       );
-      db.run("DELETE FROM blobs WHERE id IN (?, ?)", id, `${id}-s`);
+      freed += Number(sum.n);
+      db.run("DELETE FROM blobs WHERE id IN (?, ?)", ...both);
     }
     addBytes(db, -freed);
   });

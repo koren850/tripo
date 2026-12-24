@@ -25,8 +25,7 @@ import {
 } from "../passkeys.js";
 import { match, table } from "../router.js";
 import { clearCookie, newToken, randomText, readCode, readCookie, setCookie, sha256 } from "../tokens.js";
-import { readJson } from "./doc.js";
-import { answer, joinUrl } from "./people.js";
+import { answer, joinUrl, readJson } from "../http.js";
 import { page } from "./setup-page.js";
 /**
  * @typedef {import("../registry.js").Registry} Registry
