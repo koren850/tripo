@@ -4,7 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { presetConfig } from "../../lib/presets.js";
-import { checkPlace, checkTripConfig } from "../../lib/shared.js";
+import { checkWrite, placeContext } from "../../lib/schema.js";
+import { checkTripConfig } from "../../lib/shared.js";
 
 registerHooks({
   resolve: (s, c, next) =>
@@ -170,7 +171,8 @@ test("a new place holds what was filled in and nothing empty, and the server tak
     status: "check",
     note: "Not verified",
   });
-  assert.equal(checkPlace(place, undefined, FIELDS), null);
+  const { error, message } = checkWrite("places", "tasca-azul", "create", place, placeContext({ fields: FIELDS }));
+  assert.equal(error, undefined, message);
 });
 
 /* ---------- the category editor ---------- */
