@@ -1,11 +1,11 @@
 # Building a great map for any trip
 
 A playbook for whoever builds a trip's map, a person or an AI assistant (Claude or any other LLM). Everything about a
-trip (categories, fields, filters, places, photos, map, languages) is **data of the trip**. You shape it in the app, through the
-trip's connector, or with `scripts/mcp.mjs`. **A new kind of trip needs no code change.**
+trip (categories, fields, filters, places, photos, map, languages) is **data of the trip**. You shape it in the app,
+through the trip's connector, or with `scripts/mcp.mjs`. **A new kind of trip needs no code change.**
 
-No trip yet? [NEW-TRIP.md](NEW-TRIP.md). For exact recipes, see [HOW-TO.md](HOW-TO.md). This page is about the decisions that make
-the map good. It ends with a full worked example.
+No trip yet? [NEW-TRIP.md](NEW-TRIP.md). For exact recipes, see [HOW-TO.md](HOW-TO.md). This page is about the decisions
+that make the map good. It ends with a full worked example.
 
 ## The three ways in
 | Way | Who | Notes |
@@ -14,15 +14,16 @@ the map good. It ends with a full worked example.
 | The **connector** (MCP), `<site>/mcp/<token>` | Claude, or any MCP client | Call `get_instructions` first: it returns the place schema, **this trip's** categories, sub-categories, tags and fields, and the research rules |
 | `node scripts/mcp.mjs <site> <token file> <tool> '<json>'` | scripts, and LLMs without MCP | the same tools; `--batch jobs.json` runs a list of `{tool, args}` |
 
-An owner makes the connector's address under **People → Add an assistant…**. For what this page describes it also needs *change settings*,
-under People → *What assistants may also do*: turn that on for the setting up, and off again afterwards if you like.
+An owner makes the connector's address under **People → Add an assistant…**. For what this page describes it also needs *change
+settings*, under People → *What assistants may also do*: turn that on for the setting up, and off again afterwards if
+you like.
 
 Every change is checked by the server. A bad value comes back with a message that says what is allowed. Every change is
 also in the history and can be undone.
 
 ## 1. Pick a template (the trip's shape)
-Chosen when the trip is made (*What kind of trip?*), or later: Settings → Categories and filters → Start from a template, or
-`apply_template {name}`.
+Chosen when the trip is made (*What kind of trip?*), or later: Settings → Categories and filters → Start from a
+template, or `apply_template {name}`.
 
 | Template | Categories (keys) |
 |---|---|
@@ -81,8 +82,9 @@ search should find (`christmas`, `shade`). Use a **sub-category** for a kind of 
 ```
 - Types: `number` (with `unit`), `text`, `choice` (2–12 `options` `[key, label]`), `yesno`. `cats` limits a field to
   some categories (none: all but stays; list `"stay"` to give stays one). Up to 12 fields.
-- A place keeps its values in `extra`: `update_place {id, fields: {extra: {"km": 12.5, "level": "moderate", "loop": true}}}`.
-  Only the keys you send change; `null` removes one. The server refuses unknown keys and wrong types.
+- A place keeps its values in `extra`:
+  `update_place {id, fields: {extra: {"km": 12.5, "level": "moderate", "loop": true}}}`. Only the keys you send change;
+  `null` removes one. The server refuses unknown keys and wrong types.
 - Values show on the card (first three) and on the place page. Search finds text and choice values.
 - A removed field's values stay in places but are no longer shown.
 
@@ -109,7 +111,8 @@ first), `stayType` (`apartment, hotel, house, airbnb, hostel, camping, hut`), an
 
 Each person's **home** (the big house on the map, the home button, the point distances are measured from) is chosen
 like this, from the stays that list them as a guest, or all stays if none does:
-1. the dated stay they're in today, in the trip's time zone (check-out day already counts as the next stay; of several, the one that began last);
+1. the dated stay they're in today, in the trip's time zone (check-out day already counts as the next stay; of several,
+   the one that began last);
 2. otherwise a stay without dates;
 3. otherwise the next one coming up (before the trip: the first one);
 4. otherwise the last one.
@@ -118,12 +121,13 @@ It switches by itself on check-in day. A mountain hut you **sleep** in is a stay
 for lunch is a place in the template's "Huts & food" category.
 
 ## 6. The map
-- **`bounds`** `[[south, west], [north, east]]`: how far the map goes, and where "where am I" works. Be generous: the whole
-  region plus day trips. Set it before `offline` (offline must lie inside).
-- **`mapStyle`**: `"streets"`, or `"topo"` for hiking and skiing: paths and peaks stand out. Neither has contour lines or marked
-  routes, so say in the trip info which hiking map to bring.
-- **`offline`** `{bounds}`: the part people save on their phones with **Save map offline**, at zooms 8 to 14. One area, at most 3,000 tiles and
-  50 MB (OpenFreeMap's rule). Without it, the app takes a box around the places. The `update_trip_config` reply says the count:
+- **`bounds`** `[[south, west], [north, east]]`: how far the map goes, and where "where am I" works. Be generous: the
+  whole region plus day trips. Set it before `offline` (offline must lie inside).
+- **`mapStyle`**: `"streets"`, or `"topo"` for hiking and skiing: paths and peaks stand out. Neither has contour lines
+  or marked routes, so say in the trip info which hiking map to bring.
+- **`offline`** `{bounds}`: the part people save on their phones with **Save map offline**, at zooms 8 to 14. One area,
+  at most 3,000 tiles and 50 MB (OpenFreeMap's rule). Without it, the app takes a box around the places. The
+  `update_trip_config` reply says the count:
 
   | Offline box (`countTiles`, `lib/geo.js`) | tiles |
   |---|---|
@@ -132,9 +136,10 @@ for lunch is a place in the template's "Huts & food" category.
   | `[[46.35, 11.45], [46.80, 12.20]]`: a region, ~58 × 50 km | 1,423 |
   | `[[46, 6], [48, 11]]`: half a country | 41,138 ✗ |
 
-  Megabytes depend on what is there: a tile of a dense city can be a hundred times one of empty hills. The app shows its estimate on the button.
-- **`travel`**: `"walk"` (walking times; far places say "public transport"), `"drive"` (driving times), or `"hike"` (just
-  the straight-line distance: trails wind, so times would mislead). `units`: `"km"` or `"mi"`.
+  Megabytes depend on what is there: a tile of a dense city can be a hundred times one of empty hills. The app shows its
+  estimate on the button.
+- **`travel`**: `"walk"` (walking times; far places say "public transport"), `"drive"` (driving times), or `"hike"`
+  (just the straight-line distance: trails wind, so times would mislead). `units`: `"km"` or `"mi"`.
 
 ## 7. Places, done well
 Follow the place schema and research protocol from `get_instructions`. In short:
@@ -144,15 +149,16 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 - **Hikes and routes** are one pin, at the trailhead or start. Put the route page (e.g. a hiking portal or an
   OpenStreetMap relation) in `sources`. Put the parking or lift in `tips`. Put the timing in `hours`.
 - Many places: `upsert_places`, up to 25 in one call.
-- Photos: `set_place_photo` with the page or address of a Wikimedia Commons file, ≤ 1.8 MB (other sites are refused). Up to 6 more per place with `add: true`. A trip may use
-  250 MB in all.
+- Photos: `set_place_photo` with the page or address of a Wikimedia Commons file, ≤ 1.8 MB (other sites are refused). Up
+  to 6 more per place with `add: true`. A trip may use 250 MB in all.
 - `list_places` returns the main fields incl. `short`, `extra`, `from` and `to`. `get_place` returns everything.
 
 ## 8. Languages
 English is built in. For each other language:
-1. `get_ui_strings {lang, missing: true}` (about a thousand texts the first time, incl. template names; send them in a few
-   `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Hebrew,
-   Russian, Slovak and Ukrainian come with the app, so there only the name is needed: [translations/](../translations/README.md).
+1. `get_ui_strings {lang, missing: true}` (over a thousand texts the first time, incl. template names; send them in a
+   few `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Hebrew,
+   Russian, Slovak and Ukrainian come with the app, so there only the name is needed:
+   [translations/](../translations/README.md).
 2. `update_trip_config {local: {<code>: {title, city}}}`.
 3. Places: `tr: {<code>: {name, short, about, tips, …}}` in the same write as the English (`list_places {untranslated}`
    finds gaps). Then the brief: `update_trip_brief {tr}`.
@@ -173,11 +179,13 @@ Bulk work from a script: `node scripts/mcp.mjs <site> <token-file> --batch jobs.
 - [ ] The offline area is under 3,000 tiles, inside `bounds`, and saving it on one phone works.
 - [ ] Every language: `get_ui_strings {missing:true}` is empty, `list_places {untranslated}` is empty.
 - [ ] The brief has flights, stays, bookings, to-dos and the group's taste.
-- [ ] The smoke test passes: `BASE=<site> CODE_FILE=<file with a code from People → Add a phone> node test/trip-config.mjs`.
+- [ ] The smoke test passes:
+      `BASE=<site> CODE_FILE=<file with a code from People → Add a phone> node test/trip-config.mjs`.
 
 ## Worked example: 5 days hiking in the Dolomites, 4 people, English + Italian
-Anna makes the trip in the app (*New trip*, *Nature & hiking*: outdoor map, plain distances, hiking fields and filters), adds
-Ben, Chiara and Dan under **People**, and sends each their invitation. She adds an assistant and allows it to change settings.
+Anna makes the trip in the app (*New trip*, *Nature & hiking*: outdoor map, plain distances, hiking fields and filters),
+adds Ben, Chiara and Dan under **People**, and sends each their invitation. She adds an assistant and allows it to
+change settings.
 ```sh
 SITE=https://tripopotamus.example.workers.dev                          # your site
 node scripts/mcp.mjs $SITE ~/dolomites-token get_instructions          # the token: People → Add an assistant…

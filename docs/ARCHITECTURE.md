@@ -1,6 +1,7 @@
 # Architecture
 
-One Cloudflare Worker is the whole site. This page is the overview: the parts, why they are built like this, and [where to look for what](#i-want-to-change-where-do-i-look).
+One Cloudflare Worker is the whole site. This page is the overview: the parts, why they are built like this, and [where
+to look for what](#i-want-to-change-where-do-i-look).
 
 | In detail | |
 |---|---|
@@ -24,12 +25,13 @@ One Cloudflare Worker is the whole site. This page is the overview: the parts, w
 ```
 
 ## Why it is built like this
-- **One Worker** can be put online with one button or one command. Pages and code files are served without running it, so they cost nothing
-  of the daily limit.
-- **One object per trip.** A Durable Object is a small server with its own database, in one place in the world, doing one thing at a time. So a
-  trip's writes need no locks, live messages go out from where the data is, and a mistake in one trip can't reach another. A trip can be
-  exported, archived and erased as a whole.
-- **Plain JavaScript on the server** with types in comments (`npm run typecheck:server`), React and TypeScript in the app, few packages.
+- **One Worker** can be put online with one button or one command. Pages and code files are served without running it,
+  so they cost nothing of the daily limit.
+- **One object per trip.** A Durable Object is a small server with its own database, in one place in the world, doing
+  one thing at a time. So a trip's writes need no locks, live messages go out from where the data is, and a mistake in
+  one trip can't reach another. A trip can be exported, archived and erased as a whole.
+- **Plain JavaScript on the server** with types in comments (`npm run typecheck:server`), React and TypeScript in the
+  app, few packages.
 
 ## Where things are
 | Path | What |
@@ -47,7 +49,7 @@ One Cloudflare Worker is the whole site. This page is the overview: the parts, w
 | `web/src/map/` | The map, its source and "save offline" |
 | `web/src/ui/`, `web/src/styles/`, `web/src/i18n/` | Screens, styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
-| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-export` (moving an old trip) |
+| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version) |
 | `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
@@ -90,52 +92,70 @@ What belongs together when you change something: [HOW-TO.md](HOW-TO.md#changing-
 ## The life of a request
 Someone marks a place as done. The app sends `PATCH /t/<id>/api/doc/places/<placeId>`:
 
-1. `worker/index.js`: does the request come from this site, and does it carry a cookie for this trip? Then it is forwarded, unread, to the trip's object.
-2. `worker/trip/object.js`, `fetch`: does the trip exist? `authenticate` (`worker/auth.js`) finds the person of the cookie. Not too many requests? May the trip be changed now?
-3. `worker/router.js` finds the handler, here in `worker/routes/doc.js`. It reads the body, and then asks again who is calling, because reading took time.
+1. `worker/index.js`: does the request come from this site, and does it carry a cookie for this trip? Then it is
+   forwarded, unread, to the trip's object.
+2. `worker/trip/object.js`, `fetch`: does the trip exist? `authenticate` (`worker/auth.js`) finds the person of the
+   cookie. Not too many requests? May the trip be changed now?
+3. `worker/router.js` finds the handler, here in `worker/routes/doc.js`. It reads the body, and then asks again who is
+   calling, because reading took time.
 4. `write()` in `worker/trip/store.js` checks and saves the change, with a row in the history.
 5. The handler sends the change to all other open phones (`broadcast`), and answers.
 
 ## Writing
-Every edit, from the app, the API or an assistant, goes through `write()` in `worker/trip/store.js`. ([Three things](CONTRACTS.md#writing) write without it: the import, the end of a pin, and making room.) In one transaction it checks the document, checks who may
-do it, merges only the fields that were sent, adds a history row with a full snapshot, and counts the bytes. Then every open phone is told.
-- Two people changing different fields both win. Two people changing the same long text (notes, trip info, settings) is noticed: the second gets the
-  choice, and nothing is silently lost.
+Every edit, from the app, the API or an assistant, goes through `write()` in `worker/trip/store.js`. ([Three
+things](CONTRACTS.md#writing) write without it: the import, the end of a pin, and making room.) In one transaction it
+checks the document, checks who may do it, merges only the fields that were sent, adds a history row with a full
+snapshot, and counts the bytes. Then every open phone is told.
+- Two people changing different fields both win. Two people changing the same long text (notes, trip info, settings) is
+  noticed: the second gets the choice, and nothing is silently lost.
 - Each edit has an id, so one sent twice over a bad connection counts once.
 - Restoring an old version is itself a new change.
 
 ## Keeping phones up to date
 - **Start:** the app shows its own copy at once, opens the socket, and asks for what changed since (`GET docs?since=`).
 - **Live:** each message carries a counter. A gap means something was missed, and leads to a catch-up.
-- **Edits** show at once, wait in IndexedDB, and are sent when there is a connection. One the server refuses goes to "Not saved", with its text.
+- **Edits** show at once, wait in IndexedDB, and are sent when there is a connection. One the server refuses goes to
+  "Not saved", with its text.
 - **epoch:** when an import finishes or is cancelled, phones drop their copy and fetch it again. Unsent edits survive.
 - Many trips share one address, so everything on the phone is kept per trip: [what is kept](APP.md#what-a-phone-keeps).
 
 ## Offline
-- **App:** the service worker saves the page and its code when it is installed, and answers every page address from there. Each build has its own version.
-- **Photos:** fetched in packs of many per request, small ones first. Photo addresses never change, so a saved copy is always right.
-- **Map:** only when someone presses the button, within OpenFreeMap's rules: at most 3,000 tiles, 50 MB and 4 requests at a time, zooms 8 to 14.
+- **App:** the service worker saves the page and its code when it is installed, and answers every page address from
+  there. Each build has its own version.
+- **Photos:** fetched in packs of many per request, small ones first. Photo addresses never change, so a saved copy is
+  always right.
+- **Map:** only when someone presses the button, within OpenFreeMap's rules: at most 3,000 tiles, 50 MB and 4 requests
+  at a time, zooms 8 to 14.
 
 ## The map
-Leaflet handles touches and pins (all pins are one canvas). Under it, MapLibre draws OpenFreeMap's vector tiles, so labels can be in the reader's
-language. The map loads after the list. If it can't be shown, the list and pins still work. Another map service means changing `web/src/map/provider.ts`, the styles, and
-`TILE_HOST` in `lib/geo.js`.
-- **Close together:** where pins would lie on each other, on a stay or on the open place, the less important ones are dots (`web/src/map/declutter.ts`:
-  wishlist, booked, planned, wanted, rating; done ones last). It works in pixels per zoom, so only zooming changes it, and a tap is matched with what is drawn.
-- **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it. Escape goes back,
-  unless the screen holds something unsaved (a form says so with `useUnsaved`, `web/src/lib/unsaved.ts`).
+Leaflet handles touches and pins (all pins are one canvas). Under it, MapLibre draws OpenFreeMap's vector tiles, so
+labels can be in the reader's language. The map loads after the list. If it can't be shown, the list and pins still
+work. Another map service means changing `web/src/map/provider.ts`, the styles, and `TILE_HOST` in `lib/geo.js`.
+- **Close together:** where pins would lie on each other, on a stay or on the open place, the less important ones are
+  dots (`web/src/map/declutter.ts`: wishlist, booked, planned, wanted, rating; done ones last). It works in pixels per
+  zoom, so only zooming changes it, and a tap is matched with what is drawn.
+- **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it.
+  Escape goes back, unless the screen holds something unsaved (a form says so with `useUnsaved`,
+  `web/src/lib/unsaved.ts`).
 
 ## A trip's shape is data
-`tripCategories`, `tripFields` and `tripFilters` in `lib/shared.js` turn a trip's settings into its categories, place fields and filters. The server checks places
-against them, the app builds its tables from them, and the assistant's instructions list them. A template is a set of such settings.
+`tripCategories`, `tripFields` and `tripFilters` in `lib/shared.js` turn a trip's settings into its categories, place
+fields and filters. The server checks places against them, the app builds its tables from them, and the assistant's
+instructions list them. A template is a set of such settings.
 
 ## Stays
-A stay is a place with `cat: "stay"`, the people who sleep there (`guests`) and optionally dates. Each person's home, from which distances are measured, is `homeOf` in
-`web/src/lib/places.ts`: of the stays that list them (else all), the dated one they are in today (of several, the one that began last), else one without dates, else the next one, else the last.
+A stay is a place with `cat: "stay"`, the people who sleep there (`guests`) and optionally dates. Each person's home,
+from which distances are measured, is `homeOf` in `web/src/lib/places.ts`: of the stays that list them (else all), the
+dated one they are in today (of several, the one that began last), else one without dates, else the next one, else the
+last.
 
 ## Languages
-English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`. Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. What that dictionary lacks comes from the app's ready-made one (`translations/`, `web/src/i18n/packs.ts`), of which a phone also keeps only its own language's, and then stays English. Texts of places are written in one
-language, with translations in `tr`; when the original changes, its old translations are dropped, so nobody reads something outdated.
+English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`.
+Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. What that dictionary lacks
+comes from the app's ready-made one (`translations/`, `web/src/i18n/packs.ts`), of which a phone also keeps only its own
+language's, and then stays English. Texts of places are written in one language, with translations in `tr`; when the
+original changes, its old translations are dropped, so nobody reads something outdated.
 
 ## Speed
-`test/perf.mjs` (`PLACES=1000 test/local.sh perf`: a large trip), `test/pinch.mjs` and `test/drawer.mjs` measure on a slowed-down processor; `test/requests.mjs` holds the number of requests down.
+`test/perf.mjs` (`PLACES=1000 test/local.sh perf`: a large trip), `test/pinch.mjs` and `test/drawer.mjs` measure on a
+slowed-down processor; `test/requests.mjs` holds the number of requests down.

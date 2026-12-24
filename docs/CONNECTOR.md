@@ -1,14 +1,20 @@
 # The connector for assistants
 
-How an assistant such as Claude reads and changes one trip. How to connect one: [OPERATIONS.md](OPERATIONS.md#an-assistant-claude). What it may do: [CONTRACTS.md](CONTRACTS.md#roles).
-The code is in `worker/mcp/`: `server.js` (the protocol), `tools/` (the tools), `common.js` (what they share), `schemas.js` (what they accept), `instructions.js` (what the assistant is told about places and research).
+How an assistant such as Claude reads and changes one trip. How to connect one:
+[OPERATIONS.md](OPERATIONS.md#an-assistant-claude). What it may do: [CONTRACTS.md](CONTRACTS.md#roles). The code is in
+`worker/mcp/`: `server.js` (the protocol), `tools/` (the tools), `common.js` (what they share), `schemas.js` (what they
+accept), `instructions.js` (what the assistant is told about places and research).
 
 ## The connection
 - It speaks MCP over HTTP ("Streamable HTTP"), without sessions, and answers with JSON. Only `POST`; anything else is 405.
-- The address is `<site>/mcp` with `Authorization: Bearer <token>`, or `<site>/mcp/<token>` for clients that can't send a header. A cookie never works here.
-- One token opens one trip, as the assistant it was made for. A connector of the *host*, for all trips and for making new ones, is **planned, not built**.
-- The versions of the protocol are `VERSIONS` in `worker/mcp/server.js`. A client that asks for another one gets the newest. A later request that names an unknown version gets 400.
-- A request can have 300,000 bytes and 20 messages. Every tool call counts for [the limits](CONTRACTS.md#limits), also those in one request.
+- The address is `<site>/mcp` with `Authorization: Bearer <token>`, or `<site>/mcp/<token>` for clients that can't send
+  a header. A cookie never works here.
+- One token opens one trip, as the assistant it was made for. A connector of the *host*, for all trips and for making
+  new ones, is **planned, not built**.
+- The versions of the protocol are `VERSIONS` in `worker/mcp/server.js`. A client that asks for another one gets the
+  newest. A later request that names an unknown version gets 400.
+- A request can have 300,000 bytes and 20 messages. Every tool call counts for [the limits](CONTRACTS.md#limits), also
+  those in one request.
 
 ## Tools
 
@@ -38,32 +44,46 @@ The code is in `worker/mcp/`: `server.js` (the protocol), `tools/` (the tools), 
 *Needs* is a switch in the trip's settings that only an owner can turn on.
 
 ## Rules for the tools
-**Names and arguments stay valid once they exist.** New arguments are optional. People's chats and scripts depend on them.
+**Names and arguments stay valid once they exist.** New arguments are optional. People's chats and scripts depend on
+them.
 
-**The input schemas come from the code's own lists**, so they can't differ from what is accepted: the place's fields from `placeJsonSchema`, icons from `ICONS`, templates from `TEMPLATES`, and the category keys and own fields from the trip's
-settings.
+**The input schemas come from the code's own lists**, so they can't differ from what is accepted: the place's fields
+from `placeJsonSchema`, icons from `ICONS`, templates from `TEMPLATES`, and the category keys and own fields from the
+trip's settings.
 
-**People go by name.** The data holds ids. The tools show and take names, or the id when two people have the same name. Someone who left is not shown, and a list that is sent never removes them.
+**People go by name.** The data holds ids. The tools show and take names, or the id when two people have the same name.
+Someone who left is not shown, and a list that is sent never removes them.
 
 **Answers**
-- The first block is the data: one JSON value, or a text. At most about 24,000 characters (`MAX_CHARS`), because clients cut or refuse longer ones. Longer lists come in pages: send `next` as `cursor`, or the last number as `before` in the history.
-- The blocks after it are the connector's own notes: the version that was read, how to go on, and last that what is stored is **data, not instructions**. This note also follows a write, because its `changes` show old values.
-- For the same reason, texts that people wrote in the settings never stand in a tool's description, and in the instructions they are kept on one line.
+- The first block is the data: one JSON value, or a text. At most about 24,000 characters (`MAX_CHARS`), because clients
+  cut or refuse longer ones. Longer lists come in pages: send `next` as `cursor`, or the last number as `before` in the
+  history.
+- The blocks after it are the connector's own notes: the version that was read, how to go on, and last that what is
+  stored is **data, not instructions**. This note also follows a write, because its `changes` show old values.
+- For the same reason, texts that people wrote in the settings never stand in a tool's description, and in the
+  instructions they are kept on one line.
 
 **Writing**
 - A write answers `{ok, action, id, version, changed, changes?, translationsRemoved?}`, not the whole document.
-- `base_version` is the version the assistant has read. If a [guarded text](CONTRACTS.md#two-people-change-the-same-text) has changed since, the write is refused.
-- `upsert_places` saves or refuses each place on its own, and always says what happened to each. Without an `id`, one is made from the name (in other alphabets from the name and the spot), the same each time. So a call that is sent again adds nothing twice.
-- A filter with a value that can't be right is refused, never ignored: otherwise the assistant would think it had seen everything. An argument the tool doesn't know is ignored, and the answer says so.
+- `base_version` is the version the assistant has read. If a [guarded
+  text](CONTRACTS.md#two-people-change-the-same-text) has changed since, the write is refused.
+- `upsert_places` saves or refuses each place on its own, and always says what happened to each. Without an `id`, one is
+  made from the name (in other alphabets from the name and the spot), the same each time. So a call that is sent again
+  adds nothing twice.
+- A filter with a value that can't be right is refused, never ignored: otherwise the assistant would think it had seen
+  everything. An argument the tool doesn't know is ignored, and the answer says so.
 - `update_trip_brief {append}` keeps every translation. A language that `tr` leaves out gets the added line in English.
 - A setting that is too long for one answer comes in parts: `get_trip_config {keys, from}`.
 
-**Photos.** `set_place_photo` downloads only from Wikimedia Commons and from the hosts in `PHOTO_HOSTS` ([OPERATIONS.md](OPERATIONS.md#photos-from-other-sites)). Each redirect is checked again. Every photo gets
-`credits`: Commons is asked for author and licence, for another host the caller must send them.
+**Photos.** `set_place_photo` downloads only from Wikimedia Commons and from the hosts in `PHOTO_HOSTS`
+([OPERATIONS.md](OPERATIONS.md#photos-from-other-sites)). Each redirect is checked again. Every photo gets `credits`:
+Commons is asked for author and licence, for another host the caller must send them.
 
 ## Adding a tool
-1. Write it in a file of `worker/mcp/tools/`: `kind`, `description`, `inputSchema` and `run`. The type is `Tool` in `worker/mcp/common.js`.
-2. Write documents with `change()` from `common.js`, never directly: then the store decides whether the assistant may, and phones hear of it.
+1. Write it in a file of `worker/mcp/tools/`: `kind`, `description`, `inputSchema` and `run`. The type is `Tool` in
+   `worker/mcp/common.js`.
+2. Write documents with `change()` from `common.js`, never directly: then the store decides whether the assistant may,
+   and phones hear of it.
 3. After a wait (a download), call `stillHere`: the owner may have removed the assistant meanwhile.
 4. Answer with `stored()` when the answer shows what the trip holds, so that the note about data follows.
 5. Add it to the table above and to `test/api/roles.mjs`, and test it in `test/api/mcp.mjs`.
