@@ -30,8 +30,9 @@ export const importTrip = async (tripId: string, archive: Archive, onProgress?: 
 type Data = Record<string, any>;
 const strip = (o: Data, fields: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !fields.includes(k)));
 const STAMPS = ["updatedAt", "updatedBy"];
-// Of the people who went, or of that time.
+// Fields of a place about the people who went, or that time.
 const PERSONAL = [...STAMPS, "done", "booked", "bookedAt", "bookRef", "day", "time", "for", "guests", "notes"];
+/** A place as it was found, without what one trip's people made of it. */
 function placeAgain(p: Data): Data {
   const out: Data = strip(p, PERSONAL);
   if (out.by && !["assistant", "claude"].includes(out.by)) delete out.by;

@@ -44,37 +44,39 @@ const KNOWN = "tm.trips";
 /** The trips this phone knows, by id. */
 export function known(): Known {
   try {
-    const k = JSON.parse(localStorage.getItem(KNOWN) || "{}");
-    return k && typeof k === "object" ? k : {};
+    const trips = JSON.parse(localStorage.getItem(KNOWN) || "{}");
+    return trips && typeof trips === "object" ? trips : {};
   } catch {
     return {};
   }
 }
-const saveKnown = (k: Known) => {
+const saveKnown = (trips: Known) => {
   try {
-    localStorage.setItem(KNOWN, JSON.stringify(k));
+    localStorage.setItem(KNOWN, JSON.stringify(trips));
   } catch {}
 };
 /** An address leads to one trip: another that had it before loses it. */
 export function remember(id: string, slug: string, name?: string) {
-  const k = known();
-  const was = k[id];
+  const trips = known();
+  const was = trips[id];
   if (was?.slug === slug && (!name || was.name === name)) return;
-  for (const [other, t] of Object.entries(k))
-    if (other !== id) k[other] = { ...t, slug: t.slug === slug ? "" : t.slug, old: t.old?.filter((x) => x !== slug) };
-  k[id] = {
+  const others = (slugs: string[]) => slugs.filter((x) => x && x !== slug);
+  for (const [other, trip] of Object.entries(trips))
+    if (other !== id)
+      trips[other] = { ...trip, slug: trip.slug === slug ? "" : trip.slug, old: trip.old && others(trip.old) };
+  trips[id] = {
     slug,
     name: name || was?.name,
-    old: [...new Set([...(was?.old || []), was?.slug || ""])].filter((x) => x && x !== slug).slice(-5),
+    old: others([...new Set([...(was?.old || []), was?.slug || ""])]).slice(-5),
   };
-  saveKnown(k);
+  saveKnown(trips);
 }
 
 /** Remove what a trip keeps on this phone besides its two databases: name, address, settings, photos and map. */
 export async function forget(id = HERE.id) {
-  const k = known();
-  delete k[id];
-  saveKnown(k);
+  const trips = known();
+  delete trips[id];
+  saveKnown(trips);
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith(`tm.${id}.`)) localStorage.removeItem(key);
   } catch {}
@@ -85,7 +87,7 @@ export async function forget(id = HERE.id) {
    week more, since this phone may hear of it late. Which trips those are, and since when: a small database of its own. */
 const KEEP_EDITS = 37 * 86_400_000;
 let store: UseStore | undefined;
-const gone = () => (store ??= storeOf("tm-gone", "trips"));
+const goneTrips = () => (store ??= storeOf("tm-gone", "trips"));
 /** Whether this phone has such notes: most never do, and asking must not make the database. */
 const anyGone = async () => (await indexedDB.databases()).some((d) => d.name === "tm-gone");
 /** Whether anything waits in this trip's edits database (which is not made by asking). When that can't be read, also not
@@ -112,7 +114,14 @@ const editsWait = (id: string) =>
       n.onerror = () => end(true);
     };
   });
-/** The deleted trips whose copy is not all gone yet. */
+/** The notes of a trip's edits in localStorage (outbox.ts). */
+const isNoteOf = (id: string) => (key: string) => key.startsWith(`${editsDb(id)}:`);
+const dropNotes = (id: string) => {
+  try {
+    for (const key of Object.keys(localStorage).filter(isNoteOf(id))) localStorage.removeItem(key);
+  } catch {}
+};
+/** The deleted trips whose copy is not all gone yet. ids: the new list. */
 function wiping(ids?: string[]): string[] {
   try {
     if (ids) localStorage.setItem("tm.wiping", JSON.stringify(ids));
@@ -134,12 +143,12 @@ export async function wipeDeleted(id: string) {
       });
     const copy = drop(copyDb(id));
     const done = () => wiping(wiping().filter((x) => x !== id));
-    const waits = Object.keys(localStorage).some((k) => k.startsWith(`${editsDb(id)}:`)) || (await editsWait(id)); // (the first: the notes of outbox.ts)
+    const waits = Object.keys(localStorage).some(isNoteOf(id)) || (await editsWait(id));
     if (!waits) {
       Promise.all([copy, drop(editsDb(id))]).then(done);
       return;
     }
-    if (!(await get(id, gone()))) await set(id, Date.now(), gone());
+    if (!(await get(id, goneTrips()))) await set(id, Date.now(), goneTrips());
     copy.then(done);
   } catch {}
 }
@@ -147,22 +156,19 @@ export async function wipeDeleted(id: string) {
 export const notGone = async (id: string) => {
   if (wiping().includes(id)) wiping(wiping().filter((x) => x !== id));
   try {
-    if (await anyGone()) await del(id, gone());
+    if (await anyGone()) await del(id, goneTrips());
   } catch {}
 };
 /** At the app's start: what is left of a deleted trip because the app was closed, and the edits of trips that can't come back any more. */
 export async function dropOldEdits(now = Date.now()) {
   for (const id of wiping()) if (!known()[id]) await wipeDeleted(id); // (known: it was brought back, and opened here again)
-  if (await anyGone())
-    for (const [id, since] of await entries<string, number>(gone()))
-      if (!(now - since < KEEP_EDITS)) {
-        indexedDB.deleteDatabase(editsDb(id));
-        await del(id, gone());
-        try {
-          for (const key of Object.keys(localStorage))
-            if (key.startsWith(`${editsDb(id)}:`)) localStorage.removeItem(key);
-        } catch {} // the notes of outbox.ts
-      }
+  if (!(await anyGone())) return;
+  for (const [id, since] of await entries<string, number>(goneTrips())) {
+    if (now - since < KEEP_EDITS) continue;
+    indexedDB.deleteDatabase(editsDb(id));
+    await del(id, goneTrips());
+    dropNotes(id);
+  }
 }
 
 /* ---------- from the address to the trip ---------- */
@@ -227,11 +233,12 @@ export async function findTrip(): Promise<"open" | "home" | "not_found" | "trip_
   const slug = (location.pathname.split("/")[1] || "").toLowerCase();
   if (!slug) return "home";
   if (!SLUG.test(slug)) return "not_found";
-  let at: At | undefined;
+  let at: At;
   const mine = Object.entries(known());
-  const [id, t] = mine.find(([, x]) => x.slug === slug) || mine.find(([, x]) => x.old?.includes(slug)) || [];
-  if (id && t) {
-    at = { id, slug: t.slug || slug };
+  const [id, trip] =
+    mine.find(([, { slug: now }]) => now === slug) || mine.find(([, { old }]) => old?.includes(slug)) || [];
+  if (id && trip) {
+    at = { id, slug: trip.slug || slug };
     checkAddress(at, slug);
   } else {
     const found = await ask(slug);
@@ -248,7 +255,7 @@ async function checkAddress(open: At, slug: string) {
   let now = await ask(slug);
   if (now === "not_found") {
     // the address went to a trip this device can't open (or it is signed out: sync.ts finds that)
-    const mine = (await myTrips())?.find((t) => t.id === open.id);
+    const mine = (await myTrips())?.find((trip) => trip.id === open.id);
     if (!mine?.slug) return;
     now = { id: mine.id, slug: mine.slug, name: mine.name };
   }

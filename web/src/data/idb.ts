@@ -24,8 +24,8 @@ export function storeOf(db: string, name: string): UseStore {
         d.onclose = drop; // (Safari sometimes closes one by itself)
         d.onversionchange = () => {
           drop();
-          d.close();
-        }; // after what it is doing now
+          d.close(); // (after what it is doing now)
+        };
         yes(d);
       };
     }));

@@ -1,5 +1,5 @@
 // What runs on demand and needs a connection: the history, "meet here" pins, the trip's settings, people, numbers and
-// the interface's languages. Edits of places and the brief go through the outbox instead (sync.ts).
+// the interface's languages. Edits of places and the brief go through the outbox instead (edits.ts).
 import { t } from "../i18n";
 import { api, local } from "./here";
 import { useApp } from "./store";
@@ -36,9 +36,10 @@ export async function call<T = any>(
 }
 /** A change of a document that doesn't wait in the outbox: once, however often the request arrives. */
 const once = () => ({ "x-op-id": crypto.randomUUID() });
-const pulled = <T>(j: T) => {
+/** After an answer: the catch-up brings what it changed. */
+const pulled = <T>(answer: T) => {
   pull().catch(() => {});
-  return j;
+  return answer;
 };
 
 /* ---------- history ---------- */
@@ -78,22 +79,22 @@ export const meet = {
 };
 
 /* ---------- security alerts (owner) ---------- */
-const secSeen = () => Number(local.get("secSeen")) || 0;
-let secTop = 0;
+const secSeen = () => Number(local.get("secSeen")) || 0; // the newest row the owner has looked at
+let secTop = 0; // the newest row there is
 /** Refused sign-ins since the owner last looked (the badge on the admin button). */
 export async function checkSecurity() {
   try {
-    const r = await fetchActivity({ kind: "access", limit: 50 });
-    secTop = Math.max(secTop, r[0]?.id || 0);
+    const rows = await fetchActivity({ kind: "access", limit: 50 });
+    secTop = Math.max(secTop, rows[0]?.id || 0);
     const seen = secSeen();
-    useApp.setState({ secUnseen: seen ? r.filter((e) => e.action === "blocked" && e.id > seen).length : 0 });
+    useApp.setState({ secUnseen: seen ? rows.filter((e) => e.action === "blocked" && e.id > seen).length : 0 });
     if (!seen && secTop) local.set("secSeen", String(secTop)); // first time: start from now
   } catch {}
 }
 /** The owner has seen the sign-ins up to this row, so the badge goes. */
 export function markSecuritySeen(top?: number) {
-  const v = Math.max(top || 0, secTop);
-  if (v) local.set("secSeen", String(v));
+  const newest = Math.max(top || 0, secTop);
+  if (newest) local.set("secSeen", String(newest));
   useApp.setState({ secUnseen: 0 });
 }
 

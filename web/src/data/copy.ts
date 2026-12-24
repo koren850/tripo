@@ -1,10 +1,12 @@
 // The trip as this phone keeps it: one record with every document, and beside it single documents that changed since that
 // record was written. The big one is a megabyte or two for a large trip. An edit must be kept here before the outbox lets
-// go of it (sync.ts), so without the small ones 50 waiting edits meant writing it 50 times.
+// go of it (send.ts), so without the small ones 50 waiting edits meant writing it 50 times.
 import { entries, promisifyRequest, set, type UseStore } from "idb-keyval";
 import type { Member } from "./store";
 
+/** The fields of a document. */
 export type Data = Record<string, unknown>;
+/** A document of the trip: `col` says what it is (a place, a mark, the trip info…), `id` which one. */
 export type Doc = { col: string; id: string; version: number; seq: number; deleted?: boolean; data: Data | null };
 // One record, so that the documents and how far they go are always saved together. lang: of the translations in it.
 export type Copy = { docs: Doc[]; seq: number; epoch: string; roster: Member[]; lang: string };
