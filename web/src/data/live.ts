@@ -5,8 +5,9 @@ import type { Doc } from "./copy";
 import { api, local } from "./here";
 import { memory } from "./memory";
 import { publishSoon } from "./publish";
+import { flush } from "./send";
 import { useApp } from "./store";
-import { apply, flush, persist, pull, signedOut, stale, tripDeleted, whoAmI } from "./sync";
+import { apply, persist, pull, signedOut, stale, tripDeleted, whoAmI } from "./sync";
 
 const PING_EVERY = 25_000;
 const PONG_WITHIN = 10_000;

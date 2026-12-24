@@ -11,18 +11,17 @@
 import { clear, get, set, type UseStore } from "idb-keyval";
 import { checkConnection, connect, disconnect, dropConnection, forgetFailures } from "./live";
 import { memory, pathOf, same } from "./memory";
-import * as box from "./outbox";
-import type { Op, Rejected } from "./outbox";
-import { publish, publishInNewLanguage, publishSoon } from "./publish";
+import { publish, publishInNewLanguage } from "./publish";
+import { flush, forgetSendFailures, openOutbox, readOutbox, stopSending } from "./send";
 import { useApp } from "./store";
 import { storeOf } from "./idb";
 import { loadCopy, openCopy, saveCopy, saveDoc, type Data, type Doc } from "./copy";
-import { api, copyDb, editsDb, forget, HERE, local, notGone, wipeDeleted } from "./here";
-import { checkExtra } from "../../../lib/shared.js";
-import { FIELDS, catOf, tripToday, type Place } from "../lib/places";
-import { t, tk, isLang, setLang, lang, fieldIn } from "../i18n";
-import { call, checkSecurity, type Entry } from "./calls";
+import { api, copyDb, forget, HERE, local, notGone, wipeDeleted } from "./here";
+import { tripToday } from "../lib/places";
+import { t, isLang, setLang, lang } from "../i18n";
+import { call, checkSecurity } from "./calls";
 export * from "./calls";
+export { closedNow, db, rawTripConfig, rawTripDoc } from "./edits";
 export { uploadPhoto } from "./media";
 
 type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" }; // also the saved record ME
@@ -32,7 +31,6 @@ let idb: UseStore;
 
 let copyLang = "";
 let meRechecked: string | undefined;
-const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 
 /* ---------- language ---------- */
 let langLocal = false; // chosen on this device during this session: don't let a stale server value override it
@@ -119,7 +117,7 @@ async function persistNow() {
 }
 /** Before an edit leaves the outbox: what it became is kept. Without this the phone could open offline with the text from
  *  before its own edit, and the next one would clash with it. The document alone, because everything takes long (copy.ts). */
-async function persistDoc(col: string, id: string) {
+export async function persistDoc(col: string, id: string) {
   const d = memory.docs.get(pathOf(col, id));
   if (memory.over || !memory.epoch || !d) return;
   if (!(await saveDoc(memory.epoch, d).catch(() => false))) await persistNow();
@@ -148,7 +146,7 @@ export function apply(d: Doc, force = false) {
 function stop(state: { signedOut?: boolean; deleted?: boolean; error: string; pending: number }) {
   memory.over = true;
   clearTimeout(pullT);
-  clearTimeout(flushT);
+  stopSending();
   clearTimeout(persistT);
   disconnect();
   memory.docs.clear();
@@ -198,7 +196,7 @@ export async function tripDeleted() {
   await wipeDeleted(HERE.id);
 }
 /** An answer that ends this trip here. Only our own API's: a hotel's sign-in page also answers 401. */
-export async function ended(r: Response, body: { error?: unknown } | null) {
+export async function endsTrip(r: Response, body: { error?: unknown } | null) {
   if (r.status === 401 && body?.error === "unauthorized") await signedOut();
   else if (r.status === 410 && body?.error === "trip_deleted") await tripDeleted();
   else return false;
@@ -206,14 +204,6 @@ export async function ended(r: Response, body: { error?: unknown } | null) {
 }
 
 /* ---------- who this device is: from a catch-up or the live connection's hello ---------- */
-/** An owner who still has to use their passkey is a viewer until then: their waiting edits would all be refused. (An
- *  editor who was offered to become an owner also has `passkey`, and goes on editing.) */
-const waitsForPasskey = () => {
-  const { role, passkey } = useApp.getState();
-  return role === "viewer" && !!passkey;
-};
-/** Edits wait here for more than a connection: for the passkey, or for the end of an import. whoAmI() sends them after it. */
-const held = () => waitsForPasskey() || useApp.getState().importing;
 /** Id, name, role and language of the signed-in person. Returns true when their language changed on another device (this
  *  one then switches and fetches the texts in it). */
 export function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
@@ -257,6 +247,20 @@ export function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string
   return false;
 }
 
+/** May an edit made under a name be judged now? Not before the server has said who is signed in; and when another tab
+ *  has since saved a different name, ask the server again first. */
+export async function sureWhoAmI() {
+  const saved = ((await get(ME, idb).catch(() => undefined)) as { id?: string } | undefined)?.id;
+  if (saved === useApp.getState().meId) meRechecked = undefined;
+  else if (memory.meConfirmed && saved && saved !== meRechecked) {
+    // (once per name, so failing storage can't make a loop)
+    meRechecked = saved;
+    memory.meConfirmed = false;
+    pull().catch(() => {});
+  }
+  return memory.meConfirmed;
+}
+
 /* ---------- catch-up over HTTP ---------- */
 let pullAgain = false;
 let needFull = false; // a full catch-up is owed (asked for, and not done yet)
@@ -293,7 +297,7 @@ export function pull(full = false): Promise<void> {
       signal: AbortSignal.timeout(since ? 20_000 : 60_000),
     });
     const j = await r.json().catch(() => null);
-    if (memory.over || (await ended(r, j))) return;
+    if (memory.over || (await endsTrip(r, j))) return;
     if (r.status === 404 && j?.error === "not_found") {
       await tripDeleted();
       return;
@@ -358,414 +362,6 @@ export const refresh = () => {
   pull().catch(() => {});
 };
 
-/* ---------- outbox ---------- */
-let flushing = false;
-let flushAgain = false;
-let flushRetry = 1000;
-let flushT: number | undefined;
-// Other tabs share the outbox: tell them when it changes. An answer goes to them first ({doc}): when the edit leaves the
-// outbox it leaves their screens too, and without the answer they would show the text from before it.
-let tabs: BroadcastChannel | null = null;
-async function reloadOutbox() {
-  const s = await box.snapshot();
-  if (memory.over) return;
-  memory.waiting = [...s.ops, ...memory.adding];
-  useApp.setState({ pending: memory.waiting.length, rejected: s.rejected });
-  publishSoon();
-}
-const boxChanged = () => {
-  tabs?.postMessage(1);
-  return reloadOutbox();
-};
-/** Take over what a closed tab left: at the start, and of the tabs open now when they close. */
-const recoverBox = () =>
-  box
-    .recover(() => {
-      boxChanged()
-        .then(flush)
-        .catch(() => {});
-    })
-    .catch(() => {});
-function openOutbox() {
-  box.openBox(editsDb());
-  if (!("BroadcastChannel" in window)) return;
-  tabs = new BroadcastChannel(editsDb());
-  tabs.onmessage = ({ data }) => {
-    if (data?.doc && !memory.over && apply(data.doc)) persist();
-    if (data?.opened) recoverBox();
-    reloadOutbox()
-      .then(flush)
-      .catch(() => {});
-  };
-}
-
-/** The name of an edit's place on this phone, if it has one. */
-const nameOf = (op: Pick<Op, "col" | "id" | "body">) => {
-  const n = op.body?.name ?? memory.docs.get(pathOf(op.col, op.id))?.data?.name;
-  return typeof n === "string" ? n : undefined;
-};
-/** Move a refused edit to the "Not saved" list, with the place's name, which a place that was deleted meanwhile doesn't have any more. */
-function refuse(op: Op, why: { status: number; error: string; message?: string; theirs?: Data; now?: number }) {
-  return box.reject(op, { ...why, name: nameOf(op) ?? op.name });
-}
-const WHY: Record<string, string> = {
-  not_found: tk("That place was deleted on another phone, so your change wasn’t saved."),
-  read_only: tk("You can only view this map, so your change wasn’t saved."),
-  archived: tk("This trip is archived, so nothing can be changed."),
-  conflict: tk("Someone else changed the same text. Yours is under “not saved”."),
-};
-const METHOD = { create: "PUT", set: "PUT", patch: "PATCH", delete: "DELETE", restore: "POST" };
-
-/** What takes this place's delete back: the number of its history row. "back": it isn't deleted (any more). "never": the
- *  history has nothing of it. null: no answer yet. */
-async function deletedBy(op: Op): Promise<number | "back" | "never" | null> {
-  const r = await fetch(api(`activity?doc=${encodeURIComponent(op.id)}&imports=1&limit=20`), {
-    credentials: "same-origin",
-    cache: "no-store",
-    signal: AbortSignal.timeout(30_000),
-  });
-  const rows = await r.json().catch(() => null);
-  if (memory.over || (await ended(r, rows)) || !r.ok || !Array.isArray(rows)) return null;
-  const last = (rows as Entry[]).find((e) => e.col === op.col);
-  return !last ? "never" : last.action === "delete" ? last.id : "back";
-}
-
-let doubted = ""; // the edit whose refusal was not believed yet
-/** Send one waiting edit. false: try again later (or the end). */
-async function send(op: Op): Promise<boolean> {
-  let r: Response;
-  try {
-    const entry = op.kind === "restore" ? await deletedBy(op) : 0;
-    if (entry === null) return false;
-    if (entry === "never") {
-      await refuse(op, { status: 404, error: "never_saved" });
-      useApp.getState().toast(t("A change couldn’t be saved."));
-      return true;
-    }
-    if (entry === "back") {
-      await pull();
-      const now = memory.docs.get(pathOf(op.col, op.id));
-      await persistDoc(op.col, op.id);
-      await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
-      return true;
-    }
-    const body = op.kind === "restore" ? { entry } : op.body;
-    r = await fetch(api(op.kind === "restore" ? "restore" : `doc/${op.col}/${encodeURIComponent(op.id)}`), {
-      method: METHOD[op.kind],
-      credentials: "same-origin",
-      headers: {
-        "x-op-id": op.op,
-        ...(body ? { "content-type": "application/json" } : {}),
-        ...(op.kind === "create" ? { "if-none-match": "*" } : {}),
-        ...(op.base === undefined ? {} : { "x-base-version": String(Math.max(op.base, 0)) }),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(30_000), // a stuck request would hold back every edit behind it
-    });
-  } catch {
-    return false;
-  } // offline or flaky: keep it queued
-  const res = await r.json().catch(() => null);
-  if (memory.over || (await ended(r, res))) return false;
-  // Busy, or an answer that isn't our API's (captive portal, proxy, firewall page): keep the edit and try again later.
-  // A full trip (507) is an answer: waiting would hold back the edits behind it, deletes among them.
-  if (
-    r.ok
-      ? !res?.ok
-      : !res?.error ||
-        r.status === 401 ||
-        r.status === 410 ||
-        r.status === 429 ||
-        (r.status >= 500 && res.error !== "quota")
-  )
-    return false;
-  // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
-  if (r.status === 404) {
-    try {
-      await pull();
-    } catch {
-      return false;
-    }
-    if (memory.over) return false;
-  }
-  // Refused, though this phone thought it was allowed: something changed since it last heard, so ask (not a catch-up that is on
-  // its way already, which may be from before the change; and not when it is known: every waiting edit would ask again). A
-  // passkey that has to be used first, or an import, is no reason to refuse the edit: then it waits. And when it is allowed by
-  // now, the refusal may be from the moment before: it is believed only the second time.
-  if (r.status === 403) {
-    const { role, status, importing } = useApp.getState();
-    if (role !== "viewer" && status === "active" && !importing)
-      try {
-        await memory.pulling?.catch(() => {});
-        await pull();
-      } catch {
-        return false;
-      }
-    if (memory.over || held()) return false;
-    if (useApp.getState().role !== "viewer" && useApp.getState().status === "active" && doubted !== op.op) {
-      doubted = op.op;
-      return false;
-    }
-  }
-  const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
-  if (now?.seq && now.data !== undefined) {
-    const doc: Doc = { col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data };
-    apply(doc);
-    persist();
-    tabs?.postMessage({ doc });
-  }
-  // (While the whole trip is on its way again, there is no copy to save the edit in: first that, else the edit is sent once more.)
-  if (r.ok)
-    try {
-      while (!memory.over && !memory.epoch) await pull();
-    } catch {
-      return false;
-    }
-  if (memory.over) return false;
-  if (r.ok) {
-    await persistDoc(op.col, op.id);
-    await box.sent(op.key, res);
-    return true;
-  }
-  // A place this phone never got from the server was not deleted by anyone: it was never saved.
-  const error =
-    r.status === 404 && !memory.docs.has(pathOf(op.col, op.id))
-      ? "never_saved"
-      : r.status === 403 && useApp.getState().status === "archived"
-        ? "archived"
-        : String(res.error);
-  const kept = await refuse(op, {
-    status: r.status,
-    error,
-    message: typeof res.message === "string" ? res.message : undefined,
-    ...(error === "conflict" && now ? { theirs: theirText(op, now.data), now: now.version } : {}),
-  });
-  if (kept || r.status === 404)
-    useApp.getState().toast(t(Object.hasOwn(WHY, error) ? WHY[error] : tk("A change couldn’t be saved.")));
-  return true;
-}
-/** What the server has in the places where this edit has its text. */
-function theirText(op: Op, data: Data | null): Data {
-  const f = op.col === "places" ? "notes" : "text";
-  const out: Data = {};
-  const tr: Data = {};
-  for (const l of box.guards(op))
-    if (l) tr[l] = { [f]: box.guardedText(op, data, l) };
-    else out[f] = box.guardedText(op, data, l);
-  return { ...out, tr };
-}
-
-/** May an edit made under a name be judged now? Not before the server has said who is signed in; and when another tab
- *  has since saved a different name, ask the server again first. */
-async function sureWhoAmI() {
-  const saved = ((await get(ME, idb).catch(() => undefined)) as { id?: string } | undefined)?.id;
-  if (saved === useApp.getState().meId) meRechecked = undefined;
-  else if (memory.meConfirmed && saved && saved !== meRechecked) {
-    // (once per name, so failing storage can't make a loop)
-    meRechecked = saved;
-    memory.meConfirmed = false;
-    pull().catch(() => {});
-  }
-  return memory.meConfirmed;
-}
-
-export async function flush() {
-  if (flushing) {
-    flushAgain = true;
-    return;
-  } // the running one may already be past the last edit: look again after it
-  if (memory.over || !navigator.onLine) return;
-  flushing = true;
-  let retry = false;
-  try {
-    await box.sending(async () => {
-      while (!memory.over && !held()) {
-        const op = await box.claim();
-        if (!op) break;
-        if (op.who && (!(await sureWhoAmI()) || held())) break;
-        if (memory.over) break; // signed out during these waits: it stays for the next sign-in
-        if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
-        else if (!(await send(op))) {
-          retry = true;
-          break;
-        }
-        await boxChanged();
-      }
-    });
-    if (!retry) flushRetry = 1000;
-  } catch {
-    retry = true;
-  } finally {
-    flushing = false;
-    if (flushAgain) {
-      flushAgain = false;
-      flush();
-    } else if (retry && !memory.over) {
-      clearTimeout(flushT);
-      flushT = window.setTimeout(flush, flushRetry);
-      flushRetry = Math.min(flushRetry * 2, 30000);
-    }
-  }
-}
-
-/** Whether the trip takes no edits now, whoever asks; says so. A form asks before it closes, so that nothing typed is lost. */
-export function closedNow(): boolean {
-  const st = useApp.getState();
-  const why =
-    st.status === "archived"
-      ? t("This trip is archived, so nothing can be changed.")
-      : st.importing
-        ? t("Places are still being brought into this trip, so nothing can be changed yet.")
-        : null;
-  if (why) st.toast(why);
-  return !!why;
-}
-/** changed: someone else has changed the text this edit started from since the person began to write. */
-function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) {
-  return queueAll([edit], changed);
-}
-/** Several edits at once (an import): one look at the screen and one at the storage for all of them. false: not allowed
- *  now, and said so. */
-function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = false) {
-  const st = useApp.getState();
-  if (memory.over) return false;
-  if (closedNow()) return false;
-  if (st.role === "viewer") {
-    st.toast(t("You can only view this map."));
-    return false;
-  }
-  const ops = edits.map((edit) => {
-    if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
-    // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
-    const base = !box.guards(edit).length
-      ? undefined
-      : changed
-        ? box.CHANGED
-        : (memory.docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined));
-    const name = edit.kind === "patch" ? nameOf(edit) : undefined;
-    return {
-      ...edit,
-      at: Date.now(),
-      who: st.meId || undefined,
-      ...(name && { name }),
-      ...(base === undefined ? {} : { base }),
-    };
-  });
-  const now = new Set<Op>(ops.map((op) => ({ ...op, key: "", op: "" })));
-  memory.adding = [...memory.adding, ...now];
-  memory.waiting = [...memory.waiting, ...now];
-  publish(); // on screen at once; stored right after
-  (ops.length === 1 ? box.add(ops[0]) : box.addAll(ops))
-    .then(() => {
-      memory.adding = memory.adding.filter((o) => !now.has(o));
-      return boxChanged();
-    })
-    .then(flush)
-    .catch(() => {});
-  return true;
-}
-/** The place as it was when its form was opened. If its notes look different by the time the form is saved, someone
- *  else wrote them meanwhile, and saving must not take theirs away unseen. */
-let opened: { id: string; place: Place | undefined } | null = null;
-useApp.subscribe((s, was) => {
-  if (s.view === was.view && s.formId === was.formId) return;
-  opened = s.view === "form" && s.formId ? { id: s.formId, place: s.places.get(s.formId) } : null;
-});
-/** seen: the place as it was when the edit began, if that was before this form was opened (a kept draft). */
-function patchPlace(id: string, body: Data, seen?: Place) {
-  const edit = { kind: "patch" as const, col: "places", id, body };
-  publish(); // what is on screen, up to date
-  const now = useApp.getState().places.get(id);
-  const from = seen ?? (opened?.id === id ? opened.place : now);
-  return queue(
-    edit,
-    box.guards(edit).some((l) => box.guardedText(edit, from, l) !== box.guardedText(edit, now, l)),
-  );
-}
-
-/** What was refused because the trip's settings had changed, as they allow it now; sent as it was, it would be refused for ever.
- *  A category that is gone becomes the first one, where its other places are shown; values of fields that are gone go. */
-function mended({ col, error, body }: Rejected): Data | undefined {
-  if (col !== "places" || error !== "invalid_field" || !body) return;
-  const { cat, extra } = body;
-  const fits = ([k, v]: [string, unknown]) => !checkExtra({ [k]: v }, FIELDS);
-  return {
-    ...body,
-    ...(typeof cat === "string" && cat !== "trip" ? { cat: catOf(cat) } : {}),
-    ...(extra && typeof extra === "object" ? { extra: Object.fromEntries(Object.entries(extra).filter(fits)) } : {}),
-  };
-}
-
-/** A new place's id: random, so that two phones without a connection never choose the same one. */
-export const newId = () => `p-${crypto.randomUUID()}`;
-/** Every edit of a document that a screen can make. It shows at once and is sent when there is a connection. */
-export const db = {
-  patchPlace,
-  createPlace: (id: string, body: Data) => queue({ kind: "create", col: "places", id, body }),
-  deletePlace: (id: string) => queue({ kind: "delete", col: "places", id }),
-  /** An import, and taking one back. */
-  createPlaces: (list: [string, Data][]) =>
-    queueAll(list.map(([id, body]) => ({ kind: "create", col: "places", id, body }))),
-  deletePlaces: (ids: string[]) => queueAll(ids.map((id) => ({ kind: "delete", col: "places", id }))),
-  /** Take back a delete. Before it is sent it simply isn't; afterwards the place comes back from the history (this phone
-   *  has only one language of it), which waits in the outbox like any edit, so a bad connection only delays it. place: as
-   *  it was, to show it at once. Answers whether it is on the map again. */
-  undoDelete: async (id: string, place: Place): Promise<boolean> => {
-    if (await box.cancelDelete("places", id)) {
-      await boxChanged();
-      return true;
-    }
-    // A place that never reached the server has no history: it is simply made again.
-    queue({
-      kind: memory.docs.has(pathOf("places", id)) ? "restore" : "create",
-      col: "places",
-      id,
-      body: { ...place },
-    });
-    return useApp.getState().places.has(id);
-  },
-  /** "I want to go here", for the person signed in. */
-  want: (placeId: string, on: boolean) => {
-    const { meId } = useApp.getState();
-    const id = `${placeId}.${meId}`;
-    if (meId)
-      queue(on ? { kind: "set", col: "marks", id, body: { want: true } } : { kind: "delete", col: "marks", id });
-  },
-  /** l: the language, when it is a translation that was edited. was: the text as it was when editing started; if someone
-   *  else has changed it since, theirs is not overwritten. false: not allowed (any more), and said so. */
-  setBrief: (text: string, l: string | null, was: string) => {
-    publish();
-    return queue(
-      { kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } },
-      was !== fieldIn(useApp.getState().brief as Data | null, "text", l || "en"),
-    );
-  },
-  /* The "Not saved" list */
-  retry: (key: string) => {
-    const st = useApp.getState();
-    const it = st.rejected.find((r) => r.key === key);
-    box
-      .retry(key, st.meId || undefined, it && mended(it))
-      .then(boxChanged)
-      .then(flush)
-      .catch(() => {});
-  },
-  discard: (key: string) => {
-    box
-      .discard(key)
-      .then(boxChanged)
-      .catch(() => {});
-  },
-};
-
-/** The trip's settings as stored (doc trip/config), for the owner's settings screen. */
-export const rawTripConfig = (): Data => rawTripDoc().data;
-/** …with their version, which a save sends along. */
-export const rawTripDoc = (): { data: Data; version: number } => {
-  const d = memory.docs.get(pathOf("trip", "config"));
-  return { data: { ...(d?.data || {}) }, version: d?.version ?? 0 };
-};
-
 /* ---------- start ---------- */
 /** Wait for this, but not for ever: a tab that sleeps can hold the lock or the database it needs, and then the app would stay
  *  empty for as long as that one sleeps. What comes later is still used. */
@@ -784,12 +380,7 @@ export async function start() {
   // Ask the browser not to throw away this site's storage (the saved trip and unsent edits) when space runs low.
   navigator.storage?.persist?.().catch(() => {});
   // The edits before the copy: one that another tab saves in this moment is in the copy before it leaves the outbox.
-  await inTime(
-    recoverBox().then(() => {
-      tabs?.postMessage({ opened: true });
-      return reloadOutbox();
-    }),
-  );
+  await inTime(readOutbox());
   await inTime(
     loadCopy().then(({ copy: c, rest }) => {
       const me = rest.get(ME) as Me | undefined;
@@ -872,7 +463,7 @@ export async function start() {
   window.setInterval(newDay, 60_000);
   addEventListener("online", () => {
     forgetFailures();
-    flushRetry = 1000;
+    forgetSendFailures();
     wake();
   });
   addEventListener("offline", dropConnection);
