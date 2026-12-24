@@ -72,6 +72,7 @@ which it can come back, and a week because this phone may hear of it late. The b
 `tm` is the prefix for new names. `pt` is that of an earlier version. It stays where phones have it already, and in the names of events.
 
 **At the start** the outbox is read before the saved copy: an edit that another tab saves in that moment is then in one of the two. A document that another tab has told of meanwhile is not replaced by an older one from the copy.
+Neither is waited for longer than three seconds (`inTime` in `sync.ts`), because a tab that sleeps can hold the lock or the database. What comes later is still used.
 
 ## Values outside the store
 The state is in one Zustand store, `useApp` in `web/src/data/store.ts`. A few values are plain variables instead, because functions that are not components read them, for each pin and row:

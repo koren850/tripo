@@ -92,9 +92,11 @@ await role("mia", "member");
 ok("the question for a passkey goes when it is no longer asked", await M2.gone(".pdialog"));
 
 // 9. A tab sleeps in the background while another one signs in as someone else. It hears late that its own sign-in ended, and
-// must not take the trip off the phone then: it is the other tab's by now.
+// must not take the trip off the phone then: it is the other tab's by now. It fell asleep while it held the lock of the edits, so the
+// other one can't wait for that.
 const N = await open(t, "mia"), N2 = await tab(N), stored = () => N2.p.evaluate(async (id) => [!!JSON.parse(localStorage.getItem("tm.trips") || "{}")[id], await new Promise((r) => { const q = indexedDB.open(`tm-${id}`); q.onsuccess = () => { const n = q.result.transaction("kv").objectStore("kv").count("copy"); n.onsuccess = () => { q.result.close(); r(n.result === 1); }; }; })].join(), t.id);
 await N.live(); await N.p.evaluate(() => { /** @type {any} */ (window).__slept = true; });
+await N.p.evaluate((id) => new Promise((held) => { navigator.locks.request(`tm-edits-${id}.edit`, () => { held(0); return new Promise((go) => { setTimeout(go, 1000); }); }); }), t.id);
 const cdp = await N.ctx.newCDPSession(N.p);
 await cdp.send("Debugger.enable"); await cdp.send("Debugger.pause"); N.p.evaluate(() => 1).catch(() => {});
 await press(N2, await invite(t, "ben")); await N2.loaded(); await N2.live();

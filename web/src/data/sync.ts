@@ -675,6 +675,9 @@ function connect() {
 }
 
 /* ---------- start ---------- */
+/** Wait for this, but not for ever: a tab that sleeps can hold the lock or the database it needs, and then the app would stay
+ *  empty for as long as that one sleeps. What comes later is still used. */
+const inTime = (p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((go) => { window.setTimeout(go, 3000); })]);
 /** Once, after here.ts has found the trip of this page. */
 export async function start() {
   idb = storeOf(copyDb(), "kv");
@@ -683,19 +686,19 @@ export async function start() {
   // Ask the browser not to throw away this site's storage (the saved trip and unsent edits) when space runs low.
   navigator.storage?.persist?.().catch(() => {});
   // The edits before the copy: one that another tab saves in this moment is in the copy before it leaves the outbox.
-  await recoverBox();
-  tabs?.postMessage({ opened: true });
-  await reloadOutbox().catch(() => {});
-  try {
-    const { copy: c, rest } = await loadCopy(), me = rest.get(ME) as Me | undefined;
+  await inTime(recoverBox().then(() => { tabs?.postMessage({ opened: true }); return reloadOutbox(); }));
+  await inTime(loadCopy().then(({ copy: c, rest }) => {
+    const me = rest.get(ME) as Me | undefined;
+    if (over || epoch) return; // it came so late that the trip is here from the server
     if (c) {
       for (const x of c.docs) if (!((docs.get(pathOf(x.col, x.id))?.seq ?? 0) > x.seq)) docs.set(pathOf(x.col, x.id), x); // (another tab may have told of a newer one by now)
       ({ seq, epoch, lang: copyLang } = c);
       useApp.setState({ roster: c.roster || [] });
       if (copyLang !== lang()) needFull = true; // it has another language's translations
     }
-    if (me?.id) useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
-  } catch { /* private mode etc.: run from the network only */ }
+    if (me?.id && !meConfirmed) useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
+    if (copyRead && docs.size) { publish(); useApp.setState({ loaded: true }); } // late, but there was nothing else to show
+  })); // (it fails in private mode etc.: run from the network only)
   copyRead = true;
   if (docs.size) { publish(); useApp.setState({ loaded: true }); }
 

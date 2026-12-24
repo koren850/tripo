@@ -390,3 +390,29 @@ test("an edit of a place that was deleted before it was sent: \"Not saved\" says
   await w.run(20_000);
   assert.deepEqual(again.state.rejected.map((r) => [r.error, r.name, r.body.notes]), [["not_found", "Cafe", "typed on the plane"]]);
 });
+
+test("a tab that sleeps holds the lock of the edits, or the database: another one opens all the same, and the edits made in it are sent after that", async () => {
+  for (const online of [true, false]) {
+    const { w, anna, notes } = await setup(), line = anna.locks.get(`${EDITS}.edit`);
+    line.push({ tab: null, run: () => {} }); // it never lets go of it
+    anna.line(online);
+    const second = anna.open();
+    await w.run(8000);
+    assert.deepEqual([second.state.loaded, second.state.live, second.place("cafe")?.notes], [true, online, "first"]);
+    second.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(5000);
+    assert.equal(second.place("cafe").notes, "typed");
+    line.shift(); line[0]?.run(); // it wakes up
+    anna.line(true);
+    await w.run(60_000);
+    assert.deepEqual([notes(), second.place("cafe").notes, second.state.pending], ["typed", "typed", 0]);
+  }
+  const { w, anna } = await setup(), wake = w.now + 60_000; // now the database
+  anna.busy.set("tm-sample", wake);
+  const second = anna.open();
+  await w.run(8000);
+  assert.deepEqual([second.state.loaded, second.state.live], [true, true]);
+  w.write("cem", "patch", "places", "cafe", { notes: "news" });
+  await w.run(100_000);
+  assert.equal(second.place("cafe").notes, "news", "an older copy that comes late changes nothing");
+});
