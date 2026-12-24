@@ -201,9 +201,10 @@ await Promise.all(
 );
 await A.says(".arow", "burst");
 await sleep(1500);
-for (let i = 0; i < 2; i++) {
+// (on a slow computer they come in parts, and then every row is there already: no "Older" to press)
+for (let i = 0; i < 4 && (await A.count(".activity .older")); i++) {
   const n = await A.count(".arow");
-  await A.clickText(".activity .btn", /^Older$/);
+  await A.click(".activity .older");
   await A.until((n) => document.querySelectorAll(".arow").length > n, n);
 }
 ok(
