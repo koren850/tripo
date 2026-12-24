@@ -7,12 +7,16 @@ import { shortHash, walk } from "./files.ts";
 
 /** The ready-made translations are left out: each phone keeps only its own, see web/src/i18n/packs.ts. */
 const TRANSLATION = /^\/assets\/lang(s|-[\w-]+)\.json$/;
+/** The 3D toy of the home page (web/src/ui/home/toy/), its code and its shape: decoration for someone who is in no trip
+ *  yet. Without a connection the flat picture is there instead. */
+const TOY = /^\/assets\/toy-[\w-]+\.(js|bin)$/;
 /** What the page needs besides /assets/. (Photos and the map belong to the trips, not the code: web/src/data/media.ts and
  *  web/src/map/ keep those.) */
-const PAGE_FILE = /^\/(start\.js|icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|tripo\.svg)$/;
+const PAGE_FILE = /^\/(start\.js|icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|(tripo|word)\.svg)$/;
 /** Whether a file of the build belongs to the app shell. (Every browser that runs the app reads .woff2, not .woff.) */
-const inShell = (url: string) =>
-  (url.startsWith("/assets/") && !url.endsWith(".woff") && !TRANSLATION.test(url)) || PAGE_FILE.test(url);
+export const inShell = (url: string) =>
+  (url.startsWith("/assets/") && !url.endsWith(".woff") && !TRANSLATION.test(url) && !TOY.test(url)) ||
+  PAGE_FILE.test(url);
 
 /** root: the folder of the repo. */
 export function offlineManifest(root: string): Plugin {

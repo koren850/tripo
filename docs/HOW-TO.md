@@ -155,7 +155,8 @@ translations; `append` keeps them (the added line comes in English where `tr` do
 | A limit | `LIMITS` in `lib/schema.js`, or where [the list](CONTRACTS.md#limits) says | the list |
 | A table or column | a new entry in `worker/trip/migrations.js` or the Registry's | never change an old one |
 | Another map or search service | `lib/geo.js`, `web/src/map/provider.ts` and the styles beside it, `static/_headers` | [PRIVACY.md](../PRIVACY.md), and the credit on the map |
-| The name | `lib/brand.js`, `package.json`, `wrangler.jsonc` | |
+| The name | `lib/brand.js`, `package.json`, `wrangler.jsonc` | its picture `static/word.svg` |
+| The 3D Tripo of the home page | `node scripts/toy/make.mjs <model.glb>` (what it needs is said at its top) | `test/unit/toy.test.mjs` |
 | A page address the app needs itself | `RESERVED_SLUGS` in `lib/schema.js` | |
 
 Then the checks in [CONTRIBUTING.md](../CONTRIBUTING.md#before-you-send-it), and `npm run deploy`.

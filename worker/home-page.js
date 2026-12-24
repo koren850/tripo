@@ -64,12 +64,12 @@ const head = (
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">${structured(site)}</script>`;
 
-/** The words, with the same marks as Intro.tsx, so that nothing jumps when the app takes over. */
+/** The words, with the same marks as Intro.tsx, Toy.tsx and Logo in Tripo.tsx, so that nothing jumps when the app takes over. */
 const words = () => `<div class="homepage wide" id="before-app">
-      <header class="homebar"><a href="/#trips" draggable="false"><img src="/favicon.svg" alt="" width="32" height="32" draggable="false" />${escape(BRAND.name)}</a></header>
+      <header class="homebar"><a href="/#trips" draggable="false"><svg class="logo" viewBox="0 0 1130 310" role="img" aria-label="${escape(BRAND.name)}"><image href="/tripo.svg" x="-6" y="-6" width="328" height="328" /><use href="/word.svg#word" /></svg></a></header>
       <main class="welcome">
         <div class="hero">
-          <div class="intro"><img class="tripo" src="/tripo.svg" alt="" width="120" height="120" draggable="false" /><h1>${escape(HOME.title)}</h1><p class="lead">${escape(HOME.lead)}</p></div>
+          <div class="intro"><div class="toy"><img src="/tripo.svg" alt="" width="200" height="200" draggable="false" /></div><h1>${escape(HOME.title)}</h1><p class="lead">${escape(HOME.lead)}</p></div>
           <div class="introwait"></div>
         </div>
         <div class="shots">${HOME.shots.map(([name, shows]) => `<img src="/shot-${name}.webp" alt="${escape(shows)}" width="480" height="1039" draggable="false" />`).join("")}</div>

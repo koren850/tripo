@@ -86,7 +86,7 @@ The credit on the map must stay visible. Saved offline maps are parts of the sam
 |---|---|---|
 | Inter | the app's text | SIL Open Font License 1.1 (text below) |
 | Bricolage Grotesque | the app's headings | SIL Open Font License 1.1 (text below) |
-| Fredoka, © 2016 [The Fredoka Project Authors](https://github.com/hafontia/Fredoka-One) | the word "Tripopotamus" in \`docs/brand/lockup*.svg\` and \`social.png\`, as drawn outlines (the font itself is not included) | SIL Open Font License 1.1 |
+| Fredoka, © 2016 [The Fredoka Project Authors](https://github.com/hafontia/Fredoka-One) | the word "Tripopotamus" in \`docs/brand/lockup*.svg\`, \`static/word.svg\` and \`social.png\`, as drawn outlines (the font itself is not included) | SIL Open Font License 1.1 |
 | The cog icon | \`web/src/ui/icons.tsx\` | shape from [Lucide](https://lucide.dev), ISC License, © Lucide Contributors |
 
 The hippo Tripo, the logo and the other icons were made for this project.

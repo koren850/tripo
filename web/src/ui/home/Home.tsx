@@ -2,11 +2,11 @@
 // straight there; someone who is in none sees how to get in, the same for everybody. The screens behind it are named in
 // the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host, about, trips.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BRAND } from "../../../../lib/brand.js";
 import { known } from "../../data/here";
 import { useApp } from "../../data/store";
 import { tn, useT } from "../../i18n";
 import { Icon } from "../icons";
+import { Logo } from "../Tripo";
 import { HostSecurity, HostSignIn, useHost, type Host } from "../people";
 import { GetIn } from "../people/GetIn";
 import { why } from "../people/api";
@@ -94,7 +94,17 @@ export default function Home() {
   if (SCREENS.includes(screen) && !isForHost)
     return page(<NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} />);
 
-  if (!settled && !here.length && !leave) return page(<Intro />, "welcome"); // most likely a first visit
+  /** For someone in no trip. Always the same marks, whatever is known yet: made anew, the toy would start over. */
+  const welcome = (ready: boolean) =>
+    page(
+      <>
+        {ready && needsKey(host) && <HostSignIn host={host} />}
+        <Intro>{ready && <GetIn reason="home" below />}</Intro>
+        {ready && <Foot isHost={isHost} />}
+      </>,
+      "welcome",
+    );
+  if (!settled && !here.length && !leave) return welcome(false); // most likely a first visit
   if (leave)
     return page(
       <div className="tgrid" aria-busy="true" aria-label={t("Loading…")}>
@@ -103,17 +113,7 @@ export default function Home() {
     );
   const nobody = !lists.mine.length && !lists.archived.length && !isHost;
   if (nobody && answer && !answer.online) return page(<NoConnection onAgain={trips.startOver} />);
-  if (nobody)
-    return page(
-      <>
-        {needsKey(host) && <HostSignIn host={host} />}
-        <Intro>
-          <GetIn reason="home" below />
-        </Intro>
-        <Foot isHost={isHost} />
-      </>,
-      "welcome",
-    );
+  if (nobody) return welcome(true);
   const chosen = menu ? lists.byId.get(menu) : undefined;
   return page(
     <>
@@ -138,8 +138,7 @@ function Page({ look, onLogo, children }: { look?: "wide" | "welcome"; onLogo: (
     <div className={`homepage${look ? " wide" : ""}`}>
       <header className="homebar">
         <a href="/#trips" onClick={onLogo} draggable={false}>
-          <img src="/favicon.svg" alt="" width="32" height="32" draggable={false} />
-          {BRAND.name}
+          <Logo />
         </a>
       </header>
       <main className={look}>{children}</main>

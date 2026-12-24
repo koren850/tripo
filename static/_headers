@@ -34,3 +34,6 @@
 /tripo.svg
   ! Cache-Control
   Cache-Control: public, max-age=86400
+/word.svg
+  ! Cache-Control
+  Cache-Control: public, max-age=86400

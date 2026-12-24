@@ -53,7 +53,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `web/src/ui/` | The screens, with a folder for the parts of the big ones: `list/`, `detail/` (a place's page), `add/` (the place form, import from a file), `activity/` (the history), `people/`, `admin/` (the settings), `home/`, `sheet/` (the drawer) |
 | `web/src/styles/`, `web/src/i18n/` | Styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
-| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). For the build: `build/` |
+| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). `toy/` makes the 3D Tripo of the home page. For the build: `build/` |
 | `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
@@ -91,6 +91,8 @@ to look for what](#i-want-to-change-where-do-i-look).
 | a text, a language | `t("…")` where it stands; `translations/` |
 | the home page, making a trip | `web/src/ui/home/` |
 | what strangers and search engines read at `/` | the words `lib/home.js`; the page `worker/home-page.js`, `web/src/ui/home/Intro.tsx` |
+| the logo at the top of the home page | `Logo` in `web/src/ui/Tripo.tsx`, `static/word.svg`, and the same marks in `worker/home-page.js` |
+| the 3D Tripo of the home page | `web/src/ui/home/Toy.tsx` (when it is loaded, and the flat picture before it), `web/src/ui/home/toy/`: `draw.ts` (WebGL, light and colours), `motion.ts` (turning, pulling, coming back), `mesh.ts` (reads its shape, `toy.bin`), `toy.ts` (puts them together); [how it is made](#the-3d-tripo) |
 | export and import | `lib/archive.js`, `worker/routes/archive.js` |
 | what is allowed to load from other sites | `worker/headers.js` and `static/_headers` |
 
@@ -167,6 +169,20 @@ work. Another map service means changing `web/src/map/provider.ts`, the styles, 
 - **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it.
   Escape goes back, unless the screen holds something unsaved (a form says so with `useUnsaved`,
   `web/src/lib/unsaved.ts`).
+
+## The 3D Tripo
+On the page for strangers the flat picture turns into a toy that can be dragged round. It is decoration, so it must cost
+next to nothing:
+- **Loading:** its code and shape (together about 55 KB) are fetched when the page is loaded and idle, not at all when
+  the phone saves data, and are not among the files the service worker keeps. Without WebGL, without a connection, or
+  when the browser takes the graphics away, the flat picture is there, in the same place.
+- **Drawing:** one shape, four colours, no textures and no library. It draws only while something moves; at rest, out of
+  view or in a hidden tab nothing runs.
+- **Shape:** `scripts/toy/make.mjs` makes `toy.bin` from the full model: fewer triangles where nobody sees it, what is
+  hidden left out, the shade between the parts worked out beforehand, and all numbers written small. The model (1.2 MB) is
+  not in the repository.
+- **Hands:** a finger that goes sideways turns it, one that goes up or down scrolls the page. Arrow keys turn it when it
+  has the focus. With reduced motion it only follows the hand: no greeting, no spin, no way back by itself.
 
 ## A trip's shape is data
 `tripCategories`, `tripFields` and `tripFilters` in `lib/shared.js` turn a trip's settings into its categories, place

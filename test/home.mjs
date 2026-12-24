@@ -16,6 +16,7 @@ import {
   open,
   press,
   sampleTrip,
+  sleep,
   until,
 } from "./helpers.mjs";
 
@@ -83,8 +84,74 @@ must(
 
 /* ---------- who sees what ---------- */
 const S = await device();
+await S.ctx.addInitScript(() => {
+  const ask = requestAnimationFrame;
+  window.drawn = 0; // how often something was drawn
+  window.requestAnimationFrame = (then) => ask((now) => (window.drawn++, then(now)));
+});
 await S.p.goto(`${BASE}/`);
 ok("a stranger sees how to get in", await S.has(".getin #incode"));
+
+// Tripo there: the flat picture first, then the 3D toy, which can be turned (web/src/ui/home/toy/)
+ok("the logo says the name", (await S.p.getAttribute(".homebar .logo", "aria-label")) === "Tripopotamus");
+const boxOf = (sel) => S.p.locator(sel).evaluate((x) => JSON.stringify(x.getBoundingClientRect()));
+const flat = [await boxOf(".toy"), await boxOf(".intro h1")].join();
+ok("the 3D toy takes the place of the picture", await S.has(".toy.live", 40_000));
+ok("and nothing around it jumps", flat === [await boxOf(".toy"), await boxOf(".intro h1")].join());
+/** Whether nothing is drawn for half a second, within some seconds. */
+const rests = async () => {
+  for (let i = 0; i < 40; i++) {
+    const before = await S.p.evaluate(() => window.drawn);
+    await sleep(500);
+    if (before === (await S.p.evaluate(() => window.drawn))) return true;
+  }
+  return false;
+};
+const lookNow = async () => (await S.p.locator(".toy canvas").screenshot()).toString("base64");
+ok("at rest nothing is drawn", await rests());
+const atFront = await lookNow();
+const toy = await S.p.locator(".toy").boundingBox();
+const middle = [toy.x + toy.width / 2, toy.y + toy.height / 2];
+await S.p.mouse.move(middle[0], middle[1]);
+await S.p.mouse.down();
+await S.p.mouse.move(middle[0] + 60, middle[1] + 10, { steps: 6 });
+await sleep(300);
+const turned = await lookNow();
+ok("a drag turns it", turned !== atFront);
+await S.p.mouse.up();
+ok(
+  "let go of, it faces the front again",
+  await until(async () => (await rests()) && (await lookNow()) === atFront, 40_000),
+);
+await S.p.locator(".toy").focus();
+await S.p.keyboard.press("ArrowRight");
+await sleep(300);
+ok("an arrow key turns it too", (await lookNow()) !== atFront);
+ok(
+  "a finger going up or down still scrolls the page, and it has a name",
+  await S.p.evaluate(() => {
+    const x = document.querySelector(".toy");
+    return getComputedStyle(x).touchAction === "pan-y pinch-zoom" && /Tripo/.test(x.getAttribute("aria-label") || "");
+  }),
+);
+await S.p.evaluate(() => {
+  const gl = document.querySelector(".toy canvas").getContext("webgl");
+  window.taken = gl.getExtension("WEBGL_lose_context");
+  window.taken.loseContext();
+});
+ok("the picture is back when the browser takes the graphics away", await S.gone(".toy.live"));
+await S.p.evaluate(() => window.taken.restoreContext());
+ok("and the toy when it gives them back", await S.has(".toy.live"));
+const none = await device();
+await none.ctx.addInitScript(() => {
+  HTMLCanvasElement.prototype.getContext = () => null;
+});
+const quiet = none.p.waitForEvent("console", { predicate: (m) => /flat picture/.test(m.text()), timeout: 40_000 });
+await none.p.goto(`${BASE}/`);
+await quiet;
+ok("without WebGL the picture stays", (await none.has(".toy img")) && !(await none.count(".toy.live")));
+await none.ctx.close();
+
 const words = await S.p.evaluate(() => document.body.innerText + document.documentElement.innerHTML);
 ok(
   "a stranger sees nothing of any trip",

@@ -5,7 +5,7 @@ import { BRAND } from "../../../../lib/brand.js";
 import { HOME } from "../../../../lib/home.js";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
-import { Tripo } from "../Tripo";
+import { Toy } from "./Toy";
 
 /** One for each of HOME.features, in their order. */
 const ICONS = ["people", "map", "lock", "bag", "undo", "spark"] as const;
@@ -18,7 +18,7 @@ export function Intro({ children }: { children?: ReactNode }) {
     <>
       <div className="hero">
         <div className="intro">
-          <Tripo big />
+          <Toy />
           <h1>{say(HOME.title)}</h1>
           <p className="lead">{say(HOME.lead)}</p>
         </div>

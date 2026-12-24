@@ -13,6 +13,7 @@ const IMAGES = new Set([
   "docs/brand/lockup.svg ed351d27847d4f13ae68f599d2fa0bc9a2d1ae99",
   "docs/brand/logo-clear.svg ad6fcb027cd9956ffa6a905e04fec8dd509ee9da",
   "static/tripo.svg ad6fcb027cd9956ffa6a905e04fec8dd509ee9da",
+  "static/word.svg b6e3c9246eaefa84debdf96254901845c53c9e10", // the name from lockup.svg, in the colour of the text around it
   "docs/brand/logo.svg 3c5d8f2d22080064449180e4e34dda66f059c1a9",
   "docs/brand/social.png cc1c99083f507386b78c14f0bac3e1936a77f1d6",
   "docs/brand/tripo-3d-still.png 6a19cfa9d91b1ca111b68c378302fefdd4406f08",
