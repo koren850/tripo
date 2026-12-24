@@ -102,7 +102,7 @@ const PLACES = [
       about: "Grilled fish, house wine and a blue cat that owns the best chair.",
       tips: "Ask for the fish of the day; the menu is only for show.",
       hours: "Tue–Sun 12:00–15:00, 19:00–23:00",
-      open: week("tue", [
+      open: closedOnMonday([
         ["12:00", "15:00"],
         ["19:00", "23:00"],
       ]),
@@ -567,10 +567,10 @@ const PLACES = [
     },
   ],
 ];
-function week(closedUntil, hours) {
-  // open every day but Monday
+/** The same hours on every day but Monday. */
+function closedOnMonday(hours) {
   return {
-    mon: closedUntil === "tue" ? [] : hours,
+    mon: [],
     tue: hours,
     wed: hours,
     thu: hours,
