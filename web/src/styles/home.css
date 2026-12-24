@@ -66,9 +66,10 @@
     --snow: color-mix(in srgb, var(--pic) 30%, var(--ink));
   }
 }
+/* the moon and the snow stay the lightest at night too */
 :root[data-theme="dark"] .scene {
   --snow: color-mix(in srgb, var(--pic) 30%, var(--ink));
-} /* the moon and the snow stay the lightest at night too */
+}
 /* the page */
 .homepage {
   position: fixed;
@@ -395,6 +396,8 @@
   border-radius: var(--r-3);
   background: var(--soft);
 }
+
+/* a trip as one line: other trips of the site, archived, deleted */
 .tline {
   display: flex;
   align-items: center;
@@ -469,6 +472,8 @@
 .tfold summary h2 {
   font-size: var(--t-16);
 }
+
+/* the host without any trip here */
 .firsttrip {
   max-width: 28rem;
   margin: var(--s-5) auto;
@@ -575,6 +580,8 @@
 .dots .on {
   background: var(--accent);
 }
+
+/* the big button at the end of a step, and how far something is */
 .btn.big {
   width: 100%;
   min-height: 52px;
@@ -589,6 +596,8 @@
   accent-color: var(--accent);
   margin: var(--s-3) 0;
 }
+
+/* step 1: the search for a destination */
 .destbar {
   display: flex;
   gap: var(--s-2);
@@ -664,6 +673,8 @@
   align-self: flex-start;
   margin-top: var(--s-3);
 }
+
+/* step 2: the dates */
 .datepair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -698,6 +709,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* step 3: the kinds of trip, each with its picture */
 .styles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
@@ -780,6 +793,8 @@
   padding: var(--s-1) 0 var(--s-3);
   background: linear-gradient(transparent, var(--bg) 30%);
 }
+
+/* step 4: the trip as it will look */
 .preview {
   display: flex;
   align-items: center;
@@ -839,6 +854,8 @@
   accent-color: var(--accent);
   margin: 0;
 }
+
+/* copying a trip, and bringing one in from a file */
 .choices {
   border: 0;
   margin: 0;
@@ -922,6 +939,8 @@
 .good svg {
   flex: none;
 }
+
+/* about this app, and the lists of what it is made of */
 .about p {
   margin: 0 0 var(--s-2);
 }

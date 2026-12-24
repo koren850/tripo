@@ -1,4 +1,6 @@
 /* Admin: activity, settings, statistics, languages, categories. */
+
+/* the history (ui/ActivityView.tsx) */
 .activity .seg.wide {
   display: flex;
   margin: 0 0 var(--s-2);
@@ -39,9 +41,10 @@
   background: var(--soft);
   color: var(--ink);
 }
+/* always on a light pastel */
 .achip[style] {
   color: #0d0d0d;
-} /* always on a light pastel */
+}
 .arow ul {
   margin: var(--s-2) 0 0;
   padding-left: var(--s-4);
@@ -59,15 +62,20 @@
   cursor: pointer;
   text-align: left;
 }
+
+/* small buttons and choices, used in lists */
 .small-btn {
   min-height: 32px;
   font-size: var(--t-14);
   margin-top: var(--s-2);
   padding: 0 var(--s-3);
 }
+/* a select can't carry the ::after hit area */
 select.small-btn {
   min-height: 44px;
-} /* a select can't carry the ::after hit area */
+}
+
+/* the language picker */
 .langsel {
   display: flex;
   gap: var(--s-2);
@@ -89,6 +97,8 @@ select.small-btn {
   border-color: var(--accent);
   color: var(--accent-ink);
 }
+
+/* a question or a small form that opens in its place */
 .rollbox {
   margin-top: var(--s-2);
   padding: var(--s-3);
@@ -140,6 +150,8 @@ select.small-btn {
   padding: 0 var(--s-1);
   font-weight: 700;
 }
+
+/* the history's filters */
 .afilters {
   display: flex;
   flex-direction: column;
@@ -159,6 +171,8 @@ select.small-btn {
   color: var(--ink);
   font-size: var(--t-16);
 }
+
+/* statistics */
 .stats .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -222,6 +236,8 @@ select.small-btn {
   height: 100%;
   background: var(--accent);
 }
+
+/* translating the texts of the app */
 .langs .srow {
   display: flex;
   flex-direction: column;
@@ -244,6 +260,8 @@ select.small-btn {
 .langs .srow.miss input {
   border-color: var(--warn);
 }
+
+/* what is hard to undo */
 .danger-zone {
   margin-top: var(--s-5);
   padding: var(--s-3);

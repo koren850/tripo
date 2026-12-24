@@ -12,6 +12,8 @@
 .top > * {
   pointer-events: auto;
 }
+
+/* the row over the map: buttons, chips, and the search box in their place while searching */
 .bar {
   display: flex;
   align-items: center;
@@ -151,6 +153,8 @@
   width: 20px;
   height: 20px;
 }
+
+/* chips: the categories, and what narrows them down */
 .chips {
   flex: 1;
   min-width: 0;
@@ -220,6 +224,8 @@ html[dir="rtl"] .chips {
   font-size: var(--t-12);
   font-weight: 500;
 }
+
+/* the cards */
 .list {
   display: flex;
   flex-direction: column;
@@ -276,6 +282,8 @@ html[dir="rtl"] .chips {
   font-weight: 600;
   line-height: 1.25;
 }
+
+/* the small line of a place: category, distance, keywords */
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -300,6 +308,8 @@ html[dir="rtl"] .chips {
   height: 8px;
   border-radius: 50%;
 }
+
+/* badges: what a place is, or what is to be done about it */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -337,6 +347,8 @@ html[dir="rtl"] .chips {
   background: var(--ok-bg);
   color: var(--ok);
 }
+
+/* how the app works, until "Got it" */
 .hint {
   background: var(--tint);
   border: 0;
@@ -346,6 +358,8 @@ html[dir="rtl"] .chips {
   font-size: var(--t-14);
   margin: 0 0 var(--s-2);
 }
+
+/* the round buttons on the map */
 .fab {
   position: absolute;
   right: max(14px, env(safe-area-inset-right, 0px));
@@ -385,6 +399,8 @@ html[dir="rtl"] .chips {
   color: var(--accent-ink);
   border-color: var(--accent);
 }
+
+/* a card: its photo on one side, a star when it is on the wishlist, and who wants to go */
 .card {
   content-visibility: auto;
   contain-intrinsic-size: auto 90px;
@@ -506,6 +522,8 @@ html[dir="rtl"] .chips {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* the ⋯ menu */
 .tripmenu {
   position: relative;
   flex: 0 0 auto;
@@ -574,6 +592,8 @@ html[dir="rtl"] .chips {
   position: static;
   margin-inline-start: auto;
 }
+
+/* only for a screen reader */
 .sr {
   position: absolute;
   width: 1px;
@@ -622,6 +642,8 @@ html[dir="rtl"] .chips {
   background: var(--ink);
   color: var(--bg);
 }
+
+/* the panel with the filters */
 .fpanel {
   display: flex;
   flex-direction: column;
@@ -679,6 +701,8 @@ html[dir="rtl"] .chips {
 .stars::first-letter {
   color: var(--star);
 }
+
+/* the order of the list, and where its distances start */
 .sortline {
   display: flex;
   flex-wrap: wrap;
@@ -732,6 +756,8 @@ html[dir="rtl"] .chips {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* where to meet, on top of the list */
 .meetbar {
   display: flex;
   flex-direction: column;
