@@ -1,24 +1,26 @@
 // Search: the query is split into words (with synonyms, e.g. "rain" → indoor places) and matched against each place's
 // name, keywords, category, texts and translations. score() ranks keyword hits first.
 import {
-  FIELDS,
-  fieldText,
   CATS,
+  FIELDS,
   catName,
-  tagsOf,
-  subName,
-  vegOk,
+  fieldText,
   forWho,
-  isIndoor,
   isFree,
+  isIndoor,
+  subName,
+  tagsOf,
+  vegOk,
   type Place,
 } from "./places";
 import { namesOf } from "./roster";
 import { own } from "./own";
 import { t } from "../i18n";
 
-const norm = (t?: string) => (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const SYN: Record<string, string[]> = {
+/** Small letters without accents, so that "cafe" finds "Café". */
+const norm = (text?: string) => (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+/** Other words that count as what was typed (the places' keywords are English). */
+const SYNONYMS: Record<string, string[]> = {
   coffee: ["coffee", "cafe", "espresso"],
   cafe: ["cafe", "coffee"],
   drink: ["drinks", "bar", "cocktail", "beer", "wine"],
@@ -68,79 +70,96 @@ const SYN: Record<string, string[]> = {
   rainy: ["rainy day", "indoor"],
 };
 
-/** What was typed, ready to compare. words: for each word, everything that counts as it (singular, other words for the same). */
+/** What was typed, ready to compare. words: for each word, everything that counts as it (singular, other words for the same).
+ *  The word itself comes first, then its singular (when that is the same: the first of the other words). */
 export type Query = { raw: string; words: string[][] };
+/** "pastries" → "pastry", "bars" → "bar". */
+const singular = (word: string) => (word.length > 3 ? word.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : word);
 /** Make one from what was typed. */
-export function parseQuery(q: string): Query {
-  const words = norm(q)
-    .trim()
+export function parseQuery(typed: string): Query {
+  const raw = norm(typed).trim();
+  const words = raw
     .split(/\s+/)
     .filter(Boolean)
-    .map((w) => {
-      const st = w.length > 3 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w;
-      return [...new Set([w, st, ...(own(SYN, w) || own(SYN, st) || []).map(norm)])];
+    .map((word) => {
+      const one = singular(word);
+      const others = own(SYNONYMS, word) || own(SYNONYMS, one) || [];
+      return [...new Set([word, one, ...others.map(norm)])];
     });
-  return { raw: norm(q).trim(), words };
+  return { raw, words };
 }
 
-/** 0 = no match. Keyword (tag) hits rank highest, then name, then any text. */
-export function score(p: Place, q: Query): number {
-  if (!q.words.length) return 1;
+/** What each kind of find is worth. A word counts once, with its best find. */
+const POINTS = { ownTag: 6, name: 5, otherTag: 4, partOfTag: 3, text: 1, wholePhrase: 4 };
+/** Everything of a place that can be searched, as norm() text. */
+type Searchable = { name: string; tags: string[]; tagText: string; text: string };
+
+function searchable(p: Place): Searchable {
   // Every language is searched, so "кофе", "káva" and "coffee" all find the same café.
-  const tr = p.tr && typeof p.tr === "object" ? Object.values(p.tr) : [];
-  const name = norm([p.name, ...tr.map((x) => x?.name)].join(" | "));
+  const translations = p.tr && typeof p.tr === "object" ? Object.values(p.tr) : [];
   const tags = tagsOf(p).map(norm);
-  const tagTxt = tags.join(" | ");
-  const cn = CATS[p.cat] ? catName(p.cat) : "";
-  const sn = subName(p.cat, p.sub);
-  const extra = [
-    sn,
+  const category = CATS[p.cat] ? catName(p.cat) : "";
+  const text = [
+    p.about,
+    p.address,
+    p.tips,
+    p.notes,
+    p.hours,
+    ...(Array.isArray(p.links) ? p.links : []).map((link) => link?.title),
+    ...translations.flatMap((tr) => [tr?.about, tr?.tips, tr?.notes, tr?.hours]),
+    category,
+    category && t(category),
+    p.cat,
+    p.must ? "wishlist " + t("Wishlist") : "",
+    p.book ? "book booking reserve tickets " + t("Book ahead") : "",
+    subName(p.cat, p.sub),
     p.sub,
     p.vegDish,
-    ...tr.map((x) => x?.vegDish),
+    ...translations.map((tr) => tr?.vegDish),
     vegOk(p) ? "vegetarian veggie " + t("Vegetarian") : "",
     isIndoor(p) ? "indoor rainy day " + t("Indoor") : "",
     isFree(p) ? "free " + t("Free") : "",
     ...namesOf(forWho(p)),
     ...FIELDS.map((f) => (f.type === "text" || f.type === "choice" ? fieldText(f, p.extra?.[f.key]) : "")),
-  ].join(" ");
-  const hay = norm(
-    [
-      p.about,
-      p.address,
-      p.tips,
-      p.notes,
-      p.hours,
-      ...(Array.isArray(p.links) ? p.links : []).map((l) => l?.title),
-      ...tr.flatMap((x) => [x?.about, x?.tips, x?.notes, x?.hours]),
-      cn,
-      cn && t(cn),
-      p.cat,
-      p.must ? "wishlist " + t("Wishlist") : "",
-      p.book ? "book booking reserve tickets " + t("Book ahead") : "",
-      extra,
-    ].join(" "),
-  );
-  let sc = 0;
-  for (const vs of q.words) {
-    let best = 0;
-    for (const v of vs) {
-      if (tags.includes(v)) best = Math.max(best, v === vs[0] || v === vs[1] ? 6 : 4);
-      else if (name.includes(v)) best = Math.max(best, 5);
-      else if (tagTxt.includes(v)) best = Math.max(best, 3);
-      else if (hay.includes(v)) best = Math.max(best, 1);
-    }
-    if (!best) return 0;
-    sc += best;
+  ];
+  return {
+    name: norm([p.name, ...translations.map((tr) => tr?.name)].join(" | ")),
+    tags,
+    tagText: tags.join(" | "),
+    text: norm(text.join(" ")),
+  };
+}
+
+/** How well one typed word is found, by the best of all that counts as it; 0: not at all. */
+function wordScore(word: string[], { name, tags, tagText, text }: Searchable) {
+  const [typed, second] = word;
+  const points = word.map((form) => {
+    if (tags.includes(form)) return form === typed || form === second ? POINTS.ownTag : POINTS.otherTag;
+    if (name.includes(form)) return POINTS.name;
+    if (tagText.includes(form)) return POINTS.partOfTag;
+    return text.includes(form) ? POINTS.text : 0;
+  });
+  return Math.max(...points);
+}
+
+/** 0 = no match: every word must be found. Keyword (tag) hits rank highest, then name, then any text. */
+export function score(p: Place, query: Query): number {
+  if (!query.words.length) return 1;
+  const place = searchable(p);
+  let total = 0;
+  for (const word of query.words) {
+    const points = wordScore(word, place);
+    if (!points) return 0;
+    total += points;
   }
-  if (q.raw && tagTxt.includes(q.raw)) sc += 4;
-  return sc;
+  if (query.raw && place.tagText.includes(query.raw)) total += POINTS.wholePhrase;
+  return total;
 }
 /** Up to three keywords of the place that fit the search, to show why it was found. */
-export function matchedTags(p: Place, q: Query) {
-  if (!q.words.length) return [];
-  const W = q.words.flat();
+export function matchedTags(p: Place, query: Query) {
+  if (!query.words.length) return [];
+  const forms = query.words.flat();
   return tagsOf(p)
-    .filter((t) => W.some((v) => norm(t).includes(v)))
+    .filter((tag) => forms.some((form) => norm(tag).includes(form)))
     .slice(0, 3);
 }
