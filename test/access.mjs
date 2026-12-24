@@ -90,4 +90,16 @@ ok("…invited again, it is sent as hers", await until(() => done_("sample-1")) 
 await role("mia", "owner"); await M2.has(".pdialog");
 await role("mia", "member");
 ok("the question for a passkey goes when it is no longer asked", await M2.gone(".pdialog"));
+
+// 9. A tab sleeps in the background while another one signs in as someone else. It hears late that its own sign-in ended, and
+// must not take the trip off the phone then: it is the other tab's by now.
+const N = await open(t, "mia"), N2 = await tab(N), stored = () => N2.p.evaluate(async (id) => [!!JSON.parse(localStorage.getItem("tm.trips") || "{}")[id], await new Promise((r) => { const q = indexedDB.open(`tm-${id}`); q.onsuccess = () => { const n = q.result.transaction("kv").objectStore("kv").count("copy"); n.onsuccess = () => { q.result.close(); r(n.result === 1); }; }; })].join(), t.id);
+await N.live(); await N.p.evaluate(() => { /** @type {any} */ (window).__slept = true; });
+const cdp = await N.ctx.newCDPSession(N.p);
+await cdp.send("Debugger.enable"); await cdp.send("Debugger.pause"); N.p.evaluate(() => 1).catch(() => {});
+await press(N2, await invite(t, "ben")); await N2.loaded(); await N2.live();
+ok("the trip is stored for whoever signed in", await until(async () => await stored() === "true,true"), await stored());
+await cdp.send("Debugger.resume"); await cdp.send("Debugger.disable");
+ok("the tab that slept opens the trip again, as that person", await N.until(() => !(/** @type {any} */ (window).__slept) && document.querySelectorAll("#scroll .card").length >= 100 && !document.querySelector(".getin"), undefined, 60_000));
+ok("…and the trip is still stored", await stored() === "true,true", await stored());
 await done();

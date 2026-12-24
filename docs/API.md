@@ -47,7 +47,7 @@ one that did so in the last five minutes.
 |---|---|---|
 | `GET /setup` | anyone | The page for the host. It says so when setup is closed |
 | `POST /setup` | the setup secret | `{secret}` → `{ok, passkey: "create"}`, and a session that can only create a host passkey. 403 while `SETUP_SECRET` is missing or shorter than 20 characters |
-| `GET /join/:token` | anyone | The page of an invitation. Changes nothing |
+| `GET /join/:token` | anyone | The page of an invitation. Changes nothing. A link that no longer works leads (303) to the trip on a device that is in it already |
 | `POST /join/:token` | who has the invitation | Signs this device in → 303 to `/t/<id>/`, which leads to `/<slug>/` |
 | `GET /t/:id/` | anyone | 302 to `/<slug>/` with a valid session, otherwise to `/` |
 | `GET /t/:id/manifest.webmanifest` | everyone in the trip | For installing the trip as an app. Its `id` never changes, so a new address is not a second app. It holds the trip's name, so it needs the cookie |
