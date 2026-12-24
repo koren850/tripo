@@ -1,6 +1,6 @@
 // The app's frame: the map, the bottom sheet with the current screen (list, place, form, trip info, people, activity),
 // the phone's back button, a sync badge and the "Not saved" list. Screens used less often load on demand.
-import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { inside, useApp } from "./data/store";
 import { db, refresh } from "./data/sync";
 import { HERE } from "./data/here";
@@ -70,6 +70,7 @@ class Boundary extends Component<{ children: ReactNode; at?: string; head?: bool
 /** On a first visit the phone doesn't keep the app yet: without a connection, loading the page again would lose all of it. */
 const canReload = () => navigator.onLine || !!navigator.serviceWorker?.controller;
 
+/** Whether edits wait to be sent, else whether the live connection is there, and who else is. */
 function SyncBadge() {
   const t = useT();
   const pending = useApp((s) => s.pending);
@@ -86,10 +87,11 @@ function SyncBadge() {
       </div>
     );
   if (!loaded) return null;
+  const connected = others.length ? t("{names} online", { names: others.join(", ") }) : t("Live");
   return (
     <div className={`livedot${live ? " on" : ""}`} role="status" title={live ? t("Live") : t("Reconnecting")}>
       <i />
-      {live ? (others.length ? t("{names} online", { names: others.join(", ") }) : t("Live")) : t("Offline")}
+      {live ? connected : t("Offline")}
     </div>
   );
 }
@@ -105,13 +107,14 @@ const TYPED: Record<string, string> = {
   bookHow: tk("How to book"),
   text: tk("Trip info"),
 };
+const isTyped = (entry: [string, unknown]): entry is [string, string] =>
+  Object.hasOwn(TYPED, entry[0]) && typeof entry[1] === "string" && !!entry[1];
 /** The texts inside a refused edit (translations too), so they can be read and copied. */
 function typedIn(body: Record<string, unknown> | undefined): [string, string][] {
   const tr = Object.values((body?.tr || {}) as Record<string, Record<string, unknown> | null>);
-  return [body, ...tr]
-    .flatMap((o) => Object.entries(o || {}))
-    .filter((e): e is [string, string] => Object.hasOwn(TYPED, e[0]) && typeof e[1] === "string" && !!e[1]);
+  return [body, ...tr].flatMap((texts) => Object.entries(texts || {})).filter(isTyped);
 }
+/** Why the server refused it, in plain words. */
 function whyNot(r: Rejected) {
   if (r.error === "other_person") {
     const who = useApp.getState().roster.find((p) => p.id === r.who)?.name;
@@ -155,10 +158,40 @@ const PANEL: CSSProperties = {
   boxSizing: "border-box",
   overflowWrap: "anywhere",
 };
+/** One of them: what it was about, why it was refused, what was typed, and what is there now after a conflict. */
+function RefusedEdit({ edit }: { edit: Rejected }) {
+  const t = useT();
+  const place = useApp((s) => s.places.get(edit.id));
+  const { key, col, kind, status, error, body, theirs } = edit;
+  return (
+    <section style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12 }}>
+      <b>{col === "trip" ? t("Trip info") : place?.name || edit.name || t("a place")}</b>
+      {kind === "delete" && <> · {t("Delete")}</>}
+      {kind === "restore" && <> · {t("Undo")}</>}
+      <p className="status">{whyNot(edit)}</p>
+      {typedIn(body).map(([field, text], i) => (
+        <Typed key={i} label={theirs ? `${t(TYPED[field])} (${t("yours")})` : t(TYPED[field])} text={text} />
+      ))}
+      {typedIn(theirs).map(([field, text], i) => (
+        <Typed key={`t${i}`} label={`${t(TYPED[field])} (${t("on the map now")})`} text={text} />
+      ))}
+      <div className="row">
+        {status !== 404 && (
+          <button className="btn" onClick={() => db.retry(key)}>
+            {error === "conflict" ? t("Use mine instead") : t("Try again")}
+          </button>
+        )}
+        <button className="btn danger" onClick={() => db.discard(key)}>
+          {t("Discard")}
+        </button>
+      </div>
+    </section>
+  );
+}
+/** The button "… not saved", and the list it opens. */
 function NotSaved() {
   const t = useT();
   const list = useApp((s) => s.rejected);
-  const places = useApp((s) => s.places);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!list.length) setOpen(false);
@@ -189,28 +222,7 @@ function NotSaved() {
           </button>
         </div>
         {list.map((r) => (
-          <section key={r.key} style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12 }}>
-            <b>{r.col === "trip" ? t("Trip info") : places.get(r.id)?.name || r.name || t("a place")}</b>
-            {r.kind === "delete" && <> · {t("Delete")}</>}
-            {r.kind === "restore" && <> · {t("Undo")}</>}
-            <p className="status">{whyNot(r)}</p>
-            {typedIn(r.body).map(([k, v], i) => (
-              <Typed key={i} label={r.theirs ? `${t(TYPED[k])} (${t("yours")})` : t(TYPED[k])} text={v} />
-            ))}
-            {typedIn(r.theirs).map(([k, v], i) => (
-              <Typed key={`t${i}`} label={`${t(TYPED[k])} (${t("on the map now")})`} text={v} />
-            ))}
-            <div className="row">
-              {r.status !== 404 && (
-                <button className="btn" onClick={() => db.retry(r.key)}>
-                  {r.error === "conflict" ? t("Use mine instead") : t("Try again")}
-                </button>
-              )}
-              <button className="btn danger" onClick={() => db.discard(r.key)}>
-                {t("Discard")}
-              </button>
-            </div>
-          </section>
+          <RefusedEdit key={r.key} edit={r} />
         ))}
       </div>
     </div>
@@ -223,7 +235,7 @@ function NotSaved() {
    Every entry of ours says so (pt: 1 while something is open, else 0). One without a mark was made by a link to a place
    (#place/…) that was opened in this page: the browser reports it like a step back, but it is none. (Or, without a #, by an
    older version of the app: going back to that one is a step.) */
-let dropping = false;
+let dropping = false; // the step back that is on its way is our own
 const fromLink = () => {
   if (history.state) return false;
   history.replaceState({ pt: inside(useApp.getState()) ? 1 : 0 }, "");
@@ -257,6 +269,74 @@ function useBackButton() {
   }, []);
 }
 
+/** From the home screen: /<slug>/#settings opens the settings, once it is known that this is the owner. */
+function useSettingsLink() {
+  const owner = useApp((s) => s.role === "owner" && s.loaded);
+  useEffect(() => {
+    if (!owner) return;
+    const look = () => {
+      if (location.hash === "#settings") {
+        history.replaceState(history.state, "", location.pathname + location.search);
+        useApp.getState().openAdmin();
+      }
+    };
+    look();
+    addEventListener("hashchange", look);
+    return () => removeEventListener("hashchange", look);
+  }, [owner]);
+}
+
+/** Instead of the trip, after it was deleted. unsent: how many edits still wait on this phone. */
+function TripGone({ unsent }: { unsent: number }) {
+  const t = useT();
+  return (
+    <div className="signedout" role="alert">
+      <Tripo big />
+      <h2>{t("This trip was deleted")}</h2>
+      <p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p>
+      {unsent > 0 && (
+        <p>
+          {tn(
+            unsent,
+            "{n} change was not sent yet. It waits on this phone in case the trip is brought back.",
+            "{n} changes were not sent yet. They wait on this phone in case the trip is brought back.",
+          )}
+        </p>
+      )}
+      <p>
+        <a href="/#trips">{t("Your trips")}</a>
+      </p>
+    </div>
+  );
+}
+
+type OpenScreen = Pick<
+  ReturnType<typeof useApp.getState>,
+  "view" | "sel" | "formId" | "actDoc" | "meetSel" | "adminTab"
+>;
+/** The screen in the drawer: its head, its body, and a key by which the drawer remembers how far it was scrolled. */
+function screenOf({ view, sel, formId, actDoc, meetSel, adminTab }: OpenScreen) {
+  const list = { head: <ListHead />, body: <ListBody />, key: "list" };
+  switch (view) {
+    case "detail":
+      return sel ? { head: <DetailHead />, body: <DetailBody />, key: `d:${sel}` } : list;
+    case "form":
+      return { head: <FormHead />, body: <FormBody key={formId || "new"} />, key: `f:${formId || "new"}` };
+    case "trip":
+      return { head: <TripHead />, body: <TripBody />, key: "trip" };
+    case "activity":
+      return { head: <ActivityHead />, body: <ActivityBody key={actDoc || "all"} />, key: `a:${actDoc || ""}` };
+    case "people":
+      return { head: <PeopleHead />, body: <PeopleBody />, key: "people" };
+    case "meet":
+      return { head: <MeetHead />, body: <MeetBody />, key: `meet:${meetSel || ""}` };
+    case "admin":
+      return { head: <AdminHead />, body: <AdminBody />, key: `admin:${adminTab}` };
+    default:
+      return list;
+  }
+}
+
 /** The page of one trip: the map, the list over it, and the screen that is open. */
 export default function App() {
   const t = useT();
@@ -275,56 +355,9 @@ export default function App() {
   const visible = useComputeVisible();
   useBackButton();
   usePlaceLink();
-  // From the home screen: /<slug>/#settings, once it is known that this is the owner.
-  const owner = useApp((s) => s.role === "owner" && s.loaded);
-  useEffect(() => {
-    if (!owner) return;
-    const look = () => {
-      if (location.hash === "#settings") {
-        history.replaceState(history.state, "", location.pathname + location.search);
-        useApp.getState().openAdmin();
-      }
-    };
-    look();
-    addEventListener("hashchange", look);
-    return () => removeEventListener("hashchange", look);
-  }, [owner]);
+  useSettingsLink();
 
-  let head, body, key: string;
-  if (view === "detail" && sel) {
-    head = <DetailHead />;
-    body = <DetailBody />;
-    key = "d:" + sel;
-  } else if (view === "form") {
-    head = <FormHead />;
-    body = <FormBody key={formId || "new"} />;
-    key = "f:" + (formId || "new");
-  } else if (view === "trip") {
-    head = <TripHead />;
-    body = <TripBody />;
-    key = "trip";
-  } else if (view === "activity") {
-    head = <ActivityHead />;
-    body = <ActivityBody key={actDoc || "all"} />;
-    key = "a:" + (actDoc || "");
-  } else if (view === "people") {
-    head = <PeopleHead />;
-    body = <PeopleBody />;
-    key = "people";
-  } else if (view === "meet") {
-    head = <MeetHead />;
-    body = <MeetBody />;
-    key = "meet:" + (meetSel || "");
-  } else if (view === "admin") {
-    head = <AdminHead />;
-    body = <AdminBody />;
-    key = "admin:" + adminTab;
-  } else {
-    head = <ListHead />;
-    body = <ListBody />;
-    key = "list";
-  }
-
+  const { head, body, key } = screenOf({ view, sel, formId, actDoc, meetSel, adminTab });
   return (
     <VisibleContext.Provider value={visible}>
       <div id="app">
@@ -371,25 +404,7 @@ export default function App() {
         {passkey && !signedOut && !deleted && (
           <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />
         )}
-        {deleted && (
-          <div className="signedout" role="alert">
-            <Tripo big />
-            <h2>{t("This trip was deleted")}</h2>
-            <p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p>
-            {unsent > 0 && (
-              <p>
-                {tn(
-                  unsent,
-                  "{n} change was not sent yet. It waits on this phone in case the trip is brought back.",
-                  "{n} changes were not sent yet. They wait on this phone in case the trip is brought back.",
-                )}
-              </p>
-            )}
-            <p>
-              <a href="/#trips">{t("Your trips")}</a>
-            </p>
-          </div>
-        )}
+        {deleted && <TripGone unsent={unsent} />}
       </div>
     </VisibleContext.Provider>
   );
