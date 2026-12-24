@@ -8,7 +8,7 @@ import { Icon } from "../icons";
 import { areaOf } from "./area";
 import { Build, type Plan } from "./Build";
 import { Destination } from "./Destination";
-import { COLORS, Scene } from "./Scene";
+import { COLORS, Scene, colorFor } from "./Scene";
 import { dates, dayAfter, daysBetween, today } from "./when";
 
 /** What was typed so far. style: the template (lib/presets.js). named: they typed the name themselves, so it isn't suggested
@@ -51,9 +51,6 @@ export const STEPS = ["", "when", "style", "name"] as const;
 /** A name for the trip, from its place and year. */
 const suggested = (d: Draft) =>
   d.place ? [d.place.name.slice(0, 50), d.start.slice(0, 4)].filter(Boolean).join(" ") : "";
-/** A look of its own for each trip, without asking. */
-const colorFor = (words: string) =>
-  COLORS[[...words].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
 /** The trip that the answers so far describe. */
 export function planOf(d: Draft): Plan {
   const name = d.name.trim();
@@ -65,7 +62,7 @@ export function planOf(d: Draft): Plan {
       owner: d.owner.trim(),
       config: {
         ...preset,
-        color: colorFor(name),
+        color: colorFor(name), // a look of its own for each trip, without asking
         ...(d.place ? { city: d.place.name.slice(0, 60), ...areaOf(d.place, preset.travel === "drive") } : {}),
         ...(d.start ? { start: d.start } : {}),
         ...(d.end ? { end: d.end } : {}),
