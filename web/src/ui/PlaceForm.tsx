@@ -28,7 +28,6 @@ import {
   languageOf,
   same,
   unreadable,
-  type Form,
   type Values,
 } from "./add/formValues";
 import { guessCat } from "./add/guess";
