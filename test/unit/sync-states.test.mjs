@@ -416,3 +416,15 @@ test("a tab that sleeps holds the lock of the edits, or the database: another on
   await w.run(100_000);
   assert.equal(second.place("cafe").notes, "news", "an older copy that comes late changes nothing");
 });
+
+test("a first visit, closed as soon as the trip is on the screen: it opens without a connection", async () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const { w } = await setup(seed), ben = new Phone(w, "ben", "editor"), tab = ben.open();
+    while (!tab.state.loaded) await w.run(5);
+    await w.run(150); // the storage needs a moment
+    tab.close(); ben.line(false);
+    const again = ben.open();
+    await w.run(5000);
+    assert.deepEqual([again.state.loaded, again.place("cafe")?.notes], [true, "first"], `seed ${seed}`);
+  }
+});

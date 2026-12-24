@@ -163,18 +163,19 @@ let copyRead = false; // before that there is nothing to show
 const publishSoon = () => { if (publishT || !copyRead) return; publishT = requestAnimationFrame(() => { publishT = 0; publish(); }); };
 
 let persistT: number | undefined;
-/** Saves the copy of the trip on this phone, a second after the last change. */
+let kept = false; // this phone has a copy
+/** Saves the copy of the trip on this phone, a second after the last change; the first one at once: until then the trip can't be opened offline. */
 function persist() {
   clearTimeout(persistT);
   if (over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
-  persistT = window.setTimeout(persistNow, 1000);
+  persistT = window.setTimeout(persistNow, kept ? 1000 : 0);
 }
 /** The same at once, when something waits to be saved: when the app is put away. */
 async function persistNow() {
   if (persistT === undefined) return;
   clearTimeout(persistT); persistT = undefined;
   if (over || !epoch) return;
-  await saveCopy({ docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang }).catch(() => {
+  await saveCopy({ docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang }).then(() => { kept = true; }, () => {
     if (persistT === undefined && !over) persistT = window.setTimeout(persistNow, 60_000); // the storage may be full only now
   });
 }
@@ -692,7 +693,7 @@ export async function start() {
     if (over || epoch) return; // it came so late that the trip is here from the server
     if (c) {
       for (const x of c.docs) if (!((docs.get(pathOf(x.col, x.id))?.seq ?? 0) > x.seq)) docs.set(pathOf(x.col, x.id), x); // (another tab may have told of a newer one by now)
-      ({ seq, epoch, lang: copyLang } = c);
+      ({ seq, epoch, lang: copyLang } = c); kept = true;
       useApp.setState({ roster: c.roster || [] });
       if (copyLang !== lang()) needFull = true; // it has another language's translations
     }
