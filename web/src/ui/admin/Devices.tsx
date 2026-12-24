@@ -14,34 +14,36 @@ export function Devices() {
   const mine = useApp((s) => s.mySession);
   const tick = useApp((s) => s.peopleTick);
   const [list, setList] = useState<Person[] | null>(null);
-  const [err, setErr] = useState(false);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(
     () =>
       people
         .list()
         .then((l) => {
           setList(l);
-          setErr(false);
+          setFailed(false);
         })
-        .catch(() => setErr(true)),
+        .catch(() => setFailed(true)),
     [],
   );
   useEffect(() => {
     load();
   }, [load, tick]);
-  if (err)
+  if (failed)
     return (
       <div className="status">{navigator.onLine ? tt("Couldn’t load people.") : tt("People needs a connection.")}</div>
     );
   if (!list) return <div className="status">{t("Loading…")}</div>;
-  const devs = list
-    .filter((p) => !p.revoked_at && p.role !== "assistant")
-    .flatMap((p) => (p.devices || []).map((d) => ({ p, d, on: online.includes(d.id) })))
-    .sort((a, b) => +b.on - +a.on || (b.d.last_seen || 0) - (a.d.last_seen || 0));
-  const n = devs.filter((x) => x.on).length;
-  const out = async (p: Person, id: string, name: string) => {
+  const devices = list
+    .filter((person) => !person.revoked_at && person.role !== "assistant")
+    .flatMap((person) =>
+      (person.devices || []).map((device) => ({ person, device, isOnline: online.includes(device.id) })),
+    )
+    .sort((a, b) => +b.isOnline - +a.isOnline || (b.device.last_seen || 0) - (a.device.last_seen || 0));
+  const onlineNow = devices.filter((d) => d.isOnline).length;
+  const signOut = async (person: Person, id: string, name: string) => {
     try {
-      await people.signOutDevice(p.id, id);
+      await people.signOutDevice(person.id, id);
       useApp.getState().toast(t("Signed out {device}", { device: name }));
       load();
     } catch {
@@ -51,30 +53,35 @@ export function Devices() {
   return (
     <>
       <p className="small">
-        {n ? tn(n, "{n} device online now", "{n} devices online now") : t("Nobody is online right now.")}{" "}
+        {onlineNow
+          ? tn(onlineNow, "{n} device online now", "{n} devices online now")
+          : t("Nobody is online right now.")}{" "}
         {t("A signed-out device needs a new invitation, or a code from another device of that person.")}
       </p>
-      {!devs.length && <div className="empty">{t("No devices signed in.")}</div>}
+      {!devices.length && <div className="empty">{t("No devices signed in.")}</div>}
       <ul className="devs">
-        {devs.map(({ p, d, on }) => (
-          <li key={d.id}>
-            <span className={`dot${on ? " on" : ""}`} aria-label={on ? t("online") : t("offline")} />
+        {devices.map(({ person, device, isOnline }) => (
+          <li key={device.id}>
+            <span className={`dot${isOnline ? " on" : ""}`} aria-label={isOnline ? t("online") : t("offline")} />
             <span className="dname">
-              <span className="achip" style={{ background: personColor(p.id) || undefined }}>
-                {p.name}
+              <span className="achip" style={{ background: personColor(person.id) || undefined }}>
+                {person.name}
               </span>{" "}
-              {d.device || t("Device")}
-              {d.place ? ` · ${d.place}` : ""}
+              {device.device || t("Device")}
+              {device.place ? ` · ${device.place}` : ""}
               <br />
               <span className="small">
                 {t("signed in {when} · active {active}", {
-                  when: ago(d.created_at),
-                  active: on ? t("now") : ago(d.last_seen),
+                  when: ago(device.created_at),
+                  active: isOnline ? t("now") : ago(device.last_seen),
                 })}
               </span>
             </span>
-            {d.id !== mine ? (
-              <button className="btn small-btn" onClick={() => out(p, d.id, d.device || t("Device"))}>
+            {device.id !== mine ? (
+              <button
+                className="btn small-btn"
+                onClick={() => signOut(person, device.id, device.device || t("Device"))}
+              >
                 {t("Sign out")}
               </button>
             ) : (
@@ -88,12 +95,13 @@ export function Devices() {
   );
 }
 
+/** After how many days an unused device is signed out. */
 function IdleDays() {
   const t = useT();
   const s = useSave();
   const read = (d: Record<string, unknown>) => (Number.isInteger(d.idleDays) ? Number(d.idleDays) : 0);
-  const { f: n, setF: setN, sent, answered } = useFields(() => read(s.data));
-  const options = [...new Set([0, 30, 90, 180, 365, n])].sort((a, b) => a - b);
+  const { f: days, setF: setDays, sent, answered } = useFields(() => read(s.data));
+  const options = [...new Set([0, 30, 90, 180, 365, days])].sort((a, b) => a - b);
   return (
     <form
       className="form gapped"
@@ -101,13 +109,13 @@ function IdleDays() {
       onSubmit={async (e) => {
         e.preventDefault();
         sent();
-        const d = await s.save({ idleDays: n || null });
+        const d = await s.save({ idleDays: days || null });
         if (d) answered(read(d));
       }}
     >
       <label>
         {t("Sign out devices nobody uses")}
-        <select value={n} onChange={(e) => setN(Number(e.target.value))}>
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {options.map((d) => (
             <option key={d} value={d}>
               {d ? tn(d, "After {n} day", "After {n} days") : t("Never")}
@@ -116,7 +124,7 @@ function IdleDays() {
         </select>
       </label>
       <Trouble s={s} onData={(d) => answered(read(d))} />
-      <button className="btn" disabled={s.busy || n === read(s.data)}>
+      <button className="btn" disabled={s.busy || days === read(s.data)}>
         {t("Save")}
       </button>
     </form>

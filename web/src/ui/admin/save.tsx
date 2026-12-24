@@ -7,6 +7,7 @@ import { useAsks } from "../../lib/unsaved";
 import { t as tt, tk, useT } from "../../i18n";
 import { changes, clashes, theirsAndMine, typedOn, type Data } from "./merge";
 
+/** Settings as they were read, and which version that was. */
 type Base = { data: Data; version: number };
 /** Settings that only follow from a change (a new name ends the old one's translations), worked out from the settings that are
  *  saved now. When another owner has changed them meanwhile, that is no clash. */
@@ -36,6 +37,17 @@ const NAMES: Record<string, string> = {
   preset: tk("Style"),
 };
 
+/** Someone else saved the same settings first: what was sent, what it was based on, and what is saved now. */
+type Conflict = {
+  body: Data;
+  whole: boolean;
+  all: boolean;
+  follows?: Follows;
+  base: Data;
+  theirs: Base;
+  keys: string[]; // the settings that both changed
+};
+
 /** Tell the app whether the open form holds edits, so that leaving it asks first. */
 export function useUnsaved(unsaved: boolean) {
   useDraft(unsaved);
@@ -63,23 +75,24 @@ export function useFields<F>(first: () => F) {
   };
 }
 
+/** Why settings weren't saved, in words. detail: what the server says is wrong with them. */
+function whyNotSaved({ code, detail }: { code?: string; detail?: string }) {
+  if (code === "read_only") return tt("This trip is archived, so nothing can be changed.");
+  if (code === "owner_only") return tt("Only an owner can change this. Check your passkey under People.");
+  if (detail) return tt("Not saved: {why}", { why: detail });
+  return navigator.onLine ? tt("That didn’t work. Try again.") : tt("Saving settings needs a connection.");
+}
+
 /** For a form of settings: save(patch) sends what was changed, and conflicts are asked about. */
 export function useSave() {
   const [base, setBase] = useState<Base>(rawTripDoc);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<{
-    body: Data;
-    whole: boolean;
-    all: boolean;
-    follows?: Follows;
-    base: Data;
-    theirs: Base;
-    keys: string[];
-  } | null>(null);
-  /** The saved settings, or null when they were not saved (the reason is then on the screen: <Trouble>). */
-  // all: these changes belong together (a template), so taking the other person's drops them all.
-  // follows: what the change brings along (Follows).
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  /** The saved settings, or null when they were not saved (the reason is then on the screen: <Trouble>).
+   *  whole: the patch is all settings, not only the changed ones.
+   *  all: these changes belong together (a template), so taking the other person's drops them all.
+   *  from: the settings they are based on. follows: what the change brings along (Follows). */
   const save = async (
     patch: Data,
     {
@@ -98,33 +111,22 @@ export function useSave() {
     setBusy(true);
     setProblem(null);
     try {
-      const r = await saveTripConfig(
+      const saved = await saveTripConfig(
         follows ? { ...body, ...changes(follows(from.data), from.data) } : body,
         whole,
         from.version,
       );
-      setBase({ data: r.data, version: r.version });
+      setBase({ data: saved.data, version: saved.version });
       setConflict(null);
       toast(tt("Saved"));
-      return r.data;
+      return saved.data;
     } catch (e: any) {
       if (e.code === "conflict" && e.current?.data) {
         const theirs = { data: e.current.data, version: e.current.version };
         const keys = clashes(body, from.data, theirs.data, whole);
         if (follows && !keys.length) return await save(body, { whole, all, from: theirs, follows }); // only what follows was changed: worked out anew
         setConflict({ body, whole, all, follows, base: from.data, theirs, keys });
-      } else
-        setProblem(
-          e.code === "read_only"
-            ? tt("This trip is archived, so nothing can be changed.")
-            : e.code === "owner_only"
-              ? tt("Only an owner can change this. Check your passkey under People.")
-              : e.detail
-                ? tt("Not saved: {why}", { why: e.detail })
-                : navigator.onLine
-                  ? tt("That didn’t work. Try again.")
-                  : tt("Saving settings needs a connection."),
-        );
+      } else setProblem(whyNotSaved(e));
       return null;
     } finally {
       setBusy(false);
@@ -159,21 +161,23 @@ export function useSave() {
 /** What useSave gives. */
 export type Save = ReturnType<typeof useSave>;
 
-const short = (v: unknown) =>
-  v === undefined || v === null || v === ""
-    ? tt("not set")
-    : typeof v === "string" || typeof v === "number"
-      ? String(v)
-      : null;
-/** Why it wasn't saved. onData: the form shows these settings now; `over`: they were saved, in place of these. */
+/** A setting in a few words. null: it is too long to show (a list, an area). */
+function short(value: unknown) {
+  if (value === undefined || value === null || value === "") return tt("not set");
+  return typeof value === "string" || typeof value === "number" ? String(value) : null;
+}
+/** The name of a setting. Some have the same one, because they are changed together. */
+const nameOf = (key: string) => (NAMES[key] ? tt(NAMES[key]) : key);
+
+/** Why it wasn't saved. s: what useSave gave. onData: the form shows these settings now; `over`: they were saved, in place of these. */
 export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data) => void }) {
   const t = useT();
-  const c = s.conflict;
+  const { conflict } = s;
   const box = useRef<HTMLDivElement>(null);
   // First the decision: what is typed meanwhile would belong to neither version.
   useEffect(() => {
     const el = box.current;
-    if (!c || !el) return;
+    if (!conflict || !el) return;
     const rest = [...el.parentElement!.children].filter(
       (x): x is HTMLElement => x instanceof HTMLElement && x !== el && !x.matches("dialog"),
     );
@@ -182,33 +186,33 @@ export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data)
     return () => {
       for (const x of rest) x.inert = false;
     };
-  }, [c]);
+  }, [conflict]);
   if (s.problem)
     return (
       <p className="small warn" role="alert">
         {s.problem}
       </p>
     );
-  if (!c) return null;
-  const names = [...new Set(c.keys.map((k) => (NAMES[k] ? t(NAMES[k]) : k)))];
+  if (!conflict) return null;
+  const names = [...new Set(conflict.keys.map(nameOf))];
   return (
     <div className="clash" role="alert" ref={box} tabIndex={-1}>
       <b>{t("Someone else changed this while you were editing")}</b>
       <ul>
-        {names.map((n) => {
-          const k = c.keys.find((x) => (NAMES[x] ? t(NAMES[x]) : x) === n)!;
-          const a = short(c.body[k]);
-          const b = short(c.theirs.data[k]);
+        {names.map((name) => {
+          const key = conflict.keys.find((k) => nameOf(k) === name)!;
+          const mine = short(conflict.body[key]);
+          const theirs = short(conflict.theirs.data[key]);
           return (
-            <li key={n}>
-              <b>{n}</b>
-              {a !== null && b !== null && <>: {t("yours “{a}”, theirs “{b}”", { a, b })}</>}
+            <li key={name}>
+              <b>{name}</b>
+              {mine !== null && theirs !== null && <>: {t("yours “{a}”, theirs “{b}”", { a: mine, b: theirs })}</>}
             </li>
           );
         })}
       </ul>
       <p className="small">
-        {c.all
+        {conflict.all
           ? t("“Take theirs” drops all your changes on this screen.")
           : t("“Take theirs” drops your version of these. Your other changes stay here, to be saved.")}
       </p>
@@ -218,9 +222,9 @@ export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data)
           className="btn small-btn primary"
           disabled={s.busy}
           onClick={async () => {
-            const over = c.theirs.data;
-            const d = await s.mine();
-            if (d) onData(d, over);
+            const over = conflict.theirs.data;
+            const saved = await s.mine();
+            if (saved) onData(saved, over);
           }}
         >
           {t("Save mine")}
@@ -230,8 +234,8 @@ export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data)
           className="btn small-btn"
           disabled={s.busy}
           onClick={() => {
-            const d = s.theirs();
-            if (d) onData(d);
+            const merged = s.theirs();
+            if (merged) onData(merged);
           }}
         >
           {t("Take theirs")}

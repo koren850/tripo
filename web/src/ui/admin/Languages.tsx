@@ -7,20 +7,88 @@ import { packTexts } from "../../i18n/packs";
 import { own } from "../../lib/own";
 import { useUnsaved } from "./save";
 
+/** The most texts that are shown at once. (The line under them says this number too.) */
+const SHOWN = 200;
+
+/** The form for a language the trip doesn't have yet. onCancel: only when there is another one to go back to. */
+function AddLanguage({
+  code,
+  name,
+  setCode,
+  setName,
+  problem,
+  busy,
+  onAdd,
+  onCancel,
+}: {
+  code: string;
+  name: string;
+  setCode: (code: string) => void;
+  setName: (name: string) => void;
+  problem: string | null;
+  busy: boolean;
+  onAdd: () => void;
+  onCancel?: () => void;
+}) {
+  const t = useT();
+  return (
+    <form
+      className="form langs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAdd();
+      }}
+    >
+      <p className="small">
+        {t(
+          "Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here.",
+        )}
+      </p>
+      <div className="row">
+        <label>
+          {t("Code")}
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="de"
+            autoCapitalize="off"
+            maxLength={10}
+          />
+        </label>
+        <label>
+          {t("Name")}
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deutsch" maxLength={40} />
+        </label>
+      </div>
+      {problem && <p className="small warn">{problem}</p>}
+      <div className="row">
+        <button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>
+          {t("Add language")}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn" onClick={onCancel}>
+            {t("Cancel")}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 /** The interface in other languages: translate missing texts, fix any, or add a language. Texts of the app's ready-made
  *  translation (ready) aren't missing: they are shown in the empty field, and what is typed there goes before them. */
 export function Languages() {
   const t = useT();
-  const LANGS = useApp((s) => s.langs).filter((l) => l.code !== "en");
-  const [lang, setLang] = useState(LANGS[0]?.code || "");
-  const [adding, setAdding] = useState(LANGS.length === 0);
-  const [code, setCode] = useState("");
+  const langs = useApp((s) => s.langs).filter((l) => l.code !== "en");
+  const [lang, setLang] = useState(langs[0]?.code || "");
+  const [adding, setAdding] = useState(langs.length === 0);
+  const [code, setCode] = useState(""); // of the language to add
   const [name, setName] = useState("");
   const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null);
   const [ready, setReady] = useState<Record<string, string>>({});
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [onlyMissing, setOnlyMissing] = useState(true);
-  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
@@ -70,16 +138,16 @@ export function Languages() {
     }
   };
   const add = async () => {
-    const c = code.trim();
-    const n = name.trim();
-    if (!c || !n) return;
+    const newCode = code.trim();
+    const newName = name.trim();
+    if (!newCode || !newName) return;
     setBusy(true);
     setErr(null);
     try {
-      await people.saveStrings(c, {}, n);
-      toast(t("Added {name}", { name: n }));
+      await people.saveStrings(newCode, {}, newName);
+      toast(t("Added {name}", { name: newName }));
       setAdding(false);
-      setLang(c);
+      setLang(newCode);
       setCode("");
       setName("");
     } catch {
@@ -90,56 +158,23 @@ export function Languages() {
   };
   if (adding)
     return (
-      <form
-        className="form langs"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <p className="small">
-          {t(
-            "Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here.",
-          )}
-        </p>
-        <div className="row">
-          <label>
-            {t("Code")}
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="de"
-              autoCapitalize="off"
-              maxLength={10}
-            />
-          </label>
-          <label>
-            {t("Name")}
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deutsch" maxLength={40} />
-          </label>
-        </div>
-        {err && <p className="small warn">{err}</p>}
-        <div className="row">
-          <button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>
-            {t("Add language")}
-          </button>
-          {LANGS.length > 0 && (
-            <button type="button" className="btn" onClick={() => setAdding(false)}>
-              {t("Cancel")}
-            </button>
-          )}
-        </div>
-      </form>
+      <AddLanguage
+        code={code}
+        name={name}
+        setCode={setCode}
+        setName={setName}
+        problem={err}
+        busy={busy}
+        onAdd={add}
+        onCancel={langs.length > 0 ? () => setAdding(false) : undefined}
+      />
     );
+  const edited = Object.keys(edits).length;
+  /** A text's translation: the trip's own, or the ready-made one. */
   const textOf = (k: string) => data?.strings[k] || own(ready, k) || "";
-  const nq = q.trim().toLowerCase();
-  const keys = data
-    ? data.keys.filter(
-        (k) =>
-          (!onlyMissing || !textOf(k) || k in edits) &&
-          (!nq || k.toLowerCase().includes(nq) || textOf(k).toLowerCase().includes(nq)),
-      )
-    : [];
+  const words = query.trim().toLowerCase();
+  const isFound = (k: string) => !words || k.toLowerCase().includes(words) || textOf(k).toLowerCase().includes(words);
+  const keys = data ? data.keys.filter((k) => (!onlyMissing || !textOf(k) || k in edits) && isFound(k)) : [];
   const missing = data ? data.keys.filter((k) => !textOf(k)).length : 0;
   return (
     <div className="langs">
@@ -152,7 +187,7 @@ export function Languages() {
           }}
           aria-label={t("Language")}
         >
-          {LANGS.map((l) => (
+          {langs.map((l) => (
             <option key={l.code} value={l.code}>
               {l.name}
             </option>
@@ -176,8 +211,8 @@ export function Languages() {
             <input
               type="search"
               className="asearch"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
               placeholder={t("Search texts…")}
               aria-label={t("Search texts…")}
             />
@@ -186,7 +221,7 @@ export function Languages() {
               {t("Missing only")}
             </label>
           </div>
-          {keys.slice(0, 200).map((k) => (
+          {keys.slice(0, SHOWN).map((k) => (
             <div key={k} className={`srow${textOf(k) ? "" : " miss"}`}>
               <span className="en">{k}</span>
               <input
@@ -197,19 +232,17 @@ export function Languages() {
               />
             </div>
           ))}
-          {keys.length > 200 && (
+          {keys.length > SHOWN && (
             <p className="small">{t("Showing 200 of {n}: search to find others.", { n: String(keys.length) })}</p>
           )}
           {err && <p className="small warn">{err}</p>}
           <button
             className="btn primary"
             style={{ position: "sticky", bottom: 8, width: "100%", marginTop: 8 }}
-            disabled={busy || !Object.keys(edits).length}
+            disabled={busy || !edited}
             onClick={save}
           >
-            {Object.keys(edits).length
-              ? tn(Object.keys(edits).length, "Save {n} change", "Save {n} changes")
-              : t("Save")}
+            {edited ? tn(edited, "Save {n} change", "Save {n} changes") : t("Save")}
           </button>
         </>
       )}

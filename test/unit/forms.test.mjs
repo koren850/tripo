@@ -1,0 +1,223 @@
+// What the two big forms save, without a screen: the place form (web/src/ui/add/formValues.ts) and the category editor
+// (web/src/ui/admin/categoryDraft.ts). Invented places only.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { presetConfig } from "../../lib/presets.js";
+import { checkPlace, checkTripConfig } from "../../lib/shared.js";
+
+registerHooks({
+  resolve: (s, c, next) =>
+    s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
+      ? next(s.endsWith("/i18n") ? `${s}/index.ts` : `${s}.ts`, c)
+      : next(s, c),
+});
+await import("../../web/src/data/store.ts"); // first: it and i18n need each other
+const { setCategories } = await import("../../web/src/lib/places.ts");
+const { blankPlace, buildNewPlace, buildPatch, formValues, hasTyped, linkOf, numberOf, unreadable } =
+  await import("../../web/src/ui/add/formValues.ts");
+const { fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
+  await import("../../web/src/ui/admin/categoryDraft.ts");
+
+const FIELDS = [
+  { key: "km", label: "Distance", type: "number" },
+  {
+    key: "level",
+    label: "Level",
+    type: "choice",
+    options: [
+      ["easy", "Easy"],
+      ["hard", "Hard"],
+    ],
+  },
+  { key: "dogs", label: "Dogs", type: "yesno" },
+];
+setCategories({ fields: FIELDS });
+
+const CAFE = {
+  cat: "food",
+  name: "Tasca Azul",
+  address: "Rua Um 1",
+  about: "Small",
+  tags: ["fish", "wine, red"],
+  lat: 38.71,
+  lng: -9.14,
+};
+/** The patch for a place after `edit` changed what its form holds. */
+function patchOf(place, edit, { language = "en", stored = place } = {}) {
+  const opened = formValues(place, "p1", language);
+  const now = structuredClone(opened);
+  edit(now);
+  return buildPatch({ id: "p1", start: place, stored, opened, now, language });
+}
+
+test("a new place starts in the category it was asked for, or that of the open list, which is never a stay", () => {
+  assert.equal(blankPlace("stay", "food").cat, "stay");
+  assert.equal(blankPlace("", "food").cat, "food");
+  assert.notEqual(blankPlace("", "stay").cat, "stay");
+  assert.notEqual(blankPlace("gone", "all").cat, "gone");
+});
+
+test("a link gets its https://, a number may have a comma; anything else is neither", () => {
+  assert.equal(linkOf(" example.com/table "), "https://example.com/table");
+  assert.equal(linkOf("http://example.com"), "http://example.com");
+  assert.equal(linkOf(""), "");
+  assert.equal(linkOf("ask at the bar"), null);
+  assert.equal(numberOf(" 7,5 "), 7.5);
+  assert.ok(Number.isNaN(numberOf("seven")));
+});
+
+test("the category alone is nothing to keep for a new place, but it is a change of one that is there", () => {
+  const opened = formValues(blankPlace("", "food"), null, "en");
+  const moved = { ...opened, f: { ...opened.f, cat: "sight" } };
+  assert.equal(hasTyped(moved, opened, null), false);
+  assert.equal(hasTyped(moved, opened, "p1"), true);
+  assert.equal(hasTyped({ ...opened, f: { ...opened.f, name: "A" } }, opened, null), true);
+});
+
+test("only what was typed newly is held back: a number that isn't one, a link that isn't one", () => {
+  const opened = formValues({ ...CAFE, bookUrl: "at the bar", extra: { km: 2 } }, "p1", "en");
+  assert.equal(unreadable(opened, opened), undefined);
+  assert.equal(unreadable({ ...opened, extra: { km: "far" } }, opened), "km");
+  assert.equal(unreadable({ ...opened, f: { ...opened.f, bookUrl: "by phone" } }, opened), "bookurl");
+});
+
+test("a patch holds only what was changed", () => {
+  assert.deepEqual(
+    patchOf(CAFE, () => {}),
+    {},
+  );
+  assert.deepEqual(
+    patchOf(CAFE, (now) => {
+      now.f.tips = " Go early ";
+    }),
+    { tips: "Go early" },
+  );
+});
+
+test("a pin goes whole, also when only half of it moved", () => {
+  const patch = patchOf(CAFE, (now) => {
+    now.ll = { lat: 38.72, lng: -9.14 };
+  });
+  assert.deepEqual(patch, { lat: 38.72, lng: -9.14 });
+});
+
+test("lists go as what was added and removed, and a keyword with a comma stays one", () => {
+  const patch = patchOf(CAFE, (now) => {
+    now.f.tags = "wine, red, view";
+    now.forList = ["ana"];
+  });
+  assert.deepEqual(patch, { $add: { tags: ["view"], for: ["ana"] }, $remove: { tags: ["fish"] } });
+});
+
+test("in another language the texts become a translation, and the original stays", () => {
+  const edit = (now) => {
+    now.f.name = "Blaue Taverne";
+    now.f.must = true;
+  };
+  assert.deepEqual(patchOf(CAFE, edit, { language: "de" }), { must: true, tr: { de: { name: "Blaue Taverne" } } });
+  assert.deepEqual(patchOf({ ...CAFE, srcLang: "de" }, edit, { language: "de" }), {
+    must: true,
+    name: "Blaue Taverne",
+  });
+});
+
+test("a new name or address drops the stored map link; a translated name doesn't", () => {
+  const stored = { ...CAFE, gmaps: "https://maps.example.com/1" };
+  const rename = (now) => {
+    now.f.name = "Tasca Verde";
+  };
+  assert.equal(patchOf(CAFE, rename, { stored }).gmaps, null);
+  assert.equal("gmaps" in patchOf(CAFE, rename, { stored, language: "de" }), false);
+});
+
+test("the trip's own fields: read by type, null to remove one, and “no” is not nothing", () => {
+  const place = { ...CAFE, extra: { km: 3, level: "easy" } };
+  const patch = patchOf(place, (now) => {
+    now.extra = { km: "4,5", level: "", dogs: "no" };
+  });
+  assert.deepEqual(patch, { extra: { km: 4.5, level: null, dogs: false } });
+});
+
+test("a link or check-out that was stored in a wrong form can be cleared", () => {
+  const link = patchOf({ ...CAFE, bookUrl: "at the bar" }, (now) => {
+    now.f.bookUrl = "";
+  });
+  assert.deepEqual(link, { bookUrl: "" });
+  const stay = { cat: "stay", name: "Flat", to: "2027-05-09" };
+  const dates = patchOf(stay, (now) => {
+    now.f.to = "";
+  });
+  assert.deepEqual(dates, { to: null });
+});
+
+test("a new place holds what was filled in and nothing empty, and the server takes it", () => {
+  const start = blankPlace("food", "all");
+  const opened = formValues(start, null, "de");
+  const now = structuredClone(opened);
+  Object.assign(now.f, { name: " Tasca Azul ", tags: "fish", bookUrl: "example.com" });
+  now.extra = { km: "", dogs: "no" };
+  const place = buildNewPlace({ start, opened, now, language: "de", note: "Not verified" });
+  assert.equal(typeof place.order, "number");
+  delete place.order;
+  assert.deepEqual(place, {
+    cat: "food",
+    name: "Tasca Azul",
+    tags: ["fish"],
+    bookUrl: "https://example.com",
+    extra: { dogs: false },
+    srcLang: "de",
+    status: "check",
+    note: "Not verified",
+  });
+  assert.equal(checkPlace(place, undefined, FIELDS), null);
+});
+
+/* ---------- the category editor ---------- */
+test("a template goes through the editor unchanged, and the category of stays is kept", () => {
+  const raw = presetConfig("nature");
+  const stay = { name: "Huts" };
+  const settings = { ...raw, categories: { ...raw.categories, stay } };
+  const saved = toConfig(fromConfig(settings), settings);
+  assert.equal(checkTripConfig(saved), null);
+  assert.deepEqual(saved.categories.stay, stay);
+  assert.deepEqual(fromConfig(saved), fromConfig(settings));
+});
+
+test("a trip with the app's own categories shows its filters and ideas; one with only its own shows none", () => {
+  assert.ok(fromConfig({}).quick.length && fromConfig({}).ideas.length);
+  const own = fromConfig({ base: "none", categories: {} });
+  assert.deepEqual([own.quick, own.ideas], [[], []]);
+});
+
+test("rows left empty aren't saved, nor a rule that says nothing or names a field that is gone", () => {
+  const draft = fromConfig({ base: "none", categories: { a1: { name: "A", icon: "star" } } });
+  draft.cats[0].subs.push(["s1", " "], ["s2", "Two"]);
+  draft.fields.push({ key: "f1", label: " ", type: "text" }, { key: "f2", label: " Km ", type: "number", cats: [] });
+  draft.filters.push(
+    { key: "q1", emoji: "⭐", label: "Gone", field: { key: "f1", max: 3 } },
+    { key: "q2", emoji: "⭐", label: "Says nothing", tags: ["x"], field: { key: "f2" } },
+    { key: "q3", emoji: "⭐", label: "Near", field: { key: "f2", max: 3 } },
+  );
+  draft.ideas.push(["🔎", ""], ["🍺", "beer"]);
+  const saved = toConfig(draft, {});
+  assert.deepEqual(saved.categories.a1.subs, [["s2", "Two"]]);
+  assert.deepEqual(saved.fields, [{ key: "f2", label: "Km", type: "number" }]);
+  assert.deepEqual(saved.filters, [
+    { key: "q2", emoji: "⭐", label: "Says nothing", tags: ["x"] },
+    { key: "q3", emoji: "⭐", label: "Near", field: { key: "f2", max: 3 } },
+  ]);
+  assert.deepEqual(saved.ideas, [["🍺", "beer"]]);
+});
+
+test("what is added gets a key that nothing uses, also not a place whose category or field was removed", () => {
+  const used = usedKeys([{ cat: "cat2", name: "A", sub: "sub2", extra: { x1: "o3", x2: 4 } }]);
+  assert.deepEqual(used, { cats: ["cat2"], subs: ["sub2"], fields: ["x1", "x2"], options: { x1: ["o3"] } });
+  const one = [{ key: "a1", name: "A", icon: "star", color: "#111111", indoor: false, subs: [] }];
+  assert.equal(newCategory(one, used, "New").key, "cat2_2");
+  assert.deepEqual(newSub(one, used), ["sub2_2", ""]);
+  assert.equal(newField([], used).key, "x3");
+  const choice = { key: "x1", label: "", type: "choice", options: [["a", ""]] };
+  assert.deepEqual(newOption(choice, used), ["o3_2", ""]);
+  assert.equal(newFilter([]).key, "f1");
+});

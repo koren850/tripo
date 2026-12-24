@@ -13,9 +13,12 @@ import { useT } from "../../i18n";
 export type At = { lat: number; lng: number };
 /** The open map (map/MapView.tsx puts it there). */
 const theMap = () => (window as { __map?: L.Map }).__map;
-/** Show a point in the middle of what the panel leaves free. x, y: that middle, from the middle of the map. */
-function show(map: L.Map, at: At, z: number, x = isWide() ? 217 : 0, y = 0, animate?: boolean) {
-  map.setView(map.unproject(map.project(at, z).subtract([x, y]), z), z, { animate });
+/** Half the width of the panel on a wide screen: the free part of the map has its middle that much to the right. */
+const HALF_PANEL = 217;
+/** Show a point in the middle of what the panel leaves free. */
+function show(map: L.Map, at: At, zoom: number, animate?: boolean) {
+  const right = isWide() ? HALF_PANEL : 0;
+  map.setView(map.unproject(map.project(at, zoom).subtract([right, 0]), zoom), zoom, { animate });
 }
 
 /** Show all these points, with the sheet half open (or the panel) beside them. */
@@ -23,20 +26,22 @@ export function showAll(points: At[]) {
   const map = theMap();
   if (!map || !points.length) return;
   const wide = isWide();
-  const tl = L.point(wide ? 440 : 30, 120);
-  const br = wide ? L.point(40, 40) : L.point(30, visFor(1, innerHeight, 0) + 20);
+  // What is kept free around the points: the top left corner, and the bottom right one.
+  const topLeft = L.point(wide ? 440 : 30, 120);
+  const bottomRight = wide ? L.point(40, 40) : L.point(30, visFor(1, innerHeight, 0) + 20);
   const box = L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number]));
-  const z = Math.max(map.getMinZoom(), Math.min(16, Math.floor(map.getBoundsZoom(box, false, tl.add(br)))));
-  if (!Number.isFinite(z)) return;
-  const mid = map
-    .project(box.getSouthWest(), z)
-    .add(map.project(box.getNorthEast(), z))
+  const fits = Math.floor(map.getBoundsZoom(box, false, topLeft.add(bottomRight)));
+  const zoom = Math.max(map.getMinZoom(), Math.min(16, fits));
+  if (!Number.isFinite(zoom)) return;
+  const middle = map
+    .project(box.getSouthWest(), zoom)
+    .add(map.project(box.getNorthEast(), zoom))
     .divideBy(2)
-    .add(br.subtract(tl).divideBy(2));
-  map.setView(map.unproject(mid, z), z);
+    .add(bottomRight.subtract(topLeft).divideBy(2));
+  map.setView(map.unproject(middle, zoom), zoom);
 }
 
-/** `at`: the point so far, to start from. The sheet closes meanwhile; pulling it up again and the phone's back button are the same as Cancel. */
+/** Choose a point on the map. `at`: the point so far, to start from. The sheet closes meanwhile; pulling it up again and the phone's back button are the same as Cancel. */
 export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: At) => void; onCancel: () => void }) {
   const t = useT();
   const cross = useRef<HTMLDivElement>(null);
@@ -46,16 +51,18 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
   /** The point under the crosshair. */
   const middle = () => {
     const map = theMap();
-    const c = cross.current?.getBoundingClientRect();
-    const m = map?.getContainer().getBoundingClientRect();
-    if (!map || !c || !m) return;
-    const p = map.containerPointToLatLng([c.left + c.width / 2 - m.left, c.top + c.height / 2 - m.top]);
-    done.current.onDone({ lat: p.lat, lng: p.lng });
+    const crosshair = cross.current?.getBoundingClientRect();
+    const frame = map?.getContainer().getBoundingClientRect();
+    if (!map || !crosshair || !frame) return;
+    const x = crosshair.left + crosshair.width / 2 - frame.left;
+    const y = crosshair.top + crosshair.height / 2 - frame.top;
+    const { lat, lng } = map.containerPointToLatLng([x, y]);
+    done.current.onDone({ lat, lng });
   };
   useEffect(() => {
     const map = theMap();
     useApp.setState({ snap: 0, picking: (p) => done.current.onDone({ lat: p.lat, lng: p.lng }) });
-    if (map && at) show(map, at, Math.max(map.getZoom(), 16), undefined, 0, false); // at once: the button takes what is under the crosshair
+    if (map && at) show(map, at, Math.max(map.getZoom(), 16), false); // at once: the button takes what is under the crosshair
     // The map gets the focus (lib/focus.ts), so the arrow keys move it.
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -117,9 +124,9 @@ export function usePinOnMap(at: At | null, cat: string) {
             iconSize: [30, 30],
             iconAnchor: [15, 30],
           });
-    const m = L.marker([lat, lng], { icon, zIndexOffset: 1000, interactive: false, keyboard: false }).addTo(map);
+    const marker = L.marker([lat, lng], { icon, zIndexOffset: 1000, interactive: false, keyboard: false }).addTo(map);
     return () => {
-      m.remove();
+      marker.remove();
     };
   }, [lat, lng, cat]);
   useEffect(() => {

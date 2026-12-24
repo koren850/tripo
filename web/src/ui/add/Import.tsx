@@ -8,6 +8,7 @@ import { CATS, SUBS, catName, hasPos, subName, type Place } from "../../lib/plac
 import { inArea } from "../../lib/trip";
 import { lang, locale, t as tt, tk, tn, useT } from "../../i18n";
 import { showAll } from "./DropPin";
+import { firstCategory } from "./formValues";
 import { usePage, type Open } from "./page";
 import { groupOf, imports, newImport, plan, toSave, type Cat, type Row } from "./plan";
 
@@ -19,6 +20,7 @@ const WRONG: Record<ImportError["code"], string> = {
   empty: tk("There are no places in that file."),
   too_large: tk("That file is too large (10 MB at most)."),
 };
+/** "1 place", "12 places" */
 const places = (n: number) => tn(n, "{n} place", "{n} places");
 /** "Azul, Verde and 12 more" */
 function some(names: string[]) {
@@ -27,12 +29,18 @@ function some(names: string[]) {
   return rest > 0 ? tn(rest, "{names} and {n} more", "{names} and {n} more", { names: first }) : first;
 }
 
+/** Which of the three screens is shown: choosing a file, looking at what is in it, or what was added. */
+function stepOf(isDone: boolean, isOpen: boolean) {
+  if (isDone) return "done";
+  return isOpen ? "look" : "choose";
+}
+
 /** "Import places from a file", from choosing it to saving. */
 export default function Import() {
   const t = useT();
   const open = usePage((s) => s.open);
   const cats = usePage((s) => s.cats);
-  const here = useRef(true);
+  const here = useRef(true); // this page is still open
   const setOpen = (open: Open | null) => usePage.setState({ open });
   const setCats = (cats: Record<string, Cat>) => usePage.setState({ cats });
   useEffect(() => {
@@ -43,12 +51,12 @@ export default function Import() {
   }, []);
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState(false); // a file is dragged over the box
   const [done, setDone] = useState<{ batch: string; n: number } | null>(null);
   const owner = useApp((s) => s.role === "owner");
   const input = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const step = done ? "done" : open ? "look" : "choose";
+  const step = stepOf(!!done, !!open);
   const seen = useRef(step);
   // Another step is another screen: start at its top, also for a screen reader.
   useEffect(() => {
@@ -67,13 +75,9 @@ export default function Import() {
       const { cat, places } = useApp.getState();
       if (!here.current) return; // left meanwhile
       if (!got.places.length) throw new ImportError("empty");
-      const { rows, cats, count } = plan(
-        got.places,
-        places,
-        Object.hasOwn(CATS, cat) && cat !== "stay" ? cat : Object.keys(CATS).find((k) => k !== "stay") || "stay",
-      );
-      setCats(cats);
-      setOpen({ ...got, file: file.name, rows, count });
+      const planned = plan(got.places, places, firstCategory("", cat));
+      setCats(planned.cats);
+      setOpen({ ...got, file: file.name, rows: planned.rows, count: planned.count });
     } catch (e) {
       setWrong(t(e instanceof ImportError ? WRONG[e.code] : WRONG.broken));
     }
@@ -196,13 +200,13 @@ function Look({
 }) {
   const t = useT();
   const { rows, count } = open;
-  const on = rows.filter((r) => r.on).length;
+  const ticked = rows.filter((r) => r.on).length;
   const twins = rows.filter((r) => r.twin).length;
   const again = rows.filter((r) => r.again).length;
-  const bare = rows.filter((r) => !hasPos(r.p as Place)).length;
+  const withoutPin = rows.filter((r) => !hasPos(r.p as Place)).length;
   const groups = Object.keys(cats).filter(Boolean);
   const rest = rows.filter((r) => !groupOf(r.p, cats)).length;
-  const set = (what: (r: Row) => boolean) => setRows(rows.map((r) => ({ ...r, on: what(r) })));
+  const tick = (which: (r: Row) => boolean) => setRows(rows.map((r) => ({ ...r, on: which(r) })));
   return (
     <>
       <div className="fileline">
@@ -231,10 +235,10 @@ function Look({
             )}
           </li>
         )}
-        {bare > 0 && (
+        {withoutPin > 0 && (
           <li>
             {tn(
-              bare,
+              withoutPin,
               "{n} has no position: it comes into the list without a pin",
               "{n} have no position: they come into the list without a pin",
             )}
@@ -255,13 +259,13 @@ function Look({
       </ul>
       <fieldset className="groups">
         <legend>{t("Category")}</legend>
-        {groups.map((g) => (
+        {groups.map((group) => (
           <Group
-            key={g}
-            label={g}
-            n={count.get(g) || 0}
-            value={cats[g]}
-            onChange={(c) => setCats({ ...cats, [g]: c })}
+            key={group}
+            label={group}
+            n={count.get(group) || 0}
+            value={cats[group]}
+            onChange={(c) => setCats({ ...cats, [group]: c })}
           />
         ))}
         {rest > 0 && (
@@ -275,10 +279,10 @@ function Look({
       </fieldset>
       <div className="listhead">
         <h3>{t("Places")}</h3>
-        <button type="button" className="btn" id="i-all" onClick={() => set((r) => !r.twin && !r.again)}>
+        <button type="button" className="btn" id="i-all" onClick={() => tick((r) => !r.twin && !r.again)}>
           {t("All new ones")}
         </button>
-        <button type="button" className="btn" id="i-none" onClick={() => set(() => false)}>
+        <button type="button" className="btn" id="i-none" onClick={() => tick(() => false)}>
           {t("None")}
         </button>
       </div>
@@ -294,15 +298,17 @@ function Look({
       )}
       <div className="formbar">
         <span className="small" role="status">
-          {on ? "" : t("Nothing is ticked.")}
+          {ticked ? "" : t("Nothing is ticked.")}
         </span>
-        <button type="button" className="btn primary" id="i-add" disabled={!on} onClick={onAdd}>
-          {tn(on, "Add {n} place", "Add {n} places")}
+        <button type="button" className="btn primary" id="i-add" disabled={!ticked} onClick={onAdd}>
+          {tn(ticked, "Add {n} place", "Add {n} places")}
         </button>
       </div>
     </>
   );
 }
+
+/** One place of the file, with a tick and what is odd about it. */
 function Line({ r: { p, twin, again, beside, on }, onChange }: { r: Row; onChange: (on: boolean) => void }) {
   const t = useT();
   const at = hasPos(p as Place);
@@ -331,6 +337,8 @@ function Line({ r: { p, twin, again, beside, on }, onChange }: { r: Row; onChang
     </li>
   );
 }
+
+/** A folder or type of the file, and the category its places get. */
 function Group({ label, n, value, onChange }: { label: string; n: number; value: Cat; onChange: (c: Cat) => void }) {
   return (
     <label className="group">
@@ -344,13 +352,13 @@ function Group({ label, n, value, onChange }: { label: string; n: number; value:
           onChange({ cat, sub });
         }}
       >
-        {Object.keys(CATS).map((c) => [
-          <option key={c} value={`${c}/`}>
-            {catName(c)}
+        {Object.keys(CATS).map((cat) => [
+          <option key={cat} value={`${cat}/`}>
+            {catName(cat)}
           </option>,
-          ...(SUBS[c] || []).map(([s]) => (
-            <option key={s} value={`${c}/${s}`}>
-              {subName(c, s)} ({catName(c)})
+          ...(SUBS[cat] || []).map(([sub]) => (
+            <option key={sub} value={`${cat}/${sub}`}>
+              {subName(cat, sub)} ({catName(cat)})
             </option>
           )),
         ])}
@@ -417,8 +425,9 @@ function Earlier({ owner }: { owner: boolean }) {
   const t = useT();
   const all = useApp((s) => s.places);
   const list = useMemo(() => imports(all), [all]);
-  const [sure, setSure] = useState("");
+  const [sure, setSure] = useState(""); // the import that "Undo" was pressed for
   if (!list.length) return null;
+  /** When it was made. Unknown for places that have lost their order. */
   const when = (at: number) =>
     Number.isFinite(at)
       ? new Intl.DateTimeFormat(locale(), {
