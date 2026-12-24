@@ -107,7 +107,7 @@ const look = (d) =>
         !!q(".top.searching") ||
         q("#fOpen")?.getAttribute("aria-expanded") === "true" ||
         !!q("#notSavedList") ||
-        (!!q("#offPanel") && (innerWidth >= 860 || q("#sheet").getBoundingClientRect().top > innerHeight * 0.3)),
+        (!!q("#offPanel") && (innerWidth >= 744 || q("#sheet").getBoundingClientRect().top > innerHeight * 0.3)),
       asks: !!q("dialog[open]"),
       choosing: !!q("#pickHint"),
       broken: /Something went wrong/.test(document.body.textContent || ""),

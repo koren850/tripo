@@ -12,7 +12,7 @@ registerHooks({
       : next(s, c),
 });
 Object.assign(globalThis, { innerWidth: 390, innerHeight: 844, window: { setTimeout: () => 0 } });
-const { useApp, inside } = await import("../../web/src/data/store.ts");
+const { useApp, inside, toastTime } = await import("../../web/src/data/store.ts");
 
 const s = () => useApp.getState();
 const first = { ...s() };
@@ -81,13 +81,8 @@ const EVENTS = {
   found: [() => s().searching, (r) => s().openCat("food", r(["", "local"]))], // a category the search offers
   filter: [() => true, (r) => s().setFilters({ who: r(["", "p1"]) })],
   filters: [() => true, () => s().toggleFilters()],
-  search: [
-    () => true,
-    () => {
-      useApp.setState({ searching: true });
-      s().setSnap(1);
-    },
-  ],
+  search: [() => true, () => s().openSearch()],
+  cancelSearch: [() => s().searching, () => s().closeSearch()],
   query: [() => s().searching, (r) => s().setQ(r(["c", "ca", ""]))],
   drawer: [() => true, (r) => s().setSnap(r([0, 1, 2]))],
   turn: [
@@ -230,4 +225,41 @@ test("a category that the search offers: after the question too, with its kind, 
   assert.deepEqual([s().view, s().q, s().searching, s().cat], ["admin", "loc", true, "all"]);
   happen("agree");
   assert.deepEqual([s().view, s().q, s().searching, s().cat, s().sub], ["list", "", false, "food", "local"]);
+});
+
+/** The list on a phone, with the drawer at this height. */
+const list = (snap) => {
+  [globalThis.innerWidth, globalThis.innerHeight] = [390, 844];
+  useApp.setState(
+    { ...first, places: new Map(PLACES.map((x) => [x, place(x)])), me: "Ann", meId: "p1", role: "owner", snap },
+    true,
+  );
+};
+test("search on a phone: full height while there is a text, and the earlier height after Cancel", () => {
+  for (const before of [0, 1, 2]) {
+    list(before);
+    s().openSearch();
+    s().setQ("c");
+    assert.equal(s().snap, 2, "the results stand above the keyboard");
+    s().setQ("ca");
+    s().closeSearch();
+    assert.deepEqual([s().snap, s().q, s().searching], [before, "", false], `from ${before}`);
+  }
+  list(1);
+  s().openSearch();
+  s().setQ("c");
+  s().openDetail("cafe");
+  assert.equal(s().snap, 1, "a place that was found leaves its pin in sight");
+});
+test("search beside the map moves nothing", () => {
+  list(1);
+  [globalThis.innerWidth, globalThis.innerHeight] = [820, 1180];
+  s().openSearch();
+  s().setQ("c");
+  assert.equal(s().snap, 1);
+});
+test("a message stays as long as it takes to read, from 4 to 10 seconds", () => {
+  assert.equal(toastTime("Saved"), 4000);
+  assert.ok(toastTime("x".repeat(80)) > 6000);
+  assert.equal(toastTime("x".repeat(500)), 10_000);
 });

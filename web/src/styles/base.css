@@ -259,6 +259,7 @@ a {
   min-height: 0;
   padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(var(--s-5) + var(--home-bar))
     max(16px, env(safe-area-inset-left, 0px));
+  scroll-padding-block: 6px calc(6px + var(--home-bar)); /* what the Tab key brings in shows with its ring, above the strip */
   overscroll-behavior: contain;
 }
 @media (min-width: 744px) {

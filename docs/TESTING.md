@@ -74,6 +74,8 @@ one is at the top of its file.
 | `requests` | The free-plan request budget per phone. |
 | `crowd` | 1,000 places in one city: which keep a pin and which are dots, what a tap opens, the stay and the open place always in sight, drawing time. |
 | `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, choosing a point, less motion, the rows of the settings, and a wide road trip on a saved map with no connection. |
+| `search-keyboard` | Search on small phones: the first result lies above the keyboard, and Cancel, Enter and an opened place put the drawer where it belongs. |
+| `tablet` | The panel beside the map from 744 px on: upright tablets, phones on their side, a low wide window. |
 | `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |

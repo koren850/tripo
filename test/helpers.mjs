@@ -163,7 +163,7 @@ function pageOf(p, who) {
       }
     },
     toast: () => d.text("#toast"),
-    /** Until a message with this text has been shown, also one that is gone again: they stay for 2.6 s only. Each counts once. */
+    /** Until a message with this text has been shown, also one that is gone again: they stay for 4 to 10 s. Each counts once. */
     toasted: (text, ms) =>
       d.until(
         (x) => {

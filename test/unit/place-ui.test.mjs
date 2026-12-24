@@ -2,6 +2,7 @@
 // credits, links to a place, and taking a delete back. Invented places only.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 
 registerHooks({
@@ -181,4 +182,18 @@ test("a change of photos is said in words, never with their ids", () => {
   assert.equal(photosSaid([a, b], [b, a]), "in a new order");
   assert.equal(photosSaid("", a), "1 photo added"); // the main photo is one, not a list
   assert.equal(photosSaid(a, null), "1 photo removed");
+});
+
+test("dark: chosen in the settings and by the phone give the same colours", () => {
+  // The two blocks can't be one in CSS: one is inside a media query.
+  const css = readFileSync(new URL("../../web/src/styles/tokens.css", import.meta.url), "utf8");
+  const blocks = [...css.matchAll(/\{([^{}]*color-scheme: dark;[^{}]*)\}/g)].map(([, rules]) =>
+    rules
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .split(";")
+      .map((rule) => rule.replace(/\s+/g, " ").trim())
+      .filter(Boolean),
+  );
+  assert.equal(blocks.length, 2);
+  assert.deepEqual(blocks[0], blocks[1]);
 });
