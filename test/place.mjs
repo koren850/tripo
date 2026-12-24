@@ -110,18 +110,16 @@ await A.p.fill("#tq", "Test Done");
 ok("a search finds a done place too", await shows(A, "t-done"));
 await A.click("#tqx");
 await A.click("#menuBtn");
+ok("the menu opens with its first item focused", await A.until(() => document.activeElement?.id === "homeBtn"));
+await A.p.keyboard.press("ArrowDown");
+const secondItem = await A.p.evaluate(() => document.activeElement?.id);
+ok("the arrow down goes to the menu's second item", secondItem === "tripBtn2", secondItem);
+await A.p.keyboard.press("Escape");
 ok(
-  "the menu opens with its first item focused, and Escape closes it",
-  (await A.until(() => document.activeElement?.id === "homeBtn")) &&
-    (await (async () => {
-      await A.p.keyboard.press("ArrowDown");
-      const second = await A.p.evaluate(() => document.activeElement?.id);
-      await A.p.keyboard.press("Escape");
-      return second === "tripBtn2";
-    })()) &&
-    (await A.until(
-      () => /** @type {any} */ (document.querySelector("#tripMenu")).hidden && document.activeElement?.id === "menuBtn",
-    )),
+  "Escape closes the menu, and the focus is back on its button",
+  await A.until(
+    () => /** @type {any} */ (document.querySelector("#tripMenu")).hidden && document.activeElement?.id === "menuBtn",
+  ),
 );
 ok(
   "a very long name stays inside its card",

@@ -78,14 +78,14 @@ ok(
   (await savedMapFiles(B)).length >= map,
   `${(await savedMapFiles(B)).length} of ${map} files`,
 );
+await A.toList();
+await A.openPlace("pastelaria");
 ok(
   "Ben's edit shows on Anna's phone",
-  (await A.toList(),
-  await A.openPlace("pastelaria"),
   await A.until(
     () =>
       document.querySelector("#tDone")?.getAttribute("aria-pressed") === "true" ||
       !!document.querySelector("#tDone.on"),
-  )),
+  ),
 );
 await done();
