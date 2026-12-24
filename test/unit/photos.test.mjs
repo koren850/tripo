@@ -28,7 +28,9 @@ const rest = async () => { while (await tick() !== null); };
 
 /* The server. */
 const packs = []; let fail = () => null;
-globalThis.fetch = /** @type {any} */ (async (_, { body }) => {
+let upload = () => {};
+globalThis.fetch = /** @type {any} */ (async (to, { body }) => {
+  if (to.endsWith("upload")) { upload(); return Response.json({ id: "f".repeat(32) }); }
   const asks = JSON.parse(body).ids; packs.push(asks.length);
   const e = fail(); if (e) throw e;
   return new Response(pack(asks.map((id) => ({ head: { id, type: "image/webp" }, bytes: new Uint8Array(1) }))));
@@ -39,7 +41,7 @@ const id = (i) => `${round}${String(i).padStart(31, "0")}`;
 const show = (n) => { const was = { ...state }; state.places = new Map(Array.from({ length: n }, (_, i) => [`p${i}`, { img: `asset:${id(i)}` }])); for (const f of subs) f(state, was); };
 /** Another trip, on an empty phone. */
 const start = (type) => { round++; stores.clear(); kept.clear(); timers.clear(); said.length = packs.length = asked = 0; answer = false; fail = () => null; connection.type = type; show(0); };
-const { keepPhotos } = await import("../../web/src/data/media.ts");
+const { keepPhotos, uploadPhoto } = await import("../../web/src/data/media.ts");
 keepPhotos();
 
 test("mobile data: a trip that had no photos yet, or only one sent from this phone, still asks before the first download", async () => {
@@ -64,4 +66,12 @@ test("too slow for a pack: a quarter of it the next time, so that something come
   start("wifi"); show(300); fail = () => new DOMException("too slow", "TimeoutError"); await tick();
   packs.length = 0; fail = () => null; await tick();
   assert.equal(packs[0], 50); assert.deepEqual(said, ["Photos saved for offline ✓"]);
+});
+test("a photo that was just sent is kept; one whose answer comes after signing out brings nothing back onto the phone", async () => {
+  start("wifi");
+  Object.assign(globalThis, { createImageBitmap: async () => ({ width: 9, height: 9 }), document: { createElement: () => ({ getContext: () => ({ drawImage() {} }), toBlob: (f, type) => f(new Blob(["x"], { type })) }) } });
+  await uploadPhoto(new File(["x"], "a.jpg")); assert.equal(stores.get("tm-media-abc").size, 2);
+  stores.clear(); upload = () => { state.signedOut = true; };
+  await uploadPhoto(new File(["x"], "a.jpg")); assert.equal(stores.size, 0);
+  state.signedOut = false; upload = () => {};
 });

@@ -3,7 +3,7 @@
 // screen that isn't on the phone yet, a language chosen offline.   test/local.sh offline
 import { importTrip, openArchive } from "../lib/archive.js";
 import { sampleArchive } from "./fixtures/sample.mjs";
-import { BASE, device, docs, done, emptyTrip, get, invite, must, ok, open, press, sampleTrip, savedMapFiles, savedPhotos, saveMap, sleep, tab, until, waiting } from "./helpers.mjs";
+import { BASE, device, docs, done, emptyTrip, get, invite, keyDevice, must, ok, open, press, sampleTrip, savedMapFiles, savedPhotos, saveMap, sleep, tab, theHost, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip(), page = `${BASE}/${t.slug}/`;
 /** A phone that is not signed in yet, so that something can be prepared before the app starts. */
@@ -189,5 +189,25 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   must(await t.api(t.owner, "PATCH", "doc/trip/config", { bounds: [[35, -12], [43, -5]], offline: { bounds: [[36, -11], [42, -6]] } }));
   ok("the trip's area grew too big to save: it says so", await A.says("#offPanel", "too big"), await A.text("#offPanel"));
   await A.ctx.close();
+}
+
+// 10. Bringing in a trip on the home page: a new version must not break that off either. Here nothing but the page knows how far it is.
+{
+  const H = await keyDevice("the host", { worker: true }), host = await theHost();
+  await H.ctx.addCookies([...host.jar].map(([name, value]) => ({ name, value, url: BASE.replace("http:", "https:"), secure: true, httpOnly: true, sameSite: /** @type {const} */ ("Lax") })));
+  await H.p.goto(`${BASE}/#import`); await hasWorker(H); await H.p.reload(); await H.has("#tripfile");
+  let come = () => {}; const gate = new Promise((r) => { come = () => r(undefined); }); let sending = false;
+  await H.ctx.route(/\/api\/import\?/, async (r) => { sending = true; await gate; await r.continue(); });
+  const file = await sampleArchive();
+  await H.p.setInputFiles("#tripfile", { name: "trip.zip", mimeType: "application/zip", buffer: Buffer.from(await file.arrayBuffer()) });
+  await H.click(".step .btn.big"); await H.has(".pkcard", 40_000);
+  const put = (state) => H.p.evaluate((s) => { Object.defineProperty(document, "visibilityState", { get: () => s, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, state).catch(() => {}); // (loaded again: the checks say so)
+  await H.p.evaluate(() => { /** @type {any} */ (window).__same = true; navigator.serviceWorker.dispatchEvent(new Event("controllerchange")); }); await put("hidden"); await sleep(1500);
+  const same = () => H.p.evaluate(() => /** @type {any} */ (window).__same === true);
+  ok("a new version waits while a trip is being made", await same() && await H.count(".pkcard") === 1);
+  await put("visible"); await H.clickText(".pkcard button", /Create my passkey/); await until(() => sending); await put("hidden"); await sleep(1500);
+  ok("…and while a file is being brought in", await same() && await H.says("h1", "Filling"));
+  come(); ok("…which arrives whole", await H.says("h1", "Everything is in", 90_000), (await H.text("#root")).slice(0, 300));
+  await H.ctx.close();
 }
 await done();

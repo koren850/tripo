@@ -139,7 +139,7 @@ Around a deploy, with `DEPLOY=<command that deploys>`: `update` (what the trips 
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
-| `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved, a screen that isn't on the phone yet, a language chosen offline. |
+| `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved or a trip is brought in, a screen that isn't on the phone yet, a language chosen offline. |
 | `look` | A trip of real size: the first look, a trip without an area, messages over the form, photos in the history, languages translated in part. |
 | `mixed-files` | The seconds of a deploy, when files of two versions come in turns: the app starts by itself, and the next time too. Two tabs on two versions. |
 | `webkit` | The main flows in WebKit, the engine of Safari, over https. Not part of `test/local.sh` without names: `TEST_BROWSER=webkit test/local.sh webkit`. |
