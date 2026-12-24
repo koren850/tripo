@@ -89,9 +89,14 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   const A = await open(t, "ben");
   await A.p.evaluate(() => localStorage.clear());
   await A.p.route("**/api/at/*", async (r) => { await sleep(4000); await r.continue().catch(() => {}); });
+  const broken = (r) => r.abort(); await A.p.route("**/api/blob/**", broken);
   await A.p.goto(page);
   ok("an address that is new here, on a slow connection: not an empty page", await A.says("#root", "Loading", 3000));
   ok("…and then the trip", await A.loaded());
+  const seen = () => A.p.evaluate(() => [...document.querySelectorAll("#scroll .card img")].filter((x) => /** @type {any} */ (x).naturalWidth > 0).length);
+  await A.until(() => !!document.querySelector("#scroll .card .ph")); await sleep(1000); const before = await seen();
+  await A.p.unroute("**/api/blob/**", broken); await A.p.evaluate(() => dispatchEvent(new Event("online")));
+  ok("photos in the list that didn't come are there with the next connection", !before && await until(async () => await seen() > 0, 5000), `${before}, then ${await seen()}`);
   // A photo whose upload hangs must not hold the form for ever: its Save button waits for it. (Two minutes are 1.2 s here.)
   await A.p.evaluate(() => { const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => real(ms === 120_000 ? 1200 : ms); });
   await A.p.route("**/api/upload", () => {});

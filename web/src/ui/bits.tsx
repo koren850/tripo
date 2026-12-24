@@ -9,7 +9,10 @@ import { CatIcon } from "./icons";
 /** The dot of a category's colour, with its name. */
 export const CatDot = ({ c }: { c: string }) => { useT(); return <span className="cat"><i style={{ background: col(c) }} />{catName(c)}</span>; };
 
-/** Photo with a coloured category placeholder; falls back to the placeholder if the image fails. */
+/** With the next connection: what didn't come is worth another try. */
+function useOnline(again: () => void) { useEffect(() => { addEventListener("online", again); return () => removeEventListener("online", again); }, []); }
+
+/** Photo with a coloured category placeholder; falls back to the placeholder if the image fails, until the phone is online again. */
 export function Photo(props: { p: Place; cls: string; small?: boolean }) {
   // keyed by the image, so a new photo starts fresh (no leftover "failed" state)
   return <PhotoInner key={props.p.img || "none"} {...props} />;
@@ -18,6 +21,7 @@ function PhotoInner({ p, cls, small }: { p: Place; cls: string; small?: boolean 
   const src = imgSrc(p, small);
   const [bad, setBad] = useState<string | null>(null);
   const [fallback, setFallback] = useState(false);
+  useOnline(() => { setBad(null); setFallback(false); });
   if (!src || bad === src) return <div className={`${cls} ph`} style={{ background: col(p.cat) }}><CatIcon c={p.cat} /></div>;
   // A small version may not exist yet (e.g. older uploads): try the full one before giving up.
   const url = fallback ? imgSrc(p, false) : src;
@@ -34,7 +38,7 @@ const fill = (c: string) => ({ background: col(c), color: catOf(c) === "stay" ? 
  *  that says so, until the phone is online again. */
 function Pic({ p, a, alt, eager }: { p: Place; a: string; alt: string; eager: boolean }) {
   const t = useT(), [step, setStep] = useState(0);
-  useEffect(() => { const again = () => setStep(0); addEventListener("online", again); return () => removeEventListener("online", again); }, []);
+  useOnline(() => setStep(0));
   if (step > 1) return <div className="nopic" style={fill(p.cat)} role="img" aria-label={alt}><CatIcon c={p.cat} /><span>{navigator.onLine ? t("This photo can’t be shown.") : t("This photo isn’t on this phone yet.")}</span></div>;
   return <img src={blobUrl(a, step === 1)} alt={alt} decoding="async" loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer"
     style={{ backgroundColor: col(p.cat), backgroundImage: `url(${blobUrl(a, true)})` }} onError={() => setStep((n) => n + 1)} />;
