@@ -285,9 +285,9 @@ nobody in. Each is shown once.
   the session in one transaction.
 - **The form can be sent twice.** A second press, or loading the page again after the answer got lost, signs the same device in again. The form holds a random `once`, and the secret of the session
   is made of that and the invitation's. After that device was signed out, the old form brings nobody back.
-- Someone who is in the trip already and opens the group link, or their own personal one, just goes to the trip. Someone else's personal invitation signs them in as that person: the
+- Someone who is in the trip already and opens the group link, or their own personal one, just goes to the trip, also when that link is used up or has ended: people open it in their chat again. Someone else's personal invitation signs them in as that person: the
   session that was there ends, after the new one exists.
-- An invitation that was used, has expired, was cancelled or never existed gives one and the same page. It says how to get in again.
+- To anyone else, an invitation that was used, has expired, was cancelled or never existed gives one and the same page. It says how to get in again.
 
 ### Add a phone
 `POST me/code` makes a code (`CODE`), once usable. Typed on another device, it signs in as the same person. There is one code per person at a time. It stops working when the device that made

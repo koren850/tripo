@@ -44,6 +44,7 @@ let over = false; // signed out, or the trip was deleted: nothing is fetched, se
 // Who was signed in last time may be out of date (someone else's invitation opened on this phone since): an edit that
 // carries a person waits until the server has said who is signed in.
 let meConfirmed = false, meRechecked: string | undefined;
+let rights = 0; // goes up when what this person may do changes: an answer to an earlier question is then out of date
 const pathOf = (col: string, id: string) => `${col}/${id}`;
 const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -217,6 +218,7 @@ function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; impor
   useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active", importing: !!j.importing });
   if (me.role === "owner" && st.role !== "owner") checkSecurity();
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
+  if (may) rights++;
   if (changed) publish();
   if (changed || may || first) flush(); // edits may have been waiting to know who is signed in, or for the passkey
   // The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
@@ -329,6 +331,7 @@ async function deletedBy(op: Op): Promise<number | "back" | "never" | null> {
 /** Send one waiting edit. false: try again later (or the end). */
 async function send(op: Op): Promise<boolean> {
   let r: Response;
+  const asked = rights;
   try {
     const entry = op.kind === "restore" ? await deletedBy(op) : 0;
     if (entry === null) return false;
@@ -357,10 +360,14 @@ async function send(op: Op): Promise<boolean> {
   if (r.ok ? !res?.ok : !res?.error || r.status === 401 || r.status === 410 || r.status === 429 || (r.status >= 500 && res.error !== "quota")) return false;
   // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
   if (r.status === 404) { try { await pull(); } catch { return false; } if (over) return false; }
-  // Refused, though this phone thought it was allowed: the role has changed, or the trip was archived. And someone who became
-  // an owner on another device wasn't refused for good: the edit waits until they have shown the passkey here.
-  const knew = useApp.getState();
-  if (r.status === 403 && knew.status === "active" && !knew.importing) { try { await pull(); } catch { return false; } if (over || waitsForPasskey()) return false; }
+  // Refused, though this phone thought it was allowed: the role has changed, or the trip was archived, so ask (a viewer knows it
+  // already). Someone who became an owner on another device wasn't refused for good: the edit waits until they have shown the
+  // passkey here. And a refusal from before the rights changed again says nothing about now: the edit is sent once more.
+  if (r.status === 403) {
+    const { role, status, importing } = useApp.getState();
+    if (role !== "viewer" && status === "active" && !importing) try { await pull(); } catch { return false; }
+    if (over || waitsForPasskey() || (rights !== asked && useApp.getState().role !== "viewer")) return false;
+  }
   const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
   if (now?.seq && now.data !== undefined) { apply({ col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data }); persist(); }
   if (r.ok) { await persistNow(); await box.sent(op.key, res); return true; }

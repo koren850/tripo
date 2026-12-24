@@ -156,7 +156,12 @@ export async function signInWithPasskey(req, { db, tripId, response, challenge, 
 export async function join(req, { db, tripId, secret, now, broadcast, env }) {
   if (!["GET", "HEAD", "POST"].includes(req.method)) return new Response(null, { status: 405, headers: { Allow: "GET, HEAD, POST" } });
   const hash = await sha256(secret), show = async (kind, o) => joinPage(req, db, kind, o, db && o.known !== false ? await packOf(env, visitorLang(db, req)) : {});
-  const dead = () => show("dead", { known: !!db?.all("SELECT 1 FROM invites WHERE token_hash = ?", hash).length });
+  const go = (cookie) => new Response(null, { status: 303, headers: { Location: `/t/${tripId}/`, "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) } });
+  // People open the link in their chat again, as if it were the trip's address: on a device that is in already, it is.
+  const dead = async () => {
+    const i = /** @type {any} */ (db?.all("SELECT person_id FROM invites WHERE token_hash = ?", hash)[0]), at = i && await deviceSession(db, req, { tripId, now });
+    return at && (!i.person_id || i.person_id === at.person.id) ? go() : show("dead", { known: !!i });
+  };
   if (!db) return dead();
   if (req.method !== "POST") { const invite = liveInvite(db, hash, now); return invite ? show("invite", { invite }) : dead(); }
   if (!sameSite(req)) return Response.json(fail("bad_origin"), { status: 403 });
@@ -164,7 +169,6 @@ export async function join(req, { db, tripId, secret, now, broadcast, env }) {
   const form = await req.formData().catch(() => null), name = form?.get("name"), once = form?.get("once");
   const here = await deviceSession(db, req, { tripId, now });
   const { token, hash: sessionHash } = await newToken(tripId, typeof once === "string" && /^[\w-]{32}$/.test(once) ? await secretFrom(`${secret} ${once}`) : undefined);
-  const go = (cookie) => new Response(null, { status: 303, headers: { Location: `/t/${tripId}/`, "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) } });
 
   // From here nothing waits: the invitation is read again and used in one transaction.
   const r = db.tx(() => {

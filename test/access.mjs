@@ -30,14 +30,19 @@ await role("ben", "editor");
 ok("a role given reaches it too", await B.has("#addBtn"));
 
 // 3. The phone didn't hear of it: the first refusal tells.
-await B.ctx.setOffline(true); await B.openPlace("tasca"); await B.click("#tDone");
-await until(async () => /op:/.test(await kept(B)));
+await B.ctx.setOffline(true);
+const five = (await B.cards()).filter((id) => id !== "tasca" && id !== "pastelaria").slice(20, 24).concat("tasca");
+for (const id of five) { await B.openPlace(id); await B.click("#tDone"); if (id !== "tasca") await B.toList(); }
+await until(async () => (await kept(B)).split(",").length === 5);
 await role("ben", "viewer");
+let asked = 0; B.ctx.on("request", (r) => { if (/\/api\/docs\?/.test(r.url())) asked++; });
 await B.ctx.setOffline(false);
-ok("an edit made before the role was taken away is kept as not saved", await B.has("#notSaved") && !await done_("tasca"), await kept(B));
+ok("edits made before the role was taken away are kept as not saved", await B.says("#notSaved", "5 changes") && !await done_("tasca"), await kept(B));
+ok("…the app asks what he may do now, not once for each", asked > 0 && asked < 5, `${asked} times`);
 ok("…and the buttons go", await B.gone("#tDone"));
-await role("ben", "editor"); await B.has("#tDone"); await B.click("#notSaved"); await B.clickText("#notSavedList button", /Try again/);
-ok("…when the role is back, it can be sent again", await until(() => done_("tasca")));
+await role("ben", "editor"); await B.has("#tDone"); await B.click("#notSaved");
+for (let left = 5; left; left--) { await B.clickText("#notSavedList button", /Try again/); await B.until((n) => document.querySelectorAll("#notSavedList section").length < n, left); }
+ok("…when the role is back, they can be sent again", await until(async () => (await Promise.all(five.map(done_))).every(Boolean)));
 
 // 4. Offline with an edit, and meanwhile an owner, by a passkey made on another device: the edit waits for the passkey.
 const K = await keyDevice("Ben's laptop", { model: "Desktop Chrome" });
@@ -50,10 +55,12 @@ ok("the offer to become an owner reaches the open app", await K.has(".pdialog"))
 await K.clickText(".pdialog button", /Create my passkey/);
 ok("…and with the passkey he is one", await until(async () => (await api("GET", "people")).find((p) => p.id === "ben").role === "owner"));
 ok("his other open phone asks for the passkey at once", await B.has(".pdialog"));
+let answers = 0, late = () => {}; const until4 = new Promise((r) => { late = () => r(null); }); // the refusal gets to the phone only after the next change of the role
+await C.ctx.route("**/doc/places/pastelaria", async (r) => { if (answers++) return r.continue(); const a = await r.fetch(); await until4; await r.fulfill({ response: a }); });
 await C.ctx.setOffline(false);
 ok("an edit that waited there is not refused, it waits for the passkey", await C.has(".pdialog") && await kept(C) === "op:patch" && !await C.count("#notSaved"), await kept(C));
-await role("ben", "editor");
-ok("no longer an owner: it is sent", await until(() => done_("pastelaria")) && await C.gone(".pdialog"), await kept(C));
+await role("ben", "editor"); await C.gone(".pdialog"); late();
+ok("no longer an owner: it is sent, also when the refusal from before arrives only now", await until(() => done_("pastelaria")) && await C.gone(".pdialog"), await kept(C));
 
 // 5. Two tabs: signing out in one ends both, signing in again in one opens both.
 const M = await open(t, "mia"), M2 = await tab(M);

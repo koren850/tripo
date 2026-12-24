@@ -165,6 +165,21 @@ test("the same form sent twice, or again because the answer got lost, signs the 
   assert.equal((await o.api("GET", "invites"))[0].uses, 1);
 });
 
+test("the link in the chat, used up or ended, still leads someone who is in to the trip, and nobody else", async () => {
+  const s = site(), key = softPasskey(), o = await s.owner(key), a = s.device(), b = s.device(), personal = (await o.api("POST", "people", { name: "Ann", role: "member", days: 1 })).join, group = (await o.api("POST", "invites", { role: "member", max_uses: 1 })).join;
+  await a.join(personal); await b.join(group, { name: "Ben" });
+  const all = s.db.all("SELECT * FROM sessions").length, opened = async (d, link, method = "GET") => { const r = await d.join(link, { method }); return [r.status, r.headers.get("Location"), r.headers.get("Set-Cookie")]; };
+  s.now += 2 * DAY;
+  for (const method of ["GET", "HEAD", "POST"]) {
+    assert.deepEqual(await opened(a, personal, method), [303, `/t/${TRIP}/`, null]);
+    assert.deepEqual(await opened(b, group, method), [303, `/t/${TRIP}/`, null]);
+    for (const [d, link] of [[b, personal], [s.device(), personal], [s.device(), group], [a, `${SITE}/join/${TRIP}~${"x".repeat(32)}`]]) assert.equal((await opened(d, link, method))[0], 404);
+  }
+  assert.equal(s.db.all("SELECT * FROM sessions").length, all);
+  await o.confirm(key); await o.api("DELETE", `people/${s.person("Ann").id}`);
+  assert.equal((await opened(a, personal))[0], 404, "removed: her old device is out");
+});
+
 test("a change of someone reaches their own phones too, also those that show no people", async () => {
   const s = site(), key = softPasskey(), o = await s.owner(key), ann = await guest(s, o, "Ann"), id = s.person("Ann").id;
   const heard = (personId) => { const m = s.sent.filter((x) => x.type === "people").at(-1); return !!m.filter({ personId, role: "member", people: false }); };
