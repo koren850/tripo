@@ -21,14 +21,8 @@ import { logAccess, mayCreatePasskey, ownerCheck, passkeyCreated, sessionOf } fr
 const MAX_BODY = 20_000;
 /** What the browser made: {response, label?}, or null. */
 async function readAnswer(req) {
-  const text = await req.text();
-  if (text.length > MAX_BODY) return null;
-  try {
-    const body = JSON.parse(text);
-    return body?.response && typeof body.response === "object" ? body : null;
-  } catch {
-    return null;
-  }
+  const body = await readBody(req, MAX_BODY);
+  return body?.response && typeof body.response === "object" ? body : null;
 }
 const REFUSED = "the passkey was not accepted: try again";
 /** Tell the apps that show people, and this person's other devices: those have to show the passkey now. */

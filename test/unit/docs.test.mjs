@@ -191,7 +191,7 @@ test("CONTRACTS: every single value in a trip's meta", () => {
     .filter((f) => f.endsWith(".js") && f !== "registry.js")
     .map(code)
     .join("\n");
-  // The key is a text, or a constant that holds one ("was:" is the start of many keys).
+  // The key is a text, or a constant that holds one ("was:" and "used:" are the start of many keys).
   const uses = [...all.matchAll(/\b(?:setMeta|getMeta|getJson)\(\s*[\w.]+,\s*(?:"(\w+)"|(?:`\$\{)?([A-Z]+)\b)/g)];
   const used = new Set(
     uses.map(([, text, name]) => text ?? new RegExp(`\\bconst ${name} = "([^"]+)"`).exec(all)?.[1] ?? name),
@@ -199,7 +199,7 @@ test("CONTRACTS: every single value in a trip's meta", () => {
   same(
     rows(section("CONTRACTS", "Meta: single values of a trip"))
       .flatMap((r) => names(r[0]))
-      .map((k) => k.replace(/^was:.*/, "was:")),
+      .map((k) => k.replace(/^(was|used):.*/, "$1:")),
     used,
   );
 });

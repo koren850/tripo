@@ -314,6 +314,12 @@ SHA-256 hash of the secret is stored, so a copy of the database lets nobody in. 
 - Neither can make an assistant. The group link can't make an owner.
 - **Looking uses nothing.** GET and HEAD show a page and change nothing, because chat apps open links to make a preview.
   Only the button (POST) uses the invitation. It counts the use and makes the session in one transaction.
+- **A browser that keeps no cookies uses nothing up.** The page sets a small cookie (`__Secure-tm_test`, for `/join` only,
+  one day), and its form says so in a field, `cookies`. A form that comes with the field but without the cookie comes
+  from a browser that would not keep the sign-in either: it gets the page again, with what to do. A form without the
+  field, from a script, is taken as it is.
+- **The language** of someone who comes in for the first time with a personal invitation is the one the page spoke, if
+  the owner left it at English. Later sign-ins never change it. The group link always takes the page's language.
 - **The form can be sent twice.** A second press, or loading the page again after the answer got lost, signs the same
   device in again. The form holds a random `once`, and the secret of the session is made of that and the invitation's.
   After that device was signed out, the old form brings nobody back.
@@ -353,6 +359,8 @@ could make themselves a key that lasts.
   the new one replaces the old.
 - An owner can have several (`MAX_PASSKEYS`) and remove them, but not the last one. A trip always keeps an owner with a
   passkey.
+- When the host removes a passkey, every other device of the host is signed out too, because the one that was lost may
+  still be signed in.
 - A passkey belongs to one trip, or to the host. Removing it in one place touches nothing else. It also belongs to the
   site's address: at another address it doesn't work.
 
@@ -398,7 +406,7 @@ of code as the write, with no wait between them:
 |---|---|
 | routes that write documents or photos, and your own language | `callerNow` (`worker/http.js`) |
 | an owner's routes | `ownerCheck` (`worker/trip/people.js`), mostly through `ownerRoute` (`worker/http.js`) |
-| passkeys | `mine` (`worker/routes/passkeys.js`) |
+| passkeys | `signedInNow` (`worker/routes/passkeys.js`) |
 | the import | `importer` (`worker/routes/archive.js`) |
 | the connector | `stillHere` (`worker/mcp/common.js`) |
 
@@ -412,7 +420,7 @@ the making was cut off, the same request again (`x-op-id`) finishes it; or the h
 - **Archived:** everything can be read, no document can be changed (403 `read_only`). People can still leave, choose
   their language, add a phone, use passkeys and fetch photos, and owners can still take access away: sign out a device,
   remove a person, cancel an invitation, sign everyone out. Giving access waits until the trip is active again. The
-  exact list is `ALWAYS` in `worker/trip/object.js`.
+  exact list is `WORKS_WHEN_LOCKED` in `worker/trip/object.js`.
 - **An import is running:** the same, plus the import itself.
 - **Deleted:** the API answers 410 `trip_deleted`, and phones remove their copy. `/join` answers its usual "doesn't
   work" page, and `/t/<id>/` leads to `/`. The host can bring the trip back for `TRASH_DAYS`. After that the daily
@@ -534,6 +542,7 @@ All are stored as text.
 | `was:<col>/<id>` | JSON: a row of `docs` | A document that a running import replaced, such as the settings. Goes with `finish` or `cancel` |
 | `import_token` | JSON: `{hash, person, until, used?}` | The script's token. Goes when an owner cancels the import, or signs everyone out; otherwise in the daily clean-up after `until` |
 | `exporting` | JSON: `{session, until}` | Which session may fetch the rest of an export without a new passkey check. Goes in the daily clean-up after `until` |
+| `used:<person id>` | time | When an assistant's address was used last, noted at most every 15 minutes. Goes when the assistant gets a new address or is removed |
 
 ### The history
 A row says who (`who_id`, `who`) did what (`action`) to which document (`col`, `doc_id`), when, and `changes`:
@@ -552,7 +561,7 @@ A search in the history uses `instr`, not `LIKE`: Cloudflare allows only 50 byte
 
 | Table | Columns | What |
 |---|---|---|
-| `meta` | `k`, `v` | Only `schema_version` |
+| `meta` | `k`, `v` | `schema_version`, and `setup_used`: the hash of the setup secret that made the host's passkey |
 | `trips` | `id`, `name`, `status`, `created_at`, `deleted_at` | The list of trips. A copy: the trip's object is the truth |
 | `slugs` | `slug`, `trip_id`, `current` | Page addresses. `current` 0: an old one, which leads to the trip until another trip takes it |
 | `codes` | `code_hash`, `trip_id`, `person_id`, `expires_at` | "Add a phone" codes, so that a code can be typed without saying which trip |

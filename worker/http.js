@@ -69,18 +69,25 @@ export async function readJson(req, max = LIMITS.requestBytes) {
   }
   return isObject(body) ? { body } : { error: refuse("invalid_argument", "send a JSON object") };
 }
-/** For small bodies (up to 10,000 characters): the JSON object, {} for an empty body, null when it is anything else.
- *  @param {Request} req @returns {Promise<any>} */
-export async function readBody(req) {
-  const text = await req.text();
-  if (!text) return {};
-  if (text.length > 10_000) return null;
+/** For small bodies (up to 10,000 bytes, or max): the JSON object, {} for an empty body, null when it is anything else.
+ *  @param {Request} req @param {number} [max] @returns {Promise<any>} */
+export async function readBody(req, max = 10_000) {
+  const bytes = await readBytes(req, max);
+  if (!bytes) return null;
+  if (!bytes.length) return {};
   try {
-    const body = JSON.parse(text);
+    const body = JSON.parse(new TextDecoder().decode(bytes));
     return isObject(body) ? body : null;
   } catch {
     return null;
   }
+}
+/** A form of up to max bytes: null when it isn't one, "too large" when it is longer. @param {Request} req @param {number} max */
+export async function readForm(req, max) {
+  const bytes = await readBytes(req, max);
+  if (!bytes) return "too large";
+  const copy = new Response(bytes, { headers: { "Content-Type": req.headers.get("Content-Type") || "" } });
+  return copy.formData().catch(() => null);
 }
 /** The edit's x-op-id: {opId} (undefined without the header), or {error: Response}. @param {Request} req */
 export function readOpId(req) {

@@ -53,9 +53,9 @@ so in the last five minutes.
 | Route | Who | What |
 |---|---|---|
 | `GET /setup` | anyone | The page for the host. It says so when setup is closed |
-| `POST /setup` | the setup secret | `{secret}` → `{ok, passkey: "create"}`, and a session that can only create a host passkey. 403 while `SETUP_SECRET` is missing or shorter than 20 characters |
+| `POST /setup` | the setup secret | `{secret}` → `{ok, passkey: "create"}`, and a session that can only create a host passkey. 403 `forbidden` while `SETUP_SECRET` is missing or shorter than 20 characters, and when it has made its passkey already. 401 for a wrong secret |
 | `GET /join/:token` | anyone | The page of an invitation. Changes nothing. A link that no longer works leads (303) to the trip on a device that is in it already |
-| `POST /join/:token` | who has the invitation | Signs this device in → 303 to `/t/<id>/`, which leads to `/<slug>/` |
+| `POST /join/:token` | who has the invitation | A form: `name` (only for the group link), and the hidden fields of the page. Signs this device in → 303 to `/t/<id>/`, which leads to `/<slug>/`. 400 with the page again when something is wrong with the name, or when [the browser keeps no cookies](CONTRACTS.md#invitations). 413 over 5,000 bytes |
 | `GET /t/:id/` | anyone | 302 to `/<slug>/` with a valid session, otherwise to `/` |
 | `GET /t/:id/manifest.webmanifest` | everyone in the trip | For installing the trip as an app. Its `id` never changes, so a new address is not a second app. It holds the trip's name, so it needs the cookie |
 | `GET /api/me/trips` | anyone | The trips of this device: `{trips: [{id, slug, name, status, city, start, end, color, preset, local, role, person}]}`. One that can't answer now is `{id, status: "unavailable"}`. So only a trip that is *missing* from a 200 is a lost sign-in |
@@ -69,7 +69,7 @@ so in the last five minutes.
 | `POST /api/host/passkeys` | after the setup secret, or fresh | `{response, label?}` → `{ok, id}` |
 | `POST /api/host/passkeys/confirm` | any host session | `{response}` → `{ok}` |
 | `GET /api/host/passkeys` | host | `{passkeys: [{id, label, created_at, last_used}]}`. (In a trip the same route answers a bare list) |
-| `DELETE /api/host/passkeys/:id` | host, fresh | Never the last one |
+| `DELETE /api/host/passkeys/:id` | host, fresh | Never the last one. Signs out every other device of the host |
 | `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at}]}` |
 | `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. [Repeating it](#making-a-trip-twice) is safe |
 | `PATCH /api/trips/:id` | host | `{status: "active"}` or `{status: "archived"}` → `{ok, status}`. `active` also brings back a deleted trip; 410 when it is being erased already |
@@ -205,7 +205,8 @@ An owner gets everyone, also assistants and removed people, with more fields:
 ```
 - `revoked_at`: when the person was removed. `owner_until`: until then they become an owner by creating a passkey.
   `passkeys`: how many they have.
-- `connected?`: only for an assistant. Whether its address works.
+- `connected?` and `last_used?`: only for an assistant. Whether its address works, and when it was used last (to about 15
+  minutes; `null`: never since it was made).
 - The `id` of a device is the `device` for `POST people/:id/signout`.
 
 **`GET invites`**: a list. The link itself is never in it, because only its hash is stored.
@@ -246,7 +247,7 @@ the path after `/api/`. `:name` stands for one part of the path. A new file is a
 // ctx: {db, actor, now, params, broadcast(message, filter?), …}
 ```
 1. `worker/trip/object.js` has already checked who is asking (`actor`), the rates, and whether the trip takes changes. A
-   route that must also work in an archived trip goes in `ALWAYS`.
+   route that must also work in an archived trip goes in `WORKS_WHEN_LOCKED`.
 2. Check the role. For owners, wrap the handler in `ownerRoute` (`worker/http.js`).
 3. Read the body with `readBody`, which limits its size.
 4. **After the last `await`, ask again who is calling**, in the same stretch of code as the write ([why, and with

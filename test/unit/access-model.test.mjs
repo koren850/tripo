@@ -189,7 +189,7 @@ async function walk(seed, steps) {
         { db, tripId: TRIP, secret: token.split("~")[1], now },
       );
       const c = res.headers.get("Set-Cookie");
-      if (c) took(d, c);
+      if (c && res.status === 303) took(d, c); // (the page with the form has a cookie of its own)
       const a = await actor(d);
       if (res.status === 303) assert.ok(a, "whoever is let in is signed in");
       else assert.equal(a?.id, before, "a refusal changes nothing here");

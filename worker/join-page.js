@@ -3,7 +3,7 @@
 import { BRAND } from "../lib/brand.js";
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
 import { HEAD, STYLE, TRIPO } from "./look.js";
-import { randomText } from "./tokens.js";
+import { randomText, readCookie } from "./tokens.js";
 import { personOf } from "./trip/people.js";
 /** @typedef {import("../lib/schema.js").DB} DB @typedef {import("./trip/people.js").Invite} Invite */
 
@@ -22,11 +22,39 @@ export const SERVER_KEYS = [
   "Your trips",
   "You’re signed in on as many devices as allowed",
   "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works.",
+  "This browser doesn’t keep the sign-in. Allow cookies for this site, or open the link in another browser. The link still works.",
 ];
-const [JOIN, HELLO, INVITED, ONCE, YOUR_NAME, SEEN, TAKEN, BAD_NAME, DEAD, DEAD_HOW, TRIPS, FULL, FULL_HOW] =
-  SERVER_KEYS;
+const [
+  JOIN,
+  HELLO,
+  INVITED,
+  ONCE,
+  YOUR_NAME,
+  SEEN,
+  TAKEN,
+  BAD_NAME,
+  DEAD,
+  DEAD_HOW,
+  TRIPS,
+  FULL,
+  FULL_HOW,
+  COOKIES_BLOCKED,
+] = SERVER_KEYS;
 /** What can be wrong with the name that was typed. */
 export const NAME_PROBLEMS = { taken: TAKEN, bad: BAD_NAME };
+/** What is wrong when the browser keeps no cookies. */
+export { COOKIES_BLOCKED };
+
+/* A browser that keeps no cookies would use up the invitation and still not be signed in. So the page with the button
+   sets a small cookie, and its form has a field that says so: a form that comes with the field but without the cookie
+   comes from such a browser. */
+const TEST_COOKIE = "__Secure-tm_test";
+const TEST_FIELD = "cookies";
+/** The Set-Cookie of the page with the button. A day, in seconds: long enough for a tab that is left open. */
+const SET_TEST_COOKIE = `${TEST_COOKIE}=1; Max-Age=86400; Path=/join; Secure; HttpOnly; SameSite=Lax`;
+/** Whether this form was sent by a browser that didn't keep the page's cookie. A form without the field (from a script, or
+ *  a page of an older version) says nothing about it. @param {Request} req @param {FormData | null} form */
+export const keepsNoCookies = (req, form) => !!form?.get(TEST_FIELD) && !readCookie(req, TEST_COOKIE);
 
 /** The languages a server-made page can speak: English and the trip's own. */
 const tripLangs = (db) => [
@@ -61,19 +89,22 @@ function translator(db, lang, ready) {
   };
 }
 
-/** The page with the button. problem: one of NAME_PROBLEMS; typed: the name as it was sent. */
+/** The page with the button. problem: one of NAME_PROBLEMS, or COOKIES_BLOCKED; typed: the name as it was sent. */
 function inviteBody(db, lang, t, { invite, problem, typed }) {
   const config = docData(db, "trip", "config");
   const local = config.local?.[lang];
   const title = local?.title || config.title || local?.city || config.city;
   const person = invite.person_id && personOf(db, invite.person_id);
+  const wrongName = problem === COOKIES_BLOCKED ? undefined : problem;
   const nameField = `<label for="name">${t(YOUR_NAME)}</label>
-<input id="name" name="name" required maxlength="40" autocomplete="given-name" autofocus aria-describedby="hint" value="${escapeHtml(typeof typed === "string" ? typed.slice(0, 80) : "")}"${problem ? ' aria-invalid="true"' : ""}>
-<p id="hint"${problem ? ' class="bad" role="alert"' : ""}>${t(problem || SEEN)}</p>`;
+<input id="name" name="name" required maxlength="40" autocomplete="given-name" autofocus aria-describedby="hint" value="${escapeHtml(typeof typed === "string" ? typed.slice(0, 80) : "")}"${wrongName ? ' aria-invalid="true"' : ""}>
+<p id="hint"${wrongName ? ' class="bad" role="alert"' : ""}>${t(wrongName || SEEN)}</p>`;
   return [
     `<h1>${person ? t(HELLO, { name: person.name }) : t(INVITED)}</h1>`,
     `<p>${title ? `<strong>${escapeHtml(title)}</strong><br>` : ""}${person ? t(ONCE) : ""}</p>`,
+    problem === COOKIES_BLOCKED ? `<p class="bad" role="alert">${t(COOKIES_BLOCKED)}</p>` : "",
     `<form method="post"><input type="hidden" name="once" value="${randomText()}">`,
+    `<input type="hidden" name="${TEST_FIELD}" value="1">`,
     person ? "" : nameField,
     `<button>${t(JOIN)}</button></form>`,
   ].join("");
@@ -106,6 +137,7 @@ export function joinPage(req, db, kind, { invite, known = true, problem, typed }
       "Cache-Control": "no-store",
       "Referrer-Policy": "same-origin",
       "X-Robots-Tag": "noindex",
+      ...(kind === "invite" && req.method !== "HEAD" ? { "Set-Cookie": SET_TEST_COOKIE } : {}),
     },
   });
 }

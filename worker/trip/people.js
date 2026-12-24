@@ -125,6 +125,12 @@ function badSettings(lang, maxDevices) {
   if (!isLangCode(lang)) return fail("invalid_argument", "lang: a language code");
   return isWhole(maxDevices, min, max) ? null : fail("invalid_argument", `max_devices: ${min} to ${max}`);
 }
+const USED = "used:"; // + an assistant's id: when its address was used last
+/** When an assistant's address was used last, or null: never since it was made. @param {DB} db @param {string} id */
+export const assistantLastUsed = (db, id) => Number(getMeta(db, `${USED}${id}`)) || null;
+/** @param {DB} db @param {string} id @param {number | null} at null: forget it */
+export const setAssistantLastUsed = (db, id, at) => setMeta(db, `${USED}${id}`, at);
+
 /** What anyone on the trip may know of someone. */
 const publicPerson = ({ id, name, role, lang }) => ({ id, name, role, lang });
 
@@ -149,7 +155,7 @@ export function listPeople(db, forOwner, now) {
     revoked_at: p.revoked_at,
     owner_until: p.owner_until, // set: is to be an owner, once the passkey is there
     passkeys: keys.find((k) => k.person_id === p.id)?.n || 0,
-    connected: p.role === "assistant" ? !!p.token_hash : undefined,
+    ...(p.role === "assistant" ? { connected: !!p.token_hash, last_used: assistantLastUsed(db, p.id) } : {}),
     invite: invites.find((i) => i.person_id === p.id) || null,
     devices: sessions.filter((s) => s.person_id === p.id).map(({ person_id, ...s }) => s),
   }));
@@ -281,6 +287,7 @@ export function removePerson(db, { by, now, id }) {
       id,
     );
     forgetDevices(db, id);
+    setAssistantLastUsed(db, id, null);
     logAccess(db, { now, by, action: "revoke", person });
     return { ok: true, sids: sessions.map((session) => /** @type {string} */ (session.id)) };
   });
@@ -321,6 +328,7 @@ export function renewAssistant(db, { by, now, id, tokenHash }) {
   if (person.role !== "assistant") return fail("invalid_argument", "not an assistant");
   return db.tx(() => {
     db.run("UPDATE people SET token_hash = ? WHERE id = ?", tokenHash, id);
+    setAssistantLastUsed(db, id, null);
     logAccess(db, { now, by, action: "new-link", person });
     return { ok: true };
   });

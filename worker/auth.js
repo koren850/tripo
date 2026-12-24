@@ -3,19 +3,22 @@
 // way they got in; proving who you are with a passkey is worker/passkeys.js. Contract: docs/CONTRACTS.md, "Signing in".
 import { LIMITS, actingRole, cookieName, fail, parseToken } from "../lib/schema.js";
 import { DAY_MS } from "../lib/util.js";
-import { NAME_PROBLEMS, joinPage, visitorLang } from "./join-page.js";
+import { readForm } from "./http.js";
+import { COOKIES_BLOCKED, NAME_PROBLEMS, joinPage, keepsNoCookies, visitorLang } from "./join-page.js";
 import { checkAnswer } from "./passkeys.js";
 import { bearerOf, clearCookie, newToken, readCookie, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
 import { packOf } from "./packs.js";
 import {
   OWNER_MS,
   addPerson,
+  assistantLastUsed,
   endSessions,
   importOwner,
   liveInvite,
   logAccess,
   personOf,
   sessionOf,
+  setAssistantLastUsed,
   takeCode,
 } from "./trip/people.js";
 /**
@@ -29,6 +32,7 @@ import {
  * @typedef {{session: Session, person: Person}} SignedIn a session of a device, with its person
  */
 
+const MAX_FORM = 5000; // bytes, of the form of /join
 const TOUCH_MS = 15 * 60_000; // how often a device's last use is written down
 
 /* ---------- who is asking ---------- */
@@ -50,7 +54,7 @@ export async function authenticate(db, req, { tripId, now }) {
   };
   if (/^\/mcp(\/|$)/.test(pathname)) {
     const inAddress = pathname.split("/")[2]?.replace(/%7e/i, "~"); // some apps write ~ as %7E
-    return assistantWith(db, secretOf(bearer || inAddress));
+    return assistantWith(db, secretOf(bearer || inAddress), now);
   }
   if (bearer) {
     const isImport = req.method === "POST" && pathname === `/t/${tripId}/api/import`;
@@ -58,13 +62,15 @@ export async function authenticate(db, req, { tripId, now }) {
   }
   return personOnDevice(db, req, { tripId, now });
 }
-/** The assistant with this secret. @param {DB} db @param {string | null} secret */
-async function assistantWith(db, secret) {
+/** The assistant with this secret. Notes now and then that its address is in use, for the owner's list.
+ *  @param {DB} db @param {string | null} secret @param {number} now */
+async function assistantWith(db, secret, now) {
   if (!secret) return null;
   const tokenHash = await sha256(secret);
   const sql = "SELECT id, name FROM people WHERE token_hash = ? AND role = 'assistant' AND revoked_at IS NULL";
   const person = /** @type {any} */ (db.all(sql, tokenHash)[0]);
   if (!person) return null;
+  if ((assistantLastUsed(db, person.id) || 0) <= now - TOUCH_MS) setAssistantLastUsed(db, person.id, now);
   return { id: person.id, name: person.name, role: /** @type {const} */ ("assistant"), tokenHash };
 }
 /** The owner that an import token stands for. @param {DB} db @param {string | null} secret @param {number} now */
@@ -182,6 +188,15 @@ function openSession(db, req, { person, hash, here, now, passkeyAt = null, enrol
   logAccess(db, { now, by: person, action: "signin", person, changes: { device: [device, null] } });
   return here ? endSessions(db, here.person.id, now, { sessionId: here.session.id }) : [];
 }
+/** Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks, sign-ins in the history
+ *  longer. @param {DB} db @param {string} personId */
+const wasEverIn = (db, personId) =>
+  db.all(
+    `SELECT 1 FROM sessions WHERE person_id = ?1
+     UNION ALL SELECT 1 FROM activity WHERE doc_id = ?1 AND col = 'people' AND action = 'signin'
+     LIMIT 1`,
+    personId,
+  ).length > 0;
 /** The sessions of a person, the one unused longest first. (rowid: of two used at the same moment, the newer one stays.) */
 const devicesOf = (db, personId) =>
   /** @type {{id: string}[]} */ (
@@ -290,11 +305,14 @@ export async function join(req, { db, tripId, secret, now, broadcast, env }) {
   }
 
   if (!sameSite(req)) return Response.json(fail("bad_origin"), { status: 403 });
-  if (!(Number(req.headers.get("Content-Length") || 0) <= 5000))
-    return Response.json(fail("too_large"), { status: 413 });
-  const form = await req.formData().catch(() => null);
+  const form = await readForm(req, MAX_FORM);
+  if (form === "too large") return Response.json(fail("too_large"), { status: 413 });
   const name = form?.get("name");
   const once = form?.get("once");
+  if (keepsNoCookies(req, form)) {
+    const invite = liveInvite(db, inviteHash, now);
+    return invite ? show("invite", { invite, problem: COOKIES_BLOCKED, typed: name }) : deadLink();
+  }
   const here = await deviceSession(db, req, { tripId, now });
   const isOnce = typeof once === "string" && /^[\w-]{32}$/.test(once);
   const { token, hash: sessionHash } = await newToken(
@@ -343,6 +361,7 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
   const isForSomeone = !!invite.person_id;
   if (here && (!isForSomeone || (invite.person_id === here.person.id && !invite.enroll))) return { outcome: "already" };
 
+  const lang = visitorLang(db, req);
   const person = isForSomeone
     ? personOf(db, invite.person_id)
     : addPerson(db, {
@@ -350,7 +369,7 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
         now,
         name,
         role: invite.role,
-        lang: visitorLang(db, req),
+        lang,
         action: "joined",
       });
   if (!person) return { outcome: "dead" };
@@ -365,6 +384,10 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
     logFull(db, req, person, now);
     return { outcome: "full" };
   }
+  // The page of the invitation spoke the browser's language, so the trip does too when they come in for the first time,
+  // unless the owner chose another one for them than English. Later the choice is theirs.
+  if (person.lang === "en" && lang !== "en" && !wasEverIn(db, person.id))
+    db.run("UPDATE people SET lang = ? WHERE id = ?", lang, person.id);
   db.run("UPDATE invites SET uses = uses + 1 WHERE id = ?", invite.id);
   if (invite.enroll && person.owner_until)
     db.run("UPDATE people SET owner_until = ? WHERE id = ?", Math.max(person.owner_until, now + OWNER_MS), person.id);

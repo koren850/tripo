@@ -685,6 +685,7 @@
   "They need one to get in.": "Без него не войти.",
   "This browser can’t save the map.": "Этот браузер не может сохранить карту.",
   "This browser can’t use passkeys. Open the page in Safari, Chrome, Edge or Firefox, on a device with a screen lock.": "Этот браузер не поддерживает ключи доступа. Откройте страницу в Safari, Chrome, Edge или Firefox на устройстве с блокировкой экрана.",
+  "This browser doesn’t keep the sign-in. Allow cookies for this site, or open the link in another browser. The link still works.": "Этот браузер не сохраняет вход. Разрешите файлы cookie для этого сайта или откройте ссылку в другом браузере. Ссылка ещё работает.",
   "This code doesn’t work. It works once and for 10 minutes: make a new one on your other device.": "Код не подходит. Он работает один раз и 10 минут: создайте новый на другом своём устройстве.",
   "This device": "Это устройство",
   "This device already has your passkey.": "На этом устройстве уже есть ваш ключ доступа.",

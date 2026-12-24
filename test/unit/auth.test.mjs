@@ -7,6 +7,7 @@ import { CODE, LIMITS, REGISTRY_SQL, cookieName } from "../../lib/schema.js";
 import { authenticate, deviceName, join, renewCookie, signInWithCode, signInWithPasskey } from "../../worker/auth.js";
 import { SERVER_KEYS } from "../../worker/join-page.js";
 import { MAX_PASSKEYS, getOptions, passkeyHome, takeChallenge } from "../../worker/passkeys.js";
+import { readBody } from "../../worker/http.js";
 import { newToken, readCode } from "../../worker/tokens.js";
 import { countBytes, getMeta, setMeta } from "../../worker/trip/db.js";
 import * as P from "../../worker/trip/people.js";
@@ -19,6 +20,7 @@ const SITE = "https://trips.example";
 const TRIP = "trip01";
 const DAY = 86_400_000;
 const MIN = 60_000;
+const TEST_COOKIE = "__Secure-tm_test=1";
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605 Version/26.0 Mobile Safari/604.1";
 const ROUTES = Object.entries({ ...people.routes, ...invites.routes, ...me.routes, ...passkeys.routes }).map(
   ([k, handler]) => {
@@ -40,18 +42,22 @@ function site() {
       changes: JSON.parse(r.changes),
     }));
   s.device = (ua = UA) => {
-    const d = { cookie: null, last: null };
-    const headers = (more) => ({ "User-Agent": ua, ...(d.cookie ? { Cookie: `other=1; ${d.cookie}` } : {}), ...more });
+    const d = { cookie: null, last: null, test: null }; // test: the cookie of an invitation's page
+    const headers = (more) => {
+      const cookies = [d.cookie, d.test].filter(Boolean);
+      return { "User-Agent": ua, ...(cookies.length ? { Cookie: ["other=1", ...cookies].join("; ") } : {}), ...more };
+    };
     const keep = (res) => {
       const c = res.headers?.get("Set-Cookie") || res.cookie;
-      if (c) {
+      if (c?.startsWith(TEST_COOKIE)) d.test = c.split(";")[0];
+      else if (c) {
         d.last = c;
         d.cookie = /Max-Age=0/.test(c) ? null : c.split(";")[0];
       }
       return res;
     };
     d.req = (path, o = {}) => new Request(SITE + path, { ...o, headers: headers(o.headers) });
-    d.join = async (link, { method = "POST", name, once = "", headers: h } = {}) => {
+    d.join = async (link, { method = "POST", name, once = "", cookies = "", headers: h } = {}) => {
       const [tripId, secret] = new URL(link).pathname.split("/")[2].split("~");
       return keep(
         await join(
@@ -59,7 +65,13 @@ function site() {
             method,
             headers: { Origin: SITE, ...h },
             ...(method === "POST"
-              ? { body: new URLSearchParams({ ...(name === undefined ? {} : { name }), ...(once ? { once } : {}) }) }
+              ? {
+                  body: new URLSearchParams({
+                    ...(name === undefined ? {} : { name }),
+                    ...(once ? { once } : {}),
+                    ...(cookies ? { cookies } : {}),
+                  }),
+                }
               : {}),
           }),
           { db, tripId, secret, now: s.now, broadcast },
@@ -210,6 +222,148 @@ test("an invitation: looking uses nothing, joining uses it once", async () => {
   assert.equal((await d.api("GET", "people")).length, 2);
   assert.equal(P.passkeyNeed(s.db, await d.actor(), s.now), undefined, "nobody but owners is asked for a passkey");
   assert.equal((await s.device().join(r.join)).status, 404, "used");
+});
+
+/** The fields of an invitation's form, as the button sends them. */
+async function formOf(page) {
+  const html = await page.text();
+  return Object.fromEntries([...html.matchAll(/type="hidden" name="(\w+)" value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+}
+
+test("a browser that keeps no cookies uses nothing up: the page says so, and the link still works", async () => {
+  const s = site();
+  const o = await s.owner();
+  const personal = (await o.api("POST", "people", { name: "Ann", role: "member" })).join;
+  const group = (await o.api("POST", "invites", { role: "member", max_uses: 1 })).join;
+  const state = () =>
+    JSON.stringify(["people", "sessions", "invites", "activity"].map((t) => s.db.all(`SELECT * FROM ${t}`)));
+  for (const [link, name] of [
+    [personal, undefined],
+    [group, "Ben"],
+  ]) {
+    const before = state();
+    const d = s.device();
+    let page = await d.join(link, { method: "GET" });
+    assert.equal(
+      page.headers.get("Set-Cookie"),
+      `${TEST_COOKIE}; Max-Age=86400; Path=/join; Secure; HttpOnly; SameSite=Lax`,
+    );
+    for (let press = 0; press < 3; press++) {
+      d.test = null; // blocked
+      page = await d.join(link, { name, ...(await formOf(page)) });
+      const text = await page.clone().text();
+      assert.equal(page.status, 400);
+      assert.match(text, /role="alert">This browser doesn’t keep the sign-in\. Allow cookies.*The link still works\./);
+      if (name) assert.match(text, /value="Ben">/, "what was typed stays");
+      assert.ok(!text.includes("aria-invalid"), "nothing is wrong with the name");
+    }
+    assert.equal(state(), before);
+    // cookies allowed: the page as it is now, without loading it again
+    assert.equal((await d.join(link, { name, ...(await formOf(page)) })).status, 303);
+    assert.equal((await d.actor()).name, name || "Ann");
+    // a dead link is one, whatever the browser keeps
+    assert.equal((await s.device().join(link, { name: "Cleo", cookies: "1" })).status, 404);
+  }
+});
+
+test("an invitation opened, loaded again and pressed twice: one session, and only the page with the button sets its cookie", async () => {
+  const s = site();
+  const o = await s.owner();
+  const link = (await o.api("POST", "people", { name: "Ann", role: "member" })).join;
+  const d = s.device();
+  assert.equal((await d.join(link, { method: "HEAD" })).headers.get("Set-Cookie"), null);
+  await d.join(link, { method: "GET" });
+  const form = await formOf(await d.join(link, { method: "GET" }));
+  assert.equal(form.cookies, "1");
+  const [first, second] = [await d.join(link, form), await d.join(link, form)];
+  assert.deepEqual([first.status, second.status], [303, 303]);
+  assert.equal(s.db.all("SELECT * FROM sessions WHERE person_id = ?", s.person("Ann").id).length, 1);
+  assert.equal((await s.device().join(link, { method: "GET" })).headers.get("Set-Cookie"), null, "a dead link");
+});
+
+test("the form of an invitation is read up to its limit, also when it doesn't say how long it is", async () => {
+  const s = site();
+  const o = await s.owner();
+  const link = (await o.api("POST", "invites", { role: "member" })).join;
+  const [tripId, secret] = new URL(link).pathname.split("/")[2].split("~");
+  const send = async (length) => {
+    let read = 0;
+    const body = new ReadableStream({
+      pull(c) {
+        if (read >= length) return c.close();
+        const piece = new TextEncoder().encode(read ? "x".repeat(1000) : "name=Ben&x=".padEnd(1000, "x"));
+        read += piece.length;
+        c.enqueue(piece);
+      },
+    });
+    const headers = { Origin: SITE, "Content-Type": "application/x-www-form-urlencoded" };
+    const req = new Request(link, /** @type {any} */ ({ method: "POST", headers, body, duplex: "half" }));
+    assert.equal(req.headers.get("Content-Length"), null);
+    return { res: await join(req, { db: s.db, tripId, secret, now: s.now }), read };
+  };
+  const long = await send(5_000_000);
+  assert.deepEqual([long.res.status, (await long.res.json()).error], [413, "too_large"]);
+  assert.ok(long.read < 20_000, `${long.read} bytes were read`);
+  assert.equal(s.person("Ben"), undefined);
+  assert.equal((await send(4000)).res.status, 303);
+});
+
+test("small JSON bodies are read up to their limit, also when they don't say how long they are", async () => {
+  const read = async (length, max) => {
+    let sent = 0;
+    const body = new ReadableStream({
+      pull(c) {
+        if (sent >= length) return c.close();
+        const piece = new TextEncoder().encode(sent ? " ".repeat(1000) : '{"a":1}'.padEnd(1000));
+        sent += piece.length;
+        c.enqueue(piece);
+      },
+    });
+    const req = new Request(SITE, /** @type {any} */ ({ method: "POST", body, duplex: "half" }));
+    return { body: await readBody(req, max), sent };
+  };
+  assert.deepEqual((await read(10_000)).body, { a: 1 });
+  const long = await read(5_000_000);
+  assert.equal(long.body, null);
+  assert.ok(long.sent < 30_000, `${long.sent} bytes were read`);
+  assert.deepEqual((await read(20_000, 20_000)).body, { a: 1 });
+  assert.equal((await read(21_000, 20_000)).body, null);
+  const text = (body) => readBody(new Request(SITE, { method: "POST", body }));
+  assert.deepEqual(
+    [await text(""), await text("[1]"), await text("{"), await text('{"a":"é"}')],
+    [{}, null, null, { a: "é" }],
+  );
+});
+
+test("the trip opens in the language the invitation's page spoke: the first time, and only when nothing else was chosen", async () => {
+  const s = site();
+  const o = await s.owner();
+  const he = { "Accept-Language": "he-IL,he;q=0.9,en;q=0.5" };
+  const add = async (name, lang) => (await o.api("POST", "people", { name, role: "member", lang })).join;
+  const invite = async (name) => (await o.api("POST", "invites", { person: s.person(name).id })).join;
+  await s.device().join(await add("Zoe"), { headers: he });
+  assert.equal(s.person("Zoe").lang, "en", "a language the trip doesn't have");
+  s.db.run(
+    "INSERT INTO docs (col, id, data, updated_at) VALUES ('i18n', 'he', '{\"name\":\"עברית\",\"strings\":{}}', 0)",
+  );
+  const link = await add("Ann");
+  const d = s.device();
+  await d.join(link, { method: "GET", headers: he });
+  assert.equal(s.person("Ann").lang, "en", "looking changes nothing");
+  await d.join(link, { headers: he });
+  assert.equal(s.person("Ann").lang, "he");
+  await d.api("POST", "me", { lang: "en" });
+  await s.device().join(await invite("Ann"), { headers: he });
+  assert.equal(s.person("Ann").lang, "en", "a later sign-in never changes it");
+  s.now += 31 * DAY;
+  s.db.run("UPDATE sessions SET revoked_at = 1 WHERE person_id = ?", s.person("Ann").id);
+  P.purgeAccess(s.db, s.now);
+  await s.device().join(await invite("Ann"), { headers: he });
+  assert.equal(s.person("Ann").lang, "en", "nor when the first session is long gone");
+  await s.device().join(await add("Dan", "sk"), { headers: he });
+  assert.equal(s.person("Dan").lang, "sk", "what the owner chose stays");
+  await s.device().join(await add("Eva"), { headers: { "Accept-Language": "en-GB" } });
+  assert.equal(s.person("Eva").lang, "en");
 });
 
 test("two presses at once make one session", async () => {
@@ -549,6 +703,37 @@ test("connector tokens work on /mcp only, and nothing else works there", async (
   assert.ok(!(await (await guest(s, o, "Ann")).api("GET", "people")).some((p) => p.role === "assistant"));
   await o.api("DELETE", `people/${person.id}`);
   assert.equal(await ask(`/mcp/${next.token}`), null);
+});
+
+test("an owner sees when an assistant's address was used last, noted at most every 15 minutes", async () => {
+  const s = site();
+  const key = softPasskey();
+  const o = await s.owner(key);
+  const { token, person } = await o.api("POST", "people", { name: "Helper", role: "assistant" });
+  const use = (t = token) => authenticate(s.db, new Request(`${SITE}/mcp/${t}`), { tripId: TRIP, now: s.now });
+  const listed = async (d = o) => (await d.api("GET", "people")).find((p) => p.id === person.id);
+  assert.equal((await listed()).last_used, null, "never");
+  await use(`${token}x`);
+  assert.equal((await listed()).last_used, null, "a wrong address is no use of it");
+  const first = s.now;
+  await use();
+  s.now += 14 * MIN;
+  await use();
+  assert.equal((await listed()).last_used, first);
+  s.now += MIN;
+  await use();
+  assert.equal((await listed()).last_used, s.now);
+  await o.confirm(key);
+  const { token: next } = await o.api("POST", `people/${person.id}/token`);
+  assert.equal((await listed()).last_used, null, "a new address was never used");
+  await use();
+  assert.equal((await listed()).last_used, null, "nor is it used by the old one");
+  await use(next);
+  assert.equal((await listed()).last_used, s.now);
+  assert.ok(!("last_used" in (await o.api("GET", "people")).find((p) => p.name === "Olga")));
+  await o.api("DELETE", `people/${person.id}`);
+  assert.equal((await listed()).last_used, null);
+  assert.equal(s.db.all("SELECT 1 FROM meta WHERE k LIKE 'used:%'").length, 0);
 });
 
 test("only an owner manages people, and what matters asks for the passkey again", async () => {
