@@ -105,7 +105,11 @@ Two events on `window` reach the map from screens that don't know it. The map (`
 | `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
 
 **The back button.** While a screen other than the list is open, or the menu, the search or the filters over the list (`inside` in `web/src/data/store.ts`), there is one more entry in the browser's history, with `history.state.pt = 1`. The phone's back button takes it away, and the app closes what is on top. See
-`useBackButton` in `web/src/App.tsx`.
+`useBackButton` in `web/src/App.tsx`. Something that opens over a screen, or a step inside one, closes first when it says so with `useBackStep` (`web/src/lib/nav.ts`); every `Dialog` does.
+The app's other entries have `pt = 0`; one without a mark comes from a link to a place opened in this page, and is not a step back.
+
+**What was typed.** A place's form is kept as a draft. A screen whose text is kept nowhere (the settings, the trip info, the note of a meeting point) says so with `useAsks` (`web/src/lib/unsaved.ts`). Every way out of it goes
+through the store's actions (`leave` there), which then ask "Leave without saving?" first. So don't set `view` from a component that can be reached from another screen.
 
 ## For the tests
 The map puts these on `window`: `__map` (the Leaflet map), `__gl` (the MapLibre one), `__pinPts()` (which pins are drawn, and where) and `__mapCenter`. Only tests use them, with one exception: `__map` is

@@ -83,6 +83,9 @@ const typed = (now: Values, opened: Values, id: string | null) => {
   return what(now) !== what(opened);
 };
 
+/** The form that is open now, for a photo that was still on its way when this same form was left before. */
+let openNow: { id: string | null; change: (add: (v: Values) => Values) => void } | null = null;
+
 function Editor({ id, startOver }: { id: string | null; startOver: () => void }) {
   const t = useT();
   const role = useApp((s) => s.role), isOwner = role === "owner", places = useApp((s) => s.places), picking = useApp((s) => !!s.picking);
@@ -114,7 +117,34 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   useUnsaved(uploading > 0 || dirty); // Escape alone doesn't close it
   const now = JSON.stringify(values);
   useEffect(() => { if (!settled.current && (dirty || draftOf(id))) keepDraft(id, dirty ? { start, values } : null); }, [now]);
-  useEffect(() => () => { if (left.current && !settled.current) useApp.getState().toast(tt("Kept as a draft")); }, []);
+  useEffect(() => () => {
+    const { places, signedOut, deleted, toast } = useApp.getState();
+    if (!left.current || settled.current || signedOut || deleted) return;
+    toast(id && !places.has(id) ? tt("That place was deleted on another phone, so your change wasn’t saved.") : tt("Kept as a draft")); // (its draft can't be opened)
+  }, []);
+  /** A photo that has arrived after the form was left goes into its draft, or into the same form if that is open again.
+   *  false: this form is still there. */
+  const gone = useRef(false), held = useRef(values);
+  held.current = values;
+  useEffect(() => {
+    const me = openNow = { id, change: (add) => {
+      const v = add(held.current);
+      setImgs(v.imgs); if (v.img !== held.current.img) { setImg(v.img); setPhotoMsg(tt("Photo uploaded ✓")); }
+    } };
+    return () => { gone.current = true; if (openNow === me) openNow = null; };
+  }, []);
+  const late = (add: ((v: Values) => Values) | null) => {
+    if (!gone.current) return false;
+    const { places, signedOut, deleted, toast } = useApp.getState(), place = id ? places.get(id) : start, d = draftOf<Values>(id);
+    if (settled.current || signedOut || deleted) return true; // thrown away, and the photo with it; or nothing of the trip may stay here
+    if (!place) { toast(tt("That place was deleted on another phone, so your change wasn’t saved.")); return true; }
+    if (add && openNow?.id === id) { openNow.change(add); return true; }
+    // No draft, though there was one: saved or thrown away since. Those words don't come back: an edit gets the photo alone.
+    if (!add || (!id && !d && left.current)) { toast(tt("Upload failed")); return true; }
+    keepDraft(id, { start: d?.start || place, values: add(d?.values || formOf(place, id)) });
+    toast(tt("Kept as a draft"));
+    return true;
+  };
   /** Saved, deleted or thrown away: nothing to keep any more. */
   const settle = () => { settled.current = true; keepDraft(id, null); };
 
@@ -144,8 +174,8 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     const file = fileRef.current?.files?.[0];
     if (!file) return;
     setPhotoMsg(t("Uploading…")); setUploading((n) => n + 1);
-    try { const pid = await uploadPhoto(file); setImg("asset:" + pid); setPhotoMsg(t("Photo uploaded ✓")); }
-    catch (e: any) { setPhotoMsg(e?.code === "too_large" ? t("That photo is too large") : e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); }
+    try { const pid = await uploadPhoto(file), img = "asset:" + pid; if (late((v) => ({ ...v, img }))) return; setImg(img); setPhotoMsg(t("Photo uploaded ✓")); }
+    catch (e: any) { if (late(null)) return; setPhotoMsg(e?.code === "too_large" ? t("That photo is too large") : e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); }
     finally { setUploading((n) => n - 1); }
   };
 
@@ -155,8 +185,8 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     setUploading((n) => n + 1);
     try { for (const [i, file] of files.entries()) {
       setGalMsg(t("Uploading {n} of {total}…", { n: String(i + 1), total: String(files.length) }));
-      try { const pid = await uploadPhoto(file); setImgs((l) => [...l, "asset:" + pid].slice(0, MAX_GALLERY)); }
-      catch (e: any) { setGalMsg(e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); return; }
+      try { const pid = await uploadPhoto(file), more = (l: string[]) => [...l, "asset:" + pid].slice(0, MAX_GALLERY); if (!late((v) => ({ ...v, imgs: more(v.imgs) }))) setImgs(more); }
+      catch (e: any) { if (late(null)) return; setGalMsg(e?.code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed")); return; }
     }
     setGalMsg(""); } finally { setUploading((n) => n - 1); }
   };

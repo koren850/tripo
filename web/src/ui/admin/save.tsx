@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp, useDraft } from "../../data/store";
 import { rawTripDoc, saveTripConfig } from "../../data/sync";
+import { useAsks } from "../../lib/unsaved";
 import { t as tt, tk, useT } from "../../i18n";
 import { changes, clashes, theirsAndMine, typedOn, type Data } from "./merge";
 
@@ -16,10 +17,10 @@ const NAMES: Record<string, string> = {
   base: tk("Categories"), preset: tk("Style"),
 };
 
-/** Tell the app whether the open form holds edits, so that leaving it asks first (AdminView.tsx). */
+/** Tell the app whether the open form holds edits, so that leaving it asks first. */
 export function useUnsaved(unsaved: boolean) {
   useDraft(unsaved);
-  useEffect(() => { useApp.setState({ unsaved }); return () => useApp.setState({ unsaved: false, leaving: null }); }, [unsaved]);
+  useAsks(unsaved);
 }
 
 /** What a settings form holds. `sent()` just before a save; `answered(…)` shows what was saved, and keeps what was typed

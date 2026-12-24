@@ -51,8 +51,8 @@ export function TopBar() {
           <Icon n="search" sw={2.2} />
         </button>
         <button className={`sbtn fbtn${nfx ? " on" : ""}`} id="fOpen" aria-expanded={filtersOpen} aria-label={nfx ? t("Filters ({n} on)", { n: String(nfx) }) : t("Filters")}
-          onClick={() => { const s = useApp.getState(); const open = !s.filtersOpen || s.view !== "list"; useApp.setState({ filtersOpen: open, view: "list", sel: null }); s.expand(1);
-            if (open) setTimeout(() => { const list = document.getElementById("scroll"); if (list) list.scrollTop = 0; }); }} /* the filters are above the cards */>
+          onClick={() => { useApp.getState().toggleFilters(); const s = useApp.getState();
+            if (s.filtersOpen && s.view === "list") setTimeout(() => { const list = document.getElementById("scroll"); if (list) list.scrollTop = 0; }); }} /* the filters are above the cards */>
           <Icon n="filter" sw={2.2} />{nfx > 0 && <b className="fn">{nfx}</b>}
         </button>
         <div className="chips" id="chips" role="toolbar" aria-label={t("Filter places")}>
@@ -109,9 +109,7 @@ function SearchHelp({ q }: { q: string }) {
   if (!hits.length) return null;
   return (
     <div className="chips row2" id="jump" aria-label={t("Open a category")}>
-      {hits.slice(0, 6).map(([c, k, label]) => <button key={c + k} className="chip sm" style={{ ["--cc" as string]: col(c) }} onClick={() => {
-        const s = useApp.getState(); useApp.setState({ q: "", searching: false }); if (s.cat !== c) s.setCat(c); if (k) useApp.getState().setSub(k);
-      }}><i style={{ background: col(c) }} />{label} →</button>)}
+      {hits.slice(0, 6).map(([c, k, label]) => <button key={c + k} className="chip sm" style={{ ["--cc" as string]: col(c) }} onClick={() => useApp.getState().openCat(c, k)}><i style={{ background: col(c) }} />{label} →</button>)}
     </div>
   );
 }

@@ -48,7 +48,7 @@ function MeetBanner() {
   if (!live.length) return null;
   return (
     <div className="meetbar" role="region" aria-label={t("Where to meet")}>
-      {live.map((m) => <button key={m.id} className="meetrow" onClick={() => useApp.setState({ view: "meet", meetSel: m.id, snap: 2 })}>📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}{m.note ? ` · ${m.note}` : ""}</button>)}
+      {live.map((m) => <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}{m.note ? ` · ${m.note}` : ""}</button>)}
     </div>
   );
 }
