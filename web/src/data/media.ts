@@ -47,7 +47,7 @@ export async function uploadPhoto(file: File): Promise<string> {
   const r = await fetch(api("upload"), { method: "POST", body: fd, credentials: "same-origin", signal: AbortSignal.timeout(120_000) }); // (the form can't be saved while this runs)
   const j = await r.json().catch(() => null);
   if (!r.ok || !j?.id) { const code = j?.error || (r.status === 413 ? "too_large" : "failed"); throw Object.assign(new Error(code), { code }); }
-  try { // it is here already: no need to fetch it back
+  if (!gone()) try { // it is here already: no need to fetch it back
     const c = await caches.open(photoCache());
     await Promise.all([c.put(url(j.id), new Response(full)), c.put(url(`${j.id}-s`), new Response(small))]);
   } catch {}
@@ -65,7 +65,7 @@ export function photosToKeep(places: Iterable<Pictured>): string[] {
   return [...new Set([...[...main, ...gallery].map((id) => `${id}-s`), ...main])];
 }
 
-let pack = 200; // photos asked for at once; an answer holds about 4 MB of them. Fewer after one that didn't come in time
+let pack = 200; // photos asked for at once; an answer holds about 4 MB of them. Fewer after one that took too long
 const DAY = 86_400_000;
 const gone = () => { const s = useApp.getState(); return s.signedOut || s.deleted; };
 /** Photos the trip doesn't have (id → when it said so): asked for again a day later, not at every start. */
@@ -106,7 +106,10 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
           got++;
         }
         todo.unshift(...asked); // didn't fit in this answer: the next one
-      } catch { if (end === "all") end = "later"; pack = Math.max(10, pack >> 2); } // offline, or the connection dropped or is slow
+      } catch (e) { // offline, or the connection dropped or is slow
+        if (end === "all") end = "later";
+        if ((e as Error)?.name === "TimeoutError") pack = Math.min(pack, Math.max(10, ids.length >> 2)); // (only then: many small requests use up the free plan)
+      }
     }
   };
   await Promise.all([worker(), worker()]);
@@ -133,10 +136,10 @@ async function run(): Promise<boolean> {
   // One tab at a time does this for the trip. That one may be closed half-way.
   const { got, end } = navigator.locks ? await navigator.locks.request(photoCache(), { ifAvailable: true }, async (l) => (l ? savePhotos() : { got: 0, end: "later" as End })) : await savePhotos();
   if (gone()) return false;
-  if (end !== "all") return end === "later";
+  if (end !== "all" || !got) return end === "later"; // (nothing came: the first download, which asks on mobile data, may be still ahead)
   const first = local.get("offline") !== "1";
   local.set("offline", "1");
-  if (got) sayLater(first ? t("Photos saved for offline ✓") : tn(got, "Updated {n} photo", "Updated {n} photos"));
+  sayLater(first ? t("Photos saved for offline ✓") : tn(got, "Updated {n} photo", "Updated {n} photos"));
   return false;
 }
 /** News that can wait: never in place of a message that is being read, such as where someone wants to meet. */
