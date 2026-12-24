@@ -1,8 +1,11 @@
 // What the map shows first: where most of the trip happens, so close that its pins can be told apart. Day trips far from
 // there stay off the screen, one zoom out away. A trip whose places lie apart as they are is shown whole. Pure maths, no map.
+
+/** A point on the earth. */
 export type Spot = { lat: number; lng: number };
 /** w, h: the free part of the screen, in pixels. min, max: the zooms to stay between. */
 export type Screen = { w: number; h: number; min: number; max: number };
+/** What to look at: the middle of the screen, and the zoom. */
 export type Look = Spot & { zoom: number };
 type Dot = { x: number; y: number };
 

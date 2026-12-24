@@ -1,13 +1,12 @@
 // Which places the list and map show right now: category, sub-category, filters, search and sort, computed once per
 // change in App and shared through a React context.
-import { useLangKey } from "../i18n";
 import { createContext, useContext, useMemo } from "react";
-import { useApp } from "../data/store";
-import { parseQuery, score } from "./search";
-import { walk, type Place, isStay, forWho, byAssistant, QUICK, catOf } from "./places";
+import { useLangKey } from "../i18n";
+import { useApp, type Fx, type Sort } from "../data/store";
 import { useLoc } from "./locate";
+import { QUICK, byAssistant, catOf, forWho, isStay, walk, type Place } from "./places";
 import { useGroup, useRoster } from "./roster";
-import type { Fx, Sort } from "../data/store";
+import { parseQuery, score } from "./search";
 
 /** Filters (who it suits, by person id, + the quick filters): apply to the list, the map and search alike. */
 export const passFx = (p: Place, f: Fx) =>
@@ -15,7 +14,11 @@ export const passFx = (p: Place, f: Fx) =>
 
 /** [id, place] */
 export type Row = [string, Place];
-type By = { near: (r: Row) => number; wants: (id: string) => number };
+/** What the orders need to know. near: how far, in metres. wants: how many people want to go. */
+type By = { near: (row: Row) => number; wants: (id: string) => number };
+/** For sorting: yes comes before no, or after it. */
+const yesFirst = (a: unknown, b: unknown) => Number(!!b) - Number(!!a);
+const yesLast = (a: unknown, b: unknown) => Number(!!a) - Number(!!b);
 /** The orders of the list. Every one ends with the distance, so equal places never jump around. */
 export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number> = {
   near:
@@ -29,13 +32,13 @@ export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number
   want:
     ({ near, wants }) =>
     (a, b) =>
-      wants(b[0]) - wants(a[0]) || +!!b[1].must - +!!a[1].must || near(a) - near(b),
+      wants(b[0]) - wants(a[0]) || yesFirst(a[1].must, b[1].must) || near(a) - near(b),
   book:
     ({ near }) =>
     (a, b) =>
-      +!!a[1].booked - +!!b[1].booked ||
+      yesLast(a[1].booked, b[1].booked) || // still to book: first
       (a[1].bookPri ?? 9) - (b[1].bookPri ?? 9) ||
-      +!!b[1].must - +!!a[1].must ||
+      yesFirst(a[1].must, b[1].must) ||
       near(a) - near(b),
 };
 type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery> };
@@ -43,6 +46,19 @@ type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery> };
 export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery("") });
 /** The visible places, computed once in App and shared (map, list header and list). */
 export const useVisible = () => useContext(VisibleContext);
+
+/** The chips that are no category, but a group of places from all of them. */
+const GROUPS: Record<string, (p: Place) => boolean> = {
+  all: () => true,
+  must: (p) => !!p.must,
+  book: (p) => !!p.book,
+  claude: byAssistant,
+};
+/** Whether a place belongs to the open chips. (A hidden category's places show under the first.) */
+const inCategory = (p: Place, cat: string, sub: string) =>
+  (Object.hasOwn(GROUPS, cat) ? GROUPS[cat](p) : catOf(p.cat) === cat) && (!sub || p.sub === sub);
+/** Further than anything: a place whose distance isn't known comes last. */
+const UNKNOWN = 9e9;
 
 /** The places the list and the map show, sorted, plus search scores. Call once (App). */
 export function useComputeVisible(): Visible {
@@ -63,33 +79,28 @@ export function useComputeVisible(): Visible {
   const from = useLoc((s) => s.from); // walk() measures from the phone while its location shows
   const query = useMemo(() => parseQuery(q), [q]);
   return useMemo(() => {
+    const searching = query.words.length > 0;
     const scores = new Map<string, number>();
-    const dist = new Map<string, number>();
+    const distances = new Map<string, number>();
     const rows: Row[] = [];
     for (const [id, p] of places) {
       if (isStay(p)) continue;
       if (hideDone && p.done) continue;
       if (hideClaude && byAssistant(p) && cat !== "claude") continue;
       if (!passFx(p, fx)) continue;
-      if (query.words.length) {
-        const sc = score(p, query);
-        if (!sc) continue;
-        scores.set(id, sc);
-        rows.push([id, p]);
-        continue;
-      }
-      if (cat === "must" && !p.must) continue;
-      if (cat === "book" && !p.book) continue;
-      if (cat === "claude" && !byAssistant(p)) continue;
-      if (!["all", "must", "book", "claude"].includes(cat) && catOf(p.cat) !== cat) continue; // (a hidden category's places show under the first)
-      if (sub && p.sub !== sub) continue;
+      if (searching) {
+        // (a search looks in all categories)
+        const points = score(p, query);
+        if (!points) continue;
+        scores.set(id, points);
+      } else if (!inCategory(p, cat, sub)) continue;
       rows.push([id, p]);
     }
-    for (const [id, p] of rows) dist.set(id, walk(p) ?? 9e9);
-    const by: By = { near: ([id]) => dist.get(id)!, wants: (id) => marks?.get(id)?.length || 0 };
-    const order = ORDER[cat === "book" && !query.words.length ? "book" : sortBy](by);
-    const base = (x: Row, y: Row) => +!!x[1].done - +!!y[1].done || order(x, y); // done places sink
-    rows.sort(query.words.length ? (x, y) => (scores.get(y[0]) || 0) - (scores.get(x[0]) || 0) || base(x, y) : base);
+    for (const [id, p] of rows) distances.set(id, walk(p) ?? UNKNOWN);
+    const by: By = { near: ([id]) => distances.get(id)!, wants: (id) => marks?.get(id)?.length || 0 };
+    const order = ORDER[cat === "book" && !searching ? "book" : sortBy](by);
+    const points = ([id]: Row) => scores.get(id) || 0; // all 0 without a search
+    rows.sort((a, b) => points(b) - points(a) || yesLast(a[1].done, b[1].done) || order(a, b)); // done places sink
     return { rows, query };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, cat, sub, fx, sortBy, marks, query, hideDone, hideClaude, homeId, from, lang, people]);

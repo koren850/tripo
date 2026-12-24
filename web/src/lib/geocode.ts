@@ -2,8 +2,8 @@
 // (the public server is for light use). The server is set in lib/geo.js (GEOCODER); setGeocoder swaps the provider.
 import { GEOCODER, type Bounds, type LatLng } from "../../../lib/geo.js";
 
-/** bounds: how far a town, region or country reaches (a single address has none). kind: "city", "state", "country", "house"…
- *  tag: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
+/** A place that was found. bounds: how far a town, region or country reaches (a single address has none). kind: "city",
+ *  "state", "country", "house"… tag: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
 export type Found = {
   name: string;
   address: string;
@@ -24,6 +24,27 @@ export class GeocodeError extends Error {
   }
 }
 
+/** One of Photon's answers. Empty: it has no name or no position. */
+function foundIn(feature: any): Found[] {
+  const [lng, lat] = feature?.geometry?.coordinates || [];
+  const p = feature?.properties || {};
+  const street = [p.street, p.housenumber].filter(Boolean).join(" ");
+  const name = String(p.name || street || p.city || "");
+  if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+  const town = [p.postcode, p.city].filter(Boolean).join(" ");
+  const address = [street, town, p.country].filter((part) => part && part !== name).join(", ");
+  const found: Found = { name, address, lat, lng };
+  const [west, north, east, south] = Array.isArray(p.extent) ? p.extent.map(Number) : [];
+  // (not across the 180° meridian)
+  if ([south, west, north, east].every(Number.isFinite) && south < north && west < east)
+    found.bounds = [
+      [south, west],
+      [north, east],
+    ];
+  if (typeof p.type === "string") found.kind = p.type;
+  if (p.osm_key && p.osm_value) found.tag = `${p.osm_key}=${p.osm_value}`;
+  return [found];
+}
 /** Photon (https://github.com/komoot/photon). */
 const photon: Geocoder = async (q, near) => {
   const url = new URL(GEOCODER.url);
@@ -46,34 +67,7 @@ const photon: Geocoder = async (q, near) => {
   if (!res.ok) throw new GeocodeError([403, 429, 503].includes(res.status) ? "busy" : "failed");
   const data = await res.json().catch(() => null);
   if (!Array.isArray(data?.features)) throw new GeocodeError("failed");
-  return data.features.flatMap((f: any): Found[] => {
-    const [lng, lat] = f?.geometry?.coordinates || [];
-    const p = f?.properties || {};
-    const street = [p.street, p.housenumber].filter(Boolean).join(" ");
-    const name = String(p.name || street || p.city || "");
-    if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-    const parts = [street, [p.postcode, p.city].filter(Boolean).join(" "), p.country].filter((x) => x && x !== name);
-    const [w, n, e, s] = Array.isArray(p.extent) ? p.extent.map(Number) : [];
-    const box = [s, w, n, e].every(Number.isFinite) && s < n && w < e; // (not across the 180° meridian)
-    return [
-      {
-        name,
-        address: parts.join(", "),
-        lat,
-        lng,
-        ...(box
-          ? {
-              bounds: [
-                [s, w],
-                [n, e],
-              ] as Bounds,
-            }
-          : {}),
-        ...(typeof p.type === "string" ? { kind: p.type } : {}),
-        ...(p.osm_key && p.osm_value ? { tag: `${p.osm_key}=${p.osm_value}` } : {}),
-      },
-    ];
-  });
+  return data.features.flatMap(foundIn);
 };
 
 let provider = photon;
@@ -84,11 +78,14 @@ export const setGeocoder = (g: Geocoder) => {
   restUntil = 0;
 };
 
+/* ---------- searching ---------- */
 // Easy on the public server: the same question is asked once, two questions never within a second, and after "slow down"
 // nothing for a minute, however often the button is pressed.
 const kept = new Map<string, Found[]>();
+/** How many answers are kept. */
+const KEEP = 30;
 let restUntil = 0;
-let next = 0;
+let nextAt = 0;
 /** near: results close to this point come first. Fewer than two characters find nothing (and ask nothing). */
 export async function search(q: string, near?: LatLng): Promise<Found[]> {
   const words = q.trim().replace(/\s+/g, " ").slice(0, 200);
@@ -97,13 +94,13 @@ export async function search(q: string, near?: LatLng): Promise<Found[]> {
   const had = kept.get(key);
   if (had) return had;
   if (Date.now() < restUntil) throw new GeocodeError("busy");
-  const wait = next - Date.now();
-  next = Math.max(next, Date.now()) + 1000;
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  const wait = nextAt - Date.now();
+  nextAt = Math.max(nextAt, Date.now()) + 1000;
+  if (wait > 0) await new Promise((done) => setTimeout(done, wait));
   try {
     const found = await provider(words, near);
     kept.set(key, found);
-    if (kept.size > 30) kept.delete(kept.keys().next().value!);
+    if (kept.size > KEEP) kept.delete(kept.keys().next().value!); // the oldest
     return found;
   } catch (e) {
     if (e instanceof GeocodeError && e.code === "busy") restUntil = Date.now() + 60_000;

@@ -1,5 +1,6 @@
 // Shared between the drawer and the map: how much of the screen the drawer covers right now.
 import { useSyncExternalStore } from "react";
+
 /** From this width on, the list stands beside the map and not over it. */
 export const WIDE = 860;
 /** Whether the screen is that wide now. */
@@ -14,11 +15,13 @@ export const sheetVisible = () => (isWide() ? 0 : visible);
 export const setSheetVisible = (v: number) => {
   visible = v;
 };
-/** The drawer's visible height in a position: snap 0 is closed, 1 half open, 2 full. */
-export const visFor = (snap: number, sheetH: number, closed: number) =>
-  snap >= 2 ? sheetH : snap <= 0 ? closed : Math.min(sheetH, half());
 /** The drawer's height when it is half open. */
 const half = () => Math.max(140, Math.round(innerHeight * 0.5));
+/** The drawer's visible height in a position: snap 0 is closed, 1 half open, 2 full. */
+export const visFor = (snap: number, sheetH: number, closed: number) => {
+  if (snap >= 2) return sheetH;
+  return snap <= 0 ? closed : Math.min(sheetH, half());
+};
 /** What lies over the edges of the map, in pixels: the chips, the buttons, and the list (the drawer half open, whatever it
  *  is now, so that moving it never moves the map). The rest is where the trip's area and its pins have to fit. */
 export const edges = () =>

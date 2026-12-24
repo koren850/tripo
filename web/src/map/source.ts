@@ -118,12 +118,34 @@ const outdoors = (dark: boolean, name: unknown): Layer[] => [
 /** Names in the reader's language, else in Latin letters, else as written there: one line, not two languages at once. */
 const nameIn = (lang: string) => ["coalesce", ["get", `name:${lang}`], ["get", "name:latin"], ["get", "name"]];
 
+/** What of the stock styles isn't drawn: the world's relief picture (only below zoom 7), and 3D buildings: this map never
+ *  tilts, and drawing every house in 3D costs a phone a lot for nothing. */
+const isDrawn = (layer: LayerSpecification) =>
+  !("source" in layer && layer.source === "ne2_shaded") && layer.type !== "fill-extrusion";
+
+/** Our changes to one layer of a stock style. name: how names are written. */
+function changeLayer(layer: Layer, dark: boolean, name: unknown) {
+  if (layer.id === "building") delete layer.maxzoom; // Liberty's flat ones stop where its 3D ones start
+  const label = layer.layout?.["text-field"];
+  if (label && JSON.stringify(label).includes("name")) layer.layout!["text-field"] = name;
+  // Liberty compares this number without checking that it is there, and MapLibre warns about each road without one.
+  if ("filter" in layer && layer.filter)
+    layer.filter = JSON.parse(
+      JSON.stringify(layer.filter).replaceAll('["get","ref_length"]', '["coalesce",["get","ref_length"],99]'),
+    );
+  if (!dark) return;
+  const change = DARK[layer.id];
+  if (change?.paint) layer.paint = { ...layer.paint, ...change.paint };
+  if (change?.layout) layer.layout = { ...layer.layout, ...change.layout };
+  if (layer.layout?.["text-transform"]) delete layer.layout["text-transform"]; // capitals are harder to read
+}
+
 function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
-  const s = structuredClone(dark ? fiord : liberty) as unknown as StyleSpecification;
+  const made = structuredClone(dark ? fiord : liberty) as unknown as StyleSpecification;
   const name = nameIn(lang);
-  s.glyphs = "tm://font/{fontstack}/{range}";
-  s.sprite = "tm://sprite/ofm";
-  s.sources = {
+  made.glyphs = "tm://font/{fontstack}/{range}";
+  made.sprite = "tm://sprite/ofm";
+  made.sources = {
     openmaptiles: {
       type: "vector",
       tiles: ["tm://t/{z}/{x}/{y}"],
@@ -131,25 +153,10 @@ function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
       attribution: SOURCE.attribution,
     },
   };
-  // Without the world's relief picture (only below zoom 7), and with flat buildings: this map never tilts, and drawing
-  // every house in 3D costs a phone a lot for nothing.
-  s.layers = s.layers.filter((l) => !("source" in l && l.source === "ne2_shaded") && l.type !== "fill-extrusion");
-  for (const l of s.layers as Layer[]) {
-    if (l.id === "building") delete l.maxzoom; // Liberty's flat ones stop where its 3D ones start
-    const f = l.layout?.["text-field"];
-    if (f && JSON.stringify(f).includes("name")) l.layout!["text-field"] = name;
-    // Liberty compares this number without checking that it is there, and MapLibre warns about each road without one.
-    if ("filter" in l && l.filter)
-      l.filter = JSON.parse(
-        JSON.stringify(l.filter).replaceAll('["get","ref_length"]', '["coalesce",["get","ref_length"],99]'),
-      );
-    const c = dark ? DARK[l.id] : undefined;
-    if (c?.paint) l.paint = { ...l.paint, ...c.paint };
-    if (c?.layout) l.layout = { ...l.layout, ...c.layout };
-    if (dark && l.layout?.["text-transform"]) delete l.layout["text-transform"]; // capitals are harder to read
-  }
-  if (topo) s.layers.push(...outdoors(dark, name));
-  return s;
+  made.layers = made.layers.filter(isDrawn);
+  for (const layer of made.layers as Layer[]) changeLayer(layer, dark, name);
+  if (topo) made.layers.push(...outdoors(dark, name));
+  return made;
 }
 
 /** The one in use: OpenFreeMap. */
