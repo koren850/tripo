@@ -1,7 +1,7 @@
 // The list: its heading, meeting points, filters, the order, the cards, and the done places folded at its end.
 import { Tripo } from "../Tripo";
 import { Suspense, lazy, useEffect, useState, type KeyboardEvent } from "react";
-import { useApp, prefs, fxCount, NO_FX, type Sort } from "../../data/store";
+import { useApp, prefs, filterCount, NO_FILTERS, type Sort } from "../../data/store";
 import { pull } from "../../data/sync";
 import { useVisible, type Row } from "../../lib/visible";
 import { hasStart, origin } from "../../lib/places";
@@ -141,15 +141,15 @@ function SortLine() {
 /** Nothing to show: why, and what helps. */
 function Empty() {
   const t = useT();
-  const fx = useApp((s) => s.fx);
+  const filters = useApp((s) => s.filters);
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
   const places = useApp((s) => s.places.size);
   const hidden = useApp((s) => s.hideDone || (s.hideClaude && s.assistant));
   const canEdit = useApp((s) => mayEdit(s.role));
-  const filtered = fxCount(fx) > 0 || (hidden && places > 0);
-  const unfiltered = { fx: NO_FX, hideDone: false, hideClaude: false }; // (a search looks only at what the filters let through)
+  const filtered = filterCount(filters) > 0 || (hidden && places > 0);
+  const unfiltered = { filters: NO_FILTERS, hideDone: false, hideClaude: false }; // (a search looks only at what the filters let through)
   const button = (label: string, state: Partial<ReturnType<typeof useApp.getState>>) => (
     <p>
       <button className="btn" onClick={() => useApp.setState(state)}>

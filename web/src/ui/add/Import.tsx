@@ -1,7 +1,7 @@
 // Importing places from a file (lib/importers.ts reads it on this phone): choose the file, look at what is in it, take what
 // fits, and take the whole import back if it was wrong. Nothing is added before the person says so.
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { NO_FX, useApp } from "../../data/store";
+import { NO_FILTERS, useApp } from "../../data/store";
 import { db, rawTripConfig } from "../../data/sync";
 import { ImportError, MAX_PLACES, readPlaces } from "../../lib/importers";
 import { CATS, SUBS, catName, hasPos, subName, type Place } from "../../lib/places";
@@ -392,7 +392,7 @@ function Done({ batch, n, owner, onMore }: { batch: string; n: number; owner: bo
             className="btn primary"
             id="i-show"
             onClick={() => {
-              useApp.setState({ view: "list", sel: null, cat: "all", sub: "", q: "", fx: NO_FX, snap: 1 });
+              useApp.setState({ view: "list", sel: null, cat: "all", sub: "", q: "", filters: NO_FILTERS, snap: 1 });
               showAll(left.map((id) => all.get(id)!).filter(hasPos));
             }}
           >

@@ -34,7 +34,7 @@ const {
 const { mayEdit, mayNote, nameOf, namesOf, present } = await import("../../web/src/lib/roster.ts");
 const { liveMeets } = await import("../../web/src/lib/meets.ts");
 const { parseQuery, score } = await import("../../web/src/lib/search.ts");
-const { passFx } = await import("../../web/src/lib/visible.ts");
+const { passesFilters } = await import("../../web/src/lib/visible.ts");
 
 const people = (...names) =>
   useApp.setState({ roster: names.map((name, i) => ({ id: `p${i + 1}`, name })), meId: "p1" });
@@ -71,8 +71,8 @@ test("search finds a place by the names of the people it suits; the filter goes 
   const p = { name: "Miradouro", cat: "sight", for: ["p2"] };
   assert.ok(score(p, parseQuery("ben")) > 0);
   assert.equal(score(p, parseQuery("p2")), 0);
-  assert.equal(passFx(p, { who: "p2" }), true);
-  assert.equal(passFx(p, { who: "p1" }), false);
+  assert.equal(passesFilters(p, { who: "p2" }), true);
+  assert.equal(passesFilters(p, { who: "p1" }), false);
 });
 
 test("meet pins: not expired, and only of people who are here", () => {

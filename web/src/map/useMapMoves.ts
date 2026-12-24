@@ -3,7 +3,7 @@
 // has moved the map, it stays where they left it until they ask for something.
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import { fxCount, useApp } from "../data/store";
+import { filterCount, useApp } from "../data/store";
 import { edges, still } from "../lib/layout";
 import { letGo } from "../lib/locate";
 import { HOME, hasPos, hasStart, type Place } from "../lib/places";
@@ -80,8 +80,8 @@ export function useShowPlaces(parts: MapParts) {
   const q = useApp((s) => s.q);
   const stay = homeId ? places.get(homeId) : null;
   const show = () => {
-    const { cat, sub, fx, q } = useApp.getState();
-    const everything = cat === "all" && !sub && !q && !fxCount(fx);
+    const { cat, sub, filters, q } = useApp.getState();
+    const everything = cat === "all" && !sub && !q && !filterCount(filters);
     if (everything) lookAround(parts.map, rows, stay);
     else showAll(parts.map, rows);
   };

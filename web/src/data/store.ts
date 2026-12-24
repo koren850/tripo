@@ -11,11 +11,11 @@ import { local } from "./here";
 import { isLow } from "../lib/layout";
 
 /** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
-export type Fx = { who: string; [quick: string]: string | boolean };
+export type Filters = { who: string; [quick: string]: string | boolean };
 /** No filter is on. */
-export const NO_FX: Fx = { who: "" };
+export const NO_FILTERS: Filters = { who: "" };
 /** How many filters are on. */
-export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.key]).length;
+export const filterCount = (f: Filters) => +!!f.who + QUICK.filter((q) => f[q.key]).length;
 /** The screens in the drawer. */
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
@@ -84,7 +84,7 @@ type State = {
   formSnap: number; // how high the drawer was before the form
   cat: string;
   sub: string; // sub-category within cat ("" = all)
-  fx: Fx; // quick filters across categories
+  filters: Filters; // quick filters across categories
   filtersOpen: boolean;
   sort: Sort;
   q: string;
@@ -123,7 +123,7 @@ type State = {
   setCat: (c: string) => void;
   setSub: (s: string) => void;
   openCat: (c: string, sub: string) => void;
-  setFx: (f: Record<string, string | boolean>) => void;
+  setFilters: (f: Record<string, string | boolean>) => void;
   setQ: (q: string) => void;
   setSnap: (n: number) => void;
   expand: (n: number) => void;
@@ -192,7 +192,7 @@ export const useApp = create<State>((set, get) => {
     cameBy: "menu",
     cat: "all",
     sub: "",
-    fx: NO_FX,
+    filters: NO_FILTERS,
     filtersOpen: false,
     sort: "near",
     q: "",
@@ -290,7 +290,8 @@ export const useApp = create<State>((set, get) => {
       leave(() => set((s) => ({ sub: s.sub === sub ? "" : sub, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
     openCat: (cat, sub) =>
       leave(() => set((s) => ({ cat, sub, q: "", searching: false, view: "list", sel: null, fitTick: s.fitTick + 1 }))), // found by the search
-    setFx: (f) => leave(() => set((s) => ({ fx: { ...s.fx, ...f }, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
+    setFilters: (f) =>
+      leave(() => set((s) => ({ filters: { ...s.filters, ...f }, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
     setQ: (q) =>
       leave(() => set((s) => ({ q, view: "list", sel: s.view === "list" ? s.sel : null, snap: Math.max(s.snap, 1) }))),
     toggleFilters: () =>

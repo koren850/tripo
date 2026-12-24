@@ -79,7 +79,7 @@ const EVENTS = {
   category: [() => true, (r) => s().setCat(r(["all", "food"]))],
   sub: [() => true, () => s().setSub("local")],
   found: [() => s().searching, (r) => s().openCat("food", r(["", "local"]))], // a category the search offers
-  filter: [() => true, (r) => s().setFx({ who: r(["", "p1"]) })],
+  filter: [() => true, (r) => s().setFilters({ who: r(["", "p1"]) })],
   filters: [() => true, () => s().toggleFilters()],
   search: [
     () => true,

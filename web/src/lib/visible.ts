@@ -2,14 +2,14 @@
 // change in App and shared through a React context.
 import { createContext, useContext, useMemo } from "react";
 import { useLangKey } from "../i18n";
-import { useApp, type Fx, type Sort } from "../data/store";
+import { useApp, type Filters, type Sort } from "../data/store";
 import { useLoc } from "./locate";
 import { QUICK, byAssistant, catOf, forWho, isStay, walkingDistance, type Place } from "./places";
 import { useGroup, useRoster } from "./roster";
 import { parseQuery, score } from "./search";
 
 /** Filters (who it suits, by person id, + the quick filters): apply to the list, the map and search alike. */
-export const passFx = (p: Place, f: Fx) =>
+export const passesFilters = (p: Place, f: Filters) =>
   (!f.who || forWho(p).includes(f.who)) && QUICK.every((q) => !f[q.key] || q.test(p));
 
 /** [id, place] */
@@ -69,7 +69,7 @@ export function useComputeVisible(): Visible {
   const places = useApp((s) => s.places);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
-  const fx = useApp((s) => s.fx);
+  const filters = useApp((s) => s.filters);
   const q = useApp((s) => s.q);
   const hideDone = useApp((s) => s.hideDone);
   const hideClaude = useApp((s) => s.hideClaude && s.assistant);
@@ -87,7 +87,7 @@ export function useComputeVisible(): Visible {
       if (isStay(p)) continue;
       if (hideDone && p.done) continue;
       if (hideClaude && byAssistant(p) && cat !== "claude") continue;
-      if (!passFx(p, fx)) continue;
+      if (!passesFilters(p, filters)) continue;
       if (searching) {
         // (a search looks in all categories)
         const points = score(p, query);
@@ -103,5 +103,5 @@ export function useComputeVisible(): Visible {
     rows.sort((a, b) => points(b) - points(a) || yesLast(a[1].done, b[1].done) || order(a, b)); // done places sink
     return { rows, query };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, cat, sub, fx, sortBy, marks, query, hideDone, hideClaude, homeId, from, lang, people]);
+  }, [places, cat, sub, filters, sortBy, marks, query, hideDone, hideClaude, homeId, from, lang, people]);
 }

@@ -331,7 +331,7 @@ const ownFilter = (filter: TripFilter): Quick => {
   return { key: `f_${key}`, emoji, label, own: filter, test };
 };
 /** The "Only" quick filters, in the order shown: the built-in ones, then the trip's own (e.g. 🎄 Christmas on a December
- *  trip). A filter only appears when some place of the trip passes it. Keys are the on/off switches in the store (Fx). */
+ *  trip). A filter only appears when some place of the trip passes it. Keys are the on/off switches in the store (Filters). */
 export let QUICK: Quick[] = [...BUILT_IN];
 /** Its name in the person's language. */
 export const quickLabel = (q: Quick) => q.own?.tr?.[lang()] || t(q.label);

@@ -1,6 +1,6 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
 import { Fragment, useMemo } from "react";
-import { useApp, prefs, fxCount, NO_FX } from "../../data/store";
+import { useApp, prefs, filterCount, NO_FILTERS } from "../../data/store";
 import { QUICK, byAssistant, quickLabel, forWho } from "../../lib/places";
 import { nameOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { useT } from "../../i18n";
@@ -8,19 +8,19 @@ import { useT } from "../../i18n";
 /** The quick filters this trip has places for (an active one always stays, so it can be turned off). */
 export function useQuick() {
   const places = useApp((s) => s.places);
-  const fx = useApp((s) => s.fx);
+  const filters = useApp((s) => s.filters);
   const trip = useApp((s) => s.trip);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(
-    () => QUICK.filter((q) => fx[q.key] || [...places.values()].some((p) => q.test(p))),
-    [places, fx, trip],
+    () => QUICK.filter((q) => filters[q.key] || [...places.values()].some((p) => q.test(p))),
+    [places, filters, trip],
   );
 }
 
 /** The filter panel at the top of the list. */
 export function FilterPanel() {
   const t = useT();
-  const fx = useApp((s) => s.fx);
+  const filters = useApp((s) => s.filters);
   const places = useApp((s) => s.places);
   const hideDone = useApp((s) => s.hideDone);
   const hideClaude = useApp((s) => s.hideClaude);
@@ -37,9 +37,9 @@ export function FilterPanel() {
     return ids.sort((a, b) => +(b === me) - +(a === me) || nameOf(a)!.localeCompare(nameOf(b)!));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, me, roster]);
-  const set = useApp.getState().setFx;
+  const set = useApp.getState().setFilters;
   const tog = (k: string, label: string) => (
-    <button className="chip sm" aria-pressed={!!fx[k]} onClick={() => set({ [k]: !fx[k] })}>
+    <button className="chip sm" aria-pressed={!!filters[k]} onClick={() => set({ [k]: !filters[k] })}>
       {label}
     </button>
   );
@@ -52,8 +52,8 @@ export function FilterPanel() {
             <button
               key={id}
               className="chip sm"
-              aria-pressed={fx.who === id}
-              onClick={() => set({ who: fx.who === id ? "" : id })}
+              aria-pressed={filters.who === id}
+              onClick={() => set({ who: filters.who === id ? "" : id })}
             >
               {id === me ? t("Me") : nameOf(id)}
             </button>
@@ -88,8 +88,8 @@ export function FilterPanel() {
             ✨ {t("Assistant’s picks")}
           </button>
         )}
-        {fxCount(fx) > 0 && (
-          <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>
+        {filterCount(filters) > 0 && (
+          <button className="linkbtn" onClick={() => useApp.setState({ filters: NO_FILTERS })}>
             {t("Clear filters")}
           </button>
         )}
