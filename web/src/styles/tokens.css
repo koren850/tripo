@@ -2,38 +2,122 @@
    accent (always a fill under near-black, never text on white). Red belongs to the logo. Danger, warnings and success
    always come with a word or an icon, because their hues alone are too close for some people. Text colours reach WCAG AA
    (4.5:1) on paper, panel, soft and on their own tints; edges of controls 3:1. The Worker's own pages: worker/look.js. */
-:root{
+:root {
   /* paper, surfaces and text */
-  --bg:#ffffff;--panel:#ffffff;--soft:#eef7f7;--tint:#e2f2f2;--ink:#0d0d0d;--muted:#475659;--line:#d3e1e2;--control:#6b8184;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --soft: #eef7f7;
+  --tint: #e2f2f2;
+  --ink: #0d0d0d;
+  --muted: #475659;
+  --line: #d3e1e2;
+  --control: #6b8184;
   /* --accent: the main colour (teal), for actions, links and selection. --yellow: the accent of the brand */
-  --accent:#0c6b74;--accent-ink:#ffffff;--yellow:#ffd500;--yellow-ink:#0d0d0d;--link:var(--accent);
-  --danger:#96101a;--warn:#8a5200;--warn-bg:#fdf1dc;--book:var(--warn);--ok:#477500;--ok-bg:#eff6df;
-  --claude:var(--accent);--for:var(--accent);--gold:#efa500;--star:#8a5200;
+  --accent: #0c6b74;
+  --accent-ink: #ffffff;
+  --yellow: #ffd500;
+  --yellow-ink: #0d0d0d;
+  --link: var(--accent);
+  --danger: #96101a;
+  --warn: #8a5200;
+  --warn-bg: #fdf1dc;
+  --book: var(--warn);
+  --ok: #477500;
+  --ok-bg: #eff6df;
+  --claude: var(--accent);
+  --for: var(--accent);
+  --gold: #efa500;
+  --star: #8a5200;
   /* on the map: the base people sleep at (near-black with yellow; the other way round in the dark), and done places. The
      categories' colours are data (lib/shared.js, or the trip's settings) */
-  --base:#0d0d0d;--base-ink:#ffd500;--base-ring:#ffffff;--c-stay:#0d0d0d;--done:#6b7280;
+  --base: #0d0d0d;
+  --base-ink: #ffd500;
+  --base-ring: #ffffff;
+  --c-stay: #0d0d0d;
+  --done: #6b7280;
   /* type: Bricolage Grotesque headings, Inter body */
-  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;--f-body:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --t-12:.75rem;--t-14:.875rem;--t-16:1rem;--t-20:1.25rem;--t-24:1.5rem;
+  --f-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --f-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --t-12: 0.75rem;
+  --t-14: 0.875rem;
+  --t-16: 1rem;
+  --t-20: 1.25rem;
+  --t-24: 1.5rem;
   /* spacing, radii */
-  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;
-  --r-1:8px;--r-2:14px;--r-3:20px;--r-pill:999px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --r-1: 8px;
+  --r-2: 14px;
+  --r-3: 20px;
+  --r-pill: 999px;
   /* two shadows: raised controls, and floating surfaces */
-  --shadow-low:0 1px 8px rgba(11,40,44,.16);--shadow:0 2px 24px rgba(11,40,44,.2);
+  --shadow-low: 0 1px 8px rgba(11, 40, 44, 0.16);
+  --shadow: 0 2px 24px rgba(11, 40, 44, 0.2);
   /* motion: state changes and the sheet */
-  --state:.15s;--slide:.3s;--ease:cubic-bezier(.2,.85,.25,1);
+  --state: 0.15s;
+  --slide: 0.3s;
+  --ease: cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 /* The same dark values twice: the phone's setting, and a forced theme. */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0b1517;--panel:#15262a;--soft:#1c3136;--tint:#193338;--ink:#eef5f5;--muted:#a3b5b8;--line:#2a4147;--control:#6f888c;
-  --accent:#5cc8d1;--accent-ink:#0d0d0d;--danger:#ff8f85;--warn:#ffb066;--warn-bg:#3a2a1a;--ok:#a9db4d;--ok-bg:#26340f;
-  --gold:#ffd500;--star:#ffd500;--base:#ffd500;--base-ink:#0d0d0d;--base-ring:#0d0d0d;--c-stay:#eef5f5;
-  --shadow-low:0 1px 8px rgba(0,0,0,.4);--shadow:0 2px 24px rgba(0,0,0,.5);color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0b1517;--panel:#15262a;--soft:#1c3136;--tint:#193338;--ink:#eef5f5;--muted:#a3b5b8;--line:#2a4147;--control:#6f888c;
-  --accent:#5cc8d1;--accent-ink:#0d0d0d;--danger:#ff8f85;--warn:#ffb066;--warn-bg:#3a2a1a;--ok:#a9db4d;--ok-bg:#26340f;
-  --gold:#ffd500;--star:#ffd500;--base:#ffd500;--base-ink:#0d0d0d;--base-ring:#0d0d0d;--c-stay:#eef5f5;
-  --shadow-low:0 1px 8px rgba(0,0,0,.4);--shadow:0 2px 24px rgba(0,0,0,.5);color-scheme:dark}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1517;
+    --panel: #15262a;
+    --soft: #1c3136;
+    --tint: #193338;
+    --ink: #eef5f5;
+    --muted: #a3b5b8;
+    --line: #2a4147;
+    --control: #6f888c;
+    --accent: #5cc8d1;
+    --accent-ink: #0d0d0d;
+    --danger: #ff8f85;
+    --warn: #ffb066;
+    --warn-bg: #3a2a1a;
+    --ok: #a9db4d;
+    --ok-bg: #26340f;
+    --gold: #ffd500;
+    --star: #ffd500;
+    --base: #ffd500;
+    --base-ink: #0d0d0d;
+    --base-ring: #0d0d0d;
+    --c-stay: #eef5f5;
+    --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
+    --shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1517;
+  --panel: #15262a;
+  --soft: #1c3136;
+  --tint: #193338;
+  --ink: #eef5f5;
+  --muted: #a3b5b8;
+  --line: #2a4147;
+  --control: #6f888c;
+  --accent: #5cc8d1;
+  --accent-ink: #0d0d0d;
+  --danger: #ff8f85;
+  --warn: #ffb066;
+  --warn-bg: #3a2a1a;
+  --ok: #a9db4d;
+  --ok-bg: #26340f;
+  --gold: #ffd500;
+  --star: #ffd500;
+  --base: #ffd500;
+  --base-ink: #0d0d0d;
+  --base-ring: #0d0d0d;
+  --c-stay: #eef5f5;
+  --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
+  --shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
 /* Languages not written in Latin letters: the display font has only Latin, so headings use the body font
    (set by setLang in i18n/index.ts from the language's own name) */
-html[data-script="other"]{--f-display:Inter,ui-sans-serif,system-ui,sans-serif}
+html[data-script="other"] {
+  --f-display: Inter, ui-sans-serif, system-ui, sans-serif;
+}

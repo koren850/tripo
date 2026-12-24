@@ -2,9 +2,14 @@
 
 /** {"PATCH doc/:col/:id": handler} → a list to search, most exact first: people/x before people/:id.
  *  @template H @param {Record<string, H>[]} modules */
-export const table = (...modules) => modules.flatMap((m) => Object.entries(m))
-  .map(([key, handler]) => { const [method, path] = key.split(" "); return { method, parts: path.split("/"), handler }; })
-  .sort((a, b) => a.parts.filter(isName).length - b.parts.filter(isName).length);
+export const table = (...modules) =>
+  modules
+    .flatMap((m) => Object.entries(m))
+    .map(([key, handler]) => {
+      const [method, path] = key.split(" ");
+      return { method, parts: path.split("/"), handler };
+    })
+    .sort((a, b) => a.parts.filter(isName).length - b.parts.filter(isName).length);
 const isName = (part) => part[0] === ":";
 
 /** The route for a method and path, with its decoded parameters; null: none; "bad": not a well-formed path.
@@ -12,9 +17,20 @@ const isName = (part) => part[0] === ":";
  *  @returns {{handler: H, params: Record<string, string>} | null | "bad"} */
 export function match(routes, method, path) {
   let sent;
-  try { sent = path.split("/").map(decodeURIComponent); } catch { return "bad"; }
+  try {
+    sent = path.split("/").map(decodeURIComponent);
+  } catch {
+    return "bad";
+  }
   for (const { method: m, parts, handler } of routes)
-    if (m === method && parts.length === sent.length && parts.every((p, i) => (isName(p) ? sent[i] !== "" : p === sent[i])))
-      return { handler, params: Object.fromEntries(parts.flatMap((p, i) => (isName(p) ? [[p.slice(1), sent[i]]] : []))) };
+    if (
+      m === method &&
+      parts.length === sent.length &&
+      parts.every((p, i) => (isName(p) ? sent[i] !== "" : p === sent[i]))
+    )
+      return {
+        handler,
+        params: Object.fromEntries(parts.flatMap((p, i) => (isName(p) ? [[p.slice(1), sent[i]]] : []))),
+      };
   return null;
 }

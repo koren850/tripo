@@ -1,7 +1,7 @@
 // The colour of a pressed category chip. Category colours are the trip's own, so a light one is darkened until white text
 // on it reaches WCAG AA (4.5:1).
 const lum = (rgb: number[]) => {
-  const [r, g, b] = rgb.map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = rgb.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 

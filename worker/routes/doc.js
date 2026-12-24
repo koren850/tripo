@@ -15,16 +15,23 @@ export async function readBytes(req, max) {
   if (Number(req.headers.get("content-length")) > max) return null;
   const parts = [];
   let size = 0;
-  if (req.body) for (const reader = req.body.getReader(); ;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) { await reader.cancel().catch(() => {}); return null; }
-    parts.push(value);
-  }
+  if (req.body)
+    for (const reader = req.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      parts.push(value);
+    }
   const out = new Uint8Array(size);
   let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.byteLength; }
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
   return out;
 }
 /** The body as an object: {body}, or {error: Response}. @param {Request} req @param {number} [max] */
@@ -32,8 +39,14 @@ export async function readJson(req, max = LIMITS.requestBytes) {
   const bytes = await readBytes(req, max);
   if (!bytes) return { error: refuse("too_large") };
   let body = null;
-  try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* refused below */ }
-  return body && typeof body === "object" && !Array.isArray(body) ? { body } : { error: refuse("invalid_argument", "send a JSON object") };
+  try {
+    body = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    /* refused below */
+  }
+  return body && typeof body === "object" && !Array.isArray(body)
+    ? { body }
+    : { error: refuse("invalid_argument", "send a JSON object") };
 }
 
 /**
@@ -46,7 +59,15 @@ export function callerNow({ db, actor }) {
   if (!actor.sessionId) return { actor };
   const at = sessionOf(db, actor.sessionId);
   if (!at) return { error: refuse("unauthorized") };
-  return { actor: { ...actor, id: at.person.id, name: at.person.name, role: actingRole(at.person, at.session), passkeyAt: at.session.passkey_at } };
+  return {
+    actor: {
+      ...actor,
+      id: at.person.id,
+      name: at.person.name,
+      role: actingRole(at.person, at.session),
+      passkeyAt: at.session.passkey_at,
+    },
+  };
 }
 
 /** The edit's x-op-id: {opId} (undefined without the header), or {error: Response}. */
@@ -64,7 +85,8 @@ export function result(ctx, col, id, r) {
 const handle = (method) => async (req, ctx) => {
   const { col, id } = ctx.params;
   if (!DOC_COLLECTIONS.includes(col)) return refuse("bad_path");
-  const op = opId(req), base = req.headers.get("x-base-version");
+  const op = opId(req);
+  const base = req.headers.get("x-base-version");
   if (op.error) return op.error;
   if (base !== null && !/^\d{1,15}$/.test(base)) return refuse("invalid_argument", "x-base-version");
   const sent = method === "delete" ? { body: null } : await readJson(req);
@@ -72,8 +94,25 @@ const handle = (method) => async (req, ctx) => {
   const { actor, error } = callerNow(ctx);
   if (error) return error;
   const mode = method === "set" && req.headers.get("if-none-match")?.trim() === "*" ? "create" : method;
-  return result({ ...ctx, actor }, col, id, write(ctx.db, { actor, col, id, mode, body: sent.body, opId: op.opId, ...(base === null ? {} : { baseVersion: Number(base) }) }));
+  return result(
+    { ...ctx, actor },
+    col,
+    id,
+    write(ctx.db, {
+      actor,
+      col,
+      id,
+      mode,
+      body: sent.body,
+      opId: op.opId,
+      ...(base === null ? {} : { baseVersion: Number(base) }),
+    }),
+  );
 };
 
 /** @type {import("../../lib/schema.js").Routes} */
-export const routes = { "PUT doc/:col/:id": handle("set"), "PATCH doc/:col/:id": handle("patch"), "DELETE doc/:col/:id": handle("delete") };
+export const routes = {
+  "PUT doc/:col/:id": handle("set"),
+  "PATCH doc/:col/:id": handle("patch"),
+  "DELETE doc/:col/:id": handle("delete"),
+};

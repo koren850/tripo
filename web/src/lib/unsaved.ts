@@ -8,11 +8,20 @@ let open = 0;
 /** yes: this form holds something that was typed or chosen and not saved. */
 export function useUnsaved(yes: boolean) {
   useDraft(yes);
-  useEffect(() => { if (!yes) return; open++; return () => { open--; }; }, [yes]);
+  useEffect(() => {
+    if (!yes) return;
+    open++;
+    return () => {
+      open--;
+    };
+  }, [yes]);
 }
 /** Whether closing the screen now would lose something. */
 export const unsaved = () => open > 0;
 /** yes: the open screen holds something that would be gone for good. Leaving it then asks first (ui/Leaving.tsx). */
 export function useAsks(yes: boolean) {
-  useEffect(() => { useApp.setState({ unsaved: yes }); return () => useApp.setState({ unsaved: false, leaving: null }); }, [yes]);
+  useEffect(() => {
+    useApp.setState({ unsaved: yes });
+    return () => useApp.setState({ unsaved: false, leaving: null });
+  }, [yes]);
 }

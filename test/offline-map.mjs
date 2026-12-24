@@ -3,43 +3,88 @@
 import { OFFLINE } from "../lib/geo.js";
 import { done, mapDrawn, ok, open, sampleTrip, saveMap, savedMapFiles, sleep, until } from "./helpers.mjs";
 
-const t = await sampleTrip(), K = await open(t, "anna", { worker: true });
+const t = await sampleTrip();
+const K = await open(t, "anna", { worker: true });
 const kept = () => savedMapFiles(K);
 const zooms = () => new Set(K.outside.tiles.map((p) => Number(/\/(\d+)\/\d+\/\d+\.\w+$/.exec(p)?.[1])));
 
 ok("the map is drawn", await mapDrawn(K, 60_000));
-ok("who made the map is written on it, with links", await K.until(() => { const hrefs = [...document.querySelectorAll("#map a, .mapcredits a, .leaflet-control-attribution a")].map((a) => /** @type {any} */ (a).href).join(); return /openfreemap\.org/.test(hrefs) && /openstreetmap\.org\/copyright/.test(hrefs); }));
+ok(
+  "who made the map is written on it, with links",
+  await K.until(() => {
+    const hrefs = [...document.querySelectorAll("#map a, .mapcredits a, .leaflet-control-attribution a")]
+      .map((a) => /** @type {any} */ (a).href)
+      .join();
+    return /openfreemap\.org/.test(hrefs) && /openstreetmap\.org\/copyright/.test(hrefs);
+  }),
+);
 await sleep(1000);
 ok("looking at the map saves nothing", !(await kept()).length);
 
 // Only what the browser had asked for so far, then the save.
 const before = K.outside.tiles.length;
-await K.click("#offBtn"); await K.has("#offPanel");
+await K.click("#offBtn");
+await K.has("#offPanel");
 ok("the panel says how much it is", /\d+ MB/.test(await K.text("#offPanel")), await K.text("#offPanel"));
-let busy = 0, most = 0;
-K.ctx.on("request", (r) => { if (/\.pbf$/.test(r.url())) most = Math.max(most, ++busy); });
-for (const e of /** @type {const} */ (["requestfinished", "requestfailed"])) K.ctx.on(e, (r) => { if (/\.pbf$/.test(r.url())) busy--; });
+let busy = 0;
+let most = 0;
+K.ctx.on("request", (r) => {
+  if (/\.pbf$/.test(r.url())) most = Math.max(most, ++busy);
+});
+for (const e of /** @type {const} */ (["requestfinished", "requestfailed"]))
+  K.ctx.on(e, (r) => {
+    if (/\.pbf$/.test(r.url())) busy--;
+  });
 ok("saved", await saveMap(K), await K.text("#offPanel"));
-const files = await kept(), asked = K.outside.tiles.slice(before);
-ok(`within the terms: at most ${OFFLINE.maxTiles} tiles, ${OFFLINE.parallel} at a time, zooms ${OFFLINE.minZoom} to ${OFFLINE.maxZoom}`, files.length > 20 && asked.length <= OFFLINE.maxTiles && most <= OFFLINE.parallel + 2 && Math.min(...zooms()) >= OFFLINE.minZoom - 1 && Math.max(...zooms()) <= OFFLINE.maxZoom, `${files.length} files, ${most} at a time, zooms ${[...zooms()].sort((a, b) => a - b).join()}`);
+const files = await kept();
+const asked = K.outside.tiles.slice(before);
+ok(
+  `within the terms: at most ${OFFLINE.maxTiles} tiles, ${OFFLINE.parallel} at a time, zooms ${OFFLINE.minZoom} to ${OFFLINE.maxZoom}`,
+  files.length > 20 &&
+    asked.length <= OFFLINE.maxTiles &&
+    most <= OFFLINE.parallel + 2 &&
+    Math.min(...zooms()) >= OFFLINE.minZoom - 1 &&
+    Math.max(...zooms()) <= OFFLINE.maxZoom,
+  `${files.length} files, ${most} at a time, zooms ${[...zooms()].sort((a, b) => a - b).join()}`,
+);
 ok("kept without the provider's dated address, which changes", !files.some((f) => /2027/.test(f)), files[0]);
 
 // Flight mode, and a fresh start of the app.
-await K.ctx.setOffline(true); K.outside.down = true;
+await K.ctx.setOffline(true);
+K.outside.down = true;
 await K.p.reload();
-ok("offline: the app opens and draws the map from the phone", await K.loaded() && await mapDrawn(K, 60_000));
+ok("offline: the app opens and draws the map from the phone", (await K.loaded()) && (await mapDrawn(K, 60_000)));
 await K.p.evaluate(() => /** @type {any} */ (window).__map.setView([38.7105, -9.139], 13, { animate: false }));
 ok("…also after moving to another zoom", await mapDrawn(K, 60_000));
-await K.ctx.setOffline(false); K.outside.down = false;
+await K.ctx.setOffline(false);
+K.outside.down = false;
 
 // Removing gives the space back. (Another trip's saved map stays: test/two-trips.mjs.)
 // The look at what is saved, when the panel opens, may answer only after that: it must not say "saved" again.
 if (await K.count("#offPanel")) await K.click("#offBtn");
-await K.p.evaluate(() => { const real = caches.match.bind(caches); let first = true; caches.match = async (/** @type {any} */ ...a) => { const slow = first; first = false; const r = await real(.../** @type {[any]} */ (a)); if (slow) await new Promise((go) => { setTimeout(go, 1000); }); return r; }; });
-await K.click("#offBtn"); await K.click("#mapRemove");
-ok("removed on request", await until(async () => !(await kept()).length) && await K.has("#mapSave"));
+await K.p.evaluate(() => {
+  const real = caches.match.bind(caches);
+  let first = true;
+  caches.match = async (/** @type {any} */ ...a) => {
+    const slow = first;
+    first = false;
+    const r = await real(.../** @type {[any]} */ (a));
+    if (slow)
+      await new Promise((go) => {
+        setTimeout(go, 1000);
+      });
+    return r;
+  };
+});
+await K.click("#offBtn");
+await K.click("#mapRemove");
+ok("removed on request", (await until(async () => !(await kept()).length)) && (await K.has("#mapSave")));
 await sleep(1500);
-ok("…and the panel doesn't say again that it is saved", !await K.count("#mapRemove") && await K.count("#mapSave") === 1, await K.text("#offPanel"));
+ok(
+  "…and the panel doesn't say again that it is saved",
+  !(await K.count("#mapRemove")) && (await K.count("#mapSave")) === 1,
+  await K.text("#offPanel"),
+);
 await K.ctx.close();
 
 // The map service is down on a new phone: everything but the map works.

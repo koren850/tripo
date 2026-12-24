@@ -24,7 +24,23 @@ export type Meet = { id: string; by: string; lat: number; lng: number; note?: st
 /** near: by distance · rating: by stars · want: by how many people want to go. */
 export type Sort = "near" | "rating" | "want";
 /** The owner's settings: the list of rows ("menu"), or one of its screens (ui/AdminView.tsx). */
-export type AdminTab = "menu" | "trip" | "cover" | "area" | "look" | "cats" | "langs" | "people" | "online" | "history" | "stats" | "export" | "import" | "raw" | "danger" | "about";
+export type AdminTab =
+  | "menu"
+  | "trip"
+  | "cover"
+  | "area"
+  | "look"
+  | "cats"
+  | "langs"
+  | "people"
+  | "online"
+  | "history"
+  | "stats"
+  | "export"
+  | "import"
+  | "raw"
+  | "danger"
+  | "about";
 /** Someone on the trip. Places, marks and pins hold ids; names come from here. */
 export type Member = { id: string; name: string };
 
@@ -32,65 +48,65 @@ type State = {
   // data (written by sync.ts)
   places: Map<string, Place>;
   brief: { text?: string } | null;
-  trip: TripCfg;           // trip settings (doc trip/config)
+  trip: TripCfg; // trip settings (doc trip/config)
   marks: Map<string, string[]>; // who wants to go: place id → person ids
-  roster: Member[];        // the people of the trip now (without removed ones and assistants)
-  assistant: boolean;      // an assistant is connected to the trip
-  me: string | null;       // the name of the person signed in here
-  meId: string | null;     // …and their id
-  role: string;            // owner | editor | member | viewer
+  roster: Member[]; // the people of the trip now (without removed ones and assistants)
+  assistant: boolean; // an assistant is connected to the trip
+  me: string | null; // the name of the person signed in here
+  meId: string | null; // …and their id
+  role: string; // owner | editor | member | viewer
   passkey: "create" | "confirm" | null; // what an owner has to do before they can act as one
   status: "active" | "archived";
-  importing: boolean;      // a file or copy is being brought in, or that stopped half-way: the server refuses edits
-  meets: Meet[];           // "meet here" pins (expired ones are hidden where shown)
-  meetSel: string | null;  // the meet pin open in the meet screen (null: share a new one)
+  importing: boolean; // a file or copy is being brought in, or that stopped half-way: the server refuses edits
+  meets: Meet[]; // "meet here" pins (expired ones are hidden where shown)
+  meetSel: string | null; // the meet pin open in the meet screen (null: share a new one)
   onlineDevices: string[]; // session ids connected right now (only known while a screen shows people)
   mySession: string | null;
-  lang: string;            // UI and content language ("en" or one of the trip's languages)
-  langs: LangInfo[];       // languages this trip offers (English + docs i18n/<code>)
-  dictTick: number;        // bumps when the current dictionary changes (re-render)
-  homeId: string | null;   // the viewer's own stay
-  today: string;           // YYYY-MM-DD, by the trip's clock
-  peopleTick: number;      // bumps when people/devices change
+  lang: string; // UI and content language ("en" or one of the trip's languages)
+  langs: LangInfo[]; // languages this trip offers (English + docs i18n/<code>)
+  dictTick: number; // bumps when the current dictionary changes (re-render)
+  homeId: string | null; // the viewer's own stay
+  today: string; // YYYY-MM-DD, by the trip's clock
+  peopleTick: number; // bumps when people/devices change
   loaded: boolean;
   signedOut: boolean;
-  deleted: boolean;        // the trip was deleted: this phone's copy is gone too
+  deleted: boolean; // the trip was deleted: this phone's copy is gone too
   error: string | null;
-  pending: number;         // edits waiting to be sent
-  rejected: Rejected[];    // edits the server refused ("Not saved"), until retried or discarded
+  pending: number; // edits waiting to be sent
+  rejected: Rejected[]; // edits the server refused ("Not saved"), until retried or discarded
   live: boolean;
-  online: string[];        // person ids
+  online: string[]; // person ids
   lastSync: number;
   // ui
   view: View;
-  sel: string | null;      // selected place
-  formId: string | null;   // place being edited (null = new)
-  formCat: string;         // the category a new place starts with ("": that of the open list)
-  formSnap: number;        // how high the drawer was before the form
+  sel: string | null; // selected place
+  formId: string | null; // place being edited (null = new)
+  formCat: string; // the category a new place starts with ("": that of the open list)
+  formSnap: number; // how high the drawer was before the form
   cat: string;
-  sub: string;             // sub-category within cat ("" = all)
-  fx: Fx;                  // quick filters across categories
+  sub: string; // sub-category within cat ("" = all)
+  fx: Fx; // quick filters across categories
   filtersOpen: boolean;
   sort: Sort;
   q: string;
   searching: boolean;
-  menuOpen: boolean;       // the ⋯ menu (ui/list/TripMenu.tsx)
+  menuOpen: boolean; // the ⋯ menu (ui/list/TripMenu.tsx)
   hideDone: boolean;
   hideClaude: boolean;
   hintOff: boolean;
-  doneOpen: boolean;       // the list shows the done places at its end
-  startOff: boolean;       // the first steps of a new trip were closed (ui/home/Checklist.tsx)
-  snap: number;            // drawer: 0 closed, 1 half, 2 full
+  doneOpen: boolean; // the list shows the done places at its end
+  startOff: boolean; // the first steps of a new trip were closed (ui/home/Checklist.tsx)
+  snap: number; // drawer: 0 closed, 1 half, 2 full
   picking: ((ll: { lat: number; lng: number }) => void) | null;
-  fitTick: number;         // bump to make the map fit the visible places
-  actDoc: string | null;   // activity view filtered to one place
-  adminTab: AdminTab;      // the owner's settings: which screen
+  fitTick: number; // bump to make the map fit the visible places
+  actDoc: string | null; // activity view filtered to one place
+  adminTab: AdminTab; // the owner's settings: which screen
   cameBy: "menu" | "list" | "trip"; // where that screen, or People, was opened from, for Back: the settings' own list, the trip's list, the trip info
-  steps: number;           // how many things lie over the screen or inside it that Back closes first (lib/nav.ts)
-  unsaved: boolean;        // the open screen holds something typed that is kept nowhere: leaving it asks (lib/unsaved.ts)
+  steps: number; // how many things lie over the screen or inside it that Back closes first (lib/nav.ts)
+  unsaved: boolean; // the open screen holds something typed that is kept nowhere: leaving it asks (lib/unsaved.ts)
   leaving: (() => void) | null; // where to, once the person has agreed to lose them (ui/Leaving.tsx asks)
-  actKind: string;         // History filter: "" (all) | access | deleted | places | settings
-  secUnseen: number;       // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
+  actKind: string; // History filter: "" (all) | access | deleted | places | settings
+  secUnseen: number; // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
   undo: { text: string; byKey: boolean; run: () => void } | null; // the last deletion, while it can be taken back with one tap
   // actions
@@ -121,56 +137,201 @@ const BURST_MS = 8000;
 let burst = { by: "", n: 0, at: 0 };
 /** The app's one store. In a component: useApp((s) => s.places); elsewhere: useApp.getState(). */
 export const useApp = create<State>((set, get) => {
-/** Go somewhere else, unless that would lose something that is kept nowhere (settings, the trip info): then ask first. */
-const leave = (go: () => void) => { if (get().unsaved) set({ leaving: go }); else go(); };
-return {
-  places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], assistant: false, me: null, meId: null, role: "editor", passkey: null, status: "active", importing: false, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, today: "", peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
-  view: "list", sel: null, formId: null, formCat: "", formSnap: 1, menuOpen: false, cameBy: "menu", cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
-  hideDone: false, hideClaude: false, hintOff: false, startOff: false, doneOpen: false,
-  snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "menu", steps: 0, unsaved: false, leaving: null, actKind: "", secUnseen: 0, toastMsg: null, undo: null,
+  /** Go somewhere else, unless that would lose something that is kept nowhere (settings, the trip info): then ask first. */
+  const leave = (go: () => void) => {
+    if (get().unsaved) set({ leaving: go });
+    else go();
+  };
+  return {
+    places: new Map(),
+    brief: null,
+    trip: DEFAULT_CFG,
+    marks: new Map(),
+    roster: [],
+    assistant: false,
+    me: null,
+    meId: null,
+    role: "editor",
+    passkey: null,
+    status: "active",
+    importing: false,
+    meets: [],
+    meetSel: null,
+    onlineDevices: [],
+    mySession: null,
+    lang: "en",
+    langs: [EN],
+    dictTick: 0,
+    homeId: null,
+    today: "",
+    peopleTick: 0,
+    loaded: false,
+    signedOut: false,
+    deleted: false,
+    error: null,
+    pending: 0,
+    rejected: [],
+    live: false,
+    online: [],
+    lastSync: 0,
+    view: "list",
+    sel: null,
+    formId: null,
+    formCat: "",
+    formSnap: 1,
+    menuOpen: false,
+    cameBy: "menu",
+    cat: "all",
+    sub: "",
+    fx: NO_FX,
+    filtersOpen: false,
+    sort: "near",
+    q: "",
+    searching: false,
+    hideDone: false,
+    hideClaude: false,
+    hintOff: false,
+    startOff: false,
+    doneOpen: false,
+    snap: 1,
+    picking: null,
+    fitTick: 0,
+    actDoc: null,
+    adminTab: "menu",
+    steps: 0,
+    unsaved: false,
+    leaving: null,
+    actKind: "",
+    secUnseen: 0,
+    toastMsg: null,
+    undo: null,
 
-  toast: (t) => { clearTimeout(toastT); set({ toastMsg: t }); toastT = window.setTimeout(() => set({ toastMsg: null }), 2600); },
-  openDetail: (id) => leave(() => set({ sel: id, view: "detail", snap: Math.max(get().snap, isLow() ? 2 : 1) })),
-  openForm: (id, cat = "") => leave(() => set((s) => ({ view: "form", formId: id, formCat: cat, formSnap: s.view === "form" ? s.formSnap : s.snap, sel: id, snap: 2 }))),
-  closeForm: (id) => set((s) => ({ view: "detail", sel: id, picking: null, snap: Math.max(s.formSnap, isLow() ? 2 : 1) })),
-  openHistory: (id) => leave(() => set({ view: "activity", actDoc: id, snap: 2 })),
-  openAdmin: (tab, cameBy = "menu") => leave(() => set({ view: "admin", adminTab: tab || "menu", cameBy, actDoc: null, sel: null, snap: 2 })),
-  openPeople: (cameBy) => { if (get().role === "owner") get().openAdmin("people", cameBy); else { set({ cameBy }); get().setView("people"); } },
-  openMeet: (id, snap = 2) => leave(() => set((s) => ({ view: "meet", meetSel: id, sel: null, snap: Math.max(s.snap, snap) }))),
-  setView: (view) => leave(() => set({ view, actDoc: null, ...(view === "list" ? { sel: null } : {}), ...(view === "trip" || view === "activity" || view === "people" || view === "admin" || view === "meet" ? { snap: 2, sel: null } : {}) })),
-  back: () => {
-    const { view, formId, formSnap, adminTab, cameBy } = get();
-    if (get().leaving) { set({ leaving: null }); return; } // the question is on top: Back is "Stay here"
-    // In the list: what lies on top of it, one after the other (see inside).
-    if (view === "list") set(get().menuOpen ? { menuOpen: false } : get().searching ? { q: "", searching: false } : { filtersOpen: false });
-    else if (view === "form" && formId) get().closeForm(formId);
-    else if (view === "form") set({ view: "list", sel: null, picking: null, snap: formSnap });
-    else if (view === "activity" && get().actDoc === "brief") set({ view: "trip", actDoc: null });
-    else if (view === "activity" && get().actDoc && get().places.has(get().actDoc!)) set({ view: "detail", sel: get().actDoc, actDoc: null });
-    else if (view === "people" || (view === "admin" && adminTab !== "menu")) leave(() => set(cameBy === "list" ? { view: "list", actDoc: null } : cameBy === "trip" || view === "people" ? { view: "trip", actDoc: null } : { adminTab: "menu", actDoc: null }));
-    else leave(() => set({ view: "list", sel: null, picking: null }));
-  },
-  setCat: (c) => leave(() => set((s) => ({ cat: s.cat === c && c !== "all" ? "all" : c, sub: "", view: "list", sel: null, fitTick: s.fitTick + 1 }))),
-  setSub: (sub) => leave(() => set((s) => ({ sub: s.sub === sub ? "" : sub, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
-  openCat: (cat, sub) => leave(() => set((s) => ({ cat, sub, q: "", searching: false, view: "list", sel: null, fitTick: s.fitTick + 1 }))), // found by the search
-  setFx: (f) => leave(() => set((s) => ({ fx: { ...s.fx, ...f }, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
-  setQ: (q) => leave(() => set((s) => ({ q, view: "list", sel: s.view === "list" ? s.sel : null, snap: Math.max(s.snap, 1) }))),
-  toggleFilters: () => leave(() => set((s) => ({ filtersOpen: !s.filtersOpen || s.view !== "list", view: "list", sel: null, snap: Math.max(s.snap, 1) }))),
-  setSnap: (snap) => set({ snap }),
-  expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, 2)) })),
-  onRemote: (m) => {
-    const mine = m.byId ? m.byId === get().meId : m.by === get().me;
-    if (m.by && !mine && m.col === "meet" && m.action !== "delete") { get().toast(t("📍 {who} shared where to meet", { who: m.by })); return; }
-    if (!m.by || mine || m.col !== "places") return;
-    const d = m.data as Record<string, any> | null, l = get().lang;
-    const name = d?.tr?.[l]?.name || d?.name || t("a place");
-    const now = Date.now();
-    burst = { by: m.by, n: burst.by === m.by && now - burst.at < BURST_MS ? burst.n + 1 : 1, at: now };
-    const msg = m.action === "create" ? tk("{who} added {name}") : m.action === "delete" ? tk("{who} deleted {name}") : m.action === "restore" ? tk("{who} restored {name}") : tk("{who} updated {name}");
-    get().toast(burst.n > 1 ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by }) : t(msg, { who: m.by, name }));
-    if (m.action === "delete" && get().sel === m.id && get().view !== "form") set({ view: "list", sel: null });
-  },
-};
+    toast: (t) => {
+      clearTimeout(toastT);
+      set({ toastMsg: t });
+      toastT = window.setTimeout(() => set({ toastMsg: null }), 2600);
+    },
+    openDetail: (id) => leave(() => set({ sel: id, view: "detail", snap: Math.max(get().snap, isLow() ? 2 : 1) })),
+    openForm: (id, cat = "") =>
+      leave(() =>
+        set((s) => ({
+          view: "form",
+          formId: id,
+          formCat: cat,
+          formSnap: s.view === "form" ? s.formSnap : s.snap,
+          sel: id,
+          snap: 2,
+        })),
+      ),
+    closeForm: (id) =>
+      set((s) => ({ view: "detail", sel: id, picking: null, snap: Math.max(s.formSnap, isLow() ? 2 : 1) })),
+    openHistory: (id) => leave(() => set({ view: "activity", actDoc: id, snap: 2 })),
+    openAdmin: (tab, cameBy = "menu") =>
+      leave(() => set({ view: "admin", adminTab: tab || "menu", cameBy, actDoc: null, sel: null, snap: 2 })),
+    openPeople: (cameBy) => {
+      if (get().role === "owner") get().openAdmin("people", cameBy);
+      else {
+        set({ cameBy });
+        get().setView("people");
+      }
+    },
+    openMeet: (id, snap = 2) =>
+      leave(() => set((s) => ({ view: "meet", meetSel: id, sel: null, snap: Math.max(s.snap, snap) }))),
+    setView: (view) =>
+      leave(() =>
+        set({
+          view,
+          actDoc: null,
+          ...(view === "list" ? { sel: null } : {}),
+          ...(view === "trip" || view === "activity" || view === "people" || view === "admin" || view === "meet"
+            ? { snap: 2, sel: null }
+            : {}),
+        }),
+      ),
+    back: () => {
+      const { view, formId, formSnap, adminTab, cameBy } = get();
+      if (get().leaving) {
+        set({ leaving: null });
+        return;
+      } // the question is on top: Back is "Stay here"
+      // In the list: what lies on top of it, one after the other (see inside).
+      if (view === "list")
+        set(
+          get().menuOpen ? { menuOpen: false } : get().searching ? { q: "", searching: false } : { filtersOpen: false },
+        );
+      else if (view === "form" && formId) get().closeForm(formId);
+      else if (view === "form") set({ view: "list", sel: null, picking: null, snap: formSnap });
+      else if (view === "activity" && get().actDoc === "brief") set({ view: "trip", actDoc: null });
+      else if (view === "activity" && get().actDoc && get().places.has(get().actDoc!))
+        set({ view: "detail", sel: get().actDoc, actDoc: null });
+      else if (view === "people" || (view === "admin" && adminTab !== "menu"))
+        leave(() =>
+          set(
+            cameBy === "list"
+              ? { view: "list", actDoc: null }
+              : cameBy === "trip" || view === "people"
+                ? { view: "trip", actDoc: null }
+                : { adminTab: "menu", actDoc: null },
+          ),
+        );
+      else leave(() => set({ view: "list", sel: null, picking: null }));
+    },
+    setCat: (c) =>
+      leave(() =>
+        set((s) => ({
+          cat: s.cat === c && c !== "all" ? "all" : c,
+          sub: "",
+          view: "list",
+          sel: null,
+          fitTick: s.fitTick + 1,
+        })),
+      ),
+    setSub: (sub) =>
+      leave(() => set((s) => ({ sub: s.sub === sub ? "" : sub, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
+    openCat: (cat, sub) =>
+      leave(() => set((s) => ({ cat, sub, q: "", searching: false, view: "list", sel: null, fitTick: s.fitTick + 1 }))), // found by the search
+    setFx: (f) => leave(() => set((s) => ({ fx: { ...s.fx, ...f }, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
+    setQ: (q) =>
+      leave(() => set((s) => ({ q, view: "list", sel: s.view === "list" ? s.sel : null, snap: Math.max(s.snap, 1) }))),
+    toggleFilters: () =>
+      leave(() =>
+        set((s) => ({
+          filtersOpen: !s.filtersOpen || s.view !== "list",
+          view: "list",
+          sel: null,
+          snap: Math.max(s.snap, 1),
+        })),
+      ),
+    setSnap: (snap) => set({ snap }),
+    expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, 2)) })),
+    onRemote: (m) => {
+      const mine = m.byId ? m.byId === get().meId : m.by === get().me;
+      if (m.by && !mine && m.col === "meet" && m.action !== "delete") {
+        get().toast(t("📍 {who} shared where to meet", { who: m.by }));
+        return;
+      }
+      if (!m.by || mine || m.col !== "places") return;
+      const d = m.data as Record<string, any> | null;
+      const l = get().lang;
+      const name = d?.tr?.[l]?.name || d?.name || t("a place");
+      const now = Date.now();
+      burst = { by: m.by, n: burst.by === m.by && now - burst.at < BURST_MS ? burst.n + 1 : 1, at: now };
+      const msg =
+        m.action === "create"
+          ? tk("{who} added {name}")
+          : m.action === "delete"
+            ? tk("{who} deleted {name}")
+            : m.action === "restore"
+              ? tk("{who} restored {name}")
+              : tk("{who} updated {name}");
+      get().toast(
+        burst.n > 1
+          ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
+          : t(msg, { who: m.by, name }),
+      );
+      if (m.action === "delete" && get().sel === m.id && get().view !== "form") set({ view: "list", sel: null });
+    },
+  };
 });
 
 /** Whether Back has something to close: a screen, or what lies on top of the list. */
@@ -182,15 +343,33 @@ export function useDraft(unsaved: boolean) {
   useEffect(() => {
     if (!unsaved) return;
     const release = holdDraft();
-    return () => { release(); useApp.setState({}); }; // tells who waits for it (sw-register.ts)
+    return () => {
+      release();
+      useApp.setState({});
+    }; // tells who waits for it (sw-register.ts)
   }, [unsaved]);
 }
 
 /** This phone's settings for the open trip (once it is known which one that is). */
-export const loadPrefs = () => useApp.setState({ sort: SORTS.find((x) => x === local.get("sort")) || "near", hideClaude: local.get("hideClaude") === "1", hintOff: local.get("hint1") === "1", assistant: local.get("assistant") === "1" });
+export const loadPrefs = () =>
+  useApp.setState({
+    sort: SORTS.find((x) => x === local.get("sort")) || "near",
+    hideClaude: local.get("hideClaude") === "1",
+    hintOff: local.get("hint1") === "1",
+    assistant: local.get("assistant") === "1",
+  });
 /** Change one of this phone's preferences, and remember it. */
 export const prefs = {
-  hideClaude: (v: boolean) => { local.set("hideClaude", v ? "1" : "0"); useApp.setState({ hideClaude: v }); },
-  sort: (v: Sort) => { local.set("sort", v); useApp.setState({ sort: v }); },
-  hintOff: () => { local.set("hint1", "1"); useApp.setState({ hintOff: true }); },
+  hideClaude: (v: boolean) => {
+    local.set("hideClaude", v ? "1" : "0");
+    useApp.setState({ hideClaude: v });
+  },
+  sort: (v: Sort) => {
+    local.set("sort", v);
+    useApp.setState({ sort: v });
+  },
+  hintOff: () => {
+    local.set("hint1", "1");
+    useApp.setState({ hintOff: true });
+  },
 };

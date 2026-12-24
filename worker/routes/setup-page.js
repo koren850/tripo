@@ -86,17 +86,26 @@ on($("out"), "click", async () => { await api("DELETE", "/api/host"); $("link").
 show().catch((e) => say(e.message));`;
 
 /** What a closed page says: why, and how to open it, first without a terminal. */
-const closed = (why, min) => `<h1>Setup is closed</h1><p>${why} It needs at least ${min} characters: let your password manager make it, and keep it there.</p>
+const closed = (
+  why,
+  min,
+) => `<h1>Setup is closed</h1><p>${why} It needs at least ${min} characters: let your password manager make it, and keep it there.</p>
 <p>Whoever runs this site sets it in the Cloudflare dashboard: Workers &amp; Pages, this site, Settings, Variables and Secrets, <code>SETUP_SECRET</code> (type: Secret). Or on a computer, in the folder of the code: <code>npx wrangler secret put SETUP_SECRET</code>. Then open this page again.</p>`;
 
 let hash; // of SCRIPT, for the policy
 /** @param {Request} req @param {string} secret the install's setup secret, or "" @param {number} min how long it must be */
 export async function page(req, secret, min) {
   const open = secret.length >= min;
-  hash ||= btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SCRIPT)))));
+  hash ||= btoa(
+    String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SCRIPT)))),
+  );
   const html = `<!doctype html><html lang="en">${HEAD}<title>Host · ${BRAND.name}</title><style>${STYLE}</style><main>${TRIPO}<div class="card">${open ? BODY : closed(secret ? "The setup secret of this site is too short." : "This site has no setup secret yet.", min)}</div></main>${open ? `<script>${SCRIPT}</script>` : ""}</html>`;
   return new Response(req.method === "HEAD" ? null : html, {
-    headers: { ...SECURITY, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
-      "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` },
+    headers: {
+      ...SECURITY,
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    },
   });
 }

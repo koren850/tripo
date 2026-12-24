@@ -10,24 +10,65 @@ import { Facts, Stars } from "./badges";
 import { statusOf } from "./status";
 
 /** wants: how many people want to go there; mine: the person here is one of them. lang, from: only to draw it again. */
-export const Card = memo(function Card({ id, p, q, bookMode, wants, mine }: { id: string; p: Place; q: Query; bookMode: boolean; wants: number; mine: boolean; lang: string; from: string }) {
+export const Card = memo(function Card({
+  id,
+  p,
+  q,
+  bookMode,
+  wants,
+  mine,
+}: {
+  id: string;
+  p: Place;
+  q: Query;
+  bookMode: boolean;
+  wants: number;
+  mine: boolean;
+  lang: string;
+  from: string;
+}) {
   const t = useT();
-  const w = walkTxt(walk(p)), status = statusOf(p), tags = matchedTags(p, q);
+  const w = walkTxt(walk(p));
+  const status = statusOf(p);
+  const tags = matchedTags(p, q);
   const line = bookMode && !p.booked && p.bookHow ? field(p, "bookHow") : field(p, "short") || field(p, "about");
   return (
     <button className={`card${p.done ? " done" : ""}`} data-id={id} onClick={() => useApp.getState().openDetail(id)}>
-      <span className="pic"><Photo p={p} cls="thumb" small />{p.must && <span className="wish" role="img" aria-label={t("Wishlist")}>★</span>}</span>
+      <span className="pic">
+        <Photo p={p} cls="thumb" small />
+        {p.must && (
+          <span className="wish" role="img" aria-label={t("Wishlist")}>
+            ★
+          </span>
+        )}
+      </span>
       <div className="ctext">
         <h3>{field(p, "name")}</h3>
         {line && <div className={bookMode && !p.booked ? "short two" : "short"}>{line}</div>}
-        <div className="meta what"><CatDot c={p.cat} />{w && <span className="dotted">{w}</span>}{p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}</div>
+        <div className="meta what">
+          <CatDot c={p.cat} />
+          {w && <span className="dotted">{w}</span>}
+          {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
+        </div>
         <Facts p={p} short />
         {(status || wants > 0 || typeof p.rating === "number" || tags.length > 0) && (
           <div className="meta end">
             {status && <span className={`badge ${status.cls}`}>{t(status.label)}</span>}
             <Stars p={p} />
-            {wants > 0 && <span className={`wants${mine ? " mine" : ""}`} role="img" aria-label={tn(wants, "{n} person wants to go", "{n} people want to go")}><Icon n="heart" size={14} /> {wants}</span>}
-            {tags.map((tg) => <span key={tg} className="tagm">{tg}</span>)}
+            {wants > 0 && (
+              <span
+                className={`wants${mine ? " mine" : ""}`}
+                role="img"
+                aria-label={tn(wants, "{n} person wants to go", "{n} people want to go")}
+              >
+                <Icon n="heart" size={14} /> {wants}
+              </span>
+            )}
+            {tags.map((tg) => (
+              <span key={tg} className="tagm">
+                {tg}
+              </span>
+            ))}
           </div>
         )}
       </div>

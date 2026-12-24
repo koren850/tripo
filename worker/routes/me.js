@@ -17,7 +17,9 @@ import { answer, readBody } from "./people.js";
 /** @type {import("../../lib/schema.js").Routes} */
 export const routes = {
   "POST me": async (req, ctx) => {
-    const lang = (await readBody(req))?.lang, { actor, error: gone } = callerNow(ctx), { db, broadcast } = ctx;
+    const lang = (await readBody(req))?.lang;
+    const { actor, error: gone } = callerNow(ctx);
+    const { db, broadcast } = ctx;
     if (gone) return gone;
     if (!actor.sessionId) return answer(fail("forbidden"));
     if (!isLangCode(lang)) return answer(fail("invalid_argument", "lang: a language code"));
@@ -35,7 +37,9 @@ export const routes = {
     return res;
   },
   "POST me/code": async (req, ctx) => {
-    const { db, actor, params, now, saveCode } = /** @type {MeCtx} */ (ctx), code = newCode(), hash = await sha256(code);
+    const { db, actor, params, now, saveCode } = /** @type {MeCtx} */ (ctx);
+    const code = newCode();
+    const hash = await sha256(code);
     if (!actor.sessionId || !sessionOf(db, actor.sessionId)) return answer(fail("forbidden"));
     const expiresAt = now + CODE.ttlMs;
     await saveCode({ hash, tripId: params.tripId, personId: actor.id, expiresAt }); // first: it ends their earlier code, which must not go with the new session

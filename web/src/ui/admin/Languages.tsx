@@ -12,66 +12,207 @@ import { useUnsaved } from "./save";
 export function Languages() {
   const t = useT();
   const LANGS = useApp((s) => s.langs).filter((l) => l.code !== "en");
-  const [lang, setLang] = useState(LANGS[0]?.code || ""), [adding, setAdding] = useState(LANGS.length === 0);
-  const [code, setCode] = useState(""), [name, setName] = useState("");
-  const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null), [ready, setReady] = useState<Record<string, string>>({});
-  const [edits, setEdits] = useState<Record<string, string>>({}), [onlyMissing, setOnlyMissing] = useState(true), [q, setQ] = useState("");
-  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const [lang, setLang] = useState(LANGS[0]?.code || "");
+  const [adding, setAdding] = useState(LANGS.length === 0);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null);
+  const [ready, setReady] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [onlyMissing, setOnlyMissing] = useState(true);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
   useUnsaved(adding ? !!(code || name) : Object.keys(edits).length > 0);
-  useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); setErr(null); Promise.all([people.strings(lang), packTexts(lang)]).then(([d, texts]) => { if (live) { setReady(texts); setData(d); } }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!lang || adding) return;
+    let live = true;
+    setData(null);
+    setEdits({});
+    setErr(null);
+    Promise.all([people.strings(lang), packTexts(lang)])
+      .then(([d, texts]) => {
+        if (live) {
+          setReady(texts);
+          setData(d);
+        }
+      })
+      .catch(() => {
+        if (live) setErr(t("That didn’t work. Try again."));
+      });
+    return () => {
+      live = false;
+    };
+  }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useRef(lang);
   shown.current = lang;
   /** Another language, or a new one: what is typed and not saved would be lost, so it asks first (AdminView.tsx). */
-  const leave = (go: () => void) => { if (Object.keys(edits).length) useApp.setState({ leaving: go }); else go(); };
+  const leave = (go: () => void) => {
+    if (Object.keys(edits).length) useApp.setState({ leaving: go });
+    else go();
+  };
   const save = async () => {
-    const sent = edits, at = lang;
-    setBusy(true); setErr(null);
-    try { await people.saveStrings(lang, sent); toast(t("Saved")); if (shown.current !== at) return; setData((d) => d && { ...d, strings: { ...d.strings, ...sent } }); setEdits((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k]))); }
-    catch (e: any) { setErr(e.message || t("That didn’t work. Try again.")); } finally { setBusy(false); }
+    const sent = edits;
+    const at = lang;
+    setBusy(true);
+    setErr(null);
+    try {
+      await people.saveStrings(lang, sent);
+      toast(t("Saved"));
+      if (shown.current !== at) return;
+      setData((d) => d && { ...d, strings: { ...d.strings, ...sent } });
+      setEdits((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k])));
+    } catch (e: any) {
+      setErr(e.message || t("That didn’t work. Try again."));
+    } finally {
+      setBusy(false);
+    }
   };
   const add = async () => {
-    const c = code.trim(), n = name.trim(); if (!c || !n) return;
-    setBusy(true); setErr(null);
-    try { await people.saveStrings(c, {}, n); toast(t("Added {name}", { name: n })); setAdding(false); setLang(c); setCode(""); setName(""); }
-    catch { setErr(t("Use a language code like de or pt-BR, and its name in that language.")); } finally { setBusy(false); }
+    const c = code.trim();
+    const n = name.trim();
+    if (!c || !n) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await people.saveStrings(c, {}, n);
+      toast(t("Added {name}", { name: n }));
+      setAdding(false);
+      setLang(c);
+      setCode("");
+      setName("");
+    } catch {
+      setErr(t("Use a language code like de or pt-BR, and its name in that language."));
+    } finally {
+      setBusy(false);
+    }
   };
-  if (adding) return (
-    <form className="form langs" onSubmit={(e) => { e.preventDefault(); add(); }}>
-      <p className="small">{t("Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here.")}</p>
-      <div className="row"><label>{t("Code")}<input value={code} onChange={(e) => setCode(e.target.value)} placeholder="de" autoCapitalize="off" maxLength={10} /></label>
-        <label>{t("Name")}<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deutsch" maxLength={40} /></label></div>
-      {err && <p className="small warn">{err}</p>}
-      <div className="row"><button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>{t("Add language")}</button>{LANGS.length > 0 && <button type="button" className="btn" onClick={() => setAdding(false)}>{t("Cancel")}</button>}</div>
-    </form>
-  );
+  if (adding)
+    return (
+      <form
+        className="form langs"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <p className="small">
+          {t(
+            "Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here.",
+          )}
+        </p>
+        <div className="row">
+          <label>
+            {t("Code")}
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="de"
+              autoCapitalize="off"
+              maxLength={10}
+            />
+          </label>
+          <label>
+            {t("Name")}
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deutsch" maxLength={40} />
+          </label>
+        </div>
+        {err && <p className="small warn">{err}</p>}
+        <div className="row">
+          <button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>
+            {t("Add language")}
+          </button>
+          {LANGS.length > 0 && (
+            <button type="button" className="btn" onClick={() => setAdding(false)}>
+              {t("Cancel")}
+            </button>
+          )}
+        </div>
+      </form>
+    );
   const textOf = (k: string) => data?.strings[k] || own(ready, k) || "";
   const nq = q.trim().toLowerCase();
-  const keys = data ? data.keys.filter((k) => (!onlyMissing || !textOf(k) || k in edits) && (!nq || k.toLowerCase().includes(nq) || textOf(k).toLowerCase().includes(nq))) : [];
+  const keys = data
+    ? data.keys.filter(
+        (k) =>
+          (!onlyMissing || !textOf(k) || k in edits) &&
+          (!nq || k.toLowerCase().includes(nq) || textOf(k).toLowerCase().includes(nq)),
+      )
+    : [];
   const missing = data ? data.keys.filter((k) => !textOf(k)).length : 0;
   return (
     <div className="langs">
       <div className="row">
-        <select value={lang} onChange={(e) => { const to = e.target.value; leave(() => setLang(to)); }} aria-label={t("Language")}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
-        <button className="btn small-btn" onClick={() => leave(() => setAdding(true))}>{t("Add language")}</button>
+        <select
+          value={lang}
+          onChange={(e) => {
+            const to = e.target.value;
+            leave(() => setLang(to));
+          }}
+          aria-label={t("Language")}
+        >
+          {LANGS.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+        <button className="btn small-btn" onClick={() => leave(() => setAdding(true))}>
+          {t("Add language")}
+        </button>
       </div>
-      {!data ? <div className="status">{err || t("Loading…")}</div> : <>
-        <p className="small">{missing ? tn(missing, "{n} text not translated yet", "{n} texts not translated yet") : t("Everything is translated.")} {t("Keep {placeholders} as they are.")}</p>
-        <div className="row">
-          <input type="search" className="asearch" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search texts…")} aria-label={t("Search texts…")} />
-          <label className="small"><input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> {t("Missing only")}</label>
-        </div>
-        {keys.slice(0, 200).map((k) => (
-          <div key={k} className={`srow${textOf(k) ? "" : " miss"}`}>
-            <span className="en">{k}</span>
-            <input value={k in edits ? edits[k] : data.strings[k] || ""} placeholder={own(ready, k)} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} lang={lang} />
+      {!data ? (
+        <div className="status">{err || t("Loading…")}</div>
+      ) : (
+        <>
+          <p className="small">
+            {missing
+              ? tn(missing, "{n} text not translated yet", "{n} texts not translated yet")
+              : t("Everything is translated.")}{" "}
+            {t("Keep {placeholders} as they are.")}
+          </p>
+          <div className="row">
+            <input
+              type="search"
+              className="asearch"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("Search texts…")}
+              aria-label={t("Search texts…")}
+            />
+            <label className="small">
+              <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />{" "}
+              {t("Missing only")}
+            </label>
           </div>
-        ))}
-        {keys.length > 200 && <p className="small">{t("Showing 200 of {n}: search to find others.", { n: String(keys.length) })}</p>}
-        {err && <p className="small warn">{err}</p>}
-        <button className="btn primary" style={{ position: "sticky", bottom: 8, width: "100%", marginTop: 8 }} disabled={busy || !Object.keys(edits).length} onClick={save}>
-          {Object.keys(edits).length ? tn(Object.keys(edits).length, "Save {n} change", "Save {n} changes") : t("Save")}</button>
-      </>}
+          {keys.slice(0, 200).map((k) => (
+            <div key={k} className={`srow${textOf(k) ? "" : " miss"}`}>
+              <span className="en">{k}</span>
+              <input
+                value={k in edits ? edits[k] : data.strings[k] || ""}
+                placeholder={own(ready, k)}
+                onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}
+                lang={lang}
+              />
+            </div>
+          ))}
+          {keys.length > 200 && (
+            <p className="small">{t("Showing 200 of {n}: search to find others.", { n: String(keys.length) })}</p>
+          )}
+          {err && <p className="small warn">{err}</p>}
+          <button
+            className="btn primary"
+            style={{ position: "sticky", bottom: 8, width: "100%", marginTop: 8 }}
+            disabled={busy || !Object.keys(edits).length}
+            onClick={save}
+          >
+            {Object.keys(edits).length
+              ? tn(Object.keys(edits).length, "Save {n} change", "Save {n} changes")
+              : t("Save")}
+          </button>
+        </>
+      )}
     </div>
   );
 }

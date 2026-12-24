@@ -1,51 +1,125 @@
 // The main flows in WebKit, the engine of Safari: joining, two phones live, an edit through the form, the whole trip and
 // its map offline after a reload, an edit made offline, and signing out.   TEST_BROWSER=webkit test/local.sh webkit
-import { BASE, WEBKIT, device, docs, done, get, invite, isOut, mapDrawn, must, ok, open, press, sampleTrip, saveMap, savedMapFiles, savedPhotos, until } from "./helpers.mjs";
+import {
+  BASE,
+  WEBKIT,
+  device,
+  docs,
+  done,
+  get,
+  invite,
+  isOut,
+  mapDrawn,
+  must,
+  ok,
+  open,
+  press,
+  sampleTrip,
+  saveMap,
+  savedMapFiles,
+  savedPhotos,
+  until,
+} from "./helpers.mjs";
 
-if (!WEBKIT) { console.log("  ✗ run it with TEST_BROWSER=webkit"); process.exit(1); }
-const t = await sampleTrip(), iphone = { model: "iPhone 15" };
+if (!WEBKIT) {
+  console.log("  ✗ run it with TEST_BROWSER=webkit");
+  process.exit(1);
+}
+const t = await sampleTrip();
+const iphone = { model: "iPhone 15" };
 
 // Getting in, the way people do.
 const S = await device({ who: "a stranger", ...iphone });
 await S.p.goto(`${BASE}/${t.slug}/`);
-ok("without signing in: the ways in, and nothing of the trip", await S.has(".getin") && !await S.count("#scroll .card"));
+ok(
+  "without signing in: the ways in, and nothing of the trip",
+  (await S.has(".getin")) && !(await S.count("#scroll .card")),
+);
 await press(S, await invite(t, "mia"));
 ok("an invitation opens the trip", await S.loaded(), S.p.url());
 
-const K = await open(t, "anna", { worker: true, ...iphone }), B = await open(t, "ben", iphone);
-ok("both phones are live", await K.live() && await B.live());
-ok("the map and the pins are drawn", await mapDrawn(K, 60_000) && await K.until(() => /** @type {any} */ (window).__pinPts().length > 100));
+const K = await open(t, "anna", { worker: true, ...iphone });
+const B = await open(t, "ben", iphone);
+ok("both phones are live", (await K.live()) && (await B.live()));
+ok(
+  "the map and the pins are drawn",
+  (await mapDrawn(K, 60_000)) && (await K.until(() => /** @type {any} */ (window).__pinPts().length > 100)),
+);
 
 // Live both ways, by the form and by a button.
 await B.openPlace("tasca");
-await K.openPlace("tasca"); await K.click("#edit"); await K.has("#f-notes");
-await K.p.fill("#f-notes", "Book the corner table"); await K.click('#f button[type="submit"]');
-ok("what Anna writes in the form is on Ben's screen", await B.until(() => document.body.innerText.includes("Book the corner table")));
+await K.openPlace("tasca");
+await K.click("#edit");
+await K.has("#f-notes");
+await K.p.fill("#f-notes", "Book the corner table");
+await K.click('#f button[type="submit"]');
+ok(
+  "what Anna writes in the form is on Ben's screen",
+  await B.until(() => document.body.innerText.includes("Book the corner table")),
+);
 await B.click("#tMust");
-ok("…and Ben's change on Anna's", await K.until(() => /On wishlist/.test(document.querySelector("#tMust")?.textContent || "")), await K.text("#tMust"));
-await K.toList(); await K.click("#sOpen"); await K.p.fill("#tq", "Tasca");
-ok("search finds the place", await K.until(() => { const c = [...document.querySelectorAll("#scroll .card")]; return c.length < 10 && c.some((x) => /** @type {any} */ (x).dataset.id === "tasca"); }));
-await K.p.fill("#tq", ""); await K.loaded();
+ok(
+  "…and Ben's change on Anna's",
+  await K.until(() => /On wishlist/.test(document.querySelector("#tMust")?.textContent || "")),
+  await K.text("#tMust"),
+);
+await K.toList();
+await K.click("#sOpen");
+await K.p.fill("#tq", "Tasca");
+ok(
+  "search finds the place",
+  await K.until(() => {
+    const c = [...document.querySelectorAll("#scroll .card")];
+    return c.length < 10 && c.some((x) => /** @type {any} */ (x).dataset.id === "tasca");
+  }),
+);
+await K.p.fill("#tq", "");
+await K.loaded();
 
 // Without a connection, from a fresh start.
 const { media } = must(await t.api(t.owner, "GET", "media"));
-ok("all the photos are kept on the phone", await until(async () => await savedPhotos(K) >= media.length, 120_000), `${await savedPhotos(K)} of ${media.length}`);
-ok("the map is saved", await saveMap(K) && (await savedMapFiles(K)).length > 20, `${(await savedMapFiles(K)).length} files`);
+ok(
+  "all the photos are kept on the phone",
+  await until(async () => (await savedPhotos(K)) >= media.length, 120_000),
+  `${await savedPhotos(K)} of ${media.length}`,
+);
+ok(
+  "the map is saved",
+  (await saveMap(K)) && (await savedMapFiles(K)).length > 20,
+  `${(await savedMapFiles(K)).length} files`,
+);
 ok("the app itself is saved", await K.until(() => !!navigator.serviceWorker.controller, undefined, 60_000));
 await K.ctx.setOffline(true);
 await K.p.reload();
-ok("offline: the app opens with every place", await K.loaded() && (await K.cards()).length === (await docs(t)).filter((d) => d.col === "places" && d.data.cat !== "stay").length, `${(await K.cards()).length} cards`);
+ok(
+  "offline: the app opens with every place",
+  (await K.loaded()) &&
+    (await K.cards()).length === (await docs(t)).filter((d) => d.col === "places" && d.data.cat !== "stay").length,
+  `${(await K.cards()).length} cards`,
+);
 ok("offline: the map is drawn from the phone", await mapDrawn(K, 60_000));
 await K.openPlace("tasca"); // (Safari loads only the pictures that are on the screen)
-ok("offline: a place shows its photo", await K.until(() => [...document.querySelectorAll("img")].some((x) => x.getClientRects().length && x.src.includes("/blob/") && x.naturalWidth > 200)));
+ok(
+  "offline: a place shows its photo",
+  await K.until(() =>
+    [...document.querySelectorAll("img")].some(
+      (x) => x.getClientRects().length && x.src.includes("/blob/") && x.naturalWidth > 200,
+    ),
+  ),
+);
 await K.click("#tDone");
 ok("an offline edit says that it will be sent", await K.has(".syncdot.warn"));
-await K.p.reload(); await K.loaded(); // the app was closed meanwhile
+await K.p.reload();
+await K.loaded(); // the app was closed meanwhile
 await K.ctx.setOffline(false);
 ok("online again: sent", await until(async () => (await get(t, "places", "tasca")).data.done === true, 60_000));
 ok("…and on Ben's phone", await B.until(() => document.querySelector("#tDone")?.textContent?.trim() === "Done"));
 
 // Signing out takes the trip off the phone.
-await B.toList(); await B.click("#tripBtn2"); await B.click("#peopleBtn"); await B.clickText(".people button", /^Sign out…/); await B.clickText(".people .rollbox button", /^Sign out$/);
-ok("signing out removes the trip from the phone", await isOut(B) && !await B.count("#scroll .card"));
+await B.toList();
+await B.click("#tripBtn2");
+await B.click("#peopleBtn");
+await B.clickText(".people button", /^Sign out…/);
+await B.clickText(".people .rollbox button", /^Sign out$/);
+ok("signing out removes the trip from the phone", (await isOut(B)) && !(await B.count("#scroll .card")));
 await done();

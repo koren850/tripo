@@ -7,7 +7,8 @@ import { getMeta, newEpoch, setMeta } from "./db.js";
 export const MIGRATIONS = [TABLES_SQL];
 
 /** Whether anything was ever made here. Writes nothing, so asking an unknown trip stores nothing. @param {DB} db */
-export const hasTables = (db) => db.all("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").length > 0;
+export const hasTables = (db) =>
+  db.all("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").length > 0;
 
 /** Run the migrations this database lacks, all or none. @param {DB} db @param {string[][]} list */
 export function runMigrations(db, list) {

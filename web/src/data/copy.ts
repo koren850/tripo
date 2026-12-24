@@ -10,24 +10,32 @@ export type Doc = { col: string; id: string; version: number; seq: number; delet
 export type Copy = { docs: Doc[]; seq: number; epoch: string; roster: Member[]; lang: string };
 type Later = { epoch: string; doc: Doc };
 
-const COPY = "copy", LATER = "doc:";
+const COPY = "copy";
+const LATER = "doc:";
 let idb: UseStore;
-let whole = "";              // the epoch of the big record; "": there is none yet
+let whole = ""; // the epoch of the big record; "": there is none yet
 let beside: IDBValidKey[] = []; // the small records that the next big one makes superfluous
 
 /** Before anything else here: the database. */
-export function openCopy(store: UseStore) { idb = store; whole = ""; beside = []; }
+export function openCopy(store: UseStore) {
+  idb = store;
+  whole = "";
+  beside = [];
+}
 
 /** What is kept, the small records laid over the big one. rest: everything else in this database, by name. */
 export async function loadCopy(): Promise<{ copy: Copy | null; rest: Map<IDBValidKey, unknown> }> {
-  const rest = new Map(await entries<IDBValidKey, unknown>(idb)), copy = rest.get(COPY) as Copy | undefined;
+  const rest = new Map(await entries<IDBValidKey, unknown>(idb));
+  const copy = rest.get(COPY) as Copy | undefined;
   const later = [...rest].filter(([k]) => String(k).startsWith(LATER));
   beside = later.map(([k]) => k);
   if (!copy?.epoch || !Array.isArray(copy.docs)) return { copy: null, rest };
   whole = copy.epoch;
   const docs = new Map(copy.docs.map((d) => [`${d.col}/${d.id}`, d]));
   for (const [, v] of later) {
-    const { epoch, doc } = v as Later, k = `${doc.col}/${doc.id}`, had = docs.get(k);
+    const { epoch, doc } = v as Later;
+    const k = `${doc.col}/${doc.id}`;
+    const had = docs.get(k);
     if (epoch === copy.epoch && !(had && had.seq >= doc.seq)) docs.set(k, doc); // (seq counts within one epoch)
   }
   return { copy: { ...copy, docs: [...docs.values()] }, rest };
@@ -38,9 +46,16 @@ export async function saveCopy(copy: Copy): Promise<void> {
   const gone = beside;
   beside = [];
   try {
-    await idb("readwrite", (s) => { s.put(copy, COPY); for (const k of gone) s.delete(k); return promisifyRequest(s.transaction); });
+    await idb("readwrite", (s) => {
+      s.put(copy, COPY);
+      for (const k of gone) s.delete(k);
+      return promisifyRequest(s.transaction);
+    });
     whole = copy.epoch;
-  } catch (e) { beside = [...gone, ...beside]; throw e; }
+  } catch (e) {
+    beside = [...gone, ...beside];
+    throw e;
+  }
 }
 
 /** Keep one document that changed. false: there is no big record to lay it over, so everything has to be saved. */

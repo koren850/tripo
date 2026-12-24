@@ -7,7 +7,12 @@ const pin = (lat, lng) => ({ lat, lng });
 const G = "https://www.google.com/maps";
 
 test("a place link: the place's pin (!3d!4d), not the screen centre (@)", () => {
-  assert.deepEqual(pinFromLink(`${G}/place/Cafe+Exemplo/@38.7000000,-9.1500000,17z/data=!3m1!4b1!4m6!3m5!1s0xd19000000000001:0x1!8m2!3d38.7101234!4d-9.1402345!16s%2Fg%2F11abc?entry=ttu`), pin(38.7101234, -9.1402345));
+  assert.deepEqual(
+    pinFromLink(
+      `${G}/place/Cafe+Exemplo/@38.7000000,-9.1500000,17z/data=!3m1!4b1!4m6!3m5!1s0xd19000000000001:0x1!8m2!3d38.7101234!4d-9.1402345!16s%2Fg%2F11abc?entry=ttu`,
+    ),
+    pin(38.7101234, -9.1402345),
+  );
 });
 test("!3d!4d wins over q=, and q= over @", () => {
   assert.deepEqual(pinFromLink(`${G}?q=38.1111,-9.1111&data=!3d38.2222!4d-9.2222`), pin(38.2222, -9.2222));
@@ -47,9 +52,18 @@ test("southern and eastern hemispheres", () => {
   assert.deepEqual(pinFromLink(`${G}/place/x/data=!3d-33.8568!4d151.2153`), pin(-33.8568, 151.2153));
 });
 test("no pin", () => {
-  for (const s of ["", "Cafe Exemplo", "https://maps.app.goo.gl/AbCdEf123456", `${G}/search/?api=1&query=Cafe%20Exemplo%2C%20Rua%2010`,
-    "https://maps.google.com/?cid=12345678901234567890", "https://maps.google.com/?q=200.5,500.5", "Room 12, 3 nights",
-    `${G}/search/?api=1&query=12%2C%205th%20Avenue%2C%20Town`, "https://maps.google.com/?q=7,+8+May+Square"]) assert.equal(pinFromLink(s), null, s);
+  for (const s of [
+    "",
+    "Cafe Exemplo",
+    "https://maps.app.goo.gl/AbCdEf123456",
+    `${G}/search/?api=1&query=Cafe%20Exemplo%2C%20Rua%2010`,
+    "https://maps.google.com/?cid=12345678901234567890",
+    "https://maps.google.com/?q=200.5,500.5",
+    "Room 12, 3 nights",
+    `${G}/search/?api=1&query=12%2C%205th%20Avenue%2C%20Town`,
+    "https://maps.google.com/?q=7,+8+May+Square",
+  ])
+    assert.equal(pinFromLink(s), null, s);
 });
 test("links are told apart from other text", () => {
   assert.ok(isLink("https://maps.app.goo.gl/AbCdEf"));

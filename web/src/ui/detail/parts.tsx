@@ -12,10 +12,25 @@ export function Address({ p }: { p: Place }) {
   const t = useT();
   if (!p.address) return null;
   return (
-    <div className="block"><h3>{t("Address")}</h3>
-      <div className="addr"><span>{p.address}</span>
-        <button className="btn" id="cpAddr" aria-label={t("Copy address")}
-          onClick={async () => { try { await navigator.clipboard.writeText(p.address!); useApp.getState().toast(t("Address copied")); } catch { useApp.getState().toast(p.address!); } }}><Icon n="copy" size={16} /></button>
+    <div className="block">
+      <h3>{t("Address")}</h3>
+      <div className="addr">
+        <span>{p.address}</span>
+        <button
+          className="btn"
+          id="cpAddr"
+          aria-label={t("Copy address")}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(p.address!);
+              useApp.getState().toast(t("Address copied"));
+            } catch {
+              useApp.getState().toast(p.address!);
+            }
+          }}
+        >
+          <Icon n="copy" size={16} />
+        </button>
       </div>
     </div>
   );
@@ -23,19 +38,55 @@ export function Address({ p }: { p: Place }) {
 /** History and delete, at the end of the page. (Edit is in its heading.) */
 export function EditRow({ id, p }: { id: string; p: Place }) {
   const t = useT();
-  const owner = useApp((s) => s.role === "owner"), name = field(p, "name");
+  const owner = useApp((s) => s.role === "owner");
+  const name = field(p, "name");
   const [sure, setSure] = useState(false);
   return (
     <>
       <div className="row lastrow">
-        <button className="btn" id="hist" onClick={() => useApp.getState().openHistory(id)}><Icon n="clock" size={16} /> {t("History")}</button>
-        {owner && (sure
-          ? <><button className="btn danger" id="delYes" autoFocus onClick={() => removePlace(id, name)}>{t("Delete {name}?", { name })}</button><button className="btn" onClick={() => setSure(false)}>{t("Keep")}</button></>
-          : <button className="btn danger" id="del" onClick={() => setSure(true)}><Icon n="trash" size={16} /> {t("Delete")}</button>)}
+        <button className="btn" id="hist" onClick={() => useApp.getState().openHistory(id)}>
+          <Icon n="clock" size={16} /> {t("History")}
+        </button>
+        {owner &&
+          (sure ? (
+            <>
+              <button className="btn danger" id="delYes" autoFocus onClick={() => removePlace(id, name)}>
+                {t("Delete {name}?", { name })}
+              </button>
+              <button className="btn" onClick={() => setSure(false)}>
+                {t("Keep")}
+              </button>
+            </>
+          ) : (
+            <button className="btn danger" id="del" onClick={() => setSure(true)}>
+              <Icon n="trash" size={16} /> {t("Delete")}
+            </button>
+          ))}
       </div>
-      {p.updatedAt && <p className="small">{p.updatedBy && !String(p.updatedBy).startsWith("u_")
-        ? t("Last edited {when} by {who}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }), who: String(p.updatedBy) })
-        : t("Last edited {when}", { when: new Date(p.updatedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TRIP.tz }) })}</p>}
+      {p.updatedAt && (
+        <p className="small">
+          {p.updatedBy && !String(p.updatedBy).startsWith("u_")
+            ? t("Last edited {when} by {who}", {
+                when: new Date(p.updatedAt).toLocaleString(locale(), {
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  timeZone: TRIP.tz,
+                }),
+                who: String(p.updatedBy),
+              })
+            : t("Last edited {when}", {
+                when: new Date(p.updatedAt).toLocaleString(locale(), {
+                  day: "numeric",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  timeZone: TRIP.tz,
+                }),
+              })}
+        </p>
+      )}
     </>
   );
 }

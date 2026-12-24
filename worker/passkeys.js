@@ -16,17 +16,27 @@ import { randomText } from "./tokens.js";
 const ALGS = [-7, -257]; // ES256, RS256
 /** Of one owner, or of the host. */
 export const MAX_PASSKEYS = 10;
-const site = (req) => { const { origin, hostname } = new URL(req.url); return { origin, rpId: hostname }; };
+const site = (req) => {
+  const { origin, hostname } = new URL(req.url);
+  return { origin, rpId: hostname };
+};
 const toB64url = (text) => btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 /** @param {DB} db @param {string} personId */
-export const passkeysOf = (db, personId) => /** @type {Passkey[]} */ (db.all("SELECT * FROM passkeys WHERE person_id = ? ORDER BY created_at, id", personId));
+export const passkeysOf = (db, personId) =>
+  /** @type {Passkey[]} */ (db.all("SELECT * FROM passkeys WHERE person_id = ? ORDER BY created_at, id", personId));
 
 /** purpose: "confirm", "signin", or "create:<handle>" (the handle the new key is made with, needed when it is saved). */
 function newChallenge(db, purpose, sessionId, now) {
   const challenge = randomText(32);
   db.run("DELETE FROM challenges WHERE expires_at < ?", now);
-  db.run("INSERT INTO challenges (challenge, purpose, session_id, expires_at) VALUES (?, ?, ?, ?)", challenge, purpose, sessionId, now + LIMITS.challengeMs);
+  db.run(
+    "INSERT INTO challenges (challenge, purpose, session_id, expires_at) VALUES (?, ?, ?, ?)",
+    challenge,
+    purpose,
+    sessionId,
+    now + LIMITS.challengeMs,
+  );
   return challenge;
 }
 
@@ -45,7 +55,8 @@ export function createOptions(db, req, { prefix, person, sessionId, replace, now
     rp: { id: site(req).rpId, name: BRAND.name },
     user: { id: toB64url(handle), name: person.name, displayName: person.name },
     pubKeyCredParams: ALGS.map((alg) => ({ type: "public-key", alg })),
-    timeout: LIMITS.challengeMs, attestation: "none",
+    timeout: LIMITS.challengeMs,
+    attestation: "none",
     authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" },
     excludeCredentials: replace ? [] : have.map((p) => ({ type: "public-key", id: p.id })),
   };
@@ -59,7 +70,9 @@ export function createOptions(db, req, { prefix, person, sessionId, replace, now
 export function getOptions(db, req, { personId, sessionId, now }) {
   return {
     challenge: newChallenge(db, sessionId ? "confirm" : "signin", sessionId ?? null, now),
-    rpId: site(req).rpId, timeout: LIMITS.challengeMs, userVerification: "required",
+    rpId: site(req).rpId,
+    timeout: LIMITS.challengeMs,
+    userVerification: "required",
     allowCredentials: personId ? passkeysOf(db, personId).map((p) => ({ type: "public-key", id: p.id })) : [],
   };
 }
@@ -72,7 +85,11 @@ export function getOptions(db, req, { personId, sessionId, now }) {
  */
 export function takeChallenge(db, response, { purpose, sessionId, now }) {
   let challenge;
-  try { challenge = JSON.parse(atob(response.response.clientDataJSON.replace(/-/g, "+").replace(/_/g, "/"))).challenge; } catch { return null; }
+  try {
+    challenge = JSON.parse(atob(response.response.clientDataJSON.replace(/-/g, "+").replace(/_/g, "/"))).challenge;
+  } catch {
+    return null;
+  }
   if (typeof challenge !== "string") return null;
   const row = /** @type {any} */ (db.all("DELETE FROM challenges WHERE challenge = ? RETURNING *", challenge)[0]);
   if (!row || row.expires_at < now || row.session_id !== (sessionId ?? null)) return null;
@@ -84,18 +101,37 @@ export function takeChallenge(db, response, { purpose, sessionId, now }) {
 export async function checkCreated(req, response, { challenge, handle }) {
   const { origin, rpId } = site(req);
   try {
-    const r = await verifyRegistrationResponse({ response, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpId, requireUserVerification: true, supportedAlgorithmIDs: ALGS });
+    const r = await verifyRegistrationResponse({
+      response,
+      expectedChallenge: challenge,
+      expectedOrigin: origin,
+      expectedRPID: rpId,
+      requireUserVerification: true,
+      supportedAlgorithmIDs: ALGS,
+    });
     if (!r.verified || !handle) return null;
     const { id, publicKey, counter } = r.registrationInfo.credential;
     return { id, handle, publicKey, counter, alg: Number(decodeCredentialPublicKey(publicKey).get(3)) }; // 3: "alg" in a COSE key
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Keep a checked passkey. Call it in a transaction with the rights it gives.
  *  @param {DB} db @param {string} personId @param {NonNullable<Awaited<ReturnType<typeof checkCreated>>>} key @param {{label?: string | null, now: number}} o */
 export function savePasskey(db, personId, key, { label = null, now }) {
-  db.run("INSERT INTO passkeys (id, person_id, handle, public_key, alg, counter, label, created_at, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    key.id, personId, key.handle, key.publicKey, key.alg, key.counter, label, now, now);
+  db.run(
+    "INSERT INTO passkeys (id, person_id, handle, public_key, alg, counter, label, created_at, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    key.id,
+    personId,
+    key.handle,
+    key.publicKey,
+    key.alg,
+    key.counter,
+    label,
+    now,
+    now,
+  );
 }
 
 /**
@@ -105,18 +141,28 @@ export function savePasskey(db, personId, key, { label = null, now }) {
  * @returns {Promise<Passkey | null>}
  */
 export async function checkAnswer(db, req, response, { challenge }, now) {
-  const { origin, rpId } = site(req), read = () => /** @type {Passkey | undefined} */ (typeof response?.id === "string" ? db.all("SELECT * FROM passkeys WHERE id = ?", response.id)[0] : undefined);
+  const { origin, rpId } = site(req);
+  const read = () =>
+    /** @type {Passkey | undefined} */ (
+      typeof response?.id === "string" ? db.all("SELECT * FROM passkeys WHERE id = ?", response.id)[0] : undefined
+    );
   const key = read();
   if (!key) return null;
   let counter;
   try {
     const r = await verifyAuthenticationResponse({
-      response, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpId, requireUserVerification: true,
+      response,
+      expectedChallenge: challenge,
+      expectedOrigin: origin,
+      expectedRPID: rpId,
+      requireUserVerification: true,
       credential: { id: key.id, publicKey: new Uint8Array(key.public_key), counter: key.counter },
     });
     if (!r.verified) return null;
     counter = r.authenticationInfo.newCounter;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   const latest = read();
   if (!latest || ((counter || latest.counter) && counter <= latest.counter)) return null;
   db.run("UPDATE passkeys SET counter = ?, last_used = ? WHERE id = ?", counter, now, key.id);
@@ -129,5 +175,7 @@ export function passkeyHome(response) {
   try {
     const [home, rest] = atob(response.response.userHandle.replace(/-/g, "+").replace(/_/g, "/")).split("~");
     return rest && (home === "host" || TRIP_ID.test(home)) ? home : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

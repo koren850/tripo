@@ -4,69 +4,215 @@ import { BASE, addPerson, device, done, emptyTrip, invite, mapDrawn, must, ok, o
 import { BRAND } from "../lib/brand.js";
 
 // made by the host with no settings at all
-const made = must(await (await theHost()).post("/api/trips", { name: "x" })), page = await device();
+const made = must(await (await theHost()).post("/api/trips", { name: "x" }));
+const page = await device();
 await page.p.goto(made.join);
-ok("a trip can be made with a name only, and its owner's invitation opens", await page.count("form button") === 1);
+ok("a trip can be made with a name only, and its owner's invitation opens", (await page.count("form button")) === 1);
 await page.ctx.close();
 
-const t = await emptyTrip({ name: "New trip", owner: "Dana" }), bot = await addPerson(t, "Helper", "assistant");
+const t = await emptyTrip({ name: "New trip", owner: "Dana" });
+const bot = await addPerson(t, "Helper", "assistant");
 const mcp = async (name, args = {}) => {
-  const r = await (await fetch(`${BASE}/mcp`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${bot.token}` }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) })).json();
+  const r = await (
+    await fetch(`${BASE}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${bot.token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+    })
+  ).json();
   if (r.error || r.result?.isError) throw new Error(`${name}: ${JSON.stringify(r).slice(0, 300)}`);
-  const text = r.result.content[0].text; try { return JSON.parse(text); } catch { return text; }
+  const text = r.result.content[0].text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 };
-const refused = (name, args) => mcp(name, args).then(() => "", (e) => String(e.message));
+const refused = (name, args) =>
+  mcp(name, args).then(
+    () => "",
+    (e) => String(e.message),
+  );
 
 // 1. Nothing set up yet
 const D = await open(t, "owner", { cards: 0, model: "iPhone 15" });
-ok("an empty trip opens with its name", await D.has("#sheet") && await D.until(() => document.title === "New trip") && await D.has("#addBtn"), await D.p.title());
-await D.click("#tripBtn2"); await D.has("#peopleBtn");
-ok("no language picker while the trip is English only", !await D.count(".langsel"));
+ok(
+  "an empty trip opens with its name",
+  (await D.has("#sheet")) && (await D.until(() => document.title === "New trip")) && (await D.has("#addBtn")),
+  await D.p.title(),
+);
+await D.click("#tripBtn2");
+await D.has("#peopleBtn");
+ok("no language picker while the trip is English only", !(await D.count(".langsel")));
 await D.toList();
 const intro = await mcp("get_instructions");
-ok("the connector's instructions name this trip's people and no other trip", !/Lisbon|Sample trip|Exemplo/.test(intro) && /Dana/.test(intro));
+ok(
+  "the connector's instructions name this trip's people and no other trip",
+  !/Lisbon|Sample trip|Exemplo/.test(intro) && /Dana/.test(intro),
+);
 
 // 2. The owner allows it, and the connector sets the trip up: Lisbon, Portuguese, one place
-ok("settings are the owner's until they allow them", /owner_only|assistant/.test(await refused("update_trip_config", { city: "Lisbon" })));
+ok(
+  "settings are the owner's until they allow them",
+  /owner_only|assistant/.test(await refused("update_trip_config", { city: "Lisbon" })),
+);
 await t.api(t.owner, "PATCH", "doc/trip/config", { assistant: { settings: true } });
-await mcp("update_trip_config", { title: "Lisbon trip", city: "Lisbon", start: "2027-04-10", end: "2027-04-15", tz: "Europe/Lisbon", center: { lat: 38.7110, lng: -9.1390 }, bounds: [[38.65, -9.25], [38.80, -9.05]], offline: { bounds: [[38.70, -9.16], [38.72, -9.12]] }, local: { pt: { title: "Viagem a Lisboa", city: "Lisboa" } } });
+await mcp("update_trip_config", {
+  title: "Lisbon trip",
+  city: "Lisbon",
+  start: "2027-04-10",
+  end: "2027-04-15",
+  tz: "Europe/Lisbon",
+  center: { lat: 38.711, lng: -9.139 },
+  bounds: [
+    [38.65, -9.25],
+    [38.8, -9.05],
+  ],
+  offline: {
+    bounds: [
+      [38.7, -9.16],
+      [38.72, -9.12],
+    ],
+  },
+  local: { pt: { title: "Viagem a Lisboa", city: "Lisboa" } },
+});
 const { missing } = await mcp("get_ui_strings", { lang: "pt", missing: true });
 ok("it gets the full list of texts to translate", missing.length > 300, `${missing.length}`);
-await mcp("set_ui_strings", { lang: "pt", name: "Português", strings: { "Places": "Lugares", "Search {city} places…": "Pesquisar lugares · {city}…", "All": "Tudo", "Join the trip": "Entrar na viagem" } });
-ok("the trip now has Portuguese", (await mcp("list_languages")).languages.some((l) => l.code === "pt" && l.name === "Português" && l.translated === 4));
-await mcp("create_place", { id: "time-out-market", place: { name: "Time Out Market", cat: "food", sub: "local", lat: 38.70696, lng: -9.14590, address: "Av. 24 de Julho 49, 1200-479 Lisboa", about: "Food hall.", tr: { pt: { about: "Mercado de comida." } } } });
+await mcp("set_ui_strings", {
+  lang: "pt",
+  name: "Português",
+  strings: {
+    Places: "Lugares",
+    "Search {city} places…": "Pesquisar lugares · {city}…",
+    All: "Tudo",
+    "Join the trip": "Entrar na viagem",
+  },
+});
+ok(
+  "the trip now has Portuguese",
+  (await mcp("list_languages")).languages.some((l) => l.code === "pt" && l.name === "Português" && l.translated === 4),
+);
+await mcp("create_place", {
+  id: "time-out-market",
+  place: {
+    name: "Time Out Market",
+    cat: "food",
+    sub: "local",
+    lat: 38.70696,
+    lng: -9.1459,
+    address: "Av. 24 de Julho 49, 1200-479 Lisboa",
+    about: "Food hall.",
+    tr: { pt: { about: "Mercado de comida." } },
+  },
+});
 
 // 3. The open app follows, live
 ok("the place appears in the open app", await D.has('[data-id="time-out-market"]'));
-await D.p.reload(); await D.loaded(1);
-ok("title and search speak of the city", await D.until(() => document.title === "Lisbon trip" && /Lisbon/.test(/** @type {any} */ (document.querySelector("#tq"))?.placeholder || "")), await D.p.title());
-ok("the map is in Lisbon, and drawn", await D.until(() => { const c = /** @type {any} */ (window).__mapCenter; return c && Math.abs(c.lat - 38.71) < 0.1 && Math.abs(c.lng + 9.14) < 0.15; }) && await mapDrawn(D, 60_000));
-await D.click("#tripBtn2"); await D.has(".langsel");
+await D.p.reload();
+await D.loaded(1);
+ok(
+  "title and search speak of the city",
+  await D.until(
+    () =>
+      document.title === "Lisbon trip" &&
+      /Lisbon/.test(/** @type {any} */ (document.querySelector("#tq"))?.placeholder || ""),
+  ),
+  await D.p.title(),
+);
+ok(
+  "the map is in Lisbon, and drawn",
+  (await D.until(() => {
+    const c = /** @type {any} */ (window).__mapCenter;
+    return c && Math.abs(c.lat - 38.71) < 0.1 && Math.abs(c.lng + 9.14) < 0.15;
+  })) && (await mapDrawn(D, 60_000)),
+);
+await D.click("#tripBtn2");
+await D.has(".langsel");
 ok("Trip info offers the trip's languages", (await D.texts(".langsel button")).join() === "English,Português");
 
 // 4. Portuguese
-await D.clickText(".langsel button", /Português/); await D.toList();
-ok("the app is in Portuguese, from the trip's own data", await D.until(() => document.documentElement.lang === "pt" && /** @type {any} */ (document.querySelector("#tq"))?.placeholder === "Pesquisar lugares · Lisboa…" && document.title === "Viagem a Lisboa"), await D.p.title());
-ok("texts without a translation stay in English", await D.until(() => document.querySelector("#sortBtn")?.textContent === "Top rated"));
-const { person } = must(await t.api(t.owner, "POST", "people", { name: "Rui", role: "editor" })), P = await device({ locale: "pt-PT" });
+await D.clickText(".langsel button", /Português/);
+await D.toList();
+ok(
+  "the app is in Portuguese, from the trip's own data",
+  await D.until(
+    () =>
+      document.documentElement.lang === "pt" &&
+      /** @type {any} */ (document.querySelector("#tq"))?.placeholder === "Pesquisar lugares · Lisboa…" &&
+      document.title === "Viagem a Lisboa",
+  ),
+  await D.p.title(),
+);
+ok(
+  "texts without a translation stay in English",
+  await D.until(() => document.querySelector("#sortBtn")?.textContent === "Top rated"),
+);
+const { person } = must(await t.api(t.owner, "POST", "people", { name: "Rui", role: "editor" }));
+const P = await device({ locale: "pt-PT" });
 await P.p.goto(await invite(t, person.id));
 ok("the invitation speaks Portuguese to a Portuguese phone", (await P.text("form button")) === "Entrar na viagem");
-await t.api(t.owner, "POST", "me", { lang: "en" }); await D.p.reload(); await D.until(() => document.documentElement.lang === "en");
+await t.api(t.owner, "POST", "me", { lang: "en" });
+await D.p.reload();
+await D.until(() => document.documentElement.lang === "en");
 
 // 5. It becomes a hiking trip: a template, the trip's own fields, a hike with values, a dated hut, the map for trails
 const tpl = await mcp("apply_template", { name: "nature" });
-ok("a template gives its categories", tpl.categories?.[0] === "trail" && tpl.categories.includes("stay"), JSON.stringify(tpl.categories));
+ok(
+  "a template gives its categories",
+  tpl.categories?.[0] === "trail" && tpl.categories.includes("stay"),
+  JSON.stringify(tpl.categories),
+);
 const cfg = await mcp("get_trip_config");
-ok("…with place fields, filters on them and the map for trails", cfg.mapStyle === "topo" && cfg.fields?.some((f) => f.key === "km") && cfg.filters?.some((f) => f.field));
+ok(
+  "…with place fields, filters on them and the map for trails",
+  cfg.mapStyle === "topo" && cfg.fields?.some((f) => f.key === "km") && cfg.filters?.some((f) => f.field),
+);
 const guide = await mcp("get_instructions");
-ok("the instructions list the new categories and fields", /"trail"/.test(guide) && /km \("Distance"\): a number in km/.test(guide));
-await mcp("create_place", { id: "test-cliff-walk", place: { name: "Test Cliff Walk", cat: "trail", sub: "day", lat: 38.712, lng: -9.14, short: "Invented coastal test hike", extra: { km: 8.2, level: "moderate", ascent: 310, loop: true } } });
+ok(
+  "the instructions list the new categories and fields",
+  /"trail"/.test(guide) && /km \("Distance"\): a number in km/.test(guide),
+);
+await mcp("create_place", {
+  id: "test-cliff-walk",
+  place: {
+    name: "Test Cliff Walk",
+    cat: "trail",
+    sub: "day",
+    lat: 38.712,
+    lng: -9.14,
+    short: "Invented coastal test hike",
+    extra: { km: 8.2, level: "moderate", ascent: 310, loop: true },
+  },
+});
 let why = await refused("update_place", { id: "test-cliff-walk", fields: { extra: { km: "long" } } });
-ok("a field value of the wrong type is refused, with the reason", /km/.test(why) && /number/.test(why), why.slice(0, 120));
-await mcp("create_place", { id: "test-hut", place: { name: "Test Hut", cat: "stay", stayType: "house", guests: ["Dana"], lat: 38.715, lng: -9.13, from: "2027-04-10", to: "2027-04-13" } });
+ok(
+  "a field value of the wrong type is refused, with the reason",
+  /km/.test(why) && /number/.test(why),
+  why.slice(0, 120),
+);
+await mcp("create_place", {
+  id: "test-hut",
+  place: {
+    name: "Test Hut",
+    cat: "stay",
+    stayType: "house",
+    guests: ["Dana"],
+    lat: 38.715,
+    lng: -9.13,
+    from: "2027-04-10",
+    to: "2027-04-13",
+  },
+});
 why = await refused("update_place", { id: "test-hut", fields: { to: "2027-04-01" } });
 ok("check-out before check-in is refused", /check-out|before/.test(why), why.slice(0, 120));
-ok("the hike's card shows its fields", await D.until(() => { const c = document.querySelector('[data-id="test-cliff-walk"]')?.textContent || ""; return /8[.,]2 km/.test(c) && /Moderate/.test(c); }), await D.text('[data-id="test-cliff-walk"]'));
+ok(
+  "the hike's card shows its fields",
+  await D.until(() => {
+    const c = document.querySelector('[data-id="test-cliff-walk"]')?.textContent || "";
+    return /8[.,]2 km/.test(c) && /Moderate/.test(c);
+  }),
+  await D.text('[data-id="test-cliff-walk"]'),
+);
 ok("the map for trails is drawn", await mapDrawn(D, 60_000));
-ok("the product's name isn't written over the trip's", BRAND.name !== await D.p.title());
+ok("the product's name isn't written over the trip's", BRAND.name !== (await D.p.title()));
 await done();

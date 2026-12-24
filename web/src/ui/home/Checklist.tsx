@@ -9,27 +9,81 @@ import { t as tt, useT } from "../../i18n";
 import { Icon } from "../icons";
 
 /** Whether to show it. markNew (api.ts) starts it. */
-export const useStarting = () => useApp((s) => s.role === "owner" && s.loaded && s.status === "active" && !s.startOff) && local.get("start") === "1";
+export const useStarting = () =>
+  useApp((s) => s.role === "owner" && s.loaded && s.status === "active" && !s.startOff) && local.get("start") === "1";
 /** A file or copy that didn't arrive whole (Unfinished.tsx), for its owner also when it stopped before anything was sent. */
-export const useUnfinished = () => useApp((s) => s.loaded && s.status === "active" && (s.importing || (s.role === "owner" && !s.places.size && !!local.get("copy"))));
+export const useUnfinished = () =>
+  useApp(
+    (s) =>
+      s.loaded &&
+      s.status === "active" &&
+      (s.importing || (s.role === "owner" && !s.places.size && !!local.get("copy"))),
+  );
 /** "First steps" on top of a new trip's list. */
 export function Checklist() {
-  const t = useT(), places = useApp((s) => s.places), others = useApp((s) => s.roster.length > 1), saved = useSavedMap((s) => s.saved?.state === "saved"), area = useApp((s) => !!s.trip.offline || s.places.size > 0);
+  const t = useT();
+  const places = useApp((s) => s.places);
+  const others = useApp((s) => s.roster.length > 1);
+  const saved = useSavedMap((s) => s.saved?.state === "saved");
+  const area = useApp((s) => !!s.trip.offline || s.places.size > 0);
   const [asked, setAsked] = useState(() => local.get("asked") === "1"); // an invitation takes time: opening People counts
-  const list = [...places.values()], spots = list.filter((p) => !isStay(p)).length, s = useApp.getState();
-  const off = () => { local.set("start", "0"); useApp.setState({ startOff: true }); };
+  const list = [...places.values()];
+  const spots = list.filter((p) => !isStay(p)).length;
+  const s = useApp.getState();
+  const off = () => {
+    local.set("start", "0");
+    useApp.setState({ startOff: true });
+  };
   const steps: [boolean, string, () => void][] = [
     [list.some(isStay), t("Add where you stay"), () => s.openForm(null, "stay")],
-    [spots >= 3, spots && spots < 3 ? t("Add three places ({n} so far)", { n: spots }) : t("Add three places"), () => s.openForm(null)],
-    [others || asked, t("Invite the others"), () => { local.set("asked", "1"); setAsked(true); s.openPeople("list"); }],
-    ...(area && "caches" in window ? [[saved, t("Save the map on this phone"), () => s.openAdmin("area", "list")] as [boolean, string, () => void]] : []),
+    [
+      spots >= 3,
+      spots && spots < 3 ? t("Add three places ({n} so far)", { n: spots }) : t("Add three places"),
+      () => s.openForm(null),
+    ],
+    [
+      others || asked,
+      t("Invite the others"),
+      () => {
+        local.set("asked", "1");
+        setAsked(true);
+        s.openPeople("list");
+      },
+    ],
+    ...(area && "caches" in window
+      ? [[saved, t("Save the map on this phone"), () => s.openAdmin("area", "list")] as [boolean, string, () => void]]
+      : []),
   ];
-  const done = steps.filter(([d]) => d).length, all = done === steps.length;
-  useEffect(() => { if (all) { useApp.getState().toast(tt("All set. Have a good trip!")); off(); } }, [all]);
+  const done = steps.filter(([d]) => d).length;
+  const all = done === steps.length;
+  useEffect(() => {
+    if (all) {
+      useApp.getState().toast(tt("All set. Have a good trip!"));
+      off();
+    }
+  }, [all]);
   return (
     <section className="starter" id="starter" aria-label={t("First steps")}>
-      <div className="starthead"><b>{t("First steps")}</b><span className="small">{t("{n} of {total}", { n: done, total: steps.length })}</span><button type="button" className="linkbtn" onClick={off}>{t("Hide")}</button></div>
-      <ol>{steps.map(([ok, text, go], i) => <li key={i}><button type="button" className={ok ? "ok" : ""} disabled={ok} onClick={go}><i aria-hidden="true">{ok && <Icon n="check" size={14} sw={3.5} />}</i><span>{text}{ok && <span className="vh"> ({t("done")})</span>}</span></button></li>)}</ol>
+      <div className="starthead">
+        <b>{t("First steps")}</b>
+        <span className="small">{t("{n} of {total}", { n: done, total: steps.length })}</span>
+        <button type="button" className="linkbtn" onClick={off}>
+          {t("Hide")}
+        </button>
+      </div>
+      <ol>
+        {steps.map(([ok, text, go], i) => (
+          <li key={i}>
+            <button type="button" className={ok ? "ok" : ""} disabled={ok} onClick={go}>
+              <i aria-hidden="true">{ok && <Icon n="check" size={14} sw={3.5} />}</i>
+              <span>
+                {text}
+                {ok && <span className="vh"> ({t("done")})</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

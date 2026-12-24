@@ -4,8 +4,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
-registerHooks({ resolve: (s, c, next) => (s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
-  ? next(s === "../i18n" ? "../i18n/index.ts" : s === "../../i18n" ? "../../i18n/index.ts" : `${s}.ts`, c) : next(s, c)) });
+registerHooks({
+  resolve: (s, c, next) =>
+    s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
+      ? next(s === "../i18n" ? "../i18n/index.ts" : s === "../../i18n" ? "../../i18n/index.ts" : `${s}.ts`, c)
+      : next(s, c),
+});
 await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
 const { openState, tripClock, dayName, hoursText, weekOf, allDay } = await import("../../web/src/lib/open.ts");
 const { statusOf } = await import("../../web/src/ui/list/status.ts");
@@ -13,26 +17,60 @@ const { ORDER } = await import("../../web/src/lib/visible.ts");
 const { creditOf, photosSaid } = await import("../../web/src/lib/places.ts");
 const { placeIn } = await import("../../web/src/lib/placelink.ts");
 
-const at = (day, time) => { const [h, m] = time.split(":").map(Number); return { day, min: h * 60 + m }; };
-const MON = "2027-04-12", TUE = "2027-04-13", SUN = "2027-04-11"; // 12 April 2027 is a Monday
+const at = (day, time) => {
+  const [h, m] = time.split(":").map(Number);
+  return { day, min: h * 60 + m };
+};
+const MON = "2027-04-12";
+const TUE = "2027-04-13";
+const SUN = "2027-04-11"; // 12 April 2027 is a Monday
 
 test("open now: inside the hours, between two shifts, before and after", () => {
-  const open = { mon: [["09:00", "12:00"], ["14:00", "18:00"]], tue: [["10:00", "18:00"]] };
+  const open = {
+    mon: [
+      ["09:00", "12:00"],
+      ["14:00", "18:00"],
+    ],
+    tue: [["10:00", "18:00"]],
+  };
   assert.deepEqual(openState(open, at(MON, "09:00")), { open: true, until: "12:00" });
-  assert.deepEqual(openState(open, at(MON, "12:00")), { open: false, today: true, next: { day: MON, inDays: 0, at: "14:00" } });
-  assert.deepEqual(openState(open, at(MON, "08:59")), { open: false, today: true, next: { day: MON, inDays: 0, at: "09:00" } });
-  assert.deepEqual(openState(open, at(MON, "18:00")), { open: false, today: true, next: { day: TUE, inDays: 1, at: "10:00" } });
+  assert.deepEqual(openState(open, at(MON, "12:00")), {
+    open: false,
+    today: true,
+    next: { day: MON, inDays: 0, at: "14:00" },
+  });
+  assert.deepEqual(openState(open, at(MON, "08:59")), {
+    open: false,
+    today: true,
+    next: { day: MON, inDays: 0, at: "09:00" },
+  });
+  assert.deepEqual(openState(open, at(MON, "18:00")), {
+    open: false,
+    today: true,
+    next: { day: TUE, inDays: 1, at: "10:00" },
+  });
 });
 
 test("a day that is not listed is unknown; an empty one is closed; exceptions win", () => {
   assert.equal(openState(undefined, at(MON, "10:00")), null);
   assert.equal(openState({ tue: [["10:00", "18:00"]] }, at(MON, "10:00")), null);
   assert.deepEqual(openState({ mon: [] }, at(MON, "10:00")), { open: false, today: false, next: null });
-  assert.deepEqual(openState({ mon: [], tue: [["10:00", "18:00"]] }, at(MON, "10:00")), { open: false, today: false, next: { day: TUE, inDays: 1, at: "10:00" } });
+  assert.deepEqual(openState({ mon: [], tue: [["10:00", "18:00"]] }, at(MON, "10:00")), {
+    open: false,
+    today: false,
+    next: { day: TUE, inDays: 1, at: "10:00" },
+  });
   // after an unknown day nobody knows when it opens next
-  assert.deepEqual(openState({ mon: [], wed: [["10:00", "18:00"]] }, at(MON, "10:00")), { open: false, today: false, next: null });
+  assert.deepEqual(openState({ mon: [], wed: [["10:00", "18:00"]] }, at(MON, "10:00")), {
+    open: false,
+    today: false,
+    next: null,
+  });
   assert.deepEqual(openState({ mon: [["09:00", "18:00"]], except: { [MON]: [] } }, at(MON, "10:00"))?.open, false);
-  assert.deepEqual(openState({ mon: [], except: { [MON]: [["10:00", "11:00"]] } }, at(MON, "10:30")), { open: true, until: "11:00" });
+  assert.deepEqual(openState({ mon: [], except: { [MON]: [["10:00", "11:00"]] } }, at(MON, "10:30")), {
+    open: true,
+    until: "11:00",
+  });
 });
 
 test("hours past midnight belong to the day before; round the clock has no end", () => {
@@ -41,22 +79,45 @@ test("hours past midnight belong to the day before; round the clock has no end",
   assert.deepEqual(openState(bar, at(MON, "01:59")), { open: true, until: "02:00" });
   assert.equal(openState(bar, at(MON, "02:00"))?.open, false);
   assert.deepEqual(openState({ sun: [["20:00", "02:00"]] }, at(MON, "01:00")), { open: true, until: "02:00" }); // Monday itself is unknown
-  const always = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, [["00:00", "24:00"]]]));
+  const always = Object.fromEntries(
+    ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, [["00:00", "24:00"]]]),
+  );
   assert.deepEqual(openState(always, at(MON, "13:00")), { open: true, until: null });
-  assert.deepEqual(openState({ mon: [["18:00", "24:00"]], tue: [["00:00", "03:00"]] }, at(MON, "20:00")), { open: true, until: "03:00" });
+  assert.deepEqual(openState({ mon: [["18:00", "24:00"]], tue: [["00:00", "03:00"]] }, at(MON, "20:00")), {
+    open: true,
+    until: "03:00",
+  });
 });
 
 test("the clock is the trip's, not the phone's", () => {
   const now = new Date("2027-04-12T23:30:00Z");
   assert.deepEqual(tripClock(now, "Europe/Lisbon"), { day: TUE, min: 30 });
   assert.deepEqual(tripClock(now, "America/New_York"), { day: MON, min: 19 * 60 + 30 });
-  assert.deepEqual([dayName("mon", "en-GB"), dayName(TUE, "en-GB"), hoursText([["09:00", "12:00"], ["14:00", "18:00"]])], ["Monday", "Tuesday", "09:00–12:00, 14:00–18:00"]);
+  assert.deepEqual(
+    [
+      dayName("mon", "en-GB"),
+      dayName(TUE, "en-GB"),
+      hoursText([
+        ["09:00", "12:00"],
+        ["14:00", "18:00"],
+      ]),
+    ],
+    ["Monday", "Tuesday", "09:00–12:00, 14:00–18:00"],
+  );
 });
 
 test("the week in few lines: the same hours in a row are one, an unknown day breaks the row", () => {
   const h = [["09:00", "18:00"]];
-  assert.deepEqual(weekOf({ mon: h, tue: h, wed: h, thu: [["09:00", "20:00"]], sat: h, sun: [] }), [["mon", "wed", h], ["thu", "thu", [["09:00", "20:00"]]], ["sat", "sat", h], ["sun", "sun", []]]);
-  assert.deepEqual(weekOf({ mon: h, wed: h }), [["mon", "mon", h], ["wed", "wed", h]]);
+  assert.deepEqual(weekOf({ mon: h, tue: h, wed: h, thu: [["09:00", "20:00"]], sat: h, sun: [] }), [
+    ["mon", "wed", h],
+    ["thu", "thu", [["09:00", "20:00"]]],
+    ["sat", "sat", h],
+    ["sun", "sun", []],
+  ]);
+  assert.deepEqual(weekOf({ mon: h, wed: h }), [
+    ["mon", "mon", h],
+    ["wed", "wed", h],
+  ]);
   assert.deepEqual([allDay([["00:00", "24:00"]]), allDay(h), allDay([])], [true, false, false]);
 });
 
@@ -72,18 +133,37 @@ test("a card says one thing at most, the most important", () => {
 });
 
 test("the orders: most wanted, then the wishlist, then the nearest", () => {
-  const rows = Object.entries({ far: { d: 9 }, near: { d: 1 }, star: { d: 5, must: true }, loved: { d: 8 }, liked: { d: 2, rating: 4.9 } }).map(([id, p]) => [id, p]);
-  const wants = { loved: 3, liked: 1 }, by = { near: ([, p]) => p.d, wants: (id) => wants[id] || 0 };
-  const sorted = (k) => [...rows].sort(ORDER[k](by)).map(([id]) => id).join();
+  const rows = Object.entries({
+    far: { d: 9 },
+    near: { d: 1 },
+    star: { d: 5, must: true },
+    loved: { d: 8 },
+    liked: { d: 2, rating: 4.9 },
+  }).map(([id, p]) => [id, p]);
+  const wants = { loved: 3, liked: 1 };
+  const by = { near: ([, p]) => p.d, wants: (id) => wants[id] || 0 };
+  const sorted = (k) =>
+    [...rows]
+      .sort(ORDER[k](by))
+      .map(([id]) => id)
+      .join();
   assert.equal(sorted("want"), "loved,liked,star,near,far");
   assert.equal(sorted("near"), "near,liked,star,loved,far");
   assert.equal(sorted("rating"), "liked,near,star,loved,far");
 });
 
 test("photo credits: only what is known, and only web addresses", () => {
-  const id = "a".repeat(32), p = (c) => ({ name: "x", cat: "food", credits: { [id]: c } });
-  assert.deepEqual(creditOf(p({ author: " Ana Exemplo ", license: "CC BY 4.0", source: "https://example.org/1" }), `asset:${id}`), { author: "Ana Exemplo", license: "CC BY 4.0", source: "https://example.org/1" });
-  assert.deepEqual(creditOf(p({ author: "Ana", source: "javascript:alert(1)" }), `asset:${id}`), { author: "Ana", license: "", source: undefined });
+  const id = "a".repeat(32);
+  const p = (c) => ({ name: "x", cat: "food", credits: { [id]: c } });
+  assert.deepEqual(
+    creditOf(p({ author: " Ana Exemplo ", license: "CC BY 4.0", source: "https://example.org/1" }), `asset:${id}`),
+    { author: "Ana Exemplo", license: "CC BY 4.0", source: "https://example.org/1" },
+  );
+  assert.deepEqual(creditOf(p({ author: "Ana", source: "javascript:alert(1)" }), `asset:${id}`), {
+    author: "Ana",
+    license: "",
+    source: undefined,
+  });
   assert.equal(creditOf(p({}), `asset:${id}`), null);
   assert.equal(creditOf({ name: "x", cat: "food" }, `asset:${id}`), null);
 });

@@ -13,7 +13,8 @@ export function CatPick({ value, onChange }: { value: string; onChange: (cat: st
       {Object.keys(CATS).map((k) => (
         <label key={k} style={{ ["--c" as string]: col(k) }}>
           <input type="radio" name="f-cat" value={k} checked={value === k} onChange={() => onChange(k)} />
-          <CatIcon c={k} /><span>{catName(k)}</span>
+          <CatIcon c={k} />
+          <span>{catName(k)}</span>
         </label>
       ))}
     </fieldset>

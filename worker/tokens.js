@@ -1,7 +1,11 @@
 // Random secrets, their hashes, and cookies. For a trip and for the Registry (the host's sessions and connector tokens).
 import { CODE } from "../lib/schema.js";
 
-const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64url = (bytes) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 /** @param {number} [n] bytes */
 export const randomText = (n = 24) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 
@@ -12,7 +16,8 @@ export async function sha256(text) {
 }
 
 /** The same secret again for the same text, for what may be asked twice (a form that is sent twice). @param {string} text */
-export const secretFrom = async (text) => b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).slice(0, 24));
+export const secretFrom = async (text) =>
+  b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).slice(0, 24));
 
 /** A new secret of a trip: the token to hand out ("<tripId>~<secret>") and the hash to keep, which is of the secret alone.
  *  @param {string} tripId @param {string} [secret] */
@@ -21,7 +26,8 @@ export async function newToken(tripId, secret = randomText()) {
 }
 
 /** An "add this phone" code. The alphabet has 32 letters, so every byte gives one fairly. */
-export const newCode = () => [...crypto.getRandomValues(new Uint8Array(CODE.length))].map((b) => CODE.alphabet[b % CODE.alphabet.length]).join("");
+export const newCode = () =>
+  [...crypto.getRandomValues(new Uint8Array(CODE.length))].map((b) => CODE.alphabet[b % CODE.alphabet.length]).join("");
 /** A code as people type it (small letters, spaces, dashes), or null. @param {unknown} text */
 export function readCode(text) {
   const code = typeof text === "string" ? text.toUpperCase().replace(/[\s-]/g, "") : "";
@@ -47,6 +53,7 @@ export const clearCookie = (name) => `${name}=; Max-Age=0; ${FLAGS}`;
 /** Whether a request that changes something comes from this site's own pages. A script sends neither header.
  *  @param {Request} req */
 export function sameSite(req) {
-  const origin = req.headers.get("Origin"), from = req.headers.get("Sec-Fetch-Site");
+  const origin = req.headers.get("Origin");
+  const from = req.headers.get("Sec-Fetch-Site");
   return origin ? origin === new URL(req.url).origin : !from || from === "same-origin";
 }

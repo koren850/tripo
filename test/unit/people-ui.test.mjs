@@ -7,20 +7,42 @@ import { applyPatch } from "../../lib/merge.js";
 import { checkWrite } from "../../lib/schema.js";
 
 // The app's imports have no file extension (Vite finds them).
-registerHooks({ resolve: (s, c, next) => (s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
-  ? next(s === "../i18n" ? "../i18n/index.ts" : `${s}.ts`, c) : next(s, c)) });
+registerHooks({
+  resolve: (s, c, next) =>
+    s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
+      ? next(s === "../i18n" ? "../i18n/index.ts" : `${s}.ts`, c)
+      : next(s, c),
+});
 const { useApp } = await import("../../web/src/data/store.ts");
-const { byAssistant, catName, gmapsUrl, homeOf, linksOf, setCategories, stayKind, subName, isIndoor, listChanges, stayLabel, typedTags, blobUrl, imgSrc, setPhotoBase } = await import("../../web/src/lib/places.ts");
+const {
+  byAssistant,
+  catName,
+  gmapsUrl,
+  homeOf,
+  linksOf,
+  setCategories,
+  stayKind,
+  subName,
+  isIndoor,
+  listChanges,
+  stayLabel,
+  typedTags,
+  blobUrl,
+  imgSrc,
+  setPhotoBase,
+} = await import("../../web/src/lib/places.ts");
 const { mayEdit, mayNote, nameOf, namesOf, present } = await import("../../web/src/lib/roster.ts");
 const { liveMeets } = await import("../../web/src/lib/meets.ts");
 const { parseQuery, score } = await import("../../web/src/lib/search.ts");
 const { passFx } = await import("../../web/src/lib/visible.ts");
 
-const people = (...names) => useApp.setState({ roster: names.map((name, i) => ({ id: `p${i + 1}`, name })), meId: "p1" });
+const people = (...names) =>
+  useApp.setState({ roster: names.map((name, i) => ({ id: `p${i + 1}`, name })), meId: "p1" });
 people("Anna", "Ben");
 
 test("any word can be searched, also one that every object has", () => {
-  for (const q of ["constructor", "__proto__ coffee"]) assert.equal(score({ name: "Café", cat: "food" }, parseQuery(q)), 0);
+  for (const q of ["constructor", "__proto__ coffee"])
+    assert.equal(score({ name: "Café", cat: "food" }, parseQuery(q)), 0);
 });
 test("names come from the roster; someone who isn't in it is not shown", () => {
   assert.equal(nameOf("p2"), "Ben");
@@ -37,7 +59,10 @@ test("a stay is called by its guests, also after a new name", () => {
   assert.equal(stayLabel(stay, "p1"), "Benedikt’s hotel");
   people("Anna", "Ben");
   assert.equal(stayLabel({ ...stay, guests: ["gone"] }, "p1"), "Casa Azul");
-  const places = new Map([["a", { ...stay, order: 1 }], ["b", { ...stay, guests: ["p1"], order: 2 }]]);
+  const places = new Map([
+    ["a", { ...stay, order: 1 }],
+    ["b", { ...stay, guests: ["p1"], order: 2 }],
+  ]);
   assert.equal(homeOf(places, "p1", "2027-05-01"), "b");
   assert.equal(homeOf(places, "p2", "2027-05-01"), "a");
 });
@@ -53,13 +78,26 @@ test("search finds a place by the names of the people it suits; the filter goes 
 test("meet pins: not expired, and only of people who are here", () => {
   const pin = (id, until) => ({ id, by: "x", lat: 1, lng: 1, at: 1, until });
   const later = Date.now() + 60_000;
-  assert.deepEqual(liveMeets([pin("p1", later), pin("gone", later), pin("p2", 1)]).map((m) => m.id), ["p1"]);
+  assert.deepEqual(
+    liveMeets([pin("p1", later), pin("gone", later), pin("p2", 1)]).map((m) => m.id),
+    ["p1"],
+  );
 });
 
 test("list changes: two people's edits of one list both land, and the server takes them", () => {
   assert.deepEqual(listChanges({ tags: [["a"], ["a"]], for: [[], []] }), {});
-  const stored = { name: "Tasca", cat: "food", tags: ["wine", "view"], guests: ["p1"], imgs: [`asset:${"a".repeat(32)}`] };
-  const mine = listChanges({ tags: [stored.tags, ["wine", "late"]], guests: [stored.guests, ["p1", "p2"]], imgs: [stored.imgs, []] });
+  const stored = {
+    name: "Tasca",
+    cat: "food",
+    tags: ["wine", "view"],
+    guests: ["p1"],
+    imgs: [`asset:${"a".repeat(32)}`],
+  };
+  const mine = listChanges({
+    tags: [stored.tags, ["wine", "late"]],
+    guests: [stored.guests, ["p1", "p2"]],
+    imgs: [stored.imgs, []],
+  });
   assert.deepEqual(mine, { $add: { tags: ["late"], guests: ["p2"] }, $remove: { tags: ["view"], imgs: stored.imgs } });
   assert.equal(checkWrite("places", "x", "patch", mine).error, undefined);
   const theirs = applyPatch(stored, listChanges({ tags: [stored.tags, ["wine", "view", "cheap"]] }));
@@ -68,7 +106,9 @@ test("list changes: two people's edits of one list both land, and the server tak
 });
 
 test("keywords: a stored one stays as it is, however long; only new ones are cut", () => {
-  const long = "Traditional corner restaurant with live music", stored = [long, "Wine", "bread, cheese"], box = stored.join(", ");
+  const long = "Traditional corner restaurant with live music";
+  const stored = [long, "Wine", "bread, cheese"];
+  const box = stored.join(", ");
   assert.ok(long.length > 40);
   assert.deepEqual(typedTags(box, stored), stored);
   const change = listChanges({ tags: [stored, typedTags(`${box}, New , new,`, stored)] });
@@ -84,8 +124,25 @@ test("keywords: a stored one stays as it is, however long; only new ones are cut
 });
 
 test("links: titles or the site's name; old Instagram codes still work; only web addresses", () => {
-  assert.deepEqual(linksOf({ name: "x", cat: "food", links: [{ url: "https://www.example.com/a" }, { url: "https://example.com/b" }, { url: "https://example.org", title: "Menu" }, { url: "javascript:alert(1)" }], reels: ["Ab_1"] }),
-    [{ url: "https://www.example.com/a", title: "example.com 1" }, { url: "https://example.com/b", title: "example.com 2" }, { url: "https://example.org", title: "Menu" }, { url: "https://www.instagram.com/p/Ab_1/", title: "instagram.com" }]);
+  assert.deepEqual(
+    linksOf({
+      name: "x",
+      cat: "food",
+      links: [
+        { url: "https://www.example.com/a" },
+        { url: "https://example.com/b" },
+        { url: "https://example.org", title: "Menu" },
+        { url: "javascript:alert(1)" },
+      ],
+      reels: ["Ab_1"],
+    }),
+    [
+      { url: "https://www.example.com/a", title: "example.com 1" },
+      { url: "https://example.com/b", title: "example.com 2" },
+      { url: "https://example.org", title: "Menu" },
+      { url: "https://www.instagram.com/p/Ab_1/", title: "instagram.com" },
+    ],
+  );
 });
 
 test("photos come from the trip's own address; assistants by both names; roles", () => {
@@ -93,16 +150,33 @@ test("photos come from the trip's own address; assistants by both names; roles",
   setPhotoBase("/t/abc123/api/blob/");
   assert.equal(blobUrl(asset, true), `/t/abc123/api/blob/${"b".repeat(32)}-s`);
   assert.equal(imgSrc({ name: "x", cat: "food", img: asset }), `/t/abc123/api/blob/${"b".repeat(32)}`);
-  assert.deepEqual(["assistant", "claude", "Anna"].map((by) => byAssistant({ name: "x", cat: "food", by })), [true, true, false]);
-  assert.deepEqual(["owner", "editor", "member", "viewer"].map((r) => [mayEdit(r), mayNote(r)]), [[true, true], [true, true], [false, true], [false, false]]);
+  assert.deepEqual(
+    ["assistant", "claude", "Anna"].map((by) => byAssistant({ name: "x", cat: "food", by })),
+    [true, true, false],
+  );
+  assert.deepEqual(
+    ["owner", "editor", "member", "viewer"].map((r) => [mayEdit(r), mayNote(r)]),
+    [
+      [true, true],
+      [true, true],
+      [false, true],
+      [false, false],
+    ],
+  );
 });
 
 test("keys and texts that every object has something for, or that are cut in the middle, break nothing", async () => {
   const { t } = await import("../../web/src/i18n/index.ts");
   setCategories({ base: "none", categories: { constructor: { name: "constructor" } } });
   const p = { name: "Cafe \ud83d", cat: "constructor", sub: "constructor" };
-  assert.deepEqual([subName(p.cat, p.sub), catName(p.cat), isIndoor(p), stayKind("constructor"), t("constructor")], ["", "constructor", false, "stay", "constructor"]);
+  assert.deepEqual(
+    [subName(p.cat, p.sub), catName(p.cat), isIndoor(p), stayKind("constructor"), t("constructor")],
+    ["", "constructor", false, "stay", "constructor"],
+  );
   assert.match(gmapsUrl(p), /query=Cafe%20%EF%BF%BD/);
   setCategories(null);
-  assert.equal(checkWrite("trip", "config", "patch", { categories: { constructor: { name: "Buildings" } } }).error, "invalid_config");
+  assert.equal(
+    checkWrite("trip", "config", "patch", { categories: { constructor: { name: "Buildings" } } }).error,
+    "invalid_config",
+  );
 });

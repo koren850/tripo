@@ -8,12 +8,27 @@ const { setMeta, getMeta } = await import("../../worker/trip/db.js");
 const DAY = 86_400_000;
 
 async function trip() {
-  const did = [], storage = memoryStorage(did);
-  const registry = { forget: async (id) => { if (registry.down) throw new Error("away"); did.push(`forgot ${id}`); }, report: async () => {}, down: false };
-  const o = new Trip({ storage, id: { name: "sampletrip" }, getWebSockets: () => [], setWebSocketAutoResponse() {} }, { REGISTRY: { idFromName: () => 1, get: () => registry } });
+  const did = [];
+  const storage = memoryStorage(did);
+  const registry = {
+    forget: async (id) => {
+      if (registry.down) throw new Error("away");
+      did.push(`forgot ${id}`);
+    },
+    report: async () => {},
+    down: false,
+  };
+  const o = new Trip(
+    { storage, id: { name: "sampletrip" }, getWebSockets: () => [], setWebSocketAutoResponse() {} },
+    { REGISTRY: { idFromName: () => 1, get: () => registry } },
+  );
   return { o, db: o.db, storage, registry, did };
 }
-const made = async () => { const t = await trip(); assert.ok((await t.o.create({ config: { title: "Sample" }, owner: "Anna", tokenHash: "h" })).ok); return t; };
+const made = async () => {
+  const t = await trip();
+  assert.ok((await t.o.create({ config: { title: "Sample" }, owner: "Anna", tokenHash: "h" })).ok);
+  return t;
+};
 
 test("a trip that was never made: the alarm does nothing", async () => {
   const { o, storage, did } = await trip();
@@ -54,13 +69,24 @@ test("a deleted trip is erased after its days in the trash, not before, and not 
 });
 
 test("once erasing has started a trip can't be brought back, and a failure is finished by the next alarm", async () => {
-  const { o, db, storage, registry, did } = await made(), said = [], forget = registry.forget, erase = storage.deleteAll;
+  const { o, db, storage, registry, did } = await made();
+  const said = [];
+  const forget = registry.forget;
+  const erase = storage.deleteAll;
   await o.setStatus("deleted");
   setMeta(db, "deleted_at", Date.now() - (TRASH_DAYS + 1) * DAY);
-  registry.forget = async (id) => { for (const s of ["active", "archived"]) said.push((await o.setStatus(s)).error); await forget(id); };
-  storage.deleteAll = async () => { throw new Error("away"); };
+  registry.forget = async (id) => {
+    for (const s of ["active", "archived"]) said.push((await o.setStatus(s)).error);
+    await forget(id);
+  };
+  storage.deleteAll = async () => {
+    throw new Error("away");
+  };
   await assert.rejects(o.alarm());
-  assert.deepEqual([said, did, getMeta(db, "status")], [["trip_deleted", "trip_deleted"], ["forgot sampletrip"], "deleted"]);
+  assert.deepEqual(
+    [said, did, getMeta(db, "status")],
+    [["trip_deleted", "trip_deleted"], ["forgot sampletrip"], "deleted"],
+  );
   assert.equal((await o.setStatus("active")).error, "trip_deleted", "also between the two alarms");
   assert.ok((await o.setStatus("deleted")).ok, "a repeat still changes nothing");
   assert.ok(storage.alarm > Date.now() + DAY / 2, "tried again tomorrow");
@@ -70,25 +96,53 @@ test("once erasing has started a trip can't be brought back, and a failure is fi
 });
 
 test("the daily clean-up removes old writes, expired pins and unused uploads, and survives an error in one of them", async () => {
-  const { o, db } = await made(), old = Date.now() - 40 * DAY, photo = "a".repeat(32);
+  const { o, db } = await made();
+  const old = Date.now() - 40 * DAY;
+  const photo = "a".repeat(32);
   db.run("INSERT INTO ops (op_id, at, result) VALUES ('op-old-01', ?, '{}'), ('op-new-01', ?, '{}')", old, Date.now());
-  db.run("INSERT INTO docs (col, id, data, updated_at) VALUES ('meet', 'p1', ?, 1)", JSON.stringify({ lat: 1, lng: 2, until: 5 }));
-  db.run("INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, 'image/jpeg', 3, ?, ?)", photo, old, new Uint8Array(3));
+  db.run(
+    "INSERT INTO docs (col, id, data, updated_at) VALUES ('meet', 'p1', ?, 1)",
+    JSON.stringify({ lat: 1, lng: 2, until: 5 }),
+  );
+  db.run(
+    "INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, 'image/jpeg', 3, ?, ?)",
+    photo,
+    old,
+    new Uint8Array(3),
+  );
   db.run("INSERT INTO meta (k, v) VALUES ('import_token', 'not json')"); // makes two of them fail
-  const log = console.error; let errors = 0;
-  console.error = () => { errors++; };
-  try { await o.alarm(); } finally { console.error = log; }
+  const log = console.error;
+  let errors = 0;
+  console.error = () => {
+    errors++;
+  };
+  try {
+    await o.alarm();
+  } finally {
+    console.error = log;
+  }
   assert.ok(errors > 0);
-  assert.deepEqual(db.all("SELECT op_id FROM ops").map((r) => r.op_id), ["op-new-01"]);
+  assert.deepEqual(
+    db.all("SELECT op_id FROM ops").map((r) => r.op_id),
+    ["op-new-01"],
+  );
   assert.deepEqual({ ...db.all("SELECT data, deleted FROM docs WHERE col = 'meet'")[0] }, { data: null, deleted: 1 });
   assert.equal(db.all("SELECT COUNT(*) n FROM blobs")[0].n, 0);
 });
 
 test("looking at the trip list also keeps a device signed in: it says when to send the cookie again", async () => {
-  const { o, db } = await trip(), secret = "s".repeat(32), hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))).toString("hex");
+  const { o, db } = await trip();
+  const secret = "s".repeat(32);
+  const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))).toString("hex");
   assert.ok((await o.create({ config: { title: "Sample" }, owner: "Anna", tokenHash: hash })).ok);
   const url = `https://trips.example/join/sampletrip~${secret}`;
-  const cookie = (await o.fetch(new Request(url, { method: "POST", headers: { Origin: "https://trips.example" }, body: new URLSearchParams() }))).headers.get("Set-Cookie").split(";")[0];
+  const cookie = (
+    await o.fetch(
+      new Request(url, { method: "POST", headers: { Origin: "https://trips.example" }, body: new URLSearchParams() }),
+    )
+  ).headers
+    .get("Set-Cookie")
+    .split(";")[0];
   assert.equal((await o.card(cookie)).renew, false);
   db.run("UPDATE sessions SET last_seen = ?", Date.now() - DAY);
   assert.deepEqual([(await o.card(cookie)).renew, (await o.card(cookie)).renew], [true, false]);
@@ -96,8 +150,14 @@ test("looking at the trip list also keeps a device signed in: it says when to se
 });
 
 test("what one device or connector may do in a minute and in a day", async () => {
-  const { RATES } = await import("../../worker/trip/object.js"), { o } = await trip(), M = 60_000;
-  const until = (kind, who, now) => { let n = 0; while (!o.tooMany(kind, who, now)) n++; return n; };
+  const { RATES } = await import("../../worker/trip/object.js");
+  const { o } = await trip();
+  const M = 60_000;
+  const until = (kind, who, now) => {
+    let n = 0;
+    while (!o.tooMany(kind, who, now)) n++;
+    return n;
+  };
   for (const [kind, { minute, day }] of Object.entries(RATES)) {
     assert.equal(until(kind, "a", 0), minute);
     assert.equal(until(kind, "b", 0), minute, "each has its own");

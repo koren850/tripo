@@ -14,19 +14,36 @@ export type In = { id?: string; slug?: string | null; host?: boolean };
 /** Sign in with a passkey alone: it says itself which trip, or the host, it is for. */
 export async function passkeySignIn(): Promise<In> {
   const response = await askKey(await call<GetOptions>("POST", "/api/passkey/options", {}));
-  try { return await call<In>("POST", "/api/passkey", { response }); } catch (e) {
+  try {
+    return await call<In>("POST", "/api/passkey", { response });
+  } catch (e) {
     throw e instanceof Problem && e.code === "unauthorized" ? new Problem("old_passkey") : e;
   }
 }
 /** The same page again keeps the rest of its address, so a link to one place still opens that place. */
-const open = (to: In) => { const path = to.slug ? `/${to.slug}/` : "/"; if (location.pathname === path) location.reload(); else location.assign(path); };
+const open = (to: In) => {
+  const path = to.slug ? `/${to.slug}/` : "/";
+  if (location.pathname === path) location.reload();
+  else location.assign(path);
+};
 
 /**
  * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
  * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the trip's page is opened.
  */
-export function GetIn({ reason = "trip", unsent = 0, onIn = open }: { reason?: "signed-out" | "trip" | "home"; unsent?: number; onIn?: (to: In) => void }) {
-  const t = useT(), [code, setCode] = useState(""), byCode = useWork(), byKey = useWork();
+export function GetIn({
+  reason = "trip",
+  unsent = 0,
+  onIn = open,
+}: {
+  reason?: "signed-out" | "trip" | "home";
+  unsent?: number;
+  onIn?: (to: In) => void;
+}) {
+  const t = useT();
+  const [code, setCode] = useState("");
+  const byCode = useWork();
+  const byKey = useWork();
   useEffect(keepPlaceLink, []);
   // Signed in meanwhile in another tab of this browser: then the trip opens here too.
   useEffect(() => {
@@ -35,48 +52,113 @@ export function GetIn({ reason = "trip", unsent = 0, onIn = open }: { reason?: "
     const look = () => {
       if (asking || document.visibilityState !== "visible") return;
       asking = true;
-      call("GET", `/api/at/${location.pathname.split("/")[1]}`).then(() => location.reload(), () => {}).finally(() => { asking = false; });
+      call("GET", `/api/at/${location.pathname.split("/")[1]}`)
+        .then(
+          () => location.reload(),
+          () => {},
+        )
+        .finally(() => {
+          asking = false;
+        });
     };
-    document.addEventListener("visibilitychange", look); addEventListener("focus", look);
-    return () => { document.removeEventListener("visibilitychange", look); removeEventListener("focus", look); };
+    document.addEventListener("visibilitychange", look);
+    addEventListener("focus", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      removeEventListener("focus", look);
+    };
   }, [reason]);
   const withCode = async () => {
-    const to = await byCode.run(() => call<In>("POST", "/api/code", { code }).catch((e) => {
-      if (e instanceof Problem && e.code === "unauthorized") throw new Problem("said", t("This code doesn’t work. It works once and for 10 minutes: make a new one on your other device."));
-      if (e instanceof Problem && e.code === "forbidden") throw new Problem("said", t("You’re signed in on as many devices as allowed. Sign one out, or ask an owner to allow one more. Then make a new code."));
-      throw e;
-    }));
+    const to = await byCode.run(() =>
+      call<In>("POST", "/api/code", { code }).catch((e) => {
+        if (e instanceof Problem && e.code === "unauthorized")
+          throw new Problem(
+            "said",
+            t("This code doesn’t work. It works once and for 10 minutes: make a new one on your other device."),
+          );
+        if (e instanceof Problem && e.code === "forbidden")
+          throw new Problem(
+            "said",
+            t(
+              "You’re signed in on as many devices as allowed. Sign one out, or ask an owner to allow one more. Then make a new code.",
+            ),
+          );
+        throw e;
+      }),
+    );
     if (to) onIn(to);
   };
   const withPasskey = async () => {
-    const to = await byKey.run(() => passkeySignIn().catch((e) => {
-      if (e instanceof Problem && e.code === "old_passkey") throw new Problem("said", t("This passkey isn’t used here any more. Try another one, or ask for a new invitation."));
-      throw e;
-    }));
+    const to = await byKey.run(() =>
+      passkeySignIn().catch((e) => {
+        if (e instanceof Problem && e.code === "old_passkey")
+          throw new Problem(
+            "said",
+            t("This passkey isn’t used here any more. Try another one, or ask for a new invitation."),
+          );
+        throw e;
+      }),
+    );
     if (to) onIn(to);
   };
   const page = (
     <div className="getin ways">
       <Tripo big />
-      <h1>{reason === "signed-out" ? t("You’re signed out") : reason === "home" ? t("Open your trip") : t("Sign in to see this trip")}</h1>
+      <h1>
+        {reason === "signed-out"
+          ? t("You’re signed out")
+          : reason === "home"
+            ? t("Open your trip")
+            : t("Sign in to see this trip")}
+      </h1>
       <p className="lead">{t("One shared map for the whole trip.")}</p>
       {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
-      <form className="first" onSubmit={(e) => { e.preventDefault(); withCode(); }}>
+      <form
+        className="first"
+        onSubmit={(e) => {
+          e.preventDefault();
+          withCode();
+        }}
+      >
         <h2>{t("I have a code")}</h2>
-        <label htmlFor="incode">{t("On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.")}</label>
-        <input id="incode" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={12} required autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD EFGH" />
+        <label htmlFor="incode">
+          {t(
+            "On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.",
+          )}
+        </label>
+        <input
+          id="incode"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          maxLength={12}
+          required
+          autoComplete="one-time-code"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="ABCD EFGH"
+        />
         <Wrong text={byCode.problem} />
-        <button className="btn primary" disabled={byCode.busy}>{t("Sign in with the code")}</button>
+        <button className="btn primary" disabled={byCode.busy}>
+          {t("Sign in with the code")}
+        </button>
       </form>
       <section>
         <h2>{t("I’m an owner")}</h2>
         <p>{t("Owners need no code and no link, only their passkey.")}</p>
         <Wrong text={byKey.problem} />
-        <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>{t("Sign in with my passkey")}</button>
+        <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>
+          {t("Sign in with my passkey")}
+        </button>
       </section>
       <section>
         <h2>{t("I have an invitation")}</h2>
-        <p>{t("Open its link and press “Join the trip”. A personal invitation works once, usually for {n} days. If yours is used up, ask the trip’s owner for a new one.", { n: LIMITS.inviteDays.default })}</p>
+        <p>
+          {t(
+            "Open its link and press “Join the trip”. A personal invitation works once, usually for {n} days. If yours is used up, ask the trip’s owner for a new one.",
+            { n: LIMITS.inviteDays.default },
+          )}
+        </p>
       </section>
     </div>
   );

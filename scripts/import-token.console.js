@@ -4,30 +4,57 @@
 // (or asks for the one there is) and makes the token; the second copies it. The token is never shown.
 // It opens one import into one empty trip, for an hour. docs/MIGRATE.md has the whole move.
 (() => {
-  const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; box.append(e); return e; };
+  const add = (tag, text) => {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    box.append(e);
+    return e;
+  };
   const box = document.createElement("section");
   document.querySelector("main").prepend(box);
   add("h2", "Import token");
-  const label = add("label", "Page address of the empty trip, without slashes"), slug = add("input", ""), go = add("button", "Make the token"), copy = add("button", "Copy the token"), said = add("p", "");
-  label.htmlFor = slug.id = "import-slug"; slug.placeholder = "lisbon-2027"; copy.hidden = true;
+  const label = add("label", "Page address of the empty trip, without slashes"),
+    slug = add("input", ""),
+    go = add("button", "Make the token"),
+    copy = add("button", "Copy the token"),
+    said = add("p", "");
+  label.htmlFor = slug.id = "import-slug";
+  slug.placeholder = "lisbon-2027";
+  copy.hidden = true;
   const call = async (path, body) => {
-    const r = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
+    const r = await fetch(
+        path,
+        body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+      ),
+      j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`${r.status} ${j.error || ""} ${j.message || ""}`);
     return j;
   };
   go.onclick = async () => {
     copy.hidden = true;
     try {
-      const at = await call(`/api/at/${slug.value.trim()}`).catch(() => { throw new Error("This browser is not signed in to a trip with that address: open the owner's invitation here first."); });
-      const api = `/t/${at.id}/api`, { me } = await call(`${api}/docs`), create = me.passkey === "create";
+      const at = await call(`/api/at/${slug.value.trim()}`).catch(() => {
+        throw new Error(
+          "This browser is not signed in to a trip with that address: open the owner's invitation here first.",
+        );
+      });
+      const api = `/t/${at.id}/api`,
+        { me } = await call(`${api}/docs`),
+        create = me.passkey === "create";
       const options = await call(`${api}/passkeys/options`, { purpose: create ? "create" : "confirm" });
-      const key = create ? await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })
+      const key = create
+        ? await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })
         : await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
       await call(`${api}/passkeys${create ? "" : "/confirm"}`, { response: key.toJSON() });
       const { token, until } = await call(`${api}/import/token`, {});
-      copy.onclick = async () => { await navigator.clipboard.writeText(token); said.textContent = "Copied."; };
+      copy.onclick = async () => {
+        await navigator.clipboard.writeText(token);
+        said.textContent = "Copied.";
+      };
       copy.hidden = false;
       said.textContent = `${create ? "Passkey created. " : ""}The token is ready, until ${new Date(until).toLocaleTimeString()}.`;
-    } catch (e) { said.textContent = e.message; }
+    } catch (e) {
+      said.textContent = e.message;
+    }
   };
 })();

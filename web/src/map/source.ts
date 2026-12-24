@@ -27,7 +27,16 @@ type Change = { paint?: Record<string, unknown>; layout?: Record<string, unknown
 /* The dark map: Fiord's blue, a little deeper, with roads that stand out from the ground and labels that can be read
    (Fiord's own are small, thin and close to the ground colour; test/unit/map.test.mjs checks the contrast). */
 const HALO = "#1b2536";
-const text = (color: string, size: unknown, width = 1.4): Change => ({ paint: { "text-color": color, "text-halo-color": HALO, "text-halo-width": width, "text-halo-blur": 0, "text-opacity": 1 }, layout: { "text-size": size } });
+const text = (color: string, size: unknown, width = 1.4): Change => ({
+  paint: {
+    "text-color": color,
+    "text-halo-color": HALO,
+    "text-halo-width": width,
+    "text-halo-blur": 0,
+    "text-opacity": 1,
+  },
+  layout: { "text-size": size },
+});
 const DARK: Record<string, Change> = {
   background: { paint: { "background-color": GROUND.dark } },
   water: { paint: { "fill-color": "#18263e" } },
@@ -69,22 +78,59 @@ const DARK: Record<string, Change> = {
 /* What the stock styles lack for a nature trip: paths you can see, and peaks with their heights. There are no contour
    lines and no hill shading, because these tiles carry no elevation: the setting's name says so. */
 const outdoors = (dark: boolean, name: unknown): Layer[] => [
-  { id: "tm-paths", type: "line", source: "openmaptiles", "source-layer": "transportation", minzoom: 11,
+  {
+    id: "tm-paths",
+    type: "line",
+    source: "openmaptiles",
+    "source-layer": "transportation",
+    minzoom: 11,
     filter: ["match", ["get", "class"], ["path", "track"], true, false],
-    paint: { "line-color": dark ? "#e0ab74" : "#a4501c", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.8, 16, 2.2], "line-dasharray": [3, 1.5] } } as Layer,
-  { id: "tm-peaks", type: "symbol", source: "openmaptiles", "source-layer": "mountain_peak", minzoom: 9,
-    layout: { "text-field": ["concat", "▲ ", name, ["case", ["has", "ele"], ["concat", "\n", ["to-string", ["get", "ele"]], " m"], ""]], "text-font": ["Noto Sans Regular"], "text-size": 11.5 },
-    paint: { "text-color": dark ? "#f0dcc6" : "#5b3a1e", "text-halo-color": dark ? HALO : "#fff", "text-halo-width": 1.4 } } as Layer,
+    paint: {
+      "line-color": dark ? "#e0ab74" : "#a4501c",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.8, 16, 2.2],
+      "line-dasharray": [3, 1.5],
+    },
+  } as Layer,
+  {
+    id: "tm-peaks",
+    type: "symbol",
+    source: "openmaptiles",
+    "source-layer": "mountain_peak",
+    minzoom: 9,
+    layout: {
+      "text-field": [
+        "concat",
+        "▲ ",
+        name,
+        ["case", ["has", "ele"], ["concat", "\n", ["to-string", ["get", "ele"]], " m"], ""],
+      ],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 11.5,
+    },
+    paint: {
+      "text-color": dark ? "#f0dcc6" : "#5b3a1e",
+      "text-halo-color": dark ? HALO : "#fff",
+      "text-halo-width": 1.4,
+    },
+  } as Layer,
 ];
 
 /** Names in the reader's language, else in Latin letters, else as written there: one line, not two languages at once. */
 const nameIn = (lang: string) => ["coalesce", ["get", `name:${lang}`], ["get", "name:latin"], ["get", "name"]];
 
 function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
-  const s = structuredClone(dark ? fiord : liberty) as unknown as StyleSpecification, name = nameIn(lang);
+  const s = structuredClone(dark ? fiord : liberty) as unknown as StyleSpecification;
+  const name = nameIn(lang);
   s.glyphs = "tm://font/{fontstack}/{range}";
   s.sprite = "tm://sprite/ofm";
-  s.sources = { openmaptiles: { type: "vector", tiles: ["tm://t/{z}/{x}/{y}"], maxzoom: OFFLINE.maxZoom, attribution: SOURCE.attribution } };
+  s.sources = {
+    openmaptiles: {
+      type: "vector",
+      tiles: ["tm://t/{z}/{x}/{y}"],
+      maxzoom: OFFLINE.maxZoom,
+      attribution: SOURCE.attribution,
+    },
+  };
   // Without the world's relief picture (only below zoom 7), and with flat buildings: this map never tilts, and drawing
   // every house in 3D costs a phone a lot for nothing.
   s.layers = s.layers.filter((l) => !("source" in l && l.source === "ne2_shaded") && l.type !== "fill-extrusion");
@@ -93,7 +139,10 @@ function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
     const f = l.layout?.["text-field"];
     if (f && JSON.stringify(f).includes("name")) l.layout!["text-field"] = name;
     // Liberty compares this number without checking that it is there, and MapLibre warns about each road without one.
-    if ("filter" in l && l.filter) l.filter = JSON.parse(JSON.stringify(l.filter).replaceAll('["get","ref_length"]', '["coalesce",["get","ref_length"],99]'));
+    if ("filter" in l && l.filter)
+      l.filter = JSON.parse(
+        JSON.stringify(l.filter).replaceAll('["get","ref_length"]', '["coalesce",["get","ref_length"],99]'),
+      );
     const c = dark ? DARK[l.id] : undefined;
     if (c?.paint) l.paint = { ...l.paint, ...c.paint };
     if (c?.layout) l.layout = { ...l.layout, ...c.layout };
@@ -108,6 +157,8 @@ export const SOURCE: MapSource = {
   id: PROVIDER,
   style,
   tileJson: TILE_JSON,
-  attribution: CREDITS.map((c) => `${c.before}<a href="${c.url}" target="_blank" rel="noopener">${c.name}</a>`).join(" "),
+  attribution: CREDITS.map((c) => `${c.before}<a href="${c.url}" target="_blank" rel="noopener">${c.name}</a>`).join(
+    " ",
+  ),
   offline: OFFLINE_RULES,
 };

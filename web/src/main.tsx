@@ -19,10 +19,20 @@ const root = createRoot(document.getElementById("root")!);
 /** Instead of a trip: a few words, and what to do. */
 function Door({ title, text, again }: { title: string; text?: string; again?: boolean }) {
   return (
-    <main className="signedout"><Tripo big /><h1>{title}</h1>
+    <main className="signedout">
+      <Tripo big />
+      <h1>{title}</h1>
       {text && <p>{text}</p>}
-      {again && <p><button className="btn" onClick={() => location.reload()}>{t("Try again")}</button></p>}
-      <p><a href="/#trips">{t("Your trips")}</a></p>
+      {again && (
+        <p>
+          <button className="btn" onClick={() => location.reload()}>
+            {t("Try again")}
+          </button>
+        </p>
+      )}
+      <p>
+        <a href="/#trips">{t("Your trips")}</a>
+      </p>
     </main>
   );
 }
@@ -31,7 +41,13 @@ async function open() {
   let waiting = true;
   setTimeout(async () => {
     if (waiting) await setLang(bootLang()).catch(() => {});
-    if (waiting) root.render(<main className="signedout"><Tripo big /><p role="status">{t("Loading…")}</p></main>);
+    if (waiting)
+      root.render(
+        <main className="signedout">
+          <Tripo big />
+          <p role="status">{t("Loading…")}</p>
+        </main>,
+      );
   }, 1000);
   const found = await findTrip();
   waiting = false;
@@ -40,18 +56,36 @@ async function open() {
     setMapTrip(HERE.id);
     // The installed app is this trip's: its name and address. The answer needs the trip's cookie.
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    if (link) { link.crossOrigin = "use-credentials"; link.href = `/t/${HERE.id}/manifest.webmanifest`; }
+    if (link) {
+      link.crossOrigin = "use-credentials";
+      link.href = `/t/${HERE.id}/manifest.webmanifest`;
+    }
     loadPrefs();
   }
   // Use the saved dictionary before the first render, so the app never flashes in the wrong language.
   await setLang((HERE.id && local.get("lang")) || bootLang()).catch(() => {});
-  if (found === "open") { root.render(<App />); start(); keepPhotos(); }
-  else if (found === "home") { const { default: Home } = await import("./ui/home/Home"); root.render(<Home />); }
-  else if (found === "not_found") root.render(<GetIn reason="trip" />);
+  if (found === "open") {
+    root.render(<App />);
+    start();
+    keepPhotos();
+  } else if (found === "home") {
+    const { default: Home } = await import("./ui/home/Home");
+    root.render(<Home />);
+  } else if (found === "not_found") root.render(<GetIn reason="trip" />);
   else if (found === "trip_deleted") root.render(<Door title={t("This trip was deleted")} />);
-  else root.render(<Door title={t("Can’t reach the map right now")} text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")} again />);
+  else
+    root.render(
+      <Door
+        title={t("Can’t reach the map right now")}
+        text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")}
+        again
+      />,
+    );
   dispatchEvent(new Event("tm:started"));
 }
 dropOldEdits().catch(() => {});
-open().catch((e) => { console.warn("start", e); dispatchEvent(new Event("tm:failed")); }); // static/start.js loads the page again
+open().catch((e) => {
+  console.warn("start", e);
+  dispatchEvent(new Event("tm:failed"));
+}); // static/start.js loads the page again
 registerSW();

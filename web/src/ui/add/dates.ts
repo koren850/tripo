@@ -8,6 +8,7 @@ export type Slip = { at: "from" | "to" | "day" | "time"; why: "order" | "alone" 
 export function dateSlip(now: Dates, was: Dates, trip: { start?: string; end?: string }): Slip | null {
   if (now.from === was.from && now.to === was.to) return null;
   if (now.to && !now.from) return { at: "from", why: "alone" };
-  if (now.from && now.from !== was.from && ((trip.start && now.from < trip.start) || (trip.end && now.from > trip.end))) return { at: "from", why: "outside" };
+  if (now.from && now.from !== was.from && ((trip.start && now.from < trip.start) || (trip.end && now.from > trip.end)))
+    return { at: "from", why: "outside" };
   return now.to && now.to < now.from ? { at: "to", why: "order" } : null;
 }

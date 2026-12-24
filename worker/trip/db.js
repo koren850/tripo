@@ -8,13 +8,21 @@ const MAX_PARAMS = 100;
 function checkArgs(args) {
   if (args.length > MAX_PARAMS) throw new Error(`${args.length} bound parameters; at most ${MAX_PARAMS}`);
   for (const a of args)
-    if (!(a === null || typeof a === "string" || Number.isFinite(a) || a instanceof ArrayBuffer || ArrayBuffer.isView(a))) throw new TypeError(`can't bind ${typeof a} (${String(a)})`);
+    if (!(
+      a === null ||
+      typeof a === "string" ||
+      Number.isFinite(a) ||
+      a instanceof ArrayBuffer ||
+      ArrayBuffer.isView(a)
+    ))
+      throw new TypeError(`can't bind ${typeof a} (${String(a)})`);
   return args;
 }
 /** Work after an await would run outside the transaction, so an async function is refused (and what it did so far undone). */
 const sync = (fn) => () => {
   const r = fn();
-  if (typeof (/** @type {any} */ (r)?.then) === "function") throw new TypeError("db.tx: the function must not be async");
+  if (typeof (/** @type {any} */ (r)?.then) === "function")
+    throw new TypeError("db.tx: the function must not be async");
   return r;
 };
 
@@ -30,7 +38,11 @@ export function sqliteDb(sqlite) {
   const blob = (v) => (v instanceof Uint8Array ? v.slice().buffer : v); // an object's storage gives ArrayBuffers
   const args = (list) => checkArgs(list).map((a) => (a instanceof ArrayBuffer ? new Uint8Array(a) : a));
   return {
-    all: (sql, ...list) => sqlite.prepare(sql).all(...args(list)).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, blob(v)]))),
+    all: (sql, ...list) =>
+      sqlite
+        .prepare(sql)
+        .all(...args(list))
+        .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, blob(v)]))),
     run: (sql, ...list) => void sqlite.prepare(sql).run(...args(list)),
     tx(fn) {
       sqlite.exec("SAVEPOINT tx");
@@ -66,7 +78,12 @@ const encoder = new TextEncoder();
 /** Size as stored (UTF-8), not characters. @param {string | null | undefined} text */
 export const byteLength = (text) => (text ? encoder.encode(text).length : 0);
 
-class OverBudget extends Error { constructor(over) { super("the trip is full"); this.over = over; } }
+class OverBudget extends Error {
+  constructor(over) {
+    super("the trip is full");
+    this.over = over;
+  }
+}
 /**
  * Count what a change adds (or frees: negative) against the budget. Call it inside inBudget, in the same transaction as
  * the change. Over the budget it throws, which undoes the change. always: a delete, which is never refused.
@@ -93,8 +110,8 @@ export function inBudget(db, fn) {
   }
 }
 
-const CHUNK = LIMITS.tripBytes / 20;     // freed at once, so that a full trip doesn't do this at every edit
-const WORTH = 1024 * 1024;               // for less, the history is worth more than the room
+const CHUNK = LIMITS.tripBytes / 20; // freed at once, so that a full trip doesn't do this at every edit
+const WORTH = 1024 * 1024; // for less, the history is worth more than the room
 const LOOK_AGAIN = 10 * 60_000;
 /** When the history had nothing to give: looking through all of it at every refused edit would cost too much. @type {WeakMap<DB, number>} */
 const nothing = new WeakMap();
@@ -111,9 +128,15 @@ function dropOldVersions(db, over) {
     db.tx(() => {
       for (const keep of LIMITS.versions) {
         for (let after = 0; freed < over + CHUNK;) {
-          const rows = /** @type {any[]} */ (db.all(`SELECT id, LENGTH(CAST(data AS BLOB)) AS data, LENGTH(CAST(changes AS BLOB)) AS changes, instr(changes, 'asset:') AS photo FROM activity a
+          const rows = /** @type {any[]} */ (
+            db.all(
+              `SELECT id, LENGTH(CAST(data AS BLOB)) AS data, LENGTH(CAST(changes AS BLOB)) AS changes, instr(changes, 'asset:') AS photo FROM activity a
             WHERE id > ? AND data IS NOT NULL AND (SELECT b.id FROM activity b WHERE b.doc_id = a.doc_id AND b.id > a.id AND b.col = a.col AND b.data IS NOT NULL ORDER BY b.id LIMIT 1 OFFSET ?) IS NOT NULL
-            ORDER BY id LIMIT 100`, after, keep - 1));
+            ORDER BY id LIMIT 100`,
+              after,
+              keep - 1,
+            )
+          );
           if (!rows.length) break;
           for (const r of rows) {
             const long = r.changes > 500 || r.photo > 0; // long lists of people; and a photo it names could never go
@@ -135,7 +158,12 @@ function dropOldVersions(db, over) {
   }
 }
 /** What `bytes` should be, counted from the tables (an import checks itself with it). @param {DB} db */
-export const countBytes = (db) => Number(/** @type {any} */ (db.all(`SELECT
+export const countBytes = (db) =>
+  Number(
+    /** @type {any} */ (
+      db.all(`SELECT
   (SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM docs)
   + (SELECT COALESCE(SUM(LENGTH(CAST(changes AS BLOB)) + COALESCE(LENGTH(CAST(data AS BLOB)), 0)), 0) FROM activity)
-  + (SELECT COALESCE(SUM(size), 0) FROM blobs) AS n`)[0]).n);
+  + (SELECT COALESCE(SUM(size), 0) FROM blobs) AS n`)[0]
+    ).n,
+  );

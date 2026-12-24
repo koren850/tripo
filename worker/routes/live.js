@@ -16,9 +16,18 @@ export const routes = {
   "GET live": (req, ctx) => {
     const { db, actor, accept } = /** @type {LiveCtx} */ (ctx);
     if (!actor.sessionId) return answer(fail("forbidden"));
-    if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
+    if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+      return new Response("Expected a WebSocket", { status: 426 });
     const { lang } = /** @type {any} */ (db.all("SELECT lang FROM people WHERE id = ?", actor.id)[0]);
-    const hello = { epoch: getMeta(db, "epoch"), seq: Number(getMeta(db, "seq")), status: getMeta(db, "status"), ...(getMeta(db, "importing") ? { importing: true } : {}), me: { id: actor.id, name: actor.name, role: actor.role }, sid: actor.sessionId, lang };
+    const hello = {
+      epoch: getMeta(db, "epoch"),
+      seq: Number(getMeta(db, "seq")),
+      status: getMeta(db, "status"),
+      ...(getMeta(db, "importing") ? { importing: true } : {}),
+      me: { id: actor.id, name: actor.name, role: actor.role },
+      sid: actor.sessionId,
+      lang,
+    };
     return accept(hello, new URL(req.url).searchParams.get("people") === "1");
   },
 };

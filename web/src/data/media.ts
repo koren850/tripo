@@ -10,21 +10,29 @@ const url = (id: string) => api(`blob/${id}`);
 
 /* ---------- a new photo ---------- */
 async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
-  try { return await createImageBitmap(file); } catch { /* older Safari: fall back to an <img> */ }
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    /* older Safari: fall back to an <img> */
+  }
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
     return img;
-  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 /** Resized to fit `max` px, as WebP (much smaller than JPEG at the same look); browsers that can't write WebP give JPEG. */
 function encode(src: ImageBitmap | HTMLImageElement, max: number, q: number): Promise<Blob> {
-  const w = "naturalWidth" in src ? src.naturalWidth : src.width, h = "naturalHeight" in src ? src.naturalHeight : src.height;
+  const w = "naturalWidth" in src ? src.naturalWidth : src.width;
+  const h = "naturalHeight" in src ? src.naturalHeight : src.height;
   const s = Math.min(1, max / Math.max(w, h));
   const c = document.createElement("canvas");
-  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.width = Math.round(w * s);
+  c.height = Math.round(h * s);
   c.getContext("2d")!.drawImage(src, 0, 0, c.width, c.height);
   const as = (type: string) => new Promise<Blob | null>((res) => c.toBlob(res, type, q));
   return (async () => {
@@ -39,18 +47,29 @@ function encode(src: ImageBitmap | HTMLImageElement, max: number, q: number): Pr
 export async function uploadPhoto(file: File): Promise<string> {
   if (!navigator.onLine) throw Object.assign(new Error("offline"), { code: "offline" });
   const img = await decode(file); // decoded once, drawn twice (less memory on iPhones)
-  const full = await encode(img, 1600, 0.82), small = await encode(img, 256, 0.75);
+  const full = await encode(img, 1600, 0.82);
+  const small = await encode(img, 256, 0.75);
   if ("close" in img) img.close();
   const fd = new FormData();
   fd.append("full", new File([full], "full", { type: full.type }));
   fd.append("small", new File([small], "small", { type: small.type }));
-  const r = await fetch(api("upload"), { method: "POST", body: fd, credentials: "same-origin", signal: AbortSignal.timeout(120_000) }); // (the form can't be saved while this runs)
+  const r = await fetch(api("upload"), {
+    method: "POST",
+    body: fd,
+    credentials: "same-origin",
+    signal: AbortSignal.timeout(120_000),
+  }); // (the form can't be saved while this runs)
   const j = await r.json().catch(() => null);
-  if (!r.ok || !j?.id) { const code = j?.error || (r.status === 413 ? "too_large" : "failed"); throw Object.assign(new Error(code), { code }); }
-  if (!gone()) try { // it is here already: no need to fetch it back
-    const c = await caches.open(photoCache());
-    await Promise.all([c.put(url(j.id), new Response(full)), c.put(url(`${j.id}-s`), new Response(small))]);
-  } catch {}
+  if (!r.ok || !j?.id) {
+    const code = j?.error || (r.status === 413 ? "too_large" : "failed");
+    throw Object.assign(new Error(code), { code });
+  }
+  if (!gone())
+    try {
+      // it is here already: no need to fetch it back
+      const c = await caches.open(photoCache());
+      await Promise.all([c.put(url(j.id), new Response(full)), c.put(url(`${j.id}-s`), new Response(small))]);
+    } catch {}
   return j.id as string;
 }
 
@@ -61,52 +80,83 @@ const idsOf = (values: unknown[]) => values.flatMap((v) => (typeof v === "string
 /** The photos to keep, in the order to fetch them: the small ones first (the list is usable at once), then each place's
  *  main photo. The gallery's full ones are kept once looked at. */
 export function photosToKeep(places: Iterable<Pictured>): string[] {
-  const all = [...places], main = idsOf(all.map((p) => p.img)), gallery = idsOf(all.flatMap((p) => (Array.isArray(p.imgs) ? p.imgs : [])));
+  const all = [...places];
+  const main = idsOf(all.map((p) => p.img));
+  const gallery = idsOf(all.flatMap((p) => (Array.isArray(p.imgs) ? p.imgs : [])));
   return [...new Set([...[...main, ...gallery].map((id) => `${id}-s`), ...main])];
 }
 
 let pack = 200; // photos asked for at once; an answer holds about 4 MB of them. Fewer after one that took too long
 const DAY = 86_400_000;
-const gone = () => { const s = useApp.getState(); return s.signedOut || s.deleted; };
+const gone = () => {
+  const s = useApp.getState();
+  return s.signedOut || s.deleted;
+};
 /** Photos the trip doesn't have (id → when it said so): asked for again a day later, not at every start. */
-const missing = (): Record<string, number> => { try { return JSON.parse(local.get("nophoto") || "{}") || {}; } catch { return {}; } };
+const missing = (): Record<string, number> => {
+  try {
+    return JSON.parse(local.get("nophoto") || "{}") || {};
+  } catch {
+    return {};
+  }
+};
 
 /** How a look ended: all are here, some are still to come, the phone has no room, or the person doesn't want them now. */
 type End = "all" | "later" | "full" | "no";
 /** Fetch what isn't here yet, in packs, and drop what no place shows any more. got: how many came. */
 async function savePhotos(): Promise<{ got: number; end: End }> {
-  const places = [...useApp.getState().places.values()], want = photosToKeep(places);
+  const places = [...useApp.getState().places.values()];
+  const want = photosToKeep(places);
   const c = await caches.open(photoCache()); // also when nothing may be fetched: from now on what is looked at is kept
   const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname.split("/").pop()!));
-  const none = missing(), now = Date.now();
+  const none = missing();
+  const now = Date.now();
   for (const id of Object.keys(none)) if (!(now - none[id] < DAY)) delete none[id];
   // Never from an empty or old list: only what the server's own list has said today.
   if (places.length && useApp.getState().lastSync) {
-    const { ops, rejected } = await box.snapshot(), used = new Set(JSON.stringify([places, ops, rejected]).match(/[0-9a-f]{32}/g));
+    const { ops, rejected } = await box.snapshot();
+    const used = new Set(JSON.stringify([places, ops, rejected]).match(/[0-9a-f]{32}/g));
     for (const id of have) if (!used.has(id.slice(0, 32))) await c.delete(url(id));
   }
   const todo = want.filter((id) => !have.has(id) && !none[id]);
   if (!todo.length) return { got: 0, end: "all" };
   if (!mayDownload()) return { got: 0, end: "no" };
   const { unpack } = await import("../../../lib/archive.js");
-  let got = 0, end = "all" as End;
+  let got = 0;
+  let end = "all" as End;
   const worker = async () => {
     while (todo.length && end === "all" && !gone()) {
       const ids = todo.splice(0, pack);
       try {
-        const r = await fetch(api("pack"), { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }), signal: AbortSignal.timeout(120_000) });
+        const r = await fetch(api("pack"), {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ids }),
+          signal: AbortSignal.timeout(120_000),
+        });
         if (!r.ok) throw new Error(String(r.status));
-        const items = unpack(await r.arrayBuffer()), asked = new Set(ids);
+        const items = unpack(await r.arrayBuffer());
+        const asked = new Set(ids);
         if (!items.length) throw new Error("empty");
         for (const { head, bytes } of items) {
           if (!asked.delete(head.id)) continue;
-          if (head.missing) { none[head.id] = now; continue; }
+          if (head.missing) {
+            none[head.id] = now;
+            continue;
+          }
           if (gone()) return;
-          try { await c.put(url(head.id), new Response(bytes, { headers: { "content-type": head.type } })); } catch { end = "full"; return; }
+          try {
+            await c.put(url(head.id), new Response(bytes, { headers: { "content-type": head.type } }));
+          } catch {
+            end = "full";
+            return;
+          }
           got++;
         }
         todo.unshift(...asked); // didn't fit in this answer: the next one
-      } catch (e) { // offline, or the connection dropped or is slow
+      } catch (e) {
+        // offline, or the connection dropped or is slow
         if (end === "all") end = "later";
         if ((e as Error)?.name === "TimeoutError") pack = Math.min(pack, Math.max(10, ids.length >> 2)); // (only then: many small requests use up the free plan)
       }
@@ -124,7 +174,11 @@ function mayDownload() {
   if (c?.type !== "cellular" || local.get("offline") === "1") return true;
   const said = local.get("cellularOk");
   if (said) return said === "1";
-  const ok = confirm(t("Save all the trip’s photos on this phone for offline use? It’s a large download on mobile data. (It happens by itself on Wi-Fi.)"));
+  const ok = confirm(
+    t(
+      "Save all the trip’s photos on this phone for offline use? It’s a large download on mobile data. (It happens by itself on Wi-Fi.)",
+    ),
+  );
   local.set("cellularOk", ok ? "1" : "0");
   return ok;
 }
@@ -134,7 +188,11 @@ async function run(): Promise<boolean> {
   // (During an import the server doesn't have the photos yet. The end of the import brings us back.)
   if (gone() || !st.loaded || st.importing || !navigator.onLine) return false;
   // One tab at a time does this for the trip. That one may be closed half-way.
-  const { got, end } = navigator.locks ? await navigator.locks.request(photoCache(), { ifAvailable: true }, async (l) => (l ? savePhotos() : { got: 0, end: "later" as End })) : await savePhotos();
+  const { got, end } = navigator.locks
+    ? await navigator.locks.request(photoCache(), { ifAvailable: true }, async (l) =>
+        l ? savePhotos() : { got: 0, end: "later" as End },
+      )
+    : await savePhotos();
   if (gone()) return false;
   if (end !== "all" || !got) return end === "later"; // (nothing came: the first download, which asks on mobile data, may be still ahead)
   const first = local.get("offline") !== "1";
@@ -145,33 +203,60 @@ async function run(): Promise<boolean> {
 /** News that can wait: never in place of a message that is being read, such as where someone wants to meet. */
 function sayLater(text: string) {
   if (gone()) return;
-  if (useApp.getState().toastMsg) setTimeout(sayLater, 500, text); else useApp.getState().toast(text);
+  if (useApp.getState().toastMsg) setTimeout(sayLater, 500, text);
+  else useApp.getState().toast(text);
 }
 
 /** Keep the photos up to date while the app is open: after the start, when places change, back online or on Wi-Fi, and
  *  after a break again, first a minute later and then less and less often. */
 export function keepPhotos() {
   if (!("caches" in window)) return;
-  let timer: number | undefined, busy = false, again = false, wait = 60_000;
+  let timer: number | undefined;
+  let busy = false;
+  let again = false;
+  let wait = 60_000;
   const go = async () => {
-    if (busy) { again = true; return; }
+    if (busy) {
+      again = true;
+      return;
+    }
     busy = true;
     const later = await run().catch(() => false);
     busy = false;
-    if (again) { again = false; soon(); }
-    else if (later) { soon(wait); wait = Math.min(wait * 2, 30 * 60_000); }
-    else wait = 60_000;
+    if (again) {
+      again = false;
+      soon();
+    } else if (later) {
+      soon(wait);
+      wait = Math.min(wait * 2, 30 * 60_000);
+    } else wait = 60_000;
   };
-  const soon = (ms = 20_000) => { clearTimeout(timer); timer = window.setTimeout(go, ms); }; // a burst of changes: once, after it
+  const soon = (ms = 20_000) => {
+    clearTimeout(timer);
+    timer = window.setTimeout(go, ms);
+  }; // a burst of changes: once, after it
   let last = "";
   const look = (ms?: number) => {
-    const s = useApp.getState(), list = s.loaded ? photosToKeep(s.places.values()).join() : "";
-    if (list && list !== last) { last = list; soon(ms); }
+    const s = useApp.getState();
+    const list = s.loaded ? photosToKeep(s.places.values()).join() : "";
+    if (list && list !== last) {
+      last = list;
+      soon(ms);
+    }
   };
   look(3000); // not during start-up
-  useApp.subscribe((s, was) => { if (s.places !== was.places || s.loaded !== was.loaded) look(last ? undefined : 3000); if (was.importing && !s.importing) soon(5000); });
+  useApp.subscribe((s, was) => {
+    if (s.places !== was.places || s.loaded !== was.loaded) look(last ? undefined : 3000);
+    if (was.importing && !s.importing) soon(5000);
+  });
   addEventListener("online", () => soon(5000));
   // From mobile data to Wi-Fi: a phone doesn't always say "online" then. (It says "change" also for another speed.)
-  const c = (navigator as any).connection; let type = c?.type;
-  c?.addEventListener?.("change", () => { if (c.type !== type) { type = c.type; soon(5000); } });
+  const c = (navigator as any).connection;
+  let type = c?.type;
+  c?.addEventListener?.("change", () => {
+    if (c.type !== type) {
+      type = c.type;
+      soon(5000);
+    }
+  });
 }

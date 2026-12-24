@@ -6,22 +6,52 @@ import { loadCopy, openCopy, saveCopy, saveDoc } from "../../web/src/data/copy.t
 
 /** One object store. What a transaction does is done when it ends; broken: it fails then, and nothing of it is done. */
 function database() {
-  const disk = new Map(), db = { disk, broken: false, written: 0 };
-  const ask = (result) => { const q = /** @type {any} */ ({ result }); setTimeout(() => q.onsuccess?.()); return q; };
+  const disk = new Map();
+  const db = { disk, broken: false, written: 0 };
+  const ask = (result) => {
+    const q = /** @type {any} */ ({ result });
+    setTimeout(() => q.onsuccess?.());
+    return q;
+  };
   const use = async (_mode, fn) => {
-    const todo = [], tx = /** @type {any} */ ({ error: new Error("full") });
-    setTimeout(() => { if (db.broken) return tx.onabort?.(); for (const f of todo) f(); tx.oncomplete?.(); });
-    return fn({ transaction: tx, put: (v, k) => { const c = structuredClone(v); db.written += JSON.stringify(c).length; todo.push(() => disk.set(k, c)); }, delete: (k) => { todo.push(() => disk.delete(k)); },
-      getAll: () => ask([...disk.values()]), getAllKeys: () => ask([...disk.keys()]) });
+    const todo = [];
+    const tx = /** @type {any} */ ({ error: new Error("full") });
+    setTimeout(() => {
+      if (db.broken) return tx.onabort?.();
+      for (const f of todo) f();
+      tx.oncomplete?.();
+    });
+    return fn({
+      transaction: tx,
+      put: (v, k) => {
+        const c = structuredClone(v);
+        db.written += JSON.stringify(c).length;
+        todo.push(() => disk.set(k, c));
+      },
+      delete: (k) => {
+        todo.push(() => disk.delete(k));
+      },
+      getAll: () => ask([...disk.values()]),
+      getAllKeys: () => ask([...disk.keys()]),
+    });
   };
   return Object.assign(db, { use: /** @type {any} */ (use) });
 }
-const doc = (id, seq, notes = "", more = {}) => ({ col: "places", id, version: seq, seq, data: { name: id, notes }, ...more });
+const doc = (id, seq, notes = "", more = {}) => ({
+  col: "places",
+  id,
+  version: seq,
+  seq,
+  data: { name: id, notes },
+  ...more,
+});
 const copy = (docs, epoch = "e1") => ({ docs, seq: 10, epoch, roster: [], lang: "en" });
-const notes = async () => Object.fromEntries((await loadCopy()).copy?.docs.map((d) => [d.id, d.data?.notes ?? null]) || []);
+const notes = async () =>
+  Object.fromEntries((await loadCopy()).copy?.docs.map((d) => [d.id, d.data?.notes ?? null]) || []);
 
 test("a changed document is kept beside the copy, and is there at the next start", async () => {
-  const db = database(); openCopy(db.use);
+  const db = database();
+  openCopy(db.use);
   assert.equal(await saveDoc("e1", doc("a", 11, "mine")), false, "nothing to lay it over: everything has to be saved");
   assert.equal(db.disk.size, 0);
   await saveCopy(copy([doc("a", 1, "old"), doc("b", 2, "b")]));
@@ -34,9 +64,12 @@ test("a changed document is kept beside the copy, and is there at the next start
   assert.deepEqual(await notes(), { a: "mine 2", b: null, new: "n" });
 });
 test("the next copy holds them, so they go with it; one that fails leaves them", async () => {
-  const db = database(); openCopy(db.use);
-  await saveCopy(copy([doc("a", 1, "old")])); await saveDoc("e1", doc("a", 11, "mine"));
-  openCopy(db.use); await loadCopy();
+  const db = database();
+  openCopy(db.use);
+  await saveCopy(copy([doc("a", 1, "old")]));
+  await saveDoc("e1", doc("a", 11, "mine"));
+  openCopy(db.use);
+  await loadCopy();
   db.broken = true;
   await assert.rejects(saveCopy(copy([doc("a", 11, "mine")])));
   db.broken = false;
@@ -44,13 +77,16 @@ test("the next copy holds them, so they go with it; one that fails leaves them",
   await saveCopy(copy([doc("a", 11, "mine")]));
   assert.deepEqual([...db.disk.keys()], ["copy"]);
   // one that is written while a copy is on its way is not in it, and stays
-  const saving = saveCopy(copy([doc("a", 11, "mine")])), later = saveDoc("e1", doc("a", 12, "later"));
+  const saving = saveCopy(copy([doc("a", 11, "mine")]));
+  const later = saveDoc("e1", doc("a", 12, "later"));
   await Promise.all([saving, later]);
   assert.deepEqual(await notes(), { a: "later" });
 });
 test("an older one, or one from before the trip was replaced, does not count", async () => {
-  const db = database(); openCopy(db.use);
-  await saveCopy(copy([doc("a", 1, "old")])); await saveDoc("e1", doc("a", 11, "mine"));
+  const db = database();
+  openCopy(db.use);
+  await saveCopy(copy([doc("a", 1, "old")]));
+  await saveDoc("e1", doc("a", 11, "mine"));
   const mine = [...db.disk].find(([k]) => k !== "copy");
   await saveCopy(copy([doc("a", 12, "someone's")]));
   db.disk.set(...mine); // left by another tab
@@ -62,7 +98,8 @@ test("an older one, or one from before the trip was replaced, does not count", a
   assert.equal(await saveDoc("", doc("a", 12, "x")), false);
 });
 test("an edit of a large trip writes the document, not the trip", async () => {
-  const db = database(); openCopy(db.use);
+  const db = database();
+  openCopy(db.use);
   await saveCopy(copy(Array.from({ length: 1000 }, (_, i) => doc(`p${i}`, i, "x".repeat(700)))));
   db.written = 0;
   for (let i = 0; i < 50; i++) await saveDoc("e1", doc(`p${i}`, 2000 + i, "mine"));

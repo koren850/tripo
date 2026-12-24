@@ -69,7 +69,10 @@ if (git(["rev-parse", "--is-shallow-repository"]).toString().trim() === "true") 
 
 // Every file version there ever was, plus what is staged now: blob id → the paths it had.
 const blobs = new Map();
-const add = (id, path) => { if (!blobs.has(id)) blobs.set(id, new Set()); blobs.get(id).add(path); };
+const add = (id, path) => {
+  if (!blobs.has(id)) blobs.set(id, new Set());
+  blobs.get(id).add(path);
+};
 // --raw -z: ":<modes> <old id> <new id> <status>" and then the path, as two entries. -m: merges against each parent.
 const raw = lines(["log", "--all", "-m", "--no-renames", "--root", "--raw", "--no-abbrev", "-z", "--format="]);
 for (let i = 0; i < raw.length; i++) {
@@ -81,29 +84,45 @@ for (let i = 0; i < raw.length; i++) {
 const now = new Map(); // path → blob id, of what is staged
 for (const l of lines(["ls-files", "-s", "-z"])) {
   const m = /^(\d+) ([0-9a-f]+) \d\t([\s\S]*)$/.exec(l);
-  if (m && m[1] !== "160000") { add(m[2], m[3]); now.set(m[3], m[2]); }
+  if (m && m[1] !== "160000") {
+    add(m[2], m[3]);
+    now.set(m[3], m[2]);
+  }
 }
 
 const looksLikeImage = (b) => {
-  const hex = b.subarray(0, 4).toString("hex"), tag = (a, z) => b.subarray(a, z).toString("latin1");
-  return hex === "89504e47" || hex.startsWith("ffd8ff") || hex === "49492a00" || hex === "4d4d002a" || tag(0, 4) === "GIF8"
-    || (tag(0, 4) === "RIFF" && tag(8, 12) === "WEBP") || (tag(4, 8) === "ftyp" && /^(heic|heix|mif1|msf1|avif)/.test(tag(8, 12)));
+  const hex = b.subarray(0, 4).toString("hex");
+  const tag = (a, z) => b.subarray(a, z).toString("latin1");
+  return (
+    hex === "89504e47" ||
+    hex.startsWith("ffd8ff") ||
+    hex === "49492a00" ||
+    hex === "4d4d002a" ||
+    tag(0, 4) === "GIF8" ||
+    (tag(0, 4) === "RIFF" && tag(8, 12) === "WEBP") ||
+    (tag(4, 8) === "ftyp" && /^(heic|heix|mif1|msf1|avif)/.test(tag(8, 12)))
+  );
 };
 // cat-file --batch answers "<id> blob <size>\n<bytes>\n" for each id.
 const out = git(["cat-file", "--batch"], [...blobs.keys()].join("\n") + "\n");
 const bad = [];
 let inDocs = 0; // bytes
-for (let at = 0; at < out.length; ) {
-  const nl = out.indexOf(10, at), [id, type, size] = out.toString("latin1", at, nl).split(" ");
+for (let at = 0; at < out.length;) {
+  const nl = out.indexOf(10, at);
+  const [id, type, size] = out.toString("latin1", at, nl).split(" ");
   if (type !== "blob") throw new Error(`git cat-file: ${id} ${type}`);
   const body = out.subarray(nl + 1, nl + 1 + Number(size));
   at = nl + 2 + Number(size);
   const image = looksLikeImage(body);
-  for (const path of blobs.get(id)) if (path.startsWith("docs/") && now.get(path) === id && (image || IMAGE_NAME.test(path))) inDocs += body.length;
-  for (const path of blobs.get(id)) if ((image || IMAGE_NAME.test(path)) && !IMAGES.has(`${path} ${id}`)) bad.push(`image not on the list: "${path} ${id}"`);
+  for (const path of blobs.get(id))
+    if (path.startsWith("docs/") && now.get(path) === id && (image || IMAGE_NAME.test(path))) inDocs += body.length;
+  for (const path of blobs.get(id))
+    if ((image || IMAGE_NAME.test(path)) && !IMAGES.has(`${path} ${id}`))
+      bad.push(`image not on the list: "${path} ${id}"`);
 }
 
-if (inDocs > MAX_DOCS_MB * 1e6) bad.push(`the pictures in docs/ are ${(inDocs / 1e6).toFixed(1)} MB together: at most ${MAX_DOCS_MB}`);
+if (inDocs > MAX_DOCS_MB * 1e6)
+  bad.push(`the pictures in docs/ are ${(inDocs / 1e6).toFixed(1)} MB together: at most ${MAX_DOCS_MB}`);
 
 // Addresses are not printed: CI logs are public.
 const people = git(["log", "--all", "--format=%h%x09%ae%x09%ce"]).toString().split("\n").filter(Boolean);
@@ -112,10 +131,16 @@ for (const l of people) {
   if (!NOREPLY.test(author)) bad.push(`commit ${commit}: the author address is not a noreply one`);
   if (!NOREPLY.test(committer)) bad.push(`commit ${commit}: the committer address is not a noreply one`);
 }
-for (const l of git(["for-each-ref", "--format=%(refname)%09%(taggeremail)", "refs/tags"]).toString().split("\n").filter(Boolean)) {
+for (const l of git(["for-each-ref", "--format=%(refname)%09%(taggeremail)", "refs/tags"])
+  .toString()
+  .split("\n")
+  .filter(Boolean)) {
   const [ref, email] = l.split("\t");
   if (email && !NOREPLY.test(email.replace(/^<|>$/g, ""))) bad.push(`${ref}: the tagger address is not a noreply one`);
 }
 
-if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+if (bad.length) {
+  console.error(bad.join("\n"));
+  process.exit(1);
+}
 console.log(`check-repo: ${blobs.size} file versions, ${people.length} commits, all fine`);

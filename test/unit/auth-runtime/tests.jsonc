@@ -1,9 +1,10 @@
-{ // for test/unit/auth-runtime.mjs only; never deployed
+{
+  // for test/unit/auth-runtime.mjs only; never deployed
   "name": "auth-runtime-tests",
   "main": "tests.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"], // for the tests themselves (node:assert, node:crypto)
   "alias": { "node:test": "./node-test.js", "node:sqlite": "./node-sqlite.js" },
   "durable_objects": { "bindings": [{ "name": "TESTS", "class_name": "Tests" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Tests"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Tests"] }],
 }

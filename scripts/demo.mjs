@@ -9,23 +9,31 @@ checkTools();
 /** Open the link where sign-ins work: Safari doesn't keep them for an address like this one. @param {string} url */
 function openBrowser(url) {
   if (process.platform === "darwin") {
-    const app = ["Google Chrome", "Microsoft Edge", "Firefox", "Brave Browser"].find((a) => existsSync(`/Applications/${a}.app`));
+    const app = ["Google Chrome", "Microsoft Edge", "Firefox", "Brave Browser"].find((a) =>
+      existsSync(`/Applications/${a}.app`),
+    );
     return !!app && spawnSync("open", ["-a", app, url]).status === 0;
   }
   const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
   const p = spawn(cmd, args, { stdio: "ignore", detached: true });
-  p.on("error", () => {}); p.unref();
+  p.on("error", () => {});
+  p.unref();
   return true;
 }
 
-let site, stopping = false;
+let site;
+let stopping = false;
 async function stop(code = 0) {
   if (stopping) return;
   stopping = true;
   await site?.stop();
   process.exit(code);
 }
-for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => { if (!stopping) console.log("\nStopping. The demo's data is removed."); stop(); }); // npm passes a second one on
+for (const s of ["SIGINT", "SIGTERM", "SIGHUP"])
+  process.on(s, () => {
+    if (!stopping) console.log("\nStopping. The demo's data is removed.");
+    stop();
+  }); // npm passes a second one on
 
 try {
   console.log("1/3  Building the app…");
@@ -33,7 +41,8 @@ try {
   console.log("2/3  Starting it on this computer…");
   site = await startSite(await freePort(Number(process.env.PORT) || 4747));
   console.log("3/3  Making the invented trip…");
-  const { invite, ownerLink } = await fillSite(site), ben = await invite("ben");
+  const { invite, ownerLink } = await fillSite(site);
+  const ben = await invite("ben");
   const opened = !process.argv.includes("--no-open") && openBrowser(ben);
   console.log(`
 Ready: "Lisbon with friends", an invented trip.
@@ -53,7 +62,10 @@ address. The map itself comes from the internet. Only this computer can open the
 Press Ctrl+C to stop: that removes the demo's data. Your browser may keep its own copy until you clear the site data for
 localhost; a private window forgets it when you close it.`);
   await site.ended;
-  if (!stopping) { console.error("The app stopped by itself."); await stop(1); }
+  if (!stopping) {
+    console.error("The app stopped by itself.");
+    await stop(1);
+  }
 } catch (e) {
   await site?.stop();
   sayAndStop(`The demo could not start.\n${e.message}`);

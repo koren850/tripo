@@ -18,22 +18,43 @@ export function phone(cookies = {}) {
   async function call(method, path, body, headers = {}) {
     const json = body !== undefined && Object.getPrototypeOf(body) === Object.prototype;
     const res = await fetch(BASE + path, {
-      method, redirect: "manual", body: json ? JSON.stringify(body) : body,
-      headers: { Cookie: cookie(), ...(method === "GET" ? {} : { Origin: BASE }), ...(json ? { "Content-Type": "application/json" } : {}), ...headers },
+      method,
+      redirect: "manual",
+      body: json ? JSON.stringify(body) : body,
+      headers: {
+        Cookie: cookie(),
+        ...(method === "GET" ? {} : { Origin: BASE }),
+        ...(json ? { "Content-Type": "application/json" } : {}),
+        ...headers,
+      },
     });
     for (const c of res.headers.getSetCookie()) {
       const [, name, value] = /^([^=]+)=([^;]*)/.exec(c);
-      if (/Max-Age=0/.test(c)) jar.delete(name); else jar.set(name, value);
+      if (/Max-Age=0/.test(c)) jar.delete(name);
+      else jar.set(name, value);
     }
     const text = await res.text();
     let parsed = null;
-    try { parsed = JSON.parse(text); } catch { /* a page */ }
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      /* a page */
+    }
     return { status: res.status, body: parsed, headers: res.headers, text };
   }
-  return { call, jar, cookie, get: (path, headers) => call("GET", path, undefined, headers), post: (path, body = {}, headers) => call("POST", path, body, headers) };
+  return {
+    call,
+    jar,
+    cookie,
+    get: (path, headers) => call("GET", path, undefined, headers),
+    post: (path, body = {}, headers) => call("POST", path, body, headers),
+  };
 }
 /** The body of an answer that must be a 200. */
-export const ok = (r) => { assert.equal(r.status, 200, `${r.status} ${r.text.slice(0, 300)}`); return r.body; };
+export const ok = (r) => {
+  assert.equal(r.status, 200, `${r.status} ${r.text.slice(0, 300)}`);
+  return r.body;
+};
 /** A passkey in software, for this site. */
 export const passkey = () => softPasskey({ origin: BASE });
 
@@ -52,9 +73,14 @@ export async function confirm(p, at, key) {
 /** Every passkey check so far happened this much earlier: written straight into the local server's databases (STATE). */
 export function ageChecks(ms) {
   let n = 0;
-  for (const f of readdirSync(process.env.STATE, { recursive: true }).map(String).filter((x) => /(Trip|Registry).*\.sqlite$/.test(x))) {
+  for (const f of readdirSync(process.env.STATE, { recursive: true })
+    .map(String)
+    .filter((x) => /(Trip|Registry).*\.sqlite$/.test(x))) {
     const db = new DatabaseSync(path(process.env.STATE, f), { timeout: 5000 });
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sessions'").get()) n += Number(db.prepare("UPDATE sessions SET passkey_at = passkey_at - ? WHERE passkey_at IS NOT NULL").run(ms).changes);
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sessions'").get())
+      n += Number(
+        db.prepare("UPDATE sessions SET passkey_at = passkey_at - ? WHERE passkey_at IS NOT NULL").run(ms).changes,
+      );
     db.close();
   }
   return n;
@@ -81,29 +107,59 @@ export async function newTrip(host, body = {}) {
   const { id, slug, join: link } = ok(await host.post("/api/trips", { name: "Sample trip", owner: "Anna", ...body }));
   const owner = await join(phone(), link);
   owner.key = await createPasskey(owner, `/t/${id}/api`);
-  return { id, slug, owner, link, api: (p, method, path, b, headers) => p.call(method, `/t/${id}/api/${path}`, b, headers) };
+  return {
+    id,
+    slug,
+    owner,
+    link,
+    api: (p, method, path, b, headers) => p.call(method, `/t/${id}/api/${path}`, b, headers),
+  };
 }
 /** Someone the owner adds: their phone, signed in. An assistant gives {token} instead. */
 export async function addPerson(trip, name, role) {
   const r = ok(await trip.api(trip.owner, "POST", "people", { name, role }));
-  return role === "assistant" ? { id: r.person.id, token: r.token } : Object.assign(await join(phone(), r.join), { id: r.person.id });
+  return role === "assistant"
+    ? { id: r.person.id, token: r.token }
+    : Object.assign(await join(phone(), r.join), { id: r.person.id });
 }
 const sockets = [];
 /** Call it in after(): an open socket keeps the test running. */
-export const closeSockets = () => { for (const ws of sockets) ws.close(); };
+export const closeSockets = () => {
+  for (const ws of sockets) ws.close();
+};
 /** The live socket of a phone: what it got so far, and until(test) for the next message that fits. */
 export async function socket(p, tripId, { people = false, origin = BASE } = {}) {
-  const ws = new WebSocket(`${BASE.replace("http", "ws")}/t/${tripId}/api/live${people ? "?people=1" : ""}`, /** @type {any} */ ({ headers: { Cookie: p.cookie(), Origin: origin } }));
+  const ws = new WebSocket(
+    `${BASE.replace("http", "ws")}/t/${tripId}/api/live${people ? "?people=1" : ""}`,
+    /** @type {any} */ ({ headers: { Cookie: p.cookie(), Origin: origin } }),
+  );
   sockets.push(ws);
-  const got = [], waiting = [];
-  ws.addEventListener("message", (e) => { got.push(e.data === "pong" ? { type: "pong" } : JSON.parse(e.data)); for (const w of [...waiting]) w(); });
-  const closed = new Promise((r) => ws.addEventListener("close", (e) => r(e.code)));
-  await new Promise((r, no) => { ws.addEventListener("open", r); ws.addEventListener("error", () => no(new Error("refused"))); });
-  let seen = 0;
-  const until = (fits) => new Promise((r, no) => {
-    const look = () => { for (; seen < got.length; seen++) if (fits(got[seen])) { clearTimeout(late); waiting.splice(waiting.indexOf(look), 1); r(got[seen++]); return; } };
-    const late = setTimeout(() => no(new Error(`no such message; got ${JSON.stringify(got).slice(0, 500)}`)), 5000);
-    waiting.push(look); look();
+  const got = [];
+  const waiting = [];
+  ws.addEventListener("message", (e) => {
+    got.push(e.data === "pong" ? { type: "pong" } : JSON.parse(e.data));
+    for (const w of [...waiting]) w();
   });
+  const closed = new Promise((r) => ws.addEventListener("close", (e) => r(e.code)));
+  await new Promise((r, no) => {
+    ws.addEventListener("open", r);
+    ws.addEventListener("error", () => no(new Error("refused")));
+  });
+  let seen = 0;
+  const until = (fits) =>
+    new Promise((r, no) => {
+      const look = () => {
+        for (; seen < got.length; seen++)
+          if (fits(got[seen])) {
+            clearTimeout(late);
+            waiting.splice(waiting.indexOf(look), 1);
+            r(got[seen++]);
+            return;
+          }
+      };
+      const late = setTimeout(() => no(new Error(`no such message; got ${JSON.stringify(got).slice(0, 500)}`)), 5000);
+      waiting.push(look);
+      look();
+    });
   return { ws, got, until, closed };
 }

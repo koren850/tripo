@@ -7,9 +7,17 @@ const { Registry } = await import("../../worker/registry.js");
 const { Trip } = await import("../../worker/trip/object.js");
 const { sha256 } = await import("../../worker/tokens.js");
 
-const SECRET = "x".repeat(24), SITE = "https://trips.example";
+const SECRET = "x".repeat(24);
+const SITE = "https://trips.example";
 const install = (env = {}) => new Registry({ storage: memoryStorage() }, env);
-const setup = (r, secret, headers = {}) => r.fetch(new Request(`${SITE}/setup`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ secret }) }));
+const setup = (r, secret, headers = {}) =>
+  r.fetch(
+    new Request(`${SITE}/setup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ secret }),
+    }),
+  );
 
 test("without a setup secret, or with a short one, setup is closed to everyone", async () => {
   for (const env of [{}, { SETUP_SECRET: "" }, { SETUP_SECRET: undefined }, { SETUP_SECRET: "short" }]) {
@@ -24,7 +32,9 @@ test("without a setup secret, or with a short one, setup is closed to everyone",
     // the true reason, and a way that needs no terminal before the one that does
     assert.equal(/is too short\. It needs at least 20 characters/.test(page), env.SETUP_SECRET === "short");
     assert.equal(/has no setup secret yet/.test(page), !env.SETUP_SECRET);
-    assert.ok(page.indexOf("Variables and Secrets") > 0 && page.indexOf("Variables and Secrets") < page.indexOf("npx wrangler"));
+    assert.ok(
+      page.indexOf("Variables and Secrets") > 0 && page.indexOf("Variables and Secrets") < page.indexOf("npx wrangler"),
+    );
   }
   const open = install({ SETUP_SECRET: SECRET });
   assert.match(await (await open.fetch(new Request(`${SITE}/setup`))).text(), /<form id="secret">/);
@@ -32,8 +42,13 @@ test("without a setup secret, or with a short one, setup is closed to everyone",
 });
 
 test("tries count per address, an IPv6 network as one, and end with time", async () => {
-  const r = install({ SETUP_SECRET: SECRET }), from = (ip) => ({ "CF-Connecting-IP": ip });
-  for (let i = 0; i < 10; i++) assert.equal((await setup(r, "wrong", from(i % 2 ? `2001:db8:0:7::${i}` : `2001:0db8:0000:0007:1:2:3:${i}`))).status, 401);
+  const r = install({ SETUP_SECRET: SECRET });
+  const from = (ip) => ({ "CF-Connecting-IP": ip });
+  for (let i = 0; i < 10; i++)
+    assert.equal(
+      (await setup(r, "wrong", from(i % 2 ? `2001:db8:0:7::${i}` : `2001:0db8:0000:0007:1:2:3:${i}`))).status,
+      401,
+    );
   assert.equal((await setup(r, SECRET, from("2001:db8:0:7:ffff::1"))).status, 429);
   assert.equal((await setup(r, "wrong", from("2001:db8:0:8::1"))).status, 401);
   assert.equal((await setup(r, "wrong", from("192.0.2.7"))).status, 401);
@@ -43,8 +58,20 @@ test("tries count per address, an IPv6 network as one, and end with time", async
 });
 
 test("the host's second passkey: when the check gets too old while it is made, the same answer counts after a new check", async () => {
-  const r = install({ SETUP_SECRET: SECRET }), cookie = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0], first = softPasskey(), second = softPasskey();
-  const post = async (path, body) => (await r.fetch(new Request(`${SITE}/api/host/passkeys${path}`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(body) }))).json();
+  const r = install({ SETUP_SECRET: SECRET });
+  const cookie = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0];
+  const first = softPasskey();
+  const second = softPasskey();
+  const post = async (path, body) =>
+    (
+      await r.fetch(
+        new Request(`${SITE}/api/host/passkeys${path}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: cookie },
+          body: JSON.stringify(body),
+        }),
+      )
+    ).json();
   assert.ok((await post("", { response: first.create(await post("/options", { purpose: "create" })) })).ok);
   const response = second.create(await post("/options", { purpose: "create" }));
   r.db.run("UPDATE sessions SET passkey_at = passkey_at - 360000");
@@ -55,15 +82,48 @@ test("the host's second passkey: when the check gets too old while it is made, t
 });
 
 test("making a trip can be repeated when the answer got lost: one trip, and only the newest invitation", async () => {
-  const trips = new Map(), env = { SETUP_SECRET: SECRET }, r = install(env);
+  const trips = new Map();
+  const env = { SETUP_SECRET: SECRET };
+  const r = install(env);
   const registry = { idFromName: () => 1, get: () => r };
-  Object.assign(r.vars, { TRIP: { idFromName: (name) => name, get: (name) => { if (!trips.has(name)) trips.set(name, new Trip({ storage: memoryStorage(), id: { name }, getWebSockets: () => [], setWebSocketAutoResponse() {} }, { REGISTRY: registry })); return trips.get(name); } } });
+  Object.assign(r.vars, {
+    TRIP: {
+      idFromName: (name) => name,
+      get: (name) => {
+        if (!trips.has(name))
+          trips.set(
+            name,
+            new Trip(
+              { storage: memoryStorage(), id: { name }, getWebSockets: () => [], setWebSocketAutoResponse() {} },
+              { REGISTRY: registry },
+            ),
+          );
+        return trips.get(name);
+      },
+    },
+  });
   const cookie = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0];
   r.db.run("UPDATE sessions SET passkey_at = 1, enroll = 0");
-  const make = async (op, body = {}) => { const res = await r.fetch(new Request(`${SITE}/api/trips`, { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, ...(op ? { "x-op-id": op } : {}) }, body: JSON.stringify({ name: "Lisbon", owner: "Anna", ...body }) })); return { status: res.status, ...await res.json() }; };
-  const works = async (link) => { const [id, secret] = decodeURIComponent(new URL(link).pathname.split("/")[2]).split("~"); return trips.get(id).db.all("SELECT 1 FROM invites WHERE token_hash = ? AND revoked_at IS NULL", await sha256(secret)).length === 1; };
+  const make = async (op, body = {}) => {
+    const res = await r.fetch(
+      new Request(`${SITE}/api/trips`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie, ...(op ? { "x-op-id": op } : {}) },
+        body: JSON.stringify({ name: "Lisbon", owner: "Anna", ...body }),
+      }),
+    );
+    return { status: res.status, ...(await res.json()) };
+  };
+  const works = async (link) => {
+    const [id, secret] = decodeURIComponent(new URL(link).pathname.split("/")[2]).split("~");
+    return (
+      trips.get(id).db.all("SELECT 1 FROM invites WHERE token_hash = ? AND revoked_at IS NULL", await sha256(secret))
+        .length === 1
+    );
+  };
 
-  const one = await make("request-1", { slug: "lisbon-2027" }), two = await make("request-1", { slug: "lisbon-2027" });
+  const one = await make("request-1", { slug: "lisbon-2027" });
+  const two = await make("request-1", { slug: "lisbon-2027" });
   assert.deepEqual([one.status, two.status, two.id, two.slug, r.trips().length], [200, 200, one.id, "lisbon-2027", 1]);
   assert.match(one.id, /^[a-z2-7]{16}$/);
   assert.deepEqual([await works(one.join), await works(two.join)], [false, true]);
@@ -73,13 +133,18 @@ test("making a trip can be repeated when the answer got lost: one trip, and only
   assert.notEqual((await make()).id, (await make()).id, "without an id each is a trip of its own");
   assert.equal((await make("no")).error, "invalid_argument");
 
-  trips.get(one.id).db.run("INSERT INTO passkeys (id, person_id, handle, public_key, alg, counter, created_at) VALUES ('k', (SELECT id FROM people), 'h', x'00', -7, 0, 1)");
+  trips
+    .get(one.id)
+    .db.run(
+      "INSERT INTO passkeys (id, person_id, handle, public_key, alg, counter, created_at) VALUES ('k', (SELECT id FROM people), 'h', x'00', -7, 0, 1)",
+    );
   assert.equal((await make("request-1")).error, "exists", "its owner is there: no way to take it over");
 });
 
 test("addresses: one trip each, old ones lead on until taken, forgotten with the trip", () => {
   const r = install();
-  r.add({ id: "triponexx", slug: "lisbon", name: "One", now: 1 }); r.add({ id: "triptwoxx", slug: "porto", name: "Two", now: 2 });
+  r.add({ id: "triponexx", slug: "lisbon", name: "One", now: 1 });
+  r.add({ id: "triptwoxx", slug: "porto", name: "Two", now: 2 });
   assert.throws(() => r.add({ id: "triponexx", slug: "faro", name: "Again", now: 3 }));
   assert.equal(r.setSlug("nosuchtrip", "faro").error, "not_found");
   assert.equal(r.setSlug("triptwoxx", "lisbon").error, "exists");

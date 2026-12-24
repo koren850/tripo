@@ -3,29 +3,67 @@ import { BRAND } from "../../../../lib/brand.js";
 import { GEOCODER, TILE_HOST } from "../../../../lib/geo.js";
 import { useT } from "../../i18n";
 
-const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;
+const Out = ({ to, children }: { to: string; children: string }) => (
+  <a href={to} target="_blank" rel="noopener noreferrer">
+    {children}
+  </a>
+);
 /** Names, not texts: never translated. */
 const PARTS: [string, string, string][] = [
-  ["React", "MIT", "https://github.com/react/react"], ["Zustand", "MIT", "https://github.com/pmndrs/zustand"], ["idb-keyval", "Apache-2.0", "https://github.com/jakearchibald/idb-keyval"],
-  ["Leaflet", "BSD-2-Clause", "https://github.com/Leaflet/Leaflet"], ["MapLibre GL JS", "BSD-3-Clause", "https://github.com/maplibre/maplibre-gl-js"], ["MapLibre GL Leaflet", "ISC", "https://github.com/maplibre/maplibre-gl-leaflet"],
-  ["fflate", "MIT", "https://github.com/101arrowz/fflate"], ["unzipit", "MIT", "https://github.com/greggman/unzipit"], ["SimpleWebAuthn", "MIT", "https://github.com/MasterKale/SimpleWebAuthn"],
-  ["Inter", "OFL-1.1", "https://github.com/rsms/inter"], ["Bricolage Grotesque", "OFL-1.1", "https://github.com/ateliertriay/bricolage"], ["Lucide", "ISC", "https://github.com/lucide-icons/lucide"],
+  ["React", "MIT", "https://github.com/react/react"],
+  ["Zustand", "MIT", "https://github.com/pmndrs/zustand"],
+  ["idb-keyval", "Apache-2.0", "https://github.com/jakearchibald/idb-keyval"],
+  ["Leaflet", "BSD-2-Clause", "https://github.com/Leaflet/Leaflet"],
+  ["MapLibre GL JS", "BSD-3-Clause", "https://github.com/maplibre/maplibre-gl-js"],
+  ["MapLibre GL Leaflet", "ISC", "https://github.com/maplibre/maplibre-gl-leaflet"],
+  ["fflate", "MIT", "https://github.com/101arrowz/fflate"],
+  ["unzipit", "MIT", "https://github.com/greggman/unzipit"],
+  ["SimpleWebAuthn", "MIT", "https://github.com/MasterKale/SimpleWebAuthn"],
+  ["Inter", "OFL-1.1", "https://github.com/rsms/inter"],
+  ["Bricolage Grotesque", "OFL-1.1", "https://github.com/ateliertriay/bricolage"],
+  ["Lucide", "ISC", "https://github.com/lucide-icons/lucide"],
 ];
 /** What the app is made of, and who hears what. */
 export function About() {
   const t = useT();
   return (
     <div className="about">
-      <p>{t("{app} is a shared map for a group’s trip. Its data stays on the site you opened it from.", { app: BRAND.name })}</p>
+      <p>
+        {t("{app} is a shared map for a group’s trip. Its data stays on the site you opened it from.", {
+          app: BRAND.name,
+        })}
+      </p>
       <h3>{t("The map")}</h3>
-      <p>{t("Map data comes from OpenStreetMap’s contributors, under the Open Database License. OpenMapTiles shapes it and OpenFreeMap serves it.")}</p>
-      <p className="outs"><Out to="https://www.openstreetmap.org/copyright">OpenStreetMap</Out> <Out to="https://www.openmaptiles.org/">OpenMapTiles</Out> <Out to="https://openfreemap.org/tos/">OpenFreeMap</Out></p>
+      <p>
+        {t(
+          "Map data comes from OpenStreetMap’s contributors, under the Open Database License. OpenMapTiles shapes it and OpenFreeMap serves it.",
+        )}
+      </p>
+      <p className="outs">
+        <Out to="https://www.openstreetmap.org/copyright">OpenStreetMap</Out>{" "}
+        <Out to="https://www.openmaptiles.org/">OpenMapTiles</Out>{" "}
+        <Out to="https://openfreemap.org/tos/">OpenFreeMap</Out>
+      </p>
       <h3>{t("Searching for places")}</h3>
-      <p>{t("Photon, by komoot, answers searches, also from OpenStreetMap’s data.")} <Out to="https://photon.komoot.io/">Photon</Out></p>
+      <p>
+        {t("Photon, by komoot, answers searches, also from OpenStreetMap’s data.")}{" "}
+        <Out to="https://photon.komoot.io/">Photon</Out>
+      </p>
       <h3>{t("Who hears what")}</h3>
-      <p>{t("Your phone asks {map} for the map you look at, and {search} for what you search. They see that request and your internet address, never your trip.", { map: new URL(TILE_HOST).host, search: new URL(GEOCODER.url).host })}</p>
+      <p>
+        {t(
+          "Your phone asks {map} for the map you look at, and {search} for what you search. They see that request and your internet address, never your trip.",
+          { map: new URL(TILE_HOST).host, search: new URL(GEOCODER.url).host },
+        )}
+      </p>
       <h3>{t("Built with")}</h3>
-      <ul className="parts">{PARTS.map(([name, licence, url]) => <li key={name}><Out to={url}>{name}</Out> <span className="small">{licence}</span></li>)}</ul>
+      <ul className="parts">
+        {PARTS.map(([name, licence, url]) => (
+          <li key={name}>
+            <Out to={url}>{name}</Out> <span className="small">{licence}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -12,13 +12,18 @@ const number = (v) => (/^\d{1,15}$/.test(v || "") ? Number(v) : 0);
 
 /** @type {import("../../lib/schema.js").Handler} */
 function docs(req, { db, actor, now }) {
-  const q = new URL(req.url).searchParams, lang = q.get("lang");
+  const q = new URL(req.url).searchParams;
+  const lang = q.get("lang");
   const epoch = getMeta(db, "epoch");
   const since = q.get("epoch") === epoch ? number(q.get("since")) : 0;
   // One synchronous run: nothing can be written between these reads, so seq never runs ahead of the documents.
-  const rows = /** @type {any[]} */ (db.all("SELECT col, id, data, version, seq, deleted FROM docs WHERE seq > ? ORDER BY seq", since));
+  const rows = /** @type {any[]} */ (
+    db.all("SELECT col, id, data, version, seq, deleted FROM docs WHERE seq > ? ORDER BY seq", since)
+  );
   const saved = /** @type {any} */ (db.all("SELECT lang FROM people WHERE id = ?", actor.id)[0])?.lang;
-  const roster = db.all("SELECT id, name FROM people WHERE revoked_at IS NULL AND role != 'assistant' ORDER BY created_at, id");
+  const roster = db.all(
+    "SELECT id, name FROM people WHERE revoked_at IS NULL AND role != 'assistant' ORDER BY created_at, id",
+  );
   const own = saved && read(db, "i18n", saved) ? saved : "en"; // a language the trip no longer has → English
   const data = (r) => {
     const d = JSON.parse(r.data);
@@ -28,12 +33,21 @@ function docs(req, { db, actor, now }) {
     return tr[lang] ? { ...rest, tr: { [lang]: tr[lang] } } : rest;
   };
   const passkey = passkeyNeed(db, actor, now);
-  const assistant = db.all("SELECT 1 FROM people WHERE role = 'assistant' AND token_hash IS NOT NULL AND revoked_at IS NULL LIMIT 1").length > 0; // the app speaks of assistants only when one can read along
+  const assistant =
+    db.all("SELECT 1 FROM people WHERE role = 'assistant' AND token_hash IS NOT NULL AND revoked_at IS NULL LIMIT 1")
+      .length > 0; // the app speaks of assistants only when one can read along
   return answer({
-    epoch, seq: Number(getMeta(db, "seq")) || 0, me: { id: actor.id, name: actor.name, role: actor.role, ...(passkey ? { passkey } : {}) },
-    roster, ...(assistant ? { assistant } : {}), lang: own, status: getMeta(db, "status"), ...(getMeta(db, "importing") ? { importing: true } : {}),
+    epoch,
+    seq: Number(getMeta(db, "seq")) || 0,
+    me: { id: actor.id, name: actor.name, role: actor.role, ...(passkey ? { passkey } : {}) },
+    roster,
+    ...(assistant ? { assistant } : {}),
+    lang: own,
+    status: getMeta(db, "status"),
+    ...(getMeta(db, "importing") ? { importing: true } : {}),
     docs: rows.map((r) => {
-      const d = r.deleted ? null : data(r), gone = !d || (r.col === "meet" && d.until <= now); // an expired pin is not sent any more
+      const d = r.deleted ? null : data(r);
+      const gone = !d || (r.col === "meet" && d.until <= now); // an expired pin is not sent any more
       return { col: r.col, id: r.id, version: r.version, seq: r.seq, deleted: gone, data: gone ? null : d };
     }),
   });

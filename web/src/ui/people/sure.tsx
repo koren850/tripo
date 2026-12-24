@@ -14,23 +14,68 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   const ref = useRef<HTMLDialogElement>(null);
   useBackStep(true, onClose);
   // Closed while it is still in the page: the focus then goes back to what opened it.
-  useLayoutEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
-  return <dialog ref={ref} className="pdialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}><h2>{title}</h2>{children}</dialog>;
+  useLayoutEffect(() => {
+    const d = ref.current!;
+    if (!d.open) d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="pdialog"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <h2>{title}</h2>
+      {children}
+    </dialog>
+  );
 }
 
 /** Ask for the passkey, and tell the server. */
-export const checkKey = async (keys: KeyApi) => { await keys.confirm(await askKey(await keys.options("confirm"))); };
+export const checkKey = async (keys: KeyApi) => {
+  await keys.confirm(await askKey(await keys.options("confirm")));
+};
 
 function Ask({ keys, done }: { keys: KeyApi; done: (ok: boolean) => void }) {
-  const t = useT(), { busy, problem, run } = useWork(), over = useApp((s) => s.signedOut || s.deleted);
-  useEffect(() => { if (over) done(false); }, [over]); // signed out meanwhile: there is nothing left to ask for
+  const t = useT();
+  const { busy, problem, run } = useWork();
+  const over = useApp((s) => s.signedOut || s.deleted);
+  useEffect(() => {
+    if (over) done(false);
+  }, [over]); // signed out meanwhile: there is nothing left to ask for
   return (
     <Dialog title={t("Is it you?")} onClose={() => done(false)}>
-      <p>{t("This is an important step, so please check your passkey again: your face, fingerprint or screen lock. It then counts for five minutes.")}</p>
+      <p>
+        {t(
+          "This is an important step, so please check your passkey again: your face, fingerprint or screen lock. It then counts for five minutes.",
+        )}
+      </p>
       <Wrong text={problem} />
       <div className="row">
-        <button type="button" className="btn primary" autoFocus disabled={busy} onClick={async () => { if (await run(async () => { await checkKey(keys); return true; })) done(true); }}>{t("Check my passkey")}</button>
-        <button type="button" className="btn" onClick={() => done(false)}>{t("Cancel")}</button>
+        <button
+          type="button"
+          className="btn primary"
+          autoFocus
+          disabled={busy}
+          onClick={async () => {
+            if (
+              await run(async () => {
+                await checkKey(keys);
+                return true;
+              })
+            )
+              done(true);
+          }}
+        >
+          {t("Check my passkey")}
+        </button>
+        <button type="button" className="btn" onClick={() => done(false)}>
+          {t("Cancel")}
+        </button>
       </div>
     </Dialog>
   );
@@ -38,10 +83,16 @@ function Ask({ keys, done }: { keys: KeyApi; done: (ok: boolean) => void }) {
 
 /** Do `work`; if the server wants the passkey first, ask for it and do it again. Closing the question throws "dismissed". */
 export async function sure<T>(keys: KeyApi, work: () => Promise<T>): Promise<T> {
-  try { return await work(); } catch (e) { if ((e as { code?: string })?.code !== "passkey_needed") throw e; }
-  const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
+  try {
+    return await work();
+  } catch (e) {
+    if ((e as { code?: string })?.code !== "passkey_needed") throw e;
+  }
+  const box = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(box);
   const ok = await new Promise<boolean>((done) => root.render(<Ask keys={keys} done={done} />));
-  root.unmount(); box.remove();
+  root.unmount();
+  box.remove();
   if (!ok) throw new Problem("dismissed");
   return work();
 }

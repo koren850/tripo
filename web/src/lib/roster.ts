@@ -24,7 +24,8 @@ export const useMyId = () => useApp(meOf);
 /** A person's name by id. undefined: not on the trip any more. */
 export const nameOf = (id?: string | null) => roster().find((p) => p.id === id)?.name;
 /** The ids of a list that are in the trip now, in the list's order. */
-export const present = (ids: unknown): string[] => (Array.isArray(ids) ? ids.filter((id) => nameOf(id) !== undefined) : []);
+export const present = (ids: unknown): string[] =>
+  Array.isArray(ids) ? ids.filter((id) => nameOf(id) !== undefined) : [];
 /** The names for a list of ids, without those who left. */
 export const namesOf = (ids: unknown) => present(ids).map((id) => nameOf(id)!);
 

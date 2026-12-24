@@ -7,7 +7,12 @@ export const PROVIDER = "ofm";
 /** Says where the tiles are now: their address changes with every new planet. */
 export const TILE_JSON = `${TILE_HOST}/planet`;
 /** What the service allows to be saved (lib/geo.js, OFFLINE). */
-export const OFFLINE_RULES = { allowed: true, maxTiles: OFFLINE.maxTiles, maxBytes: OFFLINE.maxBytes, parallel: OFFLINE.parallel };
+export const OFFLINE_RULES = {
+  allowed: true,
+  maxTiles: OFFLINE.maxTiles,
+  maxBytes: OFFLINE.maxBytes,
+  parallel: OFFLINE.parallel,
+};
 /** Who made the map: shown on it, always, with these links. */
 export const CREDITS: { before: string; name: string; url: string }[] = [
   { before: "", name: "OpenFreeMap", url: "https://openfreemap.org" },
@@ -19,4 +24,9 @@ export const FONTS = ["Noto Sans Regular", "Noto Sans Bold", "Noto Sans Italic"]
 const SPRITE = "ofm_f384/ofm";
 /** The address on the map host of a letter or icon file (tiles: offline.ts, from tileJson). */
 export const fileUrl = (kind: "font" | "sprite", rest: string) =>
-  kind === "font" ? `${TILE_HOST}/fonts/${rest.split("/").map((s) => encodeURIComponent(decodeURIComponent(s))).join("/")}.pbf` : `${TILE_HOST}/sprites/${SPRITE}${rest.slice("ofm".length)}`;
+  kind === "font"
+    ? `${TILE_HOST}/fonts/${rest
+        .split("/")
+        .map((s) => encodeURIComponent(decodeURIComponent(s)))
+        .join("/")}.pbf`
+    : `${TILE_HOST}/sprites/${SPRITE}${rest.slice("ofm".length)}`;

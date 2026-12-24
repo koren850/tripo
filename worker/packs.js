@@ -9,6 +9,7 @@ export async function assetJson(env, path) {
 /** The ready-made texts of a language: English → text, {} when there are none. */
 export async function packOf(env, lang) {
   if (lang === "en") return {};
-  const codes = await assetJson(env, "/assets/langs.json"), code = Array.isArray(codes) && packFor(lang, codes);
+  const codes = await assetJson(env, "/assets/langs.json");
+  const code = Array.isArray(codes) && packFor(lang, codes);
   return (code && (await assetJson(env, `/assets/lang-${code}.json`))) || {};
 }

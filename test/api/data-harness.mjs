@@ -39,23 +39,55 @@ export function open(db) {
   let sent = [];
   /** @param {Request} req */
   return async (req) => {
-    const { pathname } = new URL(req.url), json = (v) => Response.json(v ?? null);
-    if (pathname === "/test/sql") { const { sql, args } = await req.json(); return json(db.all(sql, ...args)); }
-    if (pathname === "/test/purge") { const { what, now } = await req.json(); PURGES[what](db, now); return json({}); }
-    if (pathname === "/test/seen") { const r = { sent, asked }; sent = []; asked = []; return json(r); }
-    const path = pathname.replace(/^\/api\//, "").split("/").map(decodeURIComponent);
+    const { pathname } = new URL(req.url);
+    const json = (v) => Response.json(v ?? null);
+    if (pathname === "/test/sql") {
+      const { sql, args } = await req.json();
+      return json(db.all(sql, ...args));
+    }
+    if (pathname === "/test/purge") {
+      const { what, now } = await req.json();
+      PURGES[what](db, now);
+      return json({});
+    }
+    if (pathname === "/test/seen") {
+      const r = { sent, asked };
+      sent = [];
+      asked = [];
+      return json(r);
+    }
+    const path = pathname
+      .replace(/^\/api\//, "")
+      .split("/")
+      .map(decodeURIComponent);
     for (const [key, handler] of ROUTES) {
-      const [method, pattern] = key.split(" "), parts = pattern.split("/");
-      if (method !== req.method || parts.length !== path.length || !parts.every((p, i) => p[0] === ":" || p === path[i])) continue;
+      const [method, pattern] = key.split(" ");
+      const parts = pattern.split("/");
+      if (
+        method !== req.method ||
+        parts.length !== path.length ||
+        !parts.every((p, i) => p[0] === ":" || p === path[i])
+      )
+        continue;
       const params = Object.fromEntries(parts.flatMap((p, i) => (p[0] === ":" ? [[p.slice(1), path[i]]] : [])));
-      return handler(req, { db, actor: JSON.parse(req.headers.get("x-test-actor")), params: { ...params, tripId: "sampletrip" }, now: Number(req.headers.get("x-test-now")) || Date.now(), broadcast: (m) => sent.push(m) });
+      return handler(req, {
+        db,
+        actor: JSON.parse(req.headers.get("x-test-actor")),
+        params: { ...params, tripId: "sampletrip" },
+        now: Number(req.headers.get("x-test-now")) || Date.now(),
+        broadcast: (m) => sent.push(m),
+      });
     }
     return new Response("no such route", { status: 404 });
   };
 }
 
 export class Trip {
-  constructor(state) { this.handle = open(doDb(state.storage)); }
-  fetch(req) { return this.handle(req); }
+  constructor(state) {
+    this.handle = open(doDb(state.storage));
+  }
+  fetch(req) {
+    return this.handle(req);
+  }
 }
 export default { fetch: (req, env) => env.TRIP.get(env.TRIP.idFromName("sampletrip")).fetch(req) };

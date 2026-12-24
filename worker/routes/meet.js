@@ -21,10 +21,24 @@ async function post(req, ctx) {
   if (!within(b.lat, 90) || !within(b.lng, 180)) return refuse("invalid_argument", "lat, lng");
   const { actor, error: gone } = callerNow(ctx);
   if (gone) return gone;
-  const { db, now } = ctx, note = typeof b.note === "string" ? b.note.trim().slice(0, LIMITS.note) : "";
+  const { db, now } = ctx;
+  const note = typeof b.note === "string" ? b.note.trim().slice(0, LIMITS.note) : "";
   const hours = Number.isInteger(b.hours) && b.hours >= HOURS.min && b.hours <= HOURS.max ? b.hours : HOURS.default;
-  const body = { name: `📍 ${actor.name}`, by: actor.name, lat: round(b.lat), lng: round(b.lng), at: now, until: now + hours * 3_600_000, ...(note ? { note } : {}) };
-  return result({ ...ctx, actor }, "meet", actor.id, write(db, { actor, col: "meet", id: actor.id, mode: "set", body, opId: op.opId }));
+  const body = {
+    name: `📍 ${actor.name}`,
+    by: actor.name,
+    lat: round(b.lat),
+    lng: round(b.lng),
+    at: now,
+    until: now + hours * 3_600_000,
+    ...(note ? { note } : {}),
+  };
+  return result(
+    { ...ctx, actor },
+    "meet",
+    actor.id,
+    write(db, { actor, col: "meet", id: actor.id, mode: "set", body, opId: op.opId }),
+  );
 }
 
 /** @type {import("../../lib/schema.js").Handler} */
@@ -39,10 +53,17 @@ function remove(req, ctx) {
  *  that phones remove it from their copy too. @param {import("../../lib/schema.js").DB} db @param {number} now */
 export function purgeMeet(db, now) {
   db.tx(() => {
-    for (const { id, data } of /** @type {any[]} */ (db.all("SELECT id, data FROM docs WHERE col = 'meet' AND deleted = 0"))) {
+    for (const { id, data } of /** @type {any[]} */ (
+      db.all("SELECT id, data FROM docs WHERE col = 'meet' AND deleted = 0")
+    )) {
       if (JSON.parse(data).until > now) continue;
       const seq = Number(getMeta(db, "seq") || 0) + 1;
-      db.run("UPDATE docs SET data = NULL, deleted = 1, version = version + 1, updated_at = ?, seq = ? WHERE col = 'meet' AND id = ?", now, seq, id);
+      db.run(
+        "UPDATE docs SET data = NULL, deleted = 1, version = version + 1, updated_at = ?, seq = ? WHERE col = 'meet' AND id = ?",
+        now,
+        seq,
+        id,
+      );
       setMeta(db, "seq", seq);
       addBytes(db, -byteLength(data));
     }

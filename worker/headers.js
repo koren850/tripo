@@ -18,7 +18,9 @@ const CSP = {
 };
 /** Every header. A new outside host goes in CSP above, in static/_headers and in PRIVACY.md. */
 export const SECURITY = {
-  "Content-Security-Policy": Object.entries(CSP).map(([k, v]) => `${k} ${v}`).join("; "),
+  "Content-Security-Policy": Object.entries(CSP)
+    .map(([k, v]) => `${k} ${v}`)
+    .join("; "),
   "Strict-Transport-Security": "max-age=31536000",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",

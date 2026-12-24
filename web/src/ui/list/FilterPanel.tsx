@@ -7,7 +7,9 @@ import { useT } from "../../i18n";
 
 /** The quick filters this trip has places for (an active one always stays, so it can be turned off). */
 export function useQuick() {
-  const places = useApp((s) => s.places), fx = useApp((s) => s.fx), trip = useApp((s) => s.trip);
+  const places = useApp((s) => s.places);
+  const fx = useApp((s) => s.fx);
+  const trip = useApp((s) => s.trip);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => QUICK.filter((q) => fx[q.k] || [...places.values()].some((p) => q.test(p))), [places, fx, trip]);
 }
@@ -15,8 +17,16 @@ export function useQuick() {
 /** The filter panel at the top of the list. */
 export function FilterPanel() {
   const t = useT();
-  const fx = useApp((s) => s.fx), places = useApp((s) => s.places), hideDone = useApp((s) => s.hideDone), hideClaude = useApp((s) => s.hideClaude), cat = useApp((s) => s.cat);
-  const me = useMyId(), roster = useRoster(), group = useGroup(), assistant = useApp((s) => s.assistant), quick = useQuick();
+  const fx = useApp((s) => s.fx);
+  const places = useApp((s) => s.places);
+  const hideDone = useApp((s) => s.hideDone);
+  const hideClaude = useApp((s) => s.hideClaude);
+  const cat = useApp((s) => s.cat);
+  const me = useMyId();
+  const roster = useRoster();
+  const group = useGroup();
+  const assistant = useApp((s) => s.assistant);
+  const quick = useQuick();
   const picks = useMemo(() => assistant && [...places.values()].some(byAssistant), [places, assistant]);
   // The people some place suits: the viewer first, the others by name.
   const people = useMemo(() => {
@@ -25,17 +35,61 @@ export function FilterPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, me, roster]);
   const set = useApp.getState().setFx;
-  const tog = (k: string, label: string) => <button className="chip sm" aria-pressed={!!fx[k]} onClick={() => set({ [k]: !fx[k] } )}>{label}</button>;
+  const tog = (k: string, label: string) => (
+    <button className="chip sm" aria-pressed={!!fx[k]} onClick={() => set({ [k]: !fx[k] })}>
+      {label}
+    </button>
+  );
   return (
     <div className="fpanel" id="fpanel">
-      {group && people.length > 0 && <div className="fgroup"><span className="flabel">{t("Good for")}</span>
-        {people.map((id) => <button key={id} className="chip sm" aria-pressed={fx.who === id} onClick={() => set({ who: fx.who === id ? "" : id })}>{id === me ? t("Me") : nameOf(id)}</button>)}</div>}
-      {quick.length > 0 && <div className="fgroup"><span className="flabel">{t("Only")}</span>
-        {quick.map((q) => <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${quickLabel(q)}`)}</Fragment>)}</div>}
-      <div className="fgroup"><span className="flabel">{t("Hide")}</span>
-        <button className="chip sm" id="hideDone" aria-pressed={hideDone} onClick={() => useApp.setState({ hideDone: !hideDone })}>✓ {t("Hide done")}</button>
-        {cat !== "claude" && (picks || (assistant && hideClaude)) && <button className="chip sm" id="hideClaude" aria-pressed={hideClaude} onClick={() => prefs.hideClaude(!hideClaude)}>✨ {t("Assistant’s picks")}</button>}
-        {fxCount(fx) > 0 && <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>{t("Clear filters")}</button>}
+      {group && people.length > 0 && (
+        <div className="fgroup">
+          <span className="flabel">{t("Good for")}</span>
+          {people.map((id) => (
+            <button
+              key={id}
+              className="chip sm"
+              aria-pressed={fx.who === id}
+              onClick={() => set({ who: fx.who === id ? "" : id })}
+            >
+              {id === me ? t("Me") : nameOf(id)}
+            </button>
+          ))}
+        </div>
+      )}
+      {quick.length > 0 && (
+        <div className="fgroup">
+          <span className="flabel">{t("Only")}</span>
+          {quick.map((q) => (
+            <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${quickLabel(q)}`)}</Fragment>
+          ))}
+        </div>
+      )}
+      <div className="fgroup">
+        <span className="flabel">{t("Hide")}</span>
+        <button
+          className="chip sm"
+          id="hideDone"
+          aria-pressed={hideDone}
+          onClick={() => useApp.setState({ hideDone: !hideDone })}
+        >
+          ✓ {t("Hide done")}
+        </button>
+        {cat !== "claude" && (picks || (assistant && hideClaude)) && (
+          <button
+            className="chip sm"
+            id="hideClaude"
+            aria-pressed={hideClaude}
+            onClick={() => prefs.hideClaude(!hideClaude)}
+          >
+            ✨ {t("Assistant’s picks")}
+          </button>
+        )}
+        {fxCount(fx) > 0 && (
+          <button className="linkbtn" onClick={() => useApp.setState({ fx: NO_FX })}>
+            {t("Clear filters")}
+          </button>
+        )}
       </div>
     </div>
   );

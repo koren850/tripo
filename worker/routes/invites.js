@@ -16,5 +16,7 @@ export const routes = {
       return "error" in i ? i : { id: i.id, join: joinUrl(req, token), expires_at: i.expires_at };
     },
   }),
-  "DELETE invites/:id": ownerRoute({ change: ({ db, actor: by, now, params }) => endInvite(db, { by, now, id: params.id }) }),
+  "DELETE invites/:id": ownerRoute({
+    change: ({ db, actor: by, now, params }) => endInvite(db, { by, now, id: params.id }),
+  }),
 };

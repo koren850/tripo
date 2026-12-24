@@ -9,11 +9,13 @@ import { answer, readBody } from "./people.js";
 /** @type {import("../../lib/schema.js").Routes} */
 export const routes = {
   "PUT slug": async (req, ctx) => {
-    const { db, actor, now, params, registry } = /** @type {SlugCtx} */ (ctx), slug = (await readBody(req))?.slug;
+    const { db, actor, now, params, registry } = /** @type {SlugCtx} */ (ctx);
+    const slug = (await readBody(req))?.slug;
     // After the last wait before the change, so nobody changes it who was signed out meanwhile. Later only the Registry is asked.
     const no = ownerCheck(db, actor, now);
     if (no) return answer(no);
-    if (!okSlug(slug)) return answer(fail("invalid_argument", "slug: 3 to 40 of a-z, 0-9 and -, and not a word the app uses"));
+    if (!okSlug(slug))
+      return answer(fail("invalid_argument", "slug: 3 to 40 of a-z, 0-9 and -, and not a word the app uses"));
     return answer(await registry.setSlug(params.tripId, slug));
   },
 };

@@ -4,20 +4,49 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url)), json = (path) => JSON.parse(readFileSync(at(path), "utf8"));
+const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const json = (path) => JSON.parse(readFileSync(at(path), "utf8"));
 /** The packages `npm ci --omit=dev` installs, with what they bring along. */
-export const shipped = () => Object.entries(json("package-lock.json").packages).filter(([path, p]) => path && !p.dev && !p.devOptional && !p.optional)
-  .map(([path, p]) => ({ path, name: path.replace(/^.*node_modules\//, ""), version: p.version, licence: p.license || json(`${path}/package.json`).license })).sort((a, b) => (a.name < b.name ? -1 : 1));
-const url = (path) => { const r = json(`${path}/package.json`).repository, u = typeof r === "string" ? r : r?.url || ""; return u.replace(/^git\+/, "").replace(/^git:\/\//, "https://").replace(/^(git\+)?ssh:\/\/git@/, "https://").replace(/^git@github\.com:/, "https://github.com/").replace(/^github:/, "https://github.com/").replace(/^([\w-]+\/[\w.-]+)$/, "https://github.com/$1").replace(/\.git$/, ""); };
+export const shipped = () =>
+  Object.entries(json("package-lock.json").packages)
+    .filter(([path, p]) => path && !p.dev && !p.devOptional && !p.optional)
+    .map(([path, p]) => ({
+      path,
+      name: path.replace(/^.*node_modules\//, ""),
+      version: p.version,
+      licence: p.license || json(`${path}/package.json`).license,
+    }))
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
+const url = (path) => {
+  const r = json(`${path}/package.json`).repository;
+  const u = typeof r === "string" ? r : r?.url || "";
+  return u
+    .replace(/^git\+/, "")
+    .replace(/^git:\/\//, "https://")
+    .replace(/^(git\+)?ssh:\/\/git@/, "https://")
+    .replace(/^git@github\.com:/, "https://github.com/")
+    .replace(/^github:/, "https://github.com/")
+    .replace(/^([\w-]+\/[\w.-]+)$/, "https://github.com/$1")
+    .replace(/\.git$/, "");
+};
 /** Published without a licence file: what its page says. */
-const NO_FILE = { "murmurhash-js": "MIT License. Copyright (c) 2011 Gary Court. JavaScript implementation of MurmurHash by Gary Court, packaged by Mikola Lysenko." };
+const NO_FILE = {
+  "murmurhash-js":
+    "MIT License. Copyright (c) 2011 Gary Court. JavaScript implementation of MurmurHash by Gary Court, packaged by Mikola Lysenko.",
+};
 
 function build() {
-  const list = shipped(), texts = new Map();
+  const list = shipped();
+  const texts = new Map();
   for (const p of list) {
     const file = readdirSync(at(p.path)).find((f) => /^(licen[cs]e|copying)/i.test(f));
     if (!file && !NO_FILE[p.name]) throw new Error(`${p.name} has no licence file: look it up and add it to NO_FILE`);
-    const text = file ? readFileSync(at(`${p.path}/${file}`), "utf8").replace(/\r/g, "").replace(/[ \t]+$/gm, "").trim() : NO_FILE[p.name];
+    const text = file
+      ? readFileSync(at(`${p.path}/${file}`), "utf8")
+          .replace(/\r/g, "")
+          .replace(/[ \t]+$/gm, "")
+          .trim()
+      : NO_FILE[p.name];
     texts.set(text, [...(texts.get(text) || []), p.name]);
   }
   return `# Third-party notices
@@ -56,9 +85,17 @@ What \`npm ci --omit=dev\` installs. Not all of it ends up in what is delivered:
 
 | Package | Version | Licence |
 |---|---|---|
-${list.map((p) => { const u = url(p.path); return `| ${u ? `[${p.name}](${u})` : p.name} | ${p.version} | ${p.licence} |`; }).join("\n")}
+${list
+  .map((p) => {
+    const u = url(p.path);
+    return `| ${u ? `[${p.name}](${u})` : p.name} | ${p.version} | ${p.licence} |`;
+  })
+  .join("\n")}
 
 ## Licence texts
 ${[...texts].map(([text, names]) => `### ${names.join(", ")}\n\n\`\`\`text\n${text}\n\`\`\`\n`).join("\n")}`;
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) { writeFileSync(at("THIRD-PARTY-NOTICES.md"), build()); console.log("THIRD-PARTY-NOTICES.md written"); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  writeFileSync(at("THIRD-PARTY-NOTICES.md"), build());
+  console.log("THIRD-PARTY-NOTICES.md written");
+}
