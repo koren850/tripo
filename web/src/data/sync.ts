@@ -9,6 +9,7 @@
 //
 // Everything here belongs to the one trip of this page (here.ts). What only runs on demand is in calls.ts.
 import { clear, get, set, type UseStore } from "idb-keyval";
+import { checkConnection, connect, disconnect, dropConnection, forgetFailures } from "./live";
 import { memory, pathOf, same } from "./memory";
 import * as box from "./outbox";
 import type { Op, Rejected } from "./outbox";
@@ -30,13 +31,6 @@ const ME = "me";
 let idb: UseStore;
 
 let copyLang = "";
-let ws: WebSocket | null = null;
-let wsBackoff = 1000;
-let helloT: number | undefined;
-let pingT: number | undefined;
-let reconnectT: number | undefined;
-let connectT: number | undefined;
-let pongT: number | undefined;
 let meRechecked: string | undefined;
 const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -97,7 +91,7 @@ function tellLang(meId: string) {
 let persistT: number | undefined;
 let kept = false; // this phone has a copy
 /** Saves the copy of the trip on this phone, a second after the last change; the first one at once: until then the trip can't be opened offline. */
-function persist() {
+export function persist() {
   clearTimeout(persistT);
   if (memory.over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
   persistT = window.setTimeout(persistNow, kept ? 1000 : 0);
@@ -139,7 +133,7 @@ function trimTr(data: Data | null) {
   return tr && Object.hasOwn(tr, l) ? { ...rest, tr: { [l]: tr[l] } } : rest;
 }
 let came: Doc[] = []; // since the running catch-up was asked for: what its answer may not have yet
-function apply(d: Doc, force = false) {
+export function apply(d: Doc, force = false) {
   const k = pathOf(d.col, d.id);
   const cur = memory.docs.get(k);
   // Already have this or newer. A forced (full) pull may replace the same version, never a newer one that arrived meanwhile.
@@ -153,14 +147,10 @@ function apply(d: Doc, force = false) {
 /* ---------- the end: signed out, or the trip was deleted ---------- */
 function stop(state: { signedOut?: boolean; deleted?: boolean; error: string; pending: number }) {
   memory.over = true;
-  clearTimeout(reconnectT);
-  clearInterval(pingT);
   clearTimeout(pullT);
   clearTimeout(flushT);
   clearTimeout(persistT);
-  try {
-    ws?.close();
-  } catch {}
+  disconnect();
   memory.docs.clear();
   memory.waiting = [];
   memory.adding = [];
@@ -201,14 +191,14 @@ export async function signedOut() {
 }
 /** The trip was deleted, or the server knows no such trip any more. The copy goes; unsent edits stay for as long as the trip
  *  may be brought back (here.ts). Other trips on this phone are not touched. */
-async function tripDeleted() {
+export async function tripDeleted() {
   if (memory.over) return;
   stop({ deleted: true, error: t("This trip was deleted"), pending: memory.waiting.length });
   await clear(idb).catch(() => {});
   await wipeDeleted(HERE.id);
 }
 /** An answer that ends this trip here. Only our own API's: a hotel's sign-in page also answers 401. */
-async function ended(r: Response, body: { error?: unknown } | null) {
+export async function ended(r: Response, body: { error?: unknown } | null) {
   if (r.status === 401 && body?.error === "unauthorized") await signedOut();
   else if (r.status === 410 && body?.error === "trip_deleted") await tripDeleted();
   else return false;
@@ -226,7 +216,7 @@ const waitsForPasskey = () => {
 const held = () => waitsForPasskey() || useApp.getState().importing;
 /** Id, name, role and language of the signed-in person. Returns true when their language changed on another device (this
  *  one then switches and fetches the texts in it). */
-function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
+export function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
   const { me } = j;
   const first = !memory.meConfirmed;
   const st = useApp.getState();
@@ -274,7 +264,7 @@ let needFull = false; // a full catch-up is owed (asked for, and not done yet)
 // of an owner, are fetched once at every start, and again when the app comes back or reconnects after this long.
 const STALE = 30 * 60_000;
 let pulledAt = 0;
-const stale = () => Date.now() - pulledAt > STALE;
+export const stale = () => Date.now() - pulledAt > STALE;
 let pullWait = 0;
 let pullT: number | undefined; // > 0: the last catch-up failed and will be tried again
 /** A failed catch-up is repeated until one works; while the app is hidden or offline it waits for wake(). */
@@ -579,7 +569,7 @@ async function sureWhoAmI() {
   return memory.meConfirmed;
 }
 
-async function flush() {
+export async function flush() {
   if (flushing) {
     flushAgain = true;
     return;
@@ -776,178 +766,6 @@ export const rawTripDoc = (): { data: Data; version: number } => {
   return { data: { ...(d?.data || {}) }, version: d?.version ?? 0 };
 };
 
-/* ---------- live socket ---------- */
-/** Give a socket up now. Over a dead line the browser may take a minute to say itself that it is closed. */
-const drop = (s: WebSocket) => {
-  s.close();
-  s.onclose?.(new Event("close") as CloseEvent);
-};
-/** Ping; a socket that doesn't answer within 10 s is closed (and so replaced, with a catch-up). */
-function checkAlive(s: WebSocket) {
-  if (s.readyState !== WebSocket.OPEN) return;
-  try {
-    s.send("ping");
-  } catch {
-    drop(s);
-    return;
-  }
-  clearTimeout(pongT);
-  pongT = window.setTimeout(() => drop(s), 10000);
-}
-/** Screens that show who is here now. Only for them the server sends every sign-in and who is online. */
-const showsPeople = (view: string) => view === "people" || view === "admin";
-useApp.subscribe((s, was) => {
-  const on = showsPeople(s.view);
-  if (on === showsPeople(was.view)) return;
-  if (ws?.readyState === WebSocket.OPEN)
-    try {
-      ws.send(on ? "people:on" : "people:off");
-    } catch {}
-  if (!on) useApp.setState({ online: [], onlineDevices: [] });
-});
-/** People named in a document that this phone hasn't heard of yet (they joined just now): their names come with a catch-up. */
-const met = new Set<string>();
-function meetStrangers(d: Doc) {
-  const ids =
-    d.col === "marks"
-      ? [d.id.slice(d.id.lastIndexOf(".") + 1)]
-      : d.col === "meet"
-        ? [d.id]
-        : d.col === "places"
-          ? [d.data?.for, d.data?.guests].flatMap((l) => (Array.isArray(l) ? l : []))
-          : [];
-  const known = new Set(useApp.getState().roster.map((p) => p.id));
-  const fresh = d.deleted ? [] : ids.filter((id) => !known.has(id) && !met.has(id));
-  if (!fresh.length) return;
-  for (const id of fresh) met.add(id);
-  pull().catch(() => {});
-}
-function connect() {
-  clearTimeout(reconnectT);
-  if (memory.over || !navigator.onLine) return;
-  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-  const s = new WebSocket(
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${api("live")}${showsPeople(useApp.getState().view) ? "?people=1" : ""}`,
-  );
-  ws = s;
-  clearTimeout(connectT);
-  connectT = window.setTimeout(() => {
-    if (s.readyState === WebSocket.CONNECTING) s.close();
-  }, 8000); // stuck connecting
-  s.onopen = () => {
-    clearTimeout(connectT);
-    wsBackoff = 1000;
-    useApp.setState({ live: true });
-    // Fill any gap while we were disconnected: the server's "hello" says whether there is one.
-    clearTimeout(helloT);
-    helloT = window.setTimeout(() => pull().catch(() => {}), 4000);
-    flush();
-    clearInterval(pingT);
-    // Half-open sockets (Wi-Fi → mobile data) look alive forever: ping, and drop the socket if no pong comes back.
-    // (Pings are answered by Cloudflare without running anything, so they cost no requests.)
-    pingT = window.setInterval(() => checkAlive(s), 25000);
-  };
-  s.onmessage = (e) => {
-    if (e.data === "pong") {
-      clearTimeout(pongT);
-      return;
-    }
-    let m: any;
-    try {
-      m = JSON.parse(e.data);
-    } catch {
-      return;
-    }
-    if (m.type === "hello") {
-      clearTimeout(helloT);
-      if (!memory.over) local.set("session", m.sid); // for the other tabs: who is signed in here now (signedOut)
-      const behind = () => {
-        if (memory.over) return;
-        if (m.epoch !== memory.epoch) memory.epoch = "";
-        // hello doesn't say what an owner still has to do. So another person or role than the one known here is asked
-        // about first (GET docs says it all), and edits wait until then.
-        const { meId, role, passkey } = useApp.getState();
-        const known = m.me.id === meId && m.me.role === role;
-        if (known) {
-          if (whoAmI({ ...m, me: { ...m.me, passkey: passkey || undefined } })) return;
-        } else {
-          memory.meConfirmed = false;
-          useApp.setState({ mySession: m.sid });
-        }
-        if (!known || !memory.epoch || m.seq > memory.seq || stale()) pull().catch(() => {});
-      };
-      if (memory.pulling) memory.pulling.then(behind, behind);
-      else behind(); // a catch-up already under way may bring us level
-      return;
-    }
-    if (m.type === "presence") {
-      if (showsPeople(useApp.getState().view)) useApp.setState({ online: m.online, onlineDevices: m.devices || [] });
-      return;
-    }
-    if (m.type === "signedout") {
-      signedOut();
-      return;
-    }
-    if (m.type === "deleted") {
-      tripDeleted();
-      return;
-    }
-    if (m.type === "status") {
-      useApp.setState({
-        status: m.status === "archived" ? "archived" : "active",
-        ...(m.importing ? { importing: true } : {}),
-      });
-      return;
-    }
-    // The whole trip was replaced (an import). Until everything has come again, single changes say nothing here.
-    if (m.type === "epoch") {
-      memory.epoch = "";
-      pull().catch(() => {});
-      return;
-    }
-    // Someone joined, left or changed (maybe us): the catch-up brings the names and "who am I".
-    if (m.type === "people") {
-      useApp.setState((st) => ({ peopleTick: st.peopleTick + 1 }));
-      pull().catch(() => {});
-      return;
-    }
-    if (m.type !== "doc") return;
-    if (!memory.epoch) {
-      pull().catch(() => {});
-      return;
-    }
-    const d: Doc = { col: m.col, id: m.id, version: m.version, seq: m.seq, deleted: m.deleted, data: m.data };
-    const fresh = apply(d);
-    if (m.seq === memory.seq + 1)
-      memory.seq = m.seq; // contiguous: safe to advance
-    else if (m.seq > memory.seq) pull().catch(() => {}); // gap: fetch what we missed (seq advances when that completes)
-    if (fresh) {
-      persist();
-      publishSoon();
-      useApp.setState({ lastSync: Date.now() });
-      useApp.getState().onRemote(m);
-      meetStrangers(d);
-    }
-  };
-  s.onclose = () => {
-    if (ws !== s) return; // an old socket, already replaced: the timers and state now belong to the new one
-    ws = null;
-    clearTimeout(helloT);
-    clearInterval(pingT);
-    clearTimeout(pongT);
-    clearTimeout(connectT);
-    useApp.setState({ live: false, online: [], onlineDevices: [] });
-    if (memory.over) return;
-    reconnectT = window.setTimeout(connect, wsBackoff);
-    wsBackoff = Math.min(wsBackoff * 2, 30000);
-  };
-  s.onerror = () => {
-    try {
-      s.close();
-    } catch {}
-  };
-}
-
 /* ---------- start ---------- */
 /** Wait for this, but not for ever: a tab that sleeps can hold the lock or the database it needs, and then the app would stay
  *  empty for as long as that one sleeps. What comes later is still used. */
@@ -1032,10 +850,7 @@ export async function start() {
     if (document.visibilityState !== "visible" || memory.over) return;
     flush();
     if ((pullWait || stale()) && navigator.onLine) pull().catch(() => {}); // a catch-up failed, or was long ago: now
-    if (ws?.readyState === WebSocket.OPEN) {
-      checkAlive(ws);
-      return;
-    }
+    if (checkConnection()) return;
     connect();
     // The live service unreachable (or the phone offline): catch up over HTTP instead.
     window.setTimeout(() => {
@@ -1056,13 +871,11 @@ export async function start() {
   });
   window.setInterval(newDay, 60_000);
   addEventListener("online", () => {
-    wsBackoff = 1000;
+    forgetFailures();
     flushRetry = 1000;
     wake();
   });
-  addEventListener("offline", () => {
-    if (ws) drop(ws);
-  }); // not "Live" any more, whatever the browser does with the socket
+  addEventListener("offline", dropConnection);
   addEventListener("focus", wake);
   // Safety net if the live socket stays down: catch up slowly while the app is on screen.
   setInterval(() => {

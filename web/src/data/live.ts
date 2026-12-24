@@ -1,0 +1,239 @@
+// The live connection: a WebSocket on which the server tells of every change as it happens (docs/API.md lists the
+// messages). connect() opens it and keeps opening a new one. What may have been missed in between comes with a catch-up
+// (pull in sync.ts).
+import type { Doc } from "./copy";
+import { api, local } from "./here";
+import { memory } from "./memory";
+import { publishSoon } from "./publish";
+import { useApp } from "./store";
+import { apply, flush, persist, pull, signedOut, stale, tripDeleted, whoAmI } from "./sync";
+
+const PING_EVERY = 25_000;
+const PONG_WITHIN = 10_000;
+const CONNECT_WITHIN = 8000;
+const HELLO_WITHIN = 4000;
+const FIRST_WAIT = 1000;
+
+let socket: WebSocket | null = null;
+let reconnectWait = FIRST_WAIT; // longer after every failure
+const timers: Partial<Record<"connect" | "hello" | "ping" | "pong" | "reconnect", number>> = {};
+const catchUp = () => {
+  pull().catch(() => {});
+};
+
+/* ---------- the socket ---------- */
+/** Screens that show who is here now. Only for them the server sends every sign-in and who is online. */
+const showsPeople = (view: string) => view === "people" || view === "admin";
+useApp.subscribe((s, was) => {
+  const on = showsPeople(s.view);
+  if (on === showsPeople(was.view)) return;
+  if (socket?.readyState === WebSocket.OPEN)
+    try {
+      socket.send(on ? "people:on" : "people:off");
+    } catch {}
+  if (!on) useApp.setState({ online: [], onlineDevices: [] });
+});
+
+/** Give a socket up now. Over a dead line the browser may take a minute to say itself that it is closed. */
+const drop = (s: WebSocket) => {
+  s.close();
+  s.onclose?.(new Event("close") as CloseEvent);
+};
+/** Ping; a socket that doesn't answer in time is closed (and so replaced, with a catch-up). */
+function checkAlive(s: WebSocket) {
+  if (s.readyState !== WebSocket.OPEN) return;
+  try {
+    s.send("ping");
+  } catch {
+    drop(s);
+    return;
+  }
+  clearTimeout(timers.pong);
+  timers.pong = window.setTimeout(() => drop(s), PONG_WITHIN);
+}
+
+/** Open the live connection, unless there is one. */
+export function connect() {
+  clearTimeout(timers.reconnect);
+  if (memory.over || !navigator.onLine) return;
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const people = showsPeople(useApp.getState().view) ? "?people=1" : "";
+  const s = new WebSocket(`${scheme}://${location.host}${api("live")}${people}`);
+  socket = s;
+  clearTimeout(timers.connect);
+  timers.connect = window.setTimeout(() => {
+    if (s.readyState === WebSocket.CONNECTING) s.close(); // stuck
+  }, CONNECT_WITHIN);
+  s.onopen = () => onOpen(s);
+  s.onmessage = (e) => onMessage(e.data);
+  s.onclose = () => onClose(s);
+  s.onerror = () => {
+    try {
+      s.close();
+    } catch {}
+  };
+}
+function onOpen(s: WebSocket) {
+  clearTimeout(timers.connect);
+  reconnectWait = FIRST_WAIT;
+  useApp.setState({ live: true });
+  // Fill any gap while we were disconnected: the server's "hello" says whether there is one.
+  clearTimeout(timers.hello);
+  timers.hello = window.setTimeout(catchUp, HELLO_WITHIN);
+  flush();
+  clearInterval(timers.ping);
+  // Half-open sockets (Wi-Fi → mobile data) look alive forever: ping, and drop the socket if no pong comes back.
+  // (Pings are answered by Cloudflare without running anything, so they cost no requests.)
+  timers.ping = window.setInterval(() => checkAlive(s), PING_EVERY);
+}
+function onClose(s: WebSocket) {
+  if (socket !== s) return; // an old socket, already replaced: the timers and state now belong to the new one
+  socket = null;
+  clearTimeout(timers.hello);
+  clearInterval(timers.ping);
+  clearTimeout(timers.pong);
+  clearTimeout(timers.connect);
+  useApp.setState({ live: false, online: [], onlineDevices: [] });
+  if (memory.over) return;
+  timers.reconnect = window.setTimeout(connect, reconnectWait);
+  reconnectWait = Math.min(reconnectWait * 2, 30_000);
+}
+
+/* ---------- for the start, the return to the app, and the end (sync.ts) ---------- */
+/** Ping an open socket. false: there is none. */
+export function checkConnection(): boolean {
+  if (socket?.readyState !== WebSocket.OPEN) return false;
+  checkAlive(socket);
+  return true;
+}
+/** The browser says that it is offline: not "Live" any more, whatever it does with the socket. */
+export function dropConnection() {
+  if (socket) drop(socket);
+}
+/** The connection is back: after a failure try again soon, not after the long wait of before. */
+export const forgetFailures = () => {
+  reconnectWait = FIRST_WAIT;
+};
+/** The trip is over here: no connection any more. */
+export function disconnect() {
+  clearTimeout(timers.reconnect);
+  clearInterval(timers.ping);
+  try {
+    socket?.close();
+  } catch {}
+}
+
+/* ---------- messages: one function for each type ---------- */
+const HANDLERS: Record<string, (message: any) => void> = {
+  hello: onHello,
+  presence: onPresence,
+  status: onStatus,
+  epoch: onEpoch,
+  people: onPeople,
+  doc: onDoc,
+  signedout: () => {
+    signedOut();
+  },
+  deleted: () => {
+    tripDeleted();
+  },
+};
+function onMessage(text: string) {
+  if (text === "pong") {
+    clearTimeout(timers.pong);
+    return;
+  }
+  let message: any;
+  try {
+    message = JSON.parse(text);
+  } catch {
+    return;
+  }
+  if (Object.hasOwn(HANDLERS, message.type)) HANDLERS[message.type](message);
+}
+
+/** The first message: who is signed in here, and how far the trip is. */
+function onHello(hello: any) {
+  clearTimeout(timers.hello);
+  if (!memory.over) local.set("session", hello.sid); // for the other tabs: who is signed in here now (signedOut)
+  const compare = () => compareWith(hello);
+  if (memory.pulling)
+    memory.pulling.then(compare, compare); // a catch-up already under way may bring us level
+  else compare();
+}
+function compareWith(hello: any) {
+  if (memory.over) return;
+  if (hello.epoch !== memory.epoch) memory.epoch = "";
+  // hello doesn't say what an owner still has to do. So another person or role than the one known here is asked
+  // about first (GET docs says it all), and edits wait until then.
+  const { meId, role, passkey } = useApp.getState();
+  const known = hello.me.id === meId && hello.me.role === role;
+  if (known) {
+    if (whoAmI({ ...hello, me: { ...hello.me, passkey: passkey || undefined } })) return;
+  } else {
+    memory.meConfirmed = false;
+    useApp.setState({ mySession: hello.sid });
+  }
+  if (!known || !memory.epoch || hello.seq > memory.seq || stale()) catchUp();
+}
+
+/** Who is connected now. */
+function onPresence(message: any) {
+  if (!showsPeople(useApp.getState().view)) return;
+  useApp.setState({ online: message.online, onlineDevices: message.devices || [] });
+}
+/** The trip was archived or opened again, or an import has begun. */
+function onStatus(message: any) {
+  useApp.setState({
+    status: message.status === "archived" ? "archived" : "active",
+    ...(message.importing ? { importing: true } : {}),
+  });
+}
+/** The whole trip was replaced (an import). Until everything has come again, single changes say nothing here. */
+function onEpoch() {
+  memory.epoch = "";
+  catchUp();
+}
+/** Someone joined, left or changed (maybe us): the catch-up brings the names and "who am I". */
+function onPeople() {
+  useApp.setState((s) => ({ peopleTick: s.peopleTick + 1 }));
+  catchUp();
+}
+/** A document was changed, by anyone. */
+function onDoc(message: any) {
+  if (!memory.epoch) {
+    catchUp();
+    return;
+  }
+  const { col, id, version, seq, deleted, data } = message;
+  const doc: Doc = { col, id, version, seq, deleted, data };
+  const fresh = apply(doc);
+  if (seq === memory.seq + 1)
+    memory.seq = seq; // contiguous: safe to advance
+  else if (seq > memory.seq) catchUp(); // gap: fetch what we missed (seq advances when that completes)
+  if (!fresh) return;
+  persist();
+  publishSoon();
+  useApp.setState({ lastSync: Date.now() });
+  useApp.getState().onRemote(message);
+  meetStrangers(doc);
+}
+
+/** The ids of the people a document names. */
+function peopleNamedIn({ col, id, data }: Doc): string[] {
+  if (col === "marks") return [id.slice(id.lastIndexOf(".") + 1)];
+  if (col === "meet") return [id];
+  if (col === "places") return [data?.for, data?.guests].flatMap((list) => (Array.isArray(list) ? list : []));
+  return [];
+}
+const met = new Set<string>(); // strangers whose names were asked for already
+/** People named in a document that this phone hasn't heard of yet (they joined just now): their names come with a catch-up. */
+function meetStrangers(doc: Doc) {
+  if (doc.deleted) return;
+  const known = new Set(useApp.getState().roster.map((p) => p.id));
+  const strangers = peopleNamedIn(doc).filter((id) => !known.has(id) && !met.has(id));
+  if (!strangers.length) return;
+  for (const id of strangers) met.add(id);
+  catchUp();
+}
