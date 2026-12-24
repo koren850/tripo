@@ -1,0 +1,95 @@
+// The row under the search box: ideas while it is empty (only those that find something in this trip), and the categories
+// whose name fits while something is typed.
+import { useMemo } from "react";
+import { useApp } from "../../data/store";
+import { SUBS, TRIP_IDEAS, catName, col } from "../../lib/places";
+import { parseQuery, score } from "../../lib/search";
+import { tk, useLangKey, useT } from "../../i18n";
+
+/** The ideas for a trip that has none of its own: an emoji, and what is searched for. */
+const IDEAS: [string, string][] = [
+  ["☕", tk("coffee")],
+  ["🍫", tk("hot chocolate")],
+  ["🌇", tk("view")],
+  ["🍺", tk("beer")],
+  ["🥟", tk("local food")],
+  ["🌱", tk("vegetarian")],
+  ["☔", tk("rainy day")],
+  ["🆓", tk("free")],
+  ["📸", tk("photo")],
+  ["🦆", tk("duck")],
+  ["🍜", tk("ramen")],
+];
+
+/** For comparing: small letters without accents. */
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+/** The categories and sub-categories with this in their name: [category, sub-category or "", label]. */
+function categoriesNamed(typed: string, t: ReturnType<typeof useT>) {
+  const hits: [string, string, string][] = [];
+  for (const cat of Object.keys(SUBS)) {
+    if (catName(cat).toLowerCase().includes(typed)) hits.push([cat, "", catName(cat)]);
+    for (const [sub, name] of SUBS[cat])
+      if (plain(t(name)).includes(typed) || name.toLowerCase().includes(typed))
+        hits.push([cat, sub, `${t(name)} · ${catName(cat)}`]);
+  }
+  return hits;
+}
+
+/** Help for the search: ideas, or categories to jump to. */
+export function SearchHelp({ q }: { q: string }) {
+  const t = useT();
+  const typed = plain(q.trim());
+  const places = useApp((s) => s.places);
+  const lang = useLangKey();
+  const trip = useApp((s) => s.trip);
+  const ideas = useMemo(
+    () =>
+      (TRIP_IDEAS ?? IDEAS).filter(([, words]) => {
+        const query = parseQuery(t(words));
+        for (const p of places.values()) if (score(p, query) > 0) return true;
+        return false;
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [places, lang, trip],
+  );
+  if (!typed) {
+    if (!ideas.length) return null;
+    return (
+      <div className="chips row2" id="ideas" aria-label={t("Search ideas")}>
+        {ideas.map(([emoji, words]) => (
+          <button
+            key={words}
+            className="chip sm"
+            onClick={() => {
+              useApp.getState().setQ(t(words));
+            }}
+          >
+            {emoji} {t(words)}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  const hits = categoriesNamed(typed, t);
+  if (!hits.length) return null;
+  return (
+    <div className="chips row2" id="jump" aria-label={t("Open a category")}>
+      {hits.slice(0, 6).map(([cat, sub, label]) => (
+        <button
+          key={cat + sub}
+          className="chip sm"
+          style={{ ["--cc" as string]: col(cat) }}
+          onClick={() => useApp.getState().openCat(cat, sub)}
+        >
+          <i style={{ background: col(cat) }} />
+          {label} →
+        </button>
+      ))}
+    </div>
+  );
+}
