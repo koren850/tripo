@@ -51,6 +51,11 @@ them.
 from `placeJsonSchema`, icons from `ICONS`, templates from `TEMPLATES`, and the category keys and own fields from the
 trip's settings.
 
+**What a field of a place is, is written once**: `about` in `PLACE_FIELDS` (`lib/place-fields.js`). The tools' schemas and
+the instructions both take it from there. What only an assistant needs to know is added in `worker/mcp/`: `HOW` in
+`schemas.js` (for both), `ADVICE` in `instructions.js` (examples and the like). The numbers in the instructions come from
+the code too; `test/unit/connector.test.mjs` compares them.
+
 **People go by name.** The data holds ids. The tools show and take names, or the id when two people have the same name.
 Someone who left is not shown, and a list that is sent never removes them.
 
@@ -82,8 +87,9 @@ Commons is asked for author and licence, for another host the caller must send t
 ## Adding a tool
 1. Write it in a file of `worker/mcp/tools/`: `kind`, `description`, `inputSchema` and `run`. The type is `Tool` in
    `worker/mcp/common.js`.
-2. Write documents with `change()` from `common.js`, never directly: then the store decides whether the assistant may,
-   and phones hear of it.
+2. Write documents with `writeAndTell()` from `common.js`, never directly: then the store decides whether the assistant
+   may, and phones hear of it. `writeAnswer()` makes the answer, also when the write was refused.
 3. After a wait (a download), call `stillHere`: the owner may have removed the assistant meanwhile.
-4. Answer with `stored()` when the answer shows what the trip holds, so that the note about data follows.
+4. Answer with `answerWithTripData()` when the answer shows what the trip holds, so that the note about data follows;
+   with `answer()` otherwise, and with `errorAnswer()` when it didn't work.
 5. Add it to the table above and to `test/api/roles.mjs`, and test it in `test/api/mcp.mjs`.

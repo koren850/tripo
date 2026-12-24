@@ -1,5 +1,5 @@
 // The trip itself: instructions, brief, settings, template and languages.
-import { ICONS, TEMPLATES } from "../../../lib/schema.js";
+import { ICONS, TEMPLATES, UI_TEXT } from "../../../lib/schema.js";
 import { OFFLINE, countTiles } from "../../../lib/geo.js";
 import { presetConfig } from "../../../lib/presets.js";
 import { checkTripConfig, isLangCode, tripCategories } from "../../../lib/shared.js";
@@ -9,17 +9,17 @@ import { list, read } from "../../trip/store.js";
 import {
   BASE_VERSION,
   MAX_CHARS,
-  based,
-  change,
-  done,
-  failed,
-  fit,
-  outcome,
+  answer,
+  answerWithTripData,
+  baseVersionOf,
+  clampNumber,
+  describeWrite,
+  errorAnswer,
+  firstThatFit,
   settings,
-  stored,
-  text,
   travellers,
-  within,
+  writeAndTell,
+  writeAnswer,
 } from "../common.js";
 import { instructions } from "../instructions.js";
 
@@ -38,41 +38,41 @@ function wrongBrief({ text: whole, append, tr }) {
   if (whole !== undefined && append !== undefined) return "send text or append, not both";
   return whole === undefined && append === undefined && !tr ? "send append, text and/or tr" : null;
 }
+/** A text with one more line at its end. */
+const withLine = (text, line) => (text ? `${String(text).trimEnd()}\n${line}` : line);
+/** What becomes of one language of the brief when a part is added: {change: the language's part of tr, isEnglish?}, or
+ *  {isNew}: nothing can be added there.
+ *  @param {any} before the brief now @param {string} lang @param {string} part in English @param {any} sent what tr has for
+ *    this language: the part's translation, or undefined @returns {{change?: any, isEnglish?: true, isNew?: true}} */
+function appendedIn(before, lang, part, sent) {
+  const old = before.tr?.[lang]?.text;
+  // only a translation that is there can go on; a language without one would get the added part alone
+  if (sent !== undefined && before.text && !old) return { isNew: true };
+  // nobody translated the part: it goes in in English, because one more line must not cost the whole translation
+  const isUntranslated = sent === undefined || (isObject(sent) && sent.text === undefined);
+  if (old && isUntranslated) return { change: { text: withLine(old, part) }, isEnglish: true };
+  return { change: typeof sent?.text === "string" ? { ...sent, text: withLine(old, sent.text) } : sent };
+}
 /** The change that adds a part to the brief and to its translations, with notes for the assistant.
  *  @param {any} before the brief now @param {string} part @param {any} tr the part's translations, as they were sent */
 function appended(before, part, tr) {
-  const join = (old, more) => (old ? `${String(old).trimEnd()}\n${more}` : more);
-  const sent = isObject(tr) ? tr : {};
-  const notes = [];
-  // only a translation that is there can go on; a language without one would get the added part alone
-  const canGoOn = (lang) => !before.text || !!before.tr?.[lang]?.text;
-  const without = Object.keys(sent).filter((lang) => !canGoOn(lang));
-  if (without.length)
-    notes.push(
-      `Not added in ${without.join(", ")}: the brief has no translation there yet. Send the whole text in tr.`,
-    );
-  // a translation nobody sent the added part for gets it in English: one more line must not cost the whole text
-  const there = Object.keys(isObject(before.tr) ? before.tr : {}).filter((lang) => before.tr[lang]?.text);
-  const english = there.filter(
-    (lang) => tr?.[lang] === undefined || (isObject(tr[lang]) && tr[lang].text === undefined),
-  );
-  if (english.length)
-    notes.push(
-      `The added part is in English in ${english.join(", ")}: translate it there (get_trip_brief {lang}, then send that language's whole text in tr, without text or append).`,
-    );
-  /** @type {any} */
-  const body = { ...(tr ? { tr } : {}), text: join(before.text, part) };
-  if (isObject(tr) || (english.length && !tr)) {
-    const longer = Object.entries(sent)
-      .filter(([lang]) => canGoOn(lang))
-      .map(([lang, value]) => [
-        lang,
-        typeof value?.text === "string" ? { ...value, text: join(before.tr?.[lang]?.text, value.text) } : value,
-      ]);
-    const inEnglish = english.map((lang) => [lang, { text: join(before.tr[lang].text, part) }]);
-    body.tr = Object.fromEntries([...longer, ...inEnglish]);
-  }
-  return { body, notes };
+  const text = withLine(before.text, part);
+  if (tr && !isObject(tr)) return { body: { tr, text }, notes: [] }; // the store says what is wrong with it
+  const translated = Object.entries(isObject(before.tr) ? before.tr : {}).filter(([, value]) => value?.text);
+  const langs = [...new Set([...Object.keys(tr || {}), ...translated.map(([lang]) => lang)])];
+  const all = langs.map((lang) => ({ lang, ...appendedIn(before, lang, part, tr?.[lang]) }));
+  const isNew = all.filter((one) => one.isNew).map(({ lang }) => lang);
+  const inEnglish = all.filter((one) => one.isEnglish).map(({ lang }) => lang);
+  const changes = Object.fromEntries(all.filter((one) => !one.isNew).map(({ lang, change }) => [lang, change]));
+  return {
+    body: { text, ...(langs.length ? { tr: changes } : {}) },
+    notes: [
+      isNew.length &&
+        `Not added in ${isNew.join(", ")}: the brief has no translation there yet. Send the whole text in tr.`,
+      inEnglish.length &&
+        `The added part is in English in ${inEnglish.join(", ")}: translate it there (get_trip_brief {lang}, then send that language's whole text in tr, without text or append).`,
+    ].filter((note) => typeof note === "string"),
+  };
 }
 
 /* ---------- the app's texts ---------- */
@@ -83,7 +83,8 @@ function withTexts(now, sent) {
   let set = 0;
   let removed = 0;
   for (const [english, value] of Object.entries(sent)) {
-    if (english.length > 400 || typeof value !== "string" || value.length > 600) skipped.push(english.slice(0, 80));
+    const isTooLong = english.length > UI_TEXT.english || value?.length > UI_TEXT.translation;
+    if (isTooLong || typeof value !== "string") skipped.push(english.slice(0, 80));
     else if (value === "") {
       if (!Object.hasOwn(strings, english)) continue;
       delete strings[english];
@@ -105,7 +106,7 @@ export const trip = {
     inputSchema: { type: "object", properties: {} },
     run(_args, ctx) {
       const langs = list(ctx.db, "i18n").map(({ id, data }) => ({ code: id, name: String(data.name || id) }));
-      return text(
+      return answer(
         instructions({
           config: settings(ctx.db),
           people: travellers(ctx.db),
@@ -132,12 +133,12 @@ export const trip = {
       const brief = /** @type {any} */ (doc?.data || {});
       const lang = args.lang && args.lang !== "en" ? String(args.lang) : null;
       const all = String((lang ? brief.tr?.[lang]?.text : brief.text) || "");
-      const from = within(args.offset, 0, all.length, 0);
+      const from = clampNumber(args.offset, 0, all.length, 0);
       const part = all.slice(from, from + MAX_CHARS).replace(/[\ud800-\udbff]$/, ""); // never half of an emoji
       const end = from + part.length;
       const which = `Version ${doc?.version ?? 0} of the brief${lang ? `, in ${lang}` : ""}`;
       const goesOn = ` It goes on: call again with offset ${end}. Don't replace the text before you have read all of it.`;
-      return stored(
+      return answerWithTripData(
         part || "(empty)",
         `${which}: characters ${from} to ${end} of ${all.length}.${end < all.length ? goesOn : ""}`,
       );
@@ -158,15 +159,15 @@ export const trip = {
     },
     run(args, ctx) {
       const wrong = wrongBrief(args);
-      if (wrong) return failed(wrong);
+      if (wrong) return errorAnswer(wrong);
       const before = /** @type {any} */ (read(ctx.db, "trip", "brief")?.data || {});
       const { text: whole, append, tr } = args;
       const { body, notes } =
         append === undefined
           ? { body: { ...(whole !== undefined ? { text: whole } : {}), ...(tr ? { tr } : {}) }, notes: [] }
           : appended(before, append, tr);
-      const written = change(ctx, { col: "trip", id: "brief", mode: "patch", body, ...based(args) });
-      return done(ctx, "brief", written, { before, notes });
+      const written = writeAndTell(ctx, { col: "trip", id: "brief", mode: "patch", body, ...baseVersionOf(args) });
+      return writeAnswer(ctx, "brief", written, { before, notes });
     },
   },
   get_trip_config: {
@@ -199,11 +200,11 @@ export const trip = {
       const items = value && typeof value === "object" ? Object.entries(value) : [];
       if (items.length && (args.from || size(value) > MAX_CHARS)) {
         // one long setting, some of its items at a time
-        const from = within(args.from, 0, items.length, 0);
-        const part = fit(items.slice(from), Infinity);
+        const from = clampNumber(args.from, 0, items.length, 0);
+        const part = firstThatFit(items.slice(from), Infinity);
         const end = from + part.length;
         const goesOn = end < items.length ? ` For more, call this again with from: ${end}.` : "";
-        return stored(
+        return answerWithTripData(
           { [String(key)]: Array.isArray(value) ? part.map(([, item]) => item) : Object.fromEntries(part) },
           `Items ${from} to ${end} of ${items.length} of ${key}.${goesOn} It is replaced as a whole: put all the parts together before you send it back.`,
           version,
@@ -211,9 +212,9 @@ export const trip = {
       }
       // the short ones first, so that one long list doesn't push out the rest
       const shortFirst = [...all].sort((a, b) => size(a) - size(b));
-      const fitting = new Set(fit(shortFirst, Infinity).map(([name]) => name));
+      const fitting = new Set(firstThatFit(shortFirst, Infinity).map(([name]) => name));
       const left = all.map(([name]) => name).filter((name) => !fitting.has(name));
-      return stored(
+      return answerWithTripData(
         Object.fromEntries(all.filter(([name]) => fitting.has(name))),
         left.length > 0 &&
           `Too long for one answer, so not here: ${left.join(", ")}. Ask for each on its own with keys.`,
@@ -287,15 +288,15 @@ export const trip = {
     },
     run(args, ctx) {
       const { name, tr, base_version, ...body } = args; // (not settings)
-      if (!Object.keys(body).length) return failed("send one or more settings (see get_trip_config)");
+      if (!Object.keys(body).length) return errorAnswer("send one or more settings (see get_trip_config)");
       const wrong = checkTripConfig(body);
-      if (wrong) return failed(wrong);
-      const written = change(ctx, { col: "trip", id: "config", mode: "patch", body, ...based(args) });
+      if (wrong) return errorAnswer(wrong);
+      const written = writeAndTell(ctx, { col: "trip", id: "config", mode: "patch", body, ...baseVersionOf(args) });
       const area = "offline" in body ? /** @type {any} */ (written).data?.offline?.bounds : null;
-      if ("error" in written || !area) return done(ctx, "config", written);
+      if ("error" in written || !area) return writeAnswer(ctx, "config", written);
       const tiles = countTiles(area); // what the offline area costs each phone that saves it
       const note = `the offline area needs ${tiles} map tiles; a phone saves at most ${OFFLINE.maxTiles}: make it smaller`;
-      return done(ctx, "config", written, {
+      return writeAnswer(ctx, "config", written, {
         more: { offlineTiles: tiles, ...(tiles > OFFLINE.maxTiles ? { note } : {}) },
       });
     },
@@ -311,15 +312,15 @@ export const trip = {
     },
     run(args, ctx) {
       const body = TEMPLATES.includes(args.name) ? presetConfig(args.name) : null;
-      if (!body) return failed(`name: one of ${TEMPLATES.join(", ")}`);
-      const written = change(ctx, { col: "trip", id: "config", mode: "patch", body, ...based(args) });
-      if ("error" in written) return done(ctx, "config", written);
+      if (!body) return errorAnswer(`name: one of ${TEMPLATES.join(", ")}`);
+      const written = writeAndTell(ctx, { col: "trip", id: "config", mode: "patch", body, ...baseVersionOf(args) });
+      if ("error" in written) return writeAnswer(ctx, "config", written);
       const categories = Object.keys(tripCategories(written.data));
-      const { changes, ...what } = outcome(ctx, "config", written);
+      const { changes, ...what } = describeWrite(ctx, "config", written);
       const lost = list(ctx.db, "places").filter(
         ({ data }) => data.cat !== "trip" && !categories.includes(String(data.cat)),
       ).length;
-      return text({ ...what, template: args.name, categories, ...(lost ? { placesWithoutCategory: lost } : {}) });
+      return answer({ ...what, template: args.name, categories, ...(lost ? { placesWithoutCategory: lost } : {}) });
     },
   },
   list_languages: {
@@ -340,7 +341,7 @@ export const trip = {
           };
         }),
       );
-      return stored({ languages: [{ code: "en", name: "English", builtIn: true }, ...langs] });
+      return answerWithTripData({ languages: [{ code: "en", name: "English", builtIn: true }, ...langs] });
     },
   },
   get_ui_strings: {
@@ -357,8 +358,8 @@ export const trip = {
       required: ["lang"],
     },
     async run({ lang, missing, cursor }, ctx) {
-      if (!isLangCode(lang)) return failed("lang must be a language code, e.g. de or pt-BR");
-      if (lang === "en") return failed("English is the app's own language: nothing to translate");
+      if (!isLangCode(lang)) return errorAnswer("lang must be a language code, e.g. de or pt-BR");
+      if (lang === "en") return errorAnswer("English is the app's own language: nothing to translate");
       const texts = missing ? await uiTexts(ctx) : [];
       const ready = missing ? await packOf(ctx.env, lang) : {};
       const doc = /** @type {any} */ (read(ctx.db, "i18n", lang)?.data || {});
@@ -367,9 +368,9 @@ export const trip = {
       const all = (missing ? texts.filter(isMissing) : Object.keys(strings)).sort();
       const rest = cursor ? all.filter((english) => english > String(cursor)) : all;
       const rows = rest.map((english) => (missing ? [english] : [english, strings[english]]));
-      const shown = fit(rows, Infinity);
+      const shown = firstThatFit(rows, Infinity);
       const more = shown.length < rest.length;
-      return stored(
+      return answerWithTripData(
         {
           lang,
           ...(missing ? {} : { name: doc.name }),
@@ -401,15 +402,15 @@ export const trip = {
     },
     run({ lang, name: sentName, strings: sent }, ctx) {
       if (!isLangCode(lang) || lang === "en")
-        return failed("lang must be a language code other than en, e.g. de or pt-BR");
-      if (sent !== undefined && !isObject(sent)) return failed("strings: an object {English text: translation}");
+        return errorAnswer("lang must be a language code other than en, e.g. de or pt-BR");
+      if (sent !== undefined && !isObject(sent)) return errorAnswer("strings: an object {English text: translation}");
       const doc = /** @type {any} */ (read(ctx.db, "i18n", lang)?.data);
       const name = (typeof sentName === "string" ? sentName.trim().slice(0, 40) : "") || doc?.name;
-      if (!name) return failed("a new language needs its name (in that language)");
+      if (!name) return errorAnswer("a new language needs its name (in that language)");
       const { strings, set, removed, skipped } = withTexts(doc?.strings, sent || {});
-      const written = change(ctx, { col: "i18n", id: lang, mode: "set", body: { name, strings } });
-      if ("error" in written) return done(ctx, lang, written);
-      return text({
+      const written = writeAndTell(ctx, { col: "i18n", id: lang, mode: "set", body: { name, strings } });
+      if ("error" in written) return writeAnswer(ctx, lang, written);
+      return answer({
         ok: true,
         action: written.action,
         lang,

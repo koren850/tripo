@@ -88,7 +88,7 @@ if (inside) {
           actor: ctx.actor,
           params: {},
           now: Date.now(),
-          tooMany: ctx.tooMany,
+          countAndCheck: ctx.countAndCheck,
           broadcast: (m) => sent.push(m),
         })
       : new Response(null, { status: 401 });
@@ -548,9 +548,9 @@ test("a request with many calls: each one counts, and 20 at most", only, async (
     );
   assert.equal((await many(21)).status, 400);
   let left = 5;
-  ctx.tooMany = () => left-- <= 0;
+  ctx.countAndCheck = () => left-- <= 0;
   const r = await (await many(20)).json();
-  ctx.tooMany = undefined;
+  ctx.countAndCheck = undefined;
   assert.equal(r.filter((x) => !x.result.isError).length, 6, "the first is counted by the object");
   assert.match(r.at(-1).result.content[0].text, /rate_limited/);
 });

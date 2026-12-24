@@ -1,25 +1,27 @@
-// The tools' input schemas for a place. Fields and limits come from PLACE_FIELDS (lib/schema.js), the category keys and
+// The tools' input schemas for a place. Fields, limits and what a field is come from PLACE_FIELDS (lib/place-fields.js), the category keys and
 // the trip's own fields from its settings. Only keys: names and descriptions people wrote stay out of the tools' texts.
-import { PLACE_TR_FIELDS, placeJsonSchema } from "../../lib/schema.js";
+import { PLACE_FIELDS, PLACE_TR_FIELDS, placeJsonSchema } from "../../lib/schema.js";
 import { tripCategories, tripFields } from "../../lib/shared.js";
 import { BASE_VERSION } from "./common.js";
 
-const NAMES = "names as in the app (get_instructions lists the people)";
-/** What to say of a field, where its name is not enough. */
-const ABOUT = {
-  sub: "a sub-category of cat",
-  short: "one plain line, 3 to 8 words",
-  for: `who it suits: ${NAMES}`,
-  guests: `who sleeps there: ${NAMES}`,
-  img: "the main photo; set_place_photo sets it",
-  imgs: "the gallery; set_place_photo adds to it",
-  srcLang: "the language the texts are written in, when it is not English",
-  open: '{mon…sun: [["09:00","18:00"]], except: {"YYYY-MM-DD": []}}; an empty list is closed, a day left out is unknown',
-  day: "the day it is planned for",
+const NAMES = "names exactly as in the app (get_instructions lists the people)";
+/** What an assistant needs to know of a field besides what it is (`about` in PLACE_FIELDS). */
+const HOW = {
+  for: NAMES,
+  guests: NAMES,
+  img: "set_place_photo sets it",
+  imgs: "set_place_photo {add: true} adds one, update_place takes away or changes the order",
+  open: "an empty list is closed, a day left out is unknown; only confirmed ones",
   by: "leave it out: create_place sets it",
   order: "leave it out: new places come last",
 };
-const OLD = ["reels", "credits"]; // still taken, but there are better ways
+/** What a field is, for an assistant: the same words in the tools' schemas and in the instructions. @param {string} field */
+export const describeField = (field) => [PLACE_FIELDS[field].about, HOW[field]].filter(Boolean).join("; ");
+/** The fields whose name says too little. Only these have a description in the schemas, which are sent with every
+ *  conversation; the instructions describe all. */
+const DESCRIBED = ["sub", "short", "srcLang", "day", ...Object.keys(HOW)];
+/** Still taken, but there are better ways: links, and set_place_photo. */
+export const OLD_FIELDS = ["reels", "credits"];
 
 /** The schema of a value of a trip's own field. */
 function valueSchema(field) {
@@ -66,10 +68,13 @@ export function placeSchema(config, { patch = false, id = false } = {}) {
     },
   };
   const fields = Object.entries(all)
-    .filter(([key]) => !OLD.includes(key))
+    .filter(([key]) => !OLD_FIELDS.includes(key))
     .map(([key, schema]) => [
       key,
-      { ...(patch && key !== "name" ? orNull(schema) : schema), ...(ABOUT[key] ? { description: ABOUT[key] } : {}) },
+      {
+        ...(patch && key !== "name" ? orNull(schema) : schema),
+        ...(DESCRIBED.includes(key) ? { description: describeField(key) } : {}),
+      },
     ]);
   const base = { ...BASE_VERSION, description: "for a place the trip has: the version you read; guards its notes" };
   return {

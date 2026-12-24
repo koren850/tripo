@@ -4,19 +4,19 @@ import { PLACE_FIELDS, PLACE_TR_FIELDS, byAssistant } from "../../../lib/schema.
 import { distanceM } from "../../../lib/geo.js";
 import { tripCategories } from "../../../lib/shared.js";
 import { isObject } from "../../../lib/util.js";
-import { activity, list, read } from "../../trip/store.js";
+import { HISTORY_KINDS, activity, list, read } from "../../trip/store.js";
 import {
   MAX_CHARS,
   allPlaces,
+  answerWithTripData,
   changeNamer,
-  failed,
-  fit,
+  clampNumber,
+  errorAnswer,
+  firstThatFit,
   placeNamer,
   settings,
-  stored,
   withIds,
   withNames,
-  within,
 } from "../common.js";
 
 /** What a row shows unless `fields` says otherwise. Values that are false or empty are left out. */
@@ -74,16 +74,16 @@ const NO_PIN = 1e9; // and so do places without a pin, by distance
 function page(db, places, args, near = null) {
   const { fields = ROW, cursor } = args;
   if (!Array.isArray(fields) || fields.some((field) => !FIELDS.includes(field) && field !== "id"))
-    return failed(`fields: a list of ${FIELDS.join(", ")}`);
+    return errorAnswer(`fields: a list of ${FIELDS.join(", ")}`);
   const after = cursor ? readCursor(cursor) : null;
-  if (!after && cursor) return failed("cursor: send the `next` of the page before, as it is");
+  if (!after && cursor) return errorAnswer("cursor: send the `next` of the page before, as it is");
   const keyOf = (place) => {
     if (near) return isOnMap(place) ? Math.round(distanceM(near, place)) : NO_PIN;
     return typeof place.order === "number" ? place.order : NO_ORDER;
   };
   const all = places.map((place) => ({ place, id: place.id, key: keyOf(place) })).sort(inOrder);
   const rest = after ? all.filter((row) => inOrder(row, after) > 0) : all;
-  const limit = within(args.limit, 1, PAGE.max, PAGE.limit);
+  const limit = clampNumber(args.limit, 1, PAGE.max, PAGE.limit);
   const named = placeNamer(db);
   const show = ({ place, key }) => {
     const values = named(place);
@@ -94,9 +94,9 @@ function page(db, places, args, near = null) {
       ...(near ? { metres: key } : {}),
     };
   };
-  const shown = fit(rest.slice(0, limit).map(show), limit);
+  const shown = firstThatFit(rest.slice(0, limit).map(show), limit);
   const more = rest.length > shown.length;
-  return stored(
+  return answerWithTripData(
     { count: all.length, places: shown, ...(more ? { next: cursorOf(rest[shown.length - 1]) } : {}) },
     more &&
       `${shown.length} of ${all.length} places are here. For the next ones, call this again with the same arguments and cursor: the value of "next".`,
@@ -121,10 +121,10 @@ const PAGING = {
 const when = (ms) => new Date(ms).toISOString();
 /** History rows that fit, and how to get the older ones. show: a row as the tool shows it. */
 function history(rows, limit, show) {
-  const shown = fit(rows.map(show), limit);
+  const shown = firstThatFit(rows.map(show), limit);
   const last = /** @type {any} */ (shown[shown.length - 1]);
   const more = shown.length < rows.length || rows.length === limit;
-  return stored(
+  return answerWithTripData(
     shown,
     more && last && `For older ones, call this again with the same arguments and before: ${last.entry}.`,
   );
@@ -146,8 +146,8 @@ const TEXTS = ["cat", "sub", "tag", "for", "day", "untranslated"];
 const BY = ["assistant", "people"];
 const EXACT = ["sub", "status", "confidence", "day"]; // the place's field must be the same
 
-/** What get_activity can be asked for. */
-const KINDS = ["places", "deleted", "settings"];
+/** What get_activity can be asked for: all but "access", which is for owners. */
+const KINDS = Object.keys(HISTORY_KINDS).filter((kind) => kind !== "access");
 /** What is wrong with the values of list_places' filters, or null: a filter that is dropped or misread would look like one
  *  that found everything, or nothing. args: the arguments without empty ones. */
 function wrongFilter(db, args, places) {
@@ -283,11 +283,11 @@ export const reading = {
       const places = allPlaces(db);
       if (args.by === "claude") args.by = "assistant"; // its old name
       const wrong = wrongFilter(db, args, places);
-      if (wrong) return failed(wrong);
+      if (wrong) return errorAnswer(wrong);
       let personId = null;
       if (args.for) {
         const { body, message } = withIds(db, { for: [args.for] });
-        if (message) return failed(message);
+        if (message) return errorAnswer(message);
         personId = body.for[0];
       }
       const near = args.near || null;
@@ -309,7 +309,7 @@ export const reading = {
         .toLowerCase()
         .split(/\s+/)
         .filter(Boolean);
-      if (!words.length) return failed("query is required");
+      if (!words.length) return errorAnswer("query is required");
       const found = allPlaces(db).filter((place) => {
         const all = searchText(place);
         return words.every((word) => all.includes(word));
@@ -330,15 +330,16 @@ export const reading = {
     },
     run({ id, lang }, { db }) {
       const doc = read(db, "places", String(id));
-      if (!doc) return failed(`No place with id "${id}"`);
+      if (!doc) return errorAnswer(`No place with id "${id}"`);
       const place = { ...withNames(db, doc.data), id };
       const { tr, ...rest } = place;
       const translations = isObject(tr) ? tr : {};
       const version = `This is version ${doc.version} of the place.`;
-      if (lang) return stored(translations[lang] ? { ...rest, tr: { [lang]: translations[lang] } } : rest, version);
+      if (lang)
+        return answerWithTripData(translations[lang] ? { ...rest, tr: { [lang]: translations[lang] } } : rest, version);
       const langs = Object.keys(translations);
-      if (JSON.stringify(place).length <= MAX_CHARS || !langs.length) return stored(place, version);
-      return stored(
+      if (JSON.stringify(place).length <= MAX_CHARS || !langs.length) return answerWithTripData(place, version);
+      return answerWithTripData(
         rest,
         `${version} Its translations are too long for one answer: call this again with lang, one of ${langs.join(", ")}.`,
       );
@@ -359,7 +360,7 @@ export const reading = {
     },
     run(args, { db }) {
       const named = changeNamer(db);
-      const limit = within(args.limit, 1, 200, 50);
+      const limit = clampNumber(args.limit, 1, 200, 50);
       return history(
         activity(db, { limit, before: args.before, doc: String(args.id), withImports: true }),
         limit,
@@ -394,9 +395,9 @@ export const reading = {
     },
     run(args, { db }) {
       const named = changeNamer(db);
-      const limit = within(args.limit, 1, 500, 50);
+      const limit = clampNumber(args.limit, 1, 500, 50);
       const kind = args.kind || undefined;
-      if (kind && !KINDS.includes(kind)) return failed(`kind: one of ${KINDS.join(", ")}`);
+      if (kind && !KINDS.includes(kind)) return errorAnswer(`kind: one of ${KINDS.join(", ")}`);
       return history(
         activity(db, {
           limit,

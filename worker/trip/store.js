@@ -287,10 +287,10 @@ export function restore(db, { actor, entry, opId }) {
 
 /** The kinds of rows activity() can be asked for, and the condition for each. "access" is for owners only. */
 export const HISTORY_KINDS = {
-  access: "col = 'people'",
-  deleted: "action = 'delete'",
   places: "col = 'places'",
+  deleted: "action = 'delete'",
   settings: "col IN ('trip', 'i18n')",
+  access: "col = 'people'",
 };
 /**
  * The history, newest first. who: a person's id or name. before: a row's id, for the next page. Rows about people and

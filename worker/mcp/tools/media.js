@@ -4,12 +4,12 @@
 import { BRAND } from "../../../lib/brand.js";
 import { imageType } from "../../../lib/archive.js";
 import { LIMITS, PLACE_FIELDS } from "../../../lib/schema.js";
-import { isObject } from "../../../lib/util.js";
+import { isObject, pick } from "../../../lib/util.js";
 import { httpsUrl, joinBytes } from "../../http.js";
-import { newPhotoId } from "../../tokens.js";
-import { addBytes, byteLength, getMeta, inBudget } from "../../trip/db.js";
+import { inBudget, lockedBecause } from "../../trip/db.js";
+import { savePhoto } from "../../trip/photos.js";
 import { read, write } from "../../trip/store.js";
-import { GONE, announce, done, failed, problem, stillHere } from "../common.js";
+import { GONE, announce, errorAnswer, problem, stillHere, writeAnswer } from "../common.js";
 
 const GALLERY = PLACE_FIELDS.imgs.max; // photos besides the main one
 const FULL = `The gallery is full (${GALLERY} photos besides the main one). Remove one first: update_place {remove: {imgs: ["asset:<id>"]}}.`;
@@ -186,55 +186,40 @@ class Refused extends Error {
     this.failure = failure;
   }
 }
+/** Why a trip takes no photo now (lockedBecause), for the model. */
+const LOCKED = {
+  trip_deleted: "trip_deleted: this trip was deleted",
+  read_only: "read_only: this trip can't be changed now",
+};
 /** The place now, and whether the photo is added to its gallery; or {why} it can't have one. Asked again after the
  *  download: the trip, the place or this assistant may be gone by then.
  *  @param {import("../common.js").McpCtx} ctx @param {string} id @param {boolean} wantsAdd */
 function placeForPhoto(ctx, id, wantsAdd) {
-  const status = getMeta(ctx.db, "status");
-  if (status === "deleted") return { why: "trip_deleted: this trip was deleted" };
-  if (status !== "active" || getMeta(ctx.db, "importing")) return { why: "read_only: this trip can't be changed now" };
+  const locked = lockedBecause(ctx.db);
+  if (locked) return { why: LOCKED[locked] };
   if (!stillHere(ctx)) return { why: GONE };
   const place = /** @type {any} */ (read(ctx.db, "places", id)?.data);
   if (!place) return { why: `No place with id "${id}"` };
   const add = wantsAdd && !!place.img; // a place without a main photo gets this one as its main photo
   return add && (place.imgs?.length || 0) >= GALLERY ? { why: FULL } : { add, place };
 }
+/** The credits of the photos a place goes on showing. (credits is one value, sent whole. Those of photos that go stay in the
+ *  history.) @param {any} place @param {string[]} shown "asset:<id>" of each */
+const creditsOf = ({ credits }, shown) =>
+  pick(isObject(credits) ? credits : {}, (photoId) => shown.includes(`asset:${photoId}`));
 /** Keep a photo with its credit, note the upload in the history and put it in its place: all of it, or (when the trip is
  *  full or the place can't take it) nothing. Returns the place's write or a failure.
  *  @param {import("../common.js").McpCtx} ctx @param {string} id
  *  @param {{place: any, add: boolean | undefined, photo: {bytes: Uint8Array, type: string}, url: string, credit: object}} o
  *    place: as it is now; url: where the photo was asked from */
 function addPhoto({ db, actor, now }, id, { place, add, photo, url, credit }) {
-  const { bytes, type } = photo;
-  const photoId = newPhotoId();
-  const asset = `asset:${photoId}`;
-  const shown = [asset, ...(add ? [place.img] : []), ...(place.imgs || [])];
-  // credits is one value: the ones of photos the place no longer shows go (the history still has them)
-  const kept = Object.entries(isObject(place.credits) ? place.credits : {}).filter(([key]) =>
-    shown.includes(`asset:${key}`),
-  );
-  const credits = { ...Object.fromEntries(kept), [photoId]: credit };
-  const changes = JSON.stringify({ source: [null, url.slice(0, 200)] });
   try {
     return inBudget(db, () => {
-      db.run(
-        "INSERT INTO blobs (id, type, size, created_at, data) VALUES (?, ?, ?, ?, ?)",
-        photoId,
-        type,
-        bytes.length,
-        now,
-        bytes,
-      );
-      db.run(
-        `INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes)
-         VALUES (?, ?, ?, 'upload', 'blobs', ?, 'Photo upload', ?)`,
-        now,
-        actor.id,
-        actor.name,
-        photoId,
-        changes,
-      );
-      addBytes(db, bytes.length + byteLength(changes));
+      const changes = { source: [null, url.slice(0, 200)] };
+      const photoId = savePhoto(db, { actor, now, files: [photo], changes });
+      const asset = `asset:${photoId}`;
+      const shown = [asset, ...(add ? [place.img] : []), ...(place.imgs || [])];
+      const credits = { ...creditsOf(place, shown), [photoId]: credit };
       const body = { credits, ...(add ? { $add: { imgs: [asset] } } : { img: asset }) };
       const written = write(db, { actor, col: "places", id, mode: "patch", body });
       if ("error" in written) throw new Refused(written);
@@ -274,25 +259,25 @@ export const media = {
       const url = String(args.url || "");
       const wantsAdd = args.add === true;
       const refused = placeForPhoto(ctx, id, wantsAdd).why;
-      if (refused) return failed(refused);
+      if (refused) return errorAnswer(refused);
       let photo, credit;
       try {
         const found = await find(url, args.credit, hostsFrom(ctx.env?.PHOTO_HOSTS));
         photo = await download(found.from, found.isAllowed);
         credit = found.credit;
       } catch (e) {
-        return failed(`Couldn't add the photo: ${e.message}`);
+        return errorAnswer(`Couldn't add the photo: ${e.message}`);
       }
       const { why, add, place } = placeForPhoto(ctx, id, wantsAdd);
-      if (why) return failed(why);
+      if (why) return errorAnswer(why);
       // from here to the end nothing waits, so no other request comes in between
       const written = addPhoto(ctx, id, { place, add, photo, url, credit });
       if ("error" in written) {
         const hint = written.error === "quota" ? ": the trip's space is full" : "";
-        return failed(`Couldn't add the photo: ${problem(written)}${hint}`);
+        return errorAnswer(`Couldn't add the photo: ${problem(written)}${hint}`);
       }
       announce(ctx, "places", id, written);
-      return done(ctx, id, written, { more: { photo: /** @type {any} */ (written).asset, credit } });
+      return writeAnswer(ctx, id, written, { more: { photo: /** @type {any} */ (written).asset, credit } });
     },
   },
 };
