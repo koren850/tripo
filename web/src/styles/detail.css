@@ -1,4 +1,6 @@
 /* A place's page, a stay, the trip brief. */
+
+/* keywords, sources, booking */
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -53,6 +55,8 @@
 .bookbox p {
   margin: 0 0 var(--s-2);
 }
+
+/* the name and what kind of place it is */
 .dtitle {
   font-family: var(--f-display);
   font-size: var(--t-24);
@@ -136,6 +140,8 @@ a.btn.primary {
 .sheethead .back svg {
   flex: 0 0 auto;
 }
+
+/* who wants to go, open or closed, the hours of the week */
 .whowants {
   display: flex;
   align-items: center;
@@ -221,6 +227,8 @@ a.btn.primary {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* one button of that row: directions, want, done, share */
 .act {
   display: flex;
   flex-direction: row;
@@ -257,6 +265,8 @@ a.btn.primary {
   color: var(--accent-ink);
   border-color: var(--accent);
 }
+
+/* texts under a heading, notes, address, links */
 .block {
   margin: var(--s-3) 0;
 }
@@ -313,6 +323,8 @@ a.btn.primary {
   text-decoration: none;
   color: var(--ink);
 }
+
+/* the trip brief (ui/TripView.tsx) */
 .brief {
   font-size: var(--t-14);
   line-height: 1.5;
@@ -345,6 +357,8 @@ a.btn.primary {
   color: var(--link);
   text-decoration: underline;
 }
+
+/* the icon of a category, in place of a missing photo */
 .ci {
   display: contents;
 }
@@ -374,6 +388,8 @@ a.btn.primary {
 .staybox p {
   margin: var(--s-1) 0;
 }
+
+/* what there is for vegetarians */
 .vegline {
   margin: var(--s-2) 0 0;
   padding: var(--s-2) var(--s-3);
@@ -578,6 +594,8 @@ a.btn.primary {
   font-size: var(--t-16);
   color: var(--muted);
 }
+
+/* the form and the page of a meeting point (ui/MeetView.tsx) */
 .meet .row .btn {
   flex: 1;
 }
@@ -585,6 +603,8 @@ a.btn.primary {
   font-size: var(--t-16);
   margin: var(--s-2) 0;
 }
+
+/* the trip's own fields of a place: short on a card, a list on its page */
 .facts {
   margin-top: var(--s-1);
   color: var(--muted);

@@ -131,6 +131,10 @@ export function ChooseFile({ onFile }: { onFile: (a: Archive | null) => void }) 
     if (a) onFile(a);
     if (input.current) input.current.value = "";
   };
+  const label = () => {
+    if (busy) return t("Reading {file}…", { file: name });
+    return name && !problem ? t("Choose another file") : t("Choose the exported file (.zip)");
+  };
   return (
     <>
       <input
@@ -155,13 +159,7 @@ export function ChooseFile({ onFile }: { onFile: (a: Archive | null) => void }) 
         }}
       >
         <Icon n="copy" size={20} />
-        <span>
-          {busy
-            ? t("Reading {file}…", { file: name })
-            : name && !problem
-              ? t("Choose another file")
-              : t("Choose the exported file (.zip)")}
-        </span>
+        <span>{label()}</span>
       </button>
       <Wrong text={problem} />
     </>
@@ -202,11 +200,12 @@ export function BringIn({ onHome }: { onHome: () => void }) {
               },
               fill: async (id, on) => {
                 const r = await importTrip(id, file, on);
+                // The file brought its own name along.
                 if (title.trim() !== settingsOf(file).title)
                   await call("PATCH", `/t/${id}/api/doc/trip/config`, {
                     title: title.trim(),
                     local: localWithout(settingsOf(file).local, { title: true }),
-                  }); // the file brought its own name along
+                  });
                 return r;
               },
             });

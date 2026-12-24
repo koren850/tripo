@@ -8,9 +8,11 @@ import { Icon } from "../icons";
 import { areaOf } from "./area";
 import { Build, type Plan } from "./Build";
 import { Destination } from "./Destination";
-import { COLORS, Scene } from "./Scene";
+import { COLORS, Scene, colorFor } from "./Scene";
 import { dates, dayAfter, daysBetween, today } from "./when";
 
+/** What was typed so far. style: the template (lib/presets.js). named: they typed the name themselves, so it isn't suggested
+ *  any more. forOther: someone else will own the trip. */
 type Draft = {
   place?: Found;
   start: string;
@@ -21,7 +23,7 @@ type Draft = {
   owner: string;
   forOther?: boolean;
 };
-const KEY = "tm-new";
+const KEY = "tm-new"; // where it is kept, in sessionStorage
 const EMPTY: Draft = { start: "", end: "", style: "city", name: "", owner: "" };
 const read = (): Draft => {
   try {
@@ -46,11 +48,9 @@ const forget = () => {
 /** The steps, as they stand in the address: #new, then #new/when and so on. */
 export const STEPS = ["", "when", "style", "name"] as const;
 
+/** A name for the trip, from its place and year. */
 const suggested = (d: Draft) =>
   d.place ? [d.place.name.slice(0, 50), d.start.slice(0, 4)].filter(Boolean).join(" ") : "";
-/** A look of its own for each trip, without asking. */
-const colorFor = (words: string) =>
-  COLORS[[...words].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
 /** The trip that the answers so far describe. */
 export function planOf(d: Draft): Plan {
   const name = d.name.trim();
@@ -62,7 +62,7 @@ export function planOf(d: Draft): Plan {
       owner: d.owner.trim(),
       config: {
         ...preset,
-        color: colorFor(name),
+        color: colorFor(name), // a look of its own for each trip, without asking
         ...(d.place ? { city: d.place.name.slice(0, 60), ...areaOf(d.place, preset.travel === "drive") } : {}),
         ...(d.start ? { start: d.start } : {}),
         ...(d.end ? { end: d.end } : {}),
@@ -116,6 +116,13 @@ export function Step({
   );
 }
 
+/** The last day, when the first one changes to `to`. If that is after the last day, the trip moves and stays as long as it
+ *  was. */
+function endAfterMove(start: string, end: string, to: string) {
+  if (!end || !to || end >= to) return end;
+  return start ? dayAfter(to, Math.max(0, daysBetween(start, end))) : to;
+}
+
 /** The first and last day. */
 export function DateFields({
   start,
@@ -135,11 +142,8 @@ export function DateFields({
           type="date"
           value={start}
           onChange={(e) => {
-            const s = e.target.value;
-            onChange({
-              start: s,
-              end: end && s && end < s ? (start ? dayAfter(s, Math.max(0, daysBetween(start, end))) : s) : end,
-            });
+            const to = e.target.value;
+            onChange({ start: to, end: endAfterMove(start, end, to) });
           }}
         />
       </label>
@@ -156,20 +160,27 @@ export function DateFields({
   );
 }
 
+/** What every step gets: the answers so far, `set` to change them, and the ways on (next: the name of a step) and back. */
+type StepProps = {
+  draft: Draft;
+  set: (change: Partial<Draft>) => void;
+  next: (step: string) => void;
+  onBack: () => void;
+};
+
 /** One step of making a trip. */
 export function NewTrip({ step, go, onHome }: { step: string; go: (hash: string) => void; onHome: () => void }) {
-  const t = useT();
-  const [d, setD] = useState(read);
+  const [draft, setDraft] = useState(read);
   const [plan, setPlan] = useState<Plan | null>(null);
   const typed = useRef(false);
-  const set = (x: Partial<Draft>) => {
+  const set = (change: Partial<Draft>) => {
     typed.current = true;
-    setD((old) => {
-      const n = { ...old, ...x };
+    setDraft((old) => {
+      const now = { ...old, ...change };
       try {
-        sessionStorage.setItem(KEY, JSON.stringify(n));
+        sessionStorage.setItem(KEY, JSON.stringify(now));
       } catch {}
-      return n;
+      return now;
     });
   };
   // A later step without the first: the phone's Back button after the trip was made. Then: the trips.
@@ -177,165 +188,42 @@ export function NewTrip({ step, go, onHome }: { step: string; go: (hash: string)
   useEffect(() => {
     if (lost) location.replace("#trips");
   }, [lost]);
-  const back = () => history.back();
-  const next = (s: string) => go(`new/${s}`);
   if (plan) return <Build plan={plan} onBack={() => setPlan(null)} onHome={onHome} onMade={forget} />;
   if (lost) return null;
 
-  if (step === "when") {
-    const wrong = !!d.start && !!d.end && d.end < d.start;
-    const n = d.start && d.end && !wrong ? daysBetween(d.start, d.end) + 1 : 0;
-    return (
-      <Step
-        title={t("When?")}
-        lead={d.place ? t("Your days in {place}.", { place: d.place.name }) : t("The days of the trip.")}
-        at={2}
-        of={4}
-        onBack={back}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!wrong) next("style");
-          }}
-        >
-          <DateFields start={d.start} end={d.end} onChange={set} />
-          <p className={wrong ? "pwrong" : "small"} role="status">
-            {wrong ? (
-              t("The last day is before the first.")
-            ) : n ? (
-              <>
-                {dates(d, locale())} · {tn(n, "{n} day", "{n} days")}
-                {d.end < today() ? ` · ${t("already over")}` : ""}
-              </>
-            ) : (
-              t("You can change this later.")
-            )}
-          </p>
-          <button className="btn primary big" disabled={wrong}>
-            {d.start ? t("Next") : t("I don’t know yet")}
-          </button>
-        </form>
-      </Step>
-    );
-  }
-  if (step === "style")
-    return (
-      <Step
-        title={t("What kind of trip?")}
-        lead={t("This sets up fitting categories, filters and the map. Everything can be changed.")}
-        at={3}
-        of={4}
-        onBack={back}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            next("name");
-          }}
-        >
-          <fieldset className="styles">
-            <legend className="vh">{t("What kind of trip?")}</legend>
-            {Object.entries(PRESETS).map(([k, p]) => (
-              <label key={k} className="style">
-                <input type="radio" name="style" value={k} checked={d.style === k} onChange={() => set({ style: k })} />
-                <Scene kind={k} color={Object.values(p.categories || {})[0]?.color || COLORS[5]} />
-                <span className="tick">
-                  <Icon n="check" size={16} sw={3} />
-                </span>
-                <b>{t(p.name)}</b>
-                <small>{t(p.about)}</small>
-              </label>
-            ))}
-          </fieldset>
-          <div className="stickygo">
-            <button className="btn primary big">{t("Next")}</button>
-          </div>
-        </form>
-      </Step>
-    );
-  if (step === "name") {
-    const name = d.named ? d.name : d.name || suggested(d);
-    const ready = !!name.trim() && !!d.owner.trim();
-    return (
-      <Step title={t("Almost there")} at={4} of={4} onBack={back}>
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!ready) return;
-            const final = { ...d, name };
-            set(final);
-            setPlan(planOf(final));
-          }}
-        >
-          <div className="preview">
-            <Scene kind={d.style} color={colorFor(name.trim())} />
-            <div>
-              <b>{name.trim() || t("Trip name")}</b>
-              <small>{[d.place?.name, dates(d, locale())].filter(Boolean).join(" · ") || t("No dates yet")}</small>
-            </div>
-          </div>
-          <label>
-            {t("Trip name")}
-            <input
-              id="newname"
-              value={name}
-              maxLength={60}
-              required
-              autoComplete="off"
-              onChange={(e) => set({ name: e.target.value, named: true })}
-            />
-          </label>
-          <label>
-            {d.forOther ? t("The owner’s name") : t("Your name")}
-            <input
-              id="newowner"
-              value={d.owner}
-              maxLength={40}
-              required
-              autoComplete={d.forOther ? "off" : "given-name"}
-              onChange={(e) => set({ owner: e.target.value })}
-            />
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={!!d.forOther}
-              onChange={(e) => set({ forOther: e.target.checked, owner: "" })}
-            />{" "}
-            {t("Someone else will own this trip")}
-          </label>
-          <button className="btn primary big" disabled={!ready}>
-            {t("Create the trip")}
-          </button>
-        </form>
-      </Step>
-    );
-  }
+  const props: StepProps = { draft, set, next: (name) => go(`new/${name}`), onBack: () => history.back() };
+  if (step === "when") return <WhenStep {...props} />;
+  if (step === "style") return <StyleStep {...props} />;
+  if (step === "name") return <NameStep {...props} onReady={(final) => setPlan(planOf(final))} />;
+  return <WhereStep {...props} onBack={onHome} />;
+}
+
+/** Step 1: a place to open the map at, or none yet. */
+function WhereStep({ draft, set, next, onBack }: StepProps) {
+  const t = useT();
   return (
     <Step
       title={t("Where to?")}
       lead={t("The map opens there. For a trip with several stops, choose the region or country.")}
       at={1}
       of={4}
-      onBack={onHome}
+      onBack={onBack}
     >
       <Destination
         label={t("Where to?")}
-        start={d.place?.name}
+        start={draft.place?.name}
         autoFocus
         onPick={(place) => {
-          set({ place, ...(d.named ? {} : { name: "" }) });
+          set({ place, ...(draft.named ? {} : { name: "" }) });
           next("when");
         }}
       />
-      {d.place && (
+      {draft.place && (
         <div className="picked">
           <Icon n="check" size={20} />
           <span>
-            <b>{d.place.name}</b>
-            {d.place.address && <small>{d.place.address}</small>}
+            <b>{draft.place.name}</b>
+            {draft.place.address && <small>{draft.place.address}</small>}
           </span>
           <button type="button" className="btn primary" onClick={() => next("when")}>
             {t("Next")}
@@ -352,6 +240,157 @@ export function NewTrip({ step, go, onHome }: { step: string; go: (hash: string)
       >
         {t("Decide this later")}
       </button>
+    </Step>
+  );
+}
+
+/** Step 2: the first and last day, or none yet. */
+function WhenStep({ draft, set, next, onBack }: StepProps) {
+  const t = useT();
+  const { start, end, place } = draft;
+  const wrong = !!start && !!end && end < start;
+  const length = start && end && !wrong ? daysBetween(start, end) + 1 : 0;
+  const note = () => {
+    if (wrong) return t("The last day is before the first.");
+    if (!length) return t("You can change this later.");
+    return (
+      <>
+        {dates(draft, locale())} · {tn(length, "{n} day", "{n} days")}
+        {end < today() ? ` · ${t("already over")}` : ""}
+      </>
+    );
+  };
+  return (
+    <Step
+      title={t("When?")}
+      lead={place ? t("Your days in {place}.", { place: place.name }) : t("The days of the trip.")}
+      at={2}
+      of={4}
+      onBack={onBack}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!wrong) next("style");
+        }}
+      >
+        <DateFields start={start} end={end} onChange={set} />
+        <p className={wrong ? "pwrong" : "small"} role="status">
+          {note()}
+        </p>
+        <button className="btn primary big" disabled={wrong}>
+          {start ? t("Next") : t("I don’t know yet")}
+        </button>
+      </form>
+    </Step>
+  );
+}
+
+/** Step 3: the template. */
+function StyleStep({ draft, set, next, onBack }: StepProps) {
+  const t = useT();
+  return (
+    <Step
+      title={t("What kind of trip?")}
+      lead={t("This sets up fitting categories, filters and the map. Everything can be changed.")}
+      at={3}
+      of={4}
+      onBack={onBack}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          next("name");
+        }}
+      >
+        <fieldset className="styles">
+          <legend className="vh">{t("What kind of trip?")}</legend>
+          {Object.entries(PRESETS).map(([key, preset]) => (
+            <label key={key} className="style">
+              <input
+                type="radio"
+                name="style"
+                value={key}
+                checked={draft.style === key}
+                onChange={() => set({ style: key })}
+              />
+              <Scene kind={key} color={Object.values(preset.categories || {})[0]?.color || COLORS[5]} />
+              <span className="tick">
+                <Icon n="check" size={16} sw={3} />
+              </span>
+              <b>{t(preset.name)}</b>
+              <small>{t(preset.about)}</small>
+            </label>
+          ))}
+        </fieldset>
+        <div className="stickygo">
+          <button className="btn primary big">{t("Next")}</button>
+        </div>
+      </form>
+    </Step>
+  );
+}
+
+/** Step 4: what the trip is called, and whose it is. onReady: everything is there to make it. */
+function NameStep({ draft, set, onBack, onReady }: StepProps & { onReady: (final: Draft) => void }) {
+  const t = useT();
+  const name = draft.named ? draft.name : draft.name || suggested(draft);
+  const ready = !!name.trim() && !!draft.owner.trim();
+  return (
+    <Step title={t("Almost there")} at={4} of={4} onBack={onBack}>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!ready) return;
+          const final = { ...draft, name };
+          set(final);
+          onReady(final);
+        }}
+      >
+        <div className="preview">
+          <Scene kind={draft.style} color={colorFor(name.trim())} />
+          <div>
+            <b>{name.trim() || t("Trip name")}</b>
+            <small>
+              {[draft.place?.name, dates(draft, locale())].filter(Boolean).join(" · ") || t("No dates yet")}
+            </small>
+          </div>
+        </div>
+        <label>
+          {t("Trip name")}
+          <input
+            id="newname"
+            value={name}
+            maxLength={60}
+            required
+            autoComplete="off"
+            onChange={(e) => set({ name: e.target.value, named: true })}
+          />
+        </label>
+        <label>
+          {draft.forOther ? t("The owner’s name") : t("Your name")}
+          <input
+            id="newowner"
+            value={draft.owner}
+            maxLength={40}
+            required
+            autoComplete={draft.forOther ? "off" : "given-name"}
+            onChange={(e) => set({ owner: e.target.value })}
+          />
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!draft.forOther}
+            onChange={(e) => set({ forOther: e.target.checked, owner: "" })}
+          />{" "}
+          {t("Someone else will own this trip")}
+        </label>
+        <button className="btn primary big" disabled={!ready}>
+          {t("Create the trip")}
+        </button>
+      </form>
     </Step>
   );
 }

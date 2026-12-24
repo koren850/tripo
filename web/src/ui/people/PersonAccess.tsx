@@ -1,0 +1,162 @@
+// How one person gets in, as an owner sees it: the devices they are signed in on, and their invitation. Parts of PersonRow.
+import { useApp } from "../../data/store";
+import { useT } from "../../i18n";
+import { LIMITS } from "../../../../lib/schema.js";
+import type { Person } from "./api";
+import { DAYS, Pick, ROLE, ago, days, until } from "./ui";
+
+/** The devices a person is signed in on. session: the one this app runs on. signOut: of one device, or without it of all
+ *  others. */
+export function Devices({
+  p,
+  mine,
+  session,
+  busy,
+  signOut,
+}: {
+  p: Person;
+  mine: boolean;
+  session: string | null;
+  busy: boolean;
+  signOut: (device?: { id: string; label: string }) => void;
+}) {
+  const t = useT();
+  const online = useApp((s) => s.onlineDevices);
+  const devices = p.devices || [];
+  if (!devices.length) return null;
+  return (
+    <>
+      <h4>{t("Devices: {n} of {max}", { n: devices.length, max: p.max_devices ?? LIMITS.devices.default })}</h4>
+      <ul className="devs">
+        {devices.map((device) => {
+          const here = online.includes(device.id);
+          const label = device.device || t("Device");
+          return (
+            <li key={device.id}>
+              <span className={`dot${here ? " on" : ""}`} />
+              <span className="dname">
+                {label}
+                <br />
+                <span className="small">
+                  {here
+                    ? t("signed in {when} · online now", { when: ago(device.created_at) })
+                    : t("signed in {when} · active {active}", {
+                        when: ago(device.created_at),
+                        active: ago(device.last_seen),
+                      })}
+                </span>
+              </span>
+              {device.id === session ? (
+                <span className="small">{t("this device")}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn small-btn"
+                  disabled={busy}
+                  aria-label={t("Sign out {device}", { device: label })}
+                  onClick={() => signOut({ id: device.id, label })}
+                >
+                  {t("Sign out")}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {devices.filter((device) => device.id !== session).length > 1 && (
+        <button type="button" className="btn small-btn" disabled={busy} onClick={() => signOut()}>
+          {mine ? t("Sign out my other devices") : t("Sign out all of them")}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** A person's invitation: whether one is waiting, making a new one (asking: that box is open), and cancelling it. */
+export function Invitation({
+  p,
+  asking,
+  busy,
+  onAsk,
+  onEnd,
+  ...form
+}: { asking: boolean; onAsk: () => void; onEnd: () => void } & FormProps) {
+  const t = useT();
+  const state = () => {
+    if (p.invite) return t("One is waiting. It works once, until {when}.", { when: until(p.invite.expires_at) });
+    if (p.devices?.length) return t("Not needed while they are signed in: they can add their own phones with a code.");
+    return t("They need one to get in.");
+  };
+  return (
+    <>
+      <h4>{t("Invitation")}</h4>
+      <p className="small">{state()}</p>
+      {asking ? (
+        <InvitationForm p={p} busy={busy} {...form} />
+      ) : (
+        <div className="row">
+          <button type="button" className="btn small-btn" onClick={onAsk}>
+            {t("New invitation…")}
+          </button>
+          {p.invite && (
+            <button type="button" className="btn small-btn" disabled={busy} onClick={onEnd}>
+              {t("Cancel the invitation")}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+type FormProps = {
+  p: Person;
+  busy: boolean;
+  validFor: number; // in days
+  onValidFor: (days: number) => void;
+  onMake: () => void;
+  onKeepRole: () => void; // they are not to be an owner after all
+  onCancel: () => void;
+};
+function InvitationForm({ p, busy, validFor, onValidFor, onMake, onKeepRole, onCancel }: FormProps) {
+  const t = useT();
+  const offered = p.role !== "owner" && !!p.owner_until; // also after the time ran out, an invitation makes them an owner
+  return (
+    <div className="rollbox">
+      {p.role === "owner" && (
+        <p className="small">
+          {t(
+            "For an owner who lost their passkey: with this link {name} creates a new one. Then the old passkeys stop working and their other devices are signed out.",
+            { name: p.name },
+          )}
+        </p>
+      )}
+      {offered && (
+        <>
+          <p>
+            <b>
+              {t(
+                "This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.",
+                { name: p.name },
+              )}
+            </b>{" "}
+            {t("Owners can invite and remove people, change the settings and delete places.")}
+          </p>
+          <button type="button" className="btn small-btn" disabled={busy} onClick={onKeepRole}>
+            {t("Not an owner: keep “{role}”", { role: t(ROLE[p.role]) })}
+          </button>
+        </>
+      )}
+      {p.invite && <p className="small">{t("The one that is waiting stops working.")}</p>}
+      <Pick label={t("Works for")} value={validFor} options={DAYS.map((n) => [n, days(n)])} onChange={onValidFor} />
+      <div className="row">
+        <button type="button" className="btn small-btn primary" disabled={busy} onClick={onMake}>
+          {offered ? t("Make the owner’s invitation") : t("Make the invitation")}
+        </button>
+        <button type="button" className="btn small-btn" onClick={onCancel}>
+          {t("Cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}

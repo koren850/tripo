@@ -13,8 +13,11 @@ import { useApp } from "../../data/store";
 import { useT, useLangKey } from "../../i18n";
 
 /** A short number: 1200 → 1.2k. */
-export const fmtN = (n: number) =>
-  n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+export function fmtN(n: number) {
+  if (n >= 10000) return Math.round(n / 1000) + "k";
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+  return String(n);
+}
 /** ★ 4.6 on cards. */
 export const Stars = ({ p }: { p: Place }) =>
   typeof p.rating === "number" ? (
@@ -22,33 +25,34 @@ export const Stars = ({ p }: { p: Place }) =>
       ★ {p.rating.toFixed(1)}
     </span>
   ) : null;
-/** The trip's own fields of a place (distance, ascent, difficulty…): on the card the day it is planned for and the first values, three in all, on the page all. */
+/** The trip's own fields of a place (distance, ascent, difficulty…). short, for a card: the day it is planned for and the
+ *  first values, three in all. On its page: all of them. */
 export function Facts({ p, short }: { p: Place; short?: boolean }) {
   const t = useT();
   useLangKey();
-  const fs = fieldsFor(p.cat)
+  const facts = fieldsFor(p.cat)
     .map((f) => [f.key, fieldLabel(f), fieldText(f, p.extra?.[f.key])] as const)
     .filter(([, , v]) => v);
   const dates = isStay(p) ? stayDates(p) : "";
-  if (dates) fs.unshift(["_dates", t("Dates"), dates]);
+  if (dates) facts.unshift(["_dates", t("Dates"), dates]);
   const plan = short && !isStay(p) ? plannedFor(p) : "";
-  if (plan) fs.unshift(["_plan", t("Day"), plan]);
-  if (!fs.length) return null;
+  if (plan) facts.unshift(["_plan", t("Day"), plan]);
+  if (!facts.length) return null;
   if (short)
     return (
       <div className="facts small">
-        {fs
+        {facts
           .slice(0, 3)
-          .map(([, , v]) => v)
+          .map(([, , value]) => value)
           .join(" · ")}
       </div>
     );
   return (
     <dl className="factlist">
-      {fs.map(([k, l, v]) => (
-        <div key={k}>
-          <dt>{l}</dt>
-          <dd>{v}</dd>
+      {facts.map(([key, label, value]) => (
+        <div key={key}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
       ))}
     </dl>
@@ -64,9 +68,8 @@ export const AssistantBadge = ({ p }: { p: Place }) => {
 /** "Vegetarian", or for food and drinks "Veg options". */
 export const VegBadge = ({ p }: { p: Place }) => {
   const t = useT();
-  return p.veg === "great" ? (
-    <span className="badge b-veg">🌱 {t("Vegetarian")}</span>
-  ) : p.veg === "ok" && ["food", "drinks"].includes(p.cat) ? (
-    <span className="badge b-veg">🌱 {t("Veg options")}</span>
-  ) : null;
+  if (p.veg === "great") return <span className="badge b-veg">🌱 {t("Vegetarian")}</span>;
+  if (p.veg === "ok" && ["food", "drinks"].includes(p.cat))
+    return <span className="badge b-veg">🌱 {t("Veg options")}</span>;
+  return null;
 };

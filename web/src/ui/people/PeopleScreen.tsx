@@ -17,12 +17,12 @@ import { ROLE, Wrong, ago, useList, useWork } from "./ui";
 export type PeopleProps = {
   tripId: string;
   me: Me;
-  session: string | null; // session: this device's id (`sid` in the socket's hello)
+  session: string | null; // this device's id (`sid` in the socket's hello)
   onAccess: () => void; // the person's rights may have changed: GET docs again
   onLeft: () => void; // signed out here: remove the trip from this device
   watch?: (on: boolean) => void; // tell the socket "people:on" / "people:off", so that `tick` moves while this is open
-  allow?: Allow; // what the trip's settings let assistants do,
-  allowAt?: number; // …as of this version of the settings
+  allow?: Allow; // what the trip's settings let assistants do
+  allowAt?: number; // the version of the settings that says so
   stay?: (p: Person) => ReactNode; // where someone sleeps (owners), if the trip has stays
 };
 

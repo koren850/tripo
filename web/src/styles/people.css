@@ -1,4 +1,6 @@
 /* People and their devices. */
+
+/* one person: name, role, who is here now, and their devices */
 .people .prow {
   border: 1px solid var(--line);
   border-radius: var(--r-2);
@@ -56,6 +58,8 @@
 .pact .btn {
   margin-top: 0;
 }
+
+/* a link or a code that is shown once */
 .linkbox {
   border: 1.5px solid var(--accent);
   border-radius: var(--r-2);
@@ -126,6 +130,8 @@
   min-height: 44px;
   align-content: center;
 }
+
+/* a person's row, which opens */
 .phead {
   width: 100%;
   min-height: 44px;
@@ -174,6 +180,8 @@
 .devs .rollbox {
   flex: 1 0 100%;
 }
+
+/* fields and choices, and what went wrong */
 .pfields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -213,6 +221,8 @@
 .pfailed {
   align-items: center;
 }
+
+/* the code for another phone, and the QR code of a link */
 .pcode {
   display: block;
   text-align: center;
@@ -233,6 +243,8 @@
   margin: var(--s-3) auto;
   border-radius: var(--r-1);
 }
+
+/* questions over everything (ui/people/sure.tsx) */
 .pdialog {
   width: min(420px, calc(100% - 32px));
   border: 0;
@@ -250,6 +262,8 @@
   font-size: var(--t-20);
   margin: 0 0 var(--s-2);
 }
+
+/* getting in, on a page of its own */
 .getinpage {
   position: fixed;
   inset: 0;
@@ -329,6 +343,8 @@
 .getin.ways section {
   padding: 0 var(--s-4);
 }
+
+/* what assistants may do */
 .pmay {
   border: 0;
   padding: 0;

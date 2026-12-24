@@ -1,9 +1,10 @@
 /* The map: pins, stays, the phone's dot, meet pins. */
+/* the map's own ground colour (GROUND in map/source.ts) */
 #map {
   position: absolute;
   inset: 0;
   background: #f8f4f0;
-} /* the map's own ground colour (GROUND in map/source.ts) */
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) #map {
     background: #2c3a52;
@@ -12,6 +13,8 @@
 :root[data-theme="dark"] #map {
   background: #2c3a52;
 }
+
+/* no map could be drawn */
 .nomap {
   position: absolute;
   z-index: 450;
@@ -28,11 +31,12 @@
   font-size: var(--t-14);
   text-align: center;
 }
+/* in the middle of the free part */
 @media (min-width: 860px) {
   .nomap {
     left: calc(50% + 211px);
   }
-} /* in the middle of the free part */
+}
 /* the foot of the map: the offline button and who made the map. It rides on the sheet, like the buttons on the right */
 .mapfoot {
   position: absolute;
@@ -57,20 +61,23 @@
 .mapfoot {
   direction: ltr;
 }
+/* on the left in every language: the other buttons are always on the right */
 html[dir="rtl"] :is(.offbtn, .offpanel) {
   direction: rtl;
-} /* on the left in every language: the other buttons are always on the right */
+}
 .sheet-dragging .mapfoot {
   transition: none;
 }
+/* room for a finger on the handle of the closed drawer */
 @media (max-width: 859px) {
   .sheet-low .mapfoot {
     bottom: 18px;
   }
-} /* room for a finger on the handle of the closed drawer */
+}
 #map:focus-visible {
   outline: 0;
 }
+/* (an outline would lie under the drawn map) */
 #map:focus-visible:not([data-tapped])::after {
   content: "";
   position: absolute;
@@ -78,13 +85,15 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   z-index: 610;
   border: 3px solid var(--accent);
   pointer-events: none;
-} /* (an outline would lie under the drawn map) */
+}
+/* the sheet covers the map */
 @media (max-width: 859px) {
   .sheet-high .mapfoot {
     opacity: 0;
     visibility: hidden;
   }
-} /* the sheet covers the map */
+}
+/* clear of the list panel */
 @media (min-width: 860px) {
   .mapfoot {
     left: 434px;
@@ -92,12 +101,14 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
     bottom: 6px;
     transform: none;
   }
-} /* clear of the list panel */
+}
 @media (prefers-reduced-motion: reduce) {
   .mapfoot {
     transition: none;
   }
 }
+
+/* who made the map */
 .mapcredits {
   display: flex;
   flex-wrap: wrap;
@@ -112,6 +123,8 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 .mapcredits a {
   color: inherit;
 }
+
+/* the offline button and its panel */
 .offbtn {
   display: inline-flex;
   align-items: center;
@@ -229,6 +242,8 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 #map.overpin {
   cursor: pointer;
 }
+
+/* stays */
 .home {
   width: 42px;
   height: 42px;
@@ -292,6 +307,8 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 #map:focus-visible:not([data-tapped]) ~ .aim {
   visibility: visible;
 }
+
+/* choosing a point: what to do */
 .pick-hint {
   position: absolute;
   left: 50%;
@@ -315,12 +332,13 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 #map:focus-visible:not([data-tapped]) ~ #pickHint {
   display: none;
 }
+/* in the middle of the free part */
 @media (min-width: 860px) {
   .aim,
   .pick-hint {
     left: calc(50% + 211px);
   }
-} /* in the middle of the free part */
+}
 .home.mine {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -333,14 +351,16 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   position: absolute;
   inset: -4px;
 }
+/* 44px to hit */
 .home.fam::after {
   content: "";
   position: absolute;
   inset: -6px;
-} /* 44px to hit */
+}
+/* another stay at the same address lies on it, with its own name */
 .home.under .stayl {
   display: none;
-} /* another stay at the same address lies on it, with its own name */
+}
 .leaflet-marker-icon:focus-visible {
   z-index: 3000 !important;
 }
@@ -351,13 +371,14 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   left: 32px;
   top: -9px;
 }
+/* its page is open */
 .home.on {
   outline: 3px solid var(--yellow);
   outline-offset: 2px;
   box-shadow:
     0 0 0 7px var(--base),
     0 3px 10px rgba(0, 0, 0, 0.4);
-} /* its page is open */
+}
 .leaflet-marker-icon:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 4px;
@@ -387,10 +408,11 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
       0 2px 6px rgba(0, 0, 0, 0.35);
   }
 }
+/* the phone has lost its position: this is where it was */
 .medot.old {
   background: #7a7f87;
   animation: none;
-} /* the phone has lost its position: this is where it was */
+}
 .mering {
   fill: #1a73e8;
   fill-opacity: 0.12;

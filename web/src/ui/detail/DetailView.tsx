@@ -2,10 +2,22 @@
 import { Tripo } from "../Tripo";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
-import { subName, forWho, byAssistant, gmapsUrl, isStay, linksOf, niceDate, safeUrl, tagsOf } from "../../lib/places";
+import {
+  subName,
+  forWho,
+  byAssistant,
+  gmapsUrl,
+  isStay,
+  linksOf,
+  niceDate,
+  safeUrl,
+  tagsOf,
+  type Place,
+} from "../../lib/places";
 import { dayName } from "../../lib/open";
 import { FEW, mayEdit, mayNote, namesOf, useGroup, useRoster } from "../../lib/roster";
-import { field, locale, names, tn, useT } from "../../i18n";
+import { own } from "../../lib/own";
+import { field, locale, names, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { CatDot, Gallery } from "../bits";
 import { AssistantBadge, Facts, VegBadge } from "../list/badges";
@@ -14,7 +26,7 @@ import { listTitle } from "../list/title";
 import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
 import { HoursBlock, OpenNow } from "./Open";
-import { Address, EditRow } from "./parts";
+import { Address, EditRow, TextBlock } from "./parts";
 import { RatingCrowd } from "./RatingCrowd";
 import { StayBody } from "./StayBody";
 
@@ -59,23 +71,11 @@ export function DetailBody() {
       </div>
     );
   if (isStay(p)) return <StayBody id={id} p={p} />;
-  const w = fromText(t, p, from);
+  const distance = fromText(t, p, from);
   const name = field(p, "name");
-  const set = (f: Record<string, unknown>) => db.patchPlace(id, f);
   const suits = group ? namesOf(forWho(p)) : [];
-  const links = linksOf(p);
-  const srcs = (p.sources || []).filter((x) => safeUrl(x?.url));
-  const bookUrl = safeUrl(p.bookUrl);
-  const conf =
-    p.confidence === "high"
-      ? t("High confidence")
-      : p.confidence === "low"
-        ? t("Low confidence")
-        : t("Medium confidence");
   const day = /^\d{4}-\d{2}-\d{2}$/.test(p.day || "") ? `${dayName(p.day!, locale())}, ${niceDate(p.day)}` : "";
   const planned = [day, p.time].filter(Boolean).join(", ");
-  const veg =
-    p.veg && p.veg !== "great" && ["food", "drinks", "sweets"].includes(p.cat) && (p.veg !== "ok" || p.vegDish);
   return (
     <>
       <h2 className={`dtitle${name.length > 60 ? " long" : ""}`}>{name}</h2>
@@ -83,7 +83,7 @@ export function DetailBody() {
       <div className="meta what">
         <CatDot c={p.cat} />
         {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
-        {w && <span className="dotted">{w}</span>}
+        {distance && <span className="dotted">{distance}</span>}
       </div>
       <OpenNow p={p} />
       {planned && (
@@ -122,124 +122,144 @@ export function DetailBody() {
         {p.must && !canEdit && <span className="badge b-must">★ {t("Wishlist")}</span>}
         <AssistantBadge p={p} />
       </div>
-      {p.book && (
-        <div className={`bookbox${p.booked ? " ok" : ""}`}>
-          <h3>{p.booked ? "✓ " + t("Booked") : "📅 " + t("Book before we go")}</h3>
-          {p.bookHow && <p>{field(p, "bookHow")}</p>}
-          {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
-          <div className="row">
-            {bookUrl && (
-              <a className="btn" href={bookUrl} target="_blank" rel="noopener noreferrer">
-                {t("Book online")} ↗
-              </a>
-            )}
-            {canEdit && (
-              <button
-                className={`btn${p.booked ? "" : " primary"}`}
-                id="tBooked"
-                onClick={() => set({ booked: !p.booked })}
-              >
-                {p.booked ? t("Undo booked") : t("Mark as booked")}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      {p.book && <Booking id={id} p={p} canEdit={canEdit} />}
       <HoursBlock p={p} />
       <Facts p={p} />
       <RatingCrowd p={p} />
-      {veg && (
-        <div className={`vegline v-${p.veg}`}>
-          🌱{" "}
-          {p.veg === "ok"
-            ? t("Vegetarian pick: {dish}", { dish: field(p, "vegDish") })
-            : p.veg === "limited"
-              ? p.vegDish
-                ? t("Little for vegetarians: {dish}", { dish: field(p, "vegDish") })
-                : t("Little for vegetarians")
-              : t("Not for vegetarians (almost all meat)")}
-        </div>
-      )}
-      {p.tips && (
-        <div className="block">
-          <h3>{t("Tips")}</h3>
-          <p>{field(p, "tips")}</p>
-        </div>
-      )}
-      {p.notes && (
-        <div className="block">
-          <h3>{group ? t("Our notes") : t("My notes")}</h3>
-          <p>{field(p, "notes")}</p>
-        </div>
-      )}
-      {p.about && (
-        <div className="block">
-          <h3>{t("About")}</h3>
-          <p>{field(p, "about")}</p>
-        </div>
-      )}
+      <VegLine p={p} />
+      {p.tips && <TextBlock title={t("Tips")} text={field(p, "tips")} />}
+      {p.notes && <TextBlock title={group ? t("Our notes") : t("My notes")} text={field(p, "notes")} />}
+      {p.about && <TextBlock title={t("About")} text={field(p, "about")} />}
       {p.why && (
-        <div className="block">
-          <h3>{t("Why go")}</h3>
-          <p>{field(p, "why")}</p>
+        <TextBlock title={t("Why go")} text={field(p, "why")}>
           {assistant && byAssistant(p) && p.whyFrom && (
             <p className="small">{t("Found via: {src}", { src: field(p, "whyFrom") })}</p>
           )}
-        </div>
+        </TextBlock>
       )}
       <Address p={p} />
-      {links.length > 0 && (
-        <div className="block">
-          <h3>{t("Links")}</h3>
-          <div className="reels">
-            {links.map((l, i) => (
-              <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">
-                {l.title} ↗
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
-      {tagsOf(p).length > 0 && (
-        <div className="tags" role="group" aria-label={t("Keywords")}>
-          {tagsOf(p).map((tg) => (
-            <button
-              key={tg}
-              type="button"
-              className="tag"
-              onClick={() => {
-                useApp.setState({ searching: true });
-                useApp.getState().setQ(tg);
-              }}
-            >
-              {tg}
-            </button>
-          ))}
-        </div>
-      )}
-      {(p.confidence || srcs.length > 0 || p.verified) && (
-        <details className="srcs">
-          <summary>{t("Where this info comes from")}</summary>
-          {p.verified && p.status !== "check" && p.status !== "closed" && (
-            <p className="okline">
-              ✓ {t("Address and hours checked {date}", { date: niceDate(p.verified) })}
-              {p.note ? ` · ${field(p, "note")}` : ""}
-            </p>
-          )}
-          {p.confidence && (
-            <p className="small">
-              {conf}
-              {srcs.length > 0 && ` · ${tn(srcs.length, "from {n} source", "from {n} sources")}`}
-            </p>
-          )}
-          {srcs.map((x, i) => (
-            <a key={i} className="srclink" href={safeUrl(x.url)} target="_blank" rel="noopener noreferrer">
-              {x.title || x.url} ↗
-            </a>
-          ))}
-        </details>
-      )}
+      <Links p={p} />
+      <Keywords p={p} />
+      <Sources p={p} />
       <EditRow id={id} p={p} />
     </>
+  );
+}
+
+/** A place to book ahead: how, where, and whether it is done. */
+function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
+  const t = useT();
+  const bookUrl = safeUrl(p.bookUrl);
+  return (
+    <div className={`bookbox${p.booked ? " ok" : ""}`}>
+      <h3>{p.booked ? "✓ " + t("Booked") : "📅 " + t("Book before we go")}</h3>
+      {p.bookHow && <p>{field(p, "bookHow")}</p>}
+      {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
+      <div className="row">
+        {bookUrl && (
+          <a className="btn" href={bookUrl} target="_blank" rel="noopener noreferrer">
+            {t("Book online")} ↗
+          </a>
+        )}
+        {canEdit && (
+          <button
+            className={`btn${p.booked ? "" : " primary"}`}
+            id="tBooked"
+            onClick={() => db.patchPlace(id, { booked: !p.booked })}
+          >
+            {p.booked ? t("Undo booked") : t("Mark as booked")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What there is for vegetarians, for places to eat and drink. A place that is all vegetarian has a badge instead. */
+function VegLine({ p }: { p: Place }) {
+  const t = useT();
+  if (!p.veg || p.veg === "great" || !["food", "drinks", "sweets"].includes(p.cat)) return null;
+  if (p.veg === "ok" && !p.vegDish) return null;
+  const text = () => {
+    if (p.veg === "ok") return t("Vegetarian pick: {dish}", { dish: field(p, "vegDish") });
+    if (p.veg !== "limited") return t("Not for vegetarians (almost all meat)");
+    return p.vegDish ? t("Little for vegetarians: {dish}", { dish: field(p, "vegDish") }) : t("Little for vegetarians");
+  };
+  return <div className={`vegline v-${p.veg}`}>🌱 {text()}</div>;
+}
+
+function Links({ p }: { p: Place }) {
+  const t = useT();
+  const links = linksOf(p);
+  if (!links.length) return null;
+  return (
+    <div className="block">
+      <h3>{t("Links")}</h3>
+      <div className="reels">
+        {links.map((link, i) => (
+          <a key={i} href={link.url} target="_blank" rel="noopener noreferrer">
+            {link.title} ↗
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The place's keywords. A press searches for the others that have it. */
+function Keywords({ p }: { p: Place }) {
+  const t = useT();
+  const tags = tagsOf(p);
+  if (!tags.length) return null;
+  return (
+    <div className="tags" role="group" aria-label={t("Keywords")}>
+      {tags.map((tag) => (
+        <button
+          key={tag}
+          type="button"
+          className="tag"
+          onClick={() => {
+            useApp.setState({ searching: true });
+            useApp.getState().setQ(tag);
+          }}
+        >
+          {tag}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const CONFIDENCE: Record<string, string> = {
+  high: tk("High confidence"),
+  medium: tk("Medium confidence"),
+  low: tk("Low confidence"),
+};
+/** Where the facts come from, how sure they are and when they were checked. Folded. */
+function Sources({ p }: { p: Place }) {
+  const t = useT();
+  const sources = (p.sources || []).filter((source) => safeUrl(source?.url));
+  if (!p.confidence && !sources.length && !p.verified) return null;
+  return (
+    <details className="srcs">
+      <summary>{t("Where this info comes from")}</summary>
+      {p.verified && p.status !== "check" && p.status !== "closed" && (
+        <p className="okline">
+          ✓ {t("Address and hours checked {date}", { date: niceDate(p.verified) })}
+          {p.note ? ` · ${field(p, "note")}` : ""}
+        </p>
+      )}
+      {p.confidence && (
+        <p className="small">
+          {t(own(CONFIDENCE, p.confidence) || CONFIDENCE.medium)}
+          {sources.length > 0 && ` · ${tn(sources.length, "from {n} source", "from {n} sources")}`}
+        </p>
+      )}
+      {sources.map((source, i) => (
+        <a key={i} className="srclink" href={safeUrl(source.url)} target="_blank" rel="noopener noreferrer">
+          {source.title || source.url} ↗
+        </a>
+      ))}
+    </details>
   );
 }

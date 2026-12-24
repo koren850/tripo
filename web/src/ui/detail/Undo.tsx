@@ -15,7 +15,8 @@ export function UndoBar() {
   // The button that was pressed is gone. With the keyboard, Undo is too far away to be found in time, so it has the focus.
   useEffect(() => {
     setHeld(false);
-    if (undo) undo.byKey ? button.current?.focus() : toHeading();
+    if (undo?.byKey) button.current?.focus();
+    else if (undo) toHeading();
   }, [undo]);
   useEffect(() => {
     if (!undo || held) return;

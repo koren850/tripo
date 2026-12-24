@@ -1,6 +1,6 @@
 // Opening hours on a place's page: open now or not, and the week.
 import { useEffect, useState } from "react";
-import { allDay, dayName, hoursText, openState, tripClock, weekOf, type Hours } from "../../lib/open";
+import { allDay, dayName, hoursText, openState, tripClock, weekOf, type Hours, type OpenState } from "../../lib/open";
 import { niceDate, type Place } from "../../lib/places";
 import { field, locale, useT } from "../../i18n";
 
@@ -20,21 +20,19 @@ export function OpenNow({ p }: { p: Place }) {
         {s.until ? t("Open now, until {time}", { time: s.until }) : t("Open now")}
       </p>
     );
-  const { next } = s;
-  const at = next && { time: next.at, day: next.inDays === 1 ? t("tomorrow") : dayName(next.day, locale()) };
   return (
     <p className="opennow" id="openNow">
-      {!at || !next
-        ? s.today
-          ? t("Closed now")
-          : t("Closed today")
-        : next.inDays === 0
-          ? t("Closed now, opens at {time}", at)
-          : s.today
-            ? t("Closed now, opens {day} at {time}", at)
-            : t("Closed today, opens {day} at {time}", at)}
+      {closedText(t, s.today, s.next)}
     </p>
   );
+}
+
+/** For a place that is closed now. today: whether it has opening hours today. next: when it opens again, if that is known. */
+function closedText(t: ReturnType<typeof useT>, today: boolean, next: Extract<OpenState, { open: false }>["next"]) {
+  if (!next) return today ? t("Closed now") : t("Closed today");
+  if (next.inDays === 0) return t("Closed now, opens at {time}", { time: next.at });
+  const at = { time: next.at, day: next.inDays === 1 ? t("tomorrow") : dayName(next.day, locale()) };
+  return today ? t("Closed now, opens {day} at {time}", at) : t("Closed today, opens {day} at {time}", at);
 }
 
 /** The opening hours, and whether it is open now. */
@@ -46,7 +44,10 @@ export function HoursBlock({ p }: { p: Place }) {
     ([a, b, h]) =>
       [a, a === b ? dayName(a, locale()) : `${dayName(a, locale())} – ${dayName(b, locale())}`, h] as const,
   );
-  const say = (h: Hours) => (!h.length ? t("Closed") : allDay(h) ? t("All day") : hoursText(h));
+  const say = (hours: Hours) => {
+    if (!hours.length) return t("Closed");
+    return allDay(hours) ? t("All day") : hoursText(hours);
+  };
   const other = Object.entries(open.except || {})
     .filter(([d]) => d >= now)
     .sort(([a], [b]) => (a < b ? -1 : 1))

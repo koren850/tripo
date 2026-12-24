@@ -22,7 +22,7 @@ export const TripHead = () => {
 /** Language picker: saved to the person, so all their devices follow. */
 export function LangPicker() {
   const t = useT();
-  const current = useApp((s) => s.lang);
+  const cur = useApp((s) => s.lang);
   const langs = useApp((s) => s.langs);
   if (langs.length < 2) return null; // an English-only trip
   return (
@@ -30,7 +30,7 @@ export function LangPicker() {
       <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
       <nav className="langsel" aria-label="Language">
         {langs.map((l) => (
-          <button key={l.code} lang={l.code} aria-pressed={current === l.code} onClick={() => chooseLang(l.code)}>
+          <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>
             {l.name}
           </button>
         ))}
@@ -39,37 +39,10 @@ export function LangPicker() {
   );
 }
 
-/** The bold parts and links in a line of the brief: **bold**, [text](https://…) and bare https links (shown as an arrow). */
-function inline(line: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  const pattern = /\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s<)]+)|\*\*([^*]+)\*\*/g;
-  let end = 0; // of what is done
-  let key = 0;
-  for (const match of line.matchAll(pattern)) {
-    const [whole, linkText, linkUrl, bareUrl, bold] = match;
-    if (match.index > end) out.push(line.slice(end, match.index));
-    if (linkText)
-      out.push(
-        <a key={key++} href={linkUrl} target="_blank" rel="noopener noreferrer">
-          {linkText}
-        </a>,
-      );
-    else if (bareUrl)
-      out.push(
-        <a key={key++} href={bareUrl} target="_blank" rel="noopener noreferrer">
-          ↗
-        </a>,
-      );
-    else out.push(<b key={key++}>{bold}</b>);
-    end = match.index + whole.length;
-  }
-  if (end < line.length) out.push(line.slice(end));
-  return out;
-}
-/** The brief with its simple formatting: ## headings, - lists, and what inline() knows. Builds React nodes, never HTML. */
+/** Tiny safe formatter for the brief: ## headings, - lists, **bold**, [text](https://…) and bare https links. Builds React nodes, never HTML. */
 function Brief({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
-  let items: ReactNode[] = []; // of the list that is being read
+  let items: ReactNode[] = []; // of the list that is open
   const endList = () => {
     if (items.length) {
       blocks.push(<ul key={blocks.length}>{items}</ul>);
@@ -88,6 +61,26 @@ function Brief({ text }: { text: string }) {
   endList();
   return <>{blocks}</>;
 }
+/** The links and bold words within one line. */
+function inline(line: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const link = (url: string, label: string) => (
+    <a key={parts.length} href={url} target="_blank" rel="noopener noreferrer">
+      {label}
+    </a>
+  );
+  let last = 0;
+  for (const match of line.matchAll(/\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s<)]+)|\*\*([^*]+)\*\*/g)) {
+    const [all, label, url, bareUrl, bold] = match;
+    if (match.index > last) parts.push(line.slice(last, match.index));
+    if (label) parts.push(link(url, label));
+    else if (bareUrl) parts.push(link(bareUrl, "↗"));
+    else parts.push(<b key={parts.length}>{bold}</b>);
+    last = match.index + all.length;
+  }
+  if (last < line.length) parts.push(line.slice(last));
+  return parts;
+}
 
 /** The trip info: language, the brief, and what is saved on this phone. */
 export function TripBody() {
@@ -97,13 +90,13 @@ export function TripBody() {
   const loaded = useApp((s) => s.loaded);
   const canEdit = useApp((s) => mayEdit(s.role));
   // The draft, the text as it was when editing started, and its language: the app's may change meanwhile, on another device too.
-  const [editing, setEditing] = useState<{ was: string; draft: string; language: string } | null>(null);
+  const [editing, setEditing] = useState<{ was: string; draft: string; lang: string } | null>(null);
   const typed = !!editing && editing.draft !== editing.was;
   useUnsaved(typed);
   useAsks(typed);
   const text = field(brief as Record<string, unknown> | null, "text");
-  const empty = loaded ? t("Nothing here yet.") : t("Loading…");
-  const inBase = (editing?.language ?? lang()) === "en";
+  const nothing = loaded ? t("Nothing here yet.") : t("Loading…");
+  const inBase = (editing?.lang ?? lang()) === "en";
   if (editing !== null)
     return (
       <form
@@ -113,7 +106,7 @@ export function TripBody() {
           e.preventDefault();
           // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
           const changed = editing.draft !== editing.was;
-          if (changed && !db.setBrief(editing.draft, inBase ? null : editing.language, editing.was)) return; // the text stays, to be copied
+          if (changed && !db.setBrief(editing.draft, inBase ? null : editing.lang, editing.was)) return; // the text stays, to be copied
           setEditing(null);
           useApp.getState().toast(changed ? t("Saved") : t("No changes"));
         }}
@@ -141,15 +134,11 @@ export function TripBody() {
         {assistant && ` ${t("An assistant reads this too, so keep it up to date.")}`}
       </p>
       <div className="brief" id="briefView">
-        {text ? <Brief text={text} /> : empty}
+        {text ? <Brief text={text} /> : nothing}
       </div>
       <div className="row" style={{ marginTop: 10 }}>
         {canEdit && (
-          <button
-            className="btn"
-            id="briefEdit"
-            onClick={() => setEditing({ was: text, draft: text, language: lang() })}
-          >
+          <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text, lang: lang() })}>
             {t("Edit")}
           </button>
         )}

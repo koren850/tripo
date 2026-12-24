@@ -1,11 +1,20 @@
-// Blocks shared by a place's page and a stay's page: the address, and history / delete.
-import { useState } from "react";
+// Blocks shared by a place's page and a stay's page: a text under a heading, the address, and history / delete.
+import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
 import { type Place } from "../../lib/places";
 import { field, useT, locale } from "../../i18n";
 import { Icon } from "../icons";
 import { removePlace } from "./remove";
+
+/** A text under a heading, and what else belongs to it. */
+export const TextBlock = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => (
+  <div className="block">
+    <h3>{title}</h3>
+    <p>{text}</p>
+    {children}
+  </div>
+);
 
 /** The address. */
 export function Address({ p }: { p: Place }) {
@@ -63,30 +72,26 @@ export function EditRow({ id, p }: { id: string; p: Place }) {
             </button>
           ))}
       </div>
-      {p.updatedAt && (
-        <p className="small">
-          {p.updatedBy && !String(p.updatedBy).startsWith("u_")
-            ? t("Last edited {when} by {who}", {
-                when: new Date(p.updatedAt).toLocaleString(locale(), {
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  timeZone: TRIP.tz,
-                }),
-                who: String(p.updatedBy),
-              })
-            : t("Last edited {when}", {
-                when: new Date(p.updatedAt).toLocaleString(locale(), {
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  timeZone: TRIP.tz,
-                }),
-              })}
-        </p>
-      )}
+      {p.updatedAt && <LastEdit at={p.updatedAt} by={p.updatedBy} />}
     </>
+  );
+}
+
+/** When the place was last changed, and by whom, if that is a name and not a person's id. */
+function LastEdit({ at, by }: { at: NonNullable<Place["updatedAt"]>; by: Place["updatedBy"] }) {
+  const t = useT();
+  const when = new Date(at).toLocaleString(locale(), {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: TRIP.tz,
+  });
+  return (
+    <p className="small">
+      {by && !String(by).startsWith("u_")
+        ? t("Last edited {when} by {who}", { when, who: String(by) })
+        : t("Last edited {when}", { when })}
+    </p>
   );
 }

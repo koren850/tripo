@@ -1,12 +1,13 @@
-// One person, as an owner sees them: how they get in (invitation, devices), what they may do, and removing them.
+// One person, as an owner sees them: how they get in (PersonAccess.tsx), what they may do, their name, and removing them.
 import { useState, type ReactNode } from "react";
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
-import { tn, useT } from "../../i18n";
+import { t as tt, tn, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { peopleApi, tripKeys, type Person, type Role } from "./api";
+import { Devices, Invitation } from "./PersonAccess";
 import { sure } from "./sure";
-import { DAYS, Pick, ROLE, ROLE_MEANS, Wrong, ago, days, until, useWork } from "./ui";
+import { ConfirmBox, Pick, ROLE, ROLE_MEANS, Wrong, ago, until, useWork } from "./ui";
 
 /** An invitation to show once. */
 export type Shown = { person: Person; join: string; expires_at: number };
@@ -14,14 +15,26 @@ const ROLES: Role[] = ["viewer", "member", "editor", "owner"];
 /** The numbers of devices to choose from. */
 export const DEVICES = Array.from({ length: LIMITS.devices.max }, (_, i) => i + 1);
 
+/** What is being asked in an open row: one thing at a time. A role: whether to give it. */
+type Ask = null | "remove" | "invite" | "rename" | Role;
+const isRole = (ask: Ask): ask is Role => ROLES.includes(ask as Role);
+
+/** Whether someone is here now, was here, or never got in. */
+function presenceOf(p: Person, onlineNow: number) {
+  const [latest] = p.devices || [];
+  if (onlineNow) return tn(onlineNow, "{n} online", "{n} online");
+  if (latest) return tt("active {when}", { when: ago(latest.last_seen ?? latest.created_at) });
+  return p.invite ? tt("invited") : tt("not signed in");
+}
+
 type Props = {
   tripId: string;
   p: Person;
   mine: boolean;
   session: string | null;
-  otherOwner: boolean; // otherOwner: the trip has an owner with a passkey besides this one
+  otherOwner: boolean; // the trip has an owner with a passkey besides this one
   stay?: ReactNode;
-  changed: () => Promise<void>; // changed: done when the list is there again
+  changed: () => Promise<void>; // done when the list is there again
   onLink: (l: Shown) => void;
 };
 /** One person, with what an owner can do. */
@@ -29,24 +42,21 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
   const t = useT();
   const api = peopleApi(tripId);
   const { busy, problem, run } = useWork();
-  const langs = useApp((s) => s.langs);
   const online = useApp((s) => s.onlineDevices);
   const [open, setOpen] = useState(false);
-  const [ask, setAsk] = useState<null | "remove" | "invite" | "rename" | Role>(null);
-  const [name, setName] = useState(p.name);
+  const [ask, setAsk] = useState<Ask>(null);
   const [inviteDays, setInviteDays] = useState<number>(LIMITS.inviteDays.default);
-  const devices = p.devices || [];
-  const on = devices.filter((d) => online.includes(d.id)).length;
-  const waiting = !!p.owner_until && p.owner_until > Date.now();
-  const role: Role = waiting ? "owner" : p.role;
-  const lastOwner = p.role === "owner" && !otherOwner;
-  const offered = p.role !== "owner" && !!p.owner_until; // offered: also after the time ran out, an invitation makes them an owner
+  const onlineNow = (p.devices || []).filter((device) => online.includes(device.id)).length;
+  const waiting = !!p.owner_until && p.owner_until > Date.now(); // for their passkey: then they are an owner
   const owns = p.role === "owner" || waiting;
+  const lastOwner = p.role === "owner" && !otherOwner;
+  const close = () => setAsk(null);
   /** Every change here may ask for the passkey first; the server decides which. */
   const act = async (work: () => Promise<unknown>, done: string) => {
     if (await run(() => sure(tripKeys(tripId), work), done)) setAsk(null);
     changed();
   };
+  const change = (what: Parameters<typeof api.change>[1]) => act(() => api.change(p.id, what), t("Saved"));
   const invite = async () => {
     const link = await run(() => sure(tripKeys(tripId), () => api.invite(p.id, inviteDays)));
     if (link) {
@@ -57,27 +67,13 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
   };
   /** No longer to be an owner. The invitation box stays open, for an ordinary one. */
   const keepRole = async () => {
-    if (
-      !(await run(async () => {
-        await sure(tripKeys(tripId), () => api.change(p.id, { role: p.role }));
-        await changed();
-        return true;
-      }, t("Saved")))
-    )
-      changed();
+    const kept = await run(async () => {
+      await sure(tripKeys(tripId), () => api.change(p.id, { role: p.role }));
+      await changed();
+      return true;
+    }, t("Saved"));
+    if (!kept) changed();
   };
-  const setRole = (r: Role) => {
-    if (r === role) return;
-    if (r === "owner" || p.role === "owner") setAsk(r);
-    else act(() => api.change(p.id, { role: r }), t("Saved"));
-  };
-  const state = devices.length
-    ? on
-      ? tn(on, "{n} online", "{n} online")
-      : t("active {when}", { when: ago(devices[0].last_seen ?? devices[0].created_at) })
-    : p.invite
-      ? t("invited")
-      : t("not signed in");
 
   return (
     <article className="prow">
@@ -97,7 +93,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
           {t(ROLE[p.role])}
           {mine ? ` · ${t("you")}` : ""}
         </span>
-        <span className={`pon${on ? " on" : ""}`}>{state}</span>
+        <span className={`pon${onlineNow ? " on" : ""}`}>{presenceOf(p, onlineNow)}</span>
       </button>
       {waiting && (
         <p className="small">
@@ -118,268 +114,87 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
       {stay}
       {open && (
         <div className="pbody">
-          {devices.length > 0 && (
-            <>
-              <h4>{t("Devices: {n} of {max}", { n: devices.length, max: p.max_devices ?? LIMITS.devices.default })}</h4>
-              <ul className="devs">
-                {devices.map((d) => {
-                  const here = online.includes(d.id);
-                  const label = d.device || t("Device");
-                  return (
-                    <li key={d.id}>
-                      <span className={`dot${here ? " on" : ""}`} />
-                      <span className="dname">
-                        {label}
-                        <br />
-                        <span className="small">
-                          {here
-                            ? t("signed in {when} · online now", { when: ago(d.created_at) })
-                            : t("signed in {when} · active {active}", {
-                                when: ago(d.created_at),
-                                active: ago(d.last_seen),
-                              })}
-                        </span>
-                      </span>
-                      {d.id === session ? (
-                        <span className="small">{t("this device")}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn small-btn"
-                          disabled={busy}
-                          aria-label={t("Sign out {device}", { device: label })}
-                          onClick={() =>
-                            act(() => api.signOut(p.id, d.id), t("Signed out {device}", { device: label }))
-                          }
-                        >
-                          {t("Sign out")}
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {devices.filter((d) => d.id !== session).length > 1 && (
-                <button
-                  type="button"
-                  className="btn small-btn"
-                  disabled={busy}
-                  onClick={() => act(() => api.signOut(p.id), t("Signed out"))}
-                >
-                  {mine ? t("Sign out my other devices") : t("Sign out all of them")}
-                </button>
-              )}
-            </>
-          )}
+          <Devices
+            p={p}
+            mine={mine}
+            session={session}
+            busy={busy}
+            signOut={(device) =>
+              device
+                ? act(() => api.signOut(p.id, device.id), t("Signed out {device}", { device: device.label }))
+                : act(() => api.signOut(p.id), t("Signed out"))
+            }
+          />
           {!mine && (
-            <>
-              <h4>{t("Invitation")}</h4>
-              <p className="small">
-                {p.invite
-                  ? t("One is waiting. It works once, until {when}.", { when: until(p.invite.expires_at) })
-                  : devices.length
-                    ? t("Not needed while they are signed in: they can add their own phones with a code.")
-                    : t("They need one to get in.")}
-              </p>
-              {ask === "invite" ? (
-                <div className="rollbox">
-                  {p.role === "owner" && (
-                    <p className="small">
-                      {t(
-                        "For an owner who lost their passkey: with this link {name} creates a new one. Then the old passkeys stop working and their other devices are signed out.",
-                        { name: p.name },
-                      )}
-                    </p>
-                  )}
-                  {offered && (
-                    <>
-                      <p>
-                        <b>
-                          {t(
-                            "This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.",
-                            { name: p.name },
-                          )}
-                        </b>{" "}
-                        {t("Owners can invite and remove people, change the settings and delete places.")}
-                      </p>
-                      <button type="button" className="btn small-btn" disabled={busy} onClick={keepRole}>
-                        {t("Not an owner: keep “{role}”", { role: t(ROLE[p.role]) })}
-                      </button>
-                    </>
-                  )}
-                  {p.invite && <p className="small">{t("The one that is waiting stops working.")}</p>}
-                  <Pick
-                    label={t("Works for")}
-                    value={inviteDays}
-                    options={DAYS.map((n) => [n, days(n)])}
-                    onChange={setInviteDays}
-                  />
-                  <div className="row">
-                    <button type="button" className="btn small-btn primary" disabled={busy} onClick={invite}>
-                      {offered ? t("Make the owner’s invitation") : t("Make the invitation")}
-                    </button>
-                    <button type="button" className="btn small-btn" onClick={() => setAsk(null)}>
-                      {t("Cancel")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="row">
-                  <button type="button" className="btn small-btn" onClick={() => setAsk("invite")}>
-                    {t("New invitation…")}
-                  </button>
-                  {p.invite && (
-                    <button
-                      type="button"
-                      className="btn small-btn"
-                      disabled={busy}
-                      onClick={() => act(() => api.endInvite(p.invite!.id), t("Invitation cancelled"))}
-                    >
-                      {t("Cancel the invitation")}
-                    </button>
-                  )}
-                </div>
-              )}
-            </>
+            <Invitation
+              p={p}
+              asking={ask === "invite"}
+              busy={busy}
+              validFor={inviteDays}
+              onValidFor={setInviteDays}
+              onAsk={() => setAsk("invite")}
+              onMake={invite}
+              onKeepRole={keepRole}
+              onEnd={() => act(() => api.endInvite(p.invite!.id), t("Invitation cancelled"))}
+              onCancel={close}
+            />
           )}
-          <h4>{t("Access")}</h4>
-          <div className="pfields">
-            <Pick
-              label={t("What they can do")}
-              value={ask && ROLES.includes(ask as Role) ? (ask as Role) : role}
-              disabled={busy || lastOwner}
-              options={ROLES.map((r) => [r, t(ROLE[r])])}
-              onChange={setRole}
-            />
-            <Pick
-              label={t("Devices allowed")}
-              value={p.max_devices ?? LIMITS.devices.default}
-              disabled={busy}
-              options={DEVICES.map((n) => [n, String(n)])}
-              onChange={(n) => act(() => api.change(p.id, { max_devices: n }), t("Saved"))}
-            />
-            {langs.length > 1 && (
-              <Pick
-                label={t("Language")}
-                value={p.lang}
-                disabled={busy}
-                options={langs.map((l) => [l.code, l.name])}
-                onChange={(lang) => act(() => api.change(p.id, { lang }), t("Saved"))}
-              />
-            )}
-          </div>
-          <p className="small">
-            {lastOwner
-              ? t("The only owner with a passkey: make someone else an owner before changing this.")
-              : t(ROLE_MEANS[role])}
-          </p>
+          <Access
+            p={p}
+            role={waiting ? "owner" : p.role}
+            asked={isRole(ask) ? ask : null}
+            lastOwner={lastOwner}
+            busy={busy}
+            onAsk={setAsk}
+            change={change}
+          />
           {ask === "owner" && (
-            <div className="rollbox">
-              <p className="small">
-                {t(
-                  "Owners can do everything: invite and remove people, change the settings, delete places. {name} becomes one after creating a passkey, which the app asks for the next time it’s opened (within 7 days).",
-                  { name: p.name },
-                )}
-              </p>
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn small-btn primary"
-                  disabled={busy}
-                  onClick={() => act(() => api.change(p.id, { role: "owner" }), t("Saved"))}
-                >
-                  {t("Make {name} an owner", { name: p.name })}
-                </button>
-                <button type="button" className="btn small-btn" onClick={() => setAsk(null)}>
-                  {t("Cancel")}
-                </button>
-              </div>
-            </div>
+            <ConfirmBox
+              yes={t("Make {name} an owner", { name: p.name })}
+              busy={busy}
+              onYes={() => change({ role: "owner" })}
+              onNo={close}
+            >
+              {t(
+                "Owners can do everything: invite and remove people, change the settings, delete places. {name} becomes one after creating a passkey, which the app asks for the next time it’s opened (within 7 days).",
+                { name: p.name },
+              )}
+            </ConfirmBox>
           )}
-          {ask && ask !== "owner" && ROLES.includes(ask as Role) && (
-            <div className="rollbox">
-              <p className="small">
-                {mine
-                  ? t(
-                      "You will no longer be an owner, and your passkeys for this trip are deleted. Only another owner can undo this.",
-                    )
-                  : t(
-                      "{name} will no longer be an owner, and their passkeys for this trip are deleted. They stay signed in.",
-                      { name: p.name },
-                    )}
-              </p>
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn small-btn danger"
-                  disabled={busy}
-                  onClick={() => act(() => api.change(p.id, { role: ask as Role }), t("Saved"))}
-                >
-                  {t("Change it")}
-                </button>
-                <button type="button" className="btn small-btn" onClick={() => setAsk(null)}>
-                  {t("Cancel")}
-                </button>
-              </div>
-            </div>
+          {isRole(ask) && ask !== "owner" && (
+            <ConfirmBox danger yes={t("Change it")} busy={busy} onYes={() => change({ role: ask })} onNo={close}>
+              {mine
+                ? t(
+                    "You will no longer be an owner, and your passkeys for this trip are deleted. Only another owner can undo this.",
+                  )
+                : t(
+                    "{name} will no longer be an owner, and their passkeys for this trip are deleted. They stay signed in.",
+                    { name: p.name },
+                  )}
+            </ConfirmBox>
           )}
           {ask === "rename" && (
-            <form
-              className="rollbox"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (name.trim() && name.trim() !== p.name) act(() => api.change(p.id, { name }), t("Saved"));
-                else setAsk(null);
-              }}
-            >
-              <label className="pfield">
-                {t("New name")}
-                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus />
-              </label>
-              <div className="row">
-                <button className="btn small-btn primary" disabled={busy}>
-                  {t("Save")}
-                </button>
-                <button type="button" className="btn small-btn" onClick={() => setAsk(null)}>
-                  {t("Cancel")}
-                </button>
-              </div>
-            </form>
+            <Rename name={p.name} busy={busy} onRename={(name) => change({ name })} onCancel={close} />
           )}
           {ask === "remove" && (
-            <div className="rollbox">
-              <p className="small">
-                {t(
-                  "{name} is signed out everywhere now and loses the saved trip. What they added stays, with their name.",
-                  { name: p.name },
-                )}
-              </p>
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn small-btn danger"
-                  disabled={busy}
-                  onClick={() => act(() => api.remove(p.id), t("{name} removed", { name: p.name }))}
-                >
-                  {t("Remove {name}", { name: p.name })}
-                </button>
-                <button type="button" className="btn small-btn" onClick={() => setAsk(null)}>
-                  {t("Keep")}
-                </button>
-              </div>
-            </div>
+            <ConfirmBox
+              danger
+              yes={t("Remove {name}", { name: p.name })}
+              no={t("Keep")}
+              busy={busy}
+              onYes={() => act(() => api.remove(p.id), t("{name} removed", { name: p.name }))}
+              onNo={close}
+            >
+              {t(
+                "{name} is signed out everywhere now and loses the saved trip. What they added stays, with their name.",
+                { name: p.name },
+              )}
+            </ConfirmBox>
           )}
           <Wrong text={problem} />
           {(!ask || ask === "invite") && (
             <div className="row">
-              <button
-                type="button"
-                className="btn small-btn"
-                onClick={() => {
-                  setName(p.name);
-                  setAsk("rename");
-                }}
-              >
+              <button type="button" className="btn small-btn" onClick={() => setAsk("rename")}>
                 {t("Rename…")}
               </button>
               {!mine && !(owns && lastOwner) && (
@@ -392,5 +207,106 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
         </div>
       )}
     </article>
+  );
+}
+
+/** What someone may do, on how many devices, and their language. role: what they are, or are to be with their passkey.
+ *  asked: the role that is being asked about. Making an owner, or ending one, is asked first; the rest is saved at once. */
+function Access({
+  p,
+  role,
+  asked,
+  lastOwner,
+  busy,
+  onAsk,
+  change,
+}: {
+  p: Person;
+  role: Role;
+  asked: Role | null;
+  lastOwner: boolean;
+  busy: boolean;
+  onAsk: (role: Role) => void;
+  change: (what: { role?: Role; max_devices?: number; lang?: string }) => void;
+}) {
+  const t = useT();
+  const langs = useApp((s) => s.langs);
+  const chooseRole = (to: Role) => {
+    if (to === role) return;
+    if (to === "owner" || p.role === "owner") onAsk(to);
+    else change({ role: to });
+  };
+  return (
+    <>
+      <h4>{t("Access")}</h4>
+      <div className="pfields">
+        <Pick
+          label={t("What they can do")}
+          value={asked || role}
+          disabled={busy || lastOwner}
+          options={ROLES.map((r) => [r, t(ROLE[r])])}
+          onChange={chooseRole}
+        />
+        <Pick
+          label={t("Devices allowed")}
+          value={p.max_devices ?? LIMITS.devices.default}
+          disabled={busy}
+          options={DEVICES.map((n) => [n, String(n)])}
+          onChange={(n) => change({ max_devices: n })}
+        />
+        {langs.length > 1 && (
+          <Pick
+            label={t("Language")}
+            value={p.lang}
+            disabled={busy}
+            options={langs.map((l) => [l.code, l.name])}
+            onChange={(lang) => change({ lang })}
+          />
+        )}
+      </div>
+      <p className="small">
+        {lastOwner
+          ? t("The only owner with a passkey: make someone else an owner before changing this.")
+          : t(ROLE_MEANS[role])}
+      </p>
+    </>
+  );
+}
+
+function Rename({
+  name,
+  busy,
+  onRename,
+  onCancel,
+}: {
+  name: string;
+  busy: boolean;
+  onRename: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const [typed, setTyped] = useState(name);
+  return (
+    <form
+      className="rollbox"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (typed.trim() && typed.trim() !== name) onRename(typed);
+        else onCancel();
+      }}
+    >
+      <label className="pfield">
+        {t("New name")}
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={40} autoFocus />
+      </label>
+      <div className="row">
+        <button className="btn small-btn primary" disabled={busy}>
+          {t("Save")}
+        </button>
+        <button type="button" className="btn small-btn" onClick={onCancel}>
+          {t("Cancel")}
+        </button>
+      </div>
+    </form>
   );
 }

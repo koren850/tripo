@@ -1,4 +1,6 @@
 /* The add / edit form. */
+
+/* fields and their labels */
 .form {
   display: flex;
   flex-direction: column;
@@ -62,6 +64,8 @@
   align-items: center;
   font-weight: 400;
 }
+
+/* the photos of a place */
 .galedit {
   display: flex;
   flex-wrap: wrap;
@@ -115,6 +119,8 @@
 .form input[aria-invalid="true"] {
   border-color: var(--danger);
 }
+
+/* where: searching, and what was found */
 .where {
   display: flex;
   flex-direction: column;
@@ -181,6 +187,8 @@
 .where > p.small {
   margin: 0;
 }
+
+/* the chosen spot */
 .spot {
   display: flex;
   gap: var(--s-2);
@@ -212,6 +220,8 @@
   font-size: var(--t-16);
   font-weight: 600;
 }
+
+/* the same place is there already; a draft from before */
 .twin,
 .draft {
   display: flex;
@@ -251,6 +261,8 @@
   color: var(--muted);
   margin-bottom: var(--s-1);
 }
+
+/* its category */
 .catpick {
   display: flex;
   flex-wrap: wrap;
@@ -320,6 +332,8 @@
 .form .toimport {
   min-height: 44px;
 }
+
+/* the bar with Save */
 .formbar {
   position: sticky;
   z-index: 2;
@@ -348,11 +362,12 @@
 .formbar .btn[type="submit"] {
   flex: 1;
 }
+/* a message must not cover Save */
 @media (max-width: 859px) {
   .toast:is(#app:not(.sheet-high):has(.formbar) *) {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
   }
-} /* a message must not cover Save */
+}
 /* choosing the point: the crosshair is the middle of what the sheet or panel leaves free */
 .crosshair {
   position: absolute;
@@ -426,10 +441,11 @@
   text-wrap: balance;
   box-shadow: var(--shadow);
 }
+/* those are for places without a crosshair; by keyboard, what the keys do is shown instead (.bykey) */
 #app:has(.crosshair) :is(#pickHint, .aim),
 #map:focus-visible:not([data-tapped]) ~ .crosshint {
   display: none;
-} /* those are for places without a crosshair; by keyboard, what the keys do is shown instead (.bykey) */
+}
 @media (min-width: 860px) {
   .crosshint {
     left: calc(50% + 217px);
@@ -579,8 +595,9 @@
   scroll-margin-bottom: 88px;
   scroll-margin-top: var(--s-3);
 }
+/* the panel's own corners */
 @media (min-width: 860px) {
   .formbar {
     border-radius: 0 0 var(--r-3) var(--r-3);
   }
-} /* the panel's own corners */
+}

@@ -14,15 +14,14 @@ import { BackBtn } from "./views";
 import { useT } from "../i18n";
 
 /** Re-render every minute (pins expire, "5 min ago" moves on). */
-export function useMinute() {
+function useMinute() {
   const [, set] = useState(0);
   useEffect(() => {
     const i = setInterval(() => set((n) => n + 1), 60_000);
     return () => clearInterval(i);
   }, []);
 }
-/** The way there, in Google Maps. */
-const directions = (m: Meet) =>
+const directionsUrl = (m: Meet) =>
   `https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}&travelmode=${TRIP.travel === "drive" ? "driving" : "walking"}`;
 
 /** The heading of a meeting point. */
@@ -37,36 +36,52 @@ export function MeetHead() {
   );
 }
 
-/** A meeting point that someone shared: who, the note, until when, and the way there. */
-function OpenMeet({ open, canRemove, onRemove }: { open: Meet; canRemove: boolean; onRemove: () => void }) {
+/** A meeting point that someone shared. onRemove: only for who may take it away. */
+function OpenMeet({ m, onRemove }: { m: Meet; onRemove?: () => void }) {
   const t = useT();
   return (
     <div className="meet-open">
       <p>
-        <span className="achip" style={{ background: personColor(open.id) }}>
-          {nameOf(open.id)}
+        <span className="achip" style={{ background: personColor(m.id) }}>
+          {nameOf(m.id)}
         </span>{" "}
-        {t("shared where to meet at {time}", { time: hhmm(open.at) })}
+        {t("shared where to meet at {time}", { time: hhmm(m.at) })}
       </p>
-      {open.note && <p className="meetnote">“{open.note}”</p>}
-      <p className="small">{t("Until {time}", { time: hhmm(open.until) })}</p>
+      {m.note && <p className="meetnote">“{m.note}”</p>}
+      <p className="small">{t("Until {time}", { time: hhmm(m.until) })}</p>
       <div className="row">
-        <a className="btn primary" href={directions(open)} target="_blank" rel="noopener noreferrer">
+        <a className="btn primary" href={directionsUrl(m)} target="_blank" rel="noopener noreferrer">
           {t("Directions")}
         </a>
         <button
           className="btn"
-          onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: open.lat, lng: open.lng } }))}
+          onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: m.lat, lng: m.lng } }))}
         >
           {t("Show on map")}
         </button>
-        {canRemove && (
+        {onRemove && (
           <button className="btn danger" onClick={onRemove}>
             {t("Remove")}
           </button>
         )}
       </div>
     </div>
+  );
+}
+
+/** What is shared now, under the form. */
+function SharedNow({ meets }: { meets: Meet[] }) {
+  const t = useT();
+  return (
+    <>
+      <h4>{t("Shared now")}</h4>
+      {meets.map((m) => (
+        <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
+          📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}
+          {m.note ? ` · ${m.note}` : ""}
+        </button>
+      ))}
+    </>
   );
 }
 
@@ -81,7 +96,7 @@ export default function MeetBody() {
   const role = useApp((s) => s.role);
   const toast = useApp.getState().toast;
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
-  const [how, setHow] = useState<"" | "gps" | "map">(""); // the way chosen to say where
+  const [how, setHow] = useState<"" | "gps" | "map">("");
   const [note, setNote] = useState("");
   const [hours, setHours] = useState(3);
   const [busy, setBusy] = useState(false);
@@ -118,49 +133,50 @@ export default function MeetBody() {
     if (then === visit.current) useApp.setState({ view: "list", meetSel: null });
   };
 
-  const remove = async (id: string) => {
-    const now = visit.current;
-    setRemoving(true);
-    try {
-      await meet.remove(id);
-      toast(t("Removed"));
-      leave(now);
-    } catch {
-      toast(t("That didn’t work. Try again."));
-      if (now === visit.current) setRemoving(false);
-    }
-  };
-  if (open)
-    return <OpenMeet open={open} canRemove={open.id === me || role === "owner"} onRemove={() => remove(open.id)} />;
+  if (open) {
+    const remove = async () => {
+      const now = visit.current;
+      setRemoving(true);
+      try {
+        await meet.remove(open.id);
+        toast(t("Removed"));
+        leave(now);
+      } catch {
+        toast(t("That didn’t work. Try again."));
+        if (now === visit.current) setRemoving(false);
+      }
+    };
+    return <OpenMeet m={open} onRemove={open.id === me || role === "owner" ? remove : undefined} />;
+  }
 
-  /** Share where this phone is. */
-  const takeMyPlace = () => {
+  /** The point is where this phone is. */
+  const fromPosition = () => {
     if (!("geolocation" in navigator)) {
       toast(t("This phone can’t share its location."));
       return;
     }
-    const my = ++turn.current;
+    const mine = ++turn.current;
     setHow("gps");
     setPoint(null);
     useApp.setState({ picking: null }); // one way at a time
     const failed = () => {
-      if (my === turn.current) {
+      if (mine === turn.current) {
         setHow("");
         toast(t("Couldn’t get your location. Pick the point on the map instead."));
       }
     };
     // (a rough position would send everyone to a wrong place)
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (coords.accuracy > ROUGH_M) failed();
-        else if (my === turn.current) setPoint({ lat: coords.latitude, lng: coords.longitude });
+      (p) => {
+        if (p.coords.accuracy > ROUGH_M) failed();
+        else if (mine === turn.current) setPoint({ lat: p.coords.latitude, lng: p.coords.longitude });
       },
       failed,
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
     );
   };
-  /** Choose the point on the map: the next tap there is it. */
-  const pickOnMap = () => {
+  /** The point is where they tap: the drawer goes down for it. */
+  const fromMap = () => {
     turn.current++;
     setHow("map");
     useApp.setState({
@@ -185,17 +201,7 @@ export default function MeetBody() {
       setBusy(false);
     }
   };
-  const shared = meets.length > 0 && (
-    <>
-      <h4>{t("Shared now")}</h4>
-      {meets.map((m) => (
-        <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}
-          {m.note ? ` · ${m.note}` : ""}
-        </button>
-      ))}
-    </>
-  );
+  const shared = meets.length > 0 && <SharedNow meets={meets} />;
   if (role === "viewer")
     return (
       <div className="form meet">
@@ -208,10 +214,10 @@ export default function MeetBody() {
         {t("Drop a pin for everyone: where you are, or any point on the map. It disappears by itself.")}
       </p>
       <div className="row">
-        <button className={`btn${how === "gps" ? " primary" : ""}`} id="meetGps" onClick={takeMyPlace}>
+        <button className={`btn${how === "gps" ? " primary" : ""}`} id="meetGps" onClick={fromPosition}>
           📍 {t("Where I am now")}
         </button>
-        <button className={`btn${how === "map" ? " primary" : ""}`} id="meetPick" onClick={pickOnMap}>
+        <button className={`btn${how === "map" ? " primary" : ""}`} id="meetPick" onClick={fromMap}>
           🗺️ {t("Pick on the map")}
         </button>
       </div>

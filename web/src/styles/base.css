@@ -6,6 +6,8 @@
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* the page */
 html {
   scroll-padding-top: env(safe-area-inset-top, 0px);
   -webkit-text-size-adjust: 100%;
@@ -55,12 +57,14 @@ a {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* lib/focus.ts */
 [data-tapped]:focus-visible {
   outline: 0;
-} /* lib/focus.ts */
+}
+/* a heading gets the focus when its screen opens (lib/focus.ts): there is nothing to press */
 :is(h1, h2, h3)[tabindex="-1"]:focus {
   outline: 0;
-} /* a heading gets the focus when its screen opens (lib/focus.ts): there is nothing to press */
+}
 /* Less motion, for who asked the device for it: everything jumps to its place. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -143,10 +147,11 @@ a {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
+/* once it has slid away */
 .sheet.closed:not(.dragging) :is(.sheethead, .scroll) {
   visibility: hidden;
   transition: visibility 0s var(--slide);
-} /* once it has slid away */
+}
 .sheet.closed .grab span {
   width: 56px;
   background: color-mix(in srgb, var(--ink) 45%, transparent);
@@ -181,6 +186,8 @@ a {
   background: color-mix(in srgb, var(--ink) 28%, transparent);
   margin: 0 auto;
 }
+
+/* the sheet's heading, and rows of choices */
 .sheethead {
   display: flex;
   align-items: center;
@@ -225,10 +232,11 @@ a {
   padding: 0 max(16px, env(safe-area-inset-right, 0px)) var(--s-5) max(16px, env(safe-area-inset-left, 0px));
   overscroll-behavior: contain;
 }
+/* not used in here: without its own values, the style of every card is worked out again at each step of a dragged drawer */
 .scroll {
   --vis: 0px;
   --ty: 0px;
-} /* not used in here: without its own values, the style of every card is worked out again at each step of a dragged drawer */
+}
 @media (min-width: 860px) {
   .sheet {
     transform: none !important;
@@ -264,6 +272,8 @@ a {
   gap: var(--s-2);
   flex-wrap: wrap;
 }
+
+/* buttons */
 .btn {
   min-height: 44px;
   line-height: 1.2;
@@ -293,9 +303,10 @@ a {
   color: var(--muted);
   font-size: var(--t-14);
 }
+/* arrows point the reading direction */
 html[dir="rtl"] .back svg {
   transform: scaleX(-1);
-} /* arrows point the reading direction */
+}
 /* Messages. On a phone they stay off the drawer, so they never cover a form: just above it, or in the strip above it when
    it is up. Beside the list panel on a wide screen. */
 .toast,
@@ -349,6 +360,8 @@ html[dir="rtl"] .back svg {
 .scroll {
   overflow-x: hidden;
 }
+
+/* messages in place of a screen's content */
 .status {
   font-size: var(--t-12);
   color: var(--muted);
@@ -363,6 +376,8 @@ html[dir="rtl"] .back svg {
 .grab {
   position: relative;
 }
+
+/* on the handle: whether this phone is connected and who is here, or what is not sent yet */
 .livedot,
 .syncdot {
   position: absolute;
@@ -471,6 +486,8 @@ html[dir="rtl"] .back svg {
     bottom: 84px;
   }
 }
+
+/* a whole page with one message */
 .signedout {
   position: fixed;
   inset: 0;

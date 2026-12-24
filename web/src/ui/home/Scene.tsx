@@ -5,9 +5,11 @@ import { CATEGORIES } from "../../../../lib/shared.js";
 
 /** Colours to choose from for a trip: those the categories have, so that they belong together. */
 export const COLORS = [...new Set(Object.values(CATEGORIES).flatMap((c) => c.color || []))];
+/** One of them by chance, but always the same for the same words. */
+export const colorFor = (words: string) =>
+  COLORS[[...words].reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
 /** The trip's colour, or always the same one for the same trip. */
-export const colorOf = (trip: { id: string; color?: string }) =>
-  trip.color || COLORS[[...trip.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+export const colorOf = (trip: { id: string; color?: string }) => trip.color || colorFor(trip.id);
 
 const tree = (x: number, y: number, s = 1) => (
   <path

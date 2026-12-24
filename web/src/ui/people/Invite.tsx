@@ -53,15 +53,17 @@ export function AddPerson({
   const t = useT();
   const { busy, problem, run } = useWork();
   const langs = useApp((s) => s.langs);
-  const cur = useApp((s) => s.lang);
+  const current = useApp((s) => s.lang);
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");
-  const [lang, setLang] = useState(cur);
-  const [max, setMax] = useState<number>(LIMITS.devices.default);
-  const [n, setN] = useState<number>(LIMITS.inviteDays.default);
+  const [lang, setLang] = useState(current);
+  const [maxDevices, setMaxDevices] = useState<number>(LIMITS.devices.default);
+  const [validFor, setValidFor] = useState<number>(LIMITS.inviteDays.default);
   const add = async () => {
     const r = await run(() =>
-      sure(tripKeys(tripId), () => peopleApi(tripId).add({ name, role, lang, max_devices: max, days: n })),
+      sure(tripKeys(tripId), () =>
+        peopleApi(tripId).add({ name, role, lang, max_devices: maxDevices, days: validFor }),
+      ),
     );
     if (r) {
       setName("");
@@ -89,8 +91,18 @@ export function AddPerson({
           options={roles(["viewer", "member", "editor", "owner"])}
           onChange={setRole}
         />
-        <Pick label={t("Invitation works for")} value={n} options={DAYS.map((d) => [d, days(d)])} onChange={setN} />
-        <Pick label={t("Devices allowed")} value={max} options={DEVICES.map((d) => [d, String(d)])} onChange={setMax} />
+        <Pick
+          label={t("Invitation works for")}
+          value={validFor}
+          options={DAYS.map((d) => [d, days(d)])}
+          onChange={setValidFor}
+        />
+        <Pick
+          label={t("Devices allowed")}
+          value={maxDevices}
+          options={DEVICES.map((d) => [d, String(d)])}
+          onChange={setMaxDevices}
+        />
         {langs.length > 1 && (
           <Pick label={t("Language")} value={lang} options={langs.map((l) => [l.code, l.name])} onChange={setLang} />
         )}
@@ -105,7 +117,8 @@ export function AddPerson({
 }
 
 const CAPS = [5, 10, 20, 40, 60];
-/** One link for many people. Off until an owner makes one; a new one ends the one before. tick: changes when it may have ended. */
+/** One link for many people. Off until an owner makes one; a new one ends the one before. tick: changes when it may have
+ *  ended. */
 export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: number; changed: () => void }) {
   const t = useT();
   const api = peopleApi(tripId);
@@ -115,13 +128,13 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
   const [shown, setShown] = useState<(NewLink & { asked: number }) | null>(null);
   const [making, setMaking] = useState(false);
   const [role, setRole] = useState<Role>("member");
-  const [n, setN] = useState<number>(LIMITS.inviteDays.default);
+  const [validFor, setValidFor] = useState<number>(LIMITS.inviteDays.default);
   const [cap, setCap] = useState(20);
   useEffect(() => {
     load();
   }, [load, tick]);
   const make = async () => {
-    const r = await run(() => sure(tripKeys(tripId), () => api.groupLink({ role, days: n, max_uses: cap })));
+    const r = await run(() => sure(tripKeys(tripId), () => api.groupLink({ role, days: validFor, max_uses: cap })));
     if (r) {
       setShown({ ...r, asked: asked() });
       setMaking(false);
@@ -168,7 +181,12 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
               options={roles(["viewer", "member", "editor"])}
               onChange={setRole}
             />
-            <Pick label={t("Works for")} value={n} options={DAYS.map((d) => [d, days(d)])} onChange={setN} />
+            <Pick
+              label={t("Works for")}
+              value={validFor}
+              options={DAYS.map((d) => [d, days(d)])}
+              onChange={setValidFor}
+            />
             <Pick
               label={t("For at most")}
               value={cap}

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { peopleApi, tripKeys, type Allow, type Person } from "./api";
 import { sure } from "./sure";
-import { LinkBox, Wrong, useWork } from "./ui";
+import { ConfirmBox, LinkBox, Wrong, useWork } from "./ui";
 
 /** got, asked: of the list (useList), to know whether it is newer than the address shown. */
 export function Assistants({
@@ -42,6 +42,13 @@ export function Assistants({
     }
     changed();
   };
+  const remove = async (p: Person) => {
+    if (await run(() => sure(keys, () => api.remove(p.id)), t("{name} removed", { name: p.name }))) {
+      setAsk(null);
+      setShown((s) => (s?.id === p.id ? null : s));
+    }
+    changed();
+  };
   return (
     <section className="pblock" id="assistants">
       <h3>{t("Connect an assistant")}</h3>
@@ -72,7 +79,28 @@ export function Assistants({
               <br />
               <span className="small">{p.connected ? t("has an address") : t("no address: it can’t get in")}</span>
             </span>
-            {ask?.id !== p.id ? (
+            {ask?.id === p.id && ask.what === "token" && (
+              <ConfirmBox
+                yes={t("Make a new address")}
+                busy={busy}
+                onYes={() => make(p.name, () => api.newToken(p.id))}
+                onNo={() => setAsk(null)}
+              >
+                {t("The old address stops working now. Put the new one into the assistant’s settings.")}
+              </ConfirmBox>
+            )}
+            {ask?.id === p.id && ask.what === "remove" && (
+              <ConfirmBox
+                danger
+                yes={t("Remove {name}", { name: p.name })}
+                busy={busy}
+                onYes={() => remove(p)}
+                onNo={() => setAsk(null)}
+              >
+                {t("Its address stops working now. The places it added stay.")}
+              </ConfirmBox>
+            )}
+            {ask?.id !== p.id && (
               <>
                 <button
                   type="button"
@@ -91,46 +119,6 @@ export function Assistants({
                   {t("Remove…")}
                 </button>
               </>
-            ) : (
-              <div className="rollbox">
-                <p className="small">
-                  {ask.what === "token"
-                    ? t("The old address stops working now. Put the new one into the assistant’s settings.")
-                    : t("Its address stops working now. The places it added stay.")}
-                </p>
-                <div className="row">
-                  {ask.what === "token" ? (
-                    <button
-                      type="button"
-                      className="btn small-btn primary"
-                      disabled={busy}
-                      onClick={() => make(p.name, () => api.newToken(p.id))}
-                    >
-                      {t("Make a new address")}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn small-btn danger"
-                      disabled={busy}
-                      onClick={async () => {
-                        if (
-                          await run(() => sure(keys, () => api.remove(p.id)), t("{name} removed", { name: p.name }))
-                        ) {
-                          setAsk(null);
-                          setShown((s) => (s?.id === p.id ? null : s));
-                        }
-                        changed();
-                      }}
-                    >
-                      {t("Remove {name}", { name: p.name })}
-                    </button>
-                  )}
-                  <button type="button" className="btn small-btn" onClick={() => setAsk(null)}>
-                    {t("Cancel")}
-                  </button>
-                </div>
-              </div>
             )}
           </li>
         ))}
@@ -188,10 +176,11 @@ function Rights({
 }) {
   const t = useT();
   const { busy, problem, run } = useWork();
-  const [wish, setWish] = useState<Allow>({});
-  const waiting = useRef<Allow>({});
-  const saving = useRef(false); // wish: taps not saved yet; waiting: those not even sent
-  const [saved, setSaved] = useState<{ at: number; allow: Allow } | null>(null); // as the last save left it, until the settings of that version are here too
+  const [wish, setWish] = useState<Allow>({}); // taps not saved yet
+  const waiting = useRef<Allow>({}); // those of them that are not even sent
+  const saving = useRef(false);
+  // As the last save left it, until the settings of that version are here too.
+  const [saved, setSaved] = useState<{ at: number; allow: Allow } | null>(null);
   const now = { ...(saved && saved.at > allowAt ? saved.allow : allow), ...wish };
   const set = async (k: keyof Allow, on: boolean) => {
     setWish((w) => ({ ...w, [k]: on }));

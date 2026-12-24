@@ -121,7 +121,8 @@ export function peopleApi(tripId: string) {
     addAssistant: (name: string) =>
       call<{ person: Person; token: string }>("POST", `${at}/people`, { name, role: "assistant" }),
     newToken: (id: string) => call<{ person: { id: string }; token: string }>("POST", `${one(id)}/token`, {}),
-    /** What assistants may do besides adding and changing places. Send only what changes: another owner may have changed the rest. */
+    /** What assistants may do besides adding and changing places. Send only what changes: another owner may have changed
+     *  the rest. */
     allowAssistants: (allow: Allow) =>
       call<{ version: number; data: { assistant?: Allow } }>("PATCH", `${at}/doc/trip/config`, { assistant: allow }),
     signEveryoneOut: (assistants: boolean) =>
