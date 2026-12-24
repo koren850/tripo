@@ -10,9 +10,10 @@ import { field, t as tt, tn, useT } from "../../i18n";
 import { areaOf, around, boxAround, common, middle, offlineSize, outside, union } from "../home/area";
 import { Destination } from "../home/Destination";
 import { mb } from "../home/Move";
+import type { Data } from "./merge";
 import { Trouble, useFields, useSave, useUnsaved } from "./save";
 
-type Data = Record<string, unknown>;
+/** What is set here. offline: the part that "Save map offline" saves, or null for around the places. */
 type Area = { center: LatLng; bounds: Bounds | null; offline: Bounds | null; city?: string };
 const read = (d: Data): Area => {
   const bounds = (d.bounds as Bounds) || null;
@@ -20,48 +21,63 @@ const read = (d: Data): Area => {
   return { center, bounds, offline: (d.offline as { bounds?: Bounds })?.bounds || null };
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Kilometres around the centre, for the offline part. */
 const RADII = [2, 4, 7, 12, 20, 35, 60];
 
-/** The area as a drawing, not a map: nothing is fetched for it. */
-function Picture({ a, places }: { a: Area; places: Place[] }) {
+/** The area as a drawing, not a map: nothing is fetched for it. Its unit is a degree of latitude; the corner is north-west. */
+function Picture({ area, places }: { area: Area; places: Place[] }) {
   const t = useT();
-  if (!a.bounds) return null;
-  const [[s, w], [n, e]] = a.bounds;
-  const k = Math.max(0.1, Math.cos((((s + n) / 2) * Math.PI) / 180));
-  const W = (e - w) * k;
-  const H = n - s;
-  const size = Math.max(W, H * 1.6);
+  if (!area.bounds) return null;
+  const [[south, west], [north, east]] = area.bounds;
+  // A degree of longitude gets shorter towards the poles.
+  const narrowing = Math.max(0.1, Math.cos((((south + north) / 2) * Math.PI) / 180));
+  const x = (lng: number) => (lng - west) * narrowing;
+  const y = (lat: number) => north - lat;
+  const width = x(east);
+  const height = y(south);
+  const size = Math.max(width, height * 1.6); // the picture is 1.6 times as wide as high
   const pad = size * 0.06;
-  const x = (lng: number) => (lng - w) * k;
-  const y = (lat: number) => n - lat;
-  const r = size / 90;
-  const box = (b: Bounds, cls: string) => (
-    <rect
-      className={cls}
-      x={x(b[0][1])}
-      y={y(b[1][0])}
-      width={x(b[1][1]) - x(b[0][1])}
-      height={y(b[0][0]) - y(b[1][0])}
-      rx={r}
-    />
+  const dot = size / 90;
+  const viewBox = [
+    width / 2 - size / 2 - pad,
+    height / 2 - size / 3.2 - pad,
+    size + 2 * pad,
+    size / 1.6 + 2 * pad,
+  ].join(" ");
+  const box = ([[bottom, left], [top, right]]: Bounds, cls: string) => (
+    <rect className={cls} x={x(left)} y={y(top)} width={x(right) - x(left)} height={y(bottom) - y(top)} rx={dot} />
   );
   return (
     <svg
       className="areapic"
-      viewBox={`${W / 2 - size / 2 - pad} ${H / 2 - size / 3.2 - pad} ${size + 2 * pad} ${size / 1.6 + 2 * pad}`}
+      viewBox={viewBox}
       role="img"
       aria-label={t("The map area with its places, and the part that is saved for offline use")}
     >
-      {box(a.bounds, "abox")}
-      {a.offline && box(a.offline, "aoff")}
+      {box(area.bounds, "abox")}
+      {area.offline && box(area.offline, "aoff")}
       {places
         .filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
         .map((p, i) => (
-          <circle key={i} cx={x(p.lng!)} cy={y(p.lat!)} r={isStay(p) ? r * 1.5 : r} fill={col(p.cat)} />
+          <circle key={i} cx={x(p.lng!)} cy={y(p.lat!)} r={isStay(p) ? dot * 1.5 : dot} fill={col(p.cat)} />
         ))}
     </svg>
   );
 }
+
+/** Choices for the offline part, as long as they may be saved: so many km around the centre, but not outside the area. */
+function offlineChoices({ bounds, center }: Area) {
+  if (!bounds) return [];
+  return RADII.flatMap((km) => {
+    const box = common(boxAround(center, km), bounds);
+    if (!box) return [];
+    const { fits, bytes } = offlineSize(box);
+    return fits ? [{ km, box, bytes }] : [];
+  }).filter((choice, i, all) => !i || !same(choice.box, all[i - 1].box));
+}
+/** The size of an offline part that is none of the choices. */
+const sizeText = ({ bytes, fits }: { bytes: number; fits: boolean }) =>
+  fits ? tt("As it is now · about {size} MB", { size: mb(bytes) }) : tt("As it is now: too big to save");
 
 /** Settings → Map area. */
 export function AreaSettings() {
@@ -70,77 +86,57 @@ export function AreaSettings() {
   const all = useApp((x) => x.places);
   const trip = useApp((x) => x.trip);
   const places = useMemo(() => [...all.values()], [all]);
-  const { f: a, setF: setA, sent, answered } = useFields(() => read(s.data));
-  const [pick, setPick] = useState(!s.data.bounds);
-  const dirty = !same(a, read(s.data));
-  const left = a.bounds ? outside(places, a.bounds) : [];
+  const { f: area, setF: setArea, sent, answered } = useFields(() => read(s.data));
+  const [picking, setPicking] = useState(!s.data.bounds); // another town or region
+  const dirty = !same(area, read(s.data));
+  const left = area.bounds ? outside(places, area.bounds) : []; // places that the map would leave out
   useUnsaved(dirty);
   const saved = useMemo(() => planAreas(places, trip)[0], [places, trip]);
-  /** Choices for the offline part, as long as they may be saved. */
-  const sizes = useMemo(
-    () =>
-      !a.bounds
-        ? []
-        : RADII.flatMap((km) => {
-            const b = common(boxAround(a.center, km), a.bounds!);
-            if (!b) return [];
-            const o = offlineSize(b);
-            return o.fits ? [{ km, b, bytes: o.bytes }] : [];
-          }).filter((o, i, l) => !i || !same(o.b, l[i - 1].b)),
-    [a.bounds, a.center],
-  );
-  const chosen = sizes.find((o) => same(o.b, a.offline));
+  const sizes = useMemo(() => offlineChoices(area), [area.bounds, area.center]);
+  const chosen = sizes.find((size) => same(size.box, area.offline));
   const name = (p: Place) => field(p, "name");
-  const include = (b: Bounds) => setA((x) => ({ ...x, bounds: x.bounds ? union(x.bounds, b) : b }));
+  /** Make the area as big as these places need. */
+  const include = (some: Place[]) => {
+    const box = around(some);
+    if (box) setArea((old) => ({ ...old, bounds: old.bounds ? union(old.bounds, box) : box }));
+  };
   const save = async () => {
     sent();
-    const d = await s.save({
-      center: a.center,
-      bounds: a.bounds,
-      offline: a.offline ? { bounds: a.offline } : null,
-      ...(a.city && !s.data.city ? { city: a.city } : {}),
+    const data = await s.save({
+      center: area.center,
+      bounds: area.bounds,
+      offline: area.offline ? { bounds: area.offline } : null,
+      ...(area.city && !s.data.city ? { city: area.city } : {}),
     });
-    if (d) answered(read(d));
+    if (data) answered(read(data));
   };
   return (
     <div className="form" id="areaForm">
-      <Picture a={a} places={places} />
-      {!a.bounds && <p>{t("The map has no area yet, so it shows the whole world.")}</p>}
-      {pick ? (
+      <Picture area={area} places={places} />
+      {!area.bounds && <p>{t("The map has no area yet, so it shows the whole world.")}</p>}
+      {picking ? (
         <>
           <Destination
             label={t("Where to?")}
-            onPick={(p) => {
-              const n = areaOf(p, trip.travel === "drive");
-              setA({
-                center: n.center,
-                bounds: n.bounds,
-                offline: n.offline?.bounds || null,
-                city: p.name.slice(0, 60),
-              });
-              setPick(false);
+            onPick={(found) => {
+              const { center, bounds, offline } = areaOf(found, trip.travel === "drive");
+              setArea({ center, bounds, offline: offline?.bounds || null, city: found.name.slice(0, 60) });
+              setPicking(false);
             }}
           />
-          {!!a.bounds && (
-            <button type="button" className="btn small-btn" onClick={() => setPick(false)}>
+          {!!area.bounds && (
+            <button type="button" className="btn small-btn" onClick={() => setPicking(false)}>
               {t("Cancel")}
             </button>
           )}
         </>
       ) : (
         <div className="row">
-          <button type="button" className="btn" onClick={() => setPick(true)}>
+          <button type="button" className="btn" onClick={() => setPicking(true)}>
             {t("Move it to another place…")}
           </button>
           {places.some((p) => p.lat != null) && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                const b = around(places);
-                if (b) include(b);
-              }}
-            >
+            <button type="button" className="btn" onClick={() => include(places)}>
               {t("Hold all places")}
             </button>
           )}
@@ -158,47 +154,40 @@ export function AreaSettings() {
             {left.length > 3 ? "…" : ""}
           </p>
           <div className="row">
-            <button
-              type="button"
-              className="btn small-btn"
-              onClick={() => {
-                const b = around(left);
-                if (b) include(b);
-              }}
-            >
+            <button type="button" className="btn small-btn" onClick={() => include(left)}>
               {t("Make the area bigger")}
             </button>
           </div>
         </div>
       )}
-      {a.bounds && (
+      {area.bounds && (
         <label>
           {t("Saved for offline use")}
           <select
             id="offsize"
-            value={chosen ? chosen.km : a.offline ? "own" : ""}
+            value={chosen?.km ?? (area.offline ? "own" : "")}
             onChange={(e) => {
-              const o = sizes.find((x) => String(x.km) === e.target.value);
-              if (e.target.value !== "own") setA({ ...a, offline: o ? o.b : null });
+              const size = sizes.find(({ km }) => String(km) === e.target.value);
+              if (e.target.value !== "own") setArea({ ...area, offline: size ? size.box : null });
             }}
           >
             <option value="">{t("Around the places")}</option>
-            {a.offline && !chosen && <option value="own">{sizeText(offlineSize(a.offline))}</option>}
-            {sizes.map((o) => (
-              <option key={o.km} value={o.km}>
-                {t("{km} km around the centre · about {size} MB", { km: o.km, size: mb(o.bytes) })}
+            {area.offline && !chosen && <option value="own">{sizeText(offlineSize(area.offline))}</option>}
+            {sizes.map(({ km, bytes }) => (
+              <option key={km} value={km}>
+                {t("{km} km around the centre · about {size} MB", { km, size: mb(bytes) })}
               </option>
             ))}
           </select>
           <span className="small">{t("Each phone saves it only when its owner presses the button.")}</span>
         </label>
       )}
-      <Trouble s={s} onData={(d, over) => answered({ ...read(d), ...(over ? {} : { city: a.city }) })} />
+      <Trouble s={s} onData={(data, over) => answered({ ...read(data), ...(over ? {} : { city: area.city }) })} />
       <button
         type="button"
         className="btn primary"
         id="areaSave"
-        disabled={s.busy || !dirty || !a.bounds}
+        disabled={s.busy || !dirty || !area.bounds}
         onClick={save}
       >
         {t("Save the area")}
@@ -207,5 +196,3 @@ export function AreaSettings() {
     </div>
   );
 }
-const sizeText = (o: { bytes: number; fits: boolean }) =>
-  o.fits ? tt("As it is now · about {size} MB", { size: mb(o.bytes) }) : tt("As it is now: too big to save");
