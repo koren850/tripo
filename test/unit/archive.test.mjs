@@ -10,8 +10,9 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { ArchiveError, addTexts, cancelImport, exportTrip, importTrip, openArchive, pack, sha256, unpack, zipTo } from "../../lib/archive.js";
-import { LIMITS, parseToken } from "../../lib/schema.js";
+import { LIMITS, PLACE_FIELDS, parseToken } from "../../lib/schema.js";
 import { purgeArchive, routes } from "../../worker/routes/archive.js";
+import { routes as admin } from "../../worker/routes/admin.js";
 import { addBytes, countBytes, getMeta, setMeta, sqliteDb } from "../../worker/trip/db.js";
 import { createTrip } from "../../worker/trip/migrations.js";
 import { activity, list, read, restore, write } from "../../worker/trip/store.js";
@@ -110,6 +111,28 @@ test("round trip: documents, versions, history ids and every photo come back the
   assert.equal(read(b.db, "places", "p2").data.name, "Place 2 – кафе");
   b.write("places/p1", { notes: "New" }, "patch");
   assert.equal(b.db.all("SELECT MAX(id) AS id FROM activity")[0].id, activity(b.db, { limit: 1 })[0].id);
+});
+
+test("every field a place can have, every setting and every other document comes back as it was, also a second time", async () => {
+  const p = "a".repeat(32), q = "b".repeat(32), text = { name: "Café “A”", cat: "food", sub: "local", gmaps: "https://maps.google.com/?q=1", bookUrl: "https://a.example/b", by: "assistant", verified: "2027-01-02" };
+  const of = { string: (k) => text[k] || `${k} – кафе 🎷\n<b>`, boolean: () => true, number: (_k, r) => r.min + 0.25, integer: (_k, r) => r.max, enum: (_k, r) => r.values.at(-1), date: () => "2028-02-29", time: () => "23:59", lang: () => "pt-BR", asset: () => `asset:${p}`,
+    list: (k, r) => (r.of.type === "asset" ? [`asset:${q}`] : k === "reels" ? ["AbC-1"] : ["olga", "gone"]), sources: () => [{ title: "S", url: "https://a.example" }], links: () => [{ url: "https://a.example/x", title: "L", kind: "video" }], credits: () => ({ [p]: { author: "A", license: "CC", source: "https://a.example" } }),
+    open: () => ({ mon: [["09:00", "12:00"], ["20:00", "02:00"]], tue: [], sun: [["00:00", "24:00"]], except: { "2027-12-31": [] } }), extra: () => ({ km: 12.5, level: "hard" }), tr: () => ({ ru: { name: "Кафе", notes: "да" }, he: { about: "קפה" } }) };
+  const place = Object.fromEntries(Object.entries(PLACE_FIELDS).map(([k, r]) => [k, of[r.type](k, r)]));
+  const config = { title: "T", city: "C", start: "2027-12-30", end: "2028-01-02", tz: "Pacific/Kiritimati", center: { lat: -16.5, lng: 179.9 }, bounds: [[-17, 179], [-16, 180]], offline: { bounds: [[-16.9, 179.1], [-16.1, 179.9]] }, local: { ru: { title: "Т", city: "Г" } }, travel: "hike", units: "mi", mapStyle: "topo", color: "#0c6b74", idleDays: 365,
+    assistant: { delete: true, settings: false }, base: "none", categories: { food: { name: "Eat", icon: "🍜", color: "#112233", indoor: false, subs: [["local", "Local", "out"]], tr: { ru: { name: "Еда", subs: { local: "Мест" } } } } }, fields: [{ key: "km", label: "Km", type: "number" }, { key: "level", label: "Level", type: "choice", options: [["easy", "Easy"], ["hard", "Hard"]] }], filters: [{ key: "sea", emoji: "🌊", label: "Sea", tags: ["sea"] }], quick: ["veg"], ideas: [["🍕", "Pizza"]], preset: "nature" };
+  const a = trip("a", { id: "olga", name: "Olga" });
+  a.write("trip/config", config); a.write("trip/brief", { name: "B", text: "Long\ntext", tr: { ru: { text: "Т" } } }); a.write("i18n/pt-BR", { name: "Português", strings: { Add: "Adicionar" } });
+  a.write("places/every.thing:1~x", place); a.write("places/away", { name: "Away" }); a.write("places/away", null, "delete"); a.write("marks/every.thing:1~x.olga", { want: true });
+  const b = trip("b", { id: "me", name: "Me" }), c = trip("c", { id: "you", name: "You" });
+  const one = await openArchive(await exportTrip(a.request)); await importTrip(b.request, one);
+  b.db.run("UPDATE sessions SET passkey_at = ?", b.now);
+  const two = await openArchive(await exportTrip(b.request)); await importTrip(c.request, two);
+  assert.deepEqual([one.skipped, two.skipped], [[], []]);
+  for (const t of [b, c]) { assert.deepEqual(docsOf(t.db), docsOf(a.db)); assert.deepEqual(historyOf(t.db, one.last), historyOf(a.db, one.last)); }
+  const stored = read(c.db, "places", "every.thing:1~x").data;
+  assert.deepEqual(Object.keys(PLACE_FIELDS).filter((k) => JSON.stringify(stored[k]) !== JSON.stringify(place[k])), []);
+  for (const { id, col, doc_id } of historyOf(c.db, one.last)) assert.ok(restore(c.db, { actor: c.actor(), entry: id }).ok, `${col}/${doc_id} can be put back`);
 });
 
 test("the importing owner becomes the archive's owner; the others come without a way in", async () => {
@@ -313,6 +336,18 @@ test("a damaged photo or too little space is found before the trip is closed; an
   }
 });
 
+test("making room, asked for just before an import began, doesn't take the versions that the import brings", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 1, places: 3 }).request)), b = trip("target");
+  let send; const body = new ReadableStream({ start: (c) => { send = () => { c.enqueue(new TextEncoder().encode("{}")); c.close(); }; } });
+  const asked = admin["POST admin/free-space"](new Request("https://trips.example/t/target/api/admin/free-space", { method: "POST", body, duplex: "half" }), { db: b.db, actor: b.actor(), params: { tripId: "target" }, now: b.now, broadcast() {} });
+  await b.post({ key: archive.key, step: "begin", last: archive.last, bytes: archive.bytes });
+  await b.post({ key: archive.key, step: "docs", docs: archive.docs }); await b.post({ key: archive.key, step: "history", rows: archive.history });
+  const versions = () => count(b.db, "activity WHERE data IS NOT NULL"), had = versions();
+  send();
+  assert.deepEqual([(await asked).status, versions()], [403, had]);
+  assert.equal((await importTrip(b.request, archive)).places, 2);
+});
+
 test("cancelling a second import of the same file keeps the history of the first", async () => {
   const archive = await openArchive(await exportTrip(sample({ photos: 2, places: 5 }).request)), b = trip("target");
   await importTrip(b.request, archive);
@@ -324,6 +359,28 @@ test("cancelling a second import of the same file keeps the history of the first
   assert.deepEqual([history(), list(b.db, "places").length], [had, 0]);
   assert.equal((await importTrip(b.request, archive)).places, 4);
   assert.deepEqual(history(), had);
+});
+
+test("another file, begun and given up, moves nothing: the first one still finds its history, and it is not doubled", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 2, places: 5 }).request)), other = await openArchive(await exportTrip(sample({ photos: 0, places: 3 }).request)), b = trip("target");
+  await importTrip(b.request, archive);
+  for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete");
+  const rows = () => b.db.all("SELECT id, at, action, col, doc_id, data FROM activity ORDER BY id"), had = rows();
+  assert.equal((await b.post({ key: other.key, step: "begin", last: other.last, bytes: 0 })).ok, true);
+  assert.equal(await cancelImport(b.request), true);
+  assert.deepEqual(rows(), had);
+  assert.equal((await importTrip(b.request, archive)).places, 4);
+  assert.equal(rows().length, had.length + 1, "only the row that says it was imported");
+});
+
+test("the second import of a file can't be finished with what the first one left", async () => {
+  const archive = await openArchive(await exportTrip(sample({ photos: 0, places: 3 }).request)), b = trip("target"), { key, last, docs, people, history } = archive;
+  await importTrip(b.request, archive);
+  for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete");
+  await b.post({ key, step: "begin", last, bytes: 0 });
+  const finish = { key, step: "finish", people, docs: docs.map((d) => `${d.col}/${d.id}`), media: [], history: history.length };
+  assert.equal((await b.post(finish)).status, 400);
+  assert.equal((await importTrip(b.request, archive)).places, 2);
 });
 
 test("history rows the app could not show, and numbers that can't be counted on from", async () => {

@@ -15,7 +15,7 @@ export function memoryStorage(did = []) {
   const storage = {
     sql: { exec: (sql, ...args) => ({ toArray: () => inner.all(sql, ...args) }) }, transactionSync: (fn) => inner.tx(fn),
     alarm: null, setAlarm: async (at) => { storage.alarm = at; }, getAlarm: async () => storage.alarm,
-    deleteAll: async () => { did.push("erased"); storage.alarm = null; },
+    deleteAll: async () => { did.push("erased"); storage.alarm = null; for (const { name } of inner.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) inner.run(`DROP TABLE ${name}`); },
   };
   return storage;
 }

@@ -9,7 +9,7 @@ const DAY = 86_400_000;
 
 async function trip() {
   const did = [], storage = memoryStorage(did);
-  const registry = { forget: async (id) => { if (registry.down) throw new Error("away"); did.push(`forgot ${id}`); }, down: false };
+  const registry = { forget: async (id) => { if (registry.down) throw new Error("away"); did.push(`forgot ${id}`); }, report: async () => {}, down: false };
   const o = new Trip({ storage, id: { name: "sampletrip" }, getWebSockets: () => [], setWebSocketAutoResponse() {} }, { REGISTRY: { idFromName: () => 1, get: () => registry } });
   return { o, db: o.db, storage, registry, did };
 }

@@ -4,7 +4,7 @@
 // The trip's own object is the truth about a trip; name and status here are a copy.
 import { DurableObject } from "cloudflare:workers";
 import { REGISTRY_SQL, fail } from "../lib/schema.js";
-import { handle } from "./routes/setup.js";
+import { freeSlug, handle } from "./routes/setup.js";
 import { doDb } from "./trip/db.js";
 import { runMigrations } from "./trip/migrations.js";
 
@@ -37,6 +37,15 @@ export class Registry extends DurableObject {
   setName(id, name) { this.db.run("UPDATE trips SET name = ?2 WHERE id = ?1 AND name != ?2", id, name); }
   /** @param {string} id @param {string} status @param {number | null} deletedAt */
   setStatus(id, status, deletedAt) { this.db.run("UPDATE trips SET status = ?, deleted_at = ? WHERE id = ?", status, deletedAt, id); }
+  /** What a trip says about itself once a day: it puts right a message that got lost. One that is not on the list (its
+   *  host deleted it in the moment it was made) comes back on it; one in the trash doesn't, it will be erased.
+   *  @param {string} id @param {{name?: string, city?: string, start?: string, status: string, deletedAt: number | null}} o */
+  report(id, { name, city, start, status, deletedAt }) {
+    if (!this.trip(id) && status !== "deleted") this.add({ id, slug: freeSlug(this, city || name, start), name: name || "", now: Date.now() });
+    const t = this.trip(id);
+    if (t && name) this.setName(id, name);
+    if (t && (t.status !== status || t.deleted_at !== deletedAt)) this.setStatus(id, status, deletedAt);
+  }
   /** Whether a trip has this address now (an old one of another trip may be taken). @param {string} slug @param {string} [but] */
   taken(slug, but = "") { return this.db.all("SELECT 1 FROM slugs WHERE slug = ? AND current = 1 AND trip_id != ?", slug, but).length > 0; }
   /** @param {string} id @param {string} slug checked with okSlug */
@@ -58,10 +67,14 @@ export class Registry extends DurableObject {
       this.setSlug(id, slug);
     });
   }
-  /** The trip's data is about to be erased for good (or was never made). @param {string} id */
-  forget(id) {
-    const { db } = this;
-    db.tx(() => { for (const sql of ["DELETE FROM slugs WHERE trip_id = ?", "DELETE FROM trips WHERE id = ?", "DELETE FROM codes WHERE trip_id = ?"]) db.run(sql, id); });
+  /** The trip's data is about to be erased for good (or was never made: then its address leads again to the trip `before`).
+   *  @param {string} id @param {string} [before] */
+  forget(id, before) {
+    const { db } = this, slug = before && this.trip(id)?.slug;
+    db.tx(() => {
+      for (const sql of ["DELETE FROM slugs WHERE trip_id = ?", "DELETE FROM trips WHERE id = ?", "DELETE FROM codes WHERE trip_id = ?"]) db.run(sql, id);
+      if (slug) db.run("INSERT INTO slugs (slug, trip_id, current) SELECT ?, id, 0 FROM trips WHERE id = ?", slug, before);
+    });
   }
 
   /* ---------- "add this phone" codes ---------- */
