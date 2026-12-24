@@ -77,14 +77,16 @@ export async function setLang(l: Lang) {
   if (l !== "en") getPack(l);
 }
 let turns = 0;
-/** The ready-made texts this phone doesn't have yet. Nothing waits for them. While there are none at all, it is tried again:
- *  with the next connection, and every half minute, because a phone on a hotel's Wi-Fi says that it is online. */
+/** The ready-made texts this phone doesn't have yet. Nothing waits for them. Without a connection it is tried again with
+ *  the next one; and while there are none at all every half minute, because a phone on a hotel's Wi-Fi says that it is online. */
 async function getPack(l: Lang) {
   const turn = turns, got = await newPack(l);
   if (turn !== turns) return;
   if (got) { pack = got; useApp.setState({ dictTick: useApp.getState().dictTick + 1 }); }
-  else if (!Object.keys(pack).length && hasPack(l)) {
-    const again = () => { clearTimeout(timer); removeEventListener("online", again); if (turn === turns) getPack(l); }, timer = setTimeout(again, 30_000);
+  else if (hasPack(l)) {
+    const none = !Object.keys(pack).length;
+    if (!none && navigator.onLine) return;
+    const again = () => { clearTimeout(timer); removeEventListener("online", again); if (turn === turns) getPack(l); }, timer = none ? setTimeout(again, 30_000) : undefined;
     addEventListener("online", again);
   }
 }

@@ -9,6 +9,7 @@ declare const __PACKS__: Record<string, string>;
 const PACKS = typeof __PACKS__ === "undefined" ? {} : __PACKS__;
 const CACHE = "tm-lang";
 const file = (code: string) => `/assets/lang-${code}.json`;
+const urlOf = (code: string) => `${file(code)}?v=${own(PACKS, code)}`;
 const codeOf = (lang: string) => packFor(lang, Object.keys(PACKS));
 export const hasPack = (lang: string) => !!codeOf(lang);
 
@@ -16,13 +17,13 @@ export const hasPack = (lang: string) => !!codeOf(lang);
 export async function savedPack(lang: string): Promise<Strings | null> {
   const code = codeOf(lang);
   if (!code) return null;
-  try { return await (await (await caches.open(CACHE)).match(file(code), { ignoreSearch: true }))?.json() ?? null; } catch { return null; }
+  try { const c = await caches.open(CACHE); return await (await c.match(urlOf(code)) || await c.match(file(code), { ignoreSearch: true }))?.json() ?? null; } catch { return null; }
 }
 /** This version of a language's texts, fetched and kept when the phone doesn't have it. null: it has, or can't get it now. */
 export async function newPack(lang: string): Promise<Strings | null> {
   const code = codeOf(lang);
   if (!code) return null;
-  const url = `${file(code)}?v=${own(PACKS, code)}`, cache = await caches.open(CACHE).catch(() => null);
+  const url = urlOf(code), cache = await caches.open(CACHE).catch(() => null);
   try {
     if (await cache?.match(url)) return null;
     const r = await fetch(url);

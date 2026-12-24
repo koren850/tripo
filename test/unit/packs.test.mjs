@@ -33,3 +33,8 @@ test("a full phone, no connection, a busy server or a hotel's page: the older te
     start(); answer = a; assert.equal(await newPack("he"), null); assert.deepEqual(await savedPack("he"), { Save: "old" });
   }
 });
+test("the app was closed after the new texts were stored and before the old ones went: the new ones count", async () => {
+  start(); kept.set(abs("/assets/lang-he.json?v=new"), Response.json({ Save: "new" }));
+  assert.equal(await newPack("he"), null, "it has them");
+  assert.deepEqual(await savedPack("he"), { Save: "new" });
+});
