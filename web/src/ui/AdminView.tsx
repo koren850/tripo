@@ -5,6 +5,7 @@ import { useApp, type AdminTab } from "../data/store";
 import { HERE } from "../data/here";
 import { rawTripConfig } from "../data/sync";
 import { CATS } from "../lib/places";
+import type { TripCfg } from "../lib/trip";
 import { planAreas } from "../map/offline";
 import { useSavedMap } from "../map/OfflineMap";
 import { locale, t as tt, tk, tn, useT } from "../i18n";
@@ -67,16 +68,30 @@ export function AdminHead() {
   const t = useT();
   const tab = useApp((s) => s.adminTab);
   const from = useApp((s) => s.cameBy);
+  /** The screen that Back leads to. */
+  const before = () => {
+    if (tab === "menu" || from === "list") return t("Places");
+    return from === "trip" ? t("Trip info") : t("Settings");
+  };
   return (
     <>
-      <BackBtn
-        label={tab === "menu" || from === "list" ? t("Places") : from === "trip" ? t("Trip info") : t("Settings")}
-      />
+      <BackBtn label={before()} />
       <h2 id="adminTitle" tabIndex={-1} style={{ textAlign: "end" }}>
         {tab === "menu" ? t("Settings") : t(TITLES[tab])}
       </h2>
     </>
   );
+}
+
+/** The map area and its offline part, in a few words. bytes: about how big that part is, when it is known. */
+function areaText(hasBounds: boolean, bytes?: number) {
+  if (!hasBounds) return tt("Not set: the whole world");
+  return bytes === undefined ? tt("Set") : tt("About {size} MB offline", { size: mb(bytes) });
+}
+/** How distances are shown. */
+function travelText(travel: TripCfg["travel"]) {
+  if (travel === "drive") return tt("Driving");
+  return travel === "hike" ? tt("Hiking") : tt("Walking");
 }
 
 /** What is set now, in a few words. */
@@ -92,14 +107,10 @@ function useNow(): Partial<Record<Screen, string>> {
   return {
     trip: [trip.title, dates(trip, locale())].filter(Boolean).join(" · "),
     cover: `/${HERE.slug}/`,
-    area: !raw.bounds
-      ? tt("Not set: the whole world")
-      : area
-        ? tt("About {size} MB offline", { size: mb(area.estBytes) })
-        : tt("Set"),
+    area: areaText(!!raw.bounds, area?.estBytes),
     look: [
       trip.mapStyle === "topo" ? tt("Outdoors") : tt("Streets"),
-      trip.travel === "drive" ? tt("Driving") : trip.travel === "hike" ? tt("Hiking") : tt("Walking"),
+      travelText(trip.travel),
       trip.units === "mi" ? tt("Miles") : tt("Kilometres"),
     ].join(" · "),
     cats: tn(cats, "{n} category", "{n} categories"),
@@ -109,22 +120,23 @@ function useNow(): Partial<Record<Screen, string>> {
     import: places.size ? tt("Fills a trip that has no places") : tt("Fill this trip from an exported file"),
   };
 }
+/** The list of settings. */
 function Rows() {
   const t = useT();
   const now = useNow();
   const archived = useApp((s) => s.status === "archived");
-  const sec = useApp((s) => s.secUnseen);
+  const unseen = useApp((s) => s.secUnseen); // refused sign-ins, in the history
   const group = (title: string, rows: Screen[]) => (
     <section className="rows">
       <h3>{title}</h3>
       <ul>
-        {rows.map((k) => (
-          <li key={k}>
+        {rows.map((screen) => (
+          <li key={screen}>
             <button
               type="button"
-              id={`at-${k}`}
-              className={k === "danger" ? "bad" : undefined}
-              onClick={() => useApp.setState({ adminTab: k, cameBy: "menu" })}
+              id={`at-${screen}`}
+              className={screen === "danger" ? "bad" : undefined}
+              onClick={() => useApp.setState({ adminTab: screen, cameBy: "menu" })}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -134,13 +146,13 @@ function Rows() {
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
-                dangerouslySetInnerHTML={{ __html: ICONS[k] }}
+                dangerouslySetInnerHTML={{ __html: ICONS[screen] }}
               />
               <span>
-                <b>{t(TITLES[k])}</b>
-                {now[k] && <small>{now[k]}</small>}
+                <b>{t(TITLES[screen])}</b>
+                {now[screen] && <small>{now[screen]}</small>}
               </span>
-              {k === "history" && sec > 0 && <em>{sec}</em>}
+              {screen === "history" && unseen > 0 && <em>{unseen}</em>}
               <i aria-hidden="true" />
             </button>
           </li>
@@ -185,6 +197,7 @@ const SCREENS: Record<Screen, () => ReactNode> = {
   danger: () => <Danger />,
   about: () => <About />,
 };
+
 /** The list of settings, or the one that is open. */
 export default function AdminBody() {
   const t = useT();
