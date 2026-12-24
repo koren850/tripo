@@ -3,6 +3,7 @@ import { ICONS, TEMPLATES } from "../../../lib/schema.js";
 import { OFFLINE, countTiles } from "../../../lib/geo.js";
 import { presetConfig } from "../../../lib/presets.js";
 import { checkTripConfig, isLangCode, tripCategories } from "../../../lib/shared.js";
+import { isObject } from "../../../lib/util.js";
 import { assetJson, packOf } from "../../packs.js";
 import { list, read } from "../../trip/store.js";
 import {
@@ -14,7 +15,6 @@ import {
   failed,
   fit,
   outcome,
-  plain,
   settings,
   stored,
   text,
@@ -24,9 +24,76 @@ import {
 import { instructions } from "../instructions.js";
 
 /** Every English text of the app (the build writes the list), or [] when it can't be read now. */
-async function uiKeys(X) {
-  const keys = await assetJson(X.env, "/i18n-keys.json");
-  return Array.isArray(keys) ? keys : [];
+async function uiTexts(ctx) {
+  const texts = await assetJson(ctx.env, "/i18n-keys.json");
+  return Array.isArray(texts) ? texts : [];
+}
+
+/* ---------- the brief ---------- */
+/** What is wrong with what update_trip_brief was sent, or null. */
+function wrongBrief({ text: whole, append, tr }) {
+  const isText = (value) => typeof value === "string" && !!value.trim();
+  if (whole !== undefined && !isText(whole)) return "text can't be empty";
+  if (append !== undefined && !isText(append)) return "append can't be empty";
+  if (whole !== undefined && append !== undefined) return "send text or append, not both";
+  return whole === undefined && append === undefined && !tr ? "send append, text and/or tr" : null;
+}
+/** The change that adds a part to the brief and to its translations, with notes for the assistant.
+ *  @param {any} before the brief now @param {string} part @param {any} tr the part's translations, as they were sent */
+function appended(before, part, tr) {
+  const join = (old, more) => (old ? `${String(old).trimEnd()}\n${more}` : more);
+  const sent = isObject(tr) ? tr : {};
+  const notes = [];
+  // only a translation that is there can go on; a language without one would get the added part alone
+  const canGoOn = (lang) => !before.text || !!before.tr?.[lang]?.text;
+  const without = Object.keys(sent).filter((lang) => !canGoOn(lang));
+  if (without.length)
+    notes.push(
+      `Not added in ${without.join(", ")}: the brief has no translation there yet. Send the whole text in tr.`,
+    );
+  // a translation nobody sent the added part for gets it in English: one more line must not cost the whole text
+  const there = Object.keys(isObject(before.tr) ? before.tr : {}).filter((lang) => before.tr[lang]?.text);
+  const english = there.filter(
+    (lang) => tr?.[lang] === undefined || (isObject(tr[lang]) && tr[lang].text === undefined),
+  );
+  if (english.length)
+    notes.push(
+      `The added part is in English in ${english.join(", ")}: translate it there (get_trip_brief {lang}, then send that language's whole text in tr, without text or append).`,
+    );
+  /** @type {any} */
+  const body = { ...(tr ? { tr } : {}), text: join(before.text, part) };
+  if (isObject(tr) || (english.length && !tr)) {
+    const longer = Object.entries(sent)
+      .filter(([lang]) => canGoOn(lang))
+      .map(([lang, value]) => [
+        lang,
+        typeof value?.text === "string" ? { ...value, text: join(before.tr?.[lang]?.text, value.text) } : value,
+      ]);
+    const inEnglish = english.map((lang) => [lang, { text: join(before.tr[lang].text, part) }]);
+    body.tr = Object.fromEntries([...longer, ...inEnglish]);
+  }
+  return { body, notes };
+}
+
+/* ---------- the app's texts ---------- */
+/** A language's texts with those that were sent: "" takes one away. skipped: those that can't be a text of the app. */
+function withTexts(now, sent) {
+  const strings = { ...now };
+  const skipped = [];
+  let set = 0;
+  let removed = 0;
+  for (const [english, value] of Object.entries(sent)) {
+    if (english.length > 400 || typeof value !== "string" || value.length > 600) skipped.push(english.slice(0, 80));
+    else if (value === "") {
+      if (!Object.hasOwn(strings, english)) continue;
+      delete strings[english];
+      removed++;
+    } else if (strings[english] !== value) {
+      strings[english] = value;
+      set++;
+    }
+  }
+  return { strings, set, removed, skipped };
 }
 
 /** @type {Record<string, import("../common.js").Tool>} */
@@ -36,14 +103,14 @@ export const trip = {
     description:
       "How this trip map works: data schema for places and the protocol for adding places. Call this first in a session before writing.",
     inputSchema: { type: "object", properties: {} },
-    run(a, X) {
-      const langs = list(X.db, "i18n").map((l) => ({ code: l.id, name: String(l.data.name || l.id) }));
+    run(_args, ctx) {
+      const langs = list(ctx.db, "i18n").map(({ id, data }) => ({ code: id, name: String(data.name || id) }));
       return text(
         instructions({
-          config: settings(X.db),
-          people: travellers(X.db),
-          base: new URL(X.url).origin,
-          me: X.actor.name,
+          config: settings(ctx.db),
+          people: travellers(ctx.db),
+          base: new URL(ctx.url).origin,
+          me: ctx.actor.name,
           langs: [{ code: "en", name: "English" }, ...langs],
         }),
       );
@@ -60,17 +127,19 @@ export const trip = {
         offset: { type: "integer", minimum: 0, description: "for a long brief: start at this character" },
       },
     },
-    run(a, { db }) {
-      const d = read(db, "trip", "brief");
-      const brief = /** @type {any} */ (d?.data || {});
-      const l = a.lang && a.lang !== "en" ? String(a.lang) : null;
-      const all = String((l ? brief.tr?.[l]?.text : brief.text) || "");
-      const from = within(a.offset, 0, all.length, 0);
-      const part = all.slice(from, from + MAX_CHARS).replace(/[\ud800-\udbff]$/, "");
+    run(args, { db }) {
+      const doc = read(db, "trip", "brief");
+      const brief = /** @type {any} */ (doc?.data || {});
+      const lang = args.lang && args.lang !== "en" ? String(args.lang) : null;
+      const all = String((lang ? brief.tr?.[lang]?.text : brief.text) || "");
+      const from = within(args.offset, 0, all.length, 0);
+      const part = all.slice(from, from + MAX_CHARS).replace(/[\ud800-\udbff]$/, ""); // never half of an emoji
       const end = from + part.length;
+      const which = `Version ${doc?.version ?? 0} of the brief${lang ? `, in ${lang}` : ""}`;
+      const goesOn = ` It goes on: call again with offset ${end}. Don't replace the text before you have read all of it.`;
       return stored(
         part || "(empty)",
-        `Version ${d?.version ?? 0} of the brief${l ? `, in ${l}` : ""}: characters ${from} to ${end} of ${all.length}.${end < all.length ? ` It goes on: call again with offset ${end}. Don't replace the text before you have read all of it.` : ""}`,
+        `${which}: characters ${from} to ${end} of ${all.length}.${end < all.length ? goesOn : ""}`,
       );
     },
   },
@@ -87,49 +156,17 @@ export const trip = {
         base_version: BASE_VERSION,
       },
     },
-    run(a, X) {
-      if (a.text !== undefined && (typeof a.text !== "string" || !a.text.trim())) return failed("text can't be empty");
-      if (a.append !== undefined && (typeof a.append !== "string" || !a.append.trim()))
-        return failed("append can't be empty");
-      if (a.text !== undefined && a.append !== undefined) return failed("send text or append, not both");
-      if (a.text === undefined && a.append === undefined && !a.tr) return failed("send append, text and/or tr");
-      const before = /** @type {any} */ (read(X.db, "trip", "brief")?.data || {});
-      const join = (old, more) => (old ? `${String(old).trimEnd()}\n${more}` : more);
-      const body = { ...(a.text !== undefined ? { text: a.text } : {}), ...(a.tr ? { tr: a.tr } : {}) };
-      const notes = [];
-      if (a.append !== undefined) {
-        body.text = join(before.text, a.append);
-        // only a translation that is there can go on; a language without one would get the added part alone
-        const has = (l) => !before.text || !!before.tr?.[l]?.text;
-        const without = Object.keys(plain(a.tr) ? a.tr : {}).filter((l) => !has(l));
-        if (without.length)
-          notes.push(
-            `Not added in ${without.join(", ")}: the brief has no translation there yet. Send the whole text in tr.`,
-          );
-        // a translation nobody sent the added part for gets it in English: one more line must not cost the whole text
-        const there = Object.keys(plain(before.tr) ? before.tr : {}).filter((l) => before.tr[l]?.text);
-        const english = there.filter((l) => a.tr?.[l] === undefined || (plain(a.tr[l]) && a.tr[l].text === undefined));
-        if (english.length)
-          notes.push(
-            `The added part is in English in ${english.join(", ")}: translate it there (get_trip_brief {lang}, then send that language's whole text in tr, without text or append).`,
-          );
-        if (plain(a.tr) || (english.length && !a.tr))
-          body.tr = {
-            ...Object.fromEntries(
-              Object.entries(a.tr || {})
-                .filter(([l]) => has(l))
-                .map(([l, v]) => [
-                  l,
-                  typeof v?.text === "string" ? { ...v, text: join(before.tr?.[l]?.text, v.text) } : v,
-                ]),
-            ),
-            ...Object.fromEntries(english.map((l) => [l, { text: join(before.tr[l].text, a.append) }])),
-          };
-      }
-      return done(X, "brief", change(X, { col: "trip", id: "brief", mode: "patch", body, ...based(a) }), {
-        before,
-        notes,
-      });
+    run(args, ctx) {
+      const wrong = wrongBrief(args);
+      if (wrong) return failed(wrong);
+      const before = /** @type {any} */ (read(ctx.db, "trip", "brief")?.data || {});
+      const { text: whole, append, tr } = args;
+      const { body, notes } =
+        append === undefined
+          ? { body: { ...(whole !== undefined ? { text: whole } : {}), ...(tr ? { tr } : {}) }, notes: [] }
+          : appended(before, append, tr);
+      const written = change(ctx, { col: "trip", id: "brief", mode: "patch", body, ...based(args) });
+      return done(ctx, "brief", written, { before, notes });
     },
   },
   get_trip_config: {
@@ -151,35 +188,33 @@ export const trip = {
         },
       },
     },
-    run(a, { db }) {
-      const d = read(db, "trip", "config");
-      const c = /** @type {any} */ (d?.data || {});
-      const version = `Version ${d?.version ?? 0} of the settings: send it as base_version when you change them.`;
-      const all = Object.entries(c).filter(([k]) => !Array.isArray(a.keys) || a.keys.includes(k));
-      const size = (x) => JSON.stringify(x).length;
+    run(args, { db }) {
+      const doc = read(db, "trip", "config");
+      const version = `Version ${doc?.version ?? 0} of the settings: send it as base_version when you change them.`;
+      const all = Object.entries(doc?.data || {}).filter(
+        ([key]) => !Array.isArray(args.keys) || args.keys.includes(key),
+      );
+      const size = (value) => JSON.stringify(value).length;
       const [key, value] = all.length === 1 ? all[0] : [];
       const items = value && typeof value === "object" ? Object.entries(value) : [];
-      if (items.length && (a.from || size(value) > MAX_CHARS)) {
+      if (items.length && (args.from || size(value) > MAX_CHARS)) {
         // one long setting, some of its items at a time
-        const from = within(a.from, 0, items.length, 0);
+        const from = within(args.from, 0, items.length, 0);
         const part = fit(items.slice(from), Infinity);
         const end = from + part.length;
+        const goesOn = end < items.length ? ` For more, call this again with from: ${end}.` : "";
         return stored(
-          { [key]: Array.isArray(value) ? part.map(([, v]) => v) : Object.fromEntries(part) },
-          `Items ${from} to ${end} of ${items.length} of ${key}.${end < items.length ? ` For more, call this again with from: ${end}.` : ""} It is replaced as a whole: put all the parts together before you send it back.`,
+          { [String(key)]: Array.isArray(value) ? part.map(([, item]) => item) : Object.fromEntries(part) },
+          `Items ${from} to ${end} of ${items.length} of ${key}.${goesOn} It is replaced as a whole: put all the parts together before you send it back.`,
           version,
         );
       }
       // the short ones first, so that one long list doesn't push out the rest
-      const fits = new Set(
-        fit(
-          [...all].sort((x, y) => size(x) - size(y)),
-          Infinity,
-        ).map(([k]) => k),
-      );
-      const left = all.map(([k]) => k).filter((k) => !fits.has(k));
+      const shortFirst = [...all].sort((a, b) => size(a) - size(b));
+      const fitting = new Set(fit(shortFirst, Infinity).map(([name]) => name));
+      const left = all.map(([name]) => name).filter((name) => !fitting.has(name));
       return stored(
-        Object.fromEntries(all.filter(([k]) => fits.has(k))),
+        Object.fromEntries(all.filter(([name]) => fitting.has(name))),
         left.length > 0 &&
           `Too long for one answer, so not here: ${left.join(", ")}. Ask for each on its own with keys.`,
         version,
@@ -250,24 +285,18 @@ export const trip = {
         },
       },
     },
-    run(a, X) {
-      const { name, tr, base_version, ...body } = a; // (not settings)
+    run(args, ctx) {
+      const { name, tr, base_version, ...body } = args; // (not settings)
       if (!Object.keys(body).length) return failed("send one or more settings (see get_trip_config)");
-      const bad = checkTripConfig(body);
-      if (bad) return failed(bad);
-      const r = change(X, { col: "trip", id: "config", mode: "patch", body, ...based(a) });
-      const area = "offline" in body ? /** @type {any} */ (r).data?.offline?.bounds : null;
-      if (r.error || !area) return done(X, "config", r);
-      const n = countTiles(area); // what the offline area costs each phone that saves it
-      return done(X, "config", r, {
-        more: {
-          offlineTiles: n,
-          ...(n > OFFLINE.maxTiles
-            ? {
-                note: `the offline area needs ${n} map tiles; a phone saves at most ${OFFLINE.maxTiles}: make it smaller`,
-              }
-            : {}),
-        },
+      const wrong = checkTripConfig(body);
+      if (wrong) return failed(wrong);
+      const written = change(ctx, { col: "trip", id: "config", mode: "patch", body, ...based(args) });
+      const area = "offline" in body ? /** @type {any} */ (written).data?.offline?.bounds : null;
+      if ("error" in written || !area) return done(ctx, "config", written);
+      const tiles = countTiles(area); // what the offline area costs each phone that saves it
+      const note = `the offline area needs ${tiles} map tiles; a phone saves at most ${OFFLINE.maxTiles}: make it smaller`;
+      return done(ctx, "config", written, {
+        more: { offlineTiles: tiles, ...(tiles > OFFLINE.maxTiles ? { note } : {}) },
       });
     },
   },
@@ -280,17 +309,17 @@ export const trip = {
       properties: { name: { type: "string", enum: TEMPLATES }, base_version: BASE_VERSION },
       required: ["name"],
     },
-    run(a, X) {
-      const body = TEMPLATES.includes(a.name) ? presetConfig(a.name) : null;
+    run(args, ctx) {
+      const body = TEMPLATES.includes(args.name) ? presetConfig(args.name) : null;
       if (!body) return failed(`name: one of ${TEMPLATES.join(", ")}`);
-      const r = change(X, { col: "trip", id: "config", mode: "patch", body, ...based(a) });
-      if (r.error) return done(X, "config", r);
-      const categories = Object.keys(tripCategories(r.data));
-      const { changes, ...what } = outcome(X, "config", r);
-      const lost = list(X.db, "places").filter(
-        (p) => p.data.cat !== "trip" && !categories.includes(String(p.data.cat)),
+      const written = change(ctx, { col: "trip", id: "config", mode: "patch", body, ...based(args) });
+      if ("error" in written) return done(ctx, "config", written);
+      const categories = Object.keys(tripCategories(written.data));
+      const { changes, ...what } = outcome(ctx, "config", written);
+      const lost = list(ctx.db, "places").filter(
+        ({ data }) => data.cat !== "trip" && !categories.includes(String(data.cat)),
       ).length;
-      return text({ ...what, template: a.name, categories, ...(lost ? { placesWithoutCategory: lost } : {}) });
+      return text({ ...what, template: args.name, categories, ...(lost ? { placesWithoutCategory: lost } : {}) });
     },
   },
   list_languages: {
@@ -298,16 +327,16 @@ export const trip = {
     description:
       "The languages this trip's app offers (English is built in), with how much of the app's text each has translated (by the trip, or ready-made with the app).",
     inputSchema: { type: "object", properties: {} },
-    async run(a, X) {
-      const keys = await uiKeys(X);
+    async run(_args, ctx) {
+      const texts = await uiTexts(ctx);
       const langs = await Promise.all(
-        list(X.db, "i18n").map(async ({ id, data }) => {
-          const ready = await packOf(X.env, id);
+        list(ctx.db, "i18n").map(async ({ id, data }) => {
+          const ready = await packOf(ctx.env, id);
           return {
             code: id,
             name: data.name,
-            translated: keys.filter((k) => data.strings?.[k] || ready[k]).length,
-            of: keys.length,
+            translated: texts.filter((english) => data.strings?.[english] || ready[english]).length,
+            of: texts.length,
           };
         }),
       );
@@ -327,25 +356,28 @@ export const trip = {
       },
       required: ["lang"],
     },
-    async run(a, X) {
-      if (!isLangCode(a.lang)) return failed("lang must be a language code, e.g. de or pt-BR");
-      if (a.lang === "en") return failed("English is the app's own language: nothing to translate");
-      const keys = a.missing ? await uiKeys(X) : [];
-      const ready = a.missing ? await packOf(X.env, a.lang) : {};
-      const d = /** @type {any} */ (read(X.db, "i18n", a.lang)?.data || {});
-      const strings = d.strings || {};
-      const all = (a.missing ? keys.filter((k) => !strings[k] && !ready[k]) : Object.keys(strings)).sort();
-      const rest = a.cursor ? all.filter((k) => k > String(a.cursor)) : all;
-      const shown = fit(
-        rest.map((k) => (a.missing ? [k] : [k, strings[k]])),
-        Infinity,
-      );
-      const next = shown.length < rest.length ? { next: shown[shown.length - 1][0] } : {};
+    async run({ lang, missing, cursor }, ctx) {
+      if (!isLangCode(lang)) return failed("lang must be a language code, e.g. de or pt-BR");
+      if (lang === "en") return failed("English is the app's own language: nothing to translate");
+      const texts = missing ? await uiTexts(ctx) : [];
+      const ready = missing ? await packOf(ctx.env, lang) : {};
+      const doc = /** @type {any} */ (read(ctx.db, "i18n", lang)?.data || {});
+      const strings = doc.strings || {};
+      const isMissing = (english) => !strings[english] && !ready[english];
+      const all = (missing ? texts.filter(isMissing) : Object.keys(strings)).sort();
+      const rest = cursor ? all.filter((english) => english > String(cursor)) : all;
+      const rows = rest.map((english) => (missing ? [english] : [english, strings[english]]));
+      const shown = fit(rows, Infinity);
+      const more = shown.length < rest.length;
       return stored(
-        a.missing
-          ? { lang: a.lang, count: all.length, missing: shown.map(([k]) => k), ...next }
-          : { lang: a.lang, name: d.name, count: all.length, strings: Object.fromEntries(shown), ...next },
-        shown.length < rest.length &&
+        {
+          lang,
+          ...(missing ? {} : { name: doc.name }),
+          count: all.length,
+          ...(missing ? { missing: shown.map(([english]) => english) } : { strings: Object.fromEntries(shown) }),
+          ...(more ? { next: shown[shown.length - 1][0] } : {}),
+        },
+        more &&
           `${shown.length} of ${all.length} texts are here. For more, call this again with cursor: the value of "next".`,
       );
     },
@@ -367,43 +399,26 @@ export const trip = {
       },
       required: ["lang"],
     },
-    run(a, X) {
-      if (!isLangCode(a.lang) || a.lang === "en")
+    run({ lang, name: sentName, strings: sent }, ctx) {
+      if (!isLangCode(lang) || lang === "en")
         return failed("lang must be a language code other than en, e.g. de or pt-BR");
-      if (a.strings !== undefined && !plain(a.strings)) return failed("strings: an object {English text: translation}");
-      const cur = /** @type {any} */ (read(X.db, "i18n", a.lang)?.data);
-      const name = (typeof a.name === "string" ? a.name.trim().slice(0, 40) : "") || cur?.name;
+      if (sent !== undefined && !isObject(sent)) return failed("strings: an object {English text: translation}");
+      const doc = /** @type {any} */ (read(ctx.db, "i18n", lang)?.data);
+      const name = (typeof sentName === "string" ? sentName.trim().slice(0, 40) : "") || doc?.name;
       if (!name) return failed("a new language needs its name (in that language)");
-      const strings = { ...cur?.strings };
-      const skipped = [];
-      let set = 0;
-      let removed = 0;
-      for (const [en, v] of Object.entries(a.strings || {})) {
-        if (en.length > 400 || typeof v !== "string" || v.length > 600)
-          skipped.push(en.slice(0, 80)); // not a text of the app
-        else if (v === "") {
-          if (Object.hasOwn(strings, en)) {
-            delete strings[en];
-            removed++;
-          }
-        } else if (strings[en] !== v) {
-          strings[en] = v;
-          set++;
-        }
-      }
-      const r = change(X, { col: "i18n", id: a.lang, mode: "set", body: { name, strings } });
-      return r.error
-        ? done(X, a.lang, r)
-        : text({
-            ok: true,
-            action: r.action,
-            lang: a.lang,
-            version: r.version,
-            translated: Object.keys(strings).length,
-            set,
-            removed,
-            ...(skipped.length ? { skipped: skipped.slice(0, 20) } : {}),
-          });
+      const { strings, set, removed, skipped } = withTexts(doc?.strings, sent || {});
+      const written = change(ctx, { col: "i18n", id: lang, mode: "set", body: { name, strings } });
+      if ("error" in written) return done(ctx, lang, written);
+      return text({
+        ok: true,
+        action: written.action,
+        lang,
+        version: written.version,
+        translated: Object.keys(strings).length,
+        set,
+        removed,
+        ...(skipped.length ? { skipped: skipped.slice(0, 20) } : {}),
+      });
     },
   },
 };
