@@ -131,6 +131,10 @@ export function ChooseFile({ onFile }: { onFile: (a: Archive | null) => void }) 
     if (a) onFile(a);
     if (input.current) input.current.value = "";
   };
+  const label = () => {
+    if (busy) return t("Reading {file}…", { file: name });
+    return name && !problem ? t("Choose another file") : t("Choose the exported file (.zip)");
+  };
   return (
     <>
       <input
@@ -155,13 +159,7 @@ export function ChooseFile({ onFile }: { onFile: (a: Archive | null) => void }) 
         }}
       >
         <Icon n="copy" size={20} />
-        <span>
-          {busy
-            ? t("Reading {file}…", { file: name })
-            : name && !problem
-              ? t("Choose another file")
-              : t("Choose the exported file (.zip)")}
-        </span>
+        <span>{label()}</span>
       </button>
       <Wrong text={problem} />
     </>

@@ -2,7 +2,7 @@
 // device joins it with its owner's invitation, the owner makes their passkey, and a file or a copy is filled in. Each step
 // can be tried again without starting over, also when its answer got lost: the server knows the request (makingId), and
 // this phone may be in the trip already.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ImportResult } from "../../../../lib/archive.js";
 import { myTrips, remember } from "../../data/here";
 import { whyArchive } from "../../data/archive";
@@ -24,6 +24,7 @@ export type Plan = {
   /** The trip it is a copy of. */
   copy?: CopyFrom;
 };
+/** Where it is: making the trip, the owner's passkey, bringing in what goes into it, the invitation for someone else, done. */
 type Step = "making" | "passkey" | "filling" | "link" | "done";
 
 /** How far something is. */
@@ -44,14 +45,15 @@ export function Build({
   onMade?: () => void;
 }) {
   const t = useT();
-  const made = useRef<Made | null>(null);
-  const busy = useRef(false);
-  const op = useRef("");
+  const made = useRef<Made | null>(null); // the trip, once the server has made it
+  const busy = useRef(false); // a step is running: a second press does nothing
+  const op = useRef(""); // the id of the request (makingId)
   const head = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState<Step>("making");
   const [problem, setProblem] = useState<string | null>(null);
   const [photos, setPhotos] = useState({ done: 0, total: 0 });
   const [result, setResult] = useState<ImportResult | null>(null);
+  /** Do a step; what goes wrong is shown, with "Try again". */
   const attempt = useCallback(async (work: () => Promise<void>) => {
     if (busy.current) return;
     busy.current = true;
@@ -77,11 +79,12 @@ export function Build({
       if (!here)
         made.current = await site.create(plan.trip, (op.current ||= makingId(plan.trip))).catch((e) => {
           if (["trip_deleted", "exists"].includes(e.code)) {
+            // that one is gone or taken: the next try makes another
             madeIt();
             op.current = "";
             made.current = null;
             throw new Problem("unavailable");
-          } // that one is gone or taken: the next try makes another
+          }
           throw e;
         });
       const trip = made.current!;
@@ -100,8 +103,8 @@ export function Build({
   // In place of the steps that led here: Back must not come to a form that would make the trip again.
   const go = () => {
     addEventListener("pageshow", (e) => {
-      if (e.persisted) location.reload();
-    }); // (a browser that kept this page as it was)
+      if (e.persisted) location.reload(); // (a browser that kept this page as it was)
+    });
     location.replace(`/${made.current!.slug}/`);
   };
   const fill = () =>
@@ -133,49 +136,14 @@ export function Build({
     head.current?.focus();
   }, [step]); // the button that was pressed is gone: a screen reader goes on here
 
-  const again = (work: () => void): ReactNode =>
-    problem && (
-      <>
-        <p className="pwrong" role="alert">
-          {problem}
-        </p>
-        {made.current && (
-          <p>
-            {step === "filling"
-              ? t("The trip is there, but not everything has arrived. You can also go on later, from its page.")
-              : t("The trip is made, but this phone isn’t signed in to it yet.")}
-          </p>
-        )}
-        <div className="row">
-          <button type="button" className="btn primary" onClick={work}>
-            {t("Try again")}
-          </button>
-          {!made.current ? (
-            <button type="button" className="btn" onClick={onBack}>
-              {t("Back")}
-            </button>
-          ) : step === "filling" ? (
-            <button type="button" className="btn" onClick={go}>
-              {t("Open the trip")}
-            </button>
-          ) : (
-            <button type="button" className="btn" onClick={onHome}>
-              {t("All your trips")}
-            </button>
-          )}
-        </div>
-      </>
-    );
+  const title = plan.trip.name;
   if (step === "link")
     return (
-      <section className="step">
-        <h1 ref={head} tabIndex={-1}>
-          {t("“{title}” is ready", { title: plan.trip.name })}
-        </h1>
+      <Screen heading={head} title={t("“{title}” is ready", { title })}>
         <LinkBox
           title={t("Invitation for {name}", { name: plan.trip.owner })}
           link={made.current!.join}
-          message={t("You’re the owner of the trip “{title}”. Open this link to start:", { title: plan.trip.name })}
+          message={t("You’re the owner of the trip “{title}”. Open this link to start:", { title })}
           scan
           onDone={onHome}
         >
@@ -186,14 +154,11 @@ export function Build({
             })}
           </p>
         </LinkBox>
-      </section>
+      </Screen>
     );
   if (step === "passkey")
     return (
-      <section className="step">
-        <h1 ref={head} tabIndex={-1}>
-          {t("“{title}” is ready", { title: plan.trip.name })}
-        </h1>
+      <Screen heading={head} title={t("“{title}” is ready", { title })}>
         <p className="lead">{t("One last step: make your key to it.")}</p>
         <PasskeyCard
           need="create"
@@ -202,14 +167,11 @@ export function Build({
           onUnsure={perhaps}
           later={plan.fill ? undefined : go}
         />
-      </section>
+      </Screen>
     );
   if (step === "done" && result)
     return (
-      <section className="step">
-        <h1 ref={head} tabIndex={-1}>
-          {result.alreadyImported ? t("This file is already here") : t("Everything is in")}
-        </h1>
+      <Screen heading={head} title={result.alreadyImported ? t("This file is already here") : t("Everything is in")}>
         <p className="lead">
           {tn(result.places, "{n} place", "{n} places")} · {tn(Math.ceil(result.media / 2), "{n} photo", "{n} photos")}
         </p>
@@ -219,16 +181,21 @@ export function Build({
         <button type="button" className="btn primary big" onClick={go}>
           {t("Open the trip")}
         </button>
-      </section>
+      </Screen>
     );
+  const filling = step === "filling";
+  /** Beside "Try again": where else to go from here. */
+  const wayOut = () => {
+    if (!made.current) return { label: t("Back"), to: onBack };
+    return filling ? { label: t("Open the trip"), to: go } : { label: t("All your trips"), to: onHome };
+  };
   return (
-    <section className="step" aria-busy={!problem}>
-      <h1 ref={head} tabIndex={-1}>
-        {step === "filling"
-          ? t("Filling “{title}”…", { title: plan.trip.name })
-          : t("Making “{title}”…", { title: plan.trip.name })}
-      </h1>
-      {!problem && step === "filling" && (
+    <Screen
+      heading={head}
+      title={filling ? t("Filling “{title}”…", { title }) : t("Making “{title}”…", { title })}
+      busy={!problem}
+    >
+      {!problem && filling && (
         <>
           <p role="status">{photos.total ? t("Photos: {done} of {total}", photos) : t("Places…")}</p>
           <Bar {...photos} label={t("Photos")} />
@@ -236,7 +203,50 @@ export function Build({
         </>
       )}
       {!problem && step === "making" && <Bar done={0} total={0} label={t("Loading…")} />}
-      {again(step === "filling" ? fill : make)}
+      {problem && (
+        <>
+          <p className="pwrong" role="alert">
+            {problem}
+          </p>
+          {made.current && (
+            <p>
+              {filling
+                ? t("The trip is there, but not everything has arrived. You can also go on later, from its page.")
+                : t("The trip is made, but this phone isn’t signed in to it yet.")}
+            </p>
+          )}
+          <div className="row">
+            <button type="button" className="btn primary" onClick={filling ? fill : make}>
+              {t("Try again")}
+            </button>
+            <button type="button" className="btn" onClick={wayOut().to}>
+              {wayOut().label}
+            </button>
+          </div>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+/** The frame of every step here. heading: takes the focus when the step changes. */
+function Screen({
+  heading,
+  title,
+  busy,
+  children,
+}: {
+  heading: RefObject<HTMLHeadingElement | null>;
+  title: string;
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className="step" aria-busy={busy}>
+      <h1 ref={heading} tabIndex={-1}>
+        {title}
+      </h1>
+      {children}
     </section>
   );
 }
