@@ -178,7 +178,7 @@ function nextDoc({ actor, col, id, mode, sent, prev, now }) {
   return next;
 }
 
-/** @param {string} mode @param {Doc | null} prev @param {Doc | null} next @returns {Written["action"]} */
+/** What the history calls this write. @param {string} mode @param {Doc | null} prev @param {Doc | null} next @returns {Written["action"]} */
 function actionOf(mode, prev, next) {
   if (mode === "restore") return "restore";
   if (!next) return "delete";

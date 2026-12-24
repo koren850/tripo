@@ -443,7 +443,7 @@ export function badDays(days = LIMITS.inviteDays.default) {
   const { min, max } = LIMITS.inviteDays;
   return isWhole(days, min, max) ? null : fail("invalid_argument", `days: ${min} to ${max}`);
 }
-/** @param {unknown} value @param {number} min @param {number} max */
+/** Whether it is a whole number from min to max. @param {unknown} value @param {number} min @param {number} max */
 const isWhole = (value, min, max) =>
   Number.isInteger(value) && /** @type {number} */ (value) >= min && /** @type {number} */ (value) <= max;
 
@@ -467,8 +467,9 @@ export function makeInvite(db, { by, now, tokenHash, person, role, days = LIMITS
   const invite = { by, now, tokenHash, expiresAt: now + /** @type {number} */ (days) * DAY_MS };
   return role === undefined ? invitePerson(db, person, invite) : inviteGroup(db, role, max_uses, invite);
 }
-/** @typedef {{by: Who, now: number, tokenHash: string, expiresAt: number}} NewInvite */
-/** @param {DB} db @param {unknown} role @param {unknown} maxUses @param {NewInvite} invite */
+/** What both kinds of invitation need. @typedef {{by: Who, now: number, tokenHash: string, expiresAt: number}} NewInvite */
+/** The group link: whoever has it joins with this role. The one before it ends.
+ *  @param {DB} db @param {unknown} role @param {unknown} maxUses @param {NewInvite} invite */
 function inviteGroup(db, role, maxUses, invite) {
   const { by, now, expiresAt } = invite;
   const uses = maxUses ?? GROUP_USES.default;
@@ -492,7 +493,7 @@ function inviteGroup(db, role, maxUses, invite) {
 /** Who the history names for the group link. */
 const GROUP = { id: "group", name: "group" };
 
-/** @param {DB} db @param {unknown} personId @param {NewInvite} invite */
+/** An invitation for one person, once. The one they had ends. @param {DB} db @param {unknown} personId @param {NewInvite} invite */
 function invitePerson(db, personId, invite) {
   const { by, now, expiresAt } = invite;
   const person = typeof personId === "string" ? personOf(db, personId) : undefined;
@@ -509,7 +510,8 @@ function invitePerson(db, personId, invite) {
     return { id, person, expires_at: expiresAt };
   });
 }
-/** @param {DB} db @param {NewInvite} invite @param {{personId?: string | null, role?: string | null, enroll?: number, uses: number}} o
+/** Write an invitation down. personId, or role for the group link. enroll: 1 for an owner's.
+ *  @param {DB} db @param {NewInvite} invite @param {{personId?: string | null, role?: string | null, enroll?: number, uses: number}} o
  *  @returns {string} its id */
 function saveInvite(db, { now, tokenHash, expiresAt }, { personId = null, role = null, enroll = 0, uses }) {
   const id = crypto.randomUUID();

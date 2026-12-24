@@ -53,11 +53,11 @@ const answer = (result) =>
   Response.json(result, { status: result.error ? result.status : 200, headers: { "Cache-Control": "no-store" } });
 const refuse = (error, message) => answer(fail(error, message));
 
-/** @param {DB} db @param {string} k */
+/** A meta value that is JSON, or null. @param {DB} db @param {string} k */
 const getJson = (db, k) => JSON.parse(getMeta(db, k) || "null");
 /** The one number that a query named n gives. @param {DB} db @param {string} sql @param {unknown[]} args */
 const numberOf = (db, sql, ...args) => Number(/** @type {any} */ (db.all(sql, ...args)[0]).n);
-/** @param {DB} db @param {string} from a table and a condition @param {unknown[]} args */
+/** How many rows there are. @param {DB} db @param {string} from a table and a condition @param {unknown[]} args */
 const count = (db, from, ...args) => numberOf(db, `SELECT COUNT(*) AS n FROM ${from}`, ...args);
 const hasPlaces = (db) => count(db, "docs WHERE col = 'places' AND deleted = 0") > 0;
 
@@ -175,6 +175,7 @@ async function importToken(_req, ctx) {
   return answer({ token, until });
 }
 
+/** The import token of a request, or undefined: then it is the owner's own device. */
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.headers.get("authorization") || "")?.[1];
 /** Part of the object's daily purge. @param {DB} db @param {number} now */
 export function purgeArchive(db, now) {
@@ -206,7 +207,7 @@ async function importer(req, ctx) {
   };
 }
 
-/** @param {Request} req @param {Ctx} ctx */
+/** POST import: one step of an import, or some photos. @param {Request} req @param {Ctx} ctx */
 async function importTrip(req, ctx) {
   const { db, now } = ctx;
   const importerNow = await importer(req, ctx);

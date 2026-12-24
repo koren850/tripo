@@ -5,7 +5,7 @@ import { DOC_COLLECTIONS } from "../../lib/schema.js";
 import { answerWrite, callerNow, readJson, readOpId, refuse } from "../http.js";
 import { write } from "../trip/store.js";
 
-/** @param {"set" | "patch" | "delete"} method @returns {import("../../lib/schema.js").Handler} */
+/** The handler of one way to change a document. @param {"set" | "patch" | "delete"} method @returns {import("../../lib/schema.js").Handler} */
 const handle = (method) => async (req, ctx) => {
   const col = /** @type {import("../../lib/schema.js").Collection} */ (ctx.params.col);
   const { id } = ctx.params;

@@ -24,7 +24,8 @@ import {
 /** Who changes whom, and when: what most functions of trip/people.js take. */
 const about = (ctx) => ({ by: ctx.actor, now: ctx.now, id: ctx.params.id });
 
-/** @type {Parameters<typeof ownerRoute>[0]["change"]} */
+/** Add a person with an invitation, or an assistant with a connector token.
+ *  @type {Parameters<typeof ownerRoute>[0]["change"]} */
 const add = ({ db, actor: by, now }, { body, token, hash, req }) =>
   db.tx(() => {
     const isAssistant = body.role === "assistant";

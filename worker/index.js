@@ -48,7 +48,7 @@ async function look(req, env, id, slug) {
   const current = slug === undefined ? ((await registry(env).trip(id))?.slug ?? null) : slug;
   return { ...rest, slug: current, cookie };
 }
-/** @param {Response} res @param {({cookie: string | null} | null)[]} looks what look() returned */
+/** Send the cookies again that are due. @param {Response} res @param {({cookie: string | null} | null)[]} looks what look() returned */
 function withCookies(res, looks) {
   for (const seen of looks) if (seen?.cookie) res.headers.append("Set-Cookie", seen.cookie);
   return res;

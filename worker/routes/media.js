@@ -89,7 +89,7 @@ const findPhoto = (db, id) =>
       id.slice(0, 32),
     )[0]
   );
-/** @param {DB} db @param {string} id @returns {ArrayBuffer} */
+/** A photo's bytes. @param {DB} db @param {string} id @returns {ArrayBuffer} */
 const bytesOf = (db, id) => /** @type {any} */ (db.all("SELECT data FROM blobs WHERE id = ?", id)[0]).data;
 
 /** @type {Handler} */

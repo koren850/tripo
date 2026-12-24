@@ -27,7 +27,7 @@ const COMMONS = "commons.wikimedia.org";
 const isCommonsUrl = (url) =>
   ["upload.wikimedia.org", "thumb.wikimedia.org"].includes(url.hostname) &&
   url.pathname.startsWith("/wikipedia/commons/");
-/** @param {string | undefined} list the variable PHOTO_HOSTS; "*.example.net": every name under it */
+/** The other sites that photos may come from. @param {string | undefined} list the variable PHOTO_HOSTS; "*.example.net": every name under it */
 const hostsFrom = (list) =>
   String(list || "")
     .toLowerCase()
