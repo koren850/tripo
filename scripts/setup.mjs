@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// npm run setup: put the app on your own Cloudflare account, the first time. It signs you in (in the browser), makes the
-// setup secret, builds the app and sends it. Afterwards `npm run deploy` is enough. The steps are in main(), at the end.
+// npm run setup: put the app on your own Cloudflare account, the first time. It asks for the site's name, signs you in (in
+// the browser), makes the setup secret, builds the app and sends it. Afterwards `npm run deploy` is enough. The steps are
+// in main(), at the end.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -32,23 +33,7 @@ function lookForSite() {
   return { is: /not found|does not exist|10007/i.test(said) ? "no site" : "unknown", said };
 }
 
-/* ---------- step 1: the account ---------- */
-/** Sign in, if needed. Gives the accounts this person can use. */
-function signIn() {
-  let whoami = wrangler(["whoami", "--json"]);
-  if (whoami.status !== 0) {
-    console.log("     Your browser opens: sign in and press Allow.");
-    if (wrangler(["login"], { ask: true }).status !== 0)
-      sayAndStop("Not signed in to Cloudflare. Run npm run setup again.");
-    whoami = wrangler(["whoami", "--json"]);
-  }
-  try {
-    return JSON.parse(whoami.stdout).accounts || [];
-  } catch {
-    return []; // wrangler says what is wrong, in the next step
-  }
-}
-
+/* ---------- questions ---------- */
 /** Ask until check() accepts a line; undefined when there is nobody to answer. */
 const question = (text, check) =>
   new Promise((answer) => {
@@ -67,10 +52,58 @@ const question = (text, check) =>
     terminal.prompt();
   });
 
+/* ---------- the site's name ---------- */
+const CONFIG_FILE = join(ROOT, "wrangler.jsonc");
+/** The name in wrangler.jsonc as the project comes. Another one there was chosen by somebody. */
+const DEFAULT_NAME = "tripopotamus";
+/** The line of the name: the first "name" in the file that begins a line. ("name" of a binding is inside its line.) */
+const NAME_LINE = /^(\s*"name":\s*")([^"]*)(")/m;
+/** What Cloudflare takes as the first part of an address. */
+const SITE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/** Ask for the name and write it into wrangler.jsonc. Passkeys belong to the address it becomes a part of, so it has to be
+ *  right before the first one is made. Not asked: without a terminal, and when the name was changed already. */
+async function chooseName() {
+  const config = readFileSync(CONFIG_FILE, "utf8");
+  if (!process.stdin.isTTY || NAME_LINE.exec(config)?.[2] !== DEFAULT_NAME) return;
+  console.log(
+    "The name becomes part of your site's address. Choose one you will keep: passkeys belong to the address.",
+  );
+  const name = await question(`Name of your site (part of its address) [${DEFAULT_NAME}]: `, (line) => {
+    const wanted = line.toLowerCase() || DEFAULT_NAME;
+    if (SITE_NAME.test(wanted)) return wanted;
+    console.log("  Letters a to z, digits and hyphens, up to 63, with a letter or digit first and last.");
+  });
+  if (!name) sayAndStop("No name chosen, and nothing was sent. Run npm run setup again.");
+  if (name !== DEFAULT_NAME) {
+    writeFileSync(
+      CONFIG_FILE,
+      config.replace(NAME_LINE, (_line, start, _old, end) => start + name + end),
+    );
+    console.log(`     "${name}" is now the name in wrangler.jsonc.`);
+  }
+}
+
+/* ---------- step 1: the account ---------- */
+/** Sign in, if needed. Gives the accounts this person can use. */
+function signIn() {
+  let whoami = wrangler(["whoami", "--json"]);
+  if (whoami.status !== 0) {
+    console.log("     Your browser opens: sign in and press Allow.");
+    if (wrangler(["login"], { ask: true }).status !== 0)
+      sayAndStop("Not signed in to Cloudflare. Run npm run setup again.");
+    whoami = wrangler(["whoami", "--json"]);
+  }
+  try {
+    return JSON.parse(whoami.stdout).accounts || [];
+  } catch {
+    return []; // wrangler says what is wrong, in the next step
+  }
+}
+
 /** The account in the environment or in wrangler.jsonc, if somebody put one there. */
 const presetAccountId = () =>
-  process.env.CLOUDFLARE_ACCOUNT_ID ||
-  /^\s*"account_id":\s*"(\w+)"/m.exec(readFileSync(join(ROOT, "wrangler.jsonc"), "utf8"))?.[1];
+  process.env.CLOUDFLARE_ACCOUNT_ID || /^\s*"account_id":\s*"(\w+)"/m.exec(readFileSync(CONFIG_FILE, "utf8"))?.[1];
 
 /**
  * Which account the site is for. Someone can belong to several (a client's, an employer's). Wrangler can only ask which
@@ -98,9 +131,10 @@ async function chooseAccount(accounts) {
 function refuseExistingSite() {
   const site = lookForSite();
   if (site.is === "yes")
-    sayAndStop(`This account has the site already, with its setup secret.
+    sayAndStop(`This account has a site with this name already, with its setup secret.
   To send a new version:         npm run deploy
   To choose a new setup secret:  npx wrangler secret put SETUP_SECRET
+  To make another site beside it: change "name" in wrangler.jsonc, then npm run setup
 Did an earlier try stop before you saw the secret? Then do both: first choose a new one, of 20 characters or more, and
 keep it in your password manager. Then run npm run deploy.`);
   if (site.is === "unknown")
@@ -116,6 +150,11 @@ async function buildApp() {
 }
 
 /* ---------- step 3: sending it ---------- */
+/** What people need to know of the setup secret (it is used up by the passkey it makes: worker/routes/setup.js). The same
+ *  words are in package.json, .dev.vars.example and docs/MIGRATE.md. */
+const ABOUT_SECRET = `It works once, for your first passkey. Then add a second passkey on another device. If you lose them all, set a new
+secret at Cloudflare and open /setup again. Until you have used it, don't show it to anyone.`;
+
 /** The site's address, from the file in which wrangler notes what it did. Throws when there is no such file. */
 function addressIn(outputFile) {
   const deploy = readFileSync(outputFile, "utf8")
@@ -173,6 +212,8 @@ It is shown only this once. Save it in your password manager now:
 
   ${secret}
 
+${ABOUT_SECRET}
+
 Then run:  npm run deploy${accountHint}
 If that asks to register a workers.dev subdomain, answer yes and choose any name. It prints your address. Open that
 address with /setup at the end, paste the setup secret, press Continue, and create your passkey.${ifClosed}`);
@@ -186,17 +227,19 @@ Your setup secret, shown only this once. Save it in your password manager now:
 
   ${secret}
 
+${ABOUT_SECRET}
+
 Next:
   1. Open ${address || "<your address>"}/setup, paste the setup secret, press Continue, and create your passkey.
      (A new address can need a minute or two before it answers.)
   2. Make your first trip.
 
-With the setup secret you can always get back in. Whoever has it can manage your site, so don't send it to anyone.
 To send a new version later: npm run deploy${accountHint}`);
 }
 
 async function main() {
   checkTools();
+  await chooseName();
 
   console.log("1/3  Your Cloudflare account (free: https://dash.cloudflare.com/sign-up)");
   const accounts = signIn();

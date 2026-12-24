@@ -28,9 +28,15 @@ const tryGit = (...args) => spawnSync("git", args, { cwd, encoding: "utf8", maxB
 /** Where a release of the project is kept in this copy, apart from the copy's own tags. */
 const releaseRef = (tag) => `refs/upstream/${tag}`;
 
-function refuseUnusableFolder() {
+/** address: where a copy of the project comes from. */
+function refuseUnusableFolder(address) {
   if (tryGit("rev-parse", "--git-dir").status !== 0)
-    stop("This folder is not a git repository. Get your copy with git clone, then run this in it.");
+    stop(`This folder can't be updated: it has no git history (a ZIP comes without one). Get your copy with git clone:
+
+  git clone ${address}
+
+Is your site online already? Then take the line "name" of wrangler.jsonc over from this folder: it is part of your site's
+address. From then on, npm run update works in the new folder.`);
   if (git("status", "--porcelain"))
     stop(
       'Some files here have changes that are not saved in git. Commit them first (git add -A && git commit -m "My changes"), or undo them.',
@@ -71,7 +77,11 @@ function releasesOf(upstream) {
 /** The release to go to. Ends the script when there is nothing to do. wanted: the one asked for, if any. */
 function chooseRelease(releases, from, wanted) {
   const to = wanted || releases.at(-1);
-  if (!to || !releases.includes(to)) stop(wanted ? `There is no release ${wanted}.` : "There is no release yet.");
+  if (!to) {
+    console.log("Nothing newer has been released yet. You are up to date.");
+    process.exit(0);
+  }
+  if (!releases.includes(to)) stop(`There is no release ${to}.`);
   if (order(to) <= order(from)) {
     console.log(`You have ${from}. ${wanted ? `${to} is not newer.` : "That is the newest."}`);
     process.exit(0);
@@ -131,11 +141,12 @@ function main() {
   const keep = args.includes("--keep");
   const wanted = args.find((arg) => !arg.startsWith("--"));
   if (wanted && !RELEASE.test(wanted)) stop("A release looks like v2.1.0");
-  refuseUnusableFolder();
-
   const { version, repository } = JSON.parse(readFileSync(`${cwd}/package.json`, "utf8"));
   const from = `v${version}`;
-  const upstream = process.env.UPSTREAM || repository.url.replace(/^git\+/, "");
+  const address = repository.url.replace(/^git\+/, "");
+  refuseUnusableFolder(address);
+
+  const upstream = process.env.UPSTREAM || address;
   const to = chooseRelease(releasesOf(upstream), from, wanted);
   fetchReleases(upstream, from, to);
 

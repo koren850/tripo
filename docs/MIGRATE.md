@@ -32,13 +32,14 @@ owner takes a passkey.
 
 ## 1. The new site
 **Settle its address first.** Passkeys, sign-ins and installed apps belong to one address: a new Worker name or domain
-later means new passkeys and invitations. The name is `name` in `wrangler.jsonc`.
+later means new passkeys and invitations. `npm run setup` asks for the name and writes it to `name` in `wrangler.jsonc`.
 ```sh
 npm ci
-npm run setup                                               # prints the address and the setup secret
+npm run setup                                               # asks for the name, prints the address and the setup secret
 SITE=https://tripopotamus.example.workers.dev               # the address it printed
 ```
-Save the setup secret in a password manager: it is the way back in for the host.
+Save the setup secret in a password manager. It works once, for your first passkey. Then add a second passkey on another
+device. If you lose them all, set a new secret at Cloudflare and open `/setup` again.
 
 ## 2. The backup
 Ask everyone to open the old app once with a connection, so that no edit is still waiting on a phone.

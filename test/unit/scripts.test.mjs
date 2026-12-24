@@ -161,7 +161,7 @@ test("npm run setup: a site that was sent but not finished never leaves its secr
   setup("halfway");
   assert.match(
     setup("halfway", { again: true }).stderr,
-    /has the site already[\s\S]*before you saw the secret[\s\S]*npm run deploy/,
+    /has a site with this name already[\s\S]*before you saw the secret[\s\S]*npm run deploy/,
   );
   const r = setup("refused");
   const { secret } = r.calls.find((c) => c.a[0] === "deploy");
@@ -215,6 +215,65 @@ test("npm run setup: with several accounts it asks for one, and uses it everywhe
   assert.equal(none.status, 1);
   assert.match(none.stderr, /No account chosen/);
   assert.ok(!none.calls.some((c) => c.a[0] === "deploy"));
+});
+
+test("npm run setup asks for the site's name in a terminal, and writes it down without touching the rest", () => {
+  const dir = join(temp, "named");
+  const config = join(dir, "wrangler.jsonc");
+  const original = readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8");
+  cpSync(fileURLToPath(new URL("../../scripts", import.meta.url)), join(dir, "scripts"), { recursive: true });
+  for (const tool of ["wrangler/bin", "vite/bin"]) mkdirSync(join(dir, "node_modules", tool), { recursive: true });
+  put(dir, { "node_modules/wrangler/bin/wrangler.js": "", "node_modules/vite/bin/vite.js": "" });
+  put(dir, { "package.json": '{"type":"module"}', "wrangler.jsonc": original });
+  /** isTerminal: as if a person sat there; what they type is `input`. */
+  const run = (input, { how = "", isTerminal = true } = {}) => {
+    writeFileSync(log, "");
+    rmSync(`${log}.state`, { force: true });
+    const asTerminal = ["--import", "data:text/javascript,process.stdin.isTTY=true"];
+    const args = [...(isTerminal ? asTerminal : []), join(dir, "scripts/setup.mjs")];
+    return spawnSync(process.execPath, args, { encoding: "utf8", input, env: setupEnv(how) });
+  };
+  const QUESTION = "Name of your site (part of its address) [tripopotamus]: ";
+  const isAsked = (r) => r.stdout.includes(QUESTION);
+
+  const quiet = run("", { isTerminal: false });
+  assert.equal(quiet.status, 0, quiet.stderr);
+  assert.ok(!isAsked(quiet), "nobody there to ask");
+  const enter = run("\n");
+  assert.equal(enter.status, 0, enter.stderr);
+  assert.ok(isAsked(enter));
+  assert.equal(readFileSync(config, "utf8"), original, "Enter keeps the name");
+  const gone = run("");
+  assert.equal(gone.status, 1);
+  assert.match(gone.stderr, /nothing was sent/);
+  assert.equal(readFileSync(log, "utf8"), "", "wrangler was not even started");
+
+  const named = run(`our trips\n-x\n${"a".repeat(64)}\n1st-Trips\n`, { how: "again" });
+  assert.equal(named.stdout.split(QUESTION).length - 1, 4, "asked until it is a name Cloudflare takes");
+  assert.equal(readFileSync(config, "utf8"), original.replace('"name": "tripopotamus"', '"name": "1st-trips"'));
+  assert.equal(named.status, 1, "a site that is there already is not overwritten, whatever its name");
+  assert.ok(!calls().some((c) => c.a[0] === "deploy"));
+  const later = run("");
+  assert.equal(later.status, 0, later.stderr);
+  assert.ok(!isAsked(later), "a name that was chosen stays");
+});
+test("everything that explains the setup secret says that it works once", () => {
+  const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  const texts = {
+    "scripts/setup.mjs": read("scripts/setup.mjs"),
+    "package.json": JSON.parse(read("package.json")).cloudflare.bindings.SETUP_SECRET.description,
+    ".dev.vars.example": read(".dev.vars.example"),
+    "docs/MIGRATE.md": read("docs/MIGRATE.md"),
+  };
+  for (const [file, all] of Object.entries(texts)) {
+    const aboutIt = all.split(/\n\s*\n/).filter((part) => /secret/i.test(part));
+    assert.match(
+      aboutIt.join(" ").replace(/[\s#`]+/g, " "),
+      /works once, for your first passkey\. .* set a new secret/,
+      file,
+    );
+    for (const part of aboutIt) assert.doesNotMatch(part, /\balways\b|way back in/i, file);
+  }
 });
 
 /* ---------- npm run update ---------- */
@@ -303,6 +362,25 @@ test("npm run update: a clash changes nothing, unless asked", () => {
   }
   assert.match(update(copy("which", { history: false }), "v2.0.1").stdout, /to v2\.0\.1/);
   assert.match(update(copy("none", { history: true }), "v9.9.9").stderr, /no release v9\.9\.9/);
+});
+test("npm run update: nothing released yet is no error, and a folder without git hears what to do", () => {
+  const unreleased = join(temp, "unreleased");
+  mkdirSync(unreleased);
+  git(unreleased, "init", "-qb", "main");
+  const run = (dir) =>
+    spawnSync(process.execPath, [script("update.mjs")], {
+      encoding: "utf8",
+      env: { ...env, UPDATE_DIR: dir, UPSTREAM: unreleased },
+    });
+  const newest = run(copy("newest", { history: true }));
+  assert.equal(newest.status, 0, newest.stderr);
+  assert.match(newest.stdout, /Nothing newer has been released yet\. You are up to date\./);
+  const unzipped = join(temp, "unzipped");
+  mkdirSync(unzipped);
+  put(unzipped, { "package.json": pkg("2.0.0") });
+  const zip = run(unzipped);
+  assert.equal(zip.status, 1);
+  assert.match(zip.stderr, /ZIP[\s\S]*git clone https:\/\/example\.com\/x\.git/);
 });
 test("npm run update works where git knows no name, and says what git says when it can't go on", () => {
   const nobody = { ...env, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.useConfigOnly", GIT_CONFIG_VALUE_0: "true" };

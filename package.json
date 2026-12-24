@@ -25,7 +25,7 @@
   "cloudflare": {
     "bindings": {
       "SETUP_SECRET": {
-        "description": "A long secret of your own, **at least 20 characters**. It opens `/setup` on your new site, where you create your passkey, and is your way back in if you lose it. Make one with your password manager and keep it there."
+        "description": "A long secret of your own, **at least 20 characters**. Make one with your password manager and keep it there. It opens `/setup` on your new site, where you create your passkey. It works once, for your first passkey. Then add a second passkey on another device. If you lose them all, set a new secret at Cloudflare and open `/setup` again."
       }
     }
   },
