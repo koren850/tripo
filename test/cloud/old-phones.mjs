@@ -4,7 +4,19 @@
 // Unlike new-version.mjs (which looks closely at how a phone changes over) this is for two versions far apart: it touches
 // little of the old app. DEPLOY may be test/cloud/update.mjs with its own DEPLOY, to look at the server's side as well.
 import { spawn } from "node:child_process";
-import { BASE, done, get, ok, open, sampleTrip, saveMap, savedMapFiles, savedPhotos, until } from "../helpers.mjs";
+import {
+  BASE,
+  done,
+  get,
+  ok,
+  open,
+  sampleTrip,
+  saveMap,
+  savedMapFiles,
+  savedPhotos,
+  sleep,
+  until,
+} from "../helpers.mjs";
 
 const t = await sampleTrip();
 const online = async () =>
@@ -61,7 +73,9 @@ for (const d of [A, B]) {
     `${d.who} has the new version after the next starts`,
     await until(async () => {
       await d.p.reload();
-      return (await d.loaded()) && (await d.live()) && (await code(d)) === now;
+      const isNew = (await d.loaded()) && (await d.live()) && (await code(d)) === now;
+      if (!isNew) await sleep(3000); // as a person would: a page that is left at once never gets to look for a new version
+      return isNew;
     }, 60_000),
   );
   ok(
