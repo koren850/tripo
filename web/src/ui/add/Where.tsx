@@ -13,6 +13,7 @@ import { fromText, useFrom } from "../list/from";
 import { Icon } from "../icons";
 import { DropPin, type At } from "./DropPin";
 import { isLink, readLink, shortLink } from "./link";
+import { Progress } from "./parts";
 
 /** What was chosen. label: how, when it has no name of its own. */
 export type Chosen = At & { name?: string; address?: string; tag?: string; label: string };
@@ -215,7 +216,7 @@ export function Where({
           autoComplete="off"
           maxLength={2000}
           value={q}
-          placeholder={t("Name, address or link")}
+          placeholder={t("Name or address")}
           aria-describedby="f-where-msg"
           onChange={(e) => onType(e.target.value)}
           onKeyDown={(e) => {
@@ -227,7 +228,7 @@ export function Where({
         />
         <button type="button" className="btn" id="f-search" aria-busy={busy === "search"} onClick={submit}>
           <Icon n="search" size={18} />
-          {busy === "search" ? t("Searching…") : t("Search")}
+          <span>{busy === "search" ? t("Searching…") : t("Search")}</span>
         </button>
       </div>
       <div className="ways">
@@ -240,9 +241,7 @@ export function Where({
           {t("Drop pin")}
         </button>
       </div>
-      <p id="f-where-msg" role="status" className={`say${msg?.wrong ? " wrong" : ""}`}>
-        {msg?.text || searchStatus(found, asked, online)}
-      </p>
+      <Progress id="f-where-msg" text={msg?.text || searchStatus(found, asked, online)} failed={msg?.wrong} />
       {found && found.length > 0 && (
         <>
           <ul className="found" id="f-found">

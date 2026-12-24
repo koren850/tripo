@@ -1,6 +1,7 @@
 {
  "name": "Русский",
  "strings": {
+  "## makes a heading, - a list, **bold**": "## делает заголовок, - список, **жирный**",
   "(comma separated, for search: sushi, view, hot chocolate…)": "(через запятую, для поиска: суши, вид, горячий шоколад…)",
   "(what it offers: inside, a dish, the view)": "(что там есть: интерьер, блюдо, вид)",
   "A change couldn’t be saved.": "Не удалось сохранить изменение.",
@@ -366,7 +367,9 @@
   "Museums & art": "Музеи и искусство",
   "My {kind}": "Моё жильё: {kind}",
   "Name": "Имя",
-  "Name, address or link": "Название, адрес или ссылка",
+  "Name of the place": "Название места",
+  "Name of the stay": "Название жилья",
+  "Name or address": "Название или адрес",
   "Narrow down": "Уточнить",
   "Nature": "Природа",
   "Nature & hiking": "Природа и походы",
@@ -514,6 +517,7 @@
   "Rename…": "Переименовать…",
   "Rental & school": "Прокат и школа",
   "Rentals": "Прокат",
+  "Replace": "Заменить",
   "Rest stops": "Остановки для отдыха",
   "Restaurants": "Рестораны",
   "Restore this version": "Восстановить эту версию",

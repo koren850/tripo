@@ -1,6 +1,7 @@
 {
  "name": "Slovenčina",
  "strings": {
+  "## makes a heading, - a list, **bold**": "## urobí nadpis, - zoznam, **tučné**",
   "(comma separated, for search: sushi, view, hot chocolate…)": "(oddelené čiarkou, pre vyhľadávanie: suši, výhľad, horúca čokoláda…)",
   "(what it offers: inside, a dish, the view)": "(čo ponúka: interiér, jedlo, výhľad)",
   "A change couldn’t be saved.": "Zmenu sa nepodarilo uložiť.",
@@ -366,7 +367,9 @@
   "Museums & art": "Múzeá a umenie",
   "My {kind}": "Moje ubytovanie: {kind}",
   "Name": "Názov",
-  "Name, address or link": "Názov, adresa alebo odkaz",
+  "Name of the place": "Názov miesta",
+  "Name of the stay": "Názov ubytovania",
+  "Name or address": "Názov alebo adresa",
   "Narrow down": "Spresniť",
   "Nature": "Príroda",
   "Nature & hiking": "Príroda a turistika",
@@ -514,6 +517,7 @@
   "Rename…": "Premenovať…",
   "Rental & school": "Požičovňa a škola",
   "Rentals": "Požičovne",
+  "Replace": "Vymeniť",
   "Rest stops": "Odpočívadlá",
   "Restaurants": "Reštaurácie",
   "Restore this version": "Obnoviť túto verziu",

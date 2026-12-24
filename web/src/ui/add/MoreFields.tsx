@@ -7,7 +7,7 @@ import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
 import type { Member } from "../../lib/roster";
 import { TRIP, tripCity } from "../../lib/trip";
 import type { Slip } from "./dates";
-import { DoneBox, NotesField, PeopleTicks, type FieldProps } from "./parts";
+import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
 import type { PhotoUploads } from "./usePhotoUploads";
 
@@ -54,9 +54,10 @@ function PlanFields({ form, onField, slip, clearSlip }: FieldProps & { slip: Sli
         </label>
       </div>
       {slip && (
-        <p className="say wrong" id="f-plan-msg" role="alert">
-          {slip.at === "time" ? t("That time isn’t complete.") : t("That date isn’t complete.")}
-        </p>
+        <FieldWrong
+          id="f-plan-msg"
+          text={slip.at === "time" ? t("That time isn’t complete.") : t("That date isn’t complete.")}
+        />
       )}
     </>
   );
@@ -109,11 +110,7 @@ function OwnField({
           onChange={(e) => onChange(e.target.value)}
         />
       )}
-      {wrong && (
-        <span className="say wrong" id={`${id}-msg`} role="alert">
-          {t("That isn’t a number.")}
-        </span>
-      )}
+      {wrong && <FieldWrong id={`${id}-msg`} text={t("That isn’t a number.")} />}
     </label>
   );
 }
@@ -149,9 +146,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
           inputMode="url"
         />
         {wrong && (
-          <span className="say wrong" id="f-bookurl-msg" role="alert">
-            {t("That isn’t a link. A link starts like this: https://example.com")}
-          </span>
+          <FieldWrong id="f-bookurl-msg" text={t("That isn’t a link. A link starts like this: https://example.com")} />
         )}
       </label>
       <label>
@@ -303,7 +298,7 @@ export function MoreFields({
       </label>
       <NotesField form={form} onField={onField} />
       {!isStay && <BookingFields form={form} onField={onField} wrong={wrong === "bookurl"} clearWrong={clearWrong} />}
-      <MainPhotoField hasPhoto={!!img} photos={photos} />
+      <MainPhotoField img={img} photos={photos} />
       {!isStay && <GalleryField imgs={imgs} setImgs={setImgs} photos={photos} />}
       {!isStay && <StatusBoxes form={form} onField={onField} />}
     </>

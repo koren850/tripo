@@ -215,6 +215,12 @@ ok(
     (await B.count('#f button[type="submit"]')) === 1,
 );
 
+const isAt = (x) => until(() => A.p.evaluate((id) => document.activeElement?.id === id, x), 4000);
+await A.click("#f-del");
+ok("the question of Delete has the focus on Keep", await isAt("f-keep"));
+await A.click("#f-keep");
+ok("after Keep the focus is back on Delete", await isAt("f-del"));
+
 // --- trip info ---
 const openBrief = async (x) => {
   await x.toList();
@@ -225,6 +231,8 @@ const openBrief = async (x) => {
 };
 const brief = async () => (await get(t, "trip", "brief")).data.text;
 await openBrief(A);
+ok("Edit puts the focus into the text of the trip info", await isAt("bt"));
+ok("the text of the trip info has a name", (await A.p.getAttribute("#bt", "aria-label")) === "Trip info");
 await benChanges({ text: "Ben's plan" }, ["trip", "brief"]); // it arrives under the open editor
 await A.click("#bf .primary");
 ok(
@@ -232,6 +240,10 @@ ok(
   (await A.toasted("No changes")) && A.sent.length === 0 && (await brief()) === "Ben's plan",
   JSON.stringify(A.sent),
 );
+ok("after Save the focus is back on Edit", await isAt("briefEdit"));
+await openBrief(A);
+await A.click("#bc");
+ok("after Cancel too", await isAt("briefEdit"));
 await openBrief(A);
 await A.p.fill("#bt", "Anna's plan");
 await A.click("#bf .primary");

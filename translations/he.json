@@ -1,6 +1,7 @@
 {
  "name": "עברית",
  "strings": {
+  "## makes a heading, - a list, **bold**": "## לכותרת, - לרשימה, **מודגש**",
   "(comma separated, for search: sushi, view, hot chocolate…)": "(מופרדות בפסיקים, לחיפוש: סושי, נוף, שוקו חם…)",
   "(what it offers: inside, a dish, the view)": "(מה יש שם: פנים, מנה, הנוף)",
   "A change couldn’t be saved.": "שינוי אחד לא נשמר.",
@@ -503,7 +504,9 @@
   "Name": "שם",
   "Name and dates": "שם ותאריכים",
   "Name of the new trip": "שם הטיול החדש",
-  "Name, address or link": "שם, כתובת או קישור",
+  "Name of the place": "שם המקום",
+  "Name of the stay": "שם מקום הלינה",
+  "Name or address": "שם או כתובת",
   "Names in other languages": "שמות בשפות אחרות",
   "Names, positions, categories, descriptions, tips and hours. No notes, bookings or people.": "שמות, מיקומים, קטגוריות, תיאורים, טיפים ושעות. בלי הערות, הזמנות או אנשים.",
   "Narrow down": "צמצום הבחירה",
@@ -698,6 +701,7 @@
   "Rename…": "שינוי שם…",
   "Rental & school": "השכרה ובית ספר",
   "Rentals": "השכרת ציוד",
+  "Replace": "החלפה",
   "Rest stops": "תחנות רענון",
   "Restaurants": "מסעדות",
   "Restore this version": "שחזור הגרסה הזאת",

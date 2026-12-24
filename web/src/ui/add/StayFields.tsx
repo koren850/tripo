@@ -5,7 +5,7 @@ import { STAY_TYPES, stayKind } from "../../lib/places";
 import type { Member } from "../../lib/roster";
 import { TRIP } from "../../lib/trip";
 import type { Slip } from "./dates";
-import { PeopleTicks, type FieldProps } from "./parts";
+import { FieldWrong, PeopleTicks, type FieldProps } from "./parts";
 
 /** "3 May 2027 – 9 May 2027": the days of the trip. */
 function tripDays() {
@@ -91,11 +91,7 @@ export function StayFields({
           />
         </label>
       </div>
-      {slip && (
-        <p className="say wrong" id="f-dates-msg" role="alert">
-          {datesProblem(slip)}
-        </p>
-      )}
+      {slip && <FieldWrong id="f-dates-msg" text={datesProblem(slip)} />}
       <label>
         {t("Type")}
         <select id="f-staytype" value={form.stayType} onChange={onField("stayType")}>

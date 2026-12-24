@@ -1,12 +1,14 @@
 // Trip info: the brief (flights, stays, to-dos: simple formatting, never raw HTML), the language picker, and links to
 // People and Activity.
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "../data/store";
 import { db, chooseLang } from "../data/sync";
-import { BackBtn } from "./views";
+import { BackBtn } from "./detail/BackBtn";
 import { mayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
 import { field, lang, useT } from "../i18n";
+import { useFieldInView } from "./add/useFieldInView";
+import { useFocusBack } from "./add/useFocusBack";
 
 /** The heading of the trip info. */
 export const TripHead = () => {
@@ -82,6 +84,60 @@ function inline(line: string): ReactNode[] {
   return parts;
 }
 
+/** What is being written. was: the text when editing started. lang: its language; the app's may change meanwhile, on another
+ *  device too. */
+type Editing = { was: string; draft: string; lang: string };
+
+/** The field for the trip info. */
+function BriefEditor({
+  editing,
+  setEditing,
+}: {
+  editing: Editing;
+  setEditing: (editing: Editing | null) => void; // null: saved, or cancelled
+}) {
+  const t = useT();
+  const isTranslation = editing.lang !== "en";
+  useFieldInView();
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
+    const changed = editing.draft !== editing.was;
+    if (changed && !db.setBrief(editing.draft, isTranslation ? editing.lang : null, editing.was)) return; // the text stays, to be copied
+    setEditing(null);
+    useApp.getState().toast(changed ? t("Saved") : t("No changes"));
+  };
+  return (
+    <form className="form fill" id="bf" onSubmit={save}>
+      {isTranslation && (
+        <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>
+      )}
+      <div className="lbl briefedit">
+        <textarea
+          id="bt"
+          dir="auto"
+          autoFocus
+          aria-label={t("Trip info")}
+          aria-describedby="bt-how"
+          value={editing.draft}
+          onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
+        />
+        <span className="small" id="bt-how">
+          {t("## makes a heading, - a list, **bold**")}
+        </span>
+      </div>
+      <div className="formbar">
+        <button type="button" className="btn" id="bc" onClick={() => setEditing(null)}>
+          {t("Cancel")}
+        </button>
+        <button type="submit" className="btn primary">
+          {t("Save")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /** The trip info: language, the brief, and what is saved on this phone. */
 export function TripBody() {
   const t = useT();
@@ -89,43 +145,14 @@ export function TripBody() {
   const brief = useApp((s) => s.brief);
   const loaded = useApp((s) => s.loaded);
   const canEdit = useApp((s) => mayEdit(s.role));
-  // The draft, the text as it was when editing started, and its language: the app's may change meanwhile, on another device too.
-  const [editing, setEditing] = useState<{ was: string; draft: string; lang: string } | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const editButton = useFocusBack(!!editing);
   const typed = !!editing && editing.draft !== editing.was;
   useUnsaved(typed);
   useAsks(typed);
+  if (editing) return <BriefEditor editing={editing} setEditing={setEditing} />;
   const text = field(brief as Record<string, unknown> | null, "text");
   const nothing = loaded ? t("Nothing here yet.") : t("Loading…");
-  const inBase = (editing?.lang ?? lang()) === "en";
-  if (editing !== null)
-    return (
-      <form
-        className="form"
-        id="bf"
-        onSubmit={(e) => {
-          e.preventDefault();
-          // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
-          const changed = editing.draft !== editing.was;
-          if (changed && !db.setBrief(editing.draft, inBase ? null : editing.lang, editing.was)) return; // the text stays, to be copied
-          setEditing(null);
-          useApp.getState().toast(changed ? t("Saved") : t("No changes"));
-        }}
-      >
-        {!inBase && <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>}
-        <textarea
-          id="bt"
-          style={{ minHeight: "55vh" }}
-          value={editing.draft}
-          onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-        />
-        <div className="row">
-          <button className="btn primary">{t("Save")}</button>
-          <button type="button" className="btn" id="bc" onClick={() => setEditing(null)}>
-            {t("Cancel")}
-          </button>
-        </div>
-      </form>
-    );
   return (
     <>
       <LangPicker />
@@ -138,7 +165,12 @@ export function TripBody() {
       </div>
       <div className="row" style={{ marginTop: 10 }}>
         {canEdit && (
-          <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text, lang: lang() })}>
+          <button
+            className="btn"
+            id="briefEdit"
+            ref={editButton}
+            onClick={() => setEditing({ was: text, draft: text, lang: lang() })}
+          >
             {t("Edit")}
           </button>
         )}

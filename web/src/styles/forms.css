@@ -1,4 +1,4 @@
-/* The add / edit form. */
+/* The place form, the import and the trip info. (.form is also used by other screens: the home page, the settings.) */
 
 /* fields and their labels */
 .form {
@@ -14,10 +14,29 @@
   font-size: var(--t-14);
   color: var(--muted);
 }
-.form .guests label {
-  flex-direction: row;
-  font-size: var(--t-16);
-  color: var(--ink);
+/* A form that is a screen of its own (.fill): it reaches to the end of the panel, with its bar there however short it is, and
+   its fields stay at a width that is easy to read. A label is close to its own field and well apart from the one before. */
+.form.fill {
+  min-height: calc(100% + var(--s-5));
+  margin-bottom: calc(-1 * var(--s-5)); /* over the space that the panel keeps free at its end */
+}
+.form.fill,
+.morefields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.form.fill > :not(.formbar) {
+  max-width: 560px;
+}
+.form.fill > :is(p, h3) {
+  margin: 0;
+}
+.morefields {
+  margin-top: var(--s-2);
+}
+.form .photorow .say {
+  color: var(--muted);
 }
 .form input,
 .form select,
@@ -39,39 +58,42 @@
   min-height: 76px;
   resize: vertical;
 }
-.checks {
-  display: flex;
-  gap: var(--s-3);
-  flex-wrap: wrap;
-  font-size: var(--t-14);
-}
-.checks label {
-  min-height: 44px;
-  flex-direction: row;
-  align-items: center;
-  color: var(--ink);
-}
+/* tick boxes */
+.checks,
 .guests {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2) var(--s-3);
-  margin-top: var(--s-1);
+  gap: 0 var(--s-4);
 }
-.guests label {
-  min-height: 44px;
-  display: flex;
-  gap: var(--s-2);
+.form :is(.checks, .guests) label {
+  flex-direction: row;
   align-items: center;
-  font-weight: 400;
+  gap: var(--s-2);
+  min-height: 44px;
+  font-size: var(--t-14);
+  color: var(--ink);
+}
+.form :is(.checks, .guests, .incoming) input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
 }
 
 /* the photos of a place */
-.galedit {
+.galedit,
+.photorow {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
   align-items: center;
-  margin-top: var(--s-2);
+}
+.galedit {
+  gap: var(--s-3); /* (their ✕ stand out over the corner) */
+}
+.galedit:has(img) {
+  margin-top: var(--s-1);
 }
 .galthumb {
   position: relative;
@@ -113,8 +135,12 @@
 .form .say:empty {
   display: none;
 }
-.form .say.wrong {
-  color: var(--danger);
+.form .pwrong {
+  margin: 0;
+}
+/* what is in it stands among the fields around it, and takes no room when it says nothing */
+.progress {
+  display: contents;
 }
 .form input[aria-invalid="true"] {
   border-color: var(--danger);
@@ -126,6 +152,9 @@
   flex-direction: column;
   gap: var(--s-2);
 }
+.where > label {
+  margin-bottom: calc(var(--s-1) - var(--s-2)); /* as close to its field as any label */
+}
 .findrow {
   display: flex;
   gap: var(--s-2);
@@ -136,6 +165,20 @@
 }
 .findrow .btn {
   flex: 0 0 auto;
+}
+.findrow [aria-busy="true"] svg {
+  opacity: 0.4;
+}
+/* no room for the word beside the field: screen readers still have it */
+@media (max-width: 359px) {
+  .findrow .btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .where .ways {
   display: grid;
@@ -275,20 +318,27 @@
   gap: var(--s-2);
   min-height: 44px;
   max-width: 100%;
-  padding: 0 var(--s-3) 0 var(--s-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  padding-inline: var(--s-2) var(--s-3);
   color: var(--ink);
   cursor: pointer;
 }
-.catpick input {
+/* The radio button itself is the pill, under the icon and the name: so its being chosen or focused shows in every browser */
+.form .catpick input {
+  appearance: none;
   position: absolute;
-  opacity: 0;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: none;
   cursor: pointer;
+}
+.catpick :is(.ci, span) {
+  position: relative;
+  pointer-events: none;
 }
 .catpick .ci {
   display: grid;
@@ -304,26 +354,31 @@
   width: 16px;
   height: 16px;
 }
-.form .catpick label:has(:checked) {
+.form .catpick input:checked {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.catpick input:checked ~ span {
   font-weight: 600;
 }
-.catpick label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@media (forced-colors: active) {
+  .form .catpick input:checked {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .catpick input:checked ~ * {
+    forced-color-adjust: none;
+    background: none;
+    color: HighlightText;
+  }
 }
 .form .more > summary {
   min-height: 44px;
   align-content: center;
   cursor: pointer;
   font-weight: 600;
-}
-.form .more[open] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
 }
 .form .toimport,
 .delplace {
@@ -333,23 +388,19 @@
   min-height: 44px;
 }
 
-/* the bar with Save */
+/* The bar with Save: the whole width of the panel, at its bottom while the form is scrolled */
 .formbar {
   position: sticky;
   z-index: 2;
-  bottom: 0;
+  bottom: calc(-1 * var(--s-5)); /* (counted from above the space that .scroll keeps free) */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--s-2);
-  margin: var(--s-1) calc(-1 * var(--s-4)) 0;
+  margin: auto calc(-1 * var(--s-4)) 0;
   padding: var(--s-3) var(--s-4);
   background: var(--panel);
   border-top: 1px solid var(--line);
-}
-.scroll:has(.formbar) {
-  padding-bottom: 0;
 }
 .formbar > span {
   flex: 1;
@@ -361,12 +412,30 @@
 }
 .formbar .btn[type="submit"] {
   flex: 1;
+  max-width: 560px; /* as wide as the fields */
+}
+/* A phone on its side, or with its keyboard open: there the bar would take the room of the fields, so it stays at the end */
+@media (max-height: 479px) {
+  .formbar {
+    position: static;
+  }
 }
 /* a message must not cover Save */
-@media (max-width: 859px) {
+@media (max-width: 743px) {
   .toast:is(#app:not(.sheet-high):has(.formbar) *) {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
   }
+}
+/* the text of the trip info takes the room that is there */
+.briefedit {
+  flex: 1;
+}
+.briefedit textarea {
+  flex: 1;
+  min-height: 110px;
+}
+.briefedit textarea:focus-visible {
+  outline-offset: -2px; /* (it begins at the very top of the panel) */
 }
 /* choosing the point: the crosshair is the middle of what the sheet or panel leaves free */
 .crosshair {
@@ -538,12 +607,8 @@
   color: var(--ink);
   cursor: pointer;
 }
-.incoming input {
-  width: 20px;
-  height: 20px;
-  margin: 2px 0 0;
-  flex: 0 0 auto;
-  accent-color: var(--accent);
+.form .incoming input {
+  margin-top: 2px;
 }
 .import .what {
   display: flex;
@@ -592,11 +657,11 @@
 }
 /* what gets the focus is never left under the bar with Save */
 .form :is(input, select, textarea, button, summary) {
-  scroll-margin-bottom: 88px;
+  scroll-margin-bottom: 120px; /* (with a line under the field: what is wrong with it) */
   scroll-margin-top: var(--s-3);
 }
 /* the panel's own corners */
-@media (min-width: 860px) {
+@media (min-width: 744px) {
   .formbar {
     border-radius: 0 0 var(--r-3) var(--r-3);
   }

@@ -2,18 +2,36 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useT } from "../../i18n";
 import type { Member } from "../../lib/roster";
+import { Wrong } from "../people/ui";
 import type { Form } from "./formValues";
 
 type FieldEvent = { target: { value: string; checked?: boolean; type?: string } };
 /** The form's simple fields, and what to give a field's onChange: onField("name"). */
 export type FieldProps = { form: Form; onField: (key: keyof Form) => (e: FieldEvent) => void };
 
+/** What is not accepted in a field, said under it. id: for the field's aria-describedby. */
+export const FieldWrong = ({ id, text }: { id: string; text: string }) => (
+  <div id={id}>
+    <Wrong text={text} />
+  </div>
+);
+
+/** How something goes that takes a moment (a search, an upload), or that it failed. */
+export const Progress = ({ id, text, failed }: { id: string; text: string; failed?: boolean }) => (
+  <div className="progress" id={id}>
+    <Wrong text={failed ? text : null} />
+    <p className="say" role="status">
+      {failed ? "" : text}
+    </p>
+  </div>
+);
+
 /** The name of the place. missing: saving was tried without one. */
 export function NameField({ form, onField, missing, onTyped }: FieldProps & { missing: boolean; onTyped: () => void }) {
   const t = useT();
   return (
     <label>
-      {t("Name")}
+      {form.cat === "stay" ? t("Name of the stay") : t("Name of the place")}
       <input
         id="f-name"
         maxLength={120}
@@ -26,11 +44,7 @@ export function NameField({ form, onField, missing, onTyped }: FieldProps & { mi
           onTyped();
         }}
       />
-      {missing && (
-        <span className="say wrong" id="f-name-msg" role="alert">
-          {t("Give it a name")}
-        </span>
-      )}
+      {missing && <FieldWrong id="f-name-msg" text={t("Give it a name")} />}
     </label>
   );
 }

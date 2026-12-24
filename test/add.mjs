@@ -39,6 +39,39 @@ await openAdd();
 await A.click("details.more summary");
 await A.has("#f-addr");
 ok("everything to press is at least 44 px high", (await small()) === "", await small());
+/** How far each label under "More details" is from the field before it, where that is less than it should be. */
+const tight = () =>
+  p.evaluate(() => {
+    const fields = [...(document.querySelector(".morefields")?.children || [])].map((x) => x.getBoundingClientRect());
+    return fields.flatMap((x, i) => (i && x.top - fields[i - 1].bottom < 15.5 ? [x.top - fields[i - 1].bottom] : []));
+  });
+ok("under More details each label is well apart from the field before it", !(await tight()).length, `${await tight()}`);
+/** How far the bar with Save is above the end of the panel. */
+const under = () =>
+  p.evaluate(() => {
+    const [panel, bar] = ["#scroll", ".formbar"].map((x) => document.querySelector(x).getBoundingClientRect());
+    return Math.round(panel.bottom - bar.bottom);
+  });
+ok(
+  "the bar with Save is at the end of the panel, with nothing under it",
+  (await until(async () => !(await under()))) === true,
+  `${await under()}`,
+);
+const phone = p.viewportSize();
+await p.focus("#f-tips");
+await p.setViewportSize({ width: phone.width, height: 400 });
+ok(
+  "with little height the bar makes room, and the field with the focus stays in view",
+  await until(() =>
+    p.evaluate(() => {
+      const [panel, field, bar] = ["#scroll", "#f-tips", ".formbar"].map((x) =>
+        document.querySelector(x).getBoundingClientRect(),
+      );
+      return field.top < panel.bottom - 40 && field.bottom > panel.top + 40 && bar.top > panel.bottom;
+    }),
+  ),
+);
+await p.setViewportSize(phone);
 await A.click("details.more summary");
 await p.locator("#f-where").pressSequentially("Nova");
 await sleep(500);
@@ -166,7 +199,12 @@ ok(
   "the draft is back after a reload",
   (await val("#f-name")) === "Half typed" && (await A.count("#f-draft")) === 1 && (await A.says("#f-ll", "38.71660")),
 );
+/** The id of what has the focus (or its tag). */
+const focused = () => p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+/** Until it has the focus. */
+const isAt = (what) => until(async () => (await focused()) === what, 4000);
 await A.click("#f-over");
+ok("the question of Start over has the focus on Keep", await isAt("f-over-no"), await focused());
 ok(
   "Start over asks first",
   (await A.says("#f-draft", "Throw away")) && (await val("#f-name")) === "Half typed" && (await kept()).length === 1,
@@ -176,6 +214,7 @@ ok(
   "Keep in the question of Start over keeps what was typed",
   (await A.has("#f-over")) && (await val("#f-name")) === "Half typed" && (await kept()).length === 1,
 );
+ok("after Keep the focus is back on Start over", await isAt("f-over"), await focused());
 await A.click("#f-over");
 await A.click("#f-over2");
 ok(
@@ -185,6 +224,9 @@ ok(
   )) && (await kept()).length === 0,
 );
 await p.fill("#f-name", "Not this");
+await A.click("#f-discard");
+await A.clickText(".formbar button", /^Keep$/);
+ok("after Keep the focus is back on Discard", await isAt("f-discard"), await focused());
 await A.click("#f-discard");
 await A.click("#f-discard2");
 ok("Discard asks once, then forgets", (await A.gone("#f")) && (await kept()).length === 0);
@@ -380,6 +422,15 @@ const toImport = async (d = A) => {
 const places = async () => (await docs(t)).filter((d) => d.col === "places" && !d.deleted).length;
 const n0 = await places();
 await toImport();
+ok(
+  "the import opens with the focus on its heading",
+  await until(() => p.evaluate(() => document.activeElement?.textContent === "Import places"), 4000),
+  await focused(),
+);
+await A.back();
+ok("back from the import, the focus is on the button that opened it", await isAt("f-import"), await focused());
+await A.click("#f-import");
+await A.has("#i-choose");
 await give(A, "photo.txt", "just words");
 ok("a file with no places says what is needed", await A.says("#i-wrong", "GeoJSON, KML"));
 await give(A, "my places.geojson", GEO);
@@ -434,6 +485,7 @@ ok(
   "Undo takes the whole import back",
   (await A.says("#i-done", "taken back")) && (await until(async () => (await places()) === n0)),
 );
+ok("after Undo the focus is on what it says", await isAt("i-done"), await focused());
 
 // the other formats, and an undo much later on another page
 for (const [name, text] of [

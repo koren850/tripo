@@ -11,7 +11,7 @@ import { closedNow, db } from "../data/sync";
 import { mayEdit, useRoster } from "../lib/roster";
 import { CATS, SUBS, catName, catOf, type Place } from "../lib/places";
 import { field, lang, useT } from "../i18n";
-import { BackBtn } from "./views";
+import { BackBtn } from "./detail/BackBtn";
 import { removePlace } from "./detail/remove";
 import { goBack, useBackStep } from "../lib/nav";
 import { CatPick } from "./add/CatPick";
@@ -35,6 +35,7 @@ import { MoreFields } from "./add/MoreFields";
 import { closePage, turnTo, usePage } from "./add/page";
 import { DoneBox, NameField, NotesField, type FieldProps } from "./add/parts";
 import { StayFields } from "./add/StayFields";
+import { useFieldInView } from "./add/useFieldInView";
 import { useFormDraft } from "./add/useFormDraft";
 import { usePhotoUploads } from "./add/usePhotoUploads";
 import { Where, type Chosen } from "./add/Where";
@@ -63,6 +64,24 @@ export function FormHead() {
   );
 }
 
+/** The heading of the form: there the focus goes when the form around it has become another one. */
+const focusHeading = () => {
+  const heading = document.querySelector<HTMLElement>("#sheethead h2");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+};
+/** The import is a page of its own: its heading gets the focus, and on the way back the button that opened it. */
+function useFocusOnImport(isImport: boolean) {
+  const was = useRef(isImport);
+  useEffect(() => {
+    if (was.current === isImport) return;
+    was.current = isImport;
+    if (isImport) focusHeading();
+    else document.getElementById("f-import")?.focus();
+  }, [isImport]);
+}
+
 /** The form to add or change a place or stay. */
 export default function FormBody() {
   const t = useT();
@@ -71,6 +90,8 @@ export default function FormBody() {
   const [again, setAgain] = useState(0);
   useEffect(() => closePage, []);
   useBackStep(importing && !id, () => turnTo(false));
+  useFocusOnImport(importing && !id);
+  useFieldInView();
   if (importing && !id)
     return (
       <Suspense fallback={<div className="status">{t("Loading…")}</div>}>
@@ -84,6 +105,7 @@ export default function FormBody() {
       startOver={() => {
         keepDraft(id, null);
         setAgain((n) => n + 1);
+        focusHeading();
       }}
     />
   );
@@ -296,7 +318,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   );
   if (id && !mayEdit(role))
     return (
-      <form className="form" id="f" onSubmit={submit}>
+      <form className="form fill" id="f" onSubmit={submit}>
         <h3>{form.name}</h3>
         {draftNotice}
         {translating}
@@ -354,7 +376,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   );
   if (!id)
     return (
-      <form className="form" id="f" onSubmit={submit} noValidate>
+      <form className="form fill" id="f" onSubmit={submit} noValidate>
         {draftNotice}
         {where}
         {name}
@@ -364,7 +386,8 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
           <summary>
             {t("More details")} <span className="small">{t("address, notes, photos, booking…")}</span>
           </summary>
-          {moreOpen && more}
+          {/* (in a box of its own: browsers put what is in <details> into one of theirs, so a gap between the fields can't be set there) */}
+          {moreOpen && <div className="morefields">{more}</div>}
         </details>
         <button type="button" className="linkbtn toimport" id="f-import" onClick={() => turnTo(true)}>
           {t("Import places from a file")}
@@ -373,7 +396,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       </form>
     );
   return (
-    <form className="form" id="f" onSubmit={submit} noValidate>
+    <form className="form fill" id="f" onSubmit={submit} noValidate>
       {draftNotice}
       {translating}
       {name}

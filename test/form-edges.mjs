@@ -97,8 +97,26 @@ const photos = '#f input[type="file"]:not([multiple])';
 const red = file("red.jpg", await jpg(200, 20, 20));
 const blue = file("blue.jpg", await jpg(20, 20, 200));
 await edit("tasca");
+/** The address of the main photo that the form shows ("": none). */
+const thumb = () => p.evaluate(() => document.querySelector("#f-photo-row img")?.getAttribute("src") || "");
+let upload = () => {};
+const uploading = new Promise((r) => {
+  upload = () => r(null);
+});
+await p.route("**/api/upload", async (r) => {
+  await uploading;
+  await r.continue();
+});
 await p.setInputFiles(photos, red);
+ok("a photo just chosen shows while it uploads", await until(async () => (await thumb()).startsWith("blob:"), 5000));
+upload();
 await A.says("#f-photo", "Photo uploaded");
+ok(
+  "then the uploaded one shows",
+  await until(async () => /\/blob\/[0-9a-f]{32}-s$/.test(await thumb()), 5000),
+  await thumb(),
+);
+await p.unroute("**/api/upload");
 ok(
   "the same photo can be chosen again (the browser says nothing when the choice is what it was)",
   (await val(photos)) === "",

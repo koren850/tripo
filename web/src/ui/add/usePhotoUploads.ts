@@ -19,11 +19,14 @@ let choices = 0;
 /** The form that is open now, for a photo that was still on its way when this same form was left before. */
 let openNow: { id: string | null; change: (add: Change) => void } | null = null;
 
+/** What is said about a photo. failed: it didn't arrive. */
+type Said = { text: string; failed?: boolean };
+const NOTHING: Said = { text: "" };
 /** Why a photo didn't arrive, in words. */
-function photoProblem(code?: string) {
-  if (code === "too_large") return t("That photo is too large");
-  if (code === "offline") return t("You’re offline. Add the photo later.");
-  return t("Upload failed");
+function photoProblem(code?: string): Said {
+  if (code === "too_large") return { text: t("That photo is too large"), failed: true };
+  if (code === "offline") return { text: t("You’re offline. Add the photo later."), failed: true };
+  return { text: t("Upload failed"), failed: true };
 }
 
 /** Choosing, uploading and removing the photos of the open form. The photos themselves are part of its values. */
@@ -42,8 +45,10 @@ export function usePhotoUploads({
   setImgs: (change: string[] | ((imgs: string[]) => string[])) => void;
   setUploading: (change: (running: number) => number) => void;
 }) {
-  const [mainMessage, setMainMessage] = useState(values.img ? t("Has a photo") : t("No photo"));
-  const [galleryMessage, setGalleryMessage] = useState("");
+  const [main, setMain] = useState<Said>(values.img ? NOTHING : { text: t("No photo") });
+  const [gallery, setGallery] = useState(NOTHING);
+  const [mainPreview, setMainPreview] = useState(""); // the photo just chosen, from this phone, until it is uploaded
+  useEffect(() => () => URL.revokeObjectURL(mainPreview), [mainPreview]);
   const mainInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const gone = useRef(false); // the form was left
@@ -57,7 +62,7 @@ export function usePhotoUploads({
         setImgs(next.imgs);
         if (next.img !== held.current.img) {
           setImg(next.img);
-          setMainMessage(t("Photo uploaded ✓"));
+          setMain({ text: t("Photo uploaded ✓") });
         }
       },
     });
@@ -107,16 +112,19 @@ export function usePhotoUploads({
     const choice = newChoice();
     if (mainInput.current) mainInput.current.value = ""; // so that the same photo can be chosen again
     if (!file) return;
-    setMainMessage(t("Uploading…"));
+    setMain({ text: t("Uploading…") });
+    setMainPreview(URL.createObjectURL(file));
     setUploading((running) => running + 1);
     try {
       const img = "asset:" + (await uploadPhoto(file));
       if (choice !== lastChoice.get(id) || arrivedLate((old) => ({ ...old, img }))) return;
       setImg(img);
-      setMainMessage(t("Photo uploaded ✓"));
+      setMainPreview("");
+      setMain({ text: t("Photo uploaded ✓") });
     } catch (e: any) {
       if (choice !== lastChoice.get(id) || arrivedLate(null)) return;
-      setMainMessage(photoProblem(e?.code));
+      setMainPreview("");
+      setMain(photoProblem(e?.code));
     } finally {
       setUploading((running) => running - 1);
     }
@@ -124,7 +132,8 @@ export function usePhotoUploads({
   const removeMainPhoto = () => {
     newChoice();
     setImg("");
-    setMainMessage(t("Photo removed (save to apply)"));
+    setMainPreview("");
+    setMain({ text: start.img ? t("Photo removed (save to apply)") : t("No photo") });
   };
 
   /** One after the other; the first that fails ends it. */
@@ -134,23 +143,33 @@ export function usePhotoUploads({
     setUploading((running) => running + 1);
     try {
       for (const [i, file] of files.entries()) {
-        setGalleryMessage(t("Uploading {n} of {total}…", { n: String(i + 1), total: String(files.length) }));
+        setGallery({ text: t("Uploading {n} of {total}…", { n: String(i + 1), total: String(files.length) }) });
         try {
           const photo = "asset:" + (await uploadPhoto(file));
           const withPhoto = (imgs: string[]) => [...imgs, photo].slice(0, MAX_GALLERY);
           if (!arrivedLate((old) => ({ ...old, imgs: withPhoto(old.imgs) }))) setImgs(withPhoto);
         } catch (e: any) {
           if (arrivedLate(null)) return;
-          setGalleryMessage(photoProblem(e?.code));
+          setGallery(photoProblem(e?.code));
           return;
         }
       }
-      setGalleryMessage("");
+      setGallery(NOTHING);
     } finally {
       setUploading((running) => running - 1);
     }
   };
-  return { mainMessage, galleryMessage, mainInput, galleryInput, onMainPhoto, removeMainPhoto, onGalleryPhotos };
+  return {
+    main,
+    mainPreview,
+    dropPreview: () => setMainPreview(""),
+    mainInput,
+    onMainPhoto,
+    removeMainPhoto,
+    gallery,
+    galleryInput,
+    onGalleryPhotos,
+  };
 }
 /** What PhotoFields needs of it. */
 export type PhotoUploads = ReturnType<typeof usePhotoUploads>;
