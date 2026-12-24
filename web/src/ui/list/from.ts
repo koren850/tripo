@@ -2,7 +2,7 @@
 import { useApp } from "../../data/store";
 import { useLoc } from "../../lib/locate";
 import { useMyId, useRoster } from "../../lib/roster";
-import { HOME, PHONE, isNextDoor, stayLabel, walk, walkTxt, type Place } from "../../lib/places";
+import { HOME, PHONE, isNextDoor, stayLabel, walkingDistance, distanceText, type Place } from "../../lib/places";
 
 /** Where the distances on screen start: the phone, the viewer's stay, or (no stay yet) the trip centre. */
 export function useFrom() {
@@ -20,8 +20,8 @@ export function fromText(
   p: Place,
   { phone, stay }: { phone: boolean; stay: string },
 ) {
-  const m = walk(p);
-  const far = walkTxt(m);
+  const m = walkingDistance(p);
+  const far = distanceText(m);
   if (!far) return "";
   if (isNextDoor(m)) {
     if (phone) return t("right by you");

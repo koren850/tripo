@@ -2,7 +2,7 @@
 import { memo } from "react";
 import { useApp } from "../../data/store";
 import { matchedTags, type Query } from "../../lib/search";
-import { subName, walk, walkTxt, type Place } from "../../lib/places";
+import { subName, walkingDistance, distanceText, type Place } from "../../lib/places";
 import { field, tn, useT } from "../../i18n";
 import { CatDot, Photo } from "../bits";
 import { Icon } from "../icons";
@@ -28,7 +28,7 @@ export const Card = memo(function Card({
   from: string;
 }) {
   const t = useT();
-  const w = walkTxt(walk(p));
+  const w = distanceText(walkingDistance(p));
   const status = statusOf(p);
   const tags = matchedTags(p, q);
   const line = bookMode && !p.booked && p.bookHow ? field(p, "bookHow") : field(p, "short") || field(p, "about");

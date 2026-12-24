@@ -43,7 +43,7 @@ globalThis.localStorage ??= /** @type {any} */ ({
 });
 globalThis.window ??= /** @type {any} */ (globalThis);
 const { useApp } = await import("../../web/src/data/store.ts");
-const { homeOf, tripToday, walk, setHome, PHONE } = await import("../../web/src/lib/places.ts");
+const { homeOf, tripToday, walkingDistance, setHome, PHONE } = await import("../../web/src/lib/places.ts");
 const { setTrip, readCfg } = await import("../../web/src/lib/trip.ts");
 const { letGo, locateTap, resumeLocating, useLoc } = await import("../../web/src/lib/locate.ts");
 const { local } = await import("../../web/src/data/here.ts");
@@ -227,8 +227,11 @@ test("no stay and no area: no distances from the middle of the world", () => {
   setTrip(readCfg({ title: "New" }));
   setHome(undefined, null);
   PHONE.at = null;
-  assert.equal(walk(/** @type {any} */ ({ name: "x", cat: "food", lat: 38.7, lng: -9.1 })), null);
+  assert.equal(walkingDistance(/** @type {any} */ ({ name: "x", cat: "food", lat: 38.7, lng: -9.1 })), null);
   setTrip(AREA);
   setHome(undefined, null);
-  assert.ok(/** @type {number} */ (walk(/** @type {any} */ ({ name: "x", cat: "food", lat: 38.7, lng: -9.1 }))) > 1000);
+  assert.ok(
+    /** @type {number} */ (walkingDistance(/** @type {any} */ ({ name: "x", cat: "food", lat: 38.7, lng: -9.1 }))) >
+      1000,
+  );
 });

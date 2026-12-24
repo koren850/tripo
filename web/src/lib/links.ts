@@ -1,7 +1,7 @@
 // What leads out of a place: its links, its page in Google Maps, and the addresses of its photos.
 import { t, tn } from "../i18n";
 import { wholeText } from "../../../lib/schema.js";
-import { far } from "./distance";
+import { tooFarToWalk } from "./distance";
 import type { Place } from "./places";
 import { TRIP } from "./trip";
 
@@ -11,7 +11,7 @@ export const safeUrl = (u?: string) => (typeof u === "string" && /^https?:\/\//i
 /** How Google Maps should lead there. */
 const travelMode = (p: Place) => {
   if (TRIP.travel === "drive") return "driving";
-  return far(p) ? "transit" : "walking";
+  return tooFarToWalk(p) ? "transit" : "walking";
 };
 /** Directions to the place in Google Maps. */
 export const dirUrl = (p: Place) =>

@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from "react";
 import { useLangKey } from "../i18n";
 import { useApp, type Fx, type Sort } from "../data/store";
 import { useLoc } from "./locate";
-import { QUICK, byAssistant, catOf, forWho, isStay, walk, type Place } from "./places";
+import { QUICK, byAssistant, catOf, forWho, isStay, walkingDistance, type Place } from "./places";
 import { useGroup, useRoster } from "./roster";
 import { parseQuery, score } from "./search";
 
@@ -76,7 +76,7 @@ export function useComputeVisible(): Visible {
   const homeId = useApp((s) => s.homeId);
   const lang = useLangKey();
   const people = useRoster(); // a search finds places by the names of the people they suit
-  const from = useLoc((s) => s.from); // walk() measures from the phone while its location shows
+  const from = useLoc((s) => s.from); // walkingDistance() measures from the phone while its location shows
   const query = useMemo(() => parseQuery(q), [q]);
   return useMemo(() => {
     const searching = query.words.length > 0;
@@ -96,7 +96,7 @@ export function useComputeVisible(): Visible {
       } else if (!inCategory(p, cat, sub)) continue;
       rows.push([id, p]);
     }
-    for (const [id, p] of rows) distances.set(id, walk(p) ?? UNKNOWN);
+    for (const [id, p] of rows) distances.set(id, walkingDistance(p) ?? UNKNOWN);
     const by: By = { near: ([id]) => distances.get(id)!, wants: (id) => marks?.get(id)?.length || 0 };
     const order = ORDER[cat === "book" && !searching ? "book" : sortBy](by);
     const points = ([id]: Row) => scores.get(id) || 0; // all 0 without a search

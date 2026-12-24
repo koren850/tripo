@@ -14,7 +14,18 @@ import {
 import type { OpenHours } from "./open";
 import { own } from "./own";
 
-export { HOME, PHONE, far, hasPos, hasStart, isNextDoor, origin, setHome, walk, walkTxt } from "./distance";
+export {
+  HOME,
+  PHONE,
+  tooFarToWalk,
+  hasPos,
+  hasStart,
+  isNextDoor,
+  origin,
+  setHome,
+  walkingDistance,
+  distanceText,
+} from "./distance";
 export { STAY_TYPES, homeOf, isStay, niceDate, plannedFor, stayDates, stayKind, stayLabel, tripToday } from "./stays";
 export {
   MAX_GALLERY,

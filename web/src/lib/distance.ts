@@ -34,7 +34,7 @@ const EARTH = 6_371_000; // its radius in metres
 const DETOUR = 1.3;
 /** Straight-line distance from origin() (the phone, or the viewer's stay) ×1.3, in metres.
  *  null: the place, or where to measure from, is not known. */
-export const walk = (p: Place) => {
+export const walkingDistance = (p: Place) => {
   if (!hasPos(p) || (!PHONE.at && !hasStart())) return null;
   const radians = (degrees: number) => (degrees * Math.PI) / 180;
   const from = origin();
@@ -46,7 +46,7 @@ export const walk = (p: Place) => {
 };
 const WALKABLE = 2800; // metres: about 35 minutes
 /** Too far to walk. */
-export const far = (p: Place) => TRIP.travel === "walk" && (walk(p) ?? 0) > WALKABLE;
+export const tooFarToWalk = (p: Place) => TRIP.travel === "walk" && (walkingDistance(p) ?? 0) > WALKABLE;
 /** Too near for a number. */
 export const isNextDoor = (metres: number | null) => metres != null && metres < (TRIP.travel === "drive" ? 500 : 120);
 
@@ -70,7 +70,7 @@ const inUnits = (metres: number) => {
 const drivingMinutes = (metres: number) =>
   Math.max(1, Math.round(metres < 15_000 ? metres / 500 : 30 + (metres - 15_000) / 1100));
 /** How far, the trip's way: walking minutes (and transport beyond ~35 min), or by car. */
-export const walkTxt = (metres: number | null) => {
+export const distanceText = (metres: number | null) => {
   if (metres == null) return "";
   if (isNextDoor(metres)) return t("next door");
   const dist = inUnits(metres);

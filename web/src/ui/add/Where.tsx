@@ -6,7 +6,7 @@ import { useApp } from "../../data/store";
 import { call } from "../../data/sync";
 import { GEOCODER } from "../../../../lib/geo.js";
 import { GeocodeError, search, type Found } from "../../lib/geocode";
-import { walk, walkTxt, type Place } from "../../lib/places";
+import { walkingDistance, distanceText, type Place } from "../../lib/places";
 import { TRIP, inArea } from "../../lib/trip";
 import { t as tt, tn, useT } from "../../i18n";
 import { fromText, useFrom } from "../list/from";
@@ -36,7 +36,7 @@ const near = () => (TRIP.bounds[1][1] - TRIP.bounds[0][1] < 60 ? TRIP.center : u
 /** A point as a place without a name, for what is worked out from places. */
 const spotOf = (p: At) => ({ name: "", cat: "", ...p }) as Place;
 /** How far it is, in words ("" when that says nothing). */
-const away = (p: At) => walkTxt(walk(spotOf(p)));
+const away = (p: At) => distanceText(walkingDistance(spotOf(p)));
 const outside = (p: At) => !inArea(p.lat, p.lng);
 
 /** Why a search found no answer, in words. */
