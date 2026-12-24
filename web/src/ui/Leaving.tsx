@@ -3,7 +3,8 @@ import { useApp } from "../data/store";
 import { useT } from "../i18n";
 import { Dialog } from "./people/sure";
 
-/** The question, while it is asked (`leaving` in the store). Some of these forms take many minutes to fill in: one stray press must not empty them. */
+/** The question, while it is asked (`leaving` in the store). Some of these forms take many minutes to fill in: one stray
+ *  press must not empty them. */
 export function Leaving() {
   const t = useT();
   const go = useApp((s) => s.leaving);

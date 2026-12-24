@@ -246,7 +246,8 @@ function NoConnection({ onAgain }: { onAgain: () => void }) {
 
 /* ---------- the trips ---------- */
 
-/** Something didn't load, with a way to try again. role: "alert" for what went wrong, "status" for what is only good to know. */
+/** Something didn't load, with a way to try again. role: "alert" for what went wrong, "status" for what is only good to
+ *  know. */
 function Trouble({
   cls,
   role,

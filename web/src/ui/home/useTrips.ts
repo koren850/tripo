@@ -33,7 +33,6 @@ function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
     byId,
   };
 }
-export type TripLists = ReturnType<typeof listsOf>;
 
 /** answer: this phone's trips as the server says (or, offline, as saved), null until then. here: what is known without
  *  asking. siteFailed: why the host's list of all trips can't be shown. refresh: ask for everything again. */

@@ -15,7 +15,8 @@ type Gesture = {
   dragging: boolean;
 };
 type PointerGesture = Gesture & { id: number; startX: number; inHead: boolean; target: Element };
-type ListGesture = Gesture & { atTop: boolean; decided: boolean }; // decided: whether it scrolls the list or drags the drawer
+/** atTop: the list was at its top. decided: it is known whether this scrolls the list or drags the drawer. */
+type ListGesture = Gesture & { atTop: boolean; decided: boolean };
 
 const FLICK = 0.35; // pixels per millisecond
 const QUIET_MS = 400; // the click that a browser may make after a touch comes within this time
@@ -46,9 +47,9 @@ type Parts = { sheet: HTMLElement; grab: HTMLElement; head: HTMLElement; list: H
 export function makeDraggable({ sheet, grab, head, list }: Parts, position: SheetPosition) {
   let pointer: PointerGesture | null = null;
   let touch: ListGesture | null = null;
-  // Until then a click (on the handle: a click there) is only the end of a touch that has done its work.
+  // Until then a click is only the end of a touch that has done its work.
   let quietUntil = 0;
-  let handleQuietUntil = 0;
+  let handleQuietUntil = 0; // the same, for a click on the handle
 
   /* ---------- moving and letting go ---------- */
   let frame = 0;

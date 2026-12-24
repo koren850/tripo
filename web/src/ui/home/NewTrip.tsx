@@ -116,7 +116,8 @@ export function Step({
   );
 }
 
-/** The last day, when the first one changes to `to`. If that is after the last day, the trip moves and stays as long as it was. */
+/** The last day, when the first one changes to `to`. If that is after the last day, the trip moves and stays as long as it
+ *  was. */
 function endAfterMove(start: string, end: string, to: string) {
   if (!end || !to || end >= to) return end;
   return start ? dayAfter(to, Math.max(0, daysBetween(start, end))) : to;

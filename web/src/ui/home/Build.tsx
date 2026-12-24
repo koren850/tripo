@@ -24,7 +24,8 @@ export type Plan = {
   /** The trip it is a copy of. */
   copy?: CopyFrom;
 };
-/** Where it is: making the trip, the owner's passkey, bringing in what goes into it, the invitation for someone else, done. */
+/** Where it is: making the trip, the owner's passkey, bringing in what goes into it, the invitation for someone else,
+ *  done. */
 type Step = "making" | "passkey" | "filling" | "link" | "done";
 
 /** How far something is. */
@@ -122,7 +123,8 @@ export function Build({
   const perhaps = async () => {
     if ((await myTrips())?.some((x) => x.id === made.current!.id && x.role === "owner")) fill();
   };
-  useDraft(true); // a new version of the app waits: how far this is, that it is done, and an invitation for someone else, is only here
+  // A new version of the app waits: how far this is, that it is done, and an invitation for someone else, is only here.
+  useDraft(true);
   useEffect(() => {
     make();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

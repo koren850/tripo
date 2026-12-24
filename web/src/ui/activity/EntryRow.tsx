@@ -89,7 +89,8 @@ const Note = ({ children }: { children: ReactNode }) => (
   </p>
 );
 
-/** The line under some entries: which version came back, how many devices were signed out, the old name, the device, the role. */
+/** The line under some entries: which version came back, how many devices were signed out, the old name, the device, the
+ *  role. */
 function Notes({ entry: { action, col, changes } }: { entry: Entry }) {
   const t = useT();
   const restoredFrom = changes.restoredFrom?.[1];

@@ -112,9 +112,9 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
   const out: MyTrip[] = [];
   for (const x of mine) {
     if (x.status === "deleted") {
-      wipeDeleted(x.id);
+      wipeDeleted(x.id); // (not waited for: the list is more urgent than cleaning up)
       continue;
-    } // (not waited for: the list is more urgent than cleaning up)
+    }
     if (x.status === "unavailable") {
       const k = here[x.id];
       out.push({ ...saved(x.id), id: x.id, slug: k?.slug || null, name: k?.name, status: "unavailable" });
@@ -133,7 +133,8 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
   }
   return { online: true, trips: await offlineOf(out) };
 }
-/** Which trip a new one is a copy of, until all of it has arrived: a copy that stopped can then be finished (Unfinished.tsx). */
+/** Which trip a new one is a copy of, until all of it has arrived: a copy that stopped can then be finished
+ *  (Unfinished.tsx). */
 export type CopyFrom = CopyOptions & { id: string };
 /** Write down, read and forget which trip is being copied into this one. */
 export const copyNote = {

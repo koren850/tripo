@@ -57,7 +57,8 @@ export default function PeopleBody() {
   const passkey = useApp((s) => s.passkey);
   const session = useApp((s) => s.mySession);
   const places = useApp((s) => s.places);
-  // What assistants may do. The app itself doesn't use this setting, so `trip` leaves it out: it is read as saved, whenever something arrives.
+  // What assistants may do. The app itself doesn't use this setting, so `trip` leaves it out: it is read as saved, whenever
+  // something arrives.
   const allowAt = useApp(() => rawTripDoc().version);
   const allow = useApp(() => JSON.stringify(rawTripConfig().assistant || {}));
   useRoster(); // the stays are called by their guests

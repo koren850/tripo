@@ -25,7 +25,8 @@ function useOnline(again: () => void) {
   }, []);
 }
 
-/** Photo with a coloured category placeholder; falls back to the placeholder if the image fails, until the phone is online again. */
+/** Photo with a coloured category placeholder; falls back to the placeholder if the image fails, until the phone is online
+ *  again. */
 export function Photo(props: { p: Place; cls: string; small?: boolean }) {
   // keyed by the image, so a new photo starts fresh (no leftover "failed" state)
   return <PhotoInner key={props.p.img || "none"} {...props} />;

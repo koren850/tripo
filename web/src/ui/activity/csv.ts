@@ -17,7 +17,8 @@ export async function allEntries(filters: { who: string; kind?: string; q?: stri
   return all;
 }
 
-/** A spreadsheet runs what starts with one of these as a formula, and names are typed by anyone: an apostrophe makes it text. */
+/** A spreadsheet runs what starts with one of these as a formula, and names are typed by anyone: an apostrophe makes it
+ *  text. */
 const cell = (value: unknown) =>
   `"${String(value ?? "")
     .replace(/^[=+\-@\t\r]/, "'$&")

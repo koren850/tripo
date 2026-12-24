@@ -200,11 +200,12 @@ export function BringIn({ onHome }: { onHome: () => void }) {
               },
               fill: async (id, on) => {
                 const r = await importTrip(id, file, on);
+                // The file brought its own name along.
                 if (title.trim() !== settingsOf(file).title)
                   await call("PATCH", `/t/${id}/api/doc/trip/config`, {
                     title: title.trim(),
                     local: localWithout(settingsOf(file).local, { title: true }),
-                  }); // the file brought its own name along
+                  });
                 return r;
               },
             });

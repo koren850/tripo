@@ -25,7 +25,8 @@ export const Stars = ({ p }: { p: Place }) =>
       ★ {p.rating.toFixed(1)}
     </span>
   ) : null;
-/** The trip's own fields of a place (distance, ascent, difficulty…): on the card the day it is planned for and the first values, three in all, on the page all. */
+/** The trip's own fields of a place (distance, ascent, difficulty…). short, for a card: the day it is planned for and the
+ *  first values, three in all. On its page: all of them. */
 export function Facts({ p, short }: { p: Place; short?: boolean }) {
   const t = useT();
   useLangKey();
