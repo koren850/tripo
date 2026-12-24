@@ -35,7 +35,7 @@ const Together = (MaplibreGL as any).extend({
 
 /** Draws the map under everything else. Throws when this phone can't. */
 export function addBaseMap(map: L.Map, first: Look) {
-  const make = (l: Look) => SOURCE.style(l.dark, l.topo, l.lang);
+  const make = ({ dark, topo, lang }: Look) => SOURCE.style(dark, topo, lang);
   let look = first;
   const layer = new Together({
     style: make(look),
