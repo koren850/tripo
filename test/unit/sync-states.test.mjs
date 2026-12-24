@@ -37,6 +37,29 @@ test("the phone's storage refuses an edit, and the app is closed: the edit is se
   );
 });
 
+test("the connection is back and the browser doesn't say so: within a minute the app is live, and what waited is sent", async () => {
+  const { w, anna, tab, notes } = await setup();
+  tab.close();
+  anna.line(false);
+  const again = anna.open(); // started without a connection
+  await w.run(5000);
+  again.app.db.patchPlace("cafe", { notes: "typed" });
+  await w.run(5000);
+  anna.reach = anna.onLine = true; // no "online" event
+  await w.run(65_000);
+  assert.equal(notes(), "typed");
+  assert.deepEqual([again.state.live, again.state.pending], [true, 0]);
+});
+
+test('signed out meanwhile: the next start says so at once, not after some seconds of "Offline"', async () => {
+  const { w, anna, tab } = await setup();
+  tab.close();
+  anna.who = "";
+  const again = anna.open();
+  await w.run(3000);
+  assert.equal(again.state.signedOut, true);
+});
+
 test("a language chosen without a connection is kept, also after the next start, and reaches the server", async () => {
   const { w, anna, tab } = await setup();
   anna.langs.anna = "en";

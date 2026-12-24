@@ -17,6 +17,7 @@ const FIRST_WAIT = 1000;
 
 let socket: WebSocket | null = null;
 let reconnectWait = FIRST_WAIT; // longer after every failure
+let opened = false; // whether this socket ever was
 const timers: Partial<Record<"connect" | "hello" | "ping" | "pong" | "reconnect", number>> = {};
 const catchUp = () => {
   pull().catch(() => {});
@@ -62,6 +63,7 @@ export function connect() {
   const people = showsPeople(useApp.getState().view) ? "?people=1" : "";
   const s = new WebSocket(`${scheme}://${location.host}${api("live")}${people}`);
   socket = s;
+  opened = false;
   clearTimeout(timers.connect);
   timers.connect = window.setTimeout(() => {
     if (s.readyState === WebSocket.CONNECTING) s.close(); // stuck
@@ -76,6 +78,7 @@ export function connect() {
   };
 }
 function onOpen(s: WebSocket) {
+  opened = true;
   clearTimeout(timers.connect);
   reconnectWait = FIRST_WAIT;
   useApp.setState({ live: true });
@@ -97,6 +100,8 @@ function onClose(s: WebSocket) {
   clearTimeout(timers.connect);
   useApp.setState({ live: false, online: [], onlineDevices: [] });
   if (memory.over) return;
+  // Refused at the first try: signed out, perhaps. The browser doesn't tell why, a request does.
+  if (!opened && reconnectWait === FIRST_WAIT) catchUp();
   timers.reconnect = window.setTimeout(connect, reconnectWait);
   reconnectWait = Math.min(reconnectWait * 2, 30_000);
 }

@@ -492,9 +492,13 @@ function followThePhone() {
   });
   addEventListener("offline", dropConnection);
   addEventListener("focus", wake);
-  // Safety net if the live socket stays down: catch up slowly while the app is on screen.
+  // Safety net if the live socket stays down: catch up slowly while the app is on screen. And open it again, and send what
+  // waits: a browser doesn't always say "online" (Firefox after a start without a connection).
   setInterval(() => {
-    if (!useApp.getState().live && navigator.onLine && document.visibilityState === "visible") pull().catch(() => {});
+    if (useApp.getState().live || !navigator.onLine || document.visibilityState !== "visible") return;
+    pull().catch(() => {});
+    connect();
+    flush();
   }, 60_000);
 }
 function wakeNow() {
