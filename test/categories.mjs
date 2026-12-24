@@ -144,7 +144,11 @@ await t.api(t.owner, "PATCH", "people/mia", { name: "Mia B" });
 await K.p.reload();
 await K.loaded();
 await K.openPlace("t-duck");
-ok("…also after that person is renamed", await K.says(".b-for", "Good for Mia B"), await K.text(".b-for"));
+ok(
+  "who a place is good for is shown by the new name after that person is renamed",
+  await K.says(".b-for", "Good for Mia B"),
+  await K.text(".b-for"),
+);
 await K.toList();
 // search help
 await K.click("#sOpen");
@@ -157,7 +161,7 @@ ok(
   (await K.texts("#jump .chip")).some((x) => /Asian · Food/.test(x)),
 );
 await K.click("#jump .chip");
-ok("…and opens Food › Asian", await K.says(".sheet h2", "Food · Asian"));
+ok("the offer for a typed category name opens Food › Asian", await K.says(".sheet h2", "Food · Asian"));
 await K.click("#sOpen");
 await K.p.fill("#tq", "tofu");
 ok(

@@ -17,17 +17,32 @@ start site
 node test/host.mjs || exit 1   # the host of this install, whose sign-in the tests share: $STATE/host.json
 
 JOBS=${TEST_JOBS:-1}
-one() { echo "── $1"; node "test/$1.mjs" || echo "$1" >> "$TEMP/failed"; }
-: > "$TEMP/failed"
-if [ "$JOBS" -eq 1 ]; then for t in "$@"; do one "$t"; done
+: > "$TEMP/failed"   # the names of the tests that failed, one a line
+one() {
+  echo "── $1"
+  node "test/$1.mjs" || echo "$1" >> "$TEMP/failed"
+}
+# The same for several at a time: the output of each comes in one piece, when it is done. $1: the test, $2: $TEMP
+BESIDE_OTHERS='
+  node "test/$1.mjs" > "$2/$1.out" 2>&1 || echo "$1" >> "$2/failed"
+  { echo "── $1"; cat "$2/$1.out"; }
+'
+if [ "$JOBS" -eq 1 ]; then
+  for t in "$@"; do one "$t"; done
 else
-  printf '%s\n' "$@" | xargs -P "$JOBS" -I{} sh -c 'node "test/$1.mjs" > "$2/$1.out" 2>&1 || echo "$1" >> "$2/failed"; { echo "── $1"; cat "$2/$1.out"; }' _ {} "$TEMP"
+  printf '%s\n' "$@" | xargs -P "$JOBS" -I{} sh -c "$BESIDE_OTHERS" _ {} "$TEMP"
   AGAIN=$(cat "$TEMP/failed")
   if [ -n "$AGAIN" ]; then
     echo "════ failed next to the others:" $AGAIN "- again, alone"
-    : > "$TEMP/failed"; for t in $AGAIN; do one "$t"; done
+    : > "$TEMP/failed"
+    for t in $AGAIN; do one "$t"; done
   fi
 fi
-FAILED=$(echo $(cat "$TEMP/failed"))
-[ -z "$FAILED" ] || { echo "════ the end of the server's log"; grep -v '^\[wrangler:info\]' "$LOG" | grep -iE -A8 'error|uncaught|exception' | tail -40; [ -z "$TEST_RESULTS" ] || { mkdir -p "$TEST_RESULTS" && cp "$LOG" "$TEST_RESULTS/server-$$.log"; }; }
-[ -z "$FAILED" ] && echo "ALL TESTS PASSED" || { echo "FAILED: $FAILED"; exit 1; }
+
+FAILED=$(echo $(cat "$TEMP/failed"))   # on one line
+if [ -z "$FAILED" ]; then echo "ALL TESTS PASSED"; exit 0; fi
+echo "════ the end of the server's log"
+grep -v '^\[wrangler:info\]' "$LOG" | grep -iE -A8 'error|uncaught|exception' | tail -40
+[ -z "$TEST_RESULTS" ] || { mkdir -p "$TEST_RESULTS" && cp "$LOG" "$TEST_RESULTS/server-$$.log"; }
+echo "FAILED: $FAILED"
+exit 1

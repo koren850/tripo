@@ -77,7 +77,7 @@ ok(
   rc.slice(0, 90),
 );
 ok(
-  "…and how crowded, with the best time",
+  "the page shows how crowded the place is, with the best time",
   /Packed/.test(rc) && /go at 9:00/.test(rc) && (await K.count("#rc .crowdlvl i.on")) === 4,
 );
 await K.api("POST", "me", { lang: "ru" });

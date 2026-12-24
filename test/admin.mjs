@@ -90,7 +90,7 @@ ok(
 );
 const area = JSON.stringify((await config()).bounds);
 ok(
-  "…and the other settings stay",
+  "renaming the trip leaves the other settings alone",
   area ===
     JSON.stringify([
       [38.65, -9.25],
@@ -116,14 +116,20 @@ ok(
   (await A.says(".pdialog", "Leave without saving?")) && (await A.count("#cfgJson")) === 1,
 );
 await A.clickText(".pdialog button", /Stay here/);
-ok("…and staying keeps what was typed", (await A.gone(".pdialog")) && /miles/.test(await A.p.inputValue("#cfgJson")));
+ok(
+  "staying on a page with unsaved settings keeps what was typed",
+  (await A.gone(".pdialog")) && /miles/.test(await A.p.inputValue("#cfgJson")),
+);
 await A.p.goBack();
-ok("…the phone's back button asks too", await A.has(".pdialog"));
+ok("the phone's back button asks before unsaved settings are lost", await A.has(".pdialog"));
 await A.p.keyboard.press("Escape");
-ok("…Escape stays", (await A.gone(".pdialog")) && (await A.count("#cfgJson")) === 1);
+ok(
+  "Escape in the question about unsaved settings stays on the page",
+  (await A.gone(".pdialog")) && (await A.count("#cfgJson")) === 1,
+);
 await A.click("#back");
 await A.click("#leaveUnsaved");
-ok("…or they are dropped", (await A.has("#at-raw")) && (await A.gone(".pdialog")));
+ok("leaving without saving drops the unsaved settings", (await A.has("#at-raw")) && (await A.gone(".pdialog")));
 await A.click("#at-cats");
 await A.has(".catrow");
 await A.click("#back");
@@ -142,7 +148,7 @@ await A.p.fill("#tripSettings input", "Another name");
 ok("the names in other languages that will go are shown", await A.says("#tripSettings", "Nome antigo, Старое имя"));
 await A.click("#tripSettings button.primary");
 ok(
-  "…and go when the trip is renamed; the place's stay",
+  "the trip's names in other languages go when it is renamed; the place's stay",
   await until(async () => {
     const c = await config();
     return c.title === "Another name" && JSON.stringify(c.local) === JSON.stringify({ pt: { city: "Lisboa" } });
@@ -205,7 +211,7 @@ ok(
 );
 await A.click("#tripSettings button.primary");
 ok(
-  "…which can then be saved",
+  "what was typed can be saved after taking theirs",
   await until(async () => {
     const c = await config();
     return c.title === "Theirs" && c.city === "My typed place";
@@ -259,13 +265,13 @@ await start("2027-04-22");
 ok("the offer to move the stays says how far", await A.says("#shiftStays", "10 days later"));
 await start("2027-04-23");
 ok(
-  "…and adds up when the date is corrected",
+  "how far the stays move adds up when the date is corrected",
   await A.says("#shiftStays", "11 days later"),
   await A.text("#shiftStays b"),
 );
 await A.clickText("#shiftStays button", /Move them/);
 ok(
-  "…so the stay follows the trip",
+  "the stay follows the trip to its new dates",
   await until(async () => (await get(t, "places", "hut")).data.from === "2027-04-23"),
   JSON.stringify((await get(t, "places", "hut")).data),
 );
@@ -308,7 +314,7 @@ ok(
 );
 await A.click("#catSave");
 ok(
-  "…to be saved",
+  "the new field that was kept after taking their categories can be saved",
   await until(
     async () =>
       (await config()).fields?.some((f) => f.label === "Ascent") &&
@@ -353,7 +359,7 @@ ok(
   await A.text("#areaOutside"),
 );
 await A.clickText("#areaOutside button", /bigger/);
-ok("…and one press makes the area hold them", await A.gone("#areaOutside"));
+ok("one press makes the area hold the places outside it", await A.gone("#areaOutside"));
 await A.click("#areaSave");
 ok(
   "the new area is saved",
@@ -383,7 +389,7 @@ await A.p.locator(".langs input").nth(1).fill("Deutsch");
 await A.click(".langs button.primary");
 ok("the owner adds a language", await until(async () => (await get(t, "i18n", "de"))?.data.name === "Deutsch"));
 ok(
-  "…and gets the list of texts to translate",
+  "after adding a language the owner gets the list of texts to translate",
   await A.until(() => document.querySelectorAll(".langs .srow").length > 10),
 );
 await A.p.fill(".langs input[type=search]", "Places");
@@ -423,12 +429,12 @@ ok(
   ).bad && (await B.has('[data-id="bot-place"]')),
 );
 ok(
-  "…but deletes nothing and changes no settings until the owner allows it",
+  "the assistant deletes nothing and changes no settings until the owner allows it",
   (await mcp("delete_place", { id: "bot-place" })).bad && (await mcp("update_trip_config", { title: "Bot" })).bad,
 );
 await A.api("PATCH", "doc/trip/config", { assistant: { delete: true } });
 ok(
-  "…then it may, and only that",
+  "once allowed to delete, the assistant may do that, and only that",
   !(await mcp("delete_place", { id: "bot-place" })).bad && (await mcp("update_trip_config", { title: "Bot" })).bad,
 );
 

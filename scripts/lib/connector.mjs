@@ -10,7 +10,7 @@ const read = (file) =>
 
 /** call(tool, args) → the tool's result (parsed JSON when it is JSON). Throws on any error. note: gets what the connector
  *  says about a result (its version, whether there is more), which comes apart from it. */
-export function connector(base, tokenFile, { note = (/** @type {string} */ text) => {} } = {}) {
+export function connector(base, tokenFile, { note = (/** @type {string} */ _text) => {} } = {}) {
   // In a header, so that the token stays out of addresses and logs.
   const url = `${base.replace(/\/$/, "")}/mcp`;
   const headers = { "content-type": "application/json", authorization: `Bearer ${read(tokenFile)}` };

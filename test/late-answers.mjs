@@ -79,13 +79,16 @@ await gps(G, 38.7339, -9.1194);
 await sleep(300);
 const later = await rest(G);
 ok(
-  "…and after a finger moved the map: it stays there",
+  "a position that comes after a finger moved the map: it stays there",
   (await locating(G)) === "on" && Math.abs(later.lat - dragged.lat) < 1e-6 && Math.abs(later.lng - dragged.lng) < 1e-6,
   JSON.stringify([dragged, later]),
 );
 await G.click("#locBtn");
 await rest(G);
-ok("…and a tap on the button then goes to the phone", (await offMiddle(G, { lat: 38.7339, lng: -9.1194 })) < 5);
+ok(
+  "after the map was moved, a tap on the button goes to the phone",
+  (await offMiddle(G, { lat: 38.7339, lng: -9.1194 })) < 5,
+);
 await G.click("#locBtn");
 
 /* ---------- meeting points ---------- */
@@ -112,7 +115,7 @@ await G.p.fill("#meetNote", "by the fountain");
 must(await t.api(t.owner, "POST", "meet", { lat: 38.713, lng: -9.14, hours: 1 }));
 await G.has(".form .meetrow, .meet-open");
 ok(
-  "…and when he shares another one, the form that is being filled in stays",
+  "when he shares another point, the form that is being filled in stays",
   (await G.count("#meetNote")) === 1 && (await G.count(".meet-open")) === 0,
 );
 // A slow server: shared, and gone on to a place before the answer.
@@ -197,13 +200,13 @@ ok(
   `${before} → ${await N.text("#distFrom")}, ${await locating(N)}`,
 );
 ok(
-  "…the list is sorted from the new middle",
+  "with the trip's new area, the list is sorted from the new middle",
   await until(async () => (await N.cards())[0] === "near", 3000),
   (await N.cards()).join(),
 );
 must(await bare.api(bare.owner, "PATCH", "doc/trip/config", { center: { lat: 38.661, lng: -9.139 } }));
 ok(
-  "…and again when that moves, with the distances",
+  "the list is sorted again when the middle moves, with the distances",
   await until(async () => (await N.cards())[0] === "south", 3000),
   (await N.cards()).join(),
 );

@@ -1,6 +1,5 @@
 // The place form where something is slow, wrong or changed under it: numbers and links that can't be saved, a photo chosen twice or
 // replaced while it uploads, an upload that never ends, and another language chosen while something is typed.   test/local.sh form-edges
-import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { done, docs, get, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
 
@@ -58,7 +57,7 @@ await p.fill("#f-x-km", "1.250,5");
 await save();
 await sleep(300);
 ok(
-  "…also one with two kinds of commas",
+  "a number with two kinds of commas is said at the field too",
   (await place("tasca")).extra?.km === 7.5 && (await A.count("#f")) === 1,
   JSON.stringify((await place("tasca")).extra),
 );
@@ -254,7 +253,11 @@ await switched("ru");
 await A.click("#bf .primary");
 await sleep(1500);
 const brief = (await get(t, "trip", "brief")).data;
-ok("…and so does the trip info", brief.text === "English plan" && !brief.tr?.ru, JSON.stringify(brief).slice(0, 200));
+ok(
+  "trip info that was opened in English saves English, whatever language the app is in by then",
+  brief.text === "English plan" && !brief.tr?.ru,
+  JSON.stringify(brief).slice(0, 200),
+);
 await lang("en");
 
 // --- double taps ---
@@ -289,7 +292,7 @@ ok(
   await A.text("#emptyList"),
 );
 await A.clickText("#emptyList button", /Clear filters/);
-ok("…and then finds it", await A.has('[data-id="tasca"]'));
+ok("after the filter was cleared, the search finds it", await A.has('[data-id="tasca"]'));
 await A.click("#tqx");
 
 // --- the history says in words what was changed ---
@@ -399,7 +402,7 @@ await save();
 const named = async (name) =>
   (await docs(t)).find((x) => x.col === "places" && !x.deleted && x.data.name === name)?.data;
 ok(
-  "…and it is saved there",
+  "the new place is saved in the category that the form shows",
   (await until(async () => await named("Typed meanwhile"), 6000))?.cat === "food",
   JSON.stringify((await box()).map((x) => x.message)),
 );

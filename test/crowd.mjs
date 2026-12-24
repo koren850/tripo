@@ -44,8 +44,8 @@ await D.click("#hintx").catch(() => {});
 
 await look([38.7055, -9.1361], 14);
 let all = await marks();
-let wish = all.find((m) => m.id === "wish");
-let pins = all.filter((m) => !m.dot);
+const wish = all.find((m) => m.id === "wish");
+const pins = all.filter((m) => !m.dot);
 ok("all of them are on the map", all.length >= 1000, `${pins.length} pins, ${all.length - pins.length} dots`);
 let close = 0;
 for (let i = 0; i < pins.length; i++)
@@ -124,7 +124,7 @@ for (let i = 0; i < 2; i++) {
   await until(async () => (await D.text(".dtitle")) !== was, 5000);
   seen.add(await D.text(".dtitle"));
 }
-ok("…and a tap on it opens the next one", seen.size === 3, [...seen].join(", "));
+ok("a tap on the pin of an open place opens the next one in the same building", seen.size === 3, [...seen].join(", "));
 await D.toList();
 
 // Choosing a point on the map, right on a house: the house doesn't open, the point is set.

@@ -1,21 +1,21 @@
 # How it is protected
 
-What the app does to keep a trip private, and what it can't do. To report a hole: [SECURITY.md](../SECURITY.md). Which outside
-services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](CONTRACTS.md#signing-in).
+What the app does to keep a trip private, and what it can't do. To report a hole: [SECURITY.md](../SECURITY.md). Which
+outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](CONTRACTS.md#signing-in).
 
 ## Who can get in
-- **Nobody without a session of that trip.** Each trip has its own cookie (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`) and checks it
-  itself. A cookie of one trip opens nothing in another.
+- **Nobody without a session of that trip.** Each trip has its own cookie (`__Host-`, `HttpOnly`, `Secure`,
+  `SameSite=Lax`) and checks it itself. A cookie of one trip opens nothing in another.
 - **An address is not a key.** `/lisbon-2027/` answers a stranger the same way whether or not that trip exists.
-- **Invitations** work once and expire (7 days, or 1 to 30). Opening or previewing one uses nothing; the Join button does. The group
-  link is off until an owner makes one, has an end and a cap, and never makes an owner.
-- **Owners and the host need a passkey** (WebAuthn, with fingerprint, face or PIN). Until it exists, an owner can only look. It is asked
-  for again, at most five minutes old, before: deleting a trip, an export, making or removing an owner, a new invitation for an owner,
-  removing a person, giving someone more rights, making an assistant's address, making an import key, adding or removing a passkey,
-  signing everyone out, making room.
+- **Invitations** work once and expire (7 days, or 1 to 30). Opening or previewing one uses nothing; the Join button
+  does. The group link is off until an owner makes one, has an end and a cap, and never makes an owner.
+- **Owners and the host need a passkey** (WebAuthn, with fingerprint, face or PIN). Until it exists, an owner can only
+  look. It is asked for again, at most five minutes old, before: deleting a trip, an export, making or removing an
+  owner, a new invitation for an owner, removing a person, giving someone more rights, making an assistant's address,
+  making an import key, adding or removing a passkey, signing everyone out, making room.
 - **Devices:** 3 per person (1 to 5). The owner sees them and can sign any of them out, which takes effect at once.
-- **Assistants** have an address of their own that only works for the connector. They can never manage people, passkeys or
-  invitations, or delete a trip. Deleting places and changing settings are off until the owner allows them.
+- **Assistants** have an address of their own that only works for the connector. They can never manage people, passkeys
+  or invitations, or delete a trip. Deleting places and changing settings are off until the owner allows them.
 
 | May | Owner | Can edit | Can join in | Can only view | Assistant |
 |---|---|---|---|---|---|
@@ -26,39 +26,41 @@ services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRACTS.md](
 | Own "want to go" and meeting place | yes | yes | yes | no | no |
 | People, invitations, sign-in history | yes | no | no | no | no |
 
-`canWrite` in `lib/schema.js` is the whole rule for documents, and the store asks it for every edit. The test `test/api/roles.mjs` calls every route and every tool as every role.
+`canWrite` in `lib/schema.js` is the whole rule for documents, and the store asks it for every edit. The test
+`test/api/roles.mjs` calls every route and every tool as every role.
 
 ## What is stored
-- Only SHA-256 hashes of invitations, sessions, codes and assistants' addresses. Of passkeys, only the public key. A copy of the
-  database lets nobody in.
-- Each trip is a database of its own (a Durable Object), on the host's Cloudflare account. **The host, and Cloudflare, can read it:**
-  trips are not encrypted end to end.
+- Only SHA-256 hashes of invitations, sessions, codes and assistants' addresses. Of passkeys, only the public key. A
+  copy of the database lets nobody in.
+- Each trip is a database of its own (a Durable Object), on the host's Cloudflare account. **The host, and Cloudflare,
+  can read it:** trips are not encrypted end to end.
 - Sign-in history keeps the kind of device and the time, for 90 days. No city and no internet address.
 - Logging is off (`observability` in `wrangler.jsonc`), because addresses in logs would hold invitations.
 
 ## Protections
-- **Other websites:** everything that changes something, and the live connection, must come from the site's own pages (`Origin`,
-  `Sec-Fetch-Site`), besides `SameSite` cookies.
-- **Headers:** a strict Content-Security-Policy (scripts only from the site, no framing; only the map and search hosts may be asked). The page `/setup` has one inline
-  script, allowed by its hash; inline styles are allowed. Also HSTS, `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex`. Files are served without running the Worker, so the list is
-  in two places, and a test checks that both are equal.
+- **Other websites:** everything that changes something, and the live connection, must come from the site's own pages
+  (`Origin`, `Sec-Fetch-Site`), besides `SameSite` cookies.
+- **Headers:** a strict Content-Security-Policy (scripts only from the site, no framing; only the map and search hosts
+  may be asked). The page `/setup` has one inline script, allowed by its hash; inline styles are allowed. Also HSTS,
+  `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex`. Files are served without running the Worker, so the
+  list is in two places, and a test checks that both are equal.
 - **Untrusted text** is shown as text, never as HTML. Links are used only if they are `http` or `https`.
 - **Photos** are checked by their first bytes (JPEG, PNG, WebP) and come only from the site itself.
-- **The server fetches almost nothing:** short Google Maps links, only from Google's own hosts and only for where they lead, and
-  photos for the assistant from a short list of hosts.
-- **Guessing:** wrong setup secrets, codes and passkeys are limited per internet address. Without a setup secret of 20 characters, setup
-  stays closed.
+- **The server fetches almost nothing:** short Google Maps links, only from Google's own hosts and only for where they
+  lead, and photos for the assistant from a short list of hosts.
+- **Guessing:** wrong setup secrets, codes and passkeys are limited per internet address. Without a setup secret of 20
+  characters, setup stays closed.
 - **Sizes** of documents, requests, photos and trips are limited.
-- **History:** nobody can change it from the app, and an assistant can't erase any of it. An owner who makes room erases old versions, after the
-  passkey; who changed what, and when, stays.
-- **A shared address:** all trips of a site are on one address. A flaw in the app that let foreign code run would reach all trips open
-  on that phone. The strict policy above is the protection, and tests check that trips stay apart.
+- **History:** nobody can change it from the app, and an assistant can't erase any of it. An owner who makes room erases
+  old versions, after the passkey; who changed what, and when, stays.
+- **A shared address:** all trips of a site are on one address. A flaw in the app that let foreign code run would reach
+  all trips open on that phone. The strict policy above is the protection, and tests check that trips stay apart.
 
 ## If a link or a phone is lost
-- **A phone:** People → the person → sign that device out. The trip is removed from it when it next connects. **What it saved stays readable
-  until then**, for someone who can unlock it.
+- **A phone:** People → the person → sign that device out. The trip is removed from it when it next connects. **What it
+  saved stays readable until then**, for someone who can unlock it.
 - **An invitation:** People → cancel it. An assistant's address: People → New address.
-- **Not sure what leaked:** People → **Sign everyone out…**, if you like with the assistants' addresses. Owners come back with their passkey,
-  the others with a new invitation.
-- **The setup secret:** `npx wrangler secret put SETUP_SECRET` with a new one. Then use it on `/setup`: the new passkey ends all older
-  host passkeys and sessions.
+- **Not sure what leaked:** People → **Sign everyone out…**, if you like with the assistants' addresses. Owners come
+  back with their passkey, the others with a new invitation.
+- **The setup secret:** `npx wrangler secret put SETUP_SECRET` with a new one. Then use it on `/setup`: the new passkey
+  ends all older host passkeys and sessions.

@@ -61,7 +61,11 @@ await A.openPlace("tasca");
 await A.clickText("#chips .chip", /^Food/); // a category closes the place in its own way
 await A.click("#meetBtn");
 await sleep(1200);
-ok("…also when it was closed by choosing a category", await opens(A, "meet"), await screen(A));
+ok(
+  "a screen opened right after closing one by choosing a category stays open",
+  await opens(A, "meet"),
+  await screen(A),
+);
 await A.p.goBack();
 ok(
   "the phone's Back then closes that screen",
@@ -74,7 +78,7 @@ await A.has(".people");
 await A.p.goBack();
 ok("from People it goes back to the trip's page", at(A) === page && (await opens(A, "trip")), await screen(A));
 await A.p.goBack();
-ok("…and from there to the list", at(A) === page && (await opens(A, "list")), await screen(A));
+ok("from the trip's page Back goes to the list", at(A) === page && (await opens(A, "list")), await screen(A));
 await A.click("#tripBtn2");
 await A.p.reload();
 await A.loaded();
@@ -106,7 +110,10 @@ ok(
   at(A) === page && (await A.gone(".top.searching")) && (await A.p.inputValue("#tq")) === "",
   A.p.url(),
 );
-ok("…but not yet the filters", (await A.count('#fOpen[aria-expanded="true"]')) === 1);
+ok(
+  "the Back that closed the search doesn't close the filters yet",
+  (await A.count('#fOpen[aria-expanded="true"]')) === 1,
+);
 await A.p.goBack();
 ok("Back closes the filters", at(A) === page && (await A.has('#fOpen[aria-expanded="false"]')), A.p.url());
 await A.click("#menuBtn");
@@ -118,7 +125,7 @@ await A.click("#menuPeople");
 await A.has(".people");
 ok("People from the menu: its button leads to the list", await A.says("#back", "Places"), await A.text("#back"));
 await A.p.goBack();
-ok("…and so does Back", at(A) === page && (await opens(A, "list")), await screen(A));
+ok("People from the menu: Back leads to the list too", at(A) === page && (await opens(A, "list")), await screen(A));
 await sleep(600);
 await A.click("#menuBtn");
 await A.click("#menuBtn");
@@ -138,7 +145,7 @@ await B.p.route(/\/assets\/PlaceForm-/, async (r) => {
 await B.click("#addBtn");
 ok("while the form is loading there is a Back button", (await B.has("#back", 1000)) && !(await B.count("#f")));
 await B.back();
-ok("…and it works", await opens(B, "list"));
+ok("the Back button works while the form is loading", await opens(B, "list"));
 await B.click("#addBtn");
 const first = await B.p.evaluate(async () => {
   for (;;) {
@@ -335,7 +342,7 @@ ok(
   asked.filter((x) => /base-|docs/.test(x)).join(" "),
 );
 answer();
-ok("…and it comes right after them", (await F.loaded()) && (await until(map)));
+ok("the map's code comes right after the places", (await F.loaded()) && (await until(map)));
 ok(
   "a phone in English fetches no Greek or Cyrillic letters",
   asked.some((x) => /inter-latin-400/.test(x)) && !asked.some((x) => /-(greek|cyrillic)-/.test(x)),
@@ -347,5 +354,5 @@ ok(
 const faces = await F.p.evaluate(() =>
   Promise.all(["a", "č", "Ж", "Ω"].map(async (x) => (await document.fonts.load("16px Inter", x)).length)),
 );
-ok("…but each script has its font when it is needed", faces.join() === "1,1,1,1", faces.join());
+ok("a phone in English fetches each script's font when it is needed", faces.join() === "1,1,1,1", faces.join());
 await done();

@@ -51,7 +51,10 @@ ok(
   ),
   `${await K.count(".gstrip img")}`,
 );
-ok("…and they load", await K.until(() => /** @type {any} */ (document.querySelector(".gstrip img")).naturalWidth > 0));
+ok(
+  "the photos to swipe load",
+  await K.until(() => /** @type {any} */ (document.querySelector(".gstrip img")).naturalWidth > 0),
+);
 await K.click("#edit");
 ok(
   "the form lists the gallery photos",
@@ -71,7 +74,7 @@ ok(
   }),
 );
 ok(
-  "…and keeps a photo added meanwhile on another phone",
+  "saving the form keeps a photo added meanwhile on another phone",
   now.imgs.includes(`asset:${photoId(7)}`) && now.imgs.includes(a),
   JSON.stringify(now.imgs),
 );

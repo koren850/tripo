@@ -153,7 +153,10 @@ const photo = () =>
   [...document.querySelectorAll("img")].some(
     (x) => x.src.includes("/blob/") && x.naturalWidth > 200 && x.getClientRects().length,
   );
-ok("…with its photo", (await B.text(".dtitle")).includes("Invented Café") && (await B.until(photo)));
+ok(
+  "the new place has its photo on Ben's phone",
+  (await B.text(".dtitle")).includes("Invented Café") && (await B.until(photo)),
+);
 await B.click("#edit");
 await B.has("#f-notes");
 await B.p.fill("#f-notes", "Ben was here");
@@ -193,7 +196,7 @@ await A.toList();
 await A.click("#adminBtn");
 await A.click("#at-history");
 await A.clickText(".arow button", /Bring it back/);
-ok("…and comes back from the history", await B.has(`[data-id="${id}"]`));
+ok("a deleted place comes back from the history", await B.has(`[data-id="${id}"]`));
 
 /* ---------- another phone of Anna's ---------- */
 await people(A);
@@ -208,12 +211,12 @@ await A2.p.fill("#incode", (await A.text(".pcode")).toLowerCase());
 await A2.clickText(".getin button", /Sign in with the code/);
 ok("the code signs a second device in", await A2.loaded(1), A2.p.url());
 ok(
-  "…without an owner's rights at first",
+  "a second device that signed in with a code has no owner's rights at first",
   (await api(A2, "GET", "docs")).body.me.role === "viewer" && !(await A2.count("#adminBtn")),
 );
 await A2.has(".pdialog");
 await A2.clickText(".pdialog button", /Check my passkey/);
-ok("…and with them once the passkey is checked there", await A2.has("#adminBtn"));
+ok("the second device has the owner's rights once the passkey is checked there", await A2.has("#adminBtn"));
 await A.bring((await A.keys())[0]); // the tablet's copy has counted further than the phone's: that would look like a copied key (see bring)
 await A2.ctx.close();
 
@@ -255,7 +258,7 @@ const pictureThere = await B.until(photo);
 await settled();
 await B.p.evaluate(() => /** @type {any} */ (window).__map.setZoom(11, { animate: false })); // (close by, a stand-in tile is one plain colour)
 ok(
-  "…its photo, and the saved map around it",
+  "offline, from a fresh start: the place's photo, and the saved map around it",
   pictureThere && (await mapDrawn(B, 60_000)),
   `photo ${pictureThere ? "there" : "missing"}, zoom ${await zoom()}`,
 );
@@ -273,7 +276,7 @@ from = Date.now();
 await A.toList();
 await A.openPlace(id);
 ok(
-  "…and arrives once there is a connection, beside what Anna changed meanwhile",
+  "the edit made offline arrives once there is a connection, beside what Anna changed meanwhile",
   (await A.until(() => document.body.innerText.includes("written in a tunnel"), undefined, 60_000)) &&
     (await api(A, "GET", "docs")).body.docs.find((d) => d.id === id).data.hours === "9-17",
   `${Date.now() - from} ms`,
@@ -310,13 +313,16 @@ ok(
 );
 await A.clickText(".pdialog button", /Check my passkey/);
 ok(
-  "…and without a face or PIN nothing happens",
+  "without a face or PIN Ben is not removed",
   (await A.has(".pdialog .pwrong")) && (await api(B, "GET", "docs")).status === 200,
   await A.text(".pdialog .pwrong"),
 );
 await A.verified(true);
 await A.clickText(".pdialog button", /Check my passkey/);
-ok("…with it Ben is out at once", (await isOut(B, 20_000)) && (await api(B, "GET", "docs")).status === 401);
+ok(
+  "with the passkey Ben is removed, and out at once",
+  (await isOut(B, 20_000)) && (await api(B, "GET", "docs")).status === 401,
+);
 
 /* ---------- nothing stays ---------- */
 const left = (d) =>
@@ -362,7 +368,7 @@ let c = await clean(B);
 ok("someone removed has nothing of the trip left on the phone", c.yes, c.info);
 // Its cookie may stay (docs/CONTRACTS.md, "Sessions": taking it back could remove the one of a new sign-in), but opens nothing.
 ok(
-  "…and a sign-in cookie that is left opens nothing",
+  "a sign-in cookie that is left on a removed person's phone opens nothing",
   (await api(B, "GET", "docs")).status === 401 &&
     (await B.ctx.request.get(`${BASE}/api/me/trips`).then((r) => r.json())).trips.every((x) => x.id !== trip.id),
 );
@@ -371,7 +377,7 @@ await A.clickText(".people button", /^Sign out…/);
 await A.clickText(".people .rollbox button", /^Sign out$/);
 ok("Anna signs out", await isOut(A));
 c = await clean(A);
-ok("…and nothing of the trip is left on hers", c.yes && !c.cookie, c.info);
+ok("after signing out nothing of the trip is left on Anna's phone", c.yes && !c.cookie, c.info);
 await A.p.goto(`${BASE}/${renamed}/`);
 await A.clickText(".getin button", /Sign in with my passkey/);
 ok("her passkey alone brings her back", (await A.loaded(1)) && (await A.has("#adminBtn")), A.p.url());

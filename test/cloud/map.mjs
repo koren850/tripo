@@ -144,13 +144,13 @@ await shots("laptop-dark", { ...laptop, colorScheme: "dark" }, false);
   await D.p.screenshot({ path: `${dir}/search-2.png` });
   const [, lat, lng] = /(-?\d+\.\d+), (-?\d+\.\d+)/.exec(spot) || [];
   ok(
-    "…its pin is where the tower stands (38.6916, -9.2160)",
+    "the pin of the sight that was found is where the tower stands (38.6916, -9.2160)",
     Math.abs(Number(lat) - 38.6916) < 0.003 && Math.abs(Number(lng) + 9.216) < 0.003,
     `${name}: ${spot}`,
   );
   await D.click('#f button[type="submit"]');
   ok(
-    "…and it is saved",
+    "the sight that was found is saved",
     !!(await until(async () =>
       (await D.api("GET", "docs")).body.docs.some(
         (d) => d.col === "places" && d.data.name === name && Math.abs(d.data.lat - Number(lat)) < 1e-4,

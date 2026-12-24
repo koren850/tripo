@@ -76,6 +76,282 @@ const countedAs = (col, path) =>
     .replace(/^strings\..*/s, "strings[]")
     .replace(/\[\d+\]/g, "[]");
 
+/* ---------- people: names become ids ---------- */
+/**
+ * The old people, with ids where the old version had only names.
+ * list: the people of the archive. It grows while places and history are converted, by those who are in no table any more.
+ * personId(name), idsOf(names): the id of a name, or of each name in a list.
+ */
+function convertPeople({ people, activity }, owner, report) {
+  const list = [];
+  const idByName = new Map();
+  const newIds = new Map(); // old id → new id
+  for (const old of [...people].sort((a, b) => a.created_at - b.created_at)) {
+    const id = PERSON_ID.test(old.id) ? old.id : madeId("p", old.id);
+    newIds.set(old.id, id);
+    list.push({
+      id,
+      name: old.name,
+      role: ROLE[old.role] || "viewer",
+      lang: old.lang || "en",
+      created_at: old.created_at,
+      ...(old.revoked_at ? { removed: old.revoked_at } : {}),
+    });
+    // of two with one name, the one still here
+    if (!idByName.has(same(old.name)) || !old.revoked_at) idByName.set(same(old.name), id);
+  }
+  putFirst(list, importingOwner(list, owner));
+
+  // the names people had before they were renamed
+  for (const row of activity) {
+    if (row.col !== "people" || row.action !== "rename") continue;
+    const oldName = JSON.parse(row.changes || "{}").name?.[0];
+    const id = newIds.get(row.doc_id);
+    if (typeof oldName === "string" && id && !idByName.has(same(oldName))) idByName.set(same(oldName), id);
+  }
+
+  const firstTime = Math.min(...activity.map((row) => row.at), ...people.map((p) => p.created_at));
+  /** Someone no longer in the table (renamed or removed long ago) becomes a removed person: never silently dropped. */
+  const personId = (name) => {
+    const known = idByName.get(same(name));
+    if (known) return known;
+    const id = madeId("gone", same(name));
+    const role = ["claude", "assistant"].includes(same(name)) ? "assistant" : "viewer";
+    list.push({ id, name: name.trim().slice(0, 100), role, lang: "en", created_at: firstTime, removed: firstTime });
+    idByName.set(same(name), id);
+    report.removedPeople++;
+    return id;
+  };
+  const idsOf = (names) => [...new Set(names.filter((n) => typeof n === "string" && n.trim()).map(personId))];
+  return { list, personId, idsOf };
+}
+
+/** The owner who will import. name: which one, if there are several. */
+function importingOwner(list, name) {
+  const owners = list.filter((p) => p.role === "owner" && !p.removed);
+  const fitting = name === undefined ? owners : owners.filter((p) => same(p.name) === same(name));
+  if (fitting.length === 1) return fitting[0];
+  throw new Error(
+    name === undefined
+      ? `the old trip has ${owners.length} owners: add the name of the one who will import it`
+      : `${fitting.length} owners of the old trip have that name`,
+  );
+}
+/** The importing person becomes the first owner in the list. */
+const putFirst = (list, person) => list.unshift(...list.splice(list.indexOf(person), 1));
+
+/* ---------- photos: what only the history knows ---------- */
+/** Where photos came from: the old connector wrote it in the history of the upload. Photo id → address. */
+function photoSources(activity, report) {
+  const sources = new Map();
+  for (const row of activity) {
+    if (row.col !== "blobs" || row.action !== "upload") continue;
+    const url = JSON.parse(row.changes || "{}").source?.[1];
+    if (typeof url !== "string" || !/^https?:\/\/\S+$/.test(url)) continue;
+    if (url.length < 200) sources.set(row.doc_id, url);
+    else report.photoSourcesCutShort++; // the old version kept 200 characters
+  }
+  return sources;
+}
+/**
+ * Photos were files once, and got an id later: the history says which. Older versions still name the file.
+ * File → "asset:<id>", or null when the history has two answers.
+ */
+function movedPhotos(activity) {
+  const moved = new Map();
+  for (const row of activity) {
+    if (row.col !== "places") continue;
+    const img = JSON.parse(row.changes || "{}").img;
+    const file = Array.isArray(img) && FILE.exec(img[0])?.[1];
+    if (file && /^asset:[0-9a-f]{32}$/.test(img[1]))
+      moved.set(file, moved.has(file) && moved.get(file) !== img[1] ? null : img[1]);
+  }
+  return moved;
+}
+const photosOf = (place) =>
+  [place.img, ...(Array.isArray(place.imgs) ? place.imgs : [])]
+    .map((x) => /^asset:([0-9a-f]{32})$/.exec(x)?.[1])
+    .filter(Boolean);
+
+/* ---------- documents ---------- */
+/**
+ * convertDoc(col, id, old, isLive, where) → {data} or {error, message}. where: what the private list calls the document.
+ * countPhotos() writes into the report what was found out about photos on the way.
+ */
+function docConverter({ activity, blobs, idsOf, report }) {
+  const sources = photoSources(activity, report);
+  const moved = movedPhotos(activity);
+  const have = new Set(blobs.map((b) => b.id));
+  const missing = new Set();
+  const credited = new Set();
+
+  // Each of these changes `place`, and adds to `lost` the paths of what the new version can't hold.
+  const peopleToIds = (place, lost) => {
+    for (const key of LISTS) {
+      if (!Array.isArray(place[key])) continue;
+      place[key].forEach((name, i) => {
+        if (typeof name !== "string" && !empty(name)) lost.push(`${key}[${i}]`);
+      });
+      place[key] = idsOf(place[key]);
+    }
+  };
+  const reelsToLinks = (place, lost) => {
+    if (!Array.isArray(place.reels)) return;
+    place.reels.forEach((code, i) => {
+      if (typeof code !== "string" && !empty(code)) lost.push(`reels[${i}]`);
+    });
+    if (!Array.isArray(place.links) && !empty(place.links)) lost.push("links");
+    const links = Array.isArray(place.links) ? place.links : [];
+    const known = new Set(links.map((link) => link?.url));
+    const reels = place.reels
+      .filter((code) => typeof code === "string" && code.trim())
+      .map((code) => ({ url: reelUrl(code.trim()), kind: "reel" }))
+      .filter((link) => !known.has(link.url));
+    if (links.length + reels.length) place.links = [...links, ...reels];
+    delete place.reels;
+  };
+  const fileToPhoto = (place) => {
+    const file = typeof place.img === "string" && FILE.exec(place.img)?.[1];
+    const asset = file && moved.get(file);
+    if (!asset || !have.has(asset.slice("asset:".length))) return;
+    place.img = asset;
+    report.namedPhotosFound++;
+  };
+  const addCredits = (place, isLive, lost) => {
+    for (const id of photosOf(place)) {
+      if (isLive && !have.has(id)) missing.add(id);
+      if (!sources.has(id)) continue;
+      const own = plain(place.credits?.[id]) ? place.credits[id] : {};
+      if (!empty(place.credits?.[id]) && !plain(place.credits[id])) lost.push(`credits.${id}`);
+      place.credits = { ...place.credits, [id]: { source: sources.get(id), ...own } };
+      credited.add(id);
+    }
+  };
+  /** An old place in the new shape. What the new model doesn't know is dropped later (by cleanDoc, as in any restore). */
+  const convertPlace = (old, isLive, lost) => {
+    const place = { ...old };
+    for (const key of REMOVED_FIELDS) delete place[key];
+    peopleToIds(place, lost);
+    reelsToLinks(place, lost);
+    fileToPhoto(place);
+    addCredits(place, isLive, lost);
+    return place;
+  };
+
+  const convertDoc = (col, id, old, isLive, where) => {
+    if (!plain(old)) return { error: "invalid_argument", message: "not an object" };
+    const lost = [];
+    const data = col === "places" ? convertPlace(old, isLive, lost) : old;
+    const cleaned = cleanDoc(col, id, data);
+    if (!cleaned.data) return cleaned;
+    // "claude" is called "assistant" now: that is no loss
+    const expected = col === "places" && data.by === "claude" ? { ...data, by: "assistant" } : data;
+    lost.push(...dropped(expected, cleaned.data).paths);
+    const counts = isLive ? report.fieldsDropped : report.oldFieldsDropped;
+    for (const path of lost) {
+      const field = countedAs(col, path);
+      counts[field] = (counts[field] || 0) + 1;
+      report.dropped.push(`${where}: ${JSON.stringify(path).slice(1, -1)}`);
+    }
+    return cleaned;
+  };
+  const countPhotos = () => {
+    report.creditsFound = credited.size;
+    report.photosReferredToButMissing = missing.size;
+  };
+  return { convertDoc, countPhotos };
+}
+
+/** The documents as they are now, deleted ones too. hadAssistant: a connector was in use. */
+function convertDocs(docs, convertDoc, hadAssistant, report) {
+  const converted = [];
+  for (const doc of docs) {
+    if (doc.col === "meet") {
+      report.meetPinsLeftOut++;
+      continue;
+    }
+    const row = {
+      col: doc.col,
+      id: doc.id,
+      version: doc.version,
+      updated_at: doc.updated_at,
+      ...(doc.deleted ? { deleted: true } : {}),
+    };
+    if (doc.deleted && !doc.data) {
+      converted.push({ ...row, data: null });
+      continue;
+    }
+    const where = `${doc.col}/${doc.id}${doc.deleted ? " (deleted)" : ""}`;
+    const result = ARCHIVED.includes(doc.col)
+      ? convertDoc(doc.col, doc.id, JSON.parse(doc.data), !doc.deleted, where)
+      : { error: "not a collection" };
+    if (result.error) {
+      report.refused.push(`${doc.col}/${doc.id}: ${result.message || result.error}`);
+      continue;
+    }
+    // The old connector could always delete, and change settings and languages. Now a setting allows it, off by default.
+    if (doc.col === "trip" && doc.id === "config" && !result.data.assistant && hadAssistant) {
+      result.data.assistant = { delete: true, settings: true };
+      report.assistantRightsKept = true;
+    }
+    converted.push({ ...row, data: result.data });
+    report.docs[doc.col] = (report.docs[doc.col] || 0) + 1;
+  }
+  return converted;
+}
+
+/* ---------- history ---------- */
+/** What the old importer wrote is nobody's: the history says "Import", without a person. */
+const byImport = (row) => row.action === "import" && same(row.who) === "import";
+
+/** The changed fields of a history row, with ids for people and today's names. */
+function convertChanges(row, idsOf) {
+  const changes = JSON.parse(row.changes || "{}");
+  if (row.col === "meet") return {};
+  if (row.col !== "places") return changes;
+  for (const key of LISTS)
+    // (long lists were cut to text: those stay as they are)
+    if (Array.isArray(changes[key])) changes[key] = changes[key].map((v) => (Array.isArray(v) ? idsOf(v) : v));
+  if (Array.isArray(changes.by)) changes.by = changes.by.map((v) => (v === "claude" ? "assistant" : v));
+  for (const key of REMOVED_FIELDS) delete changes[key];
+  return changes;
+}
+
+function convertHistory(activity, convertDoc, { personId, idsOf }, report) {
+  const history = [];
+  for (const row of [...activity].sort((a, b) => a.id - b.id)) {
+    if (row.col === "people") {
+      report.signInRowsLeftOut++;
+      continue;
+    }
+    const changes = convertChanges(row, idsOf);
+    let data = null;
+    if (row.data && row.col !== "meet") {
+      const where = `history row ${row.id} (${row.col}/${row.doc_id})`;
+      const result = ARCHIVED.includes(row.col)
+        ? convertDoc(row.col, row.doc_id, JSON.parse(row.data), false, where)
+        : { error: "not a collection" };
+      if (result.error) report.refused.push(`history row ${row.id}: ${result.message || result.error}`);
+      else data = result.data;
+    }
+    history.push({
+      id: row.id,
+      at: row.at,
+      who_id: row.who && !byImport(row) ? personId(row.who) : null,
+      who: row.who,
+      action: row.action,
+      col: row.col,
+      doc_id: row.doc_id,
+      name: row.name,
+      changes,
+      version: row.version ?? null,
+      data,
+    });
+  }
+  return history;
+}
+
+/* ---------- the whole trip ---------- */
 /**
  * The old rows as {trip, people, history} of an archive, and `report`, counts of what was changed or left out.
  * report.fieldsDropped: what documents of today lost, by field; oldFieldsDropped: the same for deleted documents and old
@@ -101,224 +377,19 @@ export function convertLegacy({ docs, activity, people, blobs }, { owner } = {})
     dropped: [],
     refused: [],
   };
-
-  /* people: names become ids */
-  const byName = new Map();
-  const idOf = new Map();
-  const out = [];
-  for (const p of [...people].sort((a, b) => a.created_at - b.created_at)) {
-    const id = PERSON_ID.test(p.id) ? p.id : madeId("p", p.id);
-    idOf.set(p.id, id);
-    out.push({
-      id,
-      name: p.name,
-      role: ROLE[p.role] || "viewer",
-      lang: p.lang || "en",
-      created_at: p.created_at,
-      ...(p.revoked_at ? { removed: p.revoked_at } : {}),
-    });
-    if (!byName.has(same(p.name)) || !p.revoked_at) byName.set(same(p.name), id); // of two with one name, the one still here
-  }
-  // the importing person becomes the first owner in the list
-  const owners = out.filter((p) => p.role === "owner" && !p.removed);
-  const me = owner === undefined ? owners : owners.filter((p) => same(p.name) === same(owner));
-  if (me.length !== 1)
-    throw new Error(
-      owner === undefined
-        ? `the old trip has ${owners.length} owners: add the name of the one who will import it`
-        : `${me.length} owners of the old trip have that name`,
-    );
-  out.unshift(...out.splice(out.indexOf(me[0]), 1));
-  // the names people had before they were renamed
-  for (const r of activity) {
-    if (r.col !== "people" || r.action !== "rename") continue;
-    const old = JSON.parse(r.changes || "{}").name?.[0];
-    const id = idOf.get(r.doc_id);
-    if (typeof old === "string" && id && !byName.has(same(old))) byName.set(same(old), id);
-  }
-  const first = Math.min(...activity.map((r) => r.at), ...people.map((p) => p.created_at));
-  /** What the old importer wrote is nobody's: the history says "Import", without a person. */
-  const byImport = (r) => r.action === "import" && same(r.who) === "import";
-  /** Someone no longer in the table (renamed or removed long ago) becomes a removed person: never silently dropped. */
-  const personId = (name) => {
-    const known = byName.get(same(name));
-    if (known) return known;
-    const id = madeId("gone", same(name));
-    const role = ["claude", "assistant"].includes(same(name)) ? "assistant" : "viewer";
-    out.push({ id, name: name.trim().slice(0, 100), role, lang: "en", created_at: first, removed: first });
-    byName.set(same(name), id);
-    report.removedPeople++;
-    return id;
-  };
-  const ids = (names) => [...new Set(names.filter((n) => typeof n === "string" && n.trim()).map(personId))];
-
-  /* where photos came from: the old connector wrote it in the history of the upload */
-  const source = new Map();
-  for (const r of activity) {
-    if (r.col !== "blobs" || r.action !== "upload") continue;
-    const url = JSON.parse(r.changes || "{}").source?.[1];
-    if (typeof url !== "string" || !/^https?:\/\/\S+$/.test(url)) continue;
-    if (url.length < 200) source.set(r.doc_id, url);
-    else report.photoSourcesCutShort++; // the old version kept 200 characters
-  }
-  // Photos were files once, and got an id later: the history says which. Older versions still name the file.
-  const moved = new Map();
-  for (const r of activity) {
-    if (r.col !== "places") continue;
-    const img = JSON.parse(r.changes || "{}").img;
-    const file = Array.isArray(img) && FILE.exec(img[0])?.[1];
-    if (file && /^asset:[0-9a-f]{32}$/.test(img[1]))
-      moved.set(file, moved.has(file) && moved.get(file) !== img[1] ? null : img[1]); // null: two answers, so none
-  }
-  const photosOf = (p) =>
-    [p.img, ...(Array.isArray(p.imgs) ? p.imgs : [])].map((x) => /^asset:([0-9a-f]{32})$/.exec(x)?.[1]).filter(Boolean);
-
-  const have = new Set(blobs.map((b) => b.id));
-  const missing = new Set();
-  const credited = new Set();
-  /** An old place in the new shape. What the new model doesn't know is dropped (by cleanDoc, as in any restore). */
-  const place = (old, live, lost) => {
-    const p = { ...old };
-    for (const k of REMOVED_FIELDS) delete p[k];
-    for (const k of LISTS)
-      if (Array.isArray(p[k])) {
-        p[k].forEach((n, i) => {
-          if (typeof n !== "string" && !empty(n)) lost.push(`${k}[${i}]`);
-        });
-        p[k] = ids(p[k]);
-      }
-    if (Array.isArray(p.reels)) {
-      p.reels.forEach((c, i) => {
-        if (typeof c !== "string" && !empty(c)) lost.push(`reels[${i}]`);
-      });
-      if (!Array.isArray(p.links) && !empty(p.links)) lost.push("links");
-      const links = p.reels
-        .filter((c) => typeof c === "string" && c.trim())
-        .map((c) => ({ url: reelUrl(c.trim()), kind: "reel" }));
-      const known = new Set((Array.isArray(p.links) ? p.links : []).map((l) => l?.url));
-      const all = [...(Array.isArray(p.links) ? p.links : []), ...links.filter((l) => !known.has(l.url))];
-      if (all.length) p.links = all;
-      delete p.reels;
-    }
-    const file = typeof p.img === "string" && FILE.exec(p.img)?.[1];
-    const found = file && moved.get(file);
-    if (found && have.has(found.slice(6))) {
-      p.img = found;
-      report.namedPhotosFound++;
-    }
-    for (const id of photosOf(p)) {
-      if (live && !have.has(id)) missing.add(id);
-      if (!source.has(id)) continue;
-      const own = plain(p.credits?.[id]) ? p.credits[id] : {};
-      if (!empty(p.credits?.[id]) && !plain(p.credits[id])) lost.push(`credits.${id}`);
-      p.credits = { ...p.credits, [id]: { source: source.get(id), ...own } };
-      credited.add(id);
-    }
-    return p;
-  };
-  /** where: what the private list calls it. */
-  const convert = (col, id, old, live, where) => {
-    if (!plain(old)) return { error: "invalid_argument", message: "not an object" };
-    const lost = [];
-    const data = col === "places" ? place(old, live, lost) : old;
-    const r = cleanDoc(col, id, data);
-    if (!r.data) return r;
-    // "claude" is called "assistant" now
-    lost.push(...dropped(col === "places" && data.by === "claude" ? { ...data, by: "assistant" } : data, r.data).paths);
-    const counts = live ? report.fieldsDropped : report.oldFieldsDropped;
-    for (const path of lost) {
-      const k = countedAs(col, path);
-      counts[k] = (counts[k] || 0) + 1;
-      report.dropped.push(`${where}: ${JSON.stringify(path).slice(1, -1)}`);
-    }
-    return r;
-  };
-
-  const newDocs = [];
-  for (const d of docs) {
-    if (d.col === "meet") {
-      report.meetPinsLeftOut++;
-      continue;
-    }
-    const row = {
-      col: d.col,
-      id: d.id,
-      version: d.version,
-      updated_at: d.updated_at,
-      ...(d.deleted ? { deleted: true } : {}),
-    };
-    if (d.deleted && !d.data) {
-      newDocs.push({ ...row, data: null });
-      continue;
-    }
-    const r = ARCHIVED.includes(d.col)
-      ? convert(d.col, d.id, JSON.parse(d.data), !d.deleted, `${d.col}/${d.id}${d.deleted ? " (deleted)" : ""}`)
-      : { error: "not a collection" };
-    if (r.error) {
-      report.refused.push(`${d.col}/${d.id}: ${r.message || r.error}`);
-      continue;
-    }
-    // The old connector could always delete, and change settings and languages. Now a setting allows it, off by default.
-    if (
-      d.col === "trip" &&
-      d.id === "config" &&
-      !r.data.assistant &&
-      people.some((p) => p.role === "claude" && !p.revoked_at)
-    ) {
-      r.data.assistant = { delete: true, settings: true };
-      report.assistantRightsKept = true;
-    }
-    newDocs.push({ ...row, data: r.data });
-    report.docs[d.col] = (report.docs[d.col] || 0) + 1;
-  }
-
-  const history = [];
-  for (const r of [...activity].sort((a, b) => a.id - b.id)) {
-    if (r.col === "people") {
-      report.signInRowsLeftOut++;
-      continue;
-    }
-    const changes = JSON.parse(r.changes || "{}");
-    if (r.col === "places") {
-      for (const k of LISTS)
-        if (Array.isArray(changes[k])) changes[k] = changes[k].map((v) => (Array.isArray(v) ? ids(v) : v)); // long lists were cut to text
-      if (Array.isArray(changes.by)) changes.by = changes.by.map((v) => (v === "claude" ? "assistant" : v));
-      for (const k of REMOVED_FIELDS) delete changes[k];
-    }
-    let data = null;
-    if (r.data && r.col !== "meet") {
-      const c = ARCHIVED.includes(r.col)
-        ? convert(r.col, r.doc_id, JSON.parse(r.data), false, `history row ${r.id} (${r.col}/${r.doc_id})`)
-        : { error: "not a collection" };
-      if (c.error) report.refused.push(`history row ${r.id}: ${c.message || c.error}`);
-      else data = c.data;
-    }
-    history.push({
-      id: r.id,
-      at: r.at,
-      who_id: r.who && !byImport(r) ? personId(r.who) : null,
-      who: r.who,
-      action: r.action,
-      col: r.col,
-      doc_id: r.doc_id,
-      name: r.name,
-      changes: r.col === "meet" ? {} : changes,
-      version: r.version ?? null,
-      data,
-    });
-  }
-
+  const persons = convertPeople({ people, activity }, owner, report);
+  const { convertDoc, countPhotos } = docConverter({ activity, blobs, idsOf: persons.idsOf, report });
+  const hadAssistant = people.some((p) => p.role === "claude" && !p.revoked_at);
+  const newDocs = convertDocs(docs, convertDoc, hadAssistant, report);
+  const history = convertHistory(activity, convertDoc, persons, report);
   const media = blobs.map((b) => {
     if (!BLOB_ID.test(b.id)) throw new Error("blobs.json: an id that is not a photo's");
     return { id: b.id, type: b.type, size: b.n, created_at: b.created_at, sha256: b.sha256 };
   });
-  Object.assign(report, {
-    history: history.length,
-    people: out.length,
-    creditsFound: credited.size,
-    photosReferredToButMissing: missing.size,
-  });
-  return { trip: { docs: newDocs, media }, people: out, history, report };
+  report.history = history.length;
+  report.people = persons.list.length;
+  countPhotos();
+  return { trip: { docs: newDocs, media }, people: persons.list, history, report };
 }
 
 /** Convert a backup folder. Photos go through one at a time, each checked against its hash. */

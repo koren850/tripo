@@ -71,7 +71,7 @@ ok(
 const asVera = (m, u, b) =>
   V.ctx.request.fetch(`${at}/${u}`, { method: m, headers: m === "GET" ? {} : { Origin: BASE }, data: b });
 ok(
-  "…and the server refuses changes",
+  "the server refuses a viewer's changes",
   (await asVera("PATCH", "doc/places/pastelaria", { must: true })).status() === 403 &&
     (await asVera("PUT", "doc/marks/pastelaria.anna", { want: true })).status() === 403,
 );
@@ -88,7 +88,7 @@ await M.openPlace("tasca");
 await M.click("#tDone");
 ok("a member marks a place done", await until(async () => (await get(t, "places", "tasca")).data.done === true));
 ok(
-  "…and may not change more than that",
+  "a member may not change a place's name or add one",
   (await M.api("PATCH", "doc/places/tasca", { name: "Mine" })).status === 403 && !(await M.count("#addBtn")),
 );
 
@@ -101,8 +101,8 @@ ok(
 );
 await vera.locator(".devs button").first().click();
 ok("a signed-out phone is cut off at once", await isOut(V, 15_000));
-ok("…also on the server", (await asVera("GET", "docs")).status() === 401);
-ok("…and the trip is gone from it", await V.until(() => !document.querySelector("#scroll .card")));
+ok("a signed-out phone is cut off on the server too", (await asVera("GET", "docs")).status() === 401);
+ok("the trip is gone from a signed-out phone", await V.until(() => !document.querySelector("#scroll .card")));
 
 // A new invitation ends the one before it.
 const first = must(await t.api(t.owner, "POST", "invites", { person: (await named("Vera")).id })).join;
@@ -148,12 +148,12 @@ ok(
   (await F.text("main")).slice(0, 80),
 );
 ok(
-  "…the owner sees it in the history",
+  "the owner sees in the history that a device was one too many",
   must(await t.api(t.owner, "GET", "activity?kind=access&limit=20")).some((e) => e.action === "blocked"),
 );
 await W.ctx.request.fetch(`${at}/me`, { method: "DELETE", headers: { Origin: BASE } });
 await press(F, third);
-ok("…and once a device is signed out, the same invitation still works", await F.loaded());
+ok("once a device is signed out, the invitation that was refused still works", await F.loaded());
 
 // The group link.
 await A.p.reload();

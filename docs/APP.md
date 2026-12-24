@@ -1,26 +1,42 @@
 # Inside the app
 
-How the React app in `web/src/` keeps, sends and shows a trip, and the names in it that you can't guess. The overview of all parts is [ARCHITECTURE.md](ARCHITECTURE.md).
+How the React app in `web/src/` keeps, sends and shows a trip, and the names in it that you can't guess. The overview of
+all parts is [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**On this page:** [From an edit to the server](#from-an-edit-to-the-server) · [What a phone keeps](#what-a-phone-keeps) · [Values outside the store](#values-outside-the-store) ·
-[Messages between parts](#messages-between-parts) · [The page address](#the-page-address) · [For the tests](#for-the-tests) · [The map and the search](#the-map-and-the-search) · [The service worker](#the-service-worker)
+**On this page:** [From an edit to the server](#from-an-edit-to-the-server) · [What a phone keeps](#what-a-phone-keeps)
+· [Values outside the store](#values-outside-the-store) · [Messages between parts](#messages-between-parts) · [The page
+address](#the-page-address) · [For the tests](#for-the-tests) · [The map and the search](#the-map-and-the-search) · [The
+service worker](#the-service-worker)
 
 ## From an edit to the server
 1. A screen calls `db.patchPlace(…)` or a function like it (`web/src/data/sync.ts`).
-2. The edit is shown at once, and saved in the **outbox** (`web/src/data/outbox.ts`), with a random id (`x-op-id`) and the id of the person who made it. An edit is never sent under someone else's name.
-3. `flush()` sends the edits one after another, in the order they were made. Several patches to one document become one while they wait. A request that has started is never changed again.
-4. Saved: the document it became is kept on the phone (`persistDoc` in `sync.ts`, a `doc:…` record beside the saved copy), other tabs are told of it, and only then the edit leaves the outbox. So at every moment the screen and the next start have the edit from one of the two. If later edits of the same guarded text wait, they get the new version as their base. Otherwise a person's own first edit would refuse their second.
-5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an import runs, and until an owner has used the passkey (`held` in `sync.ts`).
-6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a conflict, both texts are shown.
-   After a 403 the app first asks what this person may do now. If it is allowed by then (a role or an archived trip changed while the request was on its way), the edit is sent once more, and only the second refusal is believed.
+2. The edit is shown at once, and saved in the **outbox** (`web/src/data/outbox.ts`), with a random id (`x-op-id`) and
+   the id of the person who made it. An edit is never sent under someone else's name.
+3. `flush()` sends the edits one after another, in the order they were made. Several patches to one document become one
+   while they wait. A request that has started is never changed again.
+4. Saved: the document it became is kept on the phone (`persistDoc` in `sync.ts`, a `doc:…` record beside the saved
+   copy), other tabs are told of it, and only then the edit leaves the outbox. So at every moment the screen and the
+   next start have the edit from one of the two. If later edits of the same guarded text wait, they get the new version
+   as their base. Otherwise a person's own first edit would refuse their second.
+5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an
+   import runs, and until an owner has used the passkey (`held` in `sync.ts`).
+6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a
+   conflict, both texts are shown. After a 403 the app first asks what this person may do now. If it is allowed by then
+   (a role or an archived trip changed while the request was on its way), the edit is sent once more, and only the
+   second refusal is believed.
 
-- `x-base-version: 0` tells the server: someone changed this text after the person began to write. (In the outbox that is `CHANGED`, because 0 is also the trip info that nobody has written yet.) See [conflicts](CONTRACTS.md#two-people-change-the-same-text).
-- Undoing a delete that is on its way waits in the outbox too (kind `restore`). It looks for the delete in the history and restores the version before it. So it also works after a restart of the app.
+- `x-base-version: 0` tells the server: someone changed this text after the person began to write. (In the outbox that
+  is `CHANGED`, because 0 is also the trip info that nobody has written yet.) See
+  [conflicts](CONTRACTS.md#two-people-change-the-same-text).
+- Undoing a delete that is on its way waits in the outbox too (kind `restore`). It looks for the delete in the history
+  and restores the version before it. So it also works after a restart of the app.
 - Every read and write of the outbox holds a Web Lock, because two tabs, or a tab and the installed app, share it.
-- An import from a file gives its places the ids `imp-<import>-<n>-<how many>`. So an owner can undo it on any phone, and sees when a part is missing.
+- An import from a file gives its places the ids `imp-<import>-<n>-<how many>`. So an owner can undo it on any phone,
+  and sees when a part is missing.
 
 ## What a phone keeps
-Many trips share one address, so everything has the trip's id in its name. An edit of one trip must never be sent to another.
+Many trips share one address, so everything has the trip's id in its name. An edit of one trip must never be sent to
+another.
 
 **IndexedDB**
 
@@ -30,11 +46,14 @@ Many trips share one address, so everything has the trip's id in its name. An ed
 | `tm-edits-<id>` | Edits: `op:…` wait to be sent, `no:…` were refused | `web/src/data/outbox.ts` |
 | `tm-gone` | Deleted trips with edits that still wait here, and since when | `web/src/data/here.ts` |
 
-A tab lets go of a database that is being deleted, and opens it again when it is needed (`web/src/data/idb.ts`). Otherwise one tab with a deleted trip open would block every other page that asks for it.
+A tab lets go of a database that is being deleted, and opens it again when it is needed (`web/src/data/idb.ts`).
+Otherwise one tab with a deleted trip open would block every other page that asks for it.
 
-The name `tm-edits-<id>` is also the name of the channel between tabs, and with `.edit` and `.send` that of the locks. Every open tab also holds a lock `.tab.<its own id>`, so that another tab leaves its notes (below) alone.
+The name `tm-edits-<id>` is also the name of the channel between tabs, and with `.edit` and `.send` that of the locks.
+Every open tab also holds a lock `.tab.<its own id>`, so that another tab leaves its notes (below) alone.
 
-The lock `tm-map-save` has no trip in its name on purpose: this phone saves one map at a time, for whatever trip or tab, because the limit of 4 requests at once to the map's host is for all of them together.
+The lock `tm-map-save` has no trip in its name on purpose: this phone saves one map at a time, for whatever trip or tab,
+because the limit of 4 requests at once to the map's host is for all of them together.
 
 **Caches**
 
@@ -60,22 +79,32 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | `drafts` | What was typed in the place form and not saved, by person and place. Only the person who wrote it gets it back. At most 8 each, for 30 days |
 | `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
 
-**localStorage, for a moment:** `tm-edits-<id>:<time>-…`, a new edit until it is stored in the database of the same name. The database needs a moment,
-and an app closed in that moment would lose the edit. `tm-edits-<id>:0-…` holds what the database refuses to write, for as long as it does. What is left is queued at the next start (`recover` in `web/src/data/outbox.ts`)
+**localStorage, for a moment:** `tm-edits-<id>:<time>-…`, a new edit until it is stored in the database of the same
+name. The database needs a moment, and an app closed in that moment would lose the edit. `tm-edits-<id>:0-…` holds what
+the database refuses to write, for as long as it does. What is left is queued at the next start (`recover` in
+`web/src/data/outbox.ts`)
 
-**localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one day), `pt.lang` (the language of pages without a trip).
-**sessionStorage:** `tm.starts` (how often the page loaded itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
+**localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose
+copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one
+day), `pt.lang` (the language of pages without a trip). **sessionStorage:** `tm.starts` (how often the page loaded
+itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing
+file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
 
-**When it goes.** Signing out, or a deleted trip (410), removes everything of the trip, also its name and drafts, **but not edits that were not sent**, because they are nowhere else. Those of a deleted trip go after 37 days: 30 in
-which it can come back, and a week because this phone may hear of it late. The browser keeps no photos of its own (`no-store`).
+**When it goes.** Signing out, or a deleted trip (410), removes everything of the trip, also its name and drafts, **but
+not edits that were not sent**, because they are nowhere else. Those of a deleted trip go after 37 days: 30 in which it
+can come back, and a week because this phone may hear of it late. The browser keeps no photos of its own (`no-store`).
 
-`tm` is the prefix for new names. `pt` is that of an earlier version. It stays where phones have it already, and in the names of events.
+`tm` is the prefix for new names. `pt` is that of an earlier version. It stays where phones have it already, and in the
+names of events.
 
-**At the start** the outbox is read before the saved copy: an edit that another tab saves in that moment is then in one of the two. A document that another tab has told of meanwhile is not replaced by an older one from the copy.
-Neither is waited for longer than three seconds (`inTime` in `sync.ts`), because a tab that sleeps can hold the lock or the database. What comes later is still used.
+**At the start** the outbox is read before the saved copy: an edit that another tab saves in that moment is then in one
+of the two. A document that another tab has told of meanwhile is not replaced by an older one from the copy. Neither is
+waited for longer than three seconds (`inTime` in `sync.ts`), because a tab that sleeps can hold the lock or the
+database. What comes later is still used.
 
 ## Values outside the store
-The state is in one Zustand store, `useApp` in `web/src/data/store.ts`. A few values are plain variables instead, because functions that are not components read them, for each pin and row:
+The state is in one Zustand store, `useApp` in `web/src/data/store.ts`. A few values are plain variables instead,
+because functions that are not components read them, for each pin and row:
 
 | Value | Where | Changed by |
 |---|---|---|
@@ -86,13 +115,17 @@ The state is in one Zustand store, `useApp` in `web/src/data/store.ts`. A few va
 | `PHONE` (where the phone is) | `web/src/lib/places.ts` | `web/src/lib/locate.ts` |
 | the texts of the language | `web/src/i18n/index.ts` | `setLang`, `dictChanged` |
 
-**React doesn't see such a change.** The code that makes it must change something in the store right after it, so that the screen is drawn again: `publish()` in `sync.ts` sets new `places` and `trip`, a new home sets `homeId`, a language sets `dictTick`, and the
-phone's position sets `from` in `useLoc`. So a component that shows one of these values must also use the matching one from the store (for texts: `useT()` or `useLangKey()`).
+**React doesn't see such a change.** The code that makes it must change something in the store right after it, so that
+the screen is drawn again: `publish()` in `sync.ts` sets new `places` and `trip`, a new home sets `homeId`, a language
+sets `dictTick`, and the phone's position sets `from` in `useLoc`. So a component that shows one of these values must
+also use the matching one from the store (for texts: `useT()` or `useLangKey()`).
 
 ## Messages between parts
-`static/start.js`, which the page loads before the app, listens to two events of `web/src/main.tsx`: `tm:started`, and `tm:failed` when a part of the app didn't come. It then loads the page again.
+`static/start.js`, which the page loads before the app, listens to two events of `web/src/main.tsx`: `tm:started`, and
+`tm:failed` when a part of the app didn't come. It then loads the page again.
 
-Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/MapView.tsx`) listens to both.
+Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/MapView.tsx`) listens to
+both.
 
 | Event | Sent by | The map |
 |---|---|---|
@@ -107,16 +140,23 @@ Two events on `window` reach the map from screens that don't know it. The map (`
 | `/<slug>/#settings` | The settings (`web/src/App.tsx`) |
 | `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
 
-**The back button.** While a screen other than the list is open, or the menu, the search or the filters over the list (`inside` in `web/src/data/store.ts`), there is one more entry in the browser's history, with `history.state.pt = 1`. The phone's back button takes it away, and the app closes what is on top. See
-`useBackButton` in `web/src/App.tsx`. Something that opens over a screen, or a step inside one, closes first when it says so with `useBackStep` (`web/src/lib/nav.ts`); every `Dialog` does.
-The app's other entries have `pt = 0`; one without a mark comes from a link to a place opened in this page, and is not a step back.
+**The back button.** While a screen other than the list is open, or the menu, the search or the filters over the list
+(`inside` in `web/src/data/store.ts`), there is one more entry in the browser's history, with `history.state.pt = 1`.
+The phone's back button takes it away, and the app closes what is on top. See `useBackButton` in `web/src/App.tsx`.
+Something that opens over a screen, or a step inside one, closes first when it says so with `useBackStep`
+(`web/src/lib/nav.ts`); every `Dialog` does. The app's other entries have `pt = 0`; one without a mark comes from a link
+to a place opened in this page, and is not a step back.
 
-**What was typed.** A place's form is kept as a draft. A screen whose text is kept nowhere (the settings, the trip info, the note of a meeting point) says so with `useAsks` (`web/src/lib/unsaved.ts`). Every way out of it goes
-through the store's actions (`leave` there), which then ask "Leave without saving?" first. So don't set `view` from a component that can be reached from another screen.
+**What was typed.** A place's form is kept as a draft. A screen whose text is kept nowhere (the settings, the trip info,
+the note of a meeting point) says so with `useAsks` (`web/src/lib/unsaved.ts`). Every way out of it goes through the
+store's actions (`leave` there), which then ask "Leave without saving?" first. So don't set `view` from a component that
+can be reached from another screen.
 
 ## For the tests
-The map puts these on `window`: `__map` (the Leaflet map), `__gl` (the MapLibre one), `__pinPts()` (which pins are drawn, and where) and `__mapCenter`. Only tests use them, with one exception: `__map` is
-also used by `web/src/ui/add/DropPin.tsx` and `web/src/lib/focus.ts`, for choosing a point on the map. `__toasts` is made by `test/helpers.mjs` and holds the messages that were shown.
+The map puts these on `window`: `__map` (the Leaflet map), `__gl` (the MapLibre one), `__pinPts()` (which pins are
+drawn, and where) and `__mapCenter`. Only tests use them, with one exception: `__map` is also used by
+`web/src/ui/add/DropPin.tsx` and `web/src/lib/focus.ts`, for choosing a point on the map. `__toasts` is made by
+`test/helpers.mjs` and holds the messages that were shown.
 
 ## The map and the search
 | For | Look at |
@@ -129,9 +169,11 @@ also used by `web/src/ui/add/DropPin.tsx` and `web/src/lib/focus.ts`, for choosi
 The page's security policy allows only the hosts named in `lib/geo.js`.
 
 ## The service worker
-`web/sw.template.js`, for the home page and all trips. It answers a page address from the saved app, so that the app opens without a connection. It never does that for `/join/…`, `/setup`, `/mcp…`, `/t/…` and `/api/…`: those
-answers must come from the server. Each build has its own version, and the one before is kept for tabs that still use it.
-It is installed only when the page and all files are of its own version: in the seconds of a deploy they come from two versions in turns, and a mix that is kept would not start any more. The browser tries again at the next visit.
+`web/sw.template.js`, for the home page and all trips. It answers a page address from the saved app, so that the app
+opens without a connection. It never does that for `/join/…`, `/setup`, `/mcp…`, `/t/…` and `/api/…`: those answers must
+come from the server. Each build has its own version, and the one before is kept for tabs that still use it. It is
+installed only when the page and all files are of its own version: in the seconds of a deploy they come from two
+versions in turns, and a mix that is kept would not start any more. The browser tries again at the next visit.
 
-A page changes over to a new version when it is in the background, and not while something is open or running that would be lost: a form, a save of the map, an import
-(`editing` in `web/src/lib/editing.ts`).
+A page changes over to a new version when it is in the background, and not while something is open or running that would
+be lost: a form, a save of the map, an import (`editing` in `web/src/lib/editing.ts`).

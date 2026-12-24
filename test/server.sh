@@ -22,10 +22,17 @@ trap 'exit 130' INT TERM HUP
 
 start() {   # $1: a name for its folder and log. STATE: where the tests find its databases
   export STATE="$TEMP/$1"; LOG="$TEMP/$1.log"
-  node_modules/.bin/wrangler dev -c wrangler.jsonc --port "$PORT" --local-protocol "$SCHEME" --inspector-port "$((PORT + 1000))" --persist-to "$STATE" --var "SETUP_SECRET:$SETUP_SECRET" > "$LOG" 2>&1 &
+  node_modules/.bin/wrangler dev -c wrangler.jsonc --port "$PORT" --local-protocol "$SCHEME" \
+    --inspector-port "$((PORT + 1000))" --persist-to "$STATE" --var "SETUP_SECRET:$SETUP_SECRET" > "$LOG" 2>&1 &
   PID=$!
-  i=0; until curl -sk -o /dev/null --max-time 2 "$BASE/setup"; do
-    i=$((i+1)); if [ $i -gt 240 ] || ! kill -0 $PID 2>/dev/null; then echo "the Worker didn't start"; cat "$LOG"; exit 1; fi
+  i=0
+  until curl -sk -o /dev/null --max-time 2 "$BASE/setup"; do
+    i=$((i+1))
+    if [ $i -gt 240 ] || ! kill -0 $PID 2>/dev/null; then
+      echo "the Worker didn't start"
+      cat "$LOG"
+      exit 1
+    fi
     sleep 0.5
   done
 }

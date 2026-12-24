@@ -17,26 +17,30 @@ export const shipped = () =>
       licence: p.license || json(`${path}/package.json`).license,
     }))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
-const url = (path) => {
-  const r = json(`${path}/package.json`).repository;
-  const u = typeof r === "string" ? r : r?.url || "";
-  return u
-    .replace(/^git\+/, "")
-    .replace(/^git:\/\//, "https://")
-    .replace(/^(git\+)?ssh:\/\/git@/, "https://")
-    .replace(/^git@github\.com:/, "https://github.com/")
-    .replace(/^github:/, "https://github.com/")
-    .replace(/^([\w-]+\/[\w.-]+)$/, "https://github.com/$1")
-    .replace(/\.git$/, "");
-};
+/** The ways a package.json writes the address of its repository, and what makes each a link. Applied in this order. */
+const TO_LINK = [
+  [/^git\+/, ""],
+  [/^git:\/\//, "https://"],
+  [/^(git\+)?ssh:\/\/git@/, "https://"],
+  [/^git@github\.com:/, "https://github.com/"],
+  [/^github:/, "https://github.com/"],
+  [/^([\w-]+\/[\w.-]+)$/, "https://github.com/$1"], // only owner/name
+  [/\.git$/, ""],
+];
+/** The page of a package's source code, or "". path: its folder in node_modules. */
+function sourceLink(path) {
+  const { repository } = json(`${path}/package.json`);
+  const written = typeof repository === "string" ? repository : repository?.url || "";
+  return TO_LINK.reduce((address, [pattern, by]) => address.replace(pattern, by), written);
+}
 /** Published without a licence file: what its page says. */
 const NO_FILE = {
   "murmurhash-js":
     "MIT License. Copyright (c) 2011 Gary Court. JavaScript implementation of MurmurHash by Gary Court, packaged by Mikola Lysenko.",
 };
 
-function build() {
-  const list = shipped();
+/** Every licence text once, with the names of the packages it belongs to. */
+function licenceTexts(list) {
   const texts = new Map();
   for (const p of list) {
     const file = readdirSync(at(p.path)).find((f) => /^(licen[cs]e|copying)/i.test(f));
@@ -49,6 +53,13 @@ function build() {
       : NO_FILE[p.name];
     texts.set(text, [...(texts.get(text) || []), p.name]);
   }
+  return texts;
+}
+
+/** The whole page. */
+function build() {
+  const list = shipped();
+  const texts = licenceTexts(list);
   return `# Third-party notices
 
 Tripopotamus itself is licensed under the [GNU Affero General Public License, version 3](LICENSE). It is built with the work
@@ -87,8 +98,8 @@ What \`npm ci --omit=dev\` installs. Not all of it ends up in what is delivered:
 |---|---|---|
 ${list
   .map((p) => {
-    const u = url(p.path);
-    return `| ${u ? `[${p.name}](${u})` : p.name} | ${p.version} | ${p.licence} |`;
+    const link = sourceLink(p.path);
+    return `| ${link ? `[${p.name}](${link})` : p.name} | ${p.version} | ${p.licence} |`;
   })
   .join("\n")}
 

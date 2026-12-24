@@ -8,7 +8,6 @@ const HERE = { latitude: 38.7131, longitude: -9.1372, accuracy: 12 };
 const A = await open(t, "anna", { geolocation: HERE, permissions: ["geolocation"] });
 await A.live();
 const { p } = A;
-const trimmed = async (sel) => (await A.text(sel)).trim();
 const val = (sel) => p.evaluate((s) => /** @type {any} */ (document.querySelector(s))?.value ?? "", sel);
 const cat = () => p.evaluate(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value);
 const openAdd = async (d = A) => {
@@ -51,7 +50,7 @@ ok(
   A.outside.searches.join(" "),
 );
 ok(
-  "…near the trip, not near the phone",
+  "Search finds places near the trip, not near the phone",
   /lat=38\.711&lon=-9\.139/.test(A.outside.searches[0]) && !A.outside.searches[0].includes("38.7131"),
 );
 await A.click("#f-search");
@@ -69,7 +68,7 @@ ok(
 await save();
 const nova = await saved("Café Nova");
 ok(
-  "…and Save is all that is left",
+  "after a result was chosen, Save is all that is left",
   !!nova &&
     nova.data.lat === 38.7123 &&
     nova.data.address.startsWith("Rua Exemplo 7") &&
@@ -174,7 +173,7 @@ ok(
 );
 await A.click("#f-over-no");
 ok(
-  "…and Keep keeps it",
+  "Keep in the question of Start over keeps what was typed",
   (await A.has("#f-over")) && (await val("#f-name")) === "Half typed" && (await kept()).length === 1,
 );
 await A.click("#f-over");
@@ -226,7 +225,7 @@ await p.fill("#f-where", "Something");
 const before = A.outside.searches.length;
 await A.click("#f-search");
 ok(
-  "…and asks nobody",
+  "searching offline asks nobody",
   (await A.says("#f-where-msg", "Search needs a connection")) && A.outside.searches.length === before,
 );
 await A.click("#f-here");
@@ -283,7 +282,7 @@ ok(
   (await A.says(".dtitle", "Offline find")) && (await until(async () => (await waiting(A)).length === 1)),
 );
 await A.ctx.setOffline(false);
-ok("…and sent when the connection is back", !!(await saved("Offline find")));
+ok("a place that was added offline is sent when the connection is back", !!(await saved("Offline find")));
 
 // --- a stay: who can read it ---
 await openAdd();
@@ -315,12 +314,12 @@ ok(
   await A.text("#f-dates-msg"),
 );
 ok(
-  "…a check-in outside the trip too",
+  "a check-in outside the trip is said",
   await refused(day(E, 25), day(E, 22), "f-from", "outside the trip"),
   await A.text("#f-dates-msg"),
 );
 ok(
-  "…and a check-out without a check-in",
+  "a check-out without a check-in is said",
   await refused("", day(S, 1), "f-from", "Add the check-in"),
   await A.text("#f-dates-msg"),
 );
@@ -401,7 +400,7 @@ ok(
     (await A.says("#i-rows li:nth-child(4)", "Twice in this file")) &&
     (await A.says("#i-rows li:nth-child(5)", "Outside the trip’s map")),
 );
-ok("…also in the preview", (await small()) === "", await small());
+ok("everything to press in the preview is at least 44 px high", (await small()) === "", await small());
 ok("nothing is added by looking", (await places()) === n0);
 await p.locator("#i-rows input").nth(4).uncheck();
 await p.locator(".groups select").last().selectOption("shopping/books");
@@ -410,7 +409,7 @@ ok("back goes from the preview to New place", (await A.has("#f-where")) && (awai
 await A.click("#f-import");
 await A.has("#i-rows");
 ok(
-  "…and the file is still there, as it was left",
+  "back at New place, the chosen file is still there, as it was left",
   (await p.evaluate(() =>
     [...document.querySelectorAll("#i-rows input")].map((x) => +(/** @type {any} */ (x).checked)).join(""),
   )) === "01100" && (await p.locator(".groups select").last().inputValue()) === "shopping/books",
@@ -423,7 +422,7 @@ ok(
 const novo = await saved("Miradouro Novo");
 const livraria = await saved("Livraria Nova");
 ok(
-  "…with the category of their folder, and the one chosen for the others",
+  "imported places have the category of their folder, or the one chosen for the others",
   novo.data.cat === "sight" &&
     novo.data.sub === "views" &&
     livraria.data.cat === "shopping" &&
@@ -477,7 +476,7 @@ ok(
     (await B.says(".earlier", "Only the trip’s owner")),
 );
 await give(B, "b.csv", "name,lat,lng\nB one,38.72,-9.135\n");
-ok("…and is told before adding", await B.has("#i-owner"));
+ok("an editor is told before adding that only the owner can take an import back", await B.has("#i-owner"));
 await B.click("#i-add");
 await saved("B one");
 // half of an import, as another phone sees it while the rest is being sent
@@ -497,7 +496,10 @@ ok(
   await A2.text(".earlier"),
 );
 await A2.click(".earlier li:last-child .danger");
-ok("…also before it is taken back", await A2.says("#i-partly", "Not all of its places are here"));
+ok(
+  "that a part of the import is missing is also said before it is taken back",
+  await A2.says("#i-partly", "Not all of its places are here"),
+);
 await A2.click("#i-undo2");
 ok(
   "the owner finds every import again, an editor's too",
@@ -507,7 +509,7 @@ ok(
 await A2.click(".earlier li:first-child .danger");
 await A2.click("#i-undo2");
 ok(
-  "…and takes one back",
+  "the owner takes one import back",
   (await until(async () => !(await docs(t)).some((d) => d.data?.name === "B one" && !d.deleted))) &&
     (await A2.count(".earlier li")) === 3,
 );
@@ -526,6 +528,9 @@ ok(
   `500 places, ${Date.now() - began} ms`,
 );
 await A2.click("#i-undo");
-ok("…and taken back before it was sent, it leaves no trace", await until(async () => (await waiting(A2)).length === 0));
+ok(
+  "an import that is taken back before it was sent leaves no trace",
+  await until(async () => (await waiting(A2)).length === 0),
+);
 await A2.ctx.setOffline(false);
 await done();

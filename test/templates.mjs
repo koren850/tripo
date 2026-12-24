@@ -46,7 +46,7 @@ ok(
   await A.until(() => document.querySelector(".catrow b")?.textContent === "Trails"),
 );
 ok(
-  "…and every phone's category chips change live",
+  "a template changes the category chips of every phone live",
   await chip(B, "Trails"),
   (await B.texts("#chips .chip")).slice(0, 6).join(" | "),
 );

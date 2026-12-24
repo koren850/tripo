@@ -1,6 +1,7 @@
 # How to do one particular thing
 
-For a trip that exists already ([starting one](NEW-TRIP.md)). Three ways to change anything, all in the history and all undoable:
+For a trip that exists already ([starting one](NEW-TRIP.md)). Three ways to change anything, all in the history and all
+undoable:
 
 | Way | For | How |
 |---|---|---|
@@ -8,7 +9,8 @@ For a trip that exists already ([starting one](NEW-TRIP.md)). Three ways to chan
 | **Claude**, or another assistant | research, many places, translations | a chat with the trip's connector ([how](OPERATIONS.md#an-assistant-claude)) |
 | **A terminal** | bulk changes | `node scripts/mcp.mjs <site> <token file> <tool> '<json>'`: the same tools |
 
-An assistant may change settings and languages, or delete places, only if an owner allowed that under People → *What assistants may also do*.
+An assistant may change settings and languages, or delete places, only if an owner allowed that under People → *What
+assistants may also do*.
 
 ## Places
 | Task | In the app | Connector tool |
@@ -25,22 +27,28 @@ An assistant may change settings and languages, or delete places, only if an own
 | Find | search | `search_places {query}`, `list_places` |
 
 ### Photos by address
-`url` is a file of Wikimedia Commons, by its page (`https://commons.wikimedia.org/wiki/File:…`) or its own address, at most
-1.8 MB. Its author and licence are kept. Photos from [other sites](OPERATIONS.md#photos-from-other-sites) need a setting.
+`url` is a file of Wikimedia Commons, by its page (`https://commons.wikimedia.org/wiki/File:…`) or its own address, at
+most 1.8 MB. Its author and licence are kept. Photos from [other sites](OPERATIONS.md#photos-from-other-sites) need a
+setting.
 
 All fields and the research rules are in what `get_instructions` returns, filled in for the trip.
 
 ## Stays, and who sleeps where
-In the app: **+**, category *Stay*: address, kind of stay, who sleeps there, and dates when you move during the trip. By connector: `create_place {id: "our-flat", place: {name, cat: "stay",
-stayType: "apartment", guests: ["Anna", "Ben"], from: "2027-04-10", to: "2027-04-13", lat, lng, address}}`, with names exactly as in the app. Kinds: apartment, hotel, house, airbnb, hostel, camping, hut.
-Distances and the home button follow each person's own stay; with dates, it moves on the check-in day. **Everyone on the trip can read a stay's notes:** leave out door codes.
+In the app: **+**, category *Stay*: address, kind of stay, who sleeps there, and dates when you move during the trip. By
+connector:
+`create_place {id: "our-flat", place: {name, cat: "stay", stayType: "apartment", guests: ["Anna", "Ben"], from: "2027-04-10", to: "2027-04-13", lat, lng, address}}`,
+with names exactly as in the app. Kinds: apartment, hotel, house, airbnb, hostel, camping, hut. Distances and the home
+button follow each person's own stay; with dates, it moves on the check-in day. **Everyone on the trip can read a stay's
+notes:** leave out door codes.
 
 ## People
-Inviting, roles, devices, a lost phone: [OPERATIONS.md](OPERATIONS.md#people-invitations-and-devices). An assistant can't do any of it, on purpose.
-Everyone chooses their own language under **Trip info**; it follows them to all their devices.
+Inviting, roles, devices, a lost phone: [OPERATIONS.md](OPERATIONS.md#people-invitations-and-devices). An assistant
+can't do any of it, on purpose. Everyone chooses their own language under **Trip info**; it follows them to all their
+devices.
 
 ## Trip settings
-In the app: the **⋯** button at the top of the list → **Settings**. By connector: `get_trip_config`, then `update_trip_config` with only what changes (`null` removes one):
+In the app: the **⋯** button at the top of the list → **Settings**. By connector: `get_trip_config`, then
+`update_trip_config` with only what changes (`null` removes one):
 ```json
 { "title": "Lisbon trip", "city": "Lisbon", "start": "2027-04-10", "end": "2027-04-15", "tz": "Europe/Lisbon",
   "center": { "lat": 38.711, "lng": -9.139 }, "bounds": [[38.65, -9.25], [38.80, -9.05]],
@@ -60,15 +68,15 @@ In the app: the **⋯** button at the top of the list → **Settings**. By conne
 | `base`, `categories`, `filters`, `quick`, `ideas`, `fields`, `preset` | the trip's shape (below) |
 | `assistant` | `{delete, settings}`: what assistants may also do. In the app under **People**, not Settings; only an owner can change it |
 
-Every value is checked; an error says what is allowed. All values and limits: [CONTRACTS.md](CONTRACTS.md#settings). `local`, `categories`, `filters`, `quick`, `ideas` and `fields` are replaced as a
-whole, so send all of each.
+Every value is checked; an error says what is allowed. All values and limits: [CONTRACTS.md](CONTRACTS.md#settings).
+`local`, `categories`, `filters`, `quick`, `ideas` and `fields` are replaced as a whole, so send all of each.
 
 ### Categories and quick filters, per trip
-In the app: **Settings → Categories and filters** (start from a template, then edit names, order, icons, colours, sub-categories,
-place fields, quick filters and search ideas). It saves `base: "none"` plus the whole list, so the trip uses only its own
-categories, in that order. Templates: `lib/presets.js` (city, nature, road, beach, ski; Claude: `apply_template {name}`,
-which replaces categories, filters, quick, ideas and fields and sets the map style and distances; places stay).
-With `base: "none"`, send the whole ordered list each time (every entry needs `name`); see
+In the app: **Settings → Categories and filters** (start from a template, then edit names, order, icons, colours,
+sub-categories, place fields, quick filters and search ideas). It saves `base: "none"` plus the whole list, so the trip
+uses only its own categories, in that order. Templates: `lib/presets.js` (city, nature, road, beach, ski; Claude:
+`apply_template {name}`, which replaces categories, filters, quick, ideas and fields and sets the map style and
+distances; places stay). With `base: "none"`, send the whole ordered list each time (every entry needs `name`); see
 [BUILD-A-MAP.md](BUILD-A-MAP.md) for examples and design rules. Without it (`base` unset or `"city"`), a trip keeps the
 built-in city categories (`CATEGORIES` in `lib/shared.js`) and changes some of them:
 ```json
@@ -80,50 +88,56 @@ built-in city categories (`CATEGORIES` in `lib/shared.js`) and changes some of t
   "filters": [{ "key": "xmas", "emoji": "🎄", "label": "Christmas", "tags": ["christmas"], "subs": ["xmas"], "tr": { "pt": "Natal" } }] }
 ```
 - On a default category: `name`, `about` (a hint for Claude), `icon`, `color`, `indoor`, `subs` (added, or replacing one
-  with the same key), `hideSubs`, `hidden`. A new key is a new category (it needs `name`). Icons: `ICON_NAMES` in `lib/shared.js`.
+  with the same key), `hideSubs`, `hidden`. A new key is a new category (it needs `name`). Icons: `ICON_NAMES` in
+  `lib/shared.js`.
 - A sub's third value says whether its places are indoors (`"in"`) or outdoors (`"out"`), for the ☔ Indoor filter.
 - Names in other languages: `tr`, or translate the English name with `set_ui_strings` like any interface text.
-- `filters` (up to 12) add quick filters after the built-in ones (`quick` chooses which of vegetarian, indoor, free,
-  not crowded show). A place matches if it has ANY of the filter's `tags`, OR any of its `subs`, OR passes its `field`
-  rule (`{key, eq}` for a choice or yes/no, `{key, min, max}` for a number). A filter only shows when some place
-  matches, so after adding a tag filter, tag the places. Claude's guide lists the trip's categories, subs, tags and fields.
+- `filters` (up to 12) add quick filters after the built-in ones (`quick` chooses which of vegetarian, indoor, free, not
+  crowded show). A place matches if it has ANY of the filter's `tags`, OR any of its `subs`, OR passes its `field` rule
+  (`{key, eq}` for a choice or yes/no, `{key, min, max}` for a number). A filter only shows when some place matches, so
+  after adding a tag filter, tag the places. Claude's guide lists the trip's categories, subs, tags and fields.
 - `ideas`: up to 16 `[emoji, word]` search suggestions (shown when they find something).
 - Never rename a key that places use (change `name` instead). Removing a category moves its places under the first one.
 
 ### Place fields (distance, difficulty, EV charging…)
-`fields` (up to 12): `{key, label, type: "number"|"text"|"choice"|"yesno", unit, options: [[key, label]], cats: [category
-keys], tr: {<lang>: {label, options: {<key>: label}}}}`. Places keep values in `extra` (`update_place {id, fields:
-{extra: {km: 9.5, level: "moderate"}}}`; only the keys you send change, and `null` removes one; the server refuses unknown keys and wrong types). They
-show on cards and place pages, can be edited in the place form, and filters can use them. In the app: Settings → Categories and filters →
-Place fields.
+`fields` (up to 12):
+`{key, label, type: "number"|"text"|"choice"|"yesno", unit, options: [[key, label]], cats: [category keys], tr: {<lang>: {label, options: {<key>: label}}}}`.
+Places keep values in `extra` (`update_place {id, fields: {extra: {km: 9.5, level: "moderate"}}}`; only the keys you
+send change, and `null` removes one; the server refuses unknown keys and wrong types). They show on cards and place
+pages, can be edited in the place form, and filters can use them. In the app: Settings → Categories and filters → Place
+fields.
 
 ### The trip's own names in other languages
-Categories: `tr: {<code>: {name, subs: {<key>: name}}}`. Fields: `tr: {<code>: {label, options}}`. Filters: `tr: {<code>:
-"label"}`. Template names and search-idea words are interface texts (`get_ui_strings {missing:true}` lists them).
+Categories: `tr: {<code>: {name, subs: {<key>: name}}}`. Fields: `tr: {<code>: {label, options}}`. Filters:
+`tr: {<code>: "label"}`. Template names and search-idea words are interface texts (`get_ui_strings {missing:true}` lists
+them).
 
 ## The map
-- **The area** is `bounds`. To find numbers for it, open [openstreetmap.org](https://www.openstreetmap.org), frame the region, and press **Export**: left is west, bottom south, right east, top north. "Where am I" works inside it.
-- **Offline:** each person presses **Save map offline** on their phone. At most 3,000 tiles and 50 MB, which is OpenFreeMap's rule.
-  An area over 50 MB is saved with less detail at its edges. One over 3,000 tiles (about 70 by 70 km) is not saved at all: make
-  `offline` smaller. After a change of the area, the button offers to save again.
-- **Names on the map** are in the reader's language where OpenStreetMap has them, otherwise in Latin letters or as they are written there.
+- **The area** is `bounds`. To find numbers for it, open [openstreetmap.org](https://www.openstreetmap.org), frame the
+  region, and press **Export**: left is west, bottom south, right east, top north. "Where am I" works inside it.
+- **Offline:** each person presses **Save map offline** on their phone. At most 3,000 tiles and 50 MB, which is
+  OpenFreeMap's rule. An area over 50 MB is saved with less detail at its edges. One over 3,000 tiles (about 70 by 70
+  km) is not saved at all: make `offline` smaller. After a change of the area, the button offers to save again.
+- **Names on the map** are in the reader's language where OpenStreetMap has them, otherwise in Latin letters or as they
+  are written there.
 - **Outdoors** shows paths and peaks more clearly. There are no contour lines and no marked routes.
 
 ## Trip info (flights, bookings, to-dos)
-In the app: the **⋯** button at the top of the list → **Trip info** → **Edit**.
-By connector: `get_trip_brief`, then `update_trip_brief {append}` for one more line, or `{text}` with the whole new text
-(`**bold**`, `## heading`, `- list`, `[link](https://…)`). Translations: `{tr: {pt: {text}}}`.
-Replacing the English text without `tr` drops its old translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
+In the app: the **⋯** button at the top of the list → **Trip info** → **Edit**. By connector: `get_trip_brief`, then
+`update_trip_brief {append}` for one more line, or `{text}` with the whole new text (`**bold**`, `## heading`, `- list`,
+`[link](https://…)`). Translations: `{tr: {pt: {text}}}`. Replacing the English text without `tr` drops its old
+translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
-- **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (about a
-  thousand the first time, so in several calls); translate them (Claude does it) → `set_ui_strings {lang: "he", name: "עברית", strings: {…}}`
-  (the name in that language). It appears in every phone's language picker at once; no deploy. Hebrew, Russian, Slovak
-  and Ukrainian come with the app and fill whatever the trip hasn't translated: there it is enough to add the language
-  ([translations/](../translations/README.md)).
+- **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (over a
+  thousand the first time, so in several calls); translate them (Claude does it) →
+  `set_ui_strings {lang: "he", name: "עברית", strings: {…}}` (the name in that language). It appears in every phone's
+  language picker at once; no deploy. Hebrew, Russian, Slovak and Ukrainian come with the app and fill whatever the trip
+  hasn't translated: there it is enough to add the language ([translations/](../translations/README.md)).
 - **The trip's name in it:** `update_trip_config {local: {…, he: {title, city}}}`.
-- **Places:** `list_places {untranslated: "he"}` lists what's missing; then `update_place {id, fields: {tr: {he: {name, about, tips, …}}}}`
-  (the translatable fields are `TR_FIELDS` in `lib/shared.js`).
+- **Places:** `list_places {untranslated: "he"}` lists what's missing; then
+  `update_place {id, fields: {tr: {he: {name, about, tips, …}}}}` (the translatable fields are `TR_FIELDS` in
+  `lib/shared.js`).
 - **Brief:** `update_trip_brief {tr: {he: {text}}}`.
 - **Plurals:** a text like `{n} device|{n} devices` takes the language's forms in the order zero|one|two|few|many|other
   (only those the language has, e.g. Hebrew `מכשיר אחד|{n} מכשירים`).

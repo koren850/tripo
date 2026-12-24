@@ -53,7 +53,7 @@ ok("Ben's phone still opens without a connection", await B.loaded());
 await B.ctx.setOffline(false);
 B.outside.down = false;
 ok(
-  "…and sends the edit once it has one",
+  "Ben's phone sends the edit it made offline once it has a connection",
   await until(async () => (await get(t, "places", "pastelaria")).data.done === true, 60_000),
 );
 for (const d of [A, B]) {
@@ -65,7 +65,7 @@ for (const d of [A, B]) {
     }, 60_000),
   );
   ok(
-    "…signed in as before, with all the photos",
+    `${d.who} is signed in as before after the update, with all the photos`,
     (await savedPhotos(d)) >= 80 &&
       (await d.api("GET", "docs")).status === 200 &&
       (await d.count(".getin, .signedout")) === 0,
@@ -78,14 +78,14 @@ ok(
   (await savedMapFiles(B)).length >= map,
   `${(await savedMapFiles(B)).length} of ${map} files`,
 );
+await A.toList();
+await A.openPlace("pastelaria");
 ok(
   "Ben's edit shows on Anna's phone",
-  (await A.toList(),
-  await A.openPlace("pastelaria"),
   await A.until(
     () =>
       document.querySelector("#tDone")?.getAttribute("aria-pressed") === "true" ||
       !!document.querySelector("#tDone.on"),
-  )),
+  ),
 );
 await done();

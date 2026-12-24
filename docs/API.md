@@ -1,22 +1,28 @@
 # The HTTP API
 
-Every address the Worker answers, who may use it, and what comes back. The rules behind it (documents, roles, signing in) are in [CONTRACTS.md](CONTRACTS.md). Assistants use another
-way in: [CONNECTOR.md](CONNECTOR.md).
+Every address the Worker answers, who may use it, and what comes back. The rules behind it (documents, roles, signing
+in) are in [CONTRACTS.md](CONTRACTS.md). Assistants use another way in: [CONNECTOR.md](CONNECTOR.md).
 
-**On this page:** [How a request is answered](#how-a-request-is-answered) · [Errors](#errors) · [Routes of the site](#routes-of-the-site) · [Routes of a trip](#routes-of-a-trip) ·
-[Answers](#answers) · [Adding a route](#adding-a-route) · [The live connection](#the-live-connection) · [The steps of an import](#the-steps-of-an-import)
+**On this page:** [How a request is answered](#how-a-request-is-answered) · [Errors](#errors) · [Routes of the
+site](#routes-of-the-site) · [Routes of a trip](#routes-of-a-trip) · [Answers](#answers) · [Adding a
+route](#adding-a-route) · [The live connection](#the-live-connection) · [The steps of an
+import](#the-steps-of-an-import)
 
 ## How a request is answered
-- **Which addresses run the Worker:** `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp` and `/mcp/*` (`run_worker_first` in `wrangler.jsonc`). Everything else is a static file, or the app page. Static files cost nothing of the daily limit.
-- **Same site only.** A request that changes something, and the live connection, must come from the site's own pages (`Origin`, else `Sec-Fetch-Site`). Otherwise: 403 `bad_origin`. A program that sends neither header passes. `/mcp`
-  is not checked, because it takes no cookie, which is what another site could misuse.
+- **Which addresses run the Worker:** `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp` and `/mcp/*` (`run_worker_first` in
+  `wrangler.jsonc`). Everything else is a static file, or the app page. Static files cost nothing of the daily limit.
+- **Same site only.** A request that changes something, and the live connection, must come from the site's own pages
+  (`Origin`, else `Sec-Fetch-Site`). Otherwise: 403 `bad_origin`. A program that sends neither header passes. `/mcp` is
+  not checked, because it takes no cookie, which is what another site could misuse.
 - **Who is asking** is the trip's cookie. Only `/mcp` and the import take `Authorization: Bearer`.
-- Bodies and answers are JSON, unless the table says otherwise. Times are in ms. The whole body can have 12 MB; most routes take far less.
+- Bodies and answers are JSON, unless the table says otherwise. Times are in ms. The whole body can have 12 MB; most
+  routes take far less.
 - An answer can renew the cookie.
 
 ## Errors
-The body is `{error, message?, current?}`. `error` is one of the codes below, and the app shows its own, translated, text for it. `message` is plain English for developers and assistants. `current` comes only
-with `conflict`. The list is `ERRORS` in `lib/schema.js`.
+The body is `{error, message?, current?}`. `error` is one of the codes below, and the app shows its own, translated,
+text for it. `message` is plain English for developers and assistants. `current` comes only with `conflict`. The list is
+`ERRORS` in `lib/schema.js`.
 
 | Status | Code | When |
 |---|---|---|
@@ -40,8 +46,9 @@ with `conflict`. The list is `ERRORS` in `lib/schema.js`.
 | 503 | `unavailable` | Cloudflare could not reach the object, or it failed. This says nothing about the trip: try again later (`Retry-After: 5`) |
 
 ## Routes of the site
-Those below `/api/` and `POST /setup` are in `worker/routes/setup.js` and run in the Registry; the others are in `worker/index.js` and `worker/auth.js`. *Host* is a host session that has checked its passkey; *fresh* is
-one that did so in the last five minutes.
+Those below `/api/` and `POST /setup` are in `worker/routes/setup.js` and run in the Registry; the others are in
+`worker/index.js` and `worker/auth.js`. *Host* is a host session that has checked its passkey; *fresh* is one that did
+so in the last five minutes.
 
 | Route | Who | What |
 |---|---|---|
@@ -71,12 +78,14 @@ one that did so in the last five minutes.
 | `POST /mcp` | an assistant's token | [CONNECTOR.md](CONNECTOR.md). Also `/mcp/<token>`, for clients that can't send a header |
 
 ### Making a trip twice
-With the header `x-op-id`, a request whose answer got lost can be sent again. The trip's id is made from that id, so the server finds the trip it made, and answers with a new invitation in place of the first. Once
-the owner has a passkey, the answer is 409 `exists`. So there is never a second trip.
+With the header `x-op-id`, a request whose answer got lost can be sent again. The trip's id is made from that id, so the
+server finds the trip it made, and answers with a new invitation in place of the first. Once the owner has a passkey,
+the answer is 409 `exists`. So there is never a second trip.
 
 ## Routes of a trip
-All stand under `/t/<tripId>/api/`, and run in the trip's object. The third column names the file in `worker/routes/`. *Everyone* is every signed-in person of the trip, also an owner who hasn't checked a
-passkey and so counts as a viewer. *Fresh*: the passkey was checked in the last five minutes.
+All stand under `/t/<tripId>/api/`, and run in the trip's object. The third column names the file in `worker/routes/`. *Everyone*
+is every signed-in person of the trip, also an owner who hasn't checked a passkey and so counts as a viewer. *Fresh*:
+the passkey was checked in the last five minutes.
 
 ### Documents and history
 
@@ -91,11 +100,15 @@ passkey and so counts as a viewer. *Fresh*: the passkey was checked in the last 
 
 For `PUT`, `PATCH` and `DELETE`:
 - `:col` is `trip`, `places` or `marks`. Pins and languages have routes of their own.
-- `x-op-id`: a random id of this edit (8 to 64 letters, digits, `-` or `_`). With it, an edit can be [sent again](CONTRACTS.md#the-steps-of-write).
-- `x-base-version`: the version the edit started from, for [texts that two people may change](CONTRACTS.md#two-people-change-the-same-text).
-- Answer: `{ok, action, seq, version, data, changes, replayed?}`. `action` is `create`, `update`, `delete`, `restore` or `none`. `replayed`: this edit was here before.
+- `x-op-id`: a random id of this edit (8 to 64 letters, digits, `-` or `_`). With it, an edit can be [sent
+  again](CONTRACTS.md#the-steps-of-write).
+- `x-base-version`: the version the edit started from, for [texts that two people may
+  change](CONTRACTS.md#two-people-change-the-same-text).
+- Answer: `{ok, action, seq, version, data, changes, replayed?}`. `action` is `create`, `update`, `delete`, `restore` or
+  `none`. `replayed`: this edit was here before.
 
-`POST restore`, `POST meet`, `DELETE meet` and `POST admin/strings` write a document too. They take `x-op-id` and give the same answer; `POST restore` adds `col` and `id`, which say what was restored.
+`POST restore`, `POST meet`, `DELETE meet` and `POST admin/strings` write a document too. They take `x-op-id` and give
+the same answer; `POST restore` adds `col` and `id`, which say what was restored.
 
 ### Photos and links
 
@@ -160,19 +173,23 @@ For `PUT`, `PATCH` and `DELETE`:
   assistant?: true,            // one is connected. Without this, the app says nothing about assistants
   docs: [{ col, id, version, seq, deleted, data }] }
 ```
-- An id in `for`, `guests`, a mark or a pin that isn't in `roster` belongs to someone who left. It is not shown, and stays in the data in case they come back.
-- Translations are only sent in the language asked for, and only that language's dictionary comes with its texts. This keeps the answer small.
+- An id in `for`, `guests`, a mark or a pin that isn't in `roster` belongs to someone who left. It is not shown, and
+  stays in the data in case they come back.
+- Translations are only sent in the language asked for, and only that language's dictionary comes with its texts. This
+  keeps the answer small.
 - An expired pin is sent as deleted.
 
 ## Answers
-The answers that the tables above only name. The people and places are invented. A field with `?` in the text can be missing.
+The answers that the tables above only name. The people and places are invented. A field with `?` in the text can be
+missing.
 
 **`GET activity`**: a list of rows.
 ```js
 [{ id: 412, at: 1790000000000, who_id: "ana", who: "Ana", action: "update", col: "places", doc_id: "tile-museum", name: "Tile Museum",
    changes: { must: [null, true] }, version: 3, restorable: true }]
 ```
-- `id` is the `entry` for `POST restore`, and the `before` for the next page. `restorable`: the row has a snapshot of the document.
+- `id` is the `entry` for `POST restore`, and the `before` for the next page. `restorable`: the row has a snapshot of
+  the document.
 - `changes`: `{<field>: [before, after]}`. What `action` and `col` can be: [the history](CONTRACTS.md#the-history).
 - `who_id`, `name` and `version` can be `null`.
 
@@ -186,7 +203,8 @@ An owner gets everyone, also assistants and removed people, with more fields:
    invite: null,   // or the invitation that still works, as in GET invites
    devices: [{ id: "<session id>", device: "iPhone · Safari", created_at: 1790000000000, last_seen: 1790000000000 }] }]
 ```
-- `revoked_at`: when the person was removed. `owner_until`: until then they become an owner by creating a passkey. `passkeys`: how many they have.
+- `revoked_at`: when the person was removed. `owner_until`: until then they become an owner by creating a passkey.
+  `passkeys`: how many they have.
 - `connected?`: only for an assistant. Whether its address works.
 - The `id` of a device is the `device` for `POST people/:id/signout`.
 
@@ -214,26 +232,33 @@ An owner gets everyone, also assistants and removed people, with more fields:
   media: [{ id, type, size, created_at }],                                   // photos, and their small versions (<id>-s)
   history: { count, last } }                                                 // last: the highest id, for ?to=
 ```
-A line of `?history=`: `{id, at, who_id, who, action, col, doc_id, name, version, changes, data}`. `data` is the snapshot, or `null`. Rows about people are not in it. The next page starts after the last `id` that came;
-an answer without lines is the end. Of `?media=`, up to 200 ids, ask again for those that didn't fit. How all of it becomes a file is in `lib/archive.js`.
+A line of `?history=`: `{id, at, who_id, who, action, col, doc_id, name, version, changes, data}`. `data` is the
+snapshot, or `null`. Rows about people are not in it. The next page starts after the last `id` that came; an answer
+without lines is the end. Of `?media=`, up to 200 ids, ask again for those that didn't fit. How all of it becomes a file
+is in `lib/archive.js`.
 
 ## Adding a route
-Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}`. The key is the method, a space, and the path after `/api/`. `:name` stands for one part of the path. A new file is added to `ROUTES` in
+Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}`. The key is the method, a space, and
+the path after `/api/`. `:name` stands for one part of the path. A new file is added to `ROUTES` in
 `worker/trip/object.js`. The type of a handler is `Handler` in `lib/schema.d.ts`:
 ```ts
 (req: Request, ctx: Ctx) => Response | Promise<Response>
 // ctx: {db, actor, now, params, broadcast(message, filter?), …}
 ```
-1. `worker/trip/object.js` has already checked who is asking (`actor`), the rates, and whether the trip takes changes. A route that must also work in an archived trip goes in `ALWAYS`.
+1. `worker/trip/object.js` has already checked who is asking (`actor`), the rates, and whether the trip takes changes. A
+   route that must also work in an archived trip goes in `ALWAYS`.
 2. Check the role. For owners, wrap the handler in `ownerRoute` (`worker/routes/people.js`).
 3. Read the body with `readBody`, which limits its size.
-4. **After the last `await`, ask again who is calling**, in the same stretch of code as the write ([why, and with what](CONTRACTS.md#who-is-asking-asked-again)).
+4. **After the last `await`, ask again who is calling**, in the same stretch of code as the write ([why, and with
+   what](CONTRACTS.md#who-is-asking-asked-again)).
 5. Documents are changed only with `write()`. Then `broadcast(docMessage(…))`.
 6. Give errors with `answer(fail("<code>", "<message>"))`.
-7. Add it to the tables above, to `test/api/roles.mjs` (which calls every route as every role, and fails when one is missing), and give it a test of its own.
+7. Add it to the tables above, to `test/api/roles.mjs` (which calls every route as every role, and fails when one is
+   missing), and give it a test of its own.
 
 ## The live connection
-`GET live` opens a WebSocket (426 without `Upgrade`). The trip's object keeps it while it sleeps, so a connected phone costs nothing.
+`GET live` opens a WebSocket (426 without `Upgrade`). The trip's object keeps it while it sleeps, so a connected phone
+costs nothing.
 
 **To the app**, each a JSON object with a `type`:
 
@@ -250,15 +275,20 @@ Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}
 
 The answer to `ping` is the plain text `pong`.
 
-**From the app**, plain texts: `ping` (answered without waking the object), `people:on` and `people:off` when it starts and stops showing people (or `?people=1` from the start). Anything else closes the socket with 1008.
+**From the app**, plain texts: `ping` (answered without waking the object), `people:on` and `people:off` when it starts
+and stops showing people (or `?people=1` from the start). Anything else closes the socket with 1008.
 
-In a route, `broadcast(message, filter)` sends to the clients that `filter` picks: `client = {personId, role, sessionId, people}`. The message `{type: "kick", sids}` is not sent to anyone: it makes the object close the sockets of those sessions.
+In a route, `broadcast(message, filter)` sends to the clients that `filter` picks:
+`client = {personId, role, sessionId, people}`. The message `{type: "kick", sids}` is not sent to anyone: it makes the
+object close the sockets of those sessions.
 
-**What the app does with it** (`web/src/data/sync.ts`): it sends `ping` every 25 seconds and expects an answer within 10. When the connection breaks, it tries again after 1 second, then more slowly, up to 30 seconds. A
-gap in `seq` means that something was missed, so it asks `GET docs?since=`. While there is no socket, it asks every 60 seconds.
+**What the app does with it** (`web/src/data/sync.ts`): it sends `ping` every 25 seconds and expects an answer within 10.
+When the connection breaks, it tries again after 1 second, then more slowly, up to 30 seconds. A gap in `seq` means that
+something was missed, so it asks `GET docs?since=`. While there is no socket, it asks every 60 seconds.
 
 ## The steps of an import
-`POST import` with a JSON body `{key, step, …}`. `key` is the fingerprint of the archive. `importTrip` in `lib/archive.js` does all of it, for the app and for the script.
+`POST import` with a JSON body `{key, step, …}`. `key` is the fingerprint of the archive. `importTrip` in
+`lib/archive.js` does all of it, for the app and for the script.
 
 | Step | Body | Answer |
 |---|---|---|

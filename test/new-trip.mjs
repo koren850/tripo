@@ -164,7 +164,7 @@ ok(
 );
 const cfg = await mcp("get_trip_config");
 ok(
-  "…with place fields, filters on them and the map for trails",
+  "a template gives place fields, filters on them and the map for trails",
   cfg.mapStyle === "topo" && cfg.fields?.some((f) => f.key === "km") && cfg.filters?.some((f) => f.field),
 );
 const guide = await mcp("get_instructions");

@@ -87,7 +87,7 @@ await S.p.goto(`${BASE}/`);
 ok("a stranger sees how to get in", await S.has(".getin #incode"));
 const words = await S.p.evaluate(() => document.body.innerText + document.documentElement.innerHTML);
 ok(
-  "…and nothing of any trip",
+  "a stranger sees nothing of any trip",
   !/First trip|Second trip|Lisbon/.test(words) &&
     !words.includes(one.slug) &&
     !words.includes(one.id) &&
@@ -108,7 +108,7 @@ await M.click("#tripBtn2");
 await M.has('a[href="/#trips"]');
 await M.click('a[href="/#trips"]');
 ok(
-  "…and reaches the home screen from Trip info",
+  "someone with one trip reaches the home screen from Trip info",
   (await M.has(card(one.id))) && !(await M.count("#newTrip")) && !(await M.count(".tmore")),
 );
 const link2 = await invite(two, "mia");
@@ -122,7 +122,7 @@ ok(
   (await M.texts(".tname")).join(" | "),
 );
 ok(
-  "…with dates and how long it is until then",
+  "the trips on the home screen have their dates, and how long it is until then",
   /April 2027/.test(await M.text(".tcard .tfacts")) &&
     /In \d+ days/.test(await M.text(".tbadge")) &&
     (await M.until(() => document.querySelectorAll(".tbadge")[1]?.textContent === "Over")),
@@ -160,7 +160,7 @@ ok(
 );
 await M.ctx.unroute("**/api/me/trips");
 await M.clickText(".offnote button", /Try again/);
-ok("…and trying again helps", (await M.gone(".offnote")) && (await M.count(".tcard")) === 2);
+ok("without a connection at first: trying again helps", (await M.gone(".offnote")) && (await M.count(".tcard")) === 2);
 await M.ctx.close();
 
 /* ---------- the host makes a trip on a phone ---------- */
@@ -199,7 +199,7 @@ ok(
   (await H.says(".step .pwrong", "before")) && (await H.p.locator(".btn.big").isDisabled()),
 );
 await H.p.locator("input[type=date]").last().fill("2030-06-14");
-ok("…and it counts the days", await H.says(".step [role=status]", "5 days"));
+ok("the form for a new trip counts the days", await H.says(".step [role=status]", "5 days"));
 await H.click(".btn.big");
 await H.has(".style");
 await H.p.goBack();
@@ -210,7 +210,7 @@ ok(
 await H.p.reload();
 await H.has("input[type=date]");
 ok(
-  "…so does a reload",
+  "a reload keeps the step and what was typed",
   await H.until(() => /** @type {any} */ (document.querySelector("input[type=date]"))?.value === "2030-06-10"),
 );
 await H.click(".btn.big");
@@ -260,7 +260,7 @@ ok(
   JSON.stringify(cfg).slice(0, 200),
 );
 ok(
-  "…the map reaches further than the town, and the offline part lies inside",
+  "the new trip's map reaches further than the town, and the offline part lies inside",
   cfg.bounds[0][0] < 38.69 &&
     cfg.bounds[1][0] > 38.8 &&
     cfg.offline.bounds[0][0] >= cfg.bounds[0][0] &&
@@ -294,7 +294,7 @@ await H.p.fill("#f-where", "Vila");
 await H.click("#f-search");
 await H.click("#f-found button");
 ok(
-  "…and a search result doesn't make something else of it",
+  "a search result doesn't make something else of the stay that is being added",
   (await H.until(() => !!(/** @type {any} */ (document.querySelector("#f-name"))?.value))) &&
     (await H.p.locator("#f-cats input:checked").inputValue()) === "stay",
 );
@@ -302,7 +302,7 @@ await H.click('#f button[type="submit"]');
 await H.has(".staybox");
 await H.toList();
 ok(
-  "…so the step is done, and distances start there",
+  "with a stay added, that first step is done, and distances start there",
   await H.until(() => document.querySelectorAll("#starter .ok").length === 1),
   (await H.texts("#starter li")).join(" | "),
 );
@@ -342,9 +342,9 @@ ok(
   (await H.texts("#starter li")).join(" | "),
 );
 await H.clickText("#starter button", /Invite the others/);
-ok("…and lead to where it is done", await H.has(".addperson, #assistants"));
+ok("a first step leads to where it is done", await H.has(".addperson, #assistants"));
 await H.back();
-ok("…from where Back leads to the list again", await H.has("#starter"));
+ok("Back from a first step leads to the list again", await H.has("#starter"));
 
 /* ---------- answers that get lost while a trip is made ---------- */
 const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);
@@ -385,7 +385,10 @@ ok(
   (await H.has(".pkcard")) && (await siteTrips("Lost answer")).length === 1,
   `${(await siteTrips("Lost answer")).length} trips · ${await errorText(H)}`,
 );
-ok("…and the step's heading has the focus", await H.until(() => document.activeElement?.tagName === "H1"));
+ok(
+  "after trying again to make the trip, the step's heading has the focus",
+  await H.until(() => document.activeElement?.tagName === "H1"),
+);
 await loseFirst(H, "**/join/**");
 await newTripUpTo(H, "Lost join");
 await H.has(".pwrong");
@@ -396,7 +399,7 @@ ok(
 );
 await H.clickText(".step button", /Try again/);
 ok(
-  "…and trying again gets in",
+  "after a lost answer, trying to join again gets in",
   (await H.has(".pkcard")) && (await siteTrips("Lost join")).length === 1,
   await errorText(H),
 );
@@ -407,7 +410,7 @@ await newTripUpTo(H, "Join never arrived");
 await H.has(".pwrong");
 await H.clickText(".step button", /Try again/);
 ok(
-  "…also when the request never arrived",
+  "trying to join again also works when the request never arrived",
   (await H.has(".pkcard")) && (await siteTrips("Join never arrived")).length === 1,
   await errorText(H),
 );
@@ -428,7 +431,7 @@ await H.has(".choices");
 await H.clickText(".step .btn.big", /Copy the trip/);
 ok("a copy is made up to its passkey", await H.has(".pkcard", 40_000), await errorText(H));
 await H.clickText(".pkcard button", /Create my passkey/);
-ok("…and filled", await H.says("h1", "Everything is in", 40_000), await errorText(H));
+ok("a copy is filled once it has its passkey", await H.says("h1", "Everything is in", 40_000), await errorText(H));
 await H.clickText(".btn.big", /Open the trip/);
 await H.has("#sheet");
 const copyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;
@@ -475,13 +478,13 @@ must({ ...(await call(H, "PATCH", `${api}/doc/places/p-1`, { about: "Changed sin
 await H.clickText("#unfinished button", /Finish the copy/);
 if (await H.has(".pdialog", 1500)) await H.clickText(".pdialog button", /Check my passkey/);
 ok(
-  "…and is finished with one press, also when the other trip has changed since",
+  "a copy that stopped is finished with one press, also when the other trip has changed since",
   (await H.gone("#unfinished", 60_000)) &&
     (await H.until(() => document.querySelectorAll("#scroll .card").length === 3)),
   await errorText(H),
 );
 ok(
-  "…with what is there now, and it takes edits",
+  "the finished copy has what is in the other trip now, and takes edits",
   (await docsOf(H, half.id)).docs.find((x) => x.id === "p-1")?.data.about === "Changed since" &&
     (await call(H, "PUT", `/t/${half.id}/api/doc/places/new-1`, { name: "New", cat: "trail" })).status === 200 &&
     (await H.count("#still")) === 1,
@@ -514,7 +517,7 @@ await O.has("#f-name");
 await O.p.fill("#f-name", "Mine");
 await O.click("#f button[type=submit]");
 ok(
-  "…and an edit is refused with the reason, and stays in its form",
+  "while a file is brought in, an edit is refused with the reason, and stays in its form",
   (await O.says("#toast", "still being brought")) &&
     !(await O.count("#notSaved")) &&
     (await O.p.inputValue("#f-name")) === "Mine",
@@ -548,7 +551,7 @@ await H.p.evaluate(() => {
 });
 await more(copyAt.id);
 await H.clickText(".tmenu button", /active again/);
-ok("…and back", await H.has(`.tcard${card(copyAt.id)}`));
+ok("an archived trip moves back to the others", await H.has(`.tcard${card(copyAt.id)}`));
 await more(copyAt.id);
 await H.clickText(".tmenu button", /^Delete/);
 await H.has("#delname");
@@ -568,7 +571,7 @@ ok(
   (await H.has(`#trash ${card(copyAt.id)}`)) && /30 days/.test(await H.text("#trash")),
   await errorText(H),
 );
-ok("…and answers 410", (await call(H, "GET", `/t/${copyAt.id}/api/docs`)).status === 410);
+ok("a deleted trip answers 410", (await call(H, "GET", `/t/${copyAt.id}/api/docs`)).status === 410);
 await H.p.evaluate(() => {
   /** @type {any} */ (document.querySelector("#trash")).open = true;
 });
@@ -685,7 +688,7 @@ ok(
 );
 await H.clickText(".pkcard button", /Create my passkey/);
 ok(
-  "…and arrives whole in a new trip, also when only the passkey's answer got lost",
+  "the file arrives whole in a new trip, also when only the passkey's answer got lost",
   await H.says("h1", "Everything is in", 90_000),
   await errorText(H),
 );
@@ -695,7 +698,7 @@ await H.loaded();
 const inAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;
 const brought = await docsOf(H, inAt.id);
 ok(
-  "…under its new name, with its owner and people",
+  "the trip from the file has its new name, its owner and its people",
   brought.docs.find((x) => x.id === "config").data.title === "Brought in" &&
     brought.me.id === "anna" &&
     brought.me.role === "owner" &&
@@ -704,7 +707,7 @@ ok(
 );
 await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`);
 ok(
-  "…whose settings open",
+  "the settings of the trip from the file open",
   await H.has("#at-import"),
   `${H.p.url()} ${(await H.p.evaluate(() => document.body.innerText)).slice(0, 300)}`,
 );
@@ -769,7 +772,7 @@ const byKey = (p) =>
     ...(p === "import" ? { body: JSON.stringify({ key: archive.key, step: "nonsense" }) } : {}),
   }).then((r) => r.status);
 ok(
-  "…which opens the import of this trip and nothing else",
+  "the import key opens the import of this trip and nothing else",
   (await byKey("import")) === 400 && [401, 403].includes(await byKey("docs")),
   `${await byKey("import")} ${await byKey("docs")}`,
 );
@@ -783,7 +786,10 @@ await H.click("#at-trip");
 await H.has("#tripSettings");
 ok("a settings screen takes the focus to its title", await H.until(() => document.activeElement?.id === "adminTitle"));
 await H.click("#back");
-ok("…and Back returns it to the row", await H.until(() => document.activeElement?.id === "at-trip"));
+ok(
+  "Back returns the focus from a settings screen to its row",
+  await H.until(() => document.activeElement?.id === "at-trip"),
+);
 
 /* ---------- a trip deleted while it is open; the keyboard ---------- */
 must(await (await freshHost()).call("DELETE", `/api/trips/${emptyAt.id}`));
@@ -806,7 +812,7 @@ ok(
 );
 await H.p.keyboard.press("Escape");
 ok(
-  "…Escape closes it, and the focus goes back",
+  "Escape closes the menu, and the focus goes back",
   (await H.gone(".pdialog")) && (await H.until(() => document.activeElement?.className === "tmore")),
 );
 await done();

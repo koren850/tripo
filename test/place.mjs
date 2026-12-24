@@ -99,10 +99,10 @@ ok(
   !(await A.count('[data-id="t-done"]')) && (await A.says("#doneFold", "Done (1)")),
 );
 await A.click("#doneFold");
-ok("…and unfold", await shows(A, "t-done"));
+ok("the fold with the done places opens", await shows(A, "t-done"));
 await A.openPlace("t-done");
 await A.toList();
-ok("…and are still open when you come back", await shows(A, "t-done"));
+ok("the fold with the done places is still open when you come back", await shows(A, "t-done"));
 await A.click("#doneFold");
 await A.gone("#doneList");
 await A.click("#sOpen");
@@ -110,18 +110,16 @@ await A.p.fill("#tq", "Test Done");
 ok("a search finds a done place too", await shows(A, "t-done"));
 await A.click("#tqx");
 await A.click("#menuBtn");
+ok("the menu opens with its first item focused", await A.until(() => document.activeElement?.id === "homeBtn"));
+await A.p.keyboard.press("ArrowDown");
+const secondItem = await A.p.evaluate(() => document.activeElement?.id);
+ok("the arrow down goes to the menu's second item", secondItem === "tripBtn2", secondItem);
+await A.p.keyboard.press("Escape");
 ok(
-  "the menu opens with its first item focused, and Escape closes it",
-  (await A.until(() => document.activeElement?.id === "homeBtn")) &&
-    (await (async () => {
-      await A.p.keyboard.press("ArrowDown");
-      const second = await A.p.evaluate(() => document.activeElement?.id);
-      await A.p.keyboard.press("Escape");
-      return second === "tripBtn2";
-    })()) &&
-    (await A.until(
-      () => /** @type {any} */ (document.querySelector("#tripMenu")).hidden && document.activeElement?.id === "menuBtn",
-    )),
+  "Escape closes the menu, and the focus is back on its button",
+  await A.until(
+    () => /** @type {any} */ (document.querySelector("#tripMenu")).hidden && document.activeElement?.id === "menuBtn",
+  ),
 );
 ok(
   "a very long name stays inside its card",
@@ -149,7 +147,7 @@ ok(
   await A.text("#whoWants"),
 );
 await B.openPlace("sample-7");
-ok("…and on the other phone, with the name", await B.says("#whoWants", "Anna"), await B.text("#whoWants"));
+ok("wanting shows on the other phone, with the name", await B.says("#whoWants", "Anna"), await B.text("#whoWants"));
 await B.click("#tWant");
 ok("two of them", await A.says("#whoWants", "you and Ben"), await A.text("#whoWants"));
 await B.toList();
@@ -196,7 +194,7 @@ ok(
     )),
 );
 await A.click(".gdots button:nth-child(2)");
-ok("…which goes with that photo", await A.gone("#credit"));
+ok("the credit goes with its photo", await A.gone("#credit"));
 ok(
   "the reason to go is there, without a word of an assistant",
   /Quiet garden/.test(await words(A)) && !/Claude|ssistant/.test(await words(A)),
@@ -215,7 +213,7 @@ ok(
 await A.p.evaluate(() => {
   /** @type {any} */ (document.querySelector("#scroll")).scrollTop = 99999;
 });
-ok("…also after scrolling to the end", await inReach());
+ok("half open: the four actions are on the screen also after scrolling to the end", await inReach());
 const low = await small(A, "#scroll button, #scroll a, #sheethead button");
 ok("everything on the page is easy to tap", !low.length, JSON.stringify(low));
 await A.toList();
@@ -245,7 +243,7 @@ ok(
   (await C.says(".dtitle", "Test Everything")) && (await C.until(() => !location.hash)),
 );
 await C.back();
-ok("…back is the list", (await C.has("#scroll .card")) && (await C.gone(".dtitle")));
+ok("back from a place that a link opened is the list", (await C.has("#scroll .card")) && (await C.gone(".dtitle")));
 await C.p.evaluate(() => {
   location.hash = "#place/gone";
 });
@@ -256,12 +254,12 @@ await N.p.goto(`${BASE}/${t.slug}/#place/t-all`);
 ok("someone who isn't in yet is asked to sign in", (await N.has(".getin")) && !/Test Everything/.test(await words(N)));
 await press(N, await invite(t, "mia"));
 ok(
-  "…and after joining with an invitation gets the place, not just the trip",
+  "after joining with an invitation, someone who opened a link gets the place, not just the trip",
   await N.says(".dtitle", "Test Everything"),
 );
 await N.toList();
 await N.p.reload();
-ok("…once", (await N.loaded()) && !(await N.count(".dtitle")));
+ok("the place of the link opens only once", (await N.loaded()) && !(await N.count(".dtitle")));
 await N.ctx.close();
 
 /* ---------- a photo that can't be shown ---------- */
@@ -292,7 +290,7 @@ ok(
   await until(async () => (await get(t, "places", "t-broken"))?.data.img === LOST),
   await A.toast(),
 );
-ok("…for everyone", (await shows(A, "t-broken")) && (await shows(B, "t-broken")));
+ok("Undo brings the place back for everyone", (await shows(A, "t-broken")) && (await shows(B, "t-broken")));
 await A.ctx.setOffline(true);
 await A.openPlace("t-broken");
 await A.click("#del");
@@ -305,7 +303,7 @@ ok(
 );
 await A.ctx.setOffline(false);
 await A.live();
-ok("…and the place is still there", !!(await get(t, "places", "t-broken")));
+ok("offline: the place that Undo brought back is still there", !!(await get(t, "places", "t-broken")));
 // "Online", but nothing gets through (a hotel's wifi, the metro): the delete's request has started and failed.
 const API = "**/t/*/api/**";
 let tried = 0;
@@ -326,18 +324,18 @@ ok(
 );
 await A.p.reload();
 await A.loaded();
-ok("…also after a restart", await shows(A, "t-broken"));
+ok("on a bad connection the place that Undo brought back is there also after a restart", await shows(A, "t-broken"));
 await A.ctx.unroute(API);
 await A.live();
 ok(
-  "…and once the connection is back, everyone has it",
+  "once the connection is back, everyone has the place again",
   (await A.until(() => !document.querySelector(".syncdot.warn"), null, 60_000)) &&
     (await get(t, "places", "t-broken"))?.data.img === LOST &&
     (await shows(A, "t-broken")) &&
     (await shows(B, "t-broken")),
 );
 ok(
-  "…because the delete was taken back, not lost",
+  "everyone has the place because the delete was taken back, not lost",
   /^restore,delete/.test(
     must(await t.api(t.owner, "GET", "activity?doc=t-broken"))
       .map((e) => e.action)
@@ -365,7 +363,11 @@ ok(
   await focus(),
 );
 await A.p.keyboard.press("Enter");
-ok("…and after Undo the place's card", await until(async () => (await focus()) === "t-broken"), await focus());
+ok(
+  "after Undo with the keyboard, the place's card has the focus",
+  await until(async () => (await focus()) === "t-broken"),
+  await focus(),
+);
 await byKey();
 await until(async () => (await focus()) === "undoBtn");
 await A.p.keyboard.press("Escape");
@@ -429,7 +431,7 @@ ok(
   await A.until(() => /Assistant’s picks/.test(document.querySelector("#chips")?.textContent || "")),
 );
 await A.openPlace("t-all");
-ok("…and are marked on their page", await A.says(".b-claude", "Assistant’s pick"));
+ok("an assistant's picks are marked on their page", await A.says(".b-claude", "Assistant’s pick"));
 
 /* ---------- alone on a trip ---------- */
 const solo = await emptyTrip({
@@ -446,9 +448,9 @@ ok(
   !(await S.count("#meetBtn")) && !(await S.count("#sortWant")) && (await S.count("#homeBtn")) === 1,
 );
 await S.openPlace("one");
-ok("…and the wishlist star instead of “want”", !(await S.count("#tWant")) && (await S.count(".actbar #tMust")) === 1);
+ok("alone: the wishlist star instead of “want”", !(await S.count("#tWant")) && (await S.count(".actbar #tMust")) === 1);
 await S.click("#tMust");
-ok("…which works", await until(async () => (await get(solo, "places", "one")).data.must === true));
+ok("alone: the wishlist star works", await until(async () => (await get(solo, "places", "one")).data.must === true));
 must(await solo.api(solo.owner, "POST", "people", { name: "Lia", role: "member" }));
 await S.p.reload();
 await shows(S, "one");

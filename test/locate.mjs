@@ -127,5 +127,9 @@ ok(
   await D.until(() => /сейчас|меня/.test(document.querySelector("#locBtn")?.getAttribute("aria-label") || "")),
 );
 await D.click("#locBtn");
-ok("…and the message", await D.toasted("на месте (Лиссабон)"), (await D.toasts()).join(" | "));
+ok(
+  "the message about the position is translated",
+  await D.toasted("на месте (Лиссабон)"),
+  (await D.toasts()).join(" | "),
+);
 await done();

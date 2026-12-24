@@ -57,6 +57,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run format:check
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm run typecheck:server
       - run: npm test
@@ -91,7 +92,39 @@ jobs:
         id: tests
         run: node test/list.mjs shard "${{ matrix.part }}/3" | tee -a "$GITHUB_OUTPUT"
       - run: npm run build
-      - run: npx playwright install --with-deps chromium ${{ steps.tests.outputs.webkit }}
+      # The browsers are kept from one run to the next, until Playwright gets another version.
+      - name: Which browsers
+        id: browsers
+        env:
+          WEBKIT: ${{ steps.tests.outputs.webkit }}
+        run: |
+          echo "names=chromium $WEBKIT" >> "$GITHUB_OUTPUT"
+          echo "key=browsers-$RUNNER_OS-$(node -p 'require("playwright/package.json").version')-chromium-$WEBKIT" >> "$GITHUB_OUTPUT"
+      - name: Browsers of an earlier run
+        id: kept
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.key }}
+      # This download can hang for ever. So it gets 4 minutes, and then one more try from the start.
+      - name: Download the browsers
+        if: ${{ steps.kept.outputs.cache-hit != 'true' }}
+        env:
+          NAMES: ${{ steps.browsers.outputs.names }}
+        run: |
+          download() { timeout --kill-after=10 240 npx playwright install $NAMES; }
+          download || { echo "Once more, from the start"; rm -rf ~/.cache/ms-playwright; download; }
+      # Kept at once, so also when a test fails later.
+      - name: Keep the browsers
+        if: ${{ steps.kept.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.key }}
+      - name: What the browsers need from the system
+        timeout-minutes: 6
+        run: npx playwright install-deps ${{ steps.browsers.outputs.names }}
       # What fails doesn't keep the rest from running. No test is ever run again to make it pass.
       - run: test/api.sh ${{ steps.tests.outputs.api }}
         if: ${{ !cancelled() && steps.tests.outputs.api }}
