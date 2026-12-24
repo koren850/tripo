@@ -97,7 +97,8 @@ await A.ctx.setOffline(false);
 ok("two offline edits of the same notes: the last one is saved", await until(async () => (await place("tasca")).notes === "second", 40_000) && await sent(A) && !await A.count("#notSaved"), (await place("tasca")).notes);
 
 // …nor does the edit before, already sent, when the app is closed right after it: the saved copy has it before the outbox lets go.
-const copyWhenSent = A.p.evaluate((id) => new Promise((yes) => {
+/** What the phone's saved copy has of this place in the moment when nothing waits any more. */
+const copyWhenSent = (d, place) => d.p.evaluate(([id, place]) => new Promise((yes) => {
   const read = (/** @type {string} */ db, /** @type {string} */ store, /** @type {(s: IDBObjectStore) => IDBRequest} */ ask) => new Promise((got) => { const q = indexedDB.open(db); q.onsuccess = () => { const r = ask(q.result.transaction(store).objectStore(store)); r.onsuccess = () => { q.result.close(); got(r.result); }; }; });
   let waited = false;
   (async function look() {
@@ -105,15 +106,31 @@ const copyWhenSent = A.p.evaluate((id) => new Promise((yes) => {
     if (keys.length) waited = true;
     if (waited && !keys.length) { // the copy, and the single documents beside it (web/src/data/copy.ts)
       const all = await read(`tm-${id}`, "kv", (s) => s.getAll()), docs = [...all.find((/** @type {any} */ x) => x.docs).docs, ...all.flatMap((/** @type {any} */ x) => x.doc || [])];
-      return yes(docs.filter((/** @type {any} */ d) => d.id === "tasca").sort((/** @type {any} */ a, /** @type {any} */ b) => b.seq - a.seq)[0].data.notes);
+      return yes(docs.filter((/** @type {any} */ d) => d.id === place).sort((/** @type {any} */ a, /** @type {any} */ b) => b.seq - a.seq)[0].data || "deleted");
     }
     setTimeout(look, 5);
   })();
-}), t.id);
+}), [t.id, place]);
 await A.ctx.route(PATCHES("tasca"), async (r) => { const res = await r.fetch(); await sleep(300); await r.fulfill({ response: res }); });
+const third = Promise.race([copyWhenSent(A, "tasca"), sleep(30_000)]);
 await typeNotes(A, "tasca", "third");
-ok("an edit that was sent is in the phone's saved copy at once", await Promise.race([copyWhenSent, sleep(30_000)]) === "third", String(await Promise.race([copyWhenSent, sleep(1000)])));
+ok("an edit that was sent is in the phone's saved copy at once", (await third)?.notes === "third", JSON.stringify(await third)?.slice(0, 200));
 await A.ctx.unroute(PATCHES("tasca"));
+// …also a deletion that was taken back on a bad connection: the answer got lost, and nothing comes live.
+{
+  const N = await open(t);
+  await N.ctx.routeWebSocket(/\/api\/live/, (ws) => ws.close());
+  await N.p.reload(); await N.loaded();
+  await N.openPlace("sample-30"); await N.click("#del"); await N.click("#delYes");
+  await until(async () => !await get(t, "places", "sample-30")); await sent(N); await sleep(1500); // …and the copy has it
+  let lose = true;
+  await N.ctx.route(/\/api\/restore$/, async (r) => { if (!lose) return r.fallback(); lose = false; await r.fetch(); return r.abort(); });
+  const back = Promise.race([copyWhenSent(N, "sample-30"), sleep(30_000)]);
+  await N.click("#undoBtn");
+  const it = await back;
+  ok("a deletion taken back is in the saved copy before the phone stops waiting", !lose && it?.name === (await place("sample-30"))?.name, JSON.stringify(it)?.slice(0, 100));
+  await N.ctx.close();
+}
 
 // The app is closed before the phone has stored an edit (here the storage never gets its turn): the edit is not lost.
 await A.p.evaluate((name) => { navigator.locks.request(name, () => new Promise(() => {})); }, `tm-edits-${t.id}.edit`);

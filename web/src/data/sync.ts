@@ -339,6 +339,7 @@ async function send(op: Op): Promise<boolean> {
     if (entry === "back") {
       await pull();
       const now = docs.get(pathOf(op.col, op.id));
+      await persistDoc(op.col, op.id);
       await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
       return true;
     }
