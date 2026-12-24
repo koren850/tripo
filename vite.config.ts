@@ -72,7 +72,8 @@ function i18nKeys(): Plugin {
         if (!/\bconst SERVER_KEYS\b/.test(src)) continue;
         const list = /\bconst SERVER_KEYS = (\[[^\]]*\])/.exec(src);
         if (!list) throw new Error(`${f}: SERVER_KEYS must be a plain list of texts in quotes`);
-        for (const k of JSON.parse(list[1])) keys.add(k);
+        // (the formatter ends the list with a comma, which JSON doesn't allow)
+        for (const k of JSON.parse(list[1].replace(/,\s*\]$/, "]"))) keys.add(k);
         server++;
       }
       if (!server) throw new Error("no SERVER_KEYS found: the server's own texts would not be translated");
