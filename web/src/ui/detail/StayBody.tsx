@@ -1,3 +1,4 @@
+// The page of a stay (where someone sleeps), in place of the ordinary one: DetailView.tsx shows it.
 import { useApp } from "../../data/store";
 import { gmapsUrl, stayLabel, type Place } from "../../lib/places";
 import { mayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
@@ -7,7 +8,7 @@ import { CatDot, Gallery } from "../bits";
 import { Facts } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
 import { Actions } from "./Actions";
-import { Address, EditRow } from "./parts";
+import { Address, EditRow, TextBlock } from "./parts";
 
 /** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
 export function StayBody({ id, p }: { id: string; p: Place }) {
@@ -21,14 +22,14 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
   const guests = namesOf(p.guests);
   const label = stayLabel(p, me);
   const name = field(p, "name");
-  const w = from.phone || id !== homeId ? fromText(t, p, from) : "";
+  const distance = from.phone || id !== homeId ? fromText(t, p, from) : "";
   return (
     <>
       <h2 className={`dtitle${label.length > 60 ? " long" : ""}`}>{label}</h2>
       <div className="meta what">
         <CatDot c="stay" />
         {id === homeId && <span className="badge b-done">{t("Where you stay")}</span>}
-        {w && <span className="dotted">{w}</span>}
+        {distance && <span className="dotted">{distance}</span>}
       </div>
       <Actions id={id} p={p} name={name} />
       <Gallery key={id} p={p} name={name} onAdd={canEdit ? () => useApp.getState().openForm(id) : undefined} />
@@ -59,19 +60,9 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
           <p>{field(p, "about")}</p>
         </div>
       )}
-      {p.tips && (
-        <div className="block">
-          <h3>{t("Good to know")}</h3>
-          <p>{field(p, "tips")}</p>
-        </div>
-      )}
+      {p.tips && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
       <Address p={p} />
-      {p.notes && (
-        <div className="block">
-          <h3>{group ? t("Our notes") : t("My notes")}</h3>
-          <p>{field(p, "notes")}</p>
-        </div>
-      )}
+      {p.notes && <TextBlock title={group ? t("Our notes") : t("My notes")} text={field(p, "notes")} />}
       <EditRow id={id} p={p} />
     </>
   );
