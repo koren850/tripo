@@ -63,7 +63,8 @@ export async function startToy(
   };
   const fit = () => {
     const size = Math.round(box.clientWidth * ROOM * Math.min(devicePixelRatio || 1, SHARPEST));
-    if (!size || size === canvas.width) return;
+    // (both sides: a new canvas is 300 wide and 150 high)
+    if (!size || (size === canvas.width && size === canvas.height)) return;
     canvas.width = canvas.height = size; // (this wipes it)
     paint?.(pose);
   };
@@ -93,6 +94,7 @@ export async function startToy(
   });
   on("pointermove", (e) => {
     if (finger?.id !== e.pointerId) return;
+    if (!e.buttons) return letGo(e); // let go where the page wasn't told, as in the menu of a right click
     const size = box.clientWidth;
     turn(pose, (e.clientX - finger.x) / size, (e.clientY - finger.y) / size, (e.timeStamp - finger.time) / 1000);
     if (!calm.matches)
@@ -108,6 +110,8 @@ export async function startToy(
     to = { x: 0, y: 0 };
     release();
   };
+  // (Safari would select the page's words on the way, although nothing here can be selected)
+  on("selectstart", (e) => e.preventDefault());
   on("pointerup", letGo);
   on("pointercancel", letGo);
   on("lostpointercapture", letGo);
@@ -128,8 +132,9 @@ export async function startToy(
   /* ---------- the browser around it ---------- */
   const resizes = new ResizeObserver(fit);
   resizes.observe(box);
-  const views = new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
+  addEventListener("resize", fit, { signal }); // (zoomed, or on another screen: the same size, but other pixels)
+  const views = new IntersectionObserver((entries) => {
+    inView = entries[entries.length - 1].isIntersecting; // (the last is the newest)
     if (inView) wake();
   });
   views.observe(box);

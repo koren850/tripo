@@ -82,6 +82,9 @@ void main() {
   float slant = 1.0 - max(dot(n, eye), 0.0); // 0 looked at from the front, 1 along the surface
   seen = mix(min(seen, vec3(1.0)), vec3(0.43, 0.51, 0.66), colour.b * 0.9 * smoothstep(0.35, 0.95, slant));
 
+  // The same for black on a dark page (only black has no red in it): a little grey.
+  seen += (1.0 - colour.r) * 0.07 * smoothstep(0.35, 0.95, slant);
+
   // what the varnish mirrors: more the flatter it is looked at
   float edge = pow(slant, 5.0);
   float mirrors = colour.w * mix(0.04, 1.0, edge * (1.0 - 0.8 * colour.b)) * mix(0.2, 1.0, shade);

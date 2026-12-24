@@ -127,6 +127,20 @@ await S.p.locator(".toy").focus();
 await S.p.keyboard.press("ArrowRight");
 await sleep(300);
 ok("an arrow key turns it too", (await lookNow()) !== atFront);
+await S.p.evaluate(() => {
+  const toy = document.querySelector(".toy");
+  const send = (type, x, buttons) =>
+    toy.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: 200, buttons, bubbles: true }));
+  toy.blur(); // (or its focus ring is in the picture)
+  toy.setPointerCapture = () => {}; // (it only takes real pointers)
+  send("pointerdown", 100, 1);
+  for (let x = 110; x < 200; x += 10) send("pointermove", x, 0);
+  delete toy.setPointerCapture;
+});
+ok(
+  "a mouse whose button is no longer down doesn't turn it",
+  await until(async () => (await rests()) && (await lookNow()) === atFront, 40_000),
+);
 ok(
   "a finger going up or down still scrolls the page, and it has a name",
   await S.p.evaluate(() => {
@@ -142,6 +156,13 @@ await S.p.evaluate(() => {
 ok("the picture is back when the browser takes the graphics away", await S.gone(".toy.live"));
 await S.p.evaluate(() => window.taken.restoreContext());
 ok("and the toy when it gives them back", await S.has(".toy.live"));
+// (at this width the canvas is to be 300 wide, as every new one is, but those are only 150 high)
+const wide = await device({ model: "Desktop Chrome", viewport: { width: 1042, height: 800 } });
+await wide.p.goto(`${BASE}/`);
+await wide.has(".toy.live", 40_000);
+const pixels = await wide.p.locator(".toy canvas").evaluate((x) => [x.width, x.height].join());
+ok("its canvas is as high as wide", pixels === "300,300", pixels);
+await wide.ctx.close();
 const none = await device();
 await none.ctx.addInitScript(() => {
   HTMLCanvasElement.prototype.getContext = () => null;

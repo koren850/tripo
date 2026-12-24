@@ -171,6 +171,9 @@
   touch-action: pan-y pinch-zoom;
   cursor: grab;
 }
+.toy:focus-visible {
+  outline-offset: -3px; /* (on a small laptop it stands at the very edge) */
+}
 .toy.live:active {
   cursor: grabbing;
 }
