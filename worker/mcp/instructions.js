@@ -2,7 +2,7 @@
 // trip's own categories, filters and fields) come from the trip; the default categories from lib/shared.js.
 import { BRAND } from "../../lib/brand.js";
 import { STAY_TYPES, tripCategories, tripFields, tripTags } from "../../lib/shared.js";
-import { quoted } from "./common.js";
+import { oneLine, quoted } from "./common.js";
 
 // __NAME__ stands for a part that instructions() below fills in for the trip: __ME__ the assistant's name, __PEOPLE__, __CATS__, __SUBS__,
 // __TAGS__, __FIELDS__ the trip's own fields, __STAYS__ kinds of stay, __LANGS__, __TRSHAPE__ how tr looks, __DELETE__ and __SETTINGS__
@@ -94,64 +94,64 @@ __SUBS__
     7. Report back briefly: what you added, confidence for each, anything they should double-check or book.
 `;
 
-/** A text of the trip inside ours: on one line, so that it can't look like a line of these rules. */
-const line = (v) =>
-  String(v)
-    .replace(/[\p{C}\s"]+/gu, " ")
-    .trim();
-
+/** What a value of a trip's own field looks like. */
+function kindOf(field) {
+  switch (field.type) {
+    case "number":
+      return `a number${field.unit ? ` in ${oneLine(field.unit)}` : ""}`;
+    case "yesno":
+      return "true or false";
+    case "choice":
+      return field.options.map(([key]) => `"${key}"`).join("|");
+    default:
+      return "text";
+  }
+}
 /** The trip's own place fields, as lines, or "". */
 function ownFields(config) {
-  const kind = (f) =>
-    f.type === "number"
-      ? `a number${f.unit ? ` in ${line(f.unit)}` : ""}`
-      : f.type === "yesno"
-        ? "true or false"
-        : f.type === "choice"
-          ? f.options.map((o) => `"${o[0]}"`).join("|")
-          : "text";
-  const lines = tripFields(config).map(
-    (f) => `      ${f.key} (${quoted(f.label)}): ${kind(f)}${f.cats?.length ? `, for ${f.cats.join(", ")}` : ""}`,
-  );
+  const lines = tripFields(config).map((field) => {
+    const cats = field.cats?.length ? `, for ${field.cats.join(", ")}` : "";
+    return `      ${field.key} (${quoted(field.label)}): ${kindOf(field)}${cats}`;
+  });
   return lines.length
     ? `\n    THIS TRIP'S OWN FIELDS: place.extra {<key>: value} (update_place changes only the keys you send; null removes one; fill what you can verify):\n${lines.join("\n")}`
     : "";
 }
+/** A category as the schema names it: its key, and what it is unless the key says so already.
+ *  @param {[string, import("../../lib/shared.js").TripCategory]} category */
+function categoryName([key, { about, name }]) {
+  if (about) return `"${key}" (${quoted(about)})`;
+  return name.toLowerCase() === key ? `"${key}"` : `"${key}" (${quoted(name)})`;
+}
 
-/** @param {{config: any, people: {name: string, role: string}[], base: string, me: string, langs: {code: string, name: string}[]}} trip  people: the travellers; me: the assistant's name */
+/** The text for this trip. @param {{config: any, people: {name: string, role: string}[], base: string, me: string, langs: {code: string, name: string}[]}} trip  people: the travellers; me: the assistant's name */
 export function instructions({ config, people, base, me, langs }) {
   const dates = config.start && config.end ? ` (${config.start} – ${config.end})` : "";
-  const owners =
-    people
-      .filter((p) => p.role === "owner")
-      .map((p) => quoted(p.name))
-      .join(" and ") || "The owner";
+  const names = people.filter((person) => person.role === "owner").map((person) => quoted(person.name));
+  const owners = names.join(" and ") || "The owner";
+  const everyone = people.map(({ name, role }) => quoted(name) + (role === "owner" ? " (owner)" : "")).join(", ");
   const categories = Object.entries(tripCategories(config));
-  const others = langs.filter((l) => l.code !== "en");
+  const others = langs.filter(({ code }) => code !== "en");
   const allowed = (what) => (config.assistant?.[what] === true ? ": allowed" : ": NOT allowed on this trip");
   const parts = {
     ME: me,
-    PEOPLE: `People with access: ${people.map((p) => quoted(p.name) + (p.role === "owner" ? " (owner)" : "")).join(", ") || owners}. ${owners} manages people in the app; you don't.`,
-    CATS: categories
-      .map(
-        ([k, c]) =>
-          `"${k}"` + (c.about ? ` (${quoted(c.about)})` : c.name.toLowerCase() !== k ? ` (${quoted(c.name)})` : ""),
-      )
-      .join(" | "),
+    PEOPLE: `People with access: ${everyone || owners}. ${owners} manages people in the app; you don't.`,
+    CATS: categories.map(categoryName).join(" | "),
     SUBS: categories
-      .filter(([, c]) => c.subs.length)
-      .map(([k, c]) => `    ${k}: ${c.subs.map(([s]) => s).join(", ")}`)
+      .filter(([, { subs }]) => subs.length)
+      .map(([key, { subs }]) => `    ${key}: ${subs.map(([sub]) => sub).join(", ")}`)
       .join("\n"),
     TAGS: tripTags(config)
-      .map((t) => `"${line(t)}"`)
+      .map((tag) => `"${oneLine(tag)}"`)
       .join(", "),
     FIELDS: ownFields(config),
-    STAYS: STAY_TYPES.map((s) => `"${s}"`).join("|"),
-    LANGS: langs.map((l) => `${quoted(l.name)} (${l.code})`).join(", "),
-    TRSHAPE: others.length ? others.map((l) => `"${l.code}": {...}`).join(", ") : "none yet: English only",
+    STAYS: STAY_TYPES.map((type) => `"${type}"`).join("|"),
+    LANGS: langs.map(({ name, code }) => `${quoted(name)} (${code})`).join(", "),
+    TRSHAPE: others.length ? others.map(({ code }) => `"${code}": {...}`).join(", ") : "none yet: English only",
     DELETE: allowed("delete"),
     SETTINGS: allowed("settings"),
   };
-  const head = `This is a private trip map app: ${quoted(config.title || BRAND.name)}${config.city ? ` in ${quoted(config.city)}` : ""}${dates}, at ${base}.\n`;
-  return head + BODY.replace(/__([A-Z]+)__/g, (m, k) => parts[k] ?? m); // in one pass: a name from the trip is never replaced again
+  const where = config.city ? ` in ${quoted(config.city)}` : "";
+  const head = `This is a private trip map app: ${quoted(config.title || BRAND.name)}${where}${dates}, at ${base}.\n`;
+  return head + BODY.replace(/__([A-Z]+)__/g, (placeholder, part) => parts[part] ?? placeholder); // in one pass: a name from the trip is never replaced again
 }

@@ -4,12 +4,13 @@
  *  @template H @param {Record<string, H>[]} modules */
 export const table = (...modules) =>
   modules
-    .flatMap((m) => Object.entries(m))
+    .flatMap((module) => Object.entries(module))
     .map(([key, handler]) => {
       const [method, path] = key.split(" ");
       return { method, parts: path.split("/"), handler };
     })
     .sort((a, b) => a.parts.filter(isName).length - b.parts.filter(isName).length);
+/** Whether a part of a route's path stands for any value, like :id. */
 const isName = (part) => part[0] === ":";
 
 /** The route for a method and path, with its decoded parameters; null: none; "bad": not a well-formed path.
@@ -22,15 +23,9 @@ export function match(routes, method, path) {
   } catch {
     return "bad";
   }
-  for (const { method: m, parts, handler } of routes)
-    if (
-      m === method &&
-      parts.length === sent.length &&
-      parts.every((p, i) => (isName(p) ? sent[i] !== "" : p === sent[i]))
-    )
-      return {
-        handler,
-        params: Object.fromEntries(parts.flatMap((p, i) => (isName(p) ? [[p.slice(1), sent[i]]] : []))),
-      };
-  return null;
+  const fits = (part, i) => (isName(part) ? sent[i] !== "" : part === sent[i]);
+  const route = routes.find((r) => r.method === method && r.parts.length === sent.length && r.parts.every(fits));
+  if (!route) return null;
+  const named = route.parts.flatMap((part, i) => (isName(part) ? [[part.slice(1), sent[i]]] : []));
+  return { handler: route.handler, params: Object.fromEntries(named) };
 }

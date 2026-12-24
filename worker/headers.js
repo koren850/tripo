@@ -2,6 +2,7 @@
 // serves without running the Worker; test/unit/headers.test.mjs checks that both are equal).
 import { GEOCODER, TILE_HOST } from "../lib/geo.js";
 
+/** What a page may load and send, and where to. */
 const CSP = {
   "default-src": "'self'",
   "script-src": "'self'",
@@ -19,7 +20,7 @@ const CSP = {
 /** Every header. A new outside host goes in CSP above, in static/_headers and in PRIVACY.md. */
 export const SECURITY = {
   "Content-Security-Policy": Object.entries(CSP)
-    .map(([k, v]) => `${k} ${v}`)
+    .map(([directive, sources]) => `${directive} ${sources}`)
     .join("; "),
   "Strict-Transport-Security": "max-age=31536000",
   "X-Content-Type-Options": "nosniff",
@@ -35,7 +36,7 @@ export const SECURITY = {
 export function secure(res) {
   if (res.status === 101) return res; // a socket: passed on untouched
   const out = new Response(res.body, res);
-  for (const [k, v] of Object.entries(SECURITY)) if (!out.headers.has(k)) out.headers.set(k, v); // /join has a stricter Referrer-Policy
+  for (const [name, value] of Object.entries(SECURITY)) if (!out.headers.has(name)) out.headers.set(name, value); // /join has a stricter Referrer-Policy
   if (!out.headers.has("Cache-Control")) out.headers.set("Cache-Control", "no-store");
   return out;
 }

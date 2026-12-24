@@ -3,6 +3,7 @@
 import { PLACE_FIELDS, PLACE_TR_FIELDS, byAssistant } from "../../../lib/schema.js";
 import { distanceM } from "../../../lib/geo.js";
 import { tripCategories } from "../../../lib/shared.js";
+import { isObject } from "../../../lib/util.js";
 import { activity, list, read } from "../../trip/store.js";
 import {
   MAX_CHARS,
@@ -11,7 +12,6 @@ import {
   failed,
   fit,
   placeNamer,
-  plain,
   settings,
   stored,
   withIds,
@@ -40,49 +40,61 @@ const ROW = [
   "to",
   "srcLang",
 ];
+/** What can be asked for with `fields`. */
 const FIELDS = [...Object.keys(PLACE_FIELDS), "updatedAt", "updatedBy"];
-const empty = (v) =>
-  v === undefined ||
-  v === null ||
-  v === false ||
-  v === "" ||
-  (Array.isArray(v) && !v.length) ||
-  (plain(v) && !Object.keys(v).length);
+const isEmpty = (value) =>
+  value === undefined ||
+  value === null ||
+  value === false ||
+  value === "" ||
+  (Array.isArray(value) && !value.length) ||
+  (isObject(value) && !Object.keys(value).length);
+const isOnMap = (place) => typeof place.lat === "number" && typeof place.lng === "number";
 const PAGE = { limit: 100, max: 200 };
 
 /** The next page starts after a row, not at a number: places added or changed meanwhile move nothing. */
-const cursorOf = (r) => `${r.key}~${r.p.id}`;
-function readCursor(c) {
-  const at = typeof c === "string" ? c.indexOf("~") : -1;
-  const key = at > 0 ? Number(c.slice(0, at)) : NaN;
-  return Number.isFinite(key) ? { key, id: /** @type {string} */ (c).slice(at + 1) } : null;
+const cursorOf = (row) => `${row.key}~${row.id}`;
+function readCursor(cursor) {
+  const at = typeof cursor === "string" ? cursor.indexOf("~") : -1;
+  const key = at > 0 ? Number(cursor.slice(0, at)) : NaN;
+  return Number.isFinite(key) ? { key, id: /** @type {string} */ (cursor).slice(at + 1) } : null;
 }
-const inOrder = (a, b) => a.key - b.key || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** By key (the place in the order, or the distance), then by id. The key may be NaN: a distance from a spot that is not on
+ *  the earth. */
+function inOrder(a, b) {
+  const byKey = a.key - b.key;
+  if (byKey) return byKey;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}
+const NO_ORDER = 1e15; // places without an order come last
+const NO_PIN = 1e9; // and so do places without a pin, by distance
 
-/** One page of places, by the trip's own order, or by distance when `near` is given. */
-function page(db, places, a, near = null) {
-  const fields = a.fields === undefined ? ROW : a.fields;
-  if (!Array.isArray(fields) || fields.some((f) => !FIELDS.includes(f) && f !== "id"))
+/** One page of places, by the trip's own order, or by distance when `near` is given. args: the paging arguments. */
+function page(db, places, args, near = null) {
+  const { fields = ROW, cursor } = args;
+  if (!Array.isArray(fields) || fields.some((field) => !FIELDS.includes(field) && field !== "id"))
     return failed(`fields: a list of ${FIELDS.join(", ")}`);
-  const after = a.cursor === undefined || a.cursor === null || a.cursor === "" ? null : readCursor(a.cursor);
-  if (!after && a.cursor) return failed("cursor: send the `next` of the page before, as it is");
+  const after = cursor ? readCursor(cursor) : null;
+  if (!after && cursor) return failed("cursor: send the `next` of the page before, as it is");
+  const keyOf = (place) => {
+    if (near) return isOnMap(place) ? Math.round(distanceM(near, place)) : NO_PIN;
+    return typeof place.order === "number" ? place.order : NO_ORDER;
+  };
+  const all = places.map((place) => ({ place, id: place.id, key: keyOf(place) })).sort(inOrder);
+  const rest = after ? all.filter((row) => inOrder(row, after) > 0) : all;
+  const limit = within(args.limit, 1, PAGE.max, PAGE.limit);
   const named = placeNamer(db);
-  const far = (p) =>
-    near && typeof p.lat === "number" && typeof p.lng === "number" ? Math.round(distanceM(near, p)) : 1e9;
-  const all = places
-    .map((p) => ({ p, id: p.id, key: near ? far(p) : typeof p.order === "number" ? p.order : 1e15 }))
-    .sort(inOrder);
-  const rest = after ? all.filter((r) => inOrder(r, after) > 0) : all;
-  const limit = within(a.limit, 1, PAGE.max, PAGE.limit);
-  const row = ({ p, key }) => {
-    const q = named(p);
+  const show = ({ place, key }) => {
+    const values = named(place);
+    const wanted = fields.filter((field) => field !== "id" && !isEmpty(values[field]));
     return {
-      id: p.id,
-      ...Object.fromEntries(fields.filter((f) => f !== "id" && !empty(q[f])).map((f) => [f, q[f]])),
+      id: place.id,
+      ...Object.fromEntries(wanted.map((field) => [field, values[field]])),
       ...(near ? { metres: key } : {}),
     };
   };
-  const shown = fit(rest.slice(0, limit).map(row), limit);
+  const shown = fit(rest.slice(0, limit).map(show), limit);
   const more = rest.length > shown.length;
   return stored(
     { count: all.length, places: shown, ...(more ? { next: cursorOf(rest[shown.length - 1]) } : {}) },
@@ -90,6 +102,7 @@ function page(db, places, a, near = null) {
       `${shown.length} of ${all.length} places are here. For the next ones, call this again with the same arguments and cursor: the value of "next".`,
   );
 }
+/** The arguments of a tool that answers in pages. */
 const PAGING = {
   fields: {
     type: "array",
@@ -105,10 +118,10 @@ const PAGING = {
   cursor: { type: "string", description: "for the next page: the `next` of the one before" },
 };
 
-const day = (ms) => new Date(ms).toISOString();
-/** History rows that fit, and how to get the older ones. */
-function history(rows, limit, row) {
-  const shown = fit(rows.map(row), limit);
+const when = (ms) => new Date(ms).toISOString();
+/** History rows that fit, and how to get the older ones. show: a row as the tool shows it. */
+function history(rows, limit, show) {
+  const shown = fit(rows.map(show), limit);
   const last = /** @type {any} */ (shown[shown.length - 1]);
   const more = shown.length < rows.length || rows.length === limit;
   return stored(
@@ -116,6 +129,7 @@ function history(rows, limit, row) {
     more && last && `For older ones, call this again with the same arguments and before: ${last.entry}.`,
   );
 }
+/** The argument before, for the older rows. */
 const BEFORE = {
   type: "integer",
   minimum: 1,
@@ -123,53 +137,100 @@ const BEFORE = {
 };
 
 /** Whether a place lacks its text in a language. Texts are in srcLang (English without it), translations in tr. */
-const untranslated = (p, l) => (p.srcLang || "en") !== l && PLACE_TR_FIELDS.some((f) => p[f] && !p.tr?.[l]?.[f]);
-const YES_NO = ["must", "done", "book", "booked"];
+const isUntranslated = (place, lang) =>
+  (place.srcLang || "en") !== lang && PLACE_TR_FIELDS.some((field) => place[field] && !place.tr?.[lang]?.[field]);
 
+/* list_places' filters, by the kind of their value */
+const YES_NO = ["must", "done", "book", "booked"];
+const TEXTS = ["cat", "sub", "tag", "for", "day", "untranslated"];
 const BY = ["assistant", "people"];
+const EXACT = ["sub", "status", "confidence", "day"]; // the place's field must be the same
+
+/** What get_activity can be asked for. */
 const KINDS = ["places", "deleted", "settings"];
 /** What is wrong with the values of list_places' filters, or null: a filter that is dropped or misread would look like one
- *  that found everything, or nothing. a: the arguments without empty ones. */
-function wrongFilter(db, a, places) {
-  const one = (k, allowed) =>
-    a[k] === undefined || allowed.includes(a[k]) ? null : `${k}: one of ${allowed.join(", ")}`;
-  for (const k of YES_NO)
-    if (a[k] !== undefined && typeof a[k] !== "boolean") return `${k}: true or false (not as a text)`;
-  for (const k of ["cat", "sub", "tag", "for", "day", "untranslated"])
-    if (a[k] !== undefined && typeof a[k] !== "string") return `${k}: a text`;
-  const bad =
-    one("status", PLACE_FIELDS.status.values) ||
-    one("confidence", PLACE_FIELDS.confidence.values) ||
-    one("by", BY) ||
-    one("missing", Object.keys(PLACE_FIELDS));
-  if (bad) return bad;
-  // also what only places have: a category the trip no longer has, a language it stopped using
-  const cats = tripCategories(settings(db));
-  const used = (k) => places.some((p) => p[k] === a[k]);
-  if (a.cat && a.cat !== "trip" && !Object.hasOwn(cats, a.cat) && !used("cat"))
-    return `cat: one of ${Object.keys(cats).join(", ")}`;
-  if (a.sub && !used("sub")) {
-    const subs = Object.entries(cats)
-      .filter(([k]) => !a.cat || k === a.cat || (k === "stay" && a.cat === "trip"))
-      .flatMap(([, c]) => c.subs.map(([s]) => s));
-    if (!subs.includes(a.sub)) return `sub: ${subs.length ? `one of ${subs.join(", ")}` : "this category has none"}`;
-  }
-  if (a.day && !/^\d{4}-\d{2}-\d{2}$/.test(a.day)) return "day: YYYY-MM-DD";
-  if (a.untranslated) {
-    const langs = ["en", ...list(db, "i18n").map((l) => l.id)];
-    if (!langs.includes(a.untranslated) && !places.some((p) => p.srcLang === a.untranslated || p.tr?.[a.untranslated]))
-      return `untranslated: a language of this trip: ${langs.join(", ")}`;
-  }
-  if (
-    a.near !== undefined &&
-    !(
-      Number.isFinite(a.near.lat) &&
-      Number.isFinite(a.near.lng) &&
-      (a.near.km === undefined || a.near.km === null || (Number.isFinite(a.near.km) && a.near.km > 0))
-    )
-  )
-    return "near: {lat, lng} as numbers, and km (a number above 0) if you want a limit";
-  return null;
+ *  that found everything, or nothing. args: the arguments without empty ones. */
+function wrongFilter(db, args, places) {
+  for (const key of YES_NO)
+    if (args[key] !== undefined && typeof args[key] !== "boolean") return `${key}: true or false (not as a text)`;
+  for (const key of TEXTS) if (args[key] !== undefined && typeof args[key] !== "string") return `${key}: a text`;
+  const choices = {
+    status: PLACE_FIELDS.status.values,
+    confidence: PLACE_FIELDS.confidence.values,
+    by: BY,
+    missing: Object.keys(PLACE_FIELDS),
+  };
+  for (const [key, allowed] of Object.entries(choices))
+    if (args[key] !== undefined && !allowed.includes(args[key])) return `${key}: one of ${allowed.join(", ")}`;
+  return (
+    wrongCategory(tripCategories(settings(db)), args, places) ||
+    (args.day && !/^\d{4}-\d{2}-\d{2}$/.test(args.day) ? "day: YYYY-MM-DD" : null) ||
+    wrongLanguage(db, args.untranslated, places) ||
+    wrongNear(args.near)
+  );
+}
+/** What is wrong with cat or sub, or null. A category the trip no longer has is right while a place still has it. */
+function wrongCategory(categories, { cat, sub }, places) {
+  const isUsed = (field, value) => places.some((place) => place[field] === value);
+  if (cat && cat !== "trip" && !Object.hasOwn(categories, cat) && !isUsed("cat", cat))
+    return `cat: one of ${Object.keys(categories).join(", ")}`;
+  if (!sub || isUsed("sub", sub)) return null;
+  const subs = Object.entries(categories)
+    .filter(([key]) => !cat || key === cat || (key === "stay" && cat === "trip"))
+    .flatMap(([, category]) => category.subs.map(([key]) => key));
+  if (subs.includes(sub)) return null;
+  return `sub: ${subs.length ? `one of ${subs.join(", ")}` : "this category has none"}`;
+}
+/** The same for a language: one the trip stopped using is right while a place still has it. */
+function wrongLanguage(db, lang, places) {
+  if (!lang) return null;
+  const langs = ["en", ...list(db, "i18n").map((row) => row.id)];
+  if (langs.includes(lang) || places.some((place) => place.srcLang === lang || place.tr?.[lang])) return null;
+  return `untranslated: a language of this trip: ${langs.join(", ")}`;
+}
+function wrongNear(near) {
+  if (near === undefined) return null;
+  const { lat, lng, km } = near;
+  const isRight =
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    (km === undefined || km === null || (Number.isFinite(km) && km > 0));
+  return isRight ? null : "near: {lat, lng} as numbers, and km (a number above 0) if you want a limit";
+}
+
+/** Whether a place fits list_places' filters. personId: who `for` names. near: filters only when it has km. */
+function fitsFilters(place, args, { personId, near }) {
+  const isInCategory = place.cat === args.cat || (args.cat === "stay" && place.cat === "trip");
+  if (args.cat && !isInCategory) return false;
+  if (EXACT.some((key) => args[key] && place[key] !== args[key])) return false;
+  if (YES_NO.some((key) => typeof args[key] === "boolean" && !!place[key] !== args[key])) return false;
+  if (args.tag && !hasTag(place, args.tag)) return false;
+  if (personId && !(Array.isArray(place.for) && place.for.includes(personId))) return false;
+  if (args.by && byAssistant(place) !== (args.by === "assistant")) return false;
+  if (args.missing && !isEmpty(place[args.missing])) return false;
+  if (args.untranslated && !isUntranslated(place, args.untranslated)) return false;
+  return !near?.km || (isOnMap(place) && distanceM(near, place) <= near.km * 1000);
+}
+const hasTag = (place, wanted) =>
+  Array.isArray(place.tags) && place.tags.some((tag) => String(tag).toLowerCase() === wanted.toLowerCase());
+
+/** Everything search_places looks in, in lower case. */
+function searchText(place) {
+  const translations = Object.values(isObject(place.tr) ? place.tr : {}).flatMap((texts) => Object.values(texts || {}));
+  return [
+    place.id,
+    place.name,
+    (Array.isArray(place.tags) ? place.tags : []).join(" "),
+    place.short,
+    place.about,
+    place.tips,
+    place.address,
+    place.note,
+    place.notes,
+    ...translations,
+  ]
+    .join(" ")
+    .toLowerCase();
 }
 
 /** @type {Record<string, import("../common.js").Tool>} */
@@ -217,35 +278,23 @@ export const reading = {
       },
     },
     run(sent, { db }) {
-      const a = Object.fromEntries(Object.entries(sent).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+      const given = Object.entries(sent).filter(([, value]) => value !== undefined && value !== null && value !== "");
+      const args = Object.fromEntries(given);
       const places = allPlaces(db);
-      if (a.by === "claude") a.by = "assistant"; // its old name
-      const wrong = wrongFilter(db, a, places);
+      if (args.by === "claude") args.by = "assistant"; // its old name
+      const wrong = wrongFilter(db, args, places);
       if (wrong) return failed(wrong);
-      let who = null;
-      if (a.for) {
-        const { body, message } = withIds(db, { for: [a.for] });
+      let personId = null;
+      if (args.for) {
+        const { body, message } = withIds(db, { for: [args.for] });
         if (message) return failed(message);
-        who = body.for[0];
+        personId = body.for[0];
       }
-      const near = a.near || null;
-      const max = near?.km ? near.km * 1000 : null;
+      const near = args.near || null;
       return page(
         db,
-        places.filter(
-          (p) =>
-            (!a.cat || p.cat === a.cat || (a.cat === "stay" && p.cat === "trip")) &&
-            ["sub", "status", "confidence", "day"].every((k) => !a[k] || p[k] === a[k]) &&
-            (!a.tag ||
-              (Array.isArray(p.tags) && p.tags.some((t) => String(t).toLowerCase() === String(a.tag).toLowerCase()))) &&
-            (!who || (Array.isArray(p.for) && p.for.includes(who))) &&
-            (!a.by || byAssistant(p) === (a.by === "assistant")) &&
-            (!a.missing || empty(p[a.missing])) &&
-            (!a.untranslated || untranslated(p, a.untranslated)) &&
-            (max === null || (typeof p.lat === "number" && typeof p.lng === "number" && distanceM(near, p) <= max)) &&
-            YES_NO.every((k) => typeof a[k] !== "boolean" || !!p[k] === a[k]),
-        ),
-        a,
+        places.filter((place) => fitsFilters(place, args, { personId, near })),
+        args,
         near,
       );
     },
@@ -255,34 +304,17 @@ export const reading = {
     description:
       "Find places whose name, tags, about, tips, address, notes or translations contain all the words in the query. Answers like list_places.",
     inputSchema: { type: "object", properties: { query: { type: "string" }, ...PAGING }, required: ["query"] },
-    run(a, { db }) {
-      const words = String(a.query || "")
+    run(args, { db }) {
+      const words = String(args.query || "")
         .toLowerCase()
         .split(/\s+/)
         .filter(Boolean);
       if (!words.length) return failed("query is required");
-      return page(
-        db,
-        allPlaces(db).filter((p) => {
-          const tr = Object.values(plain(p.tr) ? p.tr : {}).flatMap((v) => Object.values(v || {}));
-          const hay = [
-            p.id,
-            p.name,
-            (Array.isArray(p.tags) ? p.tags : []).join(" "),
-            p.short,
-            p.about,
-            p.tips,
-            p.address,
-            p.note,
-            p.notes,
-            ...tr,
-          ]
-            .join(" ")
-            .toLowerCase();
-          return words.every((w) => hay.includes(w));
-        }),
-        a,
-      );
+      const found = allPlaces(db).filter((place) => {
+        const all = searchText(place);
+        return words.every((word) => all.includes(word));
+      });
+      return page(db, found, args);
     },
   },
   get_place: {
@@ -296,21 +328,19 @@ export const reading = {
       },
       required: ["id"],
     },
-    run(a, { db }) {
-      const d = read(db, "places", String(a.id));
-      if (!d) return failed(`No place with id "${a.id}"`);
-      const place = { ...withNames(db, d.data), id: a.id };
-      const tr = plain(place.tr) ? place.tr : {};
-      const version = `This is version ${d.version} of the place.`;
-      if (a.lang) {
-        const { tr: _, ...rest } = place;
-        return stored(tr[a.lang] ? { ...rest, tr: { [a.lang]: tr[a.lang] } } : rest, version);
-      }
-      if (JSON.stringify(place).length <= MAX_CHARS || !Object.keys(tr).length) return stored(place, version);
-      delete place.tr;
+    run({ id, lang }, { db }) {
+      const doc = read(db, "places", String(id));
+      if (!doc) return failed(`No place with id "${id}"`);
+      const place = { ...withNames(db, doc.data), id };
+      const { tr, ...rest } = place;
+      const translations = isObject(tr) ? tr : {};
+      const version = `This is version ${doc.version} of the place.`;
+      if (lang) return stored(translations[lang] ? { ...rest, tr: { [lang]: translations[lang] } } : rest, version);
+      const langs = Object.keys(translations);
+      if (JSON.stringify(place).length <= MAX_CHARS || !langs.length) return stored(place, version);
       return stored(
-        place,
-        `${version} Its translations are too long for one answer: call this again with lang, one of ${Object.keys(tr).join(", ")}.`,
+        rest,
+        `${version} Its translations are too long for one answer: call this again with lang, one of ${langs.join(", ")}.`,
       );
     },
   },
@@ -327,18 +357,22 @@ export const reading = {
       },
       required: ["id"],
     },
-    run(a, { db }) {
+    run(args, { db }) {
       const named = changeNamer(db);
-      const limit = within(a.limit, 1, 200, 50);
-      return history(activity(db, { limit, before: a.before, doc: String(a.id), withImports: true }), limit, (r) => ({
-        entry: r.id,
-        when: day(r.at),
-        who: r.who,
-        action: r.action,
-        version: r.version,
-        restorable: r.restorable,
-        changes: named(r.changes),
-      }));
+      const limit = within(args.limit, 1, 200, 50);
+      return history(
+        activity(db, { limit, before: args.before, doc: String(args.id), withImports: true }),
+        limit,
+        (row) => ({
+          entry: row.id,
+          when: when(row.at),
+          who: row.who,
+          action: row.action,
+          version: row.version,
+          restorable: row.restorable,
+          changes: named(row.changes),
+        }),
+      );
     },
   },
   get_activity: {
@@ -358,28 +392,28 @@ export const reading = {
         before: BEFORE,
       },
     },
-    run(a, { db }) {
+    run(args, { db }) {
       const named = changeNamer(db);
-      const limit = within(a.limit, 1, 500, 50);
-      const kind = a.kind || undefined;
+      const limit = within(args.limit, 1, 500, 50);
+      const kind = args.kind || undefined;
       if (kind && !KINDS.includes(kind)) return failed(`kind: one of ${KINDS.join(", ")}`);
       return history(
         activity(db, {
           limit,
-          before: a.before,
+          before: args.before,
           kind,
-          ...(a.who ? { who: String(a.who) } : {}),
-          ...(a.place_id ? { doc: String(a.place_id) } : {}),
+          ...(args.who ? { who: String(args.who) } : {}),
+          ...(args.place_id ? { doc: String(args.place_id) } : {}),
         }),
         limit,
-        (r) => ({
-          entry: r.id,
-          when: day(r.at),
-          who: r.who,
-          action: r.action,
-          id: r.doc_id,
-          name: r.name,
-          changes: named(r.changes),
+        (row) => ({
+          entry: row.id,
+          when: when(row.at),
+          who: row.who,
+          action: row.action,
+          id: row.doc_id,
+          name: row.name,
+          changes: named(row.changes),
         }),
       );
     },

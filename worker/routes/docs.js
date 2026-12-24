@@ -3,19 +3,28 @@
 // Translations are trimmed to &lang, and of the app dictionaries (i18n/<code>) only that one and the person's own come
 // whole (the others as their name), so a phone only downloads its own language.
 import { isLangCode } from "../../lib/shared.js";
+import { answer } from "../http.js";
 import { getMeta } from "../trip/db.js";
 import { passkeyNeed } from "../trip/people.js";
 import { read } from "../trip/store.js";
-import { answer } from "./people.js";
 
-const number = (v) => (/^\d{1,15}$/.test(v || "") ? Number(v) : 0);
+const wholeNumber = (text) => (/^\d{1,15}$/.test(text || "") ? Number(text) : 0);
+
+/** A document as this phone gets it. langs: the languages it uses, the one it asked for first. */
+function trimmed({ col, id, data }, langs) {
+  const doc = JSON.parse(data);
+  if (col === "i18n") return langs.includes(id) ? doc : { name: doc.name };
+  const [lang] = langs;
+  if (!doc.tr || !isLangCode(lang)) return doc;
+  const { tr, ...rest } = doc;
+  return tr[lang] ? { ...rest, tr: { [lang]: tr[lang] } } : rest;
+}
 
 /** @type {import("../../lib/schema.js").Handler} */
 function docs(req, { db, actor, now }) {
-  const q = new URL(req.url).searchParams;
-  const lang = q.get("lang");
+  const query = new URL(req.url).searchParams;
   const epoch = getMeta(db, "epoch");
-  const since = q.get("epoch") === epoch ? number(q.get("since")) : 0;
+  const since = query.get("epoch") === epoch ? wholeNumber(query.get("since")) : 0;
   // One synchronous run: nothing can be written between these reads, so seq never runs ahead of the documents.
   const rows = /** @type {any[]} */ (
     db.all("SELECT col, id, data, version, seq, deleted FROM docs WHERE seq > ? ORDER BY seq", since)
@@ -24,31 +33,27 @@ function docs(req, { db, actor, now }) {
   const roster = db.all(
     "SELECT id, name FROM people WHERE revoked_at IS NULL AND role != 'assistant' ORDER BY created_at, id",
   );
-  const own = saved && read(db, "i18n", saved) ? saved : "en"; // a language the trip no longer has → English
-  const data = (r) => {
-    const d = JSON.parse(r.data);
-    if (r.col === "i18n") return r.id === lang || r.id === own ? d : { name: d.name };
-    if (!d.tr || !isLangCode(lang)) return d;
-    const { tr, ...rest } = d;
-    return tr[lang] ? { ...rest, tr: { [lang]: tr[lang] } } : rest;
-  };
+  const ownLang = saved && read(db, "i18n", saved) ? saved : "en"; // a language the trip no longer has → English
   const passkey = passkeyNeed(db, actor, now);
-  const assistant =
+  // the app speaks of assistants only when one can read along
+  const hasAssistant =
     db.all("SELECT 1 FROM people WHERE role = 'assistant' AND token_hash IS NOT NULL AND revoked_at IS NULL LIMIT 1")
-      .length > 0; // the app speaks of assistants only when one can read along
+      .length > 0;
+  const langs = [query.get("lang"), ownLang];
   return answer({
     epoch,
     seq: Number(getMeta(db, "seq")) || 0,
     me: { id: actor.id, name: actor.name, role: actor.role, ...(passkey ? { passkey } : {}) },
     roster,
-    ...(assistant ? { assistant } : {}),
-    lang: own,
+    ...(hasAssistant ? { assistant: true } : {}),
+    lang: ownLang,
     status: getMeta(db, "status"),
     ...(getMeta(db, "importing") ? { importing: true } : {}),
-    docs: rows.map((r) => {
-      const d = r.deleted ? null : data(r);
-      const gone = !d || (r.col === "meet" && d.until <= now); // an expired pin is not sent any more
-      return { col: r.col, id: r.id, version: r.version, seq: r.seq, deleted: gone, data: gone ? null : d };
+    docs: rows.map((row) => {
+      const { col, id, version, seq } = row;
+      const data = row.deleted ? null : trimmed(row, langs);
+      const isGone = !data || (col === "meet" && data.until <= now); // an expired pin is not sent any more
+      return { col, id, version, seq, deleted: isGone, data: isGone ? null : data };
     }),
   });
 }

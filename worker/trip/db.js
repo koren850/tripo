@@ -7,49 +7,48 @@ const MAX_PARAMS = 100;
 /** Booleans and undefined are bugs: SQLite has neither, and the two databases treat them differently. */
 function checkArgs(args) {
   if (args.length > MAX_PARAMS) throw new Error(`${args.length} bound parameters; at most ${MAX_PARAMS}`);
-  for (const a of args)
-    if (!(
-      a === null ||
-      typeof a === "string" ||
-      Number.isFinite(a) ||
-      a instanceof ArrayBuffer ||
-      ArrayBuffer.isView(a)
-    ))
-      throw new TypeError(`can't bind ${typeof a} (${String(a)})`);
+  const wrong = args.findIndex((value) => !canBind(value));
+  if (wrong >= 0) throw new TypeError(`can't bind ${typeof args[wrong]} (${String(args[wrong])})`);
   return args;
 }
+const canBind = (value) =>
+  value === null ||
+  typeof value === "string" ||
+  Number.isFinite(value) ||
+  value instanceof ArrayBuffer ||
+  ArrayBuffer.isView(value);
 /** Work after an await would run outside the transaction, so an async function is refused (and what it did so far undone). */
 const sync = (fn) => () => {
-  const r = fn();
-  if (typeof (/** @type {any} */ (r)?.then) === "function")
+  const result = fn();
+  if (typeof (/** @type {any} */ (result)?.then) === "function")
     throw new TypeError("db.tx: the function must not be async");
-  return r;
+  return result;
 };
 
-/** @param {DurableObjectStorage} storage @returns {DB} */
+/** The database of a Durable Object. @param {DurableObjectStorage} storage @returns {DB} */
 export const doDb = (storage) => ({
   all: (sql, ...args) => /** @type {any[]} */ (storage.sql.exec(sql, ...checkArgs(args)).toArray()),
   run: (sql, ...args) => void storage.sql.exec(sql, ...checkArgs(args)).toArray(),
   tx: (fn) => storage.transactionSync(sync(fn)),
 });
 
-/** @param {any} sqlite a DatabaseSync of node:sqlite @returns {DB} */
+/** The same for node:sqlite. @param {any} sqlite a DatabaseSync of node:sqlite @returns {DB} */
 export function sqliteDb(sqlite) {
-  const blob = (v) => (v instanceof Uint8Array ? v.slice().buffer : v); // an object's storage gives ArrayBuffers
-  const args = (list) => checkArgs(list).map((a) => (a instanceof ArrayBuffer ? new Uint8Array(a) : a));
+  const fromSqlite = (value) => (value instanceof Uint8Array ? value.slice().buffer : value); // an object's storage gives ArrayBuffers
+  const toSqlite = (args) => checkArgs(args).map((arg) => (arg instanceof ArrayBuffer ? new Uint8Array(arg) : arg));
   return {
-    all: (sql, ...list) =>
+    all: (sql, ...args) =>
       sqlite
         .prepare(sql)
-        .all(...args(list))
-        .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, blob(v)]))),
-    run: (sql, ...list) => void sqlite.prepare(sql).run(...args(list)),
+        .all(...toSqlite(args))
+        .map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, fromSqlite(v)]))),
+    run: (sql, ...args) => void sqlite.prepare(sql).run(...toSqlite(args)),
     tx(fn) {
       sqlite.exec("SAVEPOINT tx");
       try {
-        const r = sync(fn)();
+        const result = sync(fn)();
         sqlite.exec("RELEASE tx");
-        return r;
+        return result;
       } catch (e) {
         sqlite.exec("ROLLBACK TO tx; RELEASE tx");
         throw e;
@@ -59,9 +58,9 @@ export function sqliteDb(sqlite) {
 }
 
 /* ---------- meta: single values, all stored as text. Every key: docs/CONTRACTS.md, "Meta: single values of a trip" ---------- */
-/** @param {DB} db @param {string} k @returns {string | null} */
+/** A value, as text. @param {DB} db @param {string} k @returns {string | null} */
 export const getMeta = (db, k) => /** @type {any} */ (db.all("SELECT v FROM meta WHERE k = ?", k)[0])?.v ?? null;
-/** @param {DB} db @param {string} k @param {string | number | null} v null removes it */
+/** Set a value. @param {DB} db @param {string} k @param {string | number | null} v null removes it */
 export function setMeta(db, k, v) {
   if (v === null) db.run("DELETE FROM meta WHERE k = ?", k);
   else db.run("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", k, String(v));
@@ -113,6 +112,7 @@ export function inBudget(db, fn) {
 const CHUNK = LIMITS.tripBytes / 20; // freed at once, so that a full trip doesn't do this at every edit
 const WORTH = 1024 * 1024; // for less, the history is worth more than the room
 const LOOK_AGAIN = 10 * 60_000;
+const LONG = 500; // characters of a list of changes that is worth taking away too
 /** When the history had nothing to give: looking through all of it at every refused edit would cost too much. @type {WeakMap<DB, number>} */
 const nothing = new WeakMap();
 /**
@@ -123,29 +123,11 @@ const nothing = new WeakMap();
 function dropOldVersions(db, over) {
   if ((nothing.get(db) || 0) > Date.now()) return false;
   const enough = Math.max(over, WORTH);
-  let freed = 0;
   try {
     db.tx(() => {
+      let freed = 0;
       for (const keep of LIMITS.versions) {
-        for (let after = 0; freed < over + CHUNK;) {
-          const rows = /** @type {any[]} */ (
-            db.all(
-              `SELECT id, LENGTH(CAST(data AS BLOB)) AS data, LENGTH(CAST(changes AS BLOB)) AS changes, instr(changes, 'asset:') AS photo FROM activity a
-            WHERE id > ? AND data IS NOT NULL AND (SELECT b.id FROM activity b WHERE b.doc_id = a.doc_id AND b.id > a.id AND b.col = a.col AND b.data IS NOT NULL ORDER BY b.id LIMIT 1 OFFSET ?) IS NOT NULL
-            ORDER BY id LIMIT 100`,
-              after,
-              keep - 1,
-            )
-          );
-          if (!rows.length) break;
-          for (const r of rows) {
-            const long = r.changes > 500 || r.photo > 0; // long lists of people; and a photo it names could never go
-            db.run(`UPDATE activity SET data = NULL${long ? ", changes = '{}'" : ""} WHERE id = ?`, r.id);
-            freed += r.data + (long ? r.changes - 2 : 0);
-            after = r.id;
-            if (freed >= over + CHUNK) break;
-          }
-        }
+        freed = dropVersions(db, keep, freed, over + CHUNK);
         if (freed >= enough) return addBytes(db, -freed);
       }
       throw new OverBudget(over); // undoes it
@@ -157,13 +139,45 @@ function dropOldVersions(db, over) {
     return false;
   }
 }
+/** Take the snapshots of every document's versions but its newest `keep`, the oldest first, until so many bytes are free.
+ *  @param {DB} db @param {number} keep @param {number} freed so far @param {number} goal @returns {number} freed now */
+function dropVersions(db, keep, freed, goal) {
+  for (let after = 0; freed < goal;) {
+    const rows = /** @type {any[]} */ (
+      db.all(
+        `SELECT id, LENGTH(CAST(data AS BLOB)) AS data, LENGTH(CAST(changes AS BLOB)) AS changes,
+           instr(changes, 'asset:') AS photo
+         FROM activity a
+         WHERE id > ? AND data IS NOT NULL
+           AND (SELECT b.id FROM activity b
+                WHERE b.doc_id = a.doc_id AND b.id > a.id AND b.col = a.col AND b.data IS NOT NULL
+                ORDER BY b.id LIMIT 1 OFFSET ?) IS NOT NULL
+         ORDER BY id LIMIT 100`,
+        after,
+        keep - 1,
+      )
+    );
+    if (!rows.length) break;
+    for (const row of rows) {
+      const alsoChanges = row.changes > LONG || row.photo > 0; // long lists of people; and a photo it names could never go
+      db.run(`UPDATE activity SET data = NULL${alsoChanges ? ", changes = '{}'" : ""} WHERE id = ?`, row.id);
+      freed += row.data + (alsoChanges ? row.changes - 2 : 0);
+      after = row.id;
+      if (freed >= goal) break;
+    }
+  }
+  return freed;
+}
 /** What `bytes` should be, counted from the tables (an import checks itself with it). @param {DB} db */
 export const countBytes = (db) =>
   Number(
     /** @type {any} */ (
-      db.all(`SELECT
-  (SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM docs)
-  + (SELECT COALESCE(SUM(LENGTH(CAST(changes AS BLOB)) + COALESCE(LENGTH(CAST(data AS BLOB)), 0)), 0) FROM activity)
-  + (SELECT COALESCE(SUM(size), 0) FROM blobs) AS n`)[0]
+      db.all(
+        `SELECT
+           (SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM docs)
+         + (SELECT COALESCE(SUM(LENGTH(CAST(changes AS BLOB)) + COALESCE(LENGTH(CAST(data AS BLOB)), 0)), 0)
+            FROM activity)
+         + (SELECT COALESCE(SUM(size), 0) FROM blobs) AS n`,
+      )[0]
     ).n,
   );

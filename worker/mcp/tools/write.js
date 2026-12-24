@@ -1,4 +1,5 @@
 // Changing places, and putting old versions back.
+import { isObject } from "../../../lib/util.js";
 import { read, restore } from "../../trip/store.js";
 import {
   BASE_VERSION,
@@ -10,7 +11,6 @@ import {
   failed,
   keepHidden,
   outcome,
-  plain,
   problem,
   stored,
   text,
@@ -18,95 +18,137 @@ import {
 } from "../common.js";
 import { ID as ID_SCHEMA, placeSchema } from "../schemas.js";
 
+/** What the id of a place looks like. */
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
-const MANY = 25;
+const MANY = 25; // places in one call
 const NEEDS = "place needs name, cat, lat (number), lng (number)";
 const NO_PLACE = (id) => `No place with id "${id}"`;
 const LISTS = "{tags, for, guests, imgs, links: [values]}";
+
 /** What a tool was sent, ready for the store: names as ids, and without the id that get_place puts in a place. */
-function sent(X, id, fields) {
+function sent(ctx, id, fields) {
   const { id: own, ...rest } = fields;
-  return withIds(X.db, own === undefined || own === id ? rest : fields);
+  return withIds(ctx.db, own === undefined || own === id ? rest : fields);
 }
 /** 8 hex digits that are the same for the same text (FNV-1a). */
-function shortHash(s) {
-  let h = 0x811c9dc5;
-  for (const b of new TextEncoder().encode(s)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
-  return h.toString(16).padStart(8, "0");
+function shortHash(text) {
+  let hash = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(text)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, "0");
 }
 /** An id made of the name ("Café Exemplo" → "cafe-exemplo"). A name in another alphabet gets one made of the name and the
  *  spot. Never a random one: a call that is sent again must find the place it made, not make a second. */
-const idFrom = ({ name, lat, lng }) =>
-  String(name)
+function idFrom({ name, lat, lng }) {
+  const slug = String(name)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, 60)
-    .replace(/^-+|-+$/g, "") ||
-  `place-${shortHash(`${String(name).normalize("NFC").trim().toLowerCase()}|${lat.toFixed(4)}|${lng.toFixed(4)}`)}`;
-
-/** Add a place: {id, r: what write() returned} or {message}. @param {import("../common.js").McpCtx} X @param {unknown} wanted the id asked for, if any */
-function create(X, wanted, p) {
-  const given = wanted !== undefined && wanted !== null;
-  if (given && !ID.test(String(wanted))) return { message: "id must be a short lowercase slug (a-z, 0-9, dashes)" };
-  if (!plain(p)) return { message: "place must be an object" };
-  if (!p.name || !p.cat || typeof p.lat !== "number" || typeof p.lng !== "number") return { message: NEEDS };
-  const id = given ? String(wanted) : idFrom(p);
-  const { body, message } = sent(X, id, p);
-  if (message) return { message };
-  const last =
-    Number(
-      X.db.all("SELECT MAX(CAST(json_extract(data, '$.order') AS REAL)) m FROM docs WHERE col = 'places'")[0]?.m,
-    ) || 0;
-  const r = /** @type {any} */ (
-    change(X, {
-      col: "places",
-      id,
-      mode: "create",
-      body: { must: false, done: false, by: "assistant", order: last + 1, ...body },
-    })
-  );
-  if (r.error === "exists")
-    return {
-      message: `"${id}" already exists; use update_place${given ? "" : ", or send an id of your own if this is another place"}`,
-    };
-  if (r.error === "owner_only")
-    return { message: `A place called "${id}" was deleted from this trip; use another id (${problem(r)})` };
-  return r.error ? { message: problem(r) } : { id, r };
+    .replace(/^-+|-+$/g, "");
+  if (slug) return slug;
+  const sameName = String(name).normalize("NFC").trim().toLowerCase();
+  return `place-${shortHash(`${sameName}|${lat.toFixed(4)}|${lng.toFixed(4)}`)}`;
 }
-/** Change a place: {id, r, before} or {message}. @param {import("../common.js").McpCtx} X */
-function update(X, id, fields, base) {
-  const before = read(X.db, "places", id)?.data;
+
+/** @typedef {{id: string, written: any, before?: any, message?: undefined} | {message: string, id?: undefined, written?: undefined, before?: undefined}} Saved
+ *  written: what write() returned; before: the place as it was; message: why nothing was saved */
+
+/** Add a place. @param {import("../common.js").McpCtx} ctx @param {unknown} wanted the id asked for, if any
+ *  @param {any} place @returns {Saved} */
+function create(ctx, wanted, place) {
+  const isGiven = wanted !== undefined && wanted !== null;
+  if (isGiven && !ID.test(String(wanted))) return { message: "id must be a short lowercase slug (a-z, 0-9, dashes)" };
+  if (!isObject(place)) return { message: "place must be an object" };
+  if (!place.name || !place.cat || typeof place.lat !== "number" || typeof place.lng !== "number")
+    return { message: NEEDS };
+  const id = isGiven ? String(wanted) : idFrom(place);
+  const { body, message } = sent(ctx, id, place);
+  if (message) return { message };
+  const defaults = { must: false, done: false, by: "assistant", order: lastOrder(ctx.db) + 1 };
+  const written = /** @type {any} */ (
+    change(ctx, { col: "places", id, mode: "create", body: { ...defaults, ...body } })
+  );
+  if (!written.error) return { id, written };
+  if (written.error === "exists") {
+    const orOwnId = isGiven ? "" : ", or send an id of your own if this is another place";
+    return { message: `"${id}" already exists; use update_place${orOwnId}` };
+  }
+  if (written.error === "owner_only")
+    return { message: `A place called "${id}" was deleted from this trip; use another id (${problem(written)})` };
+  return { message: problem(written) };
+}
+/** The highest order any place has. */
+function lastOrder(db) {
+  const sql = "SELECT MAX(CAST(json_extract(data, '$.order') AS REAL)) AS last FROM docs WHERE col = 'places'";
+  return Number(db.all(sql)[0]?.last) || 0;
+}
+/** Change a place. @param {import("../common.js").McpCtx} ctx @param {string} id @param {any} fields
+ *  @param {{baseVersion?: number}} base @returns {Saved} */
+function update(ctx, id, fields, base) {
+  const before = read(ctx.db, "places", id)?.data;
   if (!before) return { message: NO_PLACE(id) };
-  const { body, message } = sent(X, id, fields);
+  const { body, message } = sent(ctx, id, fields);
   if (message) return { message };
-  const r = /** @type {any} */ (
-    change(X, { col: "places", id, mode: "patch", body: keepHidden(X.db, before, body), ...base })
+  const written = /** @type {any} */ (
+    change(ctx, { col: "places", id, mode: "patch", body: keepHidden(ctx.db, before, body), ...base })
   );
-  return r.error ? { message: problem(r) } : { id, r, before };
+  return written.error ? { message: problem(written) } : { id, written, before };
 }
 
+/** One item of upsert_places: what its answer says of it, and which number of the answer it counts in.
+ *  @param {import("../common.js").McpCtx} ctx @param {any} item @param {Set<string>} seen the ids of the items before it
+ *  @returns {{counts: "created" | "updated" | "unchanged" | "failed", ok: boolean, id?: string, [more: string]: any}} */
+function upsert(ctx, item, seen) {
+  const wrong = (id, error) => ({
+    counts: /** @type {const} */ ("failed"),
+    ...(id === null ? {} : { id: id.slice(0, 81) }),
+    ok: false,
+    error: error.slice(0, 500),
+  });
+  if (!isObject(item)) return wrong(null, "send an object with the place's fields");
+  const { id: own, base_version, ...fields } = item;
+  const id = own === undefined || own === null ? null : String(own);
+  if (id !== null && seen.has(id)) return wrong(id, "this id is in the list twice; only the first was used");
+  const isKnown = id !== null && !!read(ctx.db, "places", id);
+  const notNull = () => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null));
+  const saved = isKnown ? update(ctx, id, fields, based({ base_version })) : create(ctx, id, notNull());
+  if (saved.message !== undefined) return wrong(id, saved.message);
+  seen.add(saved.id);
+  const { ok, ...what } = outcome(ctx, saved.id, saved.written, { before: saved.before, max: 80 });
+  return { counts: COUNTS[saved.written.action] || "updated", ok, ...what };
+}
+/** In which number of the answer a write counts. */
+const COUNTS = { create: "created", none: "unchanged" };
+
+/** What upsert_places leaves out when an answer gets too long: the last one first. */
+const DETAILS = [["changed", "translationsRemoved"], ["changes"]];
 /** The rows of upsert_places within one answer's limit. What happened to each place is always there; which fields changed,
  *  and then their values, only while there is room. Returns {rows, short: something was left out}. */
 function withinLimit(results) {
-  const DETAILS = [["changed", "translationsRemoved"], ["changes"]];
-  const details = DETAILS.flat();
-  const rows = results.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !details.includes(k))));
-  let left = MAX_CHARS - 200 - JSON.stringify(rows).length;
-  let short = false; // 200: the counts around them
+  const pick = (result, keys) =>
+    Object.fromEntries(keys.filter((key) => key in result).map((key) => [key, result[key]]));
+  const isDetail = (key) => DETAILS.flat().includes(key);
+  const rows = results.map((result) =>
+    pick(
+      result,
+      Object.keys(result).filter((key) => !isDetail(key)),
+    ),
+  );
+  let left = MAX_CHARS - 200 - JSON.stringify(rows).length; // 200: the counts around them
+  let short = false;
   for (const keys of DETAILS)
-    results.forEach((r, i) => {
-      const more = Object.fromEntries(keys.filter((k) => k in r).map((k) => [k, r[k]]));
+    for (const [i, result] of results.entries()) {
+      const more = pick(result, keys);
+      if (!Object.keys(more).length) continue;
       const size = JSON.stringify(more).length;
-      if (!Object.keys(more).length) return;
       if (size > left) {
         short = true;
-        return;
+        continue;
       }
       left -= size;
       Object.assign(rows[i], more);
-    });
+    }
   return { rows, short };
 }
 
@@ -121,9 +163,9 @@ export const writing = {
       properties: { id: ID_SCHEMA, place: { ...placeSchema(config), required: ["name", "cat", "lat", "lng"] } },
       required: ["place"],
     }),
-    run(a, X) {
-      const { id, r, message } = create(X, a.id, a.place);
-      return message ? failed(message) : done(X, /** @type {string} */ (id), r);
+    run(args, ctx) {
+      const { id, written, message } = create(ctx, args.id, args.place);
+      return message === undefined ? done(ctx, id, written) : failed(message);
     },
   },
   update_place: {
@@ -141,19 +183,17 @@ export const writing = {
       },
       required: ["id"],
     }),
-    run(a, X) {
-      if (a.fields !== undefined && !plain(a.fields)) return failed("fields must be an object");
-      for (const k of ["add", "remove"])
-        if (a[k] !== undefined && a[k] !== null && !plain(a[k])) return failed(`${k}: ${LISTS}`);
-      if (!a.fields && !a.add && !a.remove) return failed("send fields, add or remove");
-      const lists = (op, own) => (own ? { [op]: { ...(plain(a.fields?.[op]) ? a.fields[op] : {}), ...own } } : {});
-      const { id, r, before, message } = update(
-        X,
-        String(a.id),
-        { ...a.fields, ...lists("$add", a.add), ...lists("$remove", a.remove) },
-        based(a),
-      );
-      return message ? failed(message) : done(X, /** @type {string} */ (id), r, { before });
+    run(args, ctx) {
+      const { fields, add, remove } = args;
+      if (fields !== undefined && !isObject(fields)) return failed("fields must be an object");
+      for (const [key, value] of Object.entries({ add, remove }))
+        if (value !== undefined && value !== null && !isObject(value)) return failed(`${key}: ${LISTS}`);
+      if (!fields && !add && !remove) return failed("send fields, add or remove");
+      // $add and $remove may also be in fields: both count
+      const lists = (op, own) => (own ? { [op]: { ...(isObject(fields?.[op]) ? fields[op] : {}), ...own } } : {});
+      const patch = { ...fields, ...lists("$add", add), ...lists("$remove", remove) };
+      const { id, written, before, message } = update(ctx, String(args.id), patch, based(args));
+      return message === undefined ? done(ctx, id, written, { before }) : failed(message);
     },
   },
   upsert_places: {
@@ -166,42 +206,19 @@ export const writing = {
       },
       required: ["places"],
     }),
-    run({ places }, X) {
+    run({ places }, ctx) {
       if (!Array.isArray(places) || !places.length || places.length > MANY)
         return failed(`places: a list of 1 to ${MANY}`);
       const seen = new Set();
       const count = { created: 0, updated: 0, unchanged: 0, failed: 0 };
-      const results = places.map((item, i) => {
-        const wrong = (id, error) => {
-          count.failed++;
-          return {
-            item: i + 1,
-            ...(id === undefined ? {} : { id: id.slice(0, 81) }),
-            ok: false,
-            error: error.slice(0, 500),
-          };
-        };
-        if (!plain(item)) return wrong(undefined, "send an object with the place's fields");
-        const { id: own, base_version, ...fields } = item;
-        const id = own === undefined || own === null ? null : String(own);
-        if (id !== null && seen.has(id)) return wrong(id, "this id is in the list twice; only the first was used");
-        const {
-          id: at,
-          r,
-          before,
-          message,
-        } = id !== null && read(X.db, "places", id)
-          ? update(X, id, fields, based({ base_version }))
-          : create(X, id, Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null)));
-        if (message) return wrong(id ?? undefined, message);
-        seen.add(at);
-        count[r.action === "create" ? "created" : r.action === "none" ? "unchanged" : "updated"]++;
-        const { ok, ...what } = outcome(X, /** @type {string} */ (at), r, { before, max: 80 });
-        return { item: i + 1, ok, ...what };
+      const results = places.map((place, i) => {
+        const { counts, ...result } = upsert(ctx, place, seen);
+        count[counts]++;
+        return { item: i + 1, ...result };
       });
       const { rows, short } = withinLimit(results);
-      const shows = rows.some((r) => "changes" in r);
-      const answer = (shows ? stored : text)(
+      const showsValues = rows.some((row) => "changes" in row);
+      const answer = (showsValues ? stored : text)(
         { ...count, results: rows },
         short && "Too much changed to show it all here: get_history has every change of a place.",
         count.failed > 0 && "Send only the failed ones again, corrected.",
@@ -214,11 +231,10 @@ export const writing = {
     description:
       "Delete a place. Only when one of the travellers asked for it, and only if the owner lets assistants delete. restore_version can bring it back.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-    run(a, X) {
-      const id = String(a.id);
-      return read(X.db, "places", id)
-        ? done(X, id, change(X, { col: "places", id, mode: "delete" }))
-        : failed(NO_PLACE(id));
+    run(args, ctx) {
+      const id = String(args.id);
+      if (!read(ctx.db, "places", id)) return failed(NO_PLACE(id));
+      return done(ctx, id, change(ctx, { col: "places", id, mode: "delete" }));
     },
   },
   restore_version: {
@@ -226,11 +242,11 @@ export const writing = {
     description:
       "Put a place (or the brief) back exactly as it was in a history entry (from get_history / get_activity). For a delete entry this undoes the delete. Only when one of the travellers asks.",
     inputSchema: { type: "object", properties: { entry: { type: "number" } }, required: ["entry"] },
-    run(a, X) {
-      const r = restore(X.db, { actor: X.actor, entry: Number(a.entry) });
-      if ("error" in r) return failed(`Can't restore entry ${a.entry}: ${problem(r)}`);
-      const { col, id, ...result } = r;
-      return done(X, id, announce(X, col, id, result));
+    run({ entry }, ctx) {
+      const restored = restore(ctx.db, { actor: ctx.actor, entry: Number(entry) });
+      if ("error" in restored) return failed(`Can't restore entry ${entry}: ${problem(restored)}`);
+      const { col, id, ...written } = restored;
+      return done(ctx, id, announce(ctx, col, id, written));
     },
   },
 };

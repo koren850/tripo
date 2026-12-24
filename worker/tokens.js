@@ -1,23 +1,24 @@
 // Random secrets, their hashes, and cookies. For a trip and for the Registry (the host's sessions and connector tokens).
 import { CODE } from "../lib/schema.js";
+import { toHex } from "../lib/util.js";
 
-const b64url = (bytes) =>
+const digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+/** Bytes as base64url, without "=". @param {Uint8Array} bytes */
+export const base64url = (bytes) =>
   btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-/** @param {number} [n] bytes */
-export const randomText = (n = 24) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+/** A random secret, as base64url. @param {number} [length] in bytes */
+export const randomText = (length = 24) => base64url(crypto.getRandomValues(new Uint8Array(length)));
+/** The id of a new photo. */
+export const newPhotoId = () => toHex(crypto.getRandomValues(new Uint8Array(16)));
 
 /** What the tables keep instead of a secret, as hex. @param {string} text */
-export async function sha256(text) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+export const sha256 = async (text) => toHex(await digest(text));
 
 /** The same secret again for the same text, for what may be asked twice (a form that is sent twice). @param {string} text */
-export const secretFrom = async (text) =>
-  b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).slice(0, 24));
+export const secretFrom = async (text) => base64url((await digest(text)).slice(0, 24));
 
 /** A new secret of a trip: the token to hand out ("<tripId>~<secret>") and the hash to keep, which is of the secret alone.
  *  @param {string} tripId @param {string} [secret] */
@@ -27,7 +28,9 @@ export async function newToken(tripId, secret = randomText()) {
 
 /** An "add this phone" code. The alphabet has 32 letters, so every byte gives one fairly. */
 export const newCode = () =>
-  [...crypto.getRandomValues(new Uint8Array(CODE.length))].map((b) => CODE.alphabet[b % CODE.alphabet.length]).join("");
+  [...crypto.getRandomValues(new Uint8Array(CODE.length))]
+    .map((byte) => CODE.alphabet[byte % CODE.alphabet.length])
+    .join("");
 /** A code as people type it (small letters, spaces, dashes), or null. @param {unknown} text */
 export function readCode(text) {
   const code = typeof text === "string" ? text.toUpperCase().replace(/[\s-]/g, "") : "";
@@ -37,7 +40,7 @@ export function readCode(text) {
 /* ---------- cookies ---------- */
 const YEAR = 365 * 86_400; // in seconds; renewed while the device is used. Browsers allow at most 400 days
 const FLAGS = "Path=/; Secure; HttpOnly; SameSite=Lax"; // __Host- names need Secure and Path=/, and no Domain
-/** @param {Request} req @param {string} name @returns {string | null} */
+/** A cookie the request brings, or null. @param {Request} req @param {string} name @returns {string | null} */
 export function readCookie(req, name) {
   for (const part of (req.headers.get("Cookie") || "").split(";")) {
     const at = part.indexOf("=");
@@ -45,9 +48,9 @@ export function readCookie(req, name) {
   }
   return null;
 }
-/** @param {string} name @param {string} token */
+/** The Set-Cookie that keeps a token on the device. @param {string} name @param {string} token */
 export const setCookie = (name, token) => `${name}=${token}; Max-Age=${YEAR}; ${FLAGS}`;
-/** @param {string} name */
+/** The Set-Cookie that removes it. @param {string} name */
 export const clearCookie = (name) => `${name}=; Max-Age=0; ${FLAGS}`;
 
 /** Whether a request that changes something comes from this site's own pages. A script sends neither header.
@@ -55,5 +58,6 @@ export const clearCookie = (name) => `${name}=; Max-Age=0; ${FLAGS}`;
 export function sameSite(req) {
   const origin = req.headers.get("Origin");
   const from = req.headers.get("Sec-Fetch-Site");
-  return origin ? origin === new URL(req.url).origin : !from || from === "same-origin";
+  if (origin) return origin === new URL(req.url).origin;
+  return !from || from === "same-origin";
 }

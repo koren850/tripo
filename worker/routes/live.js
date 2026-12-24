@@ -5,24 +5,22 @@
 // "deleted" (close 4010).
 // From the app: "ping" (answered without waking the object), "people:on" and "people:off" when it starts or stops showing
 // people. Anything else closes the socket.
-import { fail } from "../../lib/schema.js";
+import { refuse } from "../http.js";
 import { getMeta } from "../trip/db.js";
-import { answer } from "./people.js";
-
-/** @typedef {import("../../lib/schema.js").Ctx & {accept: (hello: object, people: boolean) => Response}} LiveCtx */
+/** @typedef {import("../../lib/schema.js").TripStatus} TripStatus */
 
 /** @type {import("../../lib/schema.js").Routes} */
 export const routes = {
-  "GET live": (req, ctx) => {
-    const { db, actor, accept } = /** @type {LiveCtx} */ (ctx);
-    if (!actor.sessionId) return answer(fail("forbidden"));
+  "GET live": (req, { db, actor, accept }) => {
+    if (!actor.sessionId) return refuse("forbidden");
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("Expected a WebSocket", { status: 426 });
     const { lang } = /** @type {any} */ (db.all("SELECT lang FROM people WHERE id = ?", actor.id)[0]);
+    /** @type {Parameters<typeof accept>[0]} */
     const hello = {
       epoch: getMeta(db, "epoch"),
       seq: Number(getMeta(db, "seq")),
-      status: getMeta(db, "status"),
+      status: /** @type {TripStatus} */ (getMeta(db, "status")),
       ...(getMeta(db, "importing") ? { importing: true } : {}),
       me: { id: actor.id, name: actor.name, role: actor.role },
       sid: actor.sessionId,

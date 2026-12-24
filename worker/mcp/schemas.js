@@ -5,6 +5,7 @@ import { tripCategories, tripFields } from "../../lib/shared.js";
 import { BASE_VERSION } from "./common.js";
 
 const NAMES = "names as in the app (get_instructions lists the people)";
+/** What to say of a field, where its name is not enough. */
 const ABOUT = {
   sub: "a sub-category of cat",
   short: "one plain line, 3 to 8 words",
@@ -20,26 +21,34 @@ const ABOUT = {
 };
 const OLD = ["reels", "credits"]; // still taken, but there are better ways
 
-const extra = (config) => {
+/** The schema of a value of a trip's own field. */
+function valueSchema(field) {
+  switch (field.type) {
+    case "number":
+      return { type: "number" };
+    case "yesno":
+      return { type: "boolean" };
+    case "choice":
+      return { type: "string", enum: field.options.map(([key]) => key) };
+    default:
+      return { type: "string", maxLength: 200 };
+  }
+}
+/** The schema of place.extra on this trip. */
+function extraSchema(config) {
   const fields = tripFields(config);
   return {
     type: "object",
     description: fields.length ? "the trip's own fields" : "this trip has no fields of its own",
-    properties: Object.fromEntries(
-      fields.map((f) => [
-        f.key,
-        f.type === "number"
-          ? { type: "number" }
-          : f.type === "yesno"
-            ? { type: "boolean" }
-            : f.type === "choice"
-              ? { type: "string", enum: f.options.map((o) => o[0]) }
-              : { type: "string", maxLength: 200 },
-      ]),
-    ),
+    properties: Object.fromEntries(fields.map((field) => [field.key, valueSchema(field)])),
   };
-};
-const orNull = (s) => ({ ...s, type: [s.type, "null"], ...(s.enum ? { enum: [...s.enum, null] } : {}) });
+}
+/** The same schema, but null is right too. */
+const orNull = (schema) => ({
+  ...schema,
+  type: [schema.type, "null"],
+  ...(schema.enum ? { enum: [...schema.enum, null] } : {}),
+});
 
 /**
  * A place's fields. patch: null removes a field. Without additionalProperties: the server refuses unknown fields itself,
@@ -49,7 +58,7 @@ export function placeSchema(config, { patch = false, id = false } = {}) {
   const { properties } = placeJsonSchema(Object.keys(tripCategories(config)));
   const all = {
     ...properties,
-    extra: extra(config),
+    extra: extraSchema(config),
     tr: {
       type: "object",
       description: `translations: {<language code>: {<field>: text}}, for ${PLACE_TR_FIELDS.join(", ")}`,
@@ -57,24 +66,18 @@ export function placeSchema(config, { patch = false, id = false } = {}) {
     },
   };
   const fields = Object.entries(all)
-    .filter(([k]) => !OLD.includes(k))
-    .map(([k, s]) => [
-      k,
-      { ...(patch && k !== "name" ? orNull(s) : s), ...(ABOUT[k] ? { description: ABOUT[k] } : {}) },
+    .filter(([key]) => !OLD.includes(key))
+    .map(([key, schema]) => [
+      key,
+      { ...(patch && key !== "name" ? orNull(schema) : schema), ...(ABOUT[key] ? { description: ABOUT[key] } : {}) },
     ]);
+  const base = { ...BASE_VERSION, description: "for a place the trip has: the version you read; guards its notes" };
   return {
     type: "object",
     properties: {
       ...(id ? { id: ID } : {}),
       ...Object.fromEntries(fields),
-      ...(id
-        ? {
-            base_version: {
-              ...BASE_VERSION,
-              description: "for a place the trip has: the version you read; guards its notes",
-            },
-          }
-        : {}),
+      ...(id ? { base_version: base } : {}),
     },
   };
 }

@@ -9,6 +9,7 @@ export type Patch = Record<string, unknown> & {
   assistant?: { delete?: boolean; settings?: boolean } | null;
   tr?: Record<string, Record<string, string | null> | null> | null;
 };
+/** The lists $add and $remove work on. */
 export const LIST_OPS: string[];
 /** Whether the patch changes this field, directly, through a list change or in a translation of it.
  *  @param {Record<string, any>} patch @param {string} field */
