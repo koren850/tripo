@@ -13,22 +13,22 @@
   const box = document.createElement("section");
   document.querySelector("main").prepend(box);
   add("h2", "Import token");
-  const label = add("label", "Page address of the empty trip, without slashes"),
-    slug = add("input", ""),
-    go = add("button", "Make the token"),
-    copy = add("button", "Copy the token"),
-    said = add("p", "");
+  const label = add("label", "Page address of the empty trip, without slashes");
+  const slug = add("input", "");
+  const go = add("button", "Make the token");
+  const copy = add("button", "Copy the token");
+  const said = add("p", ""); // what happened, or what went wrong
   label.htmlFor = slug.id = "import-slug";
   slug.placeholder = "lisbon-2027";
   copy.hidden = true;
   const call = async (path, body) => {
-    const r = await fetch(
-        path,
-        body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-      ),
-      j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(`${r.status} ${j.error || ""} ${j.message || ""}`);
-    return j;
+    const response = await fetch(
+      path,
+      body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+    );
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(`${response.status} ${answer.error || ""} ${answer.message || ""}`);
+    return answer;
   };
   go.onclick = async () => {
     copy.hidden = true;
@@ -38,9 +38,9 @@
           "This browser is not signed in to a trip with that address: open the owner's invitation here first.",
         );
       });
-      const api = `/t/${at.id}/api`,
-        { me } = await call(`${api}/docs`),
-        create = me.passkey === "create";
+      const api = `/t/${at.id}/api`;
+      const { me } = await call(`${api}/docs`);
+      const create = me.passkey === "create";
       const options = await call(`${api}/passkeys/options`, { purpose: create ? "create" : "confirm" });
       const key = create
         ? await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })
