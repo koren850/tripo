@@ -168,3 +168,114 @@ test("signed out with an edit on its way: nothing of the trip is written after t
   await w.run(10_000);
   assert.deepEqual([notes(), second.state.rejected.map((r) => [r.error, r.who])], ["first", [["other_person", "anna"]]]);
 });
+
+test("no room at all on the phone for a moment: afterwards no edit is noted for good, and none is sent again at the next start", async () => {
+  const { w, anna, tab } = await setup();
+  anna.full = anna.shelfFull = true;
+  tab.app.db.patchPlace("cafe", { notes: "typed" });
+  await w.run(1000);
+  anna.full = anna.shelfFull = false;
+  tab.app.db.patchPlace("cafe", { address: "one" });
+  while (!waiting(anna).some((o) => o.sent)) await w.run(1);
+  tab.app.db.patchPlace("cafe", { address: "two" });
+  tab.app.db.patchPlace("cafe", { hours: "9-17" }); // joins the one before it
+  await w.run(20_000);
+  assert.deepEqual([...anna.shelf.keys()].filter((k) => k.startsWith("tm-edits-")), []);
+  w.write("cem", "patch", "places", "cafe", { hours: "10-18" });
+  await w.run(1000);
+  tab.close(); anna.open();
+  await w.run(20_000);
+  assert.deepEqual([w.docs()["places/cafe"].notes, w.docs()["places/cafe"].address, w.docs()["places/cafe"].hours], ["typed", "two", "10-18"]);
+});
+
+test("a language chosen reaches the server also when the phone can't note it, and of two chosen quickly the last one counts", async () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const { w, anna, tab } = await setup(seed);
+    anna.shelfFull = seed % 2 === 0;
+    tab.app.chooseLang("ru");
+    await w.run(20);
+    tab.app.chooseLang("en");
+    await w.run(20_000);
+    assert.equal(anna.langs.anna, "en", `seed ${seed}`);
+  }
+});
+
+test("an owner who still has to use the passkey: the edit waits, whichever answer comes first", async () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const { w, anna, tab } = await setup(seed);
+    anna.line(false);
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(1000);
+    anna.role = "viewer"; anna.passkey = "confirm"; anna.line(true);
+    await w.run(60_000);
+    assert.deepEqual([refused(anna).length, tab.state.pending], [0, 1], `seed ${seed}`);
+  }
+});
+
+test("an edit that meets an import waits until it has ended", async () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const { w, anna, tab, notes } = await setup(seed);
+    anna.line(false);
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(1000);
+    w.importing(true); anna.line(true);
+    await w.run(60_000);
+    assert.deepEqual([refused(anna).length, tab.state.pending, tab.state.importing], [0, 1, true], `seed ${seed}`);
+    w.importing(false);
+    await w.run(60_000);
+    assert.deepEqual([tab.state.pending, notes()], [0, "typed"], `seed ${seed}`);
+  }
+});
+
+test("an edit that meets an archived trip: Not saved, because it is archived", async () => {
+  const { w, anna, tab } = await setup();
+  anna.line(false);
+  tab.app.db.patchPlace("cafe", { notes: "typed" });
+  await w.run(1000);
+  w.status("archived"); anna.line(true);
+  await w.run(20_000);
+  assert.deepEqual([tab.state.pending, refused(anna).map((r) => r.error)], [0, ["archived"]]);
+});
+
+test("an edit leaves the outbox only when the saved copy has it, also while the whole trip is on its way again", async () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const { w, anna, tab } = await setup(seed);
+    let was = false;
+    w.replace();
+    await w.run(w.some(0, 200));
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(20_000, () => {
+      if (waiting(anna).length) was = true;
+      else if (was) assert.equal(anna.disk("tm-sample").get("copy").docs.find((d) => d.id === "cafe").data.notes, "typed", `seed ${seed}`);
+    });
+    assert.ok(was);
+  }
+});
+
+test("a copy of the trip that could not be saved is saved later, without another change", async () => {
+  const { w, anna, tab } = await setup();
+  anna.full = true;
+  w.write("cem", "patch", "places", "cafe", { notes: "news" });
+  await w.run(5000);
+  anna.full = false;
+  await w.run(65_000);
+  tab.close(); anna.line(false);
+  const again = anna.open();
+  await w.run(1000);
+  assert.equal(again.place("cafe").notes, "news");
+});
+
+test("the first trip info of a new trip, written twice before the first is saved: no clash with one's own; with someone else's there is", async () => {
+  for (const other of [false, true]) {
+    const { w, anna, tab } = await setup();
+    anna.line(false);
+    tab.app.db.setBrief("one", null, "");
+    tab.app.db.patchPlace("cafe", { address: "between" }); // so the two are not joined
+    tab.app.db.setBrief("two", null, "one");
+    await w.run(1000);
+    if (other) w.write("cem", "patch", "trip", "brief", { text: "cem" });
+    anna.line(true);
+    await w.run(20_000);
+    assert.deepEqual([w.docs()["trip/brief"].text, refused(anna).map((r) => r.error)], other ? ["cem", ["conflict", "conflict"]] : ["two", []]);
+  }
+});

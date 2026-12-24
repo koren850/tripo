@@ -133,14 +133,23 @@ export async function chooseLang(l: string) {
   lastStrings = null; publish();
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
   const { meId } = useApp.getState();
-  if (meId) { local.set("langOwed", `${meId} ${l}`); tellLang(meId); }
+  if (meId) { oweLang(`${meId} ${l}`); tellLang(meId); }
 }
+let unnoted = "", telling = false; // unnoted: what is owed, when the phone can't note it
+const oweLang = (what: string) => { local.set("langOwed", what); unnoted = (local.get("langOwed") || "") === what ? "" : what; };
+const langOwed = () => unnoted || local.get("langOwed") || "";
 /** Save the choice to the person, so their other devices follow. It is owed until the server has it: a choice made without
- *  a connection must not be undone by what the server still says. Answers whether one is owed. */
+ *  a connection must not be undone by what the server still says. One request at a time: of two choices the last one counts.
+ *  Answers whether one is owed. */
 function tellLang(meId: string) {
-  const owed = local.get("langOwed"), [who, l] = (owed || "").split(" ");
+  const owed = langOwed(), [who, l] = owed.split(" ");
   if (!l || who !== meId) return false;
-  call("POST", "me", { lang: l }).then(() => { if (local.get("langOwed") === owed) local.set("langOwed", ""); }).catch(() => {});
+  if (telling) return true;
+  telling = true;
+  call("POST", "me", { lang: l }).then(() => { if (langOwed() === owed) oweLang(""); }).catch(() => {}).finally(() => {
+    telling = false;
+    if (!over && langOwed() !== owed) tellLang(meId);
+  });
   return true;
 }
 
@@ -222,17 +231,19 @@ async function ended(r: Response, body: { error?: unknown } | null) {
 /** An owner who still has to use their passkey is a viewer until then: their waiting edits would all be refused. (An
  *  editor who was offered to become an owner also has `passkey`, and goes on editing.) */
 const waitsForPasskey = () => { const { role, passkey } = useApp.getState(); return role === "viewer" && !!passkey; };
+/** Edits wait here for more than a connection: for the passkey, or for the end of an import. whoAmI() sends them after it. */
+const held = () => waitsForPasskey() || useApp.getState().importing;
 /** Id, name, role and language of the signed-in person. Returns true when their language changed on another device (this
  *  one then switches and fetches the texts in it). */
 function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
   const { me } = j, first = !meConfirmed, st = useApp.getState();
   meConfirmed = true;
-  const changed = st.meId !== me.id || st.me !== me.name, may = st.role !== me.role || st.passkey !== (me.passkey || null);
+  const changed = st.meId !== me.id || st.me !== me.name, may = st.role !== me.role || st.passkey !== (me.passkey || null) || (st.importing && !j.importing);
   useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active", importing: !!j.importing });
   if (me.role === "owner" && st.role !== "owner") checkSecurity();
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (changed) publish();
-  if (changed || may || first) flush(); // edits may have been waiting to know who is signed in, or for the passkey
+  if (changed || may || first) flush(); // edits may have been waiting to know who is signed in, or see held()
   if (tellLang(me.id)) return false;
   // The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
   if (isLang(j.lang) && (j.lang === "en" || docs.get(pathOf("i18n", j.lang))?.data) && j.lang !== lang() && !langLocal) {
@@ -336,6 +347,7 @@ function refuse(op: Op, why: { status: number; error: string; message?: string; 
 const WHY: Record<string, string> = {
   not_found: tk("That place was deleted on another phone, so your change wasn’t saved."),
   read_only: tk("You can only view this map, so your change wasn’t saved."),
+  archived: tk("This trip is archived, so nothing can be changed."),
   conflict: tk("Someone else changed the same text. Yours is under “not saved”."),
 };
 const METHOD = { create: "PUT", set: "PUT", patch: "PATCH", delete: "DELETE", restore: "POST" };
@@ -368,7 +380,7 @@ async function send(op: Op): Promise<boolean> {
       method: METHOD[op.kind], credentials: "same-origin",
       headers: {
         "x-op-id": op.op, ...(body ? { "content-type": "application/json" } : {}),
-        ...(op.kind === "create" ? { "if-none-match": "*" } : {}), ...(op.base === undefined ? {} : { "x-base-version": String(op.base) }),
+        ...(op.kind === "create" ? { "if-none-match": "*" } : {}), ...(op.base === undefined ? {} : { "x-base-version": String(Math.max(op.base, 0)) }),
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30_000), // a stuck request would hold back every edit behind it
@@ -381,9 +393,12 @@ async function send(op: Op): Promise<boolean> {
   if (r.ok ? !res?.ok : !res?.error || r.status === 401 || r.status === 410 || r.status === 429 || (r.status >= 500 && res.error !== "quota")) return false;
   // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
   if (r.status === 404) { try { await pull(); } catch { return false; } if (over) return false; }
-  // Not allowed, though this phone thought so: the role changed since it last heard. An owner who has to use the passkey again
-  // is no reason to refuse the edit: then it waits.
-  if (r.status === 403 && useApp.getState().role === "owner") { try { await pull(); } catch { return false; } if (over || waitsForPasskey()) return false; }
+  // Not allowed, though this phone thought so: something changed since it last heard. A passkey that has to be used again, or
+  // an import, is no reason to refuse the edit: then it waits. (A catch-up already on its way may be from before the change.)
+  if (r.status === 403) {
+    if (useApp.getState().role !== "viewer") try { await pulling?.catch(() => {}); await pull(); } catch { return false; }
+    if (over || held()) return false;
+  }
   const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
   if (now?.seq && now.data !== undefined) {
     const doc: Doc = { col: op.col, id: op.id, version: now.version, seq: now.seq, deleted: !now.data, data: now.data };
@@ -394,7 +409,7 @@ async function send(op: Op): Promise<boolean> {
   if (over) return false;
   if (r.ok) { await persistNow(); await box.sent(op.key, res); return true; }
   // A place this phone never got from the server was not deleted by anyone: it was never saved.
-  const error = r.status === 404 && !docs.has(pathOf(op.col, op.id)) ? "never_saved" : String(res.error);
+  const error = r.status === 404 && !docs.has(pathOf(op.col, op.id)) ? "never_saved" : r.status === 403 && useApp.getState().status === "archived" ? "archived" : String(res.error);
   const kept = await refuse(op, {
     status: r.status, error, message: typeof res.message === "string" ? res.message : undefined,
     ...(error === "conflict" && now ? { theirs: theirText(op, now.data), now: now.version } : {}),
@@ -429,10 +444,10 @@ async function flush() {
   let retry = false;
   try {
     await box.sending(async () => {
-      while (!over && !waitsForPasskey()) { // whoAmI() flushes again
+      while (!over && !held()) {
         const op = await box.claim();
         if (!op) break;
-        if (op.who && (!(await sureWhoAmI()) || waitsForPasskey())) break; // here too
+        if (op.who && (!(await sureWhoAmI()) || held())) break;
         if (over) break; // signed out during these waits: it stays for the next sign-in
         if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
         else if (!(await send(op))) { retry = true; break; }
@@ -465,7 +480,7 @@ function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = f
   const ops = edits.map((edit) => {
     if (edit.body) for (const k of Object.keys(edit.body)) if (UNSAFE.has(k)) delete edit.body[k];
     // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
-    const base = !box.guards(edit).length ? undefined : changed ? 0 : docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined);
+    const base = !box.guards(edit).length ? undefined : changed ? box.CHANGED : docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined);
     return { ...edit, at: Date.now(), who: st.meId || undefined, ...(base === undefined ? {} : { base }) };
   });
   const now = new Set<Op>(ops.map((op) => ({ ...op, key: "", op: "" })));

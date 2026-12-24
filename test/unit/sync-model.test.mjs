@@ -12,6 +12,7 @@ import { Phone, World } from "./phones.mjs";
 const FIRST = Number(process.env.SEED) || 1, STORIES = Number(process.env.STORIES) || 40, STEPS = 60;
 const PLACES = ["cafe", "park", "tower"];
 const valueOf = (d, f) => (f === "$there" ? !!d : !d ? undefined : f === "tr.ru.notes" ? d.tr?.ru?.notes : d[f]);
+const seen = (tab, id) => (id === "brief" ? tab.state.brief : tab.place(id)); // the trip info, or a place
 
 async function story(seed) {
   const w = new World(seed), told = [], tell = (...a) => { told.push(`${((w.now - start) / 1000).toFixed(3)} ${a.join(" ")}`); if (process.env.TELL) console.log(told.at(-1)); };
@@ -40,7 +41,7 @@ async function story(seed) {
   const listed = (tab, e) => tab.state.rejected.some((v) => v.id === e.id);
   const watch = () => {
     if (w.errors.length) throw w.errors[0];
-    for (const m of log.slice(watch.at)) { const before = log.slice(0, log.indexOf(m)).findLast((x) => x.id === m.id); m.was = Object.fromEntries(["notes", "address", "tr.ru.notes", "$there"].map((f) => [f, valueOf(before?.data, f)])); }
+    for (const m of log.slice(watch.at)) { const before = log.slice(0, log.indexOf(m)).findLast((x) => x.id === m.id); m.was = Object.fromEntries(["notes", "address", "tr.ru.notes", "text", "$there"].map((f) => [f, valueOf(before?.data, f)])); }
     watch.at = log.length;
     for (const phone of phones) for (const tab of phone.tabs) {
       if (!tab.state.loaded || !tab.visible) continue; // (a hidden one draws when it comes back)
@@ -50,9 +51,9 @@ async function story(seed) {
         if (phone.wasFull && tab !== e.tab) continue; // then the saved copy is an old one
         if (tab !== e.tab && w.now - e.at < 100) continue; // it is only being told
         if (phone.two && w.now - tab.from < 100) continue; // the other tab may be the one that takes over what a closed one left
-        const shows = Object.is(valueOf(tab.place(e.id), e.field), e.value);
+        const shows = Object.is(valueOf(seen(tab, e.id), e.field), e.value);
         if (shows) tab.seen.add(e.n);
-        else if ((tab.seen.has(e.n) || tab === e.tab || tab.from > e.at) && !listed(tab, e) && !refused(phone, e) && !tab.dirty) wrong(`${phone.who} no longer sees "${e.value}" (${e.field} of ${e.id}), but ${JSON.stringify(valueOf(tab.place(e.id), e.field))}`);
+        else if ((tab.seen.has(e.n) || tab === e.tab || tab.from > e.at) && !listed(tab, e) && !refused(phone, e) && !tab.dirty) wrong(`${phone.who} no longer sees "${e.value}" (${e.field} of ${e.id}), but ${JSON.stringify(valueOf(seen(tab, e.id), e.field))}`);
       }
     }
   };
@@ -69,11 +70,13 @@ async function story(seed) {
       const s = tab.state;
       if (s.loaded) {
         const there = [...s.places.keys()], id = w.pick(there), what = w.random(), v = `${phone.who}-${++n}`;
-        if (what < 0.04 && id) { const on = !(s.marks.get(id) || []).includes(phone.who); tell(tab.name, on ? "wants" : "no longer wants", id); tab.app.db.want(id, on); phone.wants.set(id, on); }
+        const may = s.role !== "viewer" && !s.importing;
+        if (what > 0.95) { tell(tab.name, "writes the trip info", v); tab.app.db.setBrief(v, null, s.brief?.text ?? ""); if (may) note(tab, "brief", "text", v); }
+        else if (what < 0.04 && id) { const on = !(s.marks.get(id) || []).includes(phone.who); tell(tab.name, on ? "wants" : "no longer wants", id); tab.app.db.want(id, on); if (may) phone.wants.set(id, on); }
         else if (what < 0.06) { // an import, and perhaps all of it taken back
           const list = [1, 2, 3].map((k) => /** @type {[string, object]} */ ([`imp-${n}-${k}-3`, { name: v, cat: "food" }])), ids = list.map(([x]) => x);
-          tell(tab.name, "imports", ids[0]); tab.app.db.createPlaces(list); phone.imports.set(ids, true);
-          if (w.random() < 0.7) tab.later(w.pick([0, 30, 600, 4000]), () => { tell(tab.name, "takes the import back", ids[0]); if (tab.app.db.deletePlaces(ids)) { phone.imports.set(ids, false); for (const x of ids) { note(tab, x, "$there", false); did.at(-1).whole = true; } } });
+          tell(tab.name, "imports", ids[0]); const began = tab.app.db.createPlaces(list); if (began) phone.imports.set(ids, true);
+          if (began && w.random() < 0.7) tab.later(w.pick([0, 30, 600, 4000]), () => { tell(tab.name, "takes the import back", ids[0]); if (tab.app.db.deletePlaces(ids)) { phone.imports.set(ids, false); for (const x of ids) { note(tab, x, "$there", false); did.at(-1).whole = true; } } });
         }
         else if (what < 0.1 || !id) { const fresh = `new-${n}`; tell(tab.name, "creates", fresh); if (tab.app.db.createPlace(fresh, { name: fresh, cat: "food", notes: v })) { note(tab, fresh, "$there", true); note(tab, fresh, "notes", v); } }
         else if (what < 0.2) {
@@ -97,6 +100,9 @@ async function story(seed) {
     else if (r < 0.74) { tell(phone.who, "online"); phone.line(true); }
     else if (r < 0.8) { tell(phone.who, "loses an answer"); phone.loseNext++; }
     else if (r < 0.86) { tell(tab.name, tab.visible ? "behind" : "in front"); tab.show(!tab.visible); }
+    else if (r < 0.87) { w.write("cem", "patch", "trip", "brief", { text: `cem-${++n}` }); }
+    else if (r < 0.88) { const on = !w.imports; w.imports = on; tell(on ? "an import begins" : "the import ends"); w.importing(on); }
+    else if (r < 0.89) { const on = !anna.passkey; anna.passkey = on ? "confirm" : ""; anna.role = on ? "viewer" : "owner"; tell(on ? "anna needs the passkey" : "anna used the passkey"); if (w.random() < 0.7) w.broadcast({ type: "people" }); }
     else if (r < 0.93) { const id = w.pick(PLACES), v = `cem-${++n}`; w.write("cem", "patch", "places", id, w.random() < 0.5 ? { notes: v } : { address: v }); }
     else if (r < 0.95) { const l = w.pick(["ru", "en"]); tell(tab.name, "language", l); tab.app.chooseLang(l); }
     else if (r < 0.96) { tell("a new epoch"); w.replace(); }
@@ -108,6 +114,9 @@ async function story(seed) {
     await w.run(w.pick([0, 1, 5, 20, 100, 400, 2000, 2000, 20_000]), watch);
   }
   tell("the end: everyone is online");
+  if (w.imports) w.importing(false);
+  if (anna.passkey) { anna.passkey = ""; anna.role = "owner"; }
+  w.broadcast({ type: "people" });
   for (const p of phones) { p.line(true); p.loseNext = 0; p.full = p.broken = false; if (!p.tabs.length) open(p); for (const t of p.tabs) t.show(true); }
   await w.run(200_000, watch);
   // What the storage refused at the time is put right at the next start.
@@ -123,6 +132,7 @@ async function story(seed) {
       const is = Object.fromEntries([...t.state.places].map(([id, d]) => [id, d]).sort()), should = Object.fromEntries(Object.entries(docs).filter(([k]) => k.startsWith("places/")).map(([k, d]) => [k.slice(7), trim(d, t.app.lang())]).sort());
       try { assert.deepEqual(is, should); } catch (e) { wrong(`${t.name} shows something else than the server has\n${e.message}`); }
     }
+    for (const t of p.tabs) if (t.state.brief?.text !== docs["trip/brief"]?.text) wrong(`${t.name} shows another trip info than the server has`);
     const copy = p.disk("tm-sample").get("copy");
     for (const d of copy.docs) if (d.col === "places" && d.data) try { assert.deepEqual({ ...d.data, tr: 0 }, { ...docs[`places/${d.id}`], tr: 0 }); } catch (e) { wrong(`${p.who}'s saved copy is behind\n${e.message}`); }
   }

@@ -75,6 +75,7 @@ function whyNot(r: Rejected) {
   if (r.error === "quota") return t("This trip has no space left. An owner can make room: Settings → Numbers and storage.");
   if (r.status === 404) return t("That place was deleted on another phone.");
   if (r.error === "owner_only") return t("Only the trip’s owner can do this.");
+  if (r.error === "archived") return t("This trip is archived, so nothing can be changed.");
   if (r.status === 403) return t("You can only view this map.");
   return r.message || t("The map refused this change.");
 }

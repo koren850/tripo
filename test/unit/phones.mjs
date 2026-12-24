@@ -82,7 +82,9 @@ export class World {
   /** The whole trip is replaced. */
   replace() { newEpoch(this.db); this.broadcast({ type: "epoch" }); }
   status(status) { setMeta(this.db, "status", status); if (status === "deleted") { this.broadcast({ type: "deleted" }); for (const s of this.sockets) s.end(); } else this.broadcast({ type: "status", status }); }
-  hello(p) { return { type: "hello", epoch: getMeta(this.db, "epoch"), seq: Number(getMeta(this.db, "seq")), status: getMeta(this.db, "status"), me: { id: p.who, name: p.who, role: p.role }, sid: "s", lang: p.langs[p.who] }; }
+  /** An import begins, or ends (like worker/routes/archive.js). */
+  importing(on) { setMeta(this.db, "importing", on ? "{}" : null); if (on) this.broadcast({ type: "status", status: "active", importing: true }); else this.replace(); }
+  hello(p) { return { type: "hello", epoch: getMeta(this.db, "epoch"), seq: Number(getMeta(this.db, "seq")), status: getMeta(this.db, "status"), ...(getMeta(this.db, "importing") ? { importing: true } : {}), me: { id: p.who, name: p.who, role: p.role }, sid: "s", lang: p.langs[p.who] }; }
   /** @returns {Promise<{status: number, body: any}>} */
   async answer(phone, method, path, { headers = {}, body = undefined } = {}) {
     if (getMeta(this.db, "status") === "deleted") return { status: 410, body: { error: "trip_deleted" } };
@@ -107,6 +109,7 @@ export class Phone {
   onLine = true; reach = true; // reach: whether anything gets through; onLine: what the browser believes
   loseNext = 0;                // so many answers get lost after the server has done its work
   full = false;                // the database refuses to write
+  shelfFull = false;           // localStorage too
   broken = false;              // the server answers 503
   passkey = "";                // what the server asks of an owner: "create" or "confirm"
   slow = 1;
@@ -153,7 +156,7 @@ export class Tab {
     }), query: async () => ({ held: [...phone.locks].filter(([, line]) => line.length).map(([name]) => ({ name })) }) };
     const shelf = new Proxy({}, {
       ownKeys: () => [...phone.shelf.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
-      get: (_, k) => ({ setItem: (n, v) => phone.shelf.set(n, String(v)), getItem: (n) => phone.shelf.get(n) ?? null, removeItem: (n) => phone.shelf.delete(n) })[/** @type {string} */ (k)],
+      get: (_, k) => ({ setItem: (n, v) => { if (phone.shelfFull) throw new Error("QuotaExceededError"); phone.shelf.set(n, String(v)); }, getItem: (n) => phone.shelf.get(n) ?? null, removeItem: (n) => phone.shelf.delete(n) })[/** @type {string} */ (k)],
     });
     class Channel { constructor(name) { this.name = name; (tab.channels ??= []).push(this); } at = 0; onmessage = /** @type {any} */ (null);
       postMessage(data) { data = clone(data); for (const t of phone.tabs) if (t !== tab) for (const c of t.channels || []) if (c.name === this.name) { c.at = Math.max(c.at + 0.001, w.now + w.some(0, 1)); t.later(c.at - w.now, () => c.onmessage?.({ data })); } } }

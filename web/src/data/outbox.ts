@@ -12,12 +12,15 @@ export type Op = {
   key: string; kind: "create" | "set" | "patch" | "delete" | "restore"; col: string; id: string; body?: Data; at: number; // restore: takes back the delete before it; body: the place as this phone had it, only to show it meanwhile
   op: string;     // x-op-id: the server does an edit once, however often it is sent
   who?: string;   // the id of the person who made it: never sent under someone else's name
-  base?: number;  // the version its text started from (guarded texts only); 0: it has changed since, so it is a conflict
+  base?: number;  // the version its text started from (guarded texts only; 0: there was none yet), or CHANGED
   sent?: boolean; // a request for it has started: later edits no longer merge into it
 };
 /** error: the server's, or "other_person" (another person is signed in on this device now), or "never_saved" (the place
  *  was never on the server). theirs, now: after a conflict, the text that is there and its version. */
 export type Rejected = Op & { status: number; error: string; message?: string; name?: string; theirs?: Data; now?: number };
+/** As the base of an edit: someone else has changed its text since, so it is a conflict. */
+export const CHANGED = -1;
+const changed = (o: Pick<Op, "base" | "col">) => o.base === CHANGED || (o.base === 0 && o.col !== "trip"); // (0: from an earlier version of the app; a place starts at 1)
 type NewOp = Omit<Op, "key" | "op" | "sent"> & { op?: string };
 
 let names = { db: "", lock: "", send: "" };
@@ -49,8 +52,9 @@ async function settle() {
 /** What the database still refuses goes to localStorage, so that it outlives the app: always all of `unsaved`, in one record. */
 let resting = false, safe = true;
 function keepRest() {
-  if (!unsaved.size && !resting) return;
-  try { unsaved.size ? localStorage.setItem(restKey(), JSON.stringify([...unsaved])) : localStorage.removeItem(restKey()); resting = !!unsaved.size; safe = true; } catch { safe = false; }
+  if (unsaved.size || resting) try { unsaved.size ? localStorage.setItem(restKey(), JSON.stringify([...unsaved])) : localStorage.removeItem(restKey()); resting = !!unsaved.size; safe = true; } catch { safe = false; }
+  else safe = true;
+  sweep();
 }
 const restKey = () => `${names.db}:0-${TAB}`; // "0-": sorts before the notes of new edits (below)
 const overlay = (k: string, v: Op | null) => { v ? mem.set(k, v) : mem.delete(k); };
@@ -148,7 +152,10 @@ const jot = (list: NewOp[]) => {
   try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* full, or not allowed: then only the database has it */ }
   return key;
 };
-const strike = (key: string) => { if (safe) try { localStorage.removeItem(key); } catch { /* as above */ } };
+/** Notes that are not needed any more. While nothing else outlives the app (`safe`), they stay a little longer. */
+const struck = new Set<string>();
+const sweep = () => { if (safe) for (const key of struck) try { localStorage.removeItem(key); struck.delete(key); } catch { /* as above */ } };
+const strike = (key: string) => { struck.add(key); sweep(); };
 /** With its id from the start, so that the same edit is never queued twice. */
 const named = (op: NewOp): NewOp => ({ ...op, op: op.op ?? crypto.randomUUID() });
 const queuedAlready = (op: NewOp, there: Op[]) => there.some((o) => o.op === op.op);
@@ -193,12 +200,12 @@ async function insert(op: NewOp) {
   const before = guards(op).flatMap((l) => ops.filter((o) => sameDoc(o, op) && writes(o, l)));
   // What is on screen comes from the edits still waiting, so this one starts where the last of those did.
   const from = before[before.length - 1];
-  if (from && op.base !== 0) op = { ...op, base: from.base };
+  if (from && !changed(op)) op = { ...op, base: from.base };
   const last = ops[ops.length - 1];
   // Two that are checked for different texts stay two: one version can't be the start of both once an edit before them is saved.
   const [was, now] = last ? [guards(last), guards(op)] : [[], []], apart = !!was.length && !!now.length && was.join() !== now.join();
   const both = last && !last.sent && !apart && op.kind === "patch" && last.kind === "patch" && sameDoc(last, op) ? join(last.body, op.body) : null;
-  if (both) await put(PENDING + last.key, { ...last, body: both, base: op.base === 0 ? 0 : last.base ?? op.base });
+  if (both) await put(PENDING + last.key, { ...last, body: both, base: changed(op) ? CHANGED : last.base ?? op.base });
   else await append(op, ops);
 }
 /** Queue an edit. */
@@ -239,7 +246,7 @@ export const claim = () => locked(async () => {
 export const sent = (key: string, res?: { version?: number; replayed?: boolean; data?: Data | null }) => locked(async () => {
   const { ops } = await read(), done = ops.find((o) => o.key === key);
   if (done && res?.version) for (const o of ops) {
-    const texts = o.key > key && sameDoc(o, done) && o.base !== 0 ? guards(o) : [];
+    const texts = o.key > key && sameDoc(o, done) && !changed(o) ? guards(o) : [];
     if (!texts.length || !texts.every((l) => writes(done, l))) continue;
     // Sent before, without an answer: the version is today's, and may hold someone else's text by now.
     if (res.replayed && !texts.every((l) => guardedText(done, res.data, l) === guardedText(done, done.body, l))) continue;
