@@ -6,19 +6,20 @@
 import { readFileSync } from "node:fs";
 import { connector, listAll } from "./lib/connector.mjs";
 
-const [base, tokFile, tool, arg] = process.argv.slice(2);
-const call = connector(base, tokFile, {
+const [base, tokenFile, tool, arg] = process.argv.slice(2);
+const call = connector(base, tokenFile, {
+  // on stderr: the result alone goes to stdout
   note: (text) => {
     if (tool !== "--batch") console.error(text);
   },
-}); // the result alone goes to stdout
+});
 const show = (v) => (typeof v === "string" ? v : JSON.stringify(v, null, 1));
 if (tool === "--batch") {
   let ok = 0;
   let fail = 0;
-  for (const j of JSON.parse(readFileSync(arg, "utf8"))) {
+  for (const job of JSON.parse(readFileSync(arg, "utf8"))) {
     try {
-      await call(j.tool, j.args);
+      await call(job.tool, job.args);
       ok++;
     } catch (e) {
       fail++;

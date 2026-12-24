@@ -122,14 +122,13 @@ export async function startSite(port) {
     }
     rmSync(state, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+  const answers = () =>
+    fetch(`${url}/setup`, { signal: AbortSignal.timeout(3000) }).then(
+      (r) => r.ok,
+      () => false,
+    );
   for (const end = Date.now() + 120_000; ;) {
-    if (
-      await fetch(`${url}/setup`, { signal: AbortSignal.timeout(3000) }).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      return { url, secret, state, stop, ended };
+    if (await answers()) return { url, secret, state, stop, ended };
     if (over || Date.now() > end) {
       await stop();
       throw new Error(`the app didn't start:\n${log}`);
