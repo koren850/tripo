@@ -534,7 +534,7 @@ test("a new address, a start without a connection, and photos kept for it", asyn
   // the Worker's own pages never come from the saved app
   assert.equal(await page.evaluate(async (u) => (await fetch(u)).status, `/t/${B.id}/api/docs`), 200);
   await page.goto(`${BASE}/setup`);
-  await page.locator("#s").waitFor({ state: "attached" });
+  await page.locator("#signin").waitFor({ state: "attached" });
   await ctx.close();
 });
 
