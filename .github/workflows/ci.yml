@@ -1,6 +1,8 @@
 # Every push to main, and every pull request. Nothing here needs a secret, a Cloudflare account or a deploy.
 # Only in the project itself: the "Deploy to Cloudflare" button copies this file into the repository of everyone who uses it, and
 # they should not get failure mails about commits of their own, nor spend their minutes. (A pull request runs in the project.)
+# Actions are named by commit, not by version: a version is a tag, and whoever takes over an action can move it to other
+# code. Dependabot (dependabot.yml) brings new ones, and keeps the version behind the # right.
 name: CI
 on:
   push:
@@ -22,12 +24,12 @@ jobs:
     timeout-minutes: 10
     steps:
       # The whole history, and on a pull request its own head (not GitHub's temporary merge commit).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -48,10 +50,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -62,7 +64,10 @@ jobs:
       - run: npm run typecheck:server
       - run: npm test
       - run: npm run build
+      # Known holes: any in what the site is made of, serious ones in the tools that build it. Then: was every package signed?
       - run: npm audit --omit=dev
+      - run: npm audit --audit-level=high
+      - run: npm audit signatures
 
   # The tests in browsers and against local servers, in parts that run side by side. Each part asks test/list.mjs for its
   # share, so a new test file runs without a line here (test/unit/list.test.mjs checks that nothing is left out).
@@ -80,10 +85,10 @@ jobs:
       TEST_RESULTS: ${{ github.workspace }}/test/results
       SKIP_BUILD: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -102,7 +107,7 @@ jobs:
           echo "key=browsers-$RUNNER_OS-$(node -p 'require("playwright/package.json").version')-chromium-$WEBKIT" >> "$GITHUB_OUTPUT"
       - name: Browsers of an earlier run
         id: kept
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.key }}
@@ -118,7 +123,7 @@ jobs:
       - name: Keep the browsers
         if: ${{ steps.kept.outputs.cache-hit != 'true' }}
         continue-on-error: true
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.key }}
@@ -134,7 +139,7 @@ jobs:
         if: ${{ !cancelled() && steps.tests.outputs.webkit }}
       - name: Keep the pictures and logs of what failed
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failed-${{ matrix.part }}-${{ github.run_attempt }}
           path: test/results

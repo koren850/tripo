@@ -1,13 +1,16 @@
 # Newer versions of the libraries, once a month: one pull request for the small updates of the npm packages, one for each
 # new major version, and one for the GitHub actions. GitHub reads this file also in the copies
 # the "Deploy to Cloudflare" button makes, and it has no way to limit it to this project. So it is kept rare; people can delete the file
-# in their copy (README, "Keep it up to date"). Security alerts don't depend on it: they are a setting of the repository.
+# in their copy (README, "Keep it up to date"). A version has to be out for 7 days first: a hijacked package is usually found
+# and taken back sooner. Security alerts don't depend on it: they are a setting of the repository.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -15,6 +18,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]

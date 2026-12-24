@@ -7,3 +7,9 @@ useDefault = true
 description = "The example WebSocket key from RFC 6455, sent by a test"
 regexTarget = "secret"
 regexes = ['''^dGhlIHNhbXBsZSBub25jZQ(==)?$''']
+
+[[rules]]
+id = "tripopotamus-key"
+description = "A key of this app: an invitation, a session or a connector token (<trip id>~<secret>, newToken in worker/tokens.js)"
+regex = '''\b[a-z2-7]{16}~[A-Za-z0-9_-]{32,43}\b'''
+keywords = ["~"]
