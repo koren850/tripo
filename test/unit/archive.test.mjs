@@ -890,6 +890,21 @@ test("the script's token: made with a fresh passkey for an empty trip, one impor
   assert.equal(getMeta(b.db, "import_token"), null);
 });
 
+test("an import request over the limit is refused as soon as it is too long, also without a length", async () => {
+  let sent = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      sent += 1_000_000;
+      controller.enqueue(new Uint8Array(1_000_000));
+    },
+  });
+  const init = /** @type {any} */ ({ method: "POST", body, duplex: "half" });
+  const refused = await trip("target").request("import", init);
+  assert.equal(refused.status, 413);
+  assert.equal((await refused.json()).error, "too_large");
+  assert.ok(sent < 20_000_000, `${sent} bytes were read`);
+});
+
 test("whoever loses the right while a batch is on its way can't finish it", async () => {
   const archive = await openArchive(await exportTrip(sample({ photos: 1, places: 3 }).request));
   const key = archive.key;
