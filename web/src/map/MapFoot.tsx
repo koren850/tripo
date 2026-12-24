@@ -18,9 +18,6 @@ function buttonLabel(progress: Progress | null, saved: Saved | null, fine: boole
   return saved ? t("Update offline map") : t("Save map offline");
 }
 
-/** Lower than this, half a screen is too little for the panel. */
-const LOW = 480;
-
 /** Opens and closes the panel: its title gets the focus, Escape and Back close it, and the button has the focus again. */
 function usePanel(seen: boolean) {
   const [open, setOpen] = useState(false);
@@ -32,15 +29,16 @@ function usePanel(seen: boolean) {
     if (inside) button.current?.focus({ preventScroll: true });
   };
   const toggle = () => {
-    if (!open) {
-      lookAgain();
-      if (!isWide() && innerHeight < LOW) useApp.getState().setSnap(0); // there is no room above a half open drawer
-    }
+    if (!open) lookAgain();
     setOpen(!open);
   };
   useBackStep(open && seen, close);
   useEffect(() => {
-    if (open) foot.current?.querySelector<HTMLElement>(`#${PANEL_TITLE}`)?.focus({ preventScroll: true });
+    if (!open) return;
+    foot.current?.querySelector<HTMLElement>(`#${PANEL_TITLE}`)?.focus({ preventScroll: true });
+    // On a low screen, or with large letters, the panel needs the room of the drawer as well.
+    const panel = foot.current?.querySelector(".offpanel");
+    if (!isWide() && panel && panel.scrollHeight > panel.clientHeight) useApp.getState().setSnap(0);
   }, [open]);
   useEffect(() => {
     if (!open) return;
