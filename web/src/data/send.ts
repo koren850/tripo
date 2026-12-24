@@ -59,13 +59,13 @@ export const readOutbox = () =>
 
 /* ---------- refused edits ---------- */
 /** The name of an edit's place on this phone, if it has one. */
-export function nameOf(op: Pick<Op, "col" | "id" | "body">): string | undefined {
+export function placeNameOf(op: Pick<Op, "col" | "id" | "body">): string | undefined {
   const name = op.body?.name ?? docOf(op.col, op.id)?.data?.name;
   return typeof name === "string" ? name : undefined;
 }
 /** Move a refused edit to the "Not saved" list, with the place's name, which a place that was deleted meanwhile doesn't have any more. */
 function refuse(op: Op, why: { status: number; error: string; message?: string; theirs?: Data; now?: number }) {
-  return box.reject(op, { ...why, name: nameOf(op) ?? op.name });
+  return box.reject(op, { ...why, name: placeNameOf(op) ?? op.name });
 }
 /** What the person is told at once, by the error of the refusal. */
 const WHY: Record<string, string> = {
@@ -95,6 +95,8 @@ function theirText(op: Op, data: Data | null): Data {
 /* ---------- one edit ---------- */
 /** The document as the server has it now. */
 type Current = { data: Data | null; version: number; seq: number };
+/** done: it was saved or refused, and has left the queue. later: it stays, and is tried again (or the trip is over here). */
+type Outcome = "done" | "later";
 /** The body of an answer: what was saved, or an error and what is there instead. */
 type Answer = Partial<Current> & {
   ok?: boolean;
@@ -130,6 +132,15 @@ async function nothingToRestore(op: Op, why: "back" | "never") {
   await persistDoc(op.col, op.id);
   await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
 }
+/** What to send for an edit; or how it ended, when there is nothing to send. */
+async function bodyOf(op: Op): Promise<Data | undefined | Outcome> {
+  if (op.kind !== "restore") return op.body;
+  const entry = await deletedBy(op);
+  if (entry === null) return "later";
+  if (typeof entry === "number") return { entry };
+  await nothingToRestore(op, entry);
+  return "done";
+}
 
 const METHOD = { create: "PUT", set: "PUT", patch: "PATCH", delete: "DELETE", restore: "POST" };
 function request(op: Op, body: Data | undefined): Promise<Response> {
@@ -157,12 +168,6 @@ export function isAnswer({ ok, status }: Response, answer: Answer | null): answe
   return status < 500 || answer.error === "quota";
 }
 
-/** Whether this phone thinks that the person may edit now. */
-function mayEdit() {
-  const { role, status } = useApp.getState();
-  return role !== "viewer" && status === "active";
-}
-
 /** What the answer says the document is now: into memory, the copy and the other tabs. */
 function keepCurrent(op: Op, now: Partial<Current> | undefined) {
   if (!now?.seq || now.data === undefined) return;
@@ -173,85 +178,82 @@ function keepCurrent(op: Op, now: Partial<Current> | undefined) {
   tabs?.postMessage({ doc });
 }
 
+/** Whether this phone thinks that the person may edit now. */
+function expectsToBeAllowed() {
+  const { role, status } = useApp.getState();
+  return role !== "viewer" && status === "active";
+}
 let doubted = ""; // the edit whose refusal was not believed yet
-/** Send one waiting edit. false: try again later (or the end). After every wait the trip may be over: then nothing of it
- *  may be written any more. */
-async function send(op: Op): Promise<boolean> {
-  let response: Response;
+/** Whether a refusal is to be believed. If not, the edit stays and is sent again. */
+async function refusalStands(op: Op, status: number): Promise<boolean> {
+  if (status !== 404 && status !== 403) return true;
   try {
-    let body = op.body;
-    if (op.kind === "restore") {
-      const entry = await deletedBy(op);
-      if (entry === null) return false;
-      if (entry === "back" || entry === "never") {
-        await nothingToRestore(op, entry);
-        return true;
-      }
-      body = { entry };
-    }
-    response = await request(op, body);
-  } catch {
-    return false; // offline or flaky: keep it queued
-  }
-  const answer: Answer | null = await response.json().catch(() => null);
-  if (memory.over || (await endsTrip(response, answer))) return false;
-  if (!isAnswer(response, answer)) return false;
-  const { ok, status } = response;
-
-  // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
-  if (status === 404) {
-    try {
+    if (status === 404)
+      await pull(); // the place is not there, or the whole trip: this tells which (and brings the deletion of the place)
+    else if (expectsToBeAllowed() && !useApp.getState().importing) {
+      // Refused, though this phone thought it was allowed: something changed since it last heard, so ask (not a catch-up
+      // that is on its way already, which may be from before the change; and not when it is known: every waiting edit
+      // would ask again).
+      await memory.pulling?.catch(() => {});
       await pull();
-    } catch {
-      return false;
     }
-    if (memory.over) return false;
+  } catch {
+    return false;
   }
-  if (status === 403) {
-    // Refused, though this phone thought it was allowed: something changed since it last heard, so ask (not a catch-up that
-    // is on its way already, which may be from before the change; and not when it is known: every waiting edit would ask
-    // again).
-    if (mayEdit() && !useApp.getState().importing)
-      try {
-        await memory.pulling?.catch(() => {});
-        await pull();
-      } catch {
-        return false;
-      }
-    // A passkey that has to be used first, or an import, is no reason to refuse the edit: then it waits.
-    if (memory.over || held()) return false;
-    // And when it is allowed by now, the refusal may be from the moment before: it is believed only the second time.
-    if (mayEdit() && doubted !== op.op) {
-      doubted = op.op;
-      return false;
-    }
-  }
-
-  const now = ok ? answer : answer.current;
-  keepCurrent(op, now);
-  // While the whole trip is on its way again, there is no copy to save the edit in: first that, else the edit is sent once more.
-  if (ok)
-    try {
-      while (!memory.over && !memory.epoch) await pull();
-    } catch {
-      return false;
-    }
   if (memory.over) return false;
-  if (ok) {
-    await persistDoc(op.col, op.id);
-    await box.sent(op.key, answer);
-    return true;
+  if (status === 404) return true;
+  // A passkey that has to be used first, or an import, is no reason to refuse the edit: then it waits.
+  if (held()) return false;
+  // And when it is allowed by now, the refusal may be from the moment before: it is believed only the second time.
+  if (!expectsToBeAllowed() || doubted === op.op) return true;
+  doubted = op.op;
+  return false;
+}
+/** The server has it. It leaves the queue once what it became is kept on this phone. */
+async function finishSaved(op: Op, answer: Answer): Promise<Outcome> {
+  // While the whole trip is on its way again, there is no copy to save the edit in: first that, else it is sent once more.
+  try {
+    while (!memory.over && !memory.epoch) await pull();
+  } catch {
+    return "later";
   }
+  if (memory.over) return "later";
+  await persistDoc(op.col, op.id);
+  await box.sent(op.key, answer);
+  return "done";
+}
+/** The server refused it: to the "Not saved" list, and say so. */
+async function finishRefused(op: Op, status: number, answer: Answer): Promise<Outcome> {
+  const { message, current } = answer;
   const error = errorOf(op, status, answer);
   const kept = await refuse(op, {
     status,
     error,
-    message: typeof answer.message === "string" ? answer.message : undefined,
-    ...(error === "conflict" && now ? { theirs: theirText(op, now.data ?? null), now: now.version } : {}),
+    message: typeof message === "string" ? message : undefined,
+    ...(error === "conflict" && current ? { theirs: theirText(op, current.data ?? null), now: current.version } : {}),
   });
   if (kept || status === 404)
     useApp.getState().toast(t(Object.hasOwn(WHY, error) ? WHY[error] : tk("A change couldn’t be saved.")));
-  return true;
+  return "done";
+}
+
+/** Send one waiting edit. After every wait the trip may be over: then nothing of it may be written any more. */
+async function send(op: Op): Promise<Outcome> {
+  let response: Response;
+  try {
+    const body = await bodyOf(op);
+    if (body === "done" || body === "later") return body;
+    response = await request(op, body);
+  } catch {
+    return "later"; // offline or flaky
+  }
+  const answer: Answer | null = await response.json().catch(() => null);
+  if (memory.over || (await endsTrip(response, answer))) return "later";
+  if (!isAnswer(response, answer)) return "later";
+  const { ok, status } = response;
+  if (!ok && !(await refusalStands(op, status))) return "later";
+  keepCurrent(op, ok ? answer : answer.current);
+  return ok ? finishSaved(op, answer) : finishRefused(op, status, answer);
 }
 
 /* ---------- all that wait ---------- */
@@ -273,7 +275,7 @@ async function sendWaiting(): Promise<boolean> {
     if (op.who && (!(await sureWhoAmI()) || held())) return false;
     if (memory.over) return false; // signed out during these waits: it stays for the next sign-in
     if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
-    else if (!(await send(op))) return true;
+    else if ((await send(op)) === "later") return true;
     await boxChanged();
   }
   return false;

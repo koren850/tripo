@@ -8,7 +8,7 @@ import { docOf, memory } from "./memory";
 import * as box from "./outbox";
 import type { Op, Rejected } from "./outbox";
 import { publish } from "./publish";
-import { boxChanged, flush, nameOf } from "./send";
+import { boxChanged, flush, placeNameOf } from "./send";
 import { useApp } from "./store";
 
 /* ---------- into the queue ---------- */
@@ -34,7 +34,7 @@ function baseOf(edit: Edit, changed: boolean): number | undefined {
 function noted(edit: Edit, changed: boolean) {
   for (const key of Object.keys(edit.body || {})) if (UNSAFE.has(key)) delete edit.body![key];
   const base = baseOf(edit, changed);
-  const name = edit.kind === "patch" ? nameOf(edit) : undefined;
+  const name = edit.kind === "patch" ? placeNameOf(edit) : undefined;
   return {
     ...edit,
     at: Date.now(),
