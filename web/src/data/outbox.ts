@@ -1,6 +1,9 @@
 // The offline outbox: edits waiting to be sent, one IndexedDB record each, and the edits the server refused (kept until
 // the person retries or discards them). Each trip has a database, locks and a tab channel of its own, so an edit can never
 // be sent to another trip, and signing out (which drops the copy of the trip) keeps them.
+//
+// The way of an edit: add() notes it in localStorage at once (the journal), then puts it into the queue (insert). claim()
+// gives the oldest one to the sender (send.ts), and sent() or reject() ends its wait.
 // Every read-and-write runs under a Web Lock, so two tabs (or a tab and the installed app) never overwrite each other.
 import { entries, set, del, type UseStore } from "idb-keyval";
 import { storeOf } from "./idb";
@@ -65,25 +68,27 @@ async function settle() {
   }
   keepRest();
 }
+const restKey = () => `${names.db}:0-${TAB}`; // "0-": sorts before the notes of new edits (below)
+let resting = false; // localStorage has something of `unsaved`
+let safe = true; // everything here outlives the app: it is in the database or in localStorage
 /** What the database still refuses goes to localStorage, so that it outlives the app: always all of `unsaved`, in one record. */
-let resting = false;
-let safe = true;
 function keepRest() {
+  safe = true;
   if (unsaved.size || resting)
     try {
-      unsaved.size ? localStorage.setItem(restKey(), JSON.stringify([...unsaved])) : localStorage.removeItem(restKey());
+      if (unsaved.size) localStorage.setItem(restKey(), JSON.stringify([...unsaved]));
+      else localStorage.removeItem(restKey());
       resting = !!unsaved.size;
-      safe = true;
     } catch {
       safe = false;
     }
-  else safe = true;
   sweep();
 }
-const restKey = () => `${names.db}:0-${TAB}`; // "0-": sorts before the notes of new edits (below)
 const overlay = (k: string, v: Op | null) => {
-  v ? mem.set(k, v) : mem.delete(k);
+  if (v) mem.set(k, v);
+  else mem.delete(k);
 };
+/** Write a record, or delete it (null). */
 async function write(k: string, v: Op | null) {
   overlay(k, v);
   unsaved.delete(k); // to the end: a refused edit is written before it leaves the queue
@@ -108,6 +113,7 @@ const locked = <T>(fn: () => Promise<T>) => lock(names.lock, fn);
 /** One sender at a time, across tabs: edits reach the server in the order they were made. */
 export const sending = <T>(fn: () => Promise<T>) => lock(names.send, fn);
 
+/** Everything here, oldest first: what waits, and what was refused. */
 async function read() {
   await settle();
   try {
@@ -125,6 +131,7 @@ async function read() {
 /** Keys sort in the order the edits were made. */
 const pad = (n: number, len: number) => String(n).padStart(len, "0");
 const rand = () => Math.random().toString(36).slice(2, 8);
+/** Put an edit at the end of the queue `ops`. */
 async function append(op: NewOp, ops: Op[]) {
   const last = ops[ops.length - 1];
   const key = `${pad((last ? parseInt(last.key, 10) : 0) + 1, 12)}-${rand()}`;
@@ -134,29 +141,30 @@ async function append(op: NewOp, ops: Op[]) {
 }
 
 /* ---------- texts two people may both be changing (GUARDED in lib/schema.js): a place's notes and the trip's brief ---------- */
-const guarded = (col: string, id: string) =>
-  col === "places" ? "notes" : col === "trip" && id === "brief" ? "text" : "";
+/** The guarded field of a document; "": it has none. */
+function guarded(col: string, id: string) {
+  if (col === "places") return "notes";
+  return col === "trip" && id === "brief" ? "text" : "";
+}
 type Tr = Record<string, Data | null> | null | undefined;
 /** The guarded texts an edit is checked for: "" is the original, a language code its translation. */
 export function guards(op: Pick<Op, "kind" | "col" | "id" | "body">): string[] {
-  const f = guarded(op.col, op.id);
-  if (!f || op.kind !== "patch" || !op.body || !touches(op.body as Patch, f)) return [];
-  return [
-    ...(Object.hasOwn(op.body, f) ? [""] : []),
-    ...Object.entries((op.body.tr as Tr) || {})
-      .filter(([, v]) => v && Object.hasOwn(v, f))
-      .map(([l]) => l),
-  ];
+  const field = guarded(op.col, op.id);
+  if (!field || op.kind !== "patch" || !op.body || !touches(op.body as Patch, field)) return [];
+  const translated = Object.entries((op.body.tr as Tr) || {})
+    .filter(([, texts]) => texts && Object.hasOwn(texts, field))
+    .map(([code]) => code);
+  return Object.hasOwn(op.body, field) ? ["", ...translated] : translated;
 }
 /** One of these texts in a document. */
-export const guardedText = (op: Pick<Op, "col" | "id">, doc: Data | null | undefined, l: string) => {
-  const f = guarded(op.col, op.id);
-  const v = l ? (doc?.tr as Tr)?.[l]?.[f] : doc?.[f];
-  return typeof v === "string" ? v : "";
+export const guardedText = (op: Pick<Op, "col" | "id">, doc: Data | null | undefined, code: string) => {
+  const field = guarded(op.col, op.id);
+  const text = code ? (doc?.tr as Tr)?.[code]?.[field] : doc?.[field];
+  return typeof text === "string" ? text : "";
 };
-/** Whether `a` writes this text (a new original drops its translations; a new or restored place writes everything). */
-const writes = (a: Op, l: string) =>
-  a.kind === "create" || a.kind === "restore" || guards(a).some((x) => x === "" || x === l);
+/** Whether an edit writes this text (a new original drops its translations; a new or restored place writes everything). */
+const writes = (op: Op, code: string) =>
+  op.kind === "create" || op.kind === "restore" || guards(op).some((x) => x === "" || x === code);
 const sameDoc = (a: Pick<Op, "col" | "id" | "who">, b: Pick<Op, "col" | "id" | "who">) =>
   a.col === b.col && a.id === b.id && a.who === b.who;
 
@@ -214,28 +222,29 @@ const strike = (key: string) => {
   struck.add(key);
   sweep();
 };
-/** With its id from the start, so that the same edit is never queued twice. */
+/** An edit with its id from the start, so that the same one is never queued twice. */
 const named = (op: NewOp): NewOp => ({ ...op, op: op.op ?? crypto.randomUUID() });
 const queuedAlready = (op: NewOp, there: Op[]) => there.some((o) => o.op === op.op);
 
 /** At the app's start: queue the edits that were noted but not stored when the app was closed. Those of a tab that is open
  *  now (or still closing) are looked at when it is gone; then `later` is called. */
 export async function recover(later = () => {}) {
-  const held =
+  const openTabs =
     (await navigator.locks?.query())?.held
-      ?.map((l) => l.name!)
-      .filter((n) => n.startsWith(tabLock("")) && n !== tabLock(TAB)) || [];
-  await take((tab) => tab !== TAB && !held.includes(tabLock(tab)));
-  for (const n of held)
-    if (!watched.has(n)) {
-      watched.add(n);
-      navigator.locks
-        .request(n, () => take((tab) => tabLock(tab) === n))
-        .then(later)
-        .catch(() => {});
-    }
+      ?.map((held) => held.name!)
+      .filter((name) => name.startsWith(tabLock("")) && name !== tabLock(TAB)) || [];
+  await take((tab) => tab !== TAB && !openTabs.includes(tabLock(tab)));
+  for (const name of openTabs) {
+    if (watched.has(name)) continue;
+    watched.add(name);
+    navigator.locks
+      .request(name, () => take((tab) => tabLock(tab) === name)) // it gets the lock when that tab is gone
+      .then(later)
+      .catch(() => {});
+  }
 }
-const watched = new Set<string>();
+const watched = new Set<string>(); // the locks of open tabs that are waited for
+/** Queue what these tabs noted, and strike it out. */
 const take = (from: (tab: string) => boolean) =>
   locked(async () => {
     let keys: string[] = [];
@@ -253,7 +262,8 @@ const take = (from: (tab: string) => boolean) =>
       } catch {
         /* cut off: nothing to save */
       }
-      if (key.startsWith(`${names.db}:0-`)) for (const [k, v] of list as [string, Op | null][]) await write(k, v);
+      const isRest = key.startsWith(`${names.db}:0-`); // records of keepRest(), not new edits
+      if (isRest) for (const [k, v] of list as [string, Op | null][]) await write(k, v);
       else for (const op of list as NewOp[]) await insert(op);
       strike(key);
     }
@@ -263,34 +273,42 @@ const take = (from: (tab: string) => boolean) =>
 /** What waits, and what was refused, oldest first. */
 export const snapshot = () => locked(read);
 
-/** Repeated patches to the same document become one while they wait. */
+/** The refused new place that an edit belongs to. It is not on the server, so its later edits go along when it is sent
+ *  again. (Unless it was made anew since, and that waits.) */
+function refusedPlaceOf(op: NewOp, ops: Op[], rejected: Rejected[]) {
+  if (op.kind !== "patch" && op.kind !== "delete") return undefined;
+  if (ops.some((o) => o.kind === "create" && sameDoc(o, op))) return undefined;
+  return rejected.find((r) => r.kind === "create" && sameDoc(r, op));
+}
+/** What is on screen comes from the edits still waiting, so an edit of a text starts where the last of those did. */
+function withStart(op: NewOp, ops: Op[]): NewOp {
+  const before = guards(op).flatMap((code) => ops.filter((o) => sameDoc(o, op) && writes(o, code)));
+  const last = before[before.length - 1];
+  return last && !changed(op) ? { ...op, base: last.base } : op;
+}
+/** Repeated patches to the same document become one while they wait: the last one of the queue with this one in it, or
+ *  null when they stay two. */
+function joined(last: Op | undefined, op: NewOp): Op | null {
+  if (!last || last.sent || last.kind !== "patch" || op.kind !== "patch" || !sameDoc(last, op)) return null;
+  // Two that are checked for different texts stay two: one version can't be the start of both once an edit before them is saved.
+  const [was, now] = [guards(last), guards(op)];
+  if (was.length && now.length && was.join() !== now.join()) return null;
+  const body = join(last.body, op.body);
+  return body && { ...last, body, base: changed(op) ? CHANGED : (last.base ?? op.base) };
+}
+/** Put one edit where it belongs: into a refused new place, into the last edit of the queue, or at its end. */
 async function insert(op: NewOp) {
   const { ops, rejected } = await read();
   if (queuedAlready(op, [...ops, ...rejected])) return;
-  // A place that was refused is not on the server: its later edits belong to it, and go along when it is sent again.
-  const refused =
-    op.kind === "patch" || op.kind === "delete"
-      ? rejected.find((r) => r.kind === "create" && sameDoc(r, op))
-      : undefined;
-  if (refused && !ops.some((o) => o.kind === "create" && sameDoc(o, op))) {
-    const all = fold(refused, op);
-    return all ? put(REFUSED + refused.key, all) : drop(REFUSED + refused.key);
+  const refused = refusedPlaceOf(op, ops, rejected);
+  if (refused) {
+    const place = fold(refused, op);
+    return place ? put(REFUSED + refused.key, place) : drop(REFUSED + refused.key);
   }
-  const before = guards(op).flatMap((l) => ops.filter((o) => sameDoc(o, op) && writes(o, l)));
-  // What is on screen comes from the edits still waiting, so this one starts where the last of those did.
-  const from = before[before.length - 1];
-  if (from && !changed(op)) op = { ...op, base: from.base };
-  const last = ops[ops.length - 1];
-  // Two that are checked for different texts stay two: one version can't be the start of both once an edit before them is saved.
-  const [was, now] = last ? [guards(last), guards(op)] : [[], []];
-  const apart = !!was.length && !!now.length && was.join() !== now.join();
-  const both =
-    last && !last.sent && !apart && op.kind === "patch" && last.kind === "patch" && sameDoc(last, op)
-      ? join(last.body, op.body)
-      : null;
-  if (both)
-    await put(PENDING + last.key, { ...last, body: both, base: changed(op) ? CHANGED : (last.base ?? op.base) });
-  else await append(op, ops);
+  const edit = withStart(op, ops);
+  const both = joined(ops[ops.length - 1], edit);
+  if (both) await put(PENDING + both.key, both);
+  else await append(edit, ops);
 }
 /** Queue an edit. */
 export const add = (op: NewOp) => {
@@ -340,15 +358,16 @@ export const sent = (key: string, res?: { version?: number; replayed?: boolean; 
   locked(async () => {
     const { ops } = await read();
     const done = ops.find((o) => o.key === key);
-    if (done && res?.version)
-      for (const o of ops) {
-        const texts = o.key > key && sameDoc(o, done) && !changed(o) ? guards(o) : [];
-        if (!texts.length || !texts.every((l) => writes(done, l))) continue;
+    if (done && res?.version) {
+      const isMine = (code: string) => guardedText(done, res.data, code) === guardedText(done, done.body, code);
+      for (const later of ops) {
+        const texts = later.key > key && sameDoc(later, done) && !changed(later) ? guards(later) : [];
+        if (!texts.length || !texts.every((code) => writes(done, code))) continue;
         // Sent before, without an answer: the version is today's, and may hold someone else's text by now.
-        if (res.replayed && !texts.every((l) => guardedText(done, res.data, l) === guardedText(done, done.body, l)))
-          continue;
-        await put(PENDING + o.key, { ...o, base: res.version });
+        if (res.replayed && !texts.every(isMine)) continue;
+        await put(PENDING + later.key, { ...later, base: res.version });
       }
+    }
     await drop(PENDING + key);
   });
 
@@ -392,11 +411,9 @@ export const discard = (key: string) => locked(() => drop(REFUSED + key));
 export const retry = (key: string, who: string | undefined, body?: Data) =>
   locked(async () => {
     const { ops, rejected } = await read();
-    const r = rejected.find((x) => x.key === key);
-    if (!r) return;
-    await append(
-      { kind: r.kind, col: r.col, id: r.id, body: body ?? r.body, at: r.at, who, base: r.now ?? r.base },
-      ops,
-    );
+    const refused = rejected.find((r) => r.key === key);
+    if (!refused) return;
+    const { kind, col, id, at, now, base } = refused;
+    await append({ kind, col, id, body: body ?? refused.body, at, who, base: now ?? base }, ops);
     await drop(REFUSED + key);
   });
