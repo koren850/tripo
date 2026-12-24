@@ -1,6 +1,6 @@
 // What the photos on a place's page (Gallery.tsx) and those over the whole screen (PhotoViewer.tsx) have in common: a row
 // of pictures that is swiped sideways, one at a time.
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "../../i18n";
 import { still } from "../../lib/layout";
 import { blobUrl, catOf, categoryColor, creditOf, type Place } from "../../lib/places";
@@ -46,14 +46,28 @@ export function useStrip(count: number, start = 0) {
   const [at, setAt] = useState(start);
   const strip = useRef<HTMLDivElement>(null);
   const isRtl = () => !!strip.current && getComputedStyle(strip.current).direction === "rtl";
-  const onScroll = () => {
+  // While a button or key moves the row, "at" is already the picture it goes to: the next press counts from there.
+  const moving = useRef(0);
+  useEffect(() => () => clearTimeout(moving.current), []);
+  const look = () => {
     const row = strip.current;
     if (row?.clientWidth) setAt(Math.min(count - 1, Math.round(Math.abs(row.scrollLeft) / row.clientWidth)));
   };
+  /** Once the row has stood still for a moment, what it shows counts again. */
+  const lookSoon = () => {
+    clearTimeout(moving.current);
+    moving.current = window.setTimeout(() => {
+      moving.current = 0;
+      look();
+    }, 200);
+  };
+  const onScroll = () => (moving.current ? lookSoon() : look());
   const go = (to: number, atOnce = still()) => {
     const row = strip.current;
     const next = Math.max(0, Math.min(count - 1, to));
     row?.scrollTo({ left: (isRtl() ? -1 : 1) * next * row.clientWidth, behavior: atOnce ? "auto" : "smooth" });
+    setAt(next);
+    lookSoon();
     return next;
   };
   /** The picture that this key leads to, if it is one of ours. */

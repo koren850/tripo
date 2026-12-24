@@ -103,6 +103,13 @@ await M.p.keyboard.press("Enter");
 ok("keys: Enter opens it, at the same photo", (await isOpen(M)) && (await shows(M, FULL, 3)));
 await M.p.keyboard.press("ArrowLeft");
 ok("keys: the arrows work there too", await shows(M, FULL, 2));
+await M.p.evaluate(() => {
+  const key = (k) => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  key("Home");
+  setTimeout(() => key("ArrowRight"), 30);
+  setTimeout(() => key("ArrowRight"), 60);
+});
+ok("keys: pressed quickly, each press counts", await shows(M, FULL, 3), String(await showing(M, FULL)));
 await M.p.keyboard.press("Home");
 await shows(M, FULL, 1);
 for (let i = 0; i < 8; i++) await M.p.keyboard.press("Tab");
