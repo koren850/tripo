@@ -1,5 +1,6 @@
 // Types for lib/presets.js (used by the app).
 import type { Sub } from "./shared";
+/** A category of a template; tr: its names in the app's own languages. */
 export type PresetCategory = {
   name: string;
   icon: string;
@@ -8,6 +9,7 @@ export type PresetCategory = {
   subs: Sub[];
   about?: string;
 };
+/** A template: the settings it gives a trip. */
 export type Preset = {
   name: string;
   about: string;

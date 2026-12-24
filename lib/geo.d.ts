@@ -16,4 +16,5 @@ export function distanceM(a: LatLng, b: LatLng): number;
 export function inBounds(lat: number, lng: number, bounds: Bounds): boolean;
 /** The tiles of one zoom level that cover bounds: x0…x1 and y0…y1 (inclusive). */
 export function tileRange(bounds: Bounds, z: number): { x0: number; x1: number; y0: number; y1: number };
+/** How many tiles cover bounds from minZoom to maxZoom. */
 export function countTiles(bounds: Bounds, minZoom?: number, maxZoom?: number): number;
