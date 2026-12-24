@@ -1,10 +1,10 @@
-# Every push to main or to a ci/ branch, and every pull request. Nothing here needs a secret, a Cloudflare account or a deploy.
+# Every push to main, and every pull request. Nothing here needs a secret, a Cloudflare account or a deploy.
 # Only in the project itself: the "Deploy to Cloudflare" button copies this file into the repository of everyone who uses it, and
 # they should not get failure mails about commits of their own, nor spend their minutes. (A pull request runs in the project.)
 name: CI
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: [main]
   pull_request:
 
 permissions:

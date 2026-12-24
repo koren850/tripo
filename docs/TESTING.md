@@ -31,7 +31,7 @@ and none asks the real map or search service. A new file in `test/` or `test/api
 | `BASE`, `SETUP_SECRET`, `CODE_FILE` | a site that is online | Its address, and how to get in ([below](#against-a-site-that-is-online)). `test/local.sh` and `test/api.sh` set the first two themselves |
 
 ## On GitHub
-`.github/workflows/ci.yml` runs on every push to `main` or a `ci/` branch, and on every pull request, but only in the
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request, but only in the
 project's own repository. First come the format, the lint rules, the types, the unit tests and the build. The other
 tests run in three parts side by side, divided by `test/list.mjs`; WebKit is one of them. When something fails, its
 pictures and logs are under Artifacts on the run's page for a week (`failed-<part>-<attempt>`, for example
