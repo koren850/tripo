@@ -1,6 +1,6 @@
 // What only goes wrong on a slow phone or when people are quick: the same moments, made slow on purpose, so that they
 // happen every time.   test/local.sh slow
-import { done, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { BASE, done, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const at = (d) => new URL(d.p.url()).pathname, page = `/${t.slug}/`;
@@ -11,6 +11,8 @@ const opens = (d, name) => until(async () => await screen(d) === name);
 // 1. The phone's history is slow: every step back takes 0.4 s (the phone's own Back button is d.p.goBack()).
 const A = await open(t, "ben"); // (for an owner, People is a screen of the settings)
 const slowHistory = () => A.p.evaluate(() => { const back = History.prototype.back; History.prototype.back = function () { setTimeout(() => back.call(this), 400); }; });
+// (Come from another page. Before the first visit lies the invitation, and that one leads people who are in back to the trip.)
+await A.p.goto("about:blank"); await A.p.goto(BASE + page); await A.loaded();
 await slowHistory();
 await A.openPlace("tasca");
 await A.p.evaluate(() => { for (let i = 0; i < 2; i++) /** @type {any} */ (document.querySelector("#back"))?.click(); });
