@@ -7,18 +7,20 @@ import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { isStay, stayLabel } from "../../lib/places";
 import { localWithout } from "../../lib/trip";
-import { locale, tn, useT } from "../../i18n";
+import { locale, t as tt, tn, useT } from "../../i18n";
 import { Problem, call } from "../people/api";
 import { Wrong, copy, useWork } from "../people/ui";
 import { COLORS, Scene, colorOf } from "../home/Scene";
 import { DateFields } from "../home/NewTrip";
 import { dates, dayAfter, daysBetween } from "../home/when";
+import type { Data } from "./merge";
 import { Trouble, useFields, useSave, useUnsaved } from "./save";
 
-type Data = Record<string, unknown>;
-const str = (v: unknown) => (typeof v === "string" ? v : "");
-const v = (s: string) => s.trim() || null; // empty: back to the default
+/** A setting that is a text ("" when it isn't set). */
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+const orNull = (typed: string) => typed.trim() || null; // empty: back to the default
 const differ = (a: object, b: object) => JSON.stringify(a) !== JSON.stringify(b);
+/** The time zones that the browser knows, to choose from. */
 const ZONES: string[] = (() => {
   try {
     return (Intl as any).supportedValuesOf("timeZone");
@@ -28,6 +30,9 @@ const ZONES: string[] = (() => {
 })();
 
 /* ---------- name and dates ---------- */
+/** The names in other languages (trip/config.local), by language. */
+type LocalNames = Record<string, { title?: string; city?: string }>;
+
 /** Stays and planned days belong to the trip's dates: when the trip moves, offer to move them along. */
 function ShiftStays({ by, onDone }: { by: number; onDone: () => void }) {
   const t = useT();
@@ -98,20 +103,18 @@ export function Basics() {
     tz: str(d.tz),
   });
   const { f, setF, sent, answered } = useFields(() => read(s.data));
-  const [shift, setShift] = useState(0);
+  const [shift, setShift] = useState(0); // days that the trip's start has moved, and its stays not yet
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const wrong = !!f.start && !!f.end && f.end < f.start;
   useUnsaved(differ(f, read(s.data)));
   // Names in other languages come before these two, so the old ones would stay for whoever reads the map in one of them.
-  const gone = { title: v(f.title) !== v(str(s.data.title)), city: v(f.city) !== v(str(s.data.city)) };
-  const local = (s.data.local || {}) as Record<string, { title?: string; city?: string }>;
-  const old = [
-    ...new Set(
-      Object.values(local)
-        .flatMap((x) => [gone.title && x?.title, gone.city && x?.city])
-        .filter(Boolean),
-    ),
-  ].join(", ");
+  const gone = {
+    title: orNull(f.title) !== orNull(str(s.data.title)),
+    city: orNull(f.city) !== orNull(str(s.data.city)),
+  };
+  const local = (s.data.local || {}) as LocalNames;
+  const lostNames = Object.values(local).flatMap((names) => [gone.title && names?.title, gone.city && names?.city]);
+  const old = [...new Set(lostNames.filter(Boolean))].join(", ");
   /** Saved in place of `was`. Days not moved yet add up: a date corrected twice moves the stays by both steps. */
   const saved = (d: Data, was: Data) => {
     answered(read(d));
@@ -123,8 +126,8 @@ export function Basics() {
     sent();
     const was = s.data;
     const d = await s.save(
-      { title: v(f.title), city: v(f.city), start: v(f.start), end: v(f.end), tz: v(f.tz) },
-      old ? { follows: (now) => ({ local: localWithout((now.local || {}) as typeof local, gone) }) } : {},
+      { title: orNull(f.title), city: orNull(f.city), start: orNull(f.start), end: orNull(f.end), tz: orNull(f.tz) },
+      old ? { follows: (now) => ({ local: localWithout((now.local || {}) as LocalNames, gone) }) } : {},
     );
     if (d) saved(d, was);
   };
@@ -182,6 +185,18 @@ export function Basics() {
 }
 
 /* ---------- cover and address ---------- */
+/** Save another page address. What can't be used is said in the words of this screen. */
+const putSlug = (slug: string) =>
+  call<{ slug: string }>("PUT", `/t/${HERE.id}/api/slug`, { slug }).catch((e) => {
+    const code = e instanceof Problem ? e.code : "";
+    if (code === "exists") throw new Problem("said", tt("Another trip has this address. Choose a different one."));
+    if (code === "invalid_argument")
+      throw new Problem("said", tt("This address can’t be used. Choose a different one."));
+    throw e;
+  });
+/** What someone types as an address, as an address: small letters, and hyphens for spaces. */
+const asSlug = (typed: string) => typed.toLowerCase().replace(/[\s_]+/g, "-");
+
 /** The trip's colour and its page address. */
 export function Cover() {
   const t = useT();
@@ -190,28 +205,18 @@ export function Cover() {
   const [color, setColor] = useState(() => str(s.data.color));
   const { busy, problem, run } = useWork();
   const [slug, setSlug] = useState(HERE.slug);
-  const [now, setNow] = useState(HERE.slug);
+  const [savedSlug, setSavedSlug] = useState(HERE.slug);
   const good = okSlug(slug);
   const shown = colorOf({ id: HERE.id, color });
-  useUnsaved((!!color && color !== str(s.data.color)) || slug !== now);
+  useUnsaved((!!color && color !== str(s.data.color)) || slug !== savedSlug);
   const idea = suggestSlug(trip.city || trip.title, trip.start);
   const saveSlug = async () => {
-    const r = await run(
-      () =>
-        call<{ slug: string }>("PUT", `/t/${HERE.id}/api/slug`, { slug }).catch((e) => {
-          throw e instanceof Problem && e.code === "exists"
-            ? new Problem("said", t("Another trip has this address. Choose a different one."))
-            : e instanceof Problem && e.code === "invalid_argument"
-              ? new Problem("said", t("This address can’t be used. Choose a different one."))
-              : e;
-        }),
-      t("Saved"),
-    );
-    if (r) {
-      remember(HERE.id, r.slug, trip.title);
-      show(r.slug);
-      setNow(r.slug);
-      setSlug(r.slug);
+    const saved = await run(() => putSlug(slug), t("Saved"));
+    if (saved) {
+      remember(HERE.id, saved.slug, trip.title);
+      show(saved.slug);
+      setSavedSlug(saved.slug);
+      setSlug(saved.slug);
     }
   };
   return (
@@ -251,7 +256,7 @@ export function Cover() {
         className="form gapped"
         onSubmit={(e) => {
           e.preventDefault();
-          if (good && slug !== now) saveSlug();
+          if (good && slug !== savedSlug) saveSlug();
         }}
       >
         <h3>{t("Page address")}</h3>
@@ -272,14 +277,14 @@ export function Cover() {
             spellCheck={false}
             aria-invalid={!good}
             aria-describedby="slughint"
-            onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, "-"))}
+            onChange={(e) => setSlug(asSlug(e.target.value))}
           />
         </label>
         <p id="slughint" className={good ? "small" : "small warn"}>
           {good
             ? t("Small letters, numbers and hyphens.")
             : t("Use 3 to 40 small letters, numbers and hyphens, and no word the app needs itself.")}{" "}
-          {idea !== now && idea !== slug && (
+          {idea !== savedSlug && idea !== slug && (
             <button type="button" className="linkbtn" onClick={() => setSlug(idea)}>
               {idea}
             </button>
@@ -287,10 +292,10 @@ export function Cover() {
         </p>
         <Wrong text={problem} />
         <div className="row">
-          <button className="btn primary" disabled={busy || !good || slug === now}>
+          <button className="btn primary" disabled={busy || !good || slug === savedSlug}>
             {t("Save the address")}
           </button>
-          <button type="button" className="btn" onClick={() => copy(`${location.origin}/${now}/`)}>
+          <button type="button" className="btn" onClick={() => copy(`${location.origin}/${savedSlug}/`)}>
             {t("Copy the address")}
           </button>
         </div>
@@ -311,17 +316,18 @@ export function Look() {
   });
   const { f, setF, sent, answered } = useFields(() => read(s.data));
   useUnsaved(differ(f, read(s.data)));
-  const choice = (k: keyof typeof f, title: string, options: [string, string, string?][]) => (
+  /** One setting as radio buttons. options: [value, name, more about it]. */
+  const choice = (key: keyof typeof f, title: string, options: [string, string, string?][]) => (
     <fieldset className="choices">
       <legend>{title}</legend>
       {options.map(([value, text, more]) => (
         <label key={value}>
           <input
             type="radio"
-            name={k}
+            name={key}
             value={value}
-            checked={f[k] === value}
-            onChange={() => setF({ ...f, [k]: value })}
+            checked={f[key] === value}
+            onChange={() => setF({ ...f, [key]: value })}
           />
           <span>
             <b>{text}</b>
