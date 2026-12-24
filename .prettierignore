@@ -1,0 +1,9 @@
+# Made by a program, or kept as it was written
+dist/
+static/
+translations/*.json
+package-lock.json
+THIRD-PARTY-NOTICES.md
+test/fixtures/
+# The guides are wrapped by hand: a formatter would pad every table to its widest cell
+*.md
