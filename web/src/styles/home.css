@@ -142,11 +142,46 @@
 .homepage .getin h1 + h2 {
   margin-top: var(--s-3);
 }
-.hello {
-  height: auto;
-  aspect-ratio: 2.6;
-  border-radius: var(--r-3);
-  margin-top: var(--s-2);
+/* for someone in no trip: what this is (Intro.tsx, and the same marks in worker/home-page.js) */
+.intro {
+  text-align: center;
+  padding: var(--s-4) 0 var(--s-2);
+}
+.homepage .intro h1 {
+  font-size: clamp(2rem, 1.5rem + 2.6vw, 2.75rem);
+  text-wrap: balance;
+}
+.homepage .intro .lead {
+  font-size: var(--t-16);
+  text-wrap: pretty;
+}
+/* the height of the ways to get in, until they are there: what follows must not jump */
+.introwait {
+  min-height: 46rem;
+}
+.features,
+.questions {
+  margin-top: var(--s-5);
+}
+.features ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 var(--s-5);
+}
+.features p,
+.questions p {
+  margin: 0;
+}
+.homepage .getin h3:first-child {
+  margin-top: 0;
+}
+.homepage .getin .gettitle {
+  font: 700 var(--t-20)/1.25 var(--f-display);
+  margin: 0;
+  text-align: center;
 }
 .homehead {
   display: flex;

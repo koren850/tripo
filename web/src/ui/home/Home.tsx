@@ -14,9 +14,10 @@ import { ago } from "../people/ui";
 import { About } from "./About";
 import { TRASH_DAYS, site } from "./api";
 import { TripCard, TripLine, factsOf, nameOf } from "./cards";
+import { Intro } from "./Intro";
 import { BringIn, CopyTrip } from "./Move";
 import { NewTrip, Step } from "./NewTrip";
-import { COLORS, Scene, colorOf } from "./Scene";
+import { Scene, colorOf } from "./Scene";
 import { TripActions, type Act } from "./TripActions";
 import { useTrips, type HomeItem } from "./useTrips";
 import { dayAfter, daysBetween, today } from "./when";
@@ -56,9 +57,6 @@ export default function Home() {
   const hash = useHash();
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
   const first = useRef(hash === ""); // just arrived, and not by a link to a screen of this page
-  useEffect(() => {
-    document.title = BRAND.name;
-  }, []);
   const act: Act = async (work, done) => {
     try {
       await work();
@@ -94,7 +92,8 @@ export default function Home() {
   if (SCREENS.includes(screen))
     return page(<NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} />);
 
-  if ((!settled && !here.length) || leave)
+  if (!settled && !here.length && !leave) return page(<Intro />); // most likely a first visit
+  if (leave)
     return page(
       <div className="tgrid" aria-busy="true" aria-label={t("Loading…")}>
         <div className="tcard ghost" />
@@ -106,8 +105,9 @@ export default function Home() {
     return page(
       <>
         {needsKey(host) && <HostSignIn host={host} />}
-        <Scene kind="city" color={COLORS[3]} className="hello" />
-        <GetIn reason="home" />
+        <Intro>
+          <GetIn reason="home" below />
+        </Intro>
         <Foot host={host} isHost={isHost} />
       </>,
     );
@@ -133,8 +133,8 @@ function Page({ wide, onLogo, children }: { wide: boolean; onLogo: () => void; c
   return (
     <div className={`homepage${wide ? " wide" : ""}`}>
       <header className="homebar">
-        <a href="/#trips" onClick={onLogo}>
-          <img src="/favicon.svg" alt="" width="32" height="32" />
+        <a href="/#trips" onClick={onLogo} draggable={false}>
+          <img src="/favicon.svg" alt="" width="32" height="32" draggable={false} />
           {BRAND.name}
         </a>
       </header>
@@ -148,13 +148,25 @@ function Page({ wide, onLogo, children }: { wide: boolean; onLogo: () => void; c
   );
 }
 
+/** Each link carries the name it leads to as its id: accessibility checkers take a link to "#…" for one that jumps within the
+ *  page, and look for what it jumps to. */
 function Foot({ host, isHost }: { host: Host; isHost: boolean }) {
   const t = useT();
   return (
     <footer className="homefoot">
-      {isHost && <a href="/#host">{t("Passkeys and log of this site")}</a>}
-      {!isHost && host.need === "signin" && <a href="/#host">{t("I run this site")}</a>}
-      <a href="/#about">{t("About")}</a>
+      {isHost && (
+        <a id="host" href="/#host">
+          {t("Passkeys and log of this site")}
+        </a>
+      )}
+      {!isHost && host.need === "signin" && (
+        <a id="host" href="/#host">
+          {t("I run this site")}
+        </a>
+      )}
+      <a id="about" href="/#about">
+        {t("About")}
+      </a>
     </footer>
   );
 }

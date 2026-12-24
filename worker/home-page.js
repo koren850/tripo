@@ -1,0 +1,140 @@
+// The page at "/" as a stranger, a search engine or an assistant gets it before the app starts: the app's page with a
+// description, a preview for chats, and the words of lib/home.js in it. Beside it robots.txt, sitemap.xml and llms.txt.
+// Search engines may list this one page, and only when the host says so (PUBLIC_HOME, docs/OPERATIONS.md). Trips never:
+// their pages are served without the Worker, with "noindex" (static/_headers).
+import { BRAND } from "../lib/brand.js";
+import { HOME } from "../lib/home.js";
+
+const say = (text) => text.replaceAll("{app}", BRAND.name);
+const escape = (text) =>
+  say(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+const TITLE = `${BRAND.name}: ${HOME.title.toLowerCase()}`;
+/** What only crawlers may not ask for: nothing there is a page. */
+const NOT_PAGES = ["/api/", "/t/", "/mcp"];
+
+/** Whether the host wants the page at "/" to be found. @param {{PUBLIC_HOME?: string}} env */
+const isPublic = (env) => /^(yes|true|1)$/i.test((env.PUBLIC_HOME || "").trim());
+
+/** What the page is about, in the words of schema.org. @param {string} site */
+function structured(site) {
+  const app = {
+    "@type": "WebApplication",
+    "@id": `${site}/#app`,
+    name: BRAND.name,
+    url: `${site}/`,
+    description: say(HOME.lead),
+    image: `${site}/social.png`,
+    applicationCategory: "TravelApplication",
+    operatingSystem: "Any",
+    browserRequirements: "Requires JavaScript",
+    inLanguage: ["en", "he", "ru", "sk", "uk"],
+    isAccessibleForFree: true,
+    featureList: HOME.features.map(([what, how]) => `${what}: ${say(how)}`),
+  };
+  const questions = {
+    "@type": "FAQPage",
+    "@id": `${site}/#questions`,
+    mainEntity: HOME.questions.map(([question, answer]) => ({
+      "@type": "Question",
+      name: say(question),
+      acceptedAnswer: { "@type": "Answer", text: say(answer) },
+    })),
+  };
+  // "<" is written as \u003c, so that no text can end the script element
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": [app, questions] }).replaceAll("<", "\\u003c");
+}
+
+/** What goes into the page's head. @param {string} site its address, without a slash at the end @param {boolean} open */
+const head = (
+  site,
+  open,
+) => `<meta name="robots" content="${open ? "index,follow,max-image-preview:large" : "noindex,nofollow"}" />
+    <meta name="description" content="${escape(HOME.lead)}" />
+    <link rel="canonical" href="${site}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="${escape(BRAND.name)}" />
+    <meta property="og:title" content="${escape(TITLE)}" />
+    <meta property="og:description" content="${escape(HOME.lead)}" />
+    <meta property="og:url" content="${site}/" />
+    <meta property="og:image" content="${site}/social.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="${escape(`${BRAND.name}, a yellow hippo with red headphones`)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">${structured(site)}</script>`;
+
+const pairs = (list, tag) =>
+  list.map(([one, two]) => `<${tag}><h3>${escape(one)}</h3><p>${escape(two)}</p></${tag}>`).join("");
+/** The words, with the same marks as Intro.tsx, so that nothing jumps when the app takes over. */
+const words = () => `<div class="homepage" id="before-app">
+      <header class="homebar"><a href="/#trips" draggable="false"><img src="/favicon.svg" alt="" width="32" height="32" draggable="false" />${escape(BRAND.name)}</a></header>
+      <main>
+        <div class="intro"><h1>${escape(HOME.title)}</h1><p class="lead">${escape(HOME.lead)}</p></div>
+        <div class="introwait"></div>
+        <section class="features"><h2>${escape(HOME.featuresTitle)}</h2><ul>${pairs(HOME.features, "li")}</ul></section>
+        <section class="questions"><h2>${escape(HOME.questionsTitle)}</h2>${pairs(HOME.questions, "div")}</section>
+      </main>
+    </div>`;
+
+/** The app's page with the words in it. page: dist/index.html. */
+export const fillPage = (page, site, open) =>
+  page
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escape(TITLE)}</title>`)
+    .replace(/<meta name="robots"[^>]*>/, () => head(site, open))
+    .replace('<div id="root"></div>', () => `<div id="root">${words()}</div>`);
+
+const robots = (site, open) =>
+  [
+    "User-agent: *",
+    "Allow: /",
+    ...NOT_PAGES.map((path) => `Disallow: ${path}`),
+    ...(open ? ["", `Sitemap: ${site}/sitemap.xml`] : []),
+    "",
+  ].join("\n");
+
+const sitemap = (site) => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site}/</loc></url></urlset>
+`;
+
+/** The same words for assistants, as Markdown (llmstxt.org). */
+const llms = (site) => `# ${BRAND.name}
+
+> ${say(HOME.lead)}
+
+The trips on this site are private: nothing about them can be read without an invitation.
+
+## ${HOME.featuresTitle}
+
+${HOME.features.map(([what, how]) => `- **${what}:** ${say(how)}`).join("\n")}
+
+## ${HOME.questionsTitle}
+
+${HOME.questions.map(([question, answer]) => `### ${say(question)}\n\n${say(answer)}`).join("\n\n")}
+
+## Pages
+
+- [${BRAND.name}](${site}/): open a trip, or read what the app does
+`;
+
+/** The answer for an address of this file, or null when it is none.
+ *  @param {Request} req @param {{ASSETS: {fetch: (req: Request) => Promise<Response>}, PUBLIC_HOME?: string}} env */
+export async function homePage(req, env) {
+  const { pathname: path, origin: site } = new URL(req.url);
+  const open = isPublic(env);
+  const headers = {
+    "Cache-Control": "public, max-age=0, must-revalidate",
+    ...(open ? { "X-Robots-Tag": "all" } : {}),
+  };
+  const send = (body, type) =>
+    new Response(body, { headers: { ...headers, "Content-Type": `${type}; charset=utf-8` } });
+  if (path === "/") {
+    const page = await env.ASSETS.fetch(new Request(`${site}/`)); // (without the browser's If-None-Match: the page is needed whole)
+    if (!page.ok) return page;
+    return send(fillPage(await page.text(), site, open), "text/html");
+  }
+  if (path === "/robots.txt") return send(robots(site, open), "text/plain");
+  if (path === "/sitemap.xml" && open) return send(sitemap(site), "application/xml");
+  if (path === "/llms.txt" && open) return send(llms(site), "text/plain");
+  return null;
+}

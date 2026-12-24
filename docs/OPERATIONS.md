@@ -57,8 +57,20 @@ Variables of the Worker on Cloudflare. On your computer they stand in the file `
 |---|---|---|---|
 | `SETUP_SECRET` | yes | Opens `/setup`. At least 20 characters; with fewer, setup stays closed | `npm run setup`, or `npx wrangler secret put SETUP_SECRET` |
 | `PHOTO_HOSTS` | no | More sites that assistants may take photos from ([above](#photos-from-other-sites)) | `npx wrangler secret put PHOTO_HOSTS`. (A plain variable from the dashboard is removed by the next `npm run deploy`) |
+| `PUBLIC_HOME` | no | `yes`: search engines may list the page at the site's address ([below](#letting-search-engines-find-your-site)) | `npx wrangler secret put PUBLIC_HOME` |
 
 Everything else is a setting of a trip, in the app: [the list](CONTRACTS.md#settings).
+
+## Letting search engines find your site
+Nothing of a site is listed by search engines, until you say so. Then they, and AI assistants that search the web, may
+list one page: the one at your site's address, which says what the app does and how to get in. **Trips are never
+listed**, whatever you choose here.
+```sh
+npx wrangler secret put PUBLIC_HOME        # type: yes
+```
+With it the site also has `/sitemap.xml` and `/llms.txt`. To be listed sooner, add the address in
+[Google Search Console](https://search.google.com/search-console) and
+[Bing Webmaster Tools](https://www.bing.com/webmasters). To stop it: `npx wrangler secret delete PUBLIC_HOME`.
 
 ## Backups
 Cloudflare keeps the data safe, but not from mistakes, or from an account that gets lost.

@@ -90,6 +90,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | colours, spacing, fonts | `web/src/styles/` |
 | a text, a language | `t("…")` where it stands; `translations/` |
 | the home page, making a trip | `web/src/ui/home/` |
+| what strangers and search engines read at `/` | the words `lib/home.js`; the page `worker/home-page.js`, `web/src/ui/home/Intro.tsx` |
 | export and import | `lib/archive.js`, `worker/routes/archive.js` |
 | what is allowed to load from other sites | `worker/headers.js` and `static/_headers` |
 

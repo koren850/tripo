@@ -4,6 +4,7 @@
 // The address is <site>/mcp with "Authorization: Bearer <token>", or <site>/mcp/<token>.
 import { BRAND } from "../../lib/brand.js";
 import { isObject } from "../../lib/util.js";
+import { ICON } from "./icon.js";
 import { GONE, failed, quoted, settings, stillHere } from "./common.js";
 import { media } from "./tools/media.js";
 import { reading } from "./tools/read.js";
@@ -85,7 +86,13 @@ async function rpc(message, ctx, more) {
       return reply({
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: BRAND.slug, title: BRAND.name, version: "2.0.0" },
+        serverInfo: {
+          name: BRAND.slug,
+          title: BRAND.name,
+          version: "2.0.0",
+          websiteUrl: `${new URL(ctx.url).origin}/`,
+          icons: [{ src: ICON, mimeType: "image/png", sizes: ["96x96"] }],
+        },
         instructions: serverNote(ctx.db),
       });
     }

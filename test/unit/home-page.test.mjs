@@ -1,0 +1,70 @@
+// worker/home-page.js: the page at "/" for strangers and search engines, and the files beside it.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { HOME } from "../../lib/home.js";
+import { RESERVED_SLUGS } from "../../lib/schema.js";
+import { homePage } from "../../worker/home-page.js";
+
+const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+const PAGE = read("web/index.html").replaceAll("%BRAND%", "Tripopotamus");
+const ask = (path, PUBLIC_HOME) =>
+  homePage(new Request(`https://trips.example${path}`), {
+    PUBLIC_HOME,
+    ASSETS: { fetch: async () => new Response(PAGE) },
+  });
+const textOf = async (path, open = "yes") => (await ask(path, open)).text();
+
+test("nothing is listed until the host says so; the words are there either way", async () => {
+  for (const value of [undefined, "", "no"]) {
+    const res = await ask("/", value);
+    const page = await res.text();
+    assert.equal(res.headers.get("X-Robots-Tag"), null, "worker/headers.js then adds noindex");
+    assert.match(page, /<meta name="robots" content="noindex,nofollow"/);
+    assert.ok(page.includes(HOME.title));
+    assert.equal(await ask("/sitemap.xml", value), null);
+    assert.equal(await ask("/llms.txt", value), null);
+    assert.doesNotMatch(await textOf("/robots.txt", value ?? ""), /Sitemap/);
+  }
+});
+test("with PUBLIC_HOME: one title, description, address and heading, and all the words", async () => {
+  const res = await ask("/", "yes");
+  const page = await res.text();
+  assert.equal(res.headers.get("X-Robots-Tag"), "all");
+  assert.doesNotMatch(page, /noindex/);
+  for (const once of [
+    /<title>/g,
+    /<h1>/g,
+    /name="description"/g,
+    /name="robots"/g,
+    /rel="canonical"/g,
+    /property="og:image"/g,
+  ])
+    assert.equal(page.match(once)?.length, 1, String(once));
+  assert.ok(page.includes('<link rel="canonical" href="https://trips.example/" />'));
+  const texts = [HOME.title, HOME.lead, ...HOME.features.flat(), ...HOME.questions.flat()];
+  for (const text of texts) assert.ok(page.includes(text.replace("{app}", "Tripopotamus")), text);
+  assert.doesNotMatch(page, /\{app\}/);
+  assert.match(page, /src="\/src\/main\.tsx"/, "the app still starts");
+});
+test("what it says for machines can be read, and says what the page says", async () => {
+  const [, json] = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(await textOf("/"));
+  const [app, questions] = JSON.parse(json)["@graph"];
+  assert.equal(app.url, "https://trips.example/");
+  assert.deepEqual(
+    questions.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]),
+    HOME.questions,
+  );
+  assert.match(await textOf("/robots.txt"), /Sitemap: https:\/\/trips\.example\/sitemap\.xml/);
+  assert.match(await textOf("/sitemap.xml"), /<loc>https:\/\/trips\.example\/<\/loc>/);
+  assert.match(await textOf("/llms.txt"), /^# Tripopotamus\n/);
+});
+test("no other address is answered here, and trip pages stay hidden", async () => {
+  for (const path of ["/lisbon-2027/", "/home", "/setup"]) assert.equal(await ask(path, "yes"), null);
+  assert.match(PAGE, /<meta name="robots" content="noindex,nofollow"/);
+  assert.match(read("static/_headers"), /\/\*\n(?: {2}.*\n)* {2}X-Robots-Tag: noindex, nofollow/);
+});
+test("the page that phones keep comes from an address no trip can have", () => {
+  const [, path] = /const PAGE = "\/(\w+)"/.exec(read("web/sw.template.js"));
+  assert.ok(RESERVED_SLUGS.includes(path));
+});

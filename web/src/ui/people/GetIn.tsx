@@ -61,18 +61,22 @@ function useOtherTab(active: boolean) {
 /**
  * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
  * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the
- * trip's page is opened.
+ * trip's page is opened. below: it stands under a page's own title, so its headings are one level lower.
  */
 export function GetIn({
   reason = "trip",
   unsent = 0,
   onIn = open,
+  below = false,
 }: {
   reason?: keyof typeof TITLE;
   unsent?: number;
   onIn?: (to: In) => void;
+  below?: boolean;
 }) {
   const t = useT();
+  const Title = below ? "h2" : "h1";
+  const Way = below ? "h3" : "h2";
   const [code, setCode] = useState("");
   const byCode = useWork();
   const byKey = useWork();
@@ -114,8 +118,8 @@ export function GetIn({
   const page = (
     <div className="getin ways">
       <Tripo big />
-      <h1>{t(TITLE[reason])}</h1>
-      <p className="lead">{t("One shared map for the whole trip.")}</p>
+      <Title className="gettitle">{t(TITLE[reason])}</Title>
+      {!below && <p className="lead">{t("One shared map for the whole trip.")}</p>}
       {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
       <form
         className="first"
@@ -124,7 +128,7 @@ export function GetIn({
           withCode();
         }}
       >
-        <h2>{t("I have a code")}</h2>
+        <Way>{t("I have a code")}</Way>
         <label htmlFor="incode">
           {t(
             "On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.",
@@ -148,7 +152,7 @@ export function GetIn({
         </button>
       </form>
       <section>
-        <h2>{t("I’m an owner")}</h2>
+        <Way>{t("I’m an owner")}</Way>
         <p>{t("Owners need no code and no link, only their passkey.")}</p>
         <Wrong text={byKey.problem} />
         <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>
@@ -156,7 +160,7 @@ export function GetIn({
         </button>
       </section>
       <section>
-        <h2>{t("I have an invitation")}</h2>
+        <Way>{t("I have an invitation")}</Way>
         <p>
           {t(
             "Open its link and press “Join the trip”. A personal invitation works once, usually for {n} days. If yours is used up, ask the trip’s owner for a new one.",

@@ -12,6 +12,9 @@ const SHELL = SHELL_NAME + VERSION;
 const WORKER = /^\/(api|t|join|setup|mcp)(\/|$)/;
 const PACK = /^\/assets\/lang-[^/]+\.json$/;
 const PHOTO = /^\/t\/([a-z0-9]+)\/api\/blob\/[0-9a-f]{32}(-s)?$/;
+/** Where the bare app page comes from: an address that no trip can have (lib/schema.js, RESERVED_SLUGS). At "/" the Worker
+ *  adds words for strangers and search engines, which must not flash up in a trip that opens from here. */
+const PAGE = "/home";
 const inflight = new Map(); // photos being fetched right now
 
 /* ---------- a new version: saved whole, or not at all ---------- */
@@ -39,7 +42,7 @@ async function saveShell() {
   await Promise.all(
     list.shell.map(async (path) => {
       // no-cache: the server is asked about every file, but what the page has just loaded doesn't come a second time.
-      const res = await fetch(path, { cache: "no-cache" });
+      const res = await fetch(path === "/" ? PAGE : path, { cache: "no-cache" });
       // A file that isn't there is answered with the app page: that must not be kept under its name.
       if (!res.ok || (path !== "/" && isHtml(res))) throw new Error(`missing: ${path}`);
       if (path === "/") checkPage(await res.clone().text(), list.shell);

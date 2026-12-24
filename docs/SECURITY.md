@@ -42,7 +42,8 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
   (`Origin`, `Sec-Fetch-Site`), besides `SameSite` cookies.
 - **Headers:** a strict Content-Security-Policy (scripts only from the site, no framing; only the map and search hosts
   may be asked). The page `/setup` has one inline script, allowed by its hash; inline styles are allowed. Also HSTS,
-  `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex`. Files are served without running the Worker, so the
+  `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex` (except the home page, if the
+  host [allows it](OPERATIONS.md#letting-search-engines-find-your-site)). Files are served without running the Worker, so the
   list is in two places, and a test checks that both are equal.
 - **Untrusted text** is shown as text, never as HTML. Links are used only if they are `http` or `https`.
 - **Photos** are checked by their first bytes (JPEG, PNG, WebP) and come only from the site itself.

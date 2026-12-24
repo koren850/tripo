@@ -11,9 +11,20 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    // every page address (/, /<slug>/) is the same app page; only these paths run the Worker
+    // every page address (/, /<slug>/) is the same app page; only these paths run the Worker (for "/": worker/home-page.js)
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/t/*", "/join/*", "/setup", "/mcp", "/mcp/*"],
+    "run_worker_first": [
+      "/",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/llms.txt",
+      "/api/*",
+      "/t/*",
+      "/join/*",
+      "/setup",
+      "/mcp",
+      "/mcp/*",
+    ],
   },
   "durable_objects": {
     "bindings": [

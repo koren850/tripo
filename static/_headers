@@ -12,12 +12,22 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   X-Robots-Tag: noindex, nofollow
+# (icons and the preview picture are for others to show too: a chat, an assistant's list of connectors)
 /icon-*
   ! Cache-Control
   Cache-Control: public, max-age=86400
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
 /favicon*
   ! Cache-Control
   Cache-Control: public, max-age=86400
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+/social.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
 /apple-touch-icon.png
   ! Cache-Control
   Cache-Control: public, max-age=86400

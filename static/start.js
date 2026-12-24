@@ -20,7 +20,7 @@
 
   function failed() {
     var root = document.getElementById("root");
-    var started = root && root.firstChild && !root.querySelector("#starting");
+    var started = root && root.firstChild && !root.querySelector("#starting, #before-app"); // (words of worker/home-page.js)
     if (said || !root || started) return;
     said = true;
     var before = countFailure();

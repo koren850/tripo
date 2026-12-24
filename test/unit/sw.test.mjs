@@ -48,7 +48,7 @@ const js = () => new Response("1", { headers: { "content-type": "text/javascript
 /** The files of a version on the server. */
 const site = (v) => ({
   "/precache.json": () => Response.json({ version: v, shell: ["/", `/assets/a-${v}.js`] }),
-  "/": () => html(`<script src="/assets/a-${v}.js"></script>`),
+  "/home": () => html(`<script src="/assets/a-${v}.js"></script>`),
   [`/assets/a-${v}.js`]: js,
 });
 /** Version v of the service worker on this phone. files: the server's; null: no connection. */
@@ -131,13 +131,13 @@ test("installed: every page address opens without a connection; the server's own
     assert.equal(await w.get(path, "navigate"), undefined, path);
 });
 for (const [what, wrong] of /** @type {[string, any][]} */ ([
-  ["the page is a hotel's sign-in page", { "/": () => html("<h1>Welcome to the hotel</h1>") }],
+  ["the page is a hotel's sign-in page", { "/home": () => html("<h1>Welcome to the hotel</h1>") }],
   [
     "everything is a hotel's sign-in page",
-    { "/precache.json": () => html("hotel"), "/": () => html("hotel"), "/assets/a-v2.js": () => html("hotel") },
+    { "/precache.json": () => html("hotel"), "/home": () => html("hotel"), "/assets/a-v2.js": () => html("hotel") },
   ],
   ["the list is of another version", { "/precache.json": site("v1")["/precache.json"] }],
-  ["the page is of another version", { "/": site("v1")["/"] }],
+  ["the page is of another version", { "/home": site("v1")["/home"] }],
   ["a file isn't there", { "/assets/a-v2.js": undefined }],
   ["the server is busy (503)", { "/assets/a-v2.js": () => new Response("", { status: 503 }) }],
   [

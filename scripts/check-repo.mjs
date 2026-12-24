@@ -35,6 +35,7 @@ const IMAGES = new Set([
   "static/favicon.ico 532614433c67e7699b940898c98028bb4b785074",
   "static/favicon.svg a1ca3533a9df72a2e1d00c12dbf419cffbc2eddc",
   "static/icon-192.png 2724f76e1a55bc6bdb464c9c51d3b9c9cf981207",
+  "static/social.png cc1c99083f507386b78c14f0bac3e1936a77f1d6",
   "static/icon-512.png 3e62f1e179ceec40aa9893aaa1687eb4eae4653d",
   "static/icon-maskable-512.png 954070361df81a9e97e9505970c3d78a05c66a3c",
   "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
