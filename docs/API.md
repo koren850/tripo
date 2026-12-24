@@ -46,7 +46,7 @@ text for it. `message` is plain English for developers and assistants. `current`
 | 503 | `unavailable` | Cloudflare could not reach the object, or it failed. This says nothing about the trip: try again later (`Retry-After: 5`) |
 
 ## Routes of the site
-Those below `/api/` and `POST /setup` are in `worker/routes/setup.js` and run in the Registry; the others are in
+Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Registry; the others are in
 `worker/index.js` and `worker/auth.js`. *Host* is a host session that has checked its passkey; *fresh* is one that did
 so in the last five minutes.
 

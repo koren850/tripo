@@ -488,7 +488,7 @@ In `lib/schema.js` unless another file is named.
 | `RATES.device` (`worker/trip/object.js`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
 | `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant |
 | `RATES.search` (the same) | 60 a minute, 1,000 a day | Requests for the history with `q`, `who` or `kind`, because each may read all of it |
-| `TRIES.setup` (`worker/routes/setup.js`) | 10 in 15 minutes | Wrong setup secrets from one internet address |
+| `TRIES.setup` (`worker/host/sign-in.js`) | 10 in 15 minutes | Wrong setup secrets from one internet address |
 | `TRIES.code` (the same) | 10 in 10 minutes | Wrong "add a phone" codes |
 | `TRIES.passkey` (the same) | 30 in 10 minutes | Requests for signing in with a passkey. One sign-in makes two (options and answer), so this is 15 sign-ins that fail or are given up |
 

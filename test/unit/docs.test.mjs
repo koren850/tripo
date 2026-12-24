@@ -20,7 +20,7 @@ import { CONFIG_KEYS } from "../../lib/shared.js";
 
 const { TRIP_ROUTES, HOST_ROUTES, TOOLS, RATES, TRASH_DAYS, MAX_PASSKEYS } = await (async () => ({
   TRIP_ROUTES: (await import("../../worker/trip/object.js")).ROUTES,
-  HOST_ROUTES: (await import("../../worker/routes/setup.js")).ROUTES,
+  HOST_ROUTES: (await import("../../worker/host/handle.js")).ROUTES,
   TOOLS: (await import("../../worker/mcp/server.js")).TOOLS,
   RATES: (await import("../../worker/trip/object.js")).RATES,
   TRASH_DAYS: (await import("../../worker/trip/object.js")).TRASH_DAYS,
@@ -123,7 +123,7 @@ test("CONTRACTS: the limits, with their values", () => {
   );
   const HOURS = constant("routes/meet.js", "HOURS");
   const GROUP_USES = constant("trip/people.js", "GROUP_USES");
-  const TRIES = constant("routes/setup.js", "TRIES");
+  const TRIES = constant("host/sign-in.js", "TRIES");
   const minutes = (ms) => `${ms / 60_000} minutes`;
   const range = (l) => `${l.min} to ${l.max}, normally ${l.default}`;
   const want = {

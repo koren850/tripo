@@ -1,4 +1,11 @@
-// Finds the handler for a method and path. Used for a trip's API (worker/trip/object.js) and the host's (worker/routes/setup.js).
+// Finds who answers: the object of a trip or of the site, and in it the handler for a method and path. Used for a trip's
+// API (worker/trip/object.js) and the host's (worker/host/handle.js).
+
+/** The object of a trip. (any: TypeScript gives up on the types of calls between objects.)
+ *  @param {Pick<import("./index.js").Env, "TRIP">} env @param {string} tripId @returns {any} */
+export const tripObject = (env, tripId) => env.TRIP.get(env.TRIP.idFromName(tripId));
+/** The one object that knows all trips. @param {Pick<import("./index.js").Env, "REGISTRY">} env */
+export const registryObject = (env) => env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
 
 /** {"PATCH doc/:col/:id": handler} → a list to search, most exact first: people/x before people/:id.
  *  @template H @param {Record<string, H>[]} modules */

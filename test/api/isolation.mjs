@@ -122,7 +122,6 @@ test("making a trip", async () => {
 /* ---------- one trip never opens another ---------- */
 /** Every route of a trip, read from the code, so that a new one is covered too. */
 const ROUTES = readdirSync("worker/routes")
-  .filter((f) => !f.startsWith("setup"))
   .flatMap((f) => [
     ...readFileSync(`worker/routes/${f}`, "utf8")
       .replace(/^\/\/.*$/gm, "")

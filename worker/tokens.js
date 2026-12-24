@@ -1,4 +1,5 @@
-// Random secrets, their hashes, and cookies. For a trip and for the Registry (the host's sessions and connector tokens).
+// Random secrets, their hashes, and cookies. For a trip (sessions, invitations, connector tokens) and for the Registry
+// (the host's sessions, codes).
 import { CODE } from "../lib/schema.js";
 import { toHex } from "../lib/util.js";
 
@@ -39,6 +40,10 @@ export function readCode(text) {
 
 /* ---------- cookies ---------- */
 const YEAR = 365 * 86_400; // in seconds; renewed while the device is used. Browsers allow at most 400 days
+/** No browser keeps a cookie longer, so a session that was not used for so long is of no use. */
+export const COOKIE_DAYS = 400;
+/** How often it is written down that a session, or an assistant's address, is in use. Its cookie is renewed then too. */
+export const TOUCH_MS = 15 * 60_000;
 const FLAGS = "Path=/; Secure; HttpOnly; SameSite=Lax"; // __Host- names need Secure and Path=/, and no Domain
 /** A cookie the request brings, or null. @param {Request} req @param {string} name @returns {string | null} */
 export function readCookie(req, name) {

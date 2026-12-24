@@ -1,10 +1,10 @@
 // The Registry: one Durable Object for the whole install. It knows the list of trips and their page addresses, the host
 // (passkeys, sessions), the "add this phone" codes, the challenges for signing in without an address, and how often
-// someone guessed wrong. Its routes are in worker/routes/setup.js; the methods below are for the trips and the front door.
+// someone guessed wrong. Its routes are in worker/host/; the methods below are for the trips and the front door.
 // The trip's own object is the truth about a trip; name and status here are a copy.
 import { DurableObject } from "cloudflare:workers";
-import { REGISTRY_SQL, fail } from "../lib/schema.js";
-import { freeSlug, handle } from "./routes/setup.js";
+import { REGISTRY_SQL, fail, okSlug, suggestSlug } from "../lib/schema.js";
+import { handle } from "./host/handle.js";
 import { doDb } from "./trip/db.js";
 import { runMigrations } from "./trip/migrations.js";
 
@@ -64,11 +64,22 @@ export class Registry extends DurableObject {
    *  @param {string} id @param {{name?: string, city?: string, start?: string, status: string, deletedAt: number | null}} o */
   report(id, { name, city, start, status, deletedAt }) {
     if (!this.trip(id) && status !== "deleted")
-      this.add({ id, slug: freeSlug(this, city || name, start), name: name || "", now: Date.now() });
+      this.add({ id, slug: this.freeSlug(city || name, start), name: name || "", now: Date.now() });
     const trip = this.trip(id);
     if (!trip) return;
     if (name) this.setName(id, name);
     if (trip.status !== status || trip.deleted_at !== deletedAt) this.setStatus(id, status, deletedAt);
+  }
+  /**
+   * The address suggested for a trip, or with -2, -3… Never one that still leads to another trip.
+   * @param {string | undefined} city @param {string | undefined} start its first day
+   */
+  freeSlug(city, start) {
+    const suggested = suggestSlug(city, start);
+    for (let n = 1; ; n++) {
+      const slug = n === 1 ? suggested : `${suggested.slice(0, 35)}-${n}`;
+      if (okSlug(slug) && !this.find(slug)) return slug;
+    }
   }
   /** Whether a trip has this address now (an old one of another trip may be taken). @param {string} slug @param {string} [but] */
   taken(slug, but = "") {

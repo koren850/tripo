@@ -18,7 +18,7 @@ import {
 } from "./helpers.mjs";
 
 const { ROUTES: TRIP } = await import("../../worker/trip/object.js");
-const { ROUTES: HOST } = await import("../../worker/routes/setup.js");
+const { ROUTES: HOST } = await import("../../worker/host/handle.js");
 const { TOOLS } = await import("../../worker/mcp/server.js");
 const names = (table) => table.map((r) => `${r.method} ${r.parts.join("/")}`).sort();
 const MARK = "Hidden cove"; // in the trip's title and its place: no refusal may show it
