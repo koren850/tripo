@@ -92,9 +92,12 @@ export function HostSignIn({
   const signIn = async () => {
     const to = await byKey.run(() =>
       passkeySignIn().catch((e) => {
-        throw e.code === "old_passkey"
-          ? new Problem("said", t("This passkey isn’t used here any more. Try another one, or use the setup secret."))
-          : e;
+        if (e.code === "old_passkey")
+          throw new Problem(
+            "said",
+            t("This passkey isn’t used here any more. Try another one, or use the setup secret."),
+          );
+        throw e;
       }),
     );
     if (to?.host) await host.reload();
@@ -103,16 +106,15 @@ export function HostSignIn({
   const recover = async () => {
     const ok = await bySecret.run(() =>
       call("POST", "/setup", { secret: secret.trim() }).catch((e) => {
-        throw e.code === "unauthorized"
-          ? new Problem("said", t("That isn’t the setup secret."))
-          : e.code === "forbidden"
-            ? new Problem(
-                "said",
-                t(
-                  "This site has no setup secret yet, or it’s too short. Set SETUP_SECRET, at least 20 characters, with: npx wrangler secret put SETUP_SECRET",
-                ),
-              )
-            : e;
+        if (e.code === "unauthorized") throw new Problem("said", t("That isn’t the setup secret."));
+        if (e.code === "forbidden")
+          throw new Problem(
+            "said",
+            t(
+              "This site has no setup secret yet, or it’s too short. Set SETUP_SECRET, at least 20 characters, with: npx wrangler secret put SETUP_SECRET",
+            ),
+          );
+        throw e;
       }),
     );
     if (ok) {

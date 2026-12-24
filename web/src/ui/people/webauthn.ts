@@ -15,6 +15,7 @@ export type GetOptions = Omit<PublicKeyCredentialRequestOptions, "challenge" | "
   allowCredentials: Descriptor[];
 };
 
+/* Bytes travel as base64url: base64 with - and _ in place of + and /, and no = at the end. */
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const text = (b: ArrayBuffer) =>
   btoa(Array.from(new Uint8Array(b), (x) => String.fromCharCode(x)).join(""))
@@ -84,21 +85,15 @@ export async function askKey(o: GetOptions) {
   });
 }
 
-/** What a new passkey is called in the list: the kind of device it was made on. */
-export function deviceKind(ua = navigator.userAgent) {
-  return /iPhone/.test(ua)
-    ? "iPhone"
-    : /iPad/.test(ua)
-      ? "iPad"
-      : /Android/.test(ua)
-        ? "Android"
-        : /Mac OS X/.test(ua)
-          ? "Mac"
-          : /Windows/.test(ua)
-            ? "Windows"
-            : /CrOS/.test(ua)
-              ? "Chromebook"
-              : /Linux/.test(ua)
-                ? "Linux"
-                : "";
-}
+/** What to look for in the browser's description of itself, in this order: an iPhone's also says "Mac OS X", Android's "Linux". */
+const DEVICES: [RegExp, string][] = [
+  [/iPhone/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/Android/, "Android"],
+  [/Mac OS X/, "Mac"],
+  [/Windows/, "Windows"],
+  [/CrOS/, "Chromebook"],
+  [/Linux/, "Linux"],
+];
+/** What a new passkey is called in the list: the kind of device it was made on. "" when it can't be told. */
+export const deviceKind = (ua = navigator.userAgent) => DEVICES.find(([pattern]) => pattern.test(ua))?.[1] ?? "";

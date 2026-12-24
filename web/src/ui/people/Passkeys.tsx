@@ -4,7 +4,7 @@ import { t as tt, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { Problem, tripKeys, why, type KeyApi, type PasskeyRow } from "./api";
 import { Dialog, checkKey, sure } from "./sure";
-import { Wrong, ago, useWork } from "./ui";
+import { ConfirmBox, Wrong, ago, useWork } from "./ui";
 import { createKey, deviceKind, type CreateOptions } from "./webauthn";
 
 /** Make a passkey on this device and save it on the server. Meanwhile the last check may have become too old: then it is asked
@@ -101,13 +101,15 @@ export function PasskeyPrompt(p: Need) {
   );
 }
 
+/** A passkey that is being added: the server's options for it, and when they came. */
+type Adding = { at: number; options: CreateOptions };
 /** Your passkeys: listed, one more, removed (never the last one). */
 export function Passkeys({ keys }: { keys: KeyApi }) {
   const t = useT();
   const { busy, problem, run } = useWork();
   const [list, setList] = useState<PasskeyRow[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [adding, setAdding] = useState<{ at: number; options: CreateOptions } | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const load = useCallback(
     () =>
@@ -124,6 +126,22 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
     load();
   }, [load]);
   const ask = () => sure(keys, () => keys.options("create")); // the server takes an answer for five minutes: later it is asked again
+  const begin = async () => {
+    const options = await run(ask);
+    setAdding(options && { at: Date.now(), options });
+  };
+  const create = async ({ at, options }: Adding) => {
+    await run(async () => {
+      await makeKey(keys, Date.now() - at < LIMITS.challengeMs / 2 ? options : await ask());
+      return true;
+    }, t("Passkey added"));
+    setAdding(null);
+    load();
+  };
+  const remove = async (k: PasskeyRow) => {
+    if (await run(() => sure(keys, () => keys.remove(k.id)), t("Passkey removed"))) setRemoving(null);
+    load();
+  };
   const name = (k: PasskeyRow) => k.label || tt("Passkey");
   return (
     <section className="pblock">
@@ -155,29 +173,18 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
               </button>
             )}
             {removing === k.id && (
-              <div className="rollbox">
-                <p className="small">
-                  {t(
-                    "This passkey will stop working here. Delete it from that device’s passwords too, so that it isn’t offered any more.",
-                  )}
-                </p>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn small-btn danger"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await run(() => sure(keys, () => keys.remove(k.id)), t("Passkey removed"))) setRemoving(null);
-                      load();
-                    }}
-                  >
-                    {t("Remove it")}
-                  </button>
-                  <button type="button" className="btn small-btn" onClick={() => setRemoving(null)}>
-                    {t("Keep")}
-                  </button>
-                </div>
-              </div>
+              <ConfirmBox
+                danger
+                yes={t("Remove it")}
+                no={t("Keep")}
+                busy={busy}
+                onYes={() => remove(k)}
+                onNo={() => setRemoving(null)}
+              >
+                {t(
+                  "This passkey will stop working here. Delete it from that device’s passwords too, so that it isn’t offered any more.",
+                )}
+              </ConfirmBox>
             )}
           </li>
         ))}
@@ -185,45 +192,15 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
       <Wrong text={problem} />
       {/* Two presses: Safari wants one for each time it asks for a face or fingerprint. */}
       {!adding ? (
-        <button
-          type="button"
-          className="btn"
-          disabled={busy || !list}
-          onClick={async () => {
-            const options = await run(ask);
-            setAdding(options && { at: Date.now(), options });
-          }}
-        >
+        <button type="button" className="btn" disabled={busy || !list} onClick={begin}>
           {t("Add a passkey…")}
         </button>
       ) : (
-        <div className="rollbox">
-          <p className="small">
-            {t(
-              "Your browser asks where to keep it: this device, another phone (it shows a QR code to scan) or a security key.",
-            )}
-          </p>
-          <div className="row">
-            <button
-              type="button"
-              className="btn small-btn primary"
-              disabled={busy}
-              onClick={async () => {
-                await run(async () => {
-                  await makeKey(keys, Date.now() - adding.at < LIMITS.challengeMs / 2 ? adding.options : await ask());
-                  return true;
-                }, t("Passkey added"));
-                setAdding(null);
-                load();
-              }}
-            >
-              {t("Create the passkey")}
-            </button>
-            <button type="button" className="btn small-btn" onClick={() => setAdding(null)}>
-              {t("Cancel")}
-            </button>
-          </div>
-        </div>
+        <ConfirmBox yes={t("Create the passkey")} busy={busy} onYes={() => create(adding)} onNo={() => setAdding(null)}>
+          {t(
+            "Your browser asks where to keep it: this device, another phone (it shows a QR code to scan) or a security key.",
+          )}
+        </ConfirmBox>
       )}
     </section>
   );

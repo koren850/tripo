@@ -2,7 +2,7 @@
 // the same whether or not there is a trip at this address, so nobody can find out which trips exist.
 import { useEffect, useState } from "react";
 import { keepPlaceLink } from "../../lib/placelink";
-import { useT } from "../../i18n";
+import { tk, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { Problem, call } from "./api";
 import { Tripo } from "../Tripo";
@@ -27,27 +27,15 @@ const open = (to: In) => {
   else location.assign(path);
 };
 
-/**
- * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
- * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the trip's page is opened.
- */
-export function GetIn({
-  reason = "trip",
-  unsent = 0,
-  onIn = open,
-}: {
-  reason?: "signed-out" | "trip" | "home";
-  unsent?: number;
-  onIn?: (to: In) => void;
-}) {
-  const t = useT();
-  const [code, setCode] = useState("");
-  const byCode = useWork();
-  const byKey = useWork();
-  useEffect(keepPlaceLink, []);
-  // Signed in meanwhile in another tab of this browser: then the trip opens here too.
+const TITLE = {
+  "signed-out": tk("You’re signed out"),
+  trip: tk("Sign in to see this trip"),
+  home: tk("Open your trip"),
+};
+/** Signed in meanwhile in another tab of this browser: then the trip opens here too. */
+function useOtherTab(active: boolean) {
   useEffect(() => {
-    if (reason === "home") return;
+    if (!active) return;
     let asking = false; // coming back gives two events, and one question is enough
     const look = () => {
       if (asking || document.visibilityState !== "visible") return;
@@ -67,7 +55,28 @@ export function GetIn({
       document.removeEventListener("visibilitychange", look);
       removeEventListener("focus", look);
     };
-  }, [reason]);
+  }, [active]);
+}
+
+/**
+ * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
+ * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the trip's page is opened.
+ */
+export function GetIn({
+  reason = "trip",
+  unsent = 0,
+  onIn = open,
+}: {
+  reason?: keyof typeof TITLE;
+  unsent?: number;
+  onIn?: (to: In) => void;
+}) {
+  const t = useT();
+  const [code, setCode] = useState("");
+  const byCode = useWork();
+  const byKey = useWork();
+  useEffect(keepPlaceLink, []);
+  useOtherTab(reason !== "home");
   const withCode = async () => {
     const to = await byCode.run(() =>
       call<In>("POST", "/api/code", { code }).catch((e) => {
@@ -104,13 +113,7 @@ export function GetIn({
   const page = (
     <div className="getin ways">
       <Tripo big />
-      <h1>
-        {reason === "signed-out"
-          ? t("You’re signed out")
-          : reason === "home"
-            ? t("Open your trip")
-            : t("Sign in to see this trip")}
-      </h1>
+      <h1>{t(TITLE[reason])}</h1>
       <p className="lead">{t("One shared map for the whole trip.")}</p>
       {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
       <form
