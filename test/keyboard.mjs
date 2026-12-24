@@ -539,7 +539,7 @@ ok(
 ok("the map says where the saved part begins", await W.says(".nomap", "Zoom in"));
 await W.p.evaluate(() => /** @type {any} */ (window).__map.setView([45.05, 9.7], 11, { animate: false }));
 ok(
-  "what says where the saved map begins goes away closer in",
+  "closer in, the hint about the saved part of the map goes away",
   await W.gone(".nomap"),
   await W.p.evaluate(
     () => `zoom ${/** @type {any} */ (window).__map.getZoom()}: ${document.querySelector(".nomap")?.textContent || ""}`,

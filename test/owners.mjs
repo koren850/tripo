@@ -51,7 +51,7 @@ ok(
 await addCategory(B, "Bakeries B");
 await B.click("#catSave");
 ok(
-  "from “Take theirs” on, both owners' categories can be saved",
+  "after “Take theirs” and adding it again, both owners' categories are saved",
   await until(async () => (await names()).includes("Viewpoints A") && (await names()).includes("Bakeries B")),
   (await names()).join(),
 );

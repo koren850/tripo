@@ -65,12 +65,12 @@ ok(
     (await box("Delete places").evaluate((e) => e === document.activeElement)),
 );
 ok(
-  "the keyboard turned on only that one switch",
+  "the switch turned on by keyboard allows deleting, and nothing else",
   (await mcp("update_trip_config", { city: "Porto" })).isError &&
     !(await mcp("delete_place", { id: "sample-1" })).isError,
 );
 await sleep(300);
-ok("the focus stays on the switch after the settings came back", await box("Delete places").isChecked());
+ok("the switch stays on after the settings came back", await box("Delete places").isChecked());
 const low = await A.p.evaluate(() =>
   [...document.querySelectorAll("#assistants button, #assistants .pcheck")]
     .map((e) => [e.textContent, e.getBoundingClientRect().height])

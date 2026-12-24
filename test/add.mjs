@@ -400,7 +400,7 @@ ok(
     (await A.says("#i-rows li:nth-child(4)", "Twice in this file")) &&
     (await A.says("#i-rows li:nth-child(5)", "Outside the trip’s map")),
 );
-ok("repeated places are marked in the preview too", (await small()) === "", await small());
+ok("everything to press in the preview is at least 44 px high", (await small()) === "", await small());
 ok("nothing is added by looking", (await places()) === n0);
 await p.locator("#i-rows input").nth(4).uncheck();
 await p.locator(".groups select").last().selectOption("shopping/books");

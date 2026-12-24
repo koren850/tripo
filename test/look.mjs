@@ -184,7 +184,7 @@ ok(
   `${before[0]} → ${await still.at()}`,
 );
 ok(
-  "the map doesn't go to a new place when its person has moved it",
+  "the map stays where its person has moved it, also when the first place arrives",
   (await moved.at()) === before[1],
   `${before[1]} → ${await moved.at()}`,
 );

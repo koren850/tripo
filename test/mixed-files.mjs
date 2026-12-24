@@ -106,7 +106,7 @@ for (const [what, old] of /** @type {[string, (p: string) => boolean][]} */ ([
     await a.waitForTimeout(2000);
   }
   ok(
-    `${what}: the service worker is there in the end`,
+    `${what}: a service worker looks after the page in the end`,
     await until(() => a.evaluate(() => !!navigator.serviceWorker.controller)),
   );
   await a.context().setOffline(true);
@@ -189,7 +189,7 @@ for (const [what, gone] of /** @type {[string, RegExp][]} */ ([
       () => false,
     ),
   );
-  ok(`${what}: the page starts by itself as soon as they are there`, await started(b, 30_000));
+  ok(`${what}: the page starts by itself as soon as it is`, await started(b, 30_000));
   await b.context().close();
 }
 missing = (p) => /\/assets\/index-[^/]+\.js$/.test(p);

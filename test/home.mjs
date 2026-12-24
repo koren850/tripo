@@ -342,9 +342,9 @@ ok(
   (await H.texts("#starter li")).join(" | "),
 );
 await H.clickText("#starter button", /Invite the others/);
-ok("the first steps lead to where each is done", await H.has(".addperson, #assistants"));
+ok("a first step leads to where it is done", await H.has(".addperson, #assistants"));
 await H.back();
-ok("Back leads from where a first step is done to the list again", await H.has("#starter"));
+ok("Back from a first step leads to the list again", await H.has("#starter"));
 
 /* ---------- answers that get lost while a trip is made ---------- */
 const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);

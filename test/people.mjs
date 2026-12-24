@@ -88,7 +88,7 @@ await M.openPlace("tasca");
 await M.click("#tDone");
 ok("a member marks a place done", await until(async () => (await get(t, "places", "tasca")).data.done === true));
 ok(
-  "a member may not change more than done",
+  "a member may not change a place's name or add one",
   (await M.api("PATCH", "doc/places/tasca", { name: "Mine" })).status === 403 && !(await M.count("#addBtn")),
 );
 

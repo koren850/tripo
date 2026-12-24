@@ -305,7 +305,7 @@ await cdp.send("Network.emulateNetworkConditions", {
   downloadThroughput: 1.6e6 / 8,
   uploadThroughput: 750e3 / 8,
 });
-await work("…sent when it is back", async () =>
+await work("sent when the connection is back", async () =>
   writes(async () => {
     await D.ctx.setOffline(false);
     await none();

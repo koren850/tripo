@@ -153,7 +153,7 @@ ok("a position that is only roughly known is no start for distances", (await fro
 ok("the map shows the whole circle that a rough position may be in", rough.zoom < 13.5, `zoom ${rough.zoom}`);
 await gps(G, ...SPOT, 20);
 await sleep(300);
-ok("the circle goes when the position is exact", (await from()) !== stay, await from());
+ok("distances start from the phone once its position is exact", (await from()) !== stay, await from());
 await G.click("#locBtn");
 
 /* ---------- meeting points ---------- */
@@ -358,7 +358,7 @@ ok(
   (await D.p.evaluate(() => /** @type {any} */ (window).__homes)).join() === "second",
   (await D.p.evaluate(() => /** @type {any} */ (window).__homes)).join(),
 );
-ok("the day of the trip changes by the trip's clock too", (await day()).includes("Day 3 of 7"), await day());
+ok("the day of the trip goes by the trip's clock too", (await day()).includes("Day 3 of 7"), await day());
 await D.p.clock.fastForward((18 * 60 - 1) * 60_000);
 await D.p.clock.runFor(3 * 60_000); // (to two minutes past midnight in Auckland, which put its clock back that night)
 ok(
