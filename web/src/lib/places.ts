@@ -42,8 +42,12 @@ export const stayKind = (p: Place | string) => {
   const k = typeof p === "string" ? p : p.stayType || "";
   return k === "airbnb" ? "Airbnb" : own(KINDS, k) ? t(KINDS[k]) : t("stay");
 };
+let days: Intl.DateTimeFormat | null = null, daysOf: string | undefined; // kept: this is asked at every change of the trip
 /** Today in the trip's time zone, "YYYY-MM-DD". */
-export const tripToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TRIP.tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const tripToday = () => {
+  if (!days || !TRIP.tz || daysOf !== TRIP.tz) { daysOf = TRIP.tz; days = new Intl.DateTimeFormat("en-CA", { timeZone: TRIP.tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" }); } // (without one: the phone's, which may travel)
+  return days.format(new Date());
+};
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The stay of a person (me: their id): among the stays listing them as a guest (or, if none does, all stays), the one they're in
  *  today when stays have dates (from = check-in, to = check-out day); else a stay without dates; else the next one
@@ -256,9 +260,16 @@ export const walk = (p: Place) => {
   const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(o.lat)) * Math.cos(r(p.lat)) * Math.sin(dLo / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a)) * 1.3;
 };
+/** Kept, because making one costs more than drawing a card, and every card has a number. */
+const formats = new Map<string, Intl.NumberFormat>();
+function number(v: number, digits: number) {
+  const key = `${locale()} ${digits}`, f = formats.get(key) || new Intl.NumberFormat(locale(), { maximumFractionDigits: digits });
+  formats.set(key, f);
+  return f.format(v);
+}
 const dist = (m: number) => {
   const mi = TRIP.units === "mi", v = mi ? m / 1609.344 : m / 1000;
-  const n = v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 });
+  const n = number(v, v < 10 ? 1 : 0);
   return mi ? t("{n} mi", { n }) : t("{km} km", { km: n });
 };
 /** Too near for a number. */

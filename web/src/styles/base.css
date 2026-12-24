@@ -14,6 +14,7 @@ a{color:var(--accent)}
 #app{position:fixed;inset:0}
 .leaflet-container{font:inherit}
 /* sheet */
+@property --ty{syntax:"*";inherits:false}
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:700;background:var(--panel);border-radius:var(--r-3) var(--r-3) 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;height:calc(100% - env(safe-area-inset-top,0px) - 56px);transform:translateY(var(--ty,55%));transition:transform var(--slide) var(--ease);will-change:transform;padding-bottom:env(safe-area-inset-bottom,0px)}
 .sheet.dragging{transition:none}
 .grab{cursor:grab;touch-action:none;flex:0 0 auto}
@@ -37,6 +38,7 @@ a{color:var(--accent)}
 .seg button{min-height:44px;border:0;background:transparent;padding:var(--s-1) var(--s-3);border-radius:var(--r-1);font-size:var(--t-14);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
 .scroll{overflow-y:auto;flex:1;min-height:0;padding:0 max(16px,env(safe-area-inset-right,0px)) var(--s-5) max(16px,env(safe-area-inset-left,0px));overscroll-behavior:contain}
+.scroll{--vis:0px;--ty:0px} /* not used in here: without its own values, the style of every card is worked out again at each step of a dragged drawer */
 @media (min-width:860px){
   .sheet{transform:none!important;left:max(12px,env(safe-area-inset-left,0px));right:auto;top:calc(env(safe-area-inset-top,0px) + 64px);bottom:12px;width:410px;height:auto!important;border-radius:var(--r-3)}
   .sheethead{padding-top:var(--s-3);cursor:auto;touch-action:auto}
