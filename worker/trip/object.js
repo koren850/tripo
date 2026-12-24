@@ -1,14 +1,15 @@
 // One trip: a Durable Object, named by the trip's id, that holds the trip's data, photos, people, sessions and sockets.
 // Every request about the trip ends up here (worker/index.js forwards it). This file opens the database, checks who is
-// asking and whether the trip takes changes, finds the route, and owns the sockets and the one alarm.
+// asking and whether the trip takes changes, finds the route, and owns the one alarm. Beside it: live-sockets.js, and
+// rates.js, how often a device may ask.
 import { DurableObject } from "cloudflare:workers";
-import { BRAND } from "../../lib/brand.js";
-import { STATUSES, actingRole, fail } from "../../lib/schema.js";
+import { STATUSES, fail, parseToken } from "../../lib/schema.js";
 import { DAY_MS } from "../../lib/util.js";
-import { authenticate, join, renewCookie, signInWithCode, signInWithPasskey } from "../auth.js";
+import { authenticate, renewCookie, signInWithCode, signInWithPasskey } from "../auth.js";
 import { answer, refuse } from "../http.js";
+import { join } from "../join.js";
 import { mcp } from "../mcp/server.js";
-import { match, table } from "../router.js";
+import { match, registryObject, table } from "../router.js";
 import * as activity from "../routes/activity.js";
 import * as admin from "../routes/admin.js";
 import * as archive from "../routes/archive.js";
@@ -16,6 +17,7 @@ import * as doc from "../routes/doc.js";
 import * as docs from "../routes/docs.js";
 import * as invites from "../routes/invites.js";
 import * as live from "../routes/live.js";
+import { manifestOf } from "../routes/manifest.js";
 import * as me from "../routes/me.js";
 import * as media from "../routes/media.js";
 import * as meet from "../routes/meet.js";
@@ -23,29 +25,25 @@ import * as passkeys from "../routes/passkeys.js";
 import * as people from "../routes/people.js";
 import * as restore from "../routes/restore.js";
 import * as slug from "../routes/slug.js";
+import { tokenInPath } from "../tokens.js";
+import { HOST, purgeAccess } from "./access-log.js";
 import { doDb, getMeta, setMeta } from "./db.js";
+import { LiveSockets } from "./live-sockets.js";
 import { createTrip, openTrip } from "./migrations.js";
-import { HOST, firstOwner, ownerInvite, purgeAccess } from "./people.js";
+import { firstOwner, ownerInvite } from "./invites.js";
+import { RATES, Rates } from "./rates.js";
 import { purgeOps, read, write } from "./store.js";
 
 /**
  * @typedef {import("../../lib/schema.js").Actor} Actor
  * @typedef {import("../../lib/schema.js").Ctx} Ctx
  * @typedef {import("../../lib/schema.js").Failure} Failure
- * @typedef {import("../../lib/schema.js").LiveMessage} LiveMessage
  */
 /** What a trip says about itself to a device that is signed in: for the list of trips on its home screen.
  *  @typedef {{id: string, status: string, name: string, renew: boolean, city?: string, start?: string, end?: string, color?: string, preset?: string, local?: object, role?: string, person?: string}} Card */
 
+export { RATES };
 export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
-/** How much one device or connector may do in a minute and in a day: changes (a change writes about 10 rows, and the free
- *  plan has 100,000 a day for all trips together), an assistant's tool calls, and searches of the history (each may read
- *  all of it). The app keeps a change that is refused and sends it later. */
-export const RATES = {
-  device: { minute: 300, day: 5000 },
-  assistant: { minute: 600, day: 5000 },
-  search: { minute: 60, day: 1000 },
-};
 
 /* ---------- routes ---------- */
 /** Every route of a trip, under /t/<id>/api/. A new file in worker/routes/ is added here. */
@@ -74,20 +72,19 @@ const WORKS_WHEN_LOCKED = new Set([
 /** One trip. Cloudflare makes the object when a request for its id comes, and lets it sleep when none do: nothing that
  *  matters may be only in memory. */
 export class Trip extends DurableObject {
-  /** Counts for RATES. Lost when the object sleeps, which is fine: what never stops asking keeps it awake.
-   *  @type {Map<string, {n: number, until: number}>} */
-  counts = new Map();
+  /** How often each device and assistant asked: worker/trip/rates.js. */
+  rates = new Rates();
   constructor(ctx, env) {
     super(ctx, env);
     this.db = doDb(ctx.storage);
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong")); // without waking the object
+    this.sockets = new LiveSockets(ctx, this.db);
   }
   /** Always set, because the object is always reached by name; also in alarms. */
   get tripId() {
     return /** @type {string} */ (this.ctx.id.name);
   }
   get registry() {
-    return this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry"));
+    return registryObject(this.env);
   }
   /** Whether there is such a trip (its tables brought up to date). Writes nothing when there isn't. */
   open() {
@@ -102,7 +99,7 @@ export class Trip extends DurableObject {
     const exists = this.open();
     const isDeleted = () => getMeta(db, "status") === "deleted";
     if (top === "join") {
-      const secret = (second || "").split(/~|%7e/i)[1] || "";
+      const secret = parseToken(tokenInPath(second))?.secret || "";
       const openDb = exists && !isDeleted() ? db : null;
       return join(req, { db: openDb, env: this.env, tripId, secret, now, broadcast: this.broadcast });
     }
@@ -131,14 +128,14 @@ export class Trip extends DurableObject {
       broadcast: this.broadcast,
       env: this.env,
       registry: this.registry,
-      accept: (hello, watches) => this.accept(actor, hello, watches),
+      accept: (hello, watches) => this.sockets.accept(actor, hello, watches),
       saveCode: (code) => this.registry.saveCode(code),
     };
   }
 
   /** /mcp and /mcp/<token>. @param {Request} req @param {Ctx} ctx */
   async callConnector(req, ctx) {
-    const tooMany = () => this.tooMany("assistant", ctx.actor.id, ctx.now);
+    const tooMany = () => this.rates.isOver("assistant", ctx.actor.id, ctx.now);
     return tooMany() ? refuse("rate_limited") : mcp(req, { ...ctx, tooMany });
   }
 
@@ -158,9 +155,9 @@ export class Trip extends DurableObject {
   refusal(req, { db, actor, now }, route, status) {
     const who = actor.sessionId || actor.id;
     const isSearch = route === "GET activity" && /[?&](q|who|kind)=[^&]/.test(new URL(req.url).search);
-    if (isSearch && this.tooMany("search", who, now)) return fail("rate_limited");
+    if (isSearch && this.rates.isOver("search", who, now)) return fail("rate_limited");
     if (req.method === "GET" || route === "POST pack") return null;
-    if (this.tooMany("device", who, now)) return fail("rate_limited");
+    if (this.rates.isOver("device", who, now)) return fail("rate_limited");
     const isImporting = !!getMeta(db, "importing");
     const isLocked = status !== "active" || isImporting;
     const continuesImport = status === "active" && (route === "POST import" || route === "POST import/token");
@@ -178,131 +175,31 @@ export class Trip extends DurableObject {
     return new Response(res.body, { status: res.status, headers, webSocket: res.webSocket });
   }
 
-  /** Count one more. Whether that is over RATES. @param {keyof typeof RATES} kind @param {string} who @param {number} now */
-  tooMany(kind, who, now) {
-    const isOver = (span, ms) => {
-      const key = `${kind} ${span} ${who}`;
-      let count = this.counts.get(key);
-      if (!count || count.until <= now) {
-        this.forgetOldCounts(now);
-        count = { n: 0, until: now + ms };
-        this.counts.set(key, count);
-      }
-      count.n++;
-      return count.n > RATES[kind][span];
-    };
-    return isOver("minute", 60_000) || isOver("day", DAY_MS); // what the minute refuses doesn't count for the day
-  }
-  forgetOldCounts(now) {
-    if (this.counts.size <= 500) return;
-    for (const [key, count] of this.counts) if (count.until <= now) this.counts.delete(key);
-  }
-
   /** The trip's settings. */
   config() {
     return /** @type {any} */ (read(this.db, "trip", "config")?.data || {});
   }
-  /** The installed app: its name is the trip's. The id never changes, so a new address is not a second app. */
+  /** What a phone needs to install the trip as an app. */
   async manifest() {
-    const config = this.config();
     const listed = await this.registry.trip(this.tripId);
-    const page = listed ? `/${listed.slug}/` : "/";
-    const name = config.title || BRAND.name;
-    const icon = (size, purpose) => ({
-      src: `/icon-${purpose === "maskable" ? "maskable-" : ""}${size}.png`,
-      sizes: `${size}x${size}`,
-      type: "image/png",
-      purpose,
-    });
-    return Response.json(
-      {
-        id: `/t/${this.tripId}/`,
-        name,
-        short_name: (config.city || name).slice(0, 12),
-        start_url: page,
-        scope: page,
-        display: "standalone",
-        background_color: "#0C6B74",
-        theme_color: "#0C6B74",
-        icons: [icon(192, "any"), icon(512, "any"), icon(512, "maskable")],
-      },
-      { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-cache" } },
-    );
+    return manifestOf({ tripId: this.tripId, slug: listed?.slug, config: this.config() });
   }
 
-  /* ---------- sockets: hibernatable, no timers, nothing important in memory ---------- */
-  /** Open one: see Ctx in lib/schema.d.ts. @param {Actor} actor @param {Parameters<Ctx["accept"]>[0]} hello @param {boolean} watches */
-  accept(actor, hello, watches) {
-    const [client, server] = Object.values(new WebSocketPair());
-    this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ personId: actor.id, role: actor.role, sessionId: actor.sessionId, people: watches });
-    /** @type {LiveMessage} */ const first = { type: "hello", ...hello };
-    server.send(JSON.stringify(first));
-    this.presence();
-    return new Response(null, { status: 101, webSocket: client });
-  }
-  /** Tell the open apps. "kick" is not sent: it closes those sessions' sockets. "people" goes only to those that show people.
+  /** Tell the open apps (LiveSockets.broadcast), and the Registry when the trip may have a new name.
    *  @type {Ctx["broadcast"]} */
-  broadcast = (msg, filter = msg.type === "people" ? (client) => client.people : undefined) => {
-    if (msg.type === "kick") return this.kick(msg.sids);
+  broadcast = (msg, filter) => {
     if (msg.type === "epoch" || (msg.type === "doc" && msg.col === "trip" && msg.id === "config")) this.tellName();
-    const text = JSON.stringify(msg);
-    const people = filter && this.signedInPeople();
-    for (const ws of this.ctx.getWebSockets()) {
-      if (!filter) {
-        send(ws, text);
-        continue;
-      }
-      const opened = ws.deserializeAttachment();
-      if (filter({ ...opened, ...people[opened?.sessionId] })) send(ws, text);
-    }
+    this.sockets.broadcast(msg, filter);
   };
-  /** Close the sockets of sessions that have ended. @param {string[]} sids */
-  kick(sids) {
-    for (const ws of this.ctx.getWebSockets())
-      if (sids?.includes(ws.deserializeAttachment()?.sessionId)) sayAndClose(ws, 4001, "signedout");
-    this.presence();
-  }
-  /** Who each session is now, by its id: the role (or an import, the person's id) may have changed since its socket opened. */
-  signedInPeople() {
-    const rows = this.db.all(
-      `SELECT s.id, s.passkey_at, p.id AS person, p.role FROM sessions s JOIN people p ON p.id = s.person_id
-       WHERE s.revoked_at IS NULL`,
-    );
-    return Object.fromEntries(
-      rows.map((/** @type {any} */ row) => [row.id, { personId: row.person, role: actingRole(row, row) }]),
-    );
-  }
-  /** Who is here now, for the apps that show people. */
-  presence() {
-    const sockets = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
-    const clients = sockets.map((ws) => ws.deserializeAttachment());
-    if (!clients.some((client) => client?.people)) return;
-    const people = this.signedInPeople();
-    const unique = (ids) => [...new Set(ids.filter(Boolean))];
-    /** @type {LiveMessage} */
-    const message = {
-      type: "presence",
-      online: unique(clients.map((client) => people[client?.sessionId]?.personId)),
-      devices: unique(clients.map((client) => client?.sessionId)),
-    };
-    const text = JSON.stringify(message);
-    sockets.forEach((ws, i) => {
-      if (clients[i]?.people) send(ws, text);
-    });
-  }
-  /** What an app may say: that it starts or stops showing people. */
+  // The runtime calls these three for the sockets that are open.
   webSocketMessage(ws, msg) {
-    if (msg !== "people:on" && msg !== "people:off") return void ws.close(1008, "unexpected message");
-    ws.serializeAttachment({ ...ws.deserializeAttachment(), people: msg === "people:on" });
-    this.presence();
+    this.sockets.said(ws, msg);
   }
-  /** The runtime answers the close itself. */
   webSocketClose() {
-    this.presence();
+    this.sockets.presence(); // (the runtime answers the close itself)
   }
   webSocketError() {
-    this.presence();
+    this.sockets.presence();
   }
 
   /* ---------- for the front door and the Registry (never reachable from outside) ---------- */
@@ -395,7 +292,7 @@ export class Trip extends DurableObject {
       });
       if (status !== "deleted")
         this.broadcast({ type: "status", status: /** @type {import("../../lib/schema.js").TripStatus} */ (status) });
-      else for (const ws of this.ctx.getWebSockets()) sayAndClose(ws, 4010, "deleted");
+      else this.sockets.closeAll(4010, "deleted");
     }
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + DAY_MS);
     return { ok: true, deleted_at: Number(getMeta(db, "deleted_at")) || null };
@@ -469,20 +366,3 @@ export class Trip extends DurableObject {
 }
 /** What the daily alarm cleans up. */
 const PURGES = [purgeOps, purgeAccess, archive.purgeArchive, meet.purgeMeet, media.purgeUploads];
-
-function send(ws, text) {
-  try {
-    ws.send(text);
-  } catch {
-    /* it is closing */
-  }
-}
-/** Say why before closing: some clients see the close itself only seconds later. */
-function sayAndClose(ws, code, type) {
-  try {
-    ws.send(JSON.stringify({ type }));
-    ws.close(code, type);
-  } catch {
-    /* gone already */
-  }
-}

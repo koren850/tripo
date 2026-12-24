@@ -3,7 +3,8 @@
 import { LIMITS, OP_ID, actingRole, docMessage, fail } from "../lib/schema.js";
 import { isObject } from "../lib/util.js";
 import { newToken } from "./tokens.js";
-import { ownerCheck, sessionOf } from "./trip/people.js";
+import { ownerCheck } from "./trip/people.js";
+import { sessionOf } from "./trip/sessions.js";
 /** @typedef {import("../lib/schema.js").Ctx} Ctx @typedef {import("../lib/schema.js").Failure} Failure */
 
 /* ---------- answers ---------- */

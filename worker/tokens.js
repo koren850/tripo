@@ -27,6 +27,9 @@ export async function newToken(tripId, secret = randomText()) {
   return { token: `${tripId}~${secret}`, hash: await sha256(secret) };
 }
 
+/** The token in an address, after /join/ or /mcp/. Some apps write its ~ as %7E. @param {string} [part] */
+export const tokenInPath = (part) => part?.replace(/%7e/i, "~");
+
 /** An "add this phone" code. The alphabet has 32 letters, so every byte gives one fairly. */
 export const newCode = () =>
   [...crypto.getRandomValues(new Uint8Array(CODE.length))]

@@ -1,0 +1,210 @@
+// The signed-in devices of a trip's people: finding the session, opening and ending one, how many a person may have, and
+// the "add this phone" codes, which end with the session that made them. Synchronous, no I/O besides db. Who is asking,
+// from a cookie to a session: worker/auth.js. The rules: docs/CONTRACTS.md, "Sessions and devices".
+import { fail } from "../../lib/schema.js";
+import { randomText } from "../tokens.js";
+import { logAccess } from "./access-log.js";
+import { setMeta } from "./db.js";
+import { IMPORT, personOf } from "./people.js";
+/**
+ * @typedef {import("../../lib/schema.js").DB} DB
+ * @typedef {import("../../lib/schema.js").Failure} Failure
+ * @typedef {import("./people.js").Person} Person
+ * @typedef {import("./access-log.js").Who} Who
+ * @typedef {{id: string, token_hash: string, person_id: string, device: string | null, created_at: number, last_seen: number | null, revoked_at: number | null, passkey_at: number | null, enroll: number}} Session a signed-in device
+ * @typedef {{session: Session, person: Person}} SignedIn a session, with its person
+ */
+
+/** A session that works, with its person. @param {DB} db @param {string} id @returns {SignedIn | null} */
+export function sessionOf(db, id) {
+  const session = /** @type {any} */ (db.all("SELECT * FROM sessions WHERE id = ? AND revoked_at IS NULL", id)[0]);
+  const person = session && personOf(db, session.person_id);
+  return person ? { session, person } : null;
+}
+
+/* ---------- opening one ---------- */
+/** What a User-Agent says, most exact first: an iPad also says "Mac OS X", Edge also says "Chrome". */
+const SYSTEMS = [
+  [/iPhone/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/Android/, "Android"],
+  [/Mac OS X/, "Mac"],
+  [/Windows/, "Windows"],
+  [/Linux|CrOS/, "Linux"],
+];
+const BROWSERS = [
+  [/EdgA?\/|EdgiOS\//, "Edge"],
+  [/SamsungBrowser/, "Samsung Internet"],
+  [/FxiOS|Firefox\//, "Firefox"],
+  [/CriOS|Chrome\//, "Chrome"],
+  [/Safari\//, "Safari"],
+];
+/**
+ * What the owner's list calls a device, from its User-Agent: "iPhone · Safari". No address and no place.
+ * @param {string | null} [userAgent]
+ */
+export function deviceName(userAgent) {
+  const nameIn = (list) => list.find(([pattern]) => pattern.test(userAgent || ""))?.[1];
+  const system = nameIn(SYSTEMS) || "Device";
+  const browser = nameIn(BROWSERS);
+  return browser ? `${system} · ${browser}` : system;
+}
+
+/**
+ * Sign this device in as `person`. The session that was here ends, after the new one exists. Call it in a transaction.
+ * @param {DB} db
+ * @param {{person: Person, hash: string, device: string, here: SignedIn | null, now: number, passkeyAt?: number | null, enroll?: number}} o
+ *   here: this device's session until now
+ * @returns {string[]} the sessions that ended
+ */
+export function openSession(db, { person, hash, device, here, now, passkeyAt = null, enroll = 0 }) {
+  db.run(
+    `INSERT INTO sessions (id, token_hash, person_id, device, created_at, last_seen, passkey_at, enroll)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    crypto.randomUUID(),
+    hash,
+    person.id,
+    device,
+    now,
+    now,
+    passkeyAt,
+    enroll,
+  );
+  logAccess(db, { now, by: person, action: "signin", person, changes: { device: [device, null] } });
+  return here ? endSessions(db, here.person.id, now, { sessionId: here.session.id }) : [];
+}
+
+/** Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks, sign-ins in the history
+ *  longer. @param {DB} db @param {string} personId */
+export const wasEverIn = (db, personId) =>
+  db.all(
+    `SELECT 1 FROM sessions WHERE person_id = ?1
+     UNION ALL SELECT 1 FROM activity WHERE doc_id = ?1 AND col = 'people' AND action = 'signin'
+     LIMIT 1`,
+    personId,
+  ).length > 0;
+/** The sessions of a person, the one unused longest first. (rowid: of two used at the same moment, the newer one stays.) */
+export const devicesOf = (db, personId) =>
+  /** @type {{id: string}[]} */ (
+    db.all(
+      `SELECT id FROM sessions WHERE person_id = ? AND revoked_at IS NULL
+       ORDER BY COALESCE(last_seen, created_at), rowid`,
+      personId,
+    )
+  );
+/** Whether the person can't add this device. One of their own that is being replaced doesn't count. */
+export const isFull = (db, person, here) =>
+  devicesOf(db, person.id).filter((device) => device.id !== here?.session.id).length >= person.max_devices;
+/**
+ * Note a refused device for the owner, at most every ten minutes.
+ * @param {DB} db @param {{person: Person, device: string, now: number}} o
+ */
+export function logFull(db, { person, device, now }) {
+  const noted = db.all(
+    `SELECT 1 FROM activity
+     WHERE doc_id = ? AND col = 'people' AND action = 'blocked' AND at > ? LIMIT 1`,
+    person.id,
+    now - 600_000,
+  );
+  if (noted.length) return;
+  logAccess(db, { now, by: person, action: "blocked", person, changes: { device: [device, null] } });
+}
+
+/* ---------- ending them ---------- */
+/** Sign out devices of a person: one (sessionId), or all but one (except). Returns their ids, for closing their sockets.
+ *  @param {DB} db @param {string} personId @param {number} now @param {{sessionId?: string, except?: string}} [o] @returns {string[]} */
+export function endSessions(db, personId, now, { sessionId = "", except = "" } = {}) {
+  const ended = db.all(
+    `UPDATE sessions SET revoked_at = ?1, enroll = 0
+     WHERE person_id = ?2 AND revoked_at IS NULL AND (?3 = '' OR id = ?3) AND id != ?4
+     RETURNING id`,
+    now,
+    personId,
+    sessionId,
+    except,
+  );
+  return ended.map((session) => /** @type {string} */ (session.id));
+}
+
+/** An owner signs out one device of someone, or all of them but the owner's own one.
+ *  @param {DB} db @param {{by: Who, now: number, id: string, device?: string, except?: string}} o @returns {{ok: true, sids: string[]} | Failure} */
+export function signOutPerson(db, { by, now, id, device, except }) {
+  const person = personOf(db, id);
+  if (!person) return fail("not_found");
+  if (device !== undefined && typeof device !== "string") return fail("invalid_argument");
+  return db.tx(() => {
+    const deviceName = device && nameOfDevice(db, id, device);
+    const sids = endSessions(db, id, now, { sessionId: device, except });
+    if (device && !sids.length) return fail("not_found");
+    /** @type {Record<string, [unknown, unknown]>} */
+    const changes = deviceName ? { device: [deviceName, null] } : {};
+    if (sids.length) logAccess(db, { now, by, action: "signout", person, changes });
+    return { ok: true, sids };
+  });
+}
+/** What a signed-in device of someone is called. @param {DB} db @param {string} personId @param {string} sessionId */
+function nameOfDevice(db, personId, sessionId) {
+  const sql = "SELECT device FROM sessions WHERE id = ? AND person_id = ? AND revoked_at IS NULL";
+  return /** @type {any} */ (db.all(sql, sessionId, personId)[0])?.device;
+}
+
+/**
+ * Sign everyone out, for when a phone or link may be in the wrong hands: all devices but this one, all invitations, and
+ * with assistants: true all connector tokens. Passkeys stay. (The route is admin.js, which asks for a fresh passkey.)
+ * @param {DB} db @param {{by: Who, now: number, except?: string, assistants?: boolean}} o
+ */
+export function signOutEveryone(db, { by, now, except = "", assistants = false }) {
+  return db.tx(() => {
+    const ended = db.all(
+      "UPDATE sessions SET revoked_at = ?, enroll = 0 WHERE revoked_at IS NULL AND id != ? RETURNING id",
+      now,
+      except,
+    );
+    const sids = ended.map((session) => /** @type {string} */ (session.id));
+    db.run("UPDATE invites SET revoked_at = ? WHERE revoked_at IS NULL", now);
+    if (assistants) db.run("UPDATE people SET token_hash = NULL WHERE role = 'assistant'");
+    setMeta(db, IMPORT, null);
+    logAccess(db, {
+      now,
+      by,
+      action: "lockdown",
+      person: { id: "all", name: "everyone" },
+      changes: { devices: [null, sids.length] },
+    });
+    return { ok: true, sids };
+  });
+}
+
+/** Close the sockets of the sessions that ended, and tell the apps that show people. */
+export function announce(broadcast, endedSessions) {
+  if (endedSessions.length) broadcast?.({ type: "kick", sids: endedSessions });
+  broadcast?.({ type: "people" }, (client) => client.people);
+}
+
+/* ---------- "add this phone" codes ---------- */
+/**
+ * Note which session made someone's "add this phone" code (one at a time), so that the code ends with it: a phone that was
+ * signed out must not bring itself back. The Registry has the code's hash and knows nothing of sessions.
+ * @param {DB} db @param {{personId: string, sessionId: string, expiresAt: number}} o
+ */
+export function keepCode(db, { personId, sessionId, expiresAt }) {
+  db.tx(() => {
+    db.run("DELETE FROM challenges WHERE purpose = ?", `code:${personId}`);
+    db.run(
+      "INSERT INTO challenges (challenge, purpose, session_id, expires_at) VALUES (?, ?, ?, ?)",
+      randomText(),
+      `code:${personId}`,
+      sessionId,
+      expiresAt,
+    );
+  });
+}
+/** Use up someone's code: who it signs in, or null when it ended.
+ *  @param {DB} db @param {string} personId @param {number} now @returns {Person | null} */
+export function takeCode(db, personId, now) {
+  const code = /** @type {any} */ (
+    db.all("DELETE FROM challenges WHERE purpose = ? RETURNING session_id, expires_at", `code:${personId}`)[0]
+  );
+  const madeBy = code && code.expires_at > now ? sessionOf(db, code.session_id) : null;
+  return madeBy?.person.id === personId ? madeBy.person : null;
+}

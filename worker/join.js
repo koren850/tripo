@@ -1,0 +1,169 @@
+// /join/<tripId>~<secret>: an invitation. Opening it shows a page and changes nothing, so a preview in a chat uses nothing
+// up; the page's button uses the invitation and signs this device in. The page itself is made in join-page.js. Runs
+// inside a trip's object. Contract: docs/CONTRACTS.md, "Invitations".
+import { cookieName, fail } from "../lib/schema.js";
+import { deviceSession } from "./auth.js";
+import { readForm } from "./http.js";
+import { COOKIES_BLOCKED, NAME_PROBLEMS, joinPage, keepsNoCookies, visitorLang } from "./join-page.js";
+import { packOf } from "./packs.js";
+import { newToken, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
+import { liveInvite } from "./trip/invites.js";
+import { OWNER_MS, addPerson, personOf } from "./trip/people.js";
+import { announce, deviceName, isFull, logFull, openSession, sessionOf, wasEverIn } from "./trip/sessions.js";
+/**
+ * @typedef {import("../lib/schema.js").DB} DB
+ * @typedef {import("../lib/schema.js").Ctx["broadcast"]} Broadcast
+ * @typedef {import("./trip/invites.js").Invite} Invite
+ * @typedef {import("./trip/people.js").Person} Person
+ * @typedef {import("./trip/sessions.js").SignedIn} SignedIn
+ * @typedef {{db: DB | null, tripId: string, secret: string, now: number, broadcast?: Broadcast, env?: any}} Trip
+ *   db: null stands for a trip that doesn't exist, which answers like any link that doesn't work
+ * @typedef {Trip & {req: Request, inviteHash: string}} Visit someone at the address of an invitation
+ */
+
+const MAX_FORM = 5000; // bytes
+
+/**
+ * Any request to the address of an invitation.
+ * @param {Request} req @param {Trip} trip
+ */
+export async function join(req, trip) {
+  if (!["GET", "HEAD", "POST"].includes(req.method))
+    return new Response(null, { status: 405, headers: { Allow: "GET, HEAD, POST" } });
+  /** @type {Visit} */ const visit = { ...trip, req, inviteHash: await sha256(trip.secret) };
+  if (!visit.db) return deadLink(visit);
+  return req.method === "POST" ? accept(visit) : look(visit);
+}
+
+/** The page was opened, or a chat makes a preview of it. Changes nothing. @param {Visit} visit */
+function look(visit) {
+  const invite = liveInvite(visit.db, visit.inviteHash, visit.now);
+  return invite ? show(visit, "invite", { invite }) : deadLink(visit);
+}
+
+/**
+ * The page's button was pressed: use the invitation and sign this device in, in one transaction, then go to the trip.
+ *
+ * Pressed twice, or sent again because the answer got lost, the form signs the same device in again: it holds a random
+ * `once`, and the secret of the session is made of that and the invitation's.
+ * @param {Visit} visit
+ */
+async function accept(visit) {
+  const { req, db, tripId, secret, inviteHash, now } = visit;
+  if (!sameSite(req)) return Response.json(fail("bad_origin"), { status: 403 });
+  const form = await readForm(req, MAX_FORM);
+  if (form === "too large") return Response.json(fail("too_large"), { status: 413 });
+  const name = form?.get("name");
+  if (keepsNoCookies(req, form)) {
+    const invite = liveInvite(db, inviteHash, now);
+    return invite ? show(visit, "invite", { invite, problem: COOKIES_BLOCKED, typed: name }) : deadLink(visit);
+  }
+  const once = form?.get("once");
+  const hasOnce = typeof once === "string" && /^[\w-]{32}$/.test(once);
+  const here = await deviceSession(db, req, { tripId, now });
+  const { token, hash: sessionHash } = await newToken(
+    tripId,
+    hasOnce ? await secretFrom(`${secret} ${once}`) : undefined,
+  );
+
+  // From here nothing waits: the invitation is read again and used in one transaction.
+  const used = db.tx(() => useInvite(db, req, { inviteHash, sessionHash, here, name, now }));
+  switch (used.outcome) {
+    case "dead":
+      return deadLink(visit);
+    case "full":
+      return show(visit, "full");
+    case "again":
+      return show(visit, "invite", { invite: used.invite, problem: used.problem, typed: name });
+    case "already":
+      return toTrip(tripId);
+  }
+  if (used.ended) announce(visit.broadcast, used.ended);
+  return toTrip(tripId, setCookie(cookieName(tripId), token));
+}
+
+/* ---------- the answers ---------- */
+/**
+ * A page, in the visitor's language. Nothing of the trip's, not even its languages, for a link that never existed.
+ * @param {Visit} visit @param {"invite" | "full" | "dead"} kind
+ * @param {{invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} [o] what joinPage() takes
+ */
+async function show({ req, db, env }, kind, o = {}) {
+  const isTranslated = db && o.known !== false;
+  return joinPage(req, db, kind, o, isTranslated ? await packOf(env, visitorLang(db, req)) : {});
+}
+/**
+ * The link doesn't work, or not any more. People open it in their chat again, as if it were the trip's address: on a
+ * device that is in already, it is.
+ * @param {Visit} visit
+ */
+async function deadLink(visit) {
+  const { req, db, tripId, inviteHash, now } = visit;
+  const invite = /** @type {any} */ (db?.all("SELECT person_id FROM invites WHERE token_hash = ?", inviteHash)[0]);
+  const signedIn = invite && (await deviceSession(db, req, { tripId, now }));
+  const isTheirs = signedIn && (!invite.person_id || invite.person_id === signedIn.person.id);
+  return isTheirs ? toTrip(tripId) : show(visit, "dead", { known: !!invite });
+}
+/** On to the trip, with the cookie of a new session if there is one. @param {string} tripId @param {string} [cookie] */
+const toTrip = (tripId, cookie) =>
+  new Response(null, {
+    status: 303,
+    headers: { Location: `/t/${tripId}/`, "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) },
+  });
+
+/* ---------- using it ---------- */
+/**
+ * Use the invitation and make the session. Call it in a transaction. What came of it:
+ * - "in": this device is signed in. ended: the sessions that ended; not there when this very form was sent before.
+ * - "already": the device was in, and nothing was used.
+ * - "again": show the page with the button once more. problem: what is wrong with the name.
+ * - "full": no more devices for this person. "dead": the invitation doesn't work any more.
+ * @param {DB} db @param {Request} req
+ * @param {{inviteHash: string, sessionHash: string, here: SignedIn | null, name: unknown, now: number}} o
+ * @returns {{outcome: "in" | "already" | "again" | "full" | "dead", ended?: string[], invite?: Invite, problem?: string}}
+ */
+function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
+  const invite = liveInvite(db, inviteHash, now);
+  const sessionOfThisForm = /** @type {any} */ (db.all("SELECT id FROM sessions WHERE token_hash = ?", sessionHash)[0]);
+  // The form was sent before, and the device is signed in with it: the answer is the same again.
+  if (sessionOfThisForm && sessionOf(db, sessionOfThisForm.id)) return { outcome: "in" };
+  if (!invite) return { outcome: "dead" };
+  // The form was sent before, and the device was signed out since: it takes a new form.
+  if (sessionOfThisForm) return { outcome: "again", invite };
+  const isForSomeone = !!invite.person_id;
+  const isForWhoIsHere = isForSomeone ? invite.person_id === here?.person.id && !invite.enroll : true;
+  if (here && isForWhoIsHere) return { outcome: "already" };
+
+  const lang = visitorLang(db, req);
+  const person = isForSomeone
+    ? personOf(db, invite.person_id)
+    : addPerson(db, { by: { id: "", name: "" }, now, name, role: invite.role, lang, action: "joined" });
+  if (!person) return { outcome: "dead" };
+  if ("error" in person) {
+    const problem = person.error === "exists" ? NAME_PROBLEMS.taken : NAME_PROBLEMS.bad;
+    return { outcome: "again", invite, problem };
+  }
+  // An owner's invitation is there for phones that were lost, so it is not stopped by the number of devices: the others
+  // end when the new passkey is made.
+  const device = deviceName(req.headers.get("User-Agent"));
+  const replaced = here?.person.id === person.id ? here : null;
+  if (isForSomeone && !invite.enroll && isFull(db, person, replaced)) {
+    logFull(db, { person, device, now });
+    return { outcome: "full" };
+  }
+  takeLanguage(db, person, lang);
+  db.run("UPDATE invites SET uses = uses + 1 WHERE id = ?", invite.id);
+  if (invite.enroll && person.owner_until)
+    db.run("UPDATE people SET owner_until = ? WHERE id = ?", Math.max(person.owner_until, now + OWNER_MS), person.id);
+  const ended = openSession(db, { person, hash: sessionHash, device, here, now, enroll: invite.enroll });
+  return { outcome: "in", ended };
+}
+/**
+ * The page of the invitation spoke the browser's language, so the trip does too when someone comes in for the first time,
+ * unless the owner chose another one for them than English. Later the choice is theirs.
+ * @param {DB} db @param {Person} person @param {string} lang the page's
+ */
+function takeLanguage(db, person, lang) {
+  if (person.lang !== "en" || lang === "en" || wasEverIn(db, person.id)) return;
+  db.run("UPDATE people SET lang = ? WHERE id = ?", lang, person.id);
+}

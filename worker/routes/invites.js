@@ -4,7 +4,8 @@
 //   POST   invites {role, days?, max_uses?}       the group link (editor, member, viewer). The earlier one stops working
 //   DELETE invites/:id
 import { answer, joinUrl, ownerRoute } from "../http.js";
-import { endInvite, inviteIsGuarded, listInvites, makeInvite, ownerCheck } from "../trip/people.js";
+import { endInvite, inviteIsGuarded, listInvites, makeInvite } from "../trip/invites.js";
+import { ownerCheck } from "../trip/people.js";
 
 /** @type {import("../../lib/schema.js").Routes} */
 export const routes = {

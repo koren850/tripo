@@ -15,7 +15,9 @@ import {
   savePasskey,
   takeChallenge,
 } from "../passkeys.js";
-import { logAccess, mayCreatePasskey, ownerCheck, passkeyCreated, sessionOf } from "../trip/people.js";
+import { logAccess } from "../trip/access-log.js";
+import { ownerCheck, passkeyCreated, whyCreatePasskey } from "../trip/people.js";
+import { sessionOf } from "../trip/sessions.js";
 
 /** Answers carry a certificate-free attestation and a signature: far below this. */
 const MAX_BODY = 20_000;
@@ -48,7 +50,7 @@ export const routes = {
       return answer(getOptions(db, req, { personId: person.id, sessionId: session.id, now }));
     }
     if (purpose !== "create") return refuse("invalid_argument", "purpose: create or confirm");
-    const why = mayCreatePasskey(person, session, now);
+    const why = whyCreatePasskey(person, session, now);
     if (!why) return answer(refusal(signedIn));
     return answer(
       createOptions(db, req, { prefix: params.tripId, person, sessionId: session.id, replace: why === "enroll", now }),
@@ -59,7 +61,7 @@ export const routes = {
     const { db, now, actor } = ctx;
     const asking = signedInNow(ctx);
     // Before the challenge is used up: after "passkey_needed" the app asks for the passkey and sends the same answer again.
-    if (!asking || !mayCreatePasskey(asking.person, asking.session, now)) return answer(refusal(asking));
+    if (!asking || !whyCreatePasskey(asking.person, asking.session, now)) return answer(refusal(asking));
     const challenge =
       body &&
       actor.sessionId &&
@@ -70,7 +72,7 @@ export const routes = {
     // The check took a moment, so whether this session may do it is looked at again, together with the change.
     const saved = db.tx(() => {
       const signedIn = signedInNow(ctx);
-      const why = signedIn && mayCreatePasskey(signedIn.person, signedIn.session, now);
+      const why = signedIn && whyCreatePasskey(signedIn.person, signedIn.session, now);
       if (!why) return refusal(signedIn);
       const { person } = signedIn;
       if (why === "add" && passkeysOf(db, person.id).length >= MAX_PASSKEYS)

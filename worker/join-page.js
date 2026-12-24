@@ -1,11 +1,11 @@
 // The page of an invitation, /join/<tripId>~<secret>: made here, not in the app, because it has to work on a phone that has
-// nothing yet, in the visitor's language. What pressing its button does: join() in worker/auth.js.
+// nothing yet, in the visitor's language. What pressing its button does: accept() in worker/join.js.
 import { BRAND } from "../lib/brand.js";
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
 import { HEAD, STYLE, TRIPO } from "./look.js";
 import { randomText, readCookie } from "./tokens.js";
 import { personOf } from "./trip/people.js";
-/** @typedef {import("../lib/schema.js").DB} DB @typedef {import("./trip/people.js").Invite} Invite */
+/** @typedef {import("../lib/schema.js").DB} DB @typedef {import("./trip/invites.js").Invite} Invite */
 
 /** The texts of the page, for the list of what to translate (scripts/build/i18n-keys.ts reads such lists). */
 export const SERVER_KEYS = [

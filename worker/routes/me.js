@@ -9,7 +9,7 @@ import { isLangCode } from "../../lib/shared.js";
 import { signOutCookie } from "../auth.js";
 import { answer, callerNow, readBody, refuse } from "../http.js";
 import { newCode, sha256 } from "../tokens.js";
-import { endSessions, keepCode, sessionOf } from "../trip/people.js";
+import { endSessions, keepCode, sessionOf } from "../trip/sessions.js";
 
 /** @type {import("../../lib/schema.js").Routes} */
 export const routes = {

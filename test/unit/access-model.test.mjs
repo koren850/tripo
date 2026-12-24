@@ -4,13 +4,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { actingRole, cookieName } from "../../lib/schema.js";
-import { authenticate, join, signInWithCode } from "../../worker/auth.js";
+import { authenticate, signInWithCode } from "../../worker/auth.js";
+import { join } from "../../worker/join.js";
 import { passkeysOf, savePasskey } from "../../worker/passkeys.js";
 import { newToken } from "../../worker/tokens.js";
 import { countBytes, getMeta } from "../../worker/trip/db.js";
-import * as P from "../../worker/trip/people.js";
+import * as accessLog from "../../worker/trip/access-log.js";
+import * as invitesOf from "../../worker/trip/invites.js";
+import * as peopleOf from "../../worker/trip/people.js";
+import * as sessionsOf from "../../worker/trip/sessions.js";
 import { memoryDb } from "./auth-helpers.mjs";
 
+/** What the files of worker/trip/ about people do. */
+const P = { ...peopleOf, ...invitesOf, ...sessionsOf, ...accessLog };
 const TRIP = "trip01";
 const SITE = "https://trips.example";
 const DAY = 86_400_000;
@@ -225,7 +231,7 @@ async function walk(seed, steps) {
       // as POST passkeys does, without the cryptography
       const a = await actor(d);
       const at = a?.sessionId && P.sessionOf(db, a.sessionId);
-      const why = at && P.mayCreatePasskey(at.person, at.session, now);
+      const why = at && P.whyCreatePasskey(at.person, at.session, now);
       if (!at || !why) return "refused";
       if (at.person.role === "owner" && why === "add" && passkeysOf(db, at.person.id).length > 3) return "enough";
       db.tx(() => {
@@ -304,7 +310,7 @@ async function walk(seed, steps) {
         const at = a?.sessionId && P.sessionOf(db, a.sessionId);
         if (at) assert.equal(a.role, actingRole(at.person, at.session));
         if (need === "create")
-          assert.ok(P.mayCreatePasskey(at.person, at.session, now), "who is asked to make a passkey may do it");
+          assert.ok(P.whyCreatePasskey(at.person, at.session, now), "who is asked to make a passkey may do it");
         if (need === "confirm") assert.ok(passkeysOf(db, a.id).length, "who is asked to show a passkey has one");
         if (x.cookie) assert.ok(x.cookie.startsWith(cookieName(TRIP)));
       }

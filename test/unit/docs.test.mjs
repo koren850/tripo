@@ -122,7 +122,7 @@ test("CONTRACTS: the limits, with their values", () => {
     Object.keys(LIMITS).map((k) => `LIMITS.${k}`),
   );
   const HOURS = constant("routes/meet.js", "HOURS");
-  const GROUP_USES = constant("trip/people.js", "GROUP_USES");
+  const GROUP_USES = constant("trip/invites.js", "GROUP_USES");
   const TRIES = constant("host/sign-in.js", "TRIES");
   const minutes = (ms) => `${ms / 60_000} minutes`;
   const range = (l) => `${l.min} to ${l.max}, normally ${l.default}`;

@@ -286,7 +286,7 @@ setting, the brief's `text`, a place's `notes`, and the translations of the last
 
 ## Signing in
 What keeps a person signed in is the session of their device, never a link. How someone proves who they are is apart
-from that (`worker/auth.js`, `worker/passkeys.js`), so that another way can be added without changing the routes.
+from that (`worker/auth.js`, `worker/join.js`, `worker/passkeys.js`), so that another way can be added without changing the routes.
 
 **Tokens.** Invitations, session cookies and connector tokens look like `<tripId>~<secret>` (`parseToken`). Only the
 SHA-256 hash of the secret is stored, so a copy of the database lets nobody in. Each is shown once.
@@ -342,7 +342,7 @@ Nobody else is asked for one.
 works if that is longer). They keep the role they have until they create a passkey; the first owner of a new trip starts
 as a viewer. The passkey, the role and `passkey_at` are saved in one transaction.
 
-**Who may create a passkey** (`mayCreatePasskey`):
+**Who may create a passkey** (`whyCreatePasskey` in `worker/trip/people.js`):
 
 | Session of | Result |
 |---|---|
@@ -482,10 +482,10 @@ In `lib/schema.js` unless another file is named.
 | `LIMITS.number` | 1,000,000,000,000 | The highest history id and version in an archive |
 | `CODE` | 8 characters, 10 minutes | An "add a phone" code |
 | `MAX_PASSKEYS` (`worker/passkeys.js`) | 10 | Passkeys of one owner, or of the host |
-| `GROUP_USES` (`worker/trip/people.js`) | 1 to 60, normally 20 | People who can join with one group link |
+| `GROUP_USES` (`worker/trip/invites.js`) | 1 to 60, normally 20 | People who can join with one group link |
 | `TRASH_DAYS` (`worker/trip/object.js`) | 30 days | How long a deleted trip can be brought back |
 | `HOURS` (`worker/routes/meet.js`) | 1 to 12, normally 3 | Hours a pin stays |
-| `RATES.device` (`worker/trip/object.js`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
+| `RATES.device` (`worker/trip/rates.js`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
 | `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant |
 | `RATES.search` (the same) | 60 a minute, 1,000 a day | Requests for the history with `q`, `who` or `kind`, because each may read all of it |
 | `TRIES.setup` (`worker/host/sign-in.js`) | 10 in 15 minutes | Wrong setup secrets from one internet address |

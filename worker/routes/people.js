@@ -7,21 +7,20 @@
 //   POST   people/:id/token                            an assistant's new connector token
 // join and token are shown once: only their hashes are kept.
 import { answer, joinUrl, ownerRoute } from "../http.js";
+import { badDays, makeInvite } from "../trip/invites.js";
 import {
   addPerson,
-  badDays,
   changeIsGuarded,
   changePerson,
   listPeople,
-  makeInvite,
   personOf,
   removePerson,
   renewAssistant,
   restorePerson,
-  signOutPerson,
 } from "../trip/people.js";
+import { signOutPerson } from "../trip/sessions.js";
 
-/** Who changes whom, and when: what most functions of trip/people.js take. */
+/** Who changes whom, and when: what most functions of worker/trip/ take. */
 const about = (ctx) => ({ by: ctx.actor, now: ctx.now, id: ctx.params.id });
 
 /** Add a person with an invitation, or an assistant with a connector token.

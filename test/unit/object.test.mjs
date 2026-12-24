@@ -150,12 +150,12 @@ test("looking at the trip list also keeps a device signed in: it says when to se
 });
 
 test("what one device or connector may do in a minute and in a day", async () => {
-  const { RATES } = await import("../../worker/trip/object.js");
-  const { o } = await trip();
+  const { RATES, Rates } = await import("../../worker/trip/rates.js");
+  const rates = new Rates();
   const M = 60_000;
   const until = (kind, who, now) => {
     let n = 0;
-    while (!o.tooMany(kind, who, now)) n++;
+    while (!rates.isOver(kind, who, now)) n++;
     return n;
   };
   for (const [kind, { minute, day }] of Object.entries(RATES)) {

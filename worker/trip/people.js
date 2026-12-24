@@ -1,77 +1,34 @@
-// The people of a trip and their access: roles, devices, invitations, connector tokens, and the history rows about them.
-// Synchronous, no I/O besides db. The rules are in docs/CONTRACTS.md ("Roles", "Signing in"). Every function that
-// changes something returns its result or a Failure, and does it all in one transaction or not at all.
+// The people of a trip: roles, names, assistants, and owners with their passkeys. Beside it: sessions.js (their devices),
+// invites.js, access-log.js (the history rows). Synchronous, no I/O besides db. The rules are in docs/CONTRACTS.md
+// ("Roles", "Signing in"). Every function that changes something returns its result or a Failure, and does it all in one
+// transaction or not at all.
 import { LIMITS, ROLES, fail, isFresh } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { DAY_MS, isObject } from "../../lib/util.js";
-import { randomText } from "../tokens.js";
-import { addBytes, byteLength, getMeta, setMeta } from "./db.js";
+import { forgetDevices, logAccess } from "./access-log.js";
+import { getMeta, setMeta } from "./db.js";
+import { endInvites, listInvites } from "./invites.js";
+import { endSessions, sessionOf } from "./sessions.js";
+export { signOutEveryone } from "./sessions.js"; // until the packages are merged
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
  * @typedef {import("../../lib/schema.js").Actor} Actor
  * @typedef {import("../../lib/schema.js").Role} Role
  * @typedef {import("../../lib/schema.js").Failure} Failure
+ * @typedef {import("./access-log.js").Who} Who
+ * @typedef {import("./sessions.js").Session} Session
  * @typedef {{id: string, name: string, role: Role, token_hash: string | null, max_devices: number, lang: string, created_at: number, revoked_at: number | null, owner_until: number | null}} Person
- * @typedef {{id: string, token_hash: string, person_id: string, device: string | null, created_at: number, last_seen: number | null, revoked_at: number | null, passkey_at: number | null, enroll: number}} Session
- * @typedef {{id: string, token_hash: string, person_id: string | null, role: Role | null, enroll: number, created_at: number, expires_at: number, max_uses: number, uses: number, revoked_at: number | null}} Invite
- * @typedef {{id: string, name: string}} Who who did it, for the history
  */
 
 export const OWNER_MS = 7 * DAY_MS; // how long someone who is to be an owner has to create the passkey
-const ACCESS_DAYS = 90; // how long sign-ins stay in the history
-const ENDED_DAYS = 30; // how long sessions and invitations that ended are kept
-const COOKIE_DAYS = 400; // no browser keeps a cookie longer
-/** How many people can join with the group link. */
-const GROUP_USES = { min: 1, max: 60, default: 20 };
 /** Roles from less to more. An assistant is apart: nobody becomes one or stops being one. */
 const RANK = { viewer: 0, member: 1, editor: 2, owner: 3 };
-/** Who the history names when the host acts on a trip. */
-export const HOST = { id: "host", name: "host" };
 
 /** A person who is on the trip (not a removed one). @param {DB} db @param {string} id @returns {Person | undefined} */
 export const personOf = (db, id) =>
   /** @type {any} */ (db.all("SELECT * FROM people WHERE id = ? AND revoked_at IS NULL", id)[0]);
 /** All people, also removed ones and assistants. @param {DB} db */
-const everyone = (db) => /** @type {Person[]} */ (db.all("SELECT * FROM people ORDER BY created_at, id"));
-
-/* ---------- history ---------- */
-/** A history row about access. Never refused for the budget: nobody may be kept in because a trip is full.
- *  @param {DB} db @param {{now: number, by: Who, action: string, person: Who, changes?: Record<string, [unknown, unknown]>}} o */
-export function logAccess(db, { now, by, action, person, changes = {} }) {
-  const json = JSON.stringify(changes);
-  db.run(
-    `INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes)
-     VALUES (?, ?, ?, ?, 'people', ?, ?, ?)`,
-    now,
-    by.id,
-    by.name,
-    action,
-    person.id,
-    person.name,
-    json,
-  );
-  addBytes(db, byteLength(json), { always: true });
-}
-
-/** Part of the object's daily purge: old sign-ins, and access that has ended or can't be used any more. @param {DB} db @param {number} now */
-export function purgeAccess(db, now) {
-  db.tx(() => {
-    const oldRows = "FROM activity WHERE col = 'people' AND action IN ('signin', 'signout', 'blocked') AND at < ?";
-    const before = now - ACCESS_DAYS * DAY_MS;
-    const size = /** @type {any} */ (
-      db.all(`SELECT COALESCE(SUM(LENGTH(CAST(changes AS BLOB))), 0) n ${oldRows}`, before)[0]
-    );
-    addBytes(db, -Number(size.n));
-    db.run(`DELETE ${oldRows}`, before);
-    db.run(
-      "DELETE FROM sessions WHERE revoked_at < ? OR COALESCE(last_seen, created_at) < ?",
-      now - ENDED_DAYS * DAY_MS,
-      now - COOKIE_DAYS * DAY_MS,
-    );
-    db.run("DELETE FROM invites WHERE revoked_at < ?1 OR expires_at < ?1", now - ENDED_DAYS * DAY_MS);
-    db.run("DELETE FROM challenges WHERE expires_at < ?", now);
-  });
-}
+export const everyone = (db) => /** @type {Person[]} */ (db.all("SELECT * FROM people ORDER BY created_at, id"));
 
 /* ---------- who may ---------- */
 /**
@@ -103,17 +60,17 @@ const otherOwner = (db, id) =>
   ).length > 0;
 const LAST_OWNER = "a trip needs an owner with a passkey: make someone else an owner first";
 
-/* ---------- names ---------- */
+/* ---------- names and settings ---------- */
 const NAME = /^[\p{L}\p{M}\p{N} .'’-]{1,40}$/u; // \p{M}: combining marks (Hindi, Thai, Vietnamese…)
 const RESERVED = ["import", "host", "assistant", "claude"]; // the history uses these for others than people
-/** The name to store, or why not. @param {DB} db @param {unknown} name @param {{role?: string, except?: string}} [o] @returns {string | Failure} */
+/** The name to store, or why not. @param {DB} db @param {unknown} name @param {{role?: string, except?: string}} [o] @returns {{name: string} | Failure} */
 export function checkName(db, name, { role, except } = {}) {
   const tidy = typeof name === "string" ? name.normalize("NFC").trim().replace(/ +/g, " ") : "";
   if (!NAME.test(tidy) || !/[\p{L}\p{N}]/u.test(tidy))
     return fail("invalid_field", "name: 1 to 40 letters, numbers, spaces or . ' -");
   if (role !== "assistant" && RESERVED.includes(tidy.toLowerCase()))
     return fail("invalid_field", "name: choose another one");
-  return isNameTaken(db, tidy, except) ? fail("exists", "someone here already has this name") : tidy;
+  return isNameTaken(db, tidy, except) ? fail("exists", "someone here already has this name") : { name: tidy };
 }
 /** Whether someone on the trip has this name. @param {DB} db @param {string} name @param {string} [except] not this person */
 const isNameTaken = (db, name, except) =>
@@ -125,16 +82,13 @@ function badSettings(lang, maxDevices) {
   if (!isLangCode(lang)) return fail("invalid_argument", "lang: a language code");
   return isWhole(maxDevices, min, max) ? null : fail("invalid_argument", `max_devices: ${min} to ${max}`);
 }
-const USED = "used:"; // + an assistant's id: when its address was used last
-/** When an assistant's address was used last, or null: never since it was made. @param {DB} db @param {string} id */
-export const assistantLastUsed = (db, id) => Number(getMeta(db, `${USED}${id}`)) || null;
-/** @param {DB} db @param {string} id @param {number | null} at null: forget it */
-export const setAssistantLastUsed = (db, id, at) => setMeta(db, `${USED}${id}`, at);
-
-/** What anyone on the trip may know of someone. */
-const publicPerson = ({ id, name, role, lang }) => ({ id, name, role, lang });
+/** Whether it is a whole number from min to max. @param {unknown} value @param {number} min @param {number} max */
+export const isWhole = (value, min, max) =>
+  Number.isInteger(value) && /** @type {number} */ (value) >= min && /** @type {number} */ (value) <= max;
 
 /* ---------- people ---------- */
+/** What anyone on the trip may know of someone. */
+const publicPerson = ({ id, name, role, lang }) => ({ id, name, role, lang });
 /** Everyone, for an owner: with devices, the waiting invitation and passkeys, and removed people. Others see names and
  *  roles of the people who are here. @param {DB} db @param {boolean} forOwner @param {number} now */
 export function listPeople(db, forOwner, now) {
@@ -163,19 +117,19 @@ export function listPeople(db, forOwner, now) {
 
 /**
  * Add someone. role "owner": a viewer who becomes an owner by creating a passkey. tokenHash: an assistant's.
- * @param {DB} db @param {{by: Who, now: number, name: unknown, role: unknown, lang?: unknown, maxDevices?: unknown, tokenHash?: string, action?: string, changes?: Record<string, [unknown, unknown]>}} o
+ * @param {DB} db @param {{by: Who, now: number, name: unknown, role: unknown, lang?: unknown, maxDevices?: unknown, tokenHash?: string, action?: string}} o
  * @returns {Person | Failure}
  */
 export function addPerson(
   db,
-  { by, now, name, role, lang = "en", maxDevices = LIMITS.devices.default, tokenHash, action = "invite", changes = {} },
+  { by, now, name, role, lang = "en", maxDevices = LIMITS.devices.default, tokenHash, action = "invite" },
 ) {
   if (typeof role !== "string" || !ROLES.includes(/** @type {Role} */ (role)))
     return fail("invalid_argument", `role: one of ${ROLES.join(", ")}`);
   const wrong = badSettings(lang, maxDevices);
   if (wrong) return wrong;
-  const checkedName = checkName(db, name, { role });
-  if (typeof checkedName !== "string") return checkedName;
+  const checked = checkName(db, name, { role });
+  if ("error" in checked) return checked;
   const id = crypto.randomUUID();
   const isOwner = role === "owner";
   return db.tx(() => {
@@ -183,7 +137,7 @@ export function addPerson(
       `INSERT INTO people (id, name, role, token_hash, max_devices, lang, created_at, owner_until)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
-      checkedName,
+      checked.name,
       isOwner ? "viewer" : role,
       tokenHash ?? null,
       /** @type {number} */ (maxDevices),
@@ -191,13 +145,13 @@ export function addPerson(
       now,
       isOwner ? now + OWNER_MS : null,
     );
-    const person = { id, name: checkedName };
+    const person = { id, name: checked.name };
     logAccess(db, {
       now,
       by: by.id ? by : person, // someone who joins by the group link does it themselves
       action,
       person,
-      changes: { role: [null, role], ...changes },
+      changes: { role: [null, role] },
     });
     return /** @type {Person} */ (personOf(db, id));
   });
@@ -219,8 +173,9 @@ export function changePerson(db, { by, now, id, patch }) {
   if (!person) return fail("not_found");
   if (!isObject(patch) || Object.keys(patch).some((key) => !CHANGEABLE.includes(key)))
     return fail("invalid_argument", `send any of ${CHANGEABLE.join(", ")}`);
-  const name = patch.name === undefined ? person.name : checkName(db, patch.name, { role: person.role, except: id });
-  if (typeof name !== "string") return name;
+  const checked = patch.name === undefined ? person : checkName(db, patch.name, { role: person.role, except: id });
+  if ("error" in checked) return checked;
+  const { name } = checked;
   const { role = person.role, lang = person.lang, max_devices: maxDevices = person.max_devices } = patch;
   const wrong = badSettings(lang, maxDevices) || badRoleChange(db, person, role);
   if (wrong) return wrong;
@@ -292,20 +247,6 @@ export function removePerson(db, { by, now, id }) {
     return { ok: true, sids: sessions.map((session) => /** @type {string} */ (session.id)) };
   });
 }
-/** Take the names of someone's devices out of the history. @param {DB} db @param {string} personId */
-function forgetDevices(db, personId) {
-  const rows = "col = 'people' AND doc_id = ? AND json_extract(changes, '$.device') IS NOT NULL";
-  const size = /** @type {any} */ (
-    db.all(
-      `SELECT COALESCE(SUM(
-         LENGTH(CAST(changes AS BLOB)) - LENGTH(CAST(json_remove(changes, '$.device') AS BLOB))
-       ), 0) n FROM activity WHERE ${rows}`,
-      personId,
-    )[0]
-  );
-  addBytes(db, -Number(size.n));
-  db.run(`UPDATE activity SET changes = json_remove(changes, '$.device') WHERE ${rows}`, personId);
-}
 
 /** Bring back someone who was removed. They need a new invitation (an assistant: a new token).
  *  @param {DB} db @param {{by: Who, now: number, id: string}} o @returns {{ok: true} | Failure} */
@@ -320,6 +261,7 @@ export function restorePerson(db, { by, now, id }) {
   });
 }
 
+/* ---------- assistants ---------- */
 /** A new connector token for an assistant; the old one stops working.
  *  @param {DB} db @param {{by: Who, now: number, id: string, tokenHash: string}} o @returns {{ok: true} | Failure} */
 export function renewAssistant(db, { by, now, id, tokenHash }) {
@@ -334,234 +276,16 @@ export function renewAssistant(db, { by, now, id, tokenHash }) {
   });
 }
 
-/* ---------- devices ---------- */
-/** Sign out devices of a person: one (sessionId), or all but one (except). Returns their ids, for closing their sockets.
- *  @param {DB} db @param {string} personId @param {number} now @param {{sessionId?: string, except?: string}} [o] @returns {string[]} */
-export function endSessions(db, personId, now, { sessionId = "", except = "" } = {}) {
-  const ended = db.all(
-    `UPDATE sessions SET revoked_at = ?1, enroll = 0
-     WHERE person_id = ?2 AND revoked_at IS NULL AND (?3 = '' OR id = ?3) AND id != ?4
-     RETURNING id`,
-    now,
-    personId,
-    sessionId,
-    except,
-  );
-  return ended.map((session) => /** @type {string} */ (session.id));
-}
-
-/**
- * Note which session made someone's "add this phone" code (one at a time), so that the code ends with it: a phone that was
- * signed out must not bring itself back. The Registry has the code's hash and knows nothing of sessions.
- * @param {DB} db @param {{personId: string, sessionId: string, expiresAt: number}} o
- */
-export function keepCode(db, { personId, sessionId, expiresAt }) {
-  db.tx(() => {
-    db.run("DELETE FROM challenges WHERE purpose = ?", `code:${personId}`);
-    db.run(
-      "INSERT INTO challenges (challenge, purpose, session_id, expires_at) VALUES (?, ?, ?, ?)",
-      randomText(),
-      `code:${personId}`,
-      sessionId,
-      expiresAt,
-    );
-  });
-}
-/** Use up someone's code: who it signs in, or null when it ended.
- *  @param {DB} db @param {string} personId @param {number} now @returns {Person | null} */
-export function takeCode(db, personId, now) {
-  const code = /** @type {any} */ (
-    db.all("DELETE FROM challenges WHERE purpose = ? RETURNING session_id, expires_at", `code:${personId}`)[0]
-  );
-  const madeBy = code && code.expires_at > now ? sessionOf(db, code.session_id) : null;
-  return madeBy?.person.id === personId ? madeBy.person : null;
-}
-
-/** An owner signs out one device of someone, or all of them but the owner's own one.
- *  @param {DB} db @param {{by: Who, now: number, id: string, device?: string, except?: string}} o @returns {{ok: true, sids: string[]} | Failure} */
-export function signOutPerson(db, { by, now, id, device, except }) {
-  const person = personOf(db, id);
-  if (!person) return fail("not_found");
-  if (device !== undefined && typeof device !== "string") return fail("invalid_argument");
-  return db.tx(() => {
-    const deviceName = device && nameOfDevice(db, id, device);
-    const sids = endSessions(db, id, now, { sessionId: device, except });
-    if (device && !sids.length) return fail("not_found");
-    /** @type {Record<string, [unknown, unknown]>} */
-    const changes = deviceName ? { device: [deviceName, null] } : {};
-    if (sids.length) logAccess(db, { now, by, action: "signout", person, changes });
-    return { ok: true, sids };
-  });
-}
-/** What a signed-in device of someone is called. @param {DB} db @param {string} personId @param {string} sessionId */
-function nameOfDevice(db, personId, sessionId) {
-  const sql = "SELECT device FROM sessions WHERE id = ? AND person_id = ? AND revoked_at IS NULL";
-  return /** @type {any} */ (db.all(sql, sessionId, personId)[0])?.device;
-}
-
-/**
- * Sign everyone out, for when a phone or link may be in the wrong hands: all devices but this one, all invitations, and
- * with assistants: true all connector tokens. Passkeys stay. (The route is admin.js, which asks for a fresh passkey.)
- * @param {DB} db @param {{by: Who, now: number, except?: string, assistants?: boolean}} o
- */
-export function signOutEveryone(db, { by, now, except = "", assistants = false }) {
-  return db.tx(() => {
-    const ended = db.all(
-      "UPDATE sessions SET revoked_at = ?, enroll = 0 WHERE revoked_at IS NULL AND id != ? RETURNING id",
-      now,
-      except,
-    );
-    const sids = ended.map((session) => /** @type {string} */ (session.id));
-    db.run("UPDATE invites SET revoked_at = ? WHERE revoked_at IS NULL", now);
-    if (assistants) db.run("UPDATE people SET token_hash = NULL WHERE role = 'assistant'");
-    setMeta(db, IMPORT, null);
-    logAccess(db, {
-      now,
-      by,
-      action: "lockdown",
-      person: { id: "all", name: "everyone" },
-      changes: { devices: [null, sids.length] },
-    });
-    return { ok: true, sids };
-  });
-}
-
-/* ---------- invitations ---------- */
-/** As part of a query: an invitation that still works at the moment given. */
-const LIVE = "revoked_at IS NULL AND expires_at > ? AND uses < max_uses";
-/** The invitation with this secret, if it can be used now. @param {DB} db @param {string} hash @param {number} now @returns {Invite | undefined} */
-export function liveInvite(db, hash, now) {
-  const invite = /** @type {any} */ (db.all(`SELECT * FROM invites WHERE token_hash = ? AND ${LIVE}`, hash, now)[0]);
-  return invite && (!invite.person_id || personOf(db, invite.person_id)) ? invite : undefined;
-}
-/** The invitations that still work, without their secrets (only a hash is kept). @param {DB} db @param {number} now */
-export const listInvites = (db, now) =>
-  /** @type {any[]} */ (
-    db.all(
-      `SELECT id, person_id, role, created_at, expires_at, max_uses, uses FROM invites
-       WHERE ${LIVE} ORDER BY created_at DESC`,
-      now,
-    )
-  );
-const endInvites = (db, personId, now) =>
-  db.run("UPDATE invites SET revoked_at = ? WHERE person_id = ? AND revoked_at IS NULL", now, personId);
-
-/** What is wrong with how long an invitation is to work, or null. @param {unknown} days */
-export function badDays(days = LIMITS.inviteDays.default) {
-  const { min, max } = LIMITS.inviteDays;
-  return isWhole(days, min, max) ? null : fail("invalid_argument", `days: ${min} to ${max}`);
-}
-/** Whether it is a whole number from min to max. @param {unknown} value @param {number} min @param {number} max */
-const isWhole = (value, min, max) =>
-  Number.isInteger(value) && /** @type {number} */ (value) >= min && /** @type {number} */ (value) <= max;
-
-/** Whether an invitation for this person is an owner's, which needs the passkey again. @param {DB} db @param {string} id */
-export const inviteIsGuarded = (db, id) => {
-  const person = personOf(db, id);
-  return person?.role === "owner" || !!person?.owner_until;
-};
-
-/**
- * Make an invitation: for a person (once; their earlier one stops working), or the group link (role, max_uses; the
- * earlier one stops working). One for an owner, or for someone who is to be one, lets them create a passkey (enroll).
- * @param {DB} db @param {{by: Who, now: number, tokenHash: string, person?: unknown, role?: unknown, days?: unknown, max_uses?: unknown}} o
- * @returns {{id: string, person: Person | null, expires_at: number} | Failure}
- */
-export function makeInvite(db, { by, now, tokenHash, person, role, days = LIMITS.inviteDays.default, max_uses }) {
-  const wrongDays = badDays(days);
-  if (wrongDays) return wrongDays;
-  if ((person === undefined) === (role === undefined))
-    return fail("invalid_argument", "send person, or role for the group link");
-  const invite = { by, now, tokenHash, expiresAt: now + /** @type {number} */ (days) * DAY_MS };
-  return role === undefined ? invitePerson(db, person, invite) : inviteGroup(db, role, max_uses, invite);
-}
-/** What both kinds of invitation need. @typedef {{by: Who, now: number, tokenHash: string, expiresAt: number}} NewInvite */
-/** The group link: whoever has it joins with this role. The one before it ends.
- *  @param {DB} db @param {unknown} role @param {unknown} maxUses @param {NewInvite} invite */
-function inviteGroup(db, role, maxUses, invite) {
-  const { by, now, expiresAt } = invite;
-  const uses = maxUses ?? GROUP_USES.default;
-  if (typeof role !== "string" || !["editor", "member", "viewer"].includes(role))
-    return fail("invalid_argument", "role: editor, member or viewer");
-  if (!isWhole(uses, GROUP_USES.min, GROUP_USES.max))
-    return fail("invalid_argument", `max_uses: ${GROUP_USES.min} to ${GROUP_USES.max}`);
-  return db.tx(() => {
-    db.run("UPDATE invites SET revoked_at = ? WHERE person_id IS NULL AND revoked_at IS NULL", now);
-    const id = saveInvite(db, invite, { role, uses: /** @type {number} */ (uses) });
-    logAccess(db, {
-      now,
-      by,
-      action: "new-link",
-      person: GROUP,
-      changes: { role: [null, role], max_uses: [null, uses] },
-    });
-    return { id, person: null, expires_at: expiresAt };
-  });
-}
-/** Who the history names for the group link. */
-const GROUP = { id: "group", name: "group" };
-
-/** An invitation for one person, once. The one they had ends. @param {DB} db @param {unknown} personId @param {NewInvite} invite */
-function invitePerson(db, personId, invite) {
-  const { by, now, expiresAt } = invite;
-  const person = typeof personId === "string" ? personOf(db, personId) : undefined;
-  if (!person) return fail("not_found");
-  if (person.role === "assistant")
-    return fail("invalid_argument", "an assistant has a connector token, not an invitation");
-  return db.tx(() => {
-    const isOwners = person.role === "owner" || !!person.owner_until;
-    endInvites(db, person.id, now);
-    const id = saveInvite(db, invite, { personId: person.id, enroll: isOwners ? 1 : 0, uses: 1 });
-    if (person.owner_until)
-      db.run("UPDATE people SET owner_until = ? WHERE id = ?", Math.max(now + OWNER_MS, expiresAt), person.id);
-    logAccess(db, { now, by, action: "new-link", person });
-    return { id, person, expires_at: expiresAt };
-  });
-}
-/** Write an invitation down. personId, or role for the group link. enroll: 1 for an owner's.
- *  @param {DB} db @param {NewInvite} invite @param {{personId?: string | null, role?: string | null, enroll?: number, uses: number}} o
- *  @returns {string} its id */
-function saveInvite(db, { now, tokenHash, expiresAt }, { personId = null, role = null, enroll = 0, uses }) {
-  const id = crypto.randomUUID();
-  db.run(
-    `INSERT INTO invites (id, token_hash, person_id, role, enroll, created_at, expires_at, max_uses)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    id,
-    tokenHash,
-    personId,
-    role,
-    enroll,
-    now,
-    expiresAt,
-    uses,
-  );
-  return id;
-}
-
-/** End an invitation that still works. One that was just used lets nobody in any more, and cancelling it would say that
- *  nobody came in. @param {DB} db @param {{by: Who, now: number, id: string}} o @returns {{ok: true} | Failure} */
-export function endInvite(db, { by, now, id }) {
-  const invite = /** @type {any} */ (
-    db.all(
-      `SELECT i.person_id, p.name FROM invites i LEFT JOIN people p ON p.id = i.person_id
-       WHERE i.id = ? AND i.revoked_at IS NULL AND i.expires_at > ? AND i.uses < i.max_uses`,
-      id,
-      now,
-    )[0]
-  );
-  if (!invite) return fail("not_found");
-  const person = invite.person_id ? { id: invite.person_id, name: invite.name } : GROUP;
-  return db.tx(() => {
-    db.run("UPDATE invites SET revoked_at = ? WHERE id = ?", now, id);
-    logAccess(db, { now, by, action: "end-link", person });
-    return { ok: true };
-  });
-}
+const USED = "used:"; // + an assistant's id: when its address was used last
+/** When an assistant's address was used last, or null: never since it was made. @param {DB} db @param {string} id */
+export const assistantLastUsed = (db, id) => Number(getMeta(db, `${USED}${id}`)) || null;
+/** @param {DB} db @param {string} id @param {number | null} at null: forget it */
+export const setAssistantLastUsed = (db, id, at) => setMeta(db, `${USED}${id}`, at);
 
 /* ---------- owners ---------- */
 /** Why this session may create a passkey now, or null: "owner" (it makes them one), "enroll" (it replaces what they had),
  *  "add" (another one). @param {Person} person @param {Session} session @param {number} now */
-export function mayCreatePasskey(person, session, now) {
+export function whyCreatePasskey(person, session, now) {
   if (person.role !== "owner") return person.owner_until && person.owner_until > now ? "owner" : null;
   if (session.enroll) return "enroll";
   return isFresh(session, now) ? "add" : null;
@@ -573,16 +297,9 @@ export function passkeyNeed(db, actor, now) {
   const signedIn = actor.sessionId && sessionOf(db, actor.sessionId);
   if (!signedIn) return undefined;
   const { person, session } = signedIn;
-  const why = mayCreatePasskey(person, session, now);
+  const why = whyCreatePasskey(person, session, now);
   if (why === "owner" || why === "enroll") return "create";
   return person.role === "owner" && !session.passkey_at ? "confirm" : undefined;
-}
-
-/** A session that works, with its person. @param {DB} db @param {string} id @returns {{session: Session, person: Person} | null} */
-export function sessionOf(db, id) {
-  const session = /** @type {any} */ (db.all("SELECT * FROM sessions WHERE id = ? AND revoked_at IS NULL", id)[0]);
-  const person = session && personOf(db, session.person_id);
-  return person ? { session, person } : null;
 }
 
 /** What a new passkey changes besides being saved (call it in the same transaction). Returns the sessions it ended.
@@ -601,31 +318,8 @@ export function passkeyCreated(db, { person, session, why, now }) {
   return sids;
 }
 
-/** The first person of a new trip: a viewer who becomes its owner by creating a passkey, with an invitation. Called by
- *  POST /api/trips. @param {DB} db @param {{now: number, name: unknown, lang?: unknown, tokenHash: string, days?: number}} o */
-export function firstOwner(db, { now, name, lang, tokenHash, days }) {
-  const wrongDays = badDays(days);
-  if (wrongDays) return wrongDays;
-  return db.tx(() => {
-    const person = addPerson(db, { by: HOST, now, name, role: "owner", lang });
-    if ("error" in person) return person;
-    return makeInvite(db, { by: HOST, now, tokenHash, person: person.id, days });
-  });
-}
-
-/** The host's way to give a trip back to its owner (POST /api/trips/:id/owner-link): the named one, or the first owner,
- *  or who is to be the first. The history shows it.
- *  @param {DB} db @param {{now: number, tokenHash: string, person?: string, days?: number}} o */
-export function ownerInvite(db, { now, tokenHash, person: personId, days }) {
-  const owners = everyone(db)
-    .filter((p) => !p.revoked_at && (p.role === "owner" || p.owner_until))
-    .sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
-  const owner = personId === undefined ? owners[0] : owners.find((p) => p.id === personId);
-  return owner ? makeInvite(db, { by: HOST, now, tokenHash, person: owner.id, days }) : fail("not_found");
-}
-
 /* ---------- import ---------- */
-const IMPORT = "import_token"; // {hash, person, until}; made, ended and purged by worker/routes/archive.js
+export const IMPORT = "import_token"; // {hash, person, until}; made, ended and purged by worker/routes/archive.js
 /** The owner an import token stands for, or null. @param {DB} db @param {string} hash @param {number} now @returns {Person | null} */
 export function importOwner(db, hash, now) {
   const token = JSON.parse(getMeta(db, IMPORT) || "null");
