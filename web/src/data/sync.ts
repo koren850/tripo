@@ -170,7 +170,7 @@ export function whoAmI({ me, sid, lang: theirLang, status, importing }: WhoAmI):
   const was = useApp.getState();
   memory.meConfirmed = true;
   const someoneElse = was.meId !== me.id || was.me !== me.name;
-  const mayMore = // (or less)
+  const rightsChanged =
     was.role !== me.role ||
     was.passkey !== (me.passkey || null) ||
     (was.importing && !importing) ||
@@ -187,7 +187,7 @@ export function whoAmI({ me, sid, lang: theirLang, status, importing }: WhoAmI):
   if (me.role === "owner" && was.role !== "owner") checkSecurity();
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
   if (someoneElse) publish();
-  if (someoneElse || mayMore || first) flush(); // edits may have been waiting to know who is signed in, or see held()
+  if (someoneElse || rightsChanged || first) flush(); // edits may have been waiting to know who is signed in, or see held()
   if (tellLang(me.id)) return false;
   return followLang(theirLang);
 }
