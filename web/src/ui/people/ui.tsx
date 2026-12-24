@@ -24,8 +24,8 @@ export function useWork() {
     } finally {
       setBusy(false);
       release();
-      useApp.setState({});
-    } // tells who waits for it (sw-register.ts)
+      useApp.setState({}); // tells who waits for it (sw-register.ts)
+    }
   }, []);
   return { busy, problem, run };
 }
@@ -59,14 +59,11 @@ export const Wrong = ({ text }: { text: string | null }) =>
 /** How long ago, in words. */
 export const ago = (ms?: number | null) => {
   if (!ms) return tt("never");
-  const m = Math.round((Date.now() - ms) / 60000);
-  return m < 2
-    ? tt("just now")
-    : m < 60
-      ? tn(m, "{n} min ago", "{n} min ago")
-      : m < 1440
-        ? tn(Math.round(m / 60), "{n} h ago", "{n} h ago")
-        : new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" }).format(new Date(ms));
+  const minutes = Math.round((Date.now() - ms) / 60000);
+  if (minutes < 2) return tt("just now");
+  if (minutes < 60) return tn(minutes, "{n} min ago", "{n} min ago");
+  if (minutes < 24 * 60) return tn(Math.round(minutes / 60), "{n} h ago", "{n} h ago");
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" }).format(new Date(ms));
 };
 /** A moment to come, on this phone's clock. */
 export const until = (ms: number) =>
@@ -124,6 +121,45 @@ export function Pick<T extends string | number>({
         ))}
       </select>
     </label>
+  );
+}
+
+/** "Are you sure?", in place: what will happen (children), and two buttons. no: "Cancel" unless it says something else. */
+export function ConfirmBox({
+  children,
+  yes,
+  no,
+  danger,
+  busy,
+  onYes,
+  onNo,
+}: {
+  children: ReactNode;
+  yes: string;
+  no?: string;
+  danger?: boolean;
+  busy: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="rollbox">
+      <p className="small">{children}</p>
+      <div className="row">
+        <button
+          type="button"
+          className={`btn small-btn ${danger ? "danger" : "primary"}`}
+          disabled={busy}
+          onClick={onYes}
+        >
+          {yes}
+        </button>
+        <button type="button" className="btn small-btn" onClick={onNo}>
+          {no || t("Cancel")}
+        </button>
+      </div>
+    </div>
   );
 }
 
