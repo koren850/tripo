@@ -66,8 +66,8 @@ const before = await N.text("#distFrom");
 must(await bare.api(bare.owner, "PATCH", "doc/trip/config", AREA));
 ok("the trip gets its area while the phone is far away: its position goes, and is no start for distances", await until(async () => await locating(N) === "off" && (await N.text("#distFrom")).includes("centre"), 5000) && await N.count("#meDot") === 0, `${before} → ${await N.text("#distFrom")}, ${await locating(N)}`);
 ok("…the list is sorted from the new middle", await until(async () => (await N.cards())[0] === "near", 3000), (await N.cards()).join());
-must(await bare.api(bare.owner, "PATCH", "doc/trip/config", { center: { lat: 38.789, lng: -9.139 } }));
-ok("…and again when that moves, with the distances", await until(async () => (await N.cards())[0] === "north", 3000), (await N.cards()).join());
+must(await bare.api(bare.owner, "PATCH", "doc/trip/config", { center: { lat: 38.661, lng: -9.139 } }));
+ok("…and again when that moves, with the distances", await until(async () => (await N.cards())[0] === "south", 3000), (await N.cards()).join());
 await N.ctx.close();
 
 /* ---------- a point is being chosen when the first place comes ---------- */
