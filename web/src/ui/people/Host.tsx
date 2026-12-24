@@ -7,7 +7,7 @@ import { Problem, call, hostKeys, why, type NewLink } from "./api";
 import { passkeySignIn, type In } from "./GetIn";
 import { Passkeys, makeKey } from "./Passkeys";
 import { checkKey, sure } from "./sure";
-import { LinkBox, Wrong, ago, until, useWork } from "./ui";
+import { ConfirmBox, LinkBox, Wrong, ago, until, useWork, withNames } from "./ui";
 
 type LogRow = { at: number; action: string; detail: string | null };
 /** need: "signin" (nobody is signed in as the host here), then what is left to do; null: the host, with a checked passkey. */
@@ -132,7 +132,7 @@ export function HostSecurity({ host }: { host: Host }) {
   const { busy, problem, run } = useWork();
   return (
     <div className="people">
-      <Passkeys keys={hostKeys} />
+      <Passkeys keys={hostKeys} host />
       <details className="pblock">
         <summary>{t("What happened lately")}</summary>
         <p className="small">
@@ -145,7 +145,12 @@ export function HostSecurity({ host }: { host: Host }) {
             <li key={i}>
               <span className="dname">
                 {LOG[l.action] ? t(LOG[l.action]) : l.action}
-                {l.detail ? ` · ${l.detail}` : ""}
+                {l.detail && (
+                  <>
+                    {" · "}
+                    <bdi>{l.detail}</bdi>
+                  </>
+                )}
               </span>
               <span className="small">{ago(l.at)}</span>
             </li>
@@ -168,16 +173,20 @@ export function HostSecurity({ host }: { host: Host }) {
   );
 }
 
+type OwnerLink = NewLink & { person: { name: string } };
 /** For an owner who lost every passkey: the host makes them an invitation. The trip's history shows it. */
 export function OwnerRecovery({ trip }: { trip: { id: string; name: string } }) {
   const t = useT();
   const { busy, problem, run } = useWork();
   const [asking, setAsking] = useState(false);
-  const [shown, setShown] = useState<(NewLink & { person: { name: string } }) | null>(null);
+  const [shown, setShown] = useState<OwnerLink | null>(null);
+  const make = async () =>
+    setShown(await run(() => sure(hostKeys, () => call<OwnerLink>("POST", `/api/trips/${trip.id}/owner-link`, {}))));
   if (shown)
     return (
       <LinkBox
-        title={t("Invitation for {name}", { name: shown.person.name })}
+        title={withNames(t("Invitation for {name}"), { name: shown.person.name })}
+        from="ownerBack"
         link={shown.join}
         message={tt("Your way back into {title}: open this link, then create a new passkey.", { title: trip.name })}
         scan
@@ -187,49 +196,39 @@ export function OwnerRecovery({ trip }: { trip: { id: string; name: string } }) 
         }}
       >
         <p>
-          {t(
-            "Send it only to {name}, or let them scan it. It works once, until {when}; looking at it doesn’t use it up.",
-            { name: shown.person.name, when: until(shown.expires_at) },
+          {withNames(
+            t(
+              "Send it only to {name}, or let them scan it. It works once, until {when}; looking at it doesn’t use it up.",
+              { when: until(shown.expires_at) },
+            ),
+            { name: shown.person.name },
           )}
         </p>
       </LinkBox>
     );
   if (!asking)
     return (
-      <button type="button" className="btn" onClick={() => setAsking(true)}>
+      <button type="button" className="btn" id="ownerBack" onClick={() => setAsking(true)}>
         {t("The owner can’t get in…")}
       </button>
     );
   return (
-    <div className="rollbox">
-      <p className="small">
-        {t(
-          "You get an invitation for the owner of “{title}”. With it they create a new passkey; their old ones stop working and their other devices are signed out. The trip’s history shows that you made it.",
+    <>
+      <ConfirmBox
+        yes={t("Make the invitation")}
+        busy={busy}
+        from="ownerBack"
+        onYes={make}
+        onNo={() => setAsking(false)}
+      >
+        {withNames(
+          t(
+            "You get an invitation for the owner of “{title}”. With it they create a new passkey; their old ones stop working and their other devices are signed out. The trip’s history shows that you made it.",
+          ),
           { title: trip.name },
         )}
-      </p>
+      </ConfirmBox>
       <Wrong text={problem} />
-      <div className="row">
-        <button
-          type="button"
-          className="btn small-btn primary"
-          disabled={busy}
-          onClick={async () =>
-            setShown(
-              await run(() =>
-                sure(hostKeys, () =>
-                  call<NewLink & { person: { name: string } }>("POST", `/api/trips/${trip.id}/owner-link`, {}),
-                ),
-              ),
-            )
-          }
-        >
-          {t("Make the invitation")}
-        </button>
-        <button type="button" className="btn small-btn" onClick={() => setAsking(false)}>
-          {t("Cancel")}
-        </button>
-      </div>
-    </div>
+    </>
   );
 }

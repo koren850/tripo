@@ -4,10 +4,25 @@ import { useApp } from "../../data/store";
 import { tripTitle } from "../../lib/trip";
 import { t as tt, tn, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
+import { Icon } from "../icons";
 import { peopleApi, tripKeys, type NewLink, type Role } from "./api";
 import { DEVICES, type Shown } from "./PersonRow";
 import { sure } from "./sure";
-import { DAYS, LinkBox, Pick, ROLE, ROLE_MEANS, Wrong, days, until, useList, useWork } from "./ui";
+import { useFocusBack } from "./focus";
+import {
+  ConfirmBox,
+  DAYS,
+  LinkBox,
+  Pick,
+  ROLE,
+  ROLE_MEANS,
+  Wrong,
+  days,
+  until,
+  useList,
+  useWork,
+  withNames,
+} from "./ui";
 
 /** What goes with a link that is sent to someone. */
 const message = () =>
@@ -21,16 +36,20 @@ export function PersonLink({ shown, onDone }: { shown: Shown; onDone: () => void
   return (
     <LinkBox
       key={shown.join}
-      title={t("Invitation for {name}", { name: p.name })}
+      title={withNames(t("Invitation for {name}"), { name: p.name })}
       link={shown.join}
       message={message()}
       scan
+      from={shown.from}
       onDone={onDone}
     >
       <p>
-        {t(
-          "Send it only to {name}, or let them scan it. It works once, until {when}; looking at it doesn’t use it up.",
-          { name: p.name, when: until(shown.expires_at) },
+        {withNames(
+          t(
+            "Send it only to {name}, or let them scan it. It works once, until {when}; looking at it doesn’t use it up.",
+            { when: until(shown.expires_at) },
+          ),
+          { name: p.name },
         )}
       </p>
       {owner && <p>{t("It is an owner’s invitation: the app then asks them to create a passkey.")}</p>}
@@ -40,17 +59,22 @@ export function PersonLink({ shown, onDone }: { shown: Shown; onDone: () => void
 
 const roles = (list: Role[]) => list.map((r) => [r, tt(ROLE[r])] as [Role, string]);
 
-/** The form to invite someone. */
-export function AddPerson({
-  tripId,
-  onLink,
-  changed,
-}: {
-  tripId: string;
-  onLink: (l: Shown) => void;
-  changed: () => void;
-}) {
+type AddProps = { tripId: string; onLink: (made: Shown) => void; changed: () => void };
+/** "Invite someone": a button on top of the people, and in its place the form. */
+export function AddPerson(props: AddProps) {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  if (open) return <AddForm {...props} onClose={() => setOpen(false)} />;
+  return (
+    <button type="button" className="btn primary" id="invitePerson" onClick={() => setOpen(true)}>
+      <Icon n="plus" size={20} sw={2.4} />
+      {t("Invite someone")}
+    </button>
+  );
+}
+function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () => void }) {
+  const t = useT();
+  useFocusBack("invitePerson");
   const { busy, problem, run } = useWork();
   const langs = useApp((s) => s.langs);
   const current = useApp((s) => s.lang);
@@ -66,14 +90,15 @@ export function AddPerson({
       ),
     );
     if (r) {
-      setName("");
-      onLink(r);
+      onClose();
+      onLink({ ...r, from: "invitePerson" });
     }
     changed();
   };
   return (
     <form
       className="pblock"
+      id="addPerson"
       onSubmit={(e) => {
         e.preventDefault();
         add();
@@ -82,7 +107,14 @@ export function AddPerson({
       <h3>{t("Invite someone")}</h3>
       <label className="pfield">
         {t("Name")}
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={40}
+          autoComplete="off"
+          enterKeyHint="done"
+          autoFocus
+        />
       </label>
       <div className="pfields">
         <Pick
@@ -109,9 +141,14 @@ export function AddPerson({
       </div>
       <p className="small">{t(ROLE_MEANS[role])}</p>
       <Wrong text={problem} />
-      <button className="btn primary" disabled={busy || !name.trim()}>
-        {t("Make their invitation")}
-      </button>
+      <div className="row">
+        <button className="btn primary" disabled={busy || !name.trim()}>
+          {t("Make their invitation")}
+        </button>
+        <button type="button" className="btn" onClick={onClose}>
+          {t("Cancel")}
+        </button>
+      </div>
     </form>
   );
 }
@@ -154,6 +191,8 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
       {shown && (got <= shown.asked || live?.expires_at === shown.expires_at) && (
         <LinkBox
           title={t("Link for the group")}
+          level="h4"
+          from="makeGroupLink"
           link={shown.join}
           message={message()}
           scan
@@ -173,40 +212,42 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
         </p>
       )}
       {making && (
-        <div className="rollbox">
-          <div className="pfields">
-            <Pick
-              label={t("What they can do")}
-              value={role}
-              options={roles(["viewer", "member", "editor"])}
-              onChange={setRole}
-            />
-            <Pick
-              label={t("Works for")}
-              value={validFor}
-              options={DAYS.map((d) => [d, days(d)])}
-              onChange={setValidFor}
-            />
-            <Pick
-              label={t("For at most")}
-              value={cap}
-              options={CAPS.map((c) => [c, tn(c, "{n} person", "{n} people")])}
-              onChange={setCap}
-            />
-          </div>
-          <p className="small">
-            {t(ROLE_MEANS[role])}
-            {live ? ` ${t("The link that is on now stops working.")}` : ""}
-          </p>
-          <div className="row">
-            <button type="button" className="btn small-btn primary" disabled={busy} onClick={make}>
-              {t("Make the link")}
-            </button>
-            <button type="button" className="btn small-btn" onClick={() => setMaking(false)}>
-              {t("Cancel")}
-            </button>
-          </div>
-        </div>
+        <ConfirmBox
+          label={t("One link for the group")}
+          yes={t("Make the link")}
+          busy={busy}
+          from="makeGroupLink"
+          onYes={make}
+          onNo={() => setMaking(false)}
+          more={
+            <>
+              <div className="pfields">
+                <Pick
+                  label={t("What they can do")}
+                  value={role}
+                  options={roles(["viewer", "member", "editor"])}
+                  onChange={setRole}
+                  autoFocus
+                />
+                <Pick
+                  label={t("Works for")}
+                  value={validFor}
+                  options={DAYS.map((d) => [d, days(d)])}
+                  onChange={setValidFor}
+                />
+                <Pick
+                  label={t("For at most")}
+                  value={cap}
+                  options={CAPS.map((c) => [c, tn(c, "{n} person", "{n} people")])}
+                  onChange={setCap}
+                />
+              </div>
+              <p className="small">{t(ROLE_MEANS[role])}</p>
+            </>
+          }
+        >
+          {live && t("The link that is on now stops working.")}
+        </ConfirmBox>
       )}
       <Wrong text={problem} />
       {!making && list && (
@@ -214,6 +255,7 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
           <button
             type="button"
             className="btn"
+            id="makeGroupLink"
             onClick={() => {
               setMaking(true);
               setShown(null);
@@ -227,7 +269,10 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
               className="btn"
               disabled={busy}
               onClick={async () => {
-                if (await run(() => api.endInvite(live.id), t("The group link is off"))) setShown(null);
+                if (await run(() => api.endInvite(live.id), t("The group link is off"))) {
+                  setShown(null);
+                  document.getElementById("makeGroupLink")?.focus(); // (this button goes with the link)
+                }
                 load();
               }}
             >

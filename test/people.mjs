@@ -4,6 +4,12 @@ import { BASE, device, done, get, isOut, must, ok, open, press, sampleTrip, unti
 
 const t = await sampleTrip();
 const A = await open(t);
+await A.ctx.addInitScript(() => {
+  /** Whether this has the focus. */
+  /** @type {any} */ (window).focused = (selector) => !!document.activeElement?.matches(selector);
+});
+await A.p.reload();
+await A.loaded();
 const at = `${BASE}/t/${t.id}/api`;
 const list = async () => must(await t.api(t.owner, "GET", "people"));
 const named = async (n) => (await list()).find((p) => p.name === n);
@@ -34,15 +40,40 @@ const joinAs = async (link, options, name) => {
 await A.live();
 // The owner invites Vera, who may only look, from the screen.
 await people(A);
-await A.p.locator("form", { hasText: "Invite someone" }).locator("input").first().fill("Vera");
-await A.p.locator("form", { hasText: "Invite someone" }).locator("select").first().selectOption("viewer");
-await A.p.locator("form", { hasText: "Invite someone" }).locator("button.primary").click();
+ok("inviting comes before the people", await A.has("#invitePerson ~ .prow"));
+await A.click("#invitePerson");
+await A.has("#addPerson");
+ok("the form to invite someone starts in the field for the name", await A.until(() => focused("#addPerson input")));
+await A.p.fill("#addPerson input", "Vera");
+await A.p.locator("#addPerson select").first().selectOption("viewer");
+await A.click("#addPerson button.primary");
 await A.has(".linkbox code");
+ok(
+  "the invitation says whose it is, in a heading that has the focus and is on the screen",
+  await A.until(() => {
+    const title = document.querySelector(".linkbox :is(h2, h3, h4)");
+    const { top = -1 } = title?.getBoundingClientRect() || {};
+    return title?.textContent === "Invitation for Vera" && title === document.activeElement && top > 0 && top < 300;
+  }),
+  await A.text(".linkbox"),
+);
+ok(
+  "the ways to send it come before the QR code",
+  await A.p.evaluate(() => {
+    const y = (s) => document.querySelector(s).getBoundingClientRect().top;
+    return y(".linkbox .btn.primary") < y(".linkbox .qr");
+  }),
+);
 const link = await A.text(".linkbox code");
 ok(
   "the owner gets an invitation to send, with a QR code",
   link.startsWith(`${BASE}/join/${t.id}~`) && (await A.count(".linkbox svg.qr")) === 1,
   link.replace(/~.+/, "~…"),
+);
+await A.clickText(".linkbox button", /^Close$/);
+ok(
+  "closing the invitation gives the focus back to the button that made it",
+  await A.until(() => focused("#invitePerson")),
 );
 ok("the role chosen is kept", (await named("Vera")).role === "viewer");
 
@@ -137,6 +168,18 @@ await again.has("#incode");
 await again.p.fill("#incode", code);
 await again.clickText(".getin button", /Sign in with the code/);
 ok("the code worked once", await again.has(".getin .pwrong"), await again.text(".getin .pwrong"));
+ok(
+  "a code that is refused is selected in its field, which says what is wrong",
+  await again.until(() => {
+    const field = /** @type {any} */ (document.querySelector("#incode"));
+    return (
+      field === document.activeElement &&
+      field.selectionEnd - field.selectionStart === field.value.length &&
+      field.getAttribute("aria-invalid") === "true" &&
+      document.getElementById(field.getAttribute("aria-describedby"))?.matches(".pwrong")
+    );
+  }),
+);
 
 // No more devices than allowed: refused, nothing used up, and the owner can see that it happened.
 must(await t.api(t.owner, "PATCH", `people/${(await named("Vera")).id}`, { max_devices: 2 }));
@@ -155,10 +198,21 @@ await W.ctx.request.fetch(`${at}/me`, { method: "DELETE", headers: { Origin: BAS
 await press(F, third);
 ok("once a device is signed out, the invitation that was refused still works", await F.loaded());
 
-// The group link.
+// Where people sleep: a line on the closed card, the choice in the open one.
+const stay = must(await t.api(t.owner, "GET", "docs")).docs.find((d) => d.col === "places" && d.data?.cat === "stay");
+must(await t.api(t.owner, "PATCH", `doc/places/${stay.id}`, { $add: { guests: [(await named("Vera")).id] } }));
 await A.p.reload();
 await A.loaded();
 await people(A);
+ok(
+  "a closed card says where the person sleeps, without the choice",
+  (await until(async () => (await row(A, "Vera").locator(".pstayline").count()) === 1)) &&
+    !(await A.count(".pstay select")),
+  await row(A, "Vera").innerText(),
+);
+ok("the open card has the choice", (await (await openRow(A, "Vera")).locator(".pstay select").count()) === 1);
+
+// The group link.
 await A.clickText("#groupLink button", /Make a group link/);
 await A.clickText("#groupLink button", /Make the link/);
 await A.has("#groupLink .linkbox code");
@@ -170,7 +224,20 @@ ok("a name that is taken is refused, and can be changed", await twin.says("main"
 await A.clickText("#groupLink button", /Turn it off/);
 ok("switched off, it lets nobody in", await until(async () => (await again.p.goto(group)).status() === 404));
 
-// Removing someone.
+// Removing someone. The question has the focus on "Keep", and gives it back.
+await openRow(A, "Vera").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+ok(
+  "the question before removing is a group with its text as its name, and the focus is on what changes nothing",
+  (await A.until(() => document.activeElement?.textContent === "Keep")) &&
+    /signed out everywhere/.test(
+      await A.p.evaluate(() => {
+        const box = document.activeElement.closest("[role=group]");
+        return document.getElementById(box?.getAttribute("aria-labelledby"))?.textContent || "";
+      }),
+    ),
+);
+await A.p.keyboard.press("Enter");
+ok("Keep gives the focus back to Remove…", await A.until(() => focused("[id^=remove-]")));
 await openRow(A, "Vera").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
 await row(A, "Vera").getByRole("button", { name: "Remove Vera" }).click();
 ok("someone who is removed is out on every device", (await isOut(V, 15_000)) && (await isOut(F, 15_000)));

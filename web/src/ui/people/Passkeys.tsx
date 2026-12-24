@@ -103,8 +103,8 @@ export function PasskeyPrompt(p: Need) {
 
 /** A passkey that is being added: the server's options for it, and when they came. */
 type Adding = { at: number; options: CreateOptions };
-/** Your passkeys: listed, one more, removed (never the last one). */
-export function Passkeys({ keys }: { keys: KeyApi }) {
+/** Your passkeys: listed, one more, removed (never the last one). host: they are the host's, not those of a trip's owner. */
+export function Passkeys({ keys, host }: { keys: KeyApi; host?: boolean }) {
   const t = useT();
   const { busy, problem, run } = useWork();
   const [list, setList] = useState<PasskeyRow[] | null>(null);
@@ -157,7 +157,7 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
         {list?.map((k) => (
           <li key={k.id}>
             <span className="dname">
-              {name(k)}
+              <bdi>{name(k)}</bdi>
               <br />
               <span className="small">
                 {t("made {when} · last used {used}", { when: ago(k.created_at), used: ago(k.last_used) })}
@@ -167,6 +167,7 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
               <button
                 type="button"
                 className="btn small-btn"
+                id={`passkey-${k.id}`}
                 aria-label={t("Remove the passkey “{name}”", { name: name(k) })}
                 onClick={() => setRemoving(k.id)}
               >
@@ -179,12 +180,16 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
                 yes={t("Remove it")}
                 no={t("Keep")}
                 busy={busy}
+                from={`passkey-${k.id}`}
                 onYes={() => remove(k)}
                 onNo={() => setRemoving(null)}
               >
                 {t(
                   "This passkey will stop working here. Delete it from that device’s passwords too, so that it isn’t offered any more.",
-                )}
+                )}{" "}
+                {host
+                  ? t("Your other devices are signed out as host.")
+                  : t("Your devices stay signed in. To sign one out, open your own name in the list of people.")}
               </ConfirmBox>
             )}
           </li>
@@ -193,11 +198,17 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
       <Wrong text={problem} />
       {/* Two presses: Safari wants one for each time it asks for a face or fingerprint. */}
       {!adding ? (
-        <button type="button" className="btn" disabled={busy || !list} onClick={begin}>
+        <button type="button" className="btn" id="addPasskey" disabled={busy || !list} onClick={begin}>
           {t("Add a passkey…")}
         </button>
       ) : (
-        <ConfirmBox yes={t("Create the passkey")} busy={busy} onYes={() => create(adding)} onNo={() => setAdding(null)}>
+        <ConfirmBox
+          yes={t("Create the passkey")}
+          busy={busy}
+          from="addPasskey"
+          onYes={() => create(adding)}
+          onNo={() => setAdding(null)}
+        >
           {t(
             "Your browser asks where to keep it: this device, another phone (it shows a QR code to scan) or a security key.",
           )}

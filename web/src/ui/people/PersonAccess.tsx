@@ -3,7 +3,7 @@ import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import type { Person } from "./api";
-import { DAYS, Pick, ROLE, ago, days, until } from "./ui";
+import { ConfirmBox, DAYS, Pick, ROLE, ago, days, until, withNames } from "./ui";
 
 /** The devices a person is signed in on. session: the one this app runs on. signOut: of one device, or without it of all
  *  others. */
@@ -35,7 +35,7 @@ export function Devices({
             <li key={device.id}>
               <span className={`dot${here ? " on" : ""}`} />
               <span className="dname">
-                {label}
+                <bdi>{label}</bdi>
                 <br />
                 <span className="small">
                   {here
@@ -72,11 +72,13 @@ export function Devices({
   );
 }
 
-/** A person's invitation: whether one is waiting, making a new one (asking: that box is open), and cancelling it. */
+/** A person's invitation: whether one is waiting, making a new one (asking: that box is open), and cancelling it. from: the
+ *  id of the button that opens the box. */
 export function Invitation({
   p,
   asking,
   busy,
+  from,
   onAsk,
   onEnd,
   ...form
@@ -92,10 +94,10 @@ export function Invitation({
       <h4>{t("Invitation")}</h4>
       <p className="small">{state()}</p>
       {asking ? (
-        <InvitationForm p={p} busy={busy} {...form} />
+        <InvitationForm p={p} busy={busy} from={from} {...form} />
       ) : (
         <div className="row">
-          <button type="button" className="btn small-btn" onClick={onAsk}>
+          <button type="button" className="btn small-btn" id={from} onClick={onAsk}>
             {t("New invitation…")}
           </button>
           {p.invite && (
@@ -112,51 +114,62 @@ export function Invitation({
 type FormProps = {
   p: Person;
   busy: boolean;
+  from: string;
   validFor: number; // in days
   onValidFor: (days: number) => void;
   onMake: () => void;
   onKeepRole: () => void; // they are not to be an owner after all
   onCancel: () => void;
 };
-function InvitationForm({ p, busy, validFor, onValidFor, onMake, onKeepRole, onCancel }: FormProps) {
+function InvitationForm({ p, busy, from, validFor, onValidFor, onMake, onKeepRole, onCancel }: FormProps) {
   const t = useT();
   const offered = p.role !== "owner" && !!p.owner_until; // also after the time ran out, an invitation makes them an owner
   return (
-    <div className="rollbox">
-      {p.role === "owner" && (
-        <p className="small">
-          {t(
-            "For an owner who lost their passkey: with this link {name} creates a new one. Then the old passkeys stop working and their other devices are signed out.",
-            { name: p.name },
-          )}
-        </p>
-      )}
-      {offered && (
+    <ConfirmBox
+      label={t("Invitation")}
+      yes={offered ? t("Make the owner’s invitation") : t("Make the invitation")}
+      busy={busy}
+      from={from}
+      onYes={onMake}
+      onNo={onCancel}
+      more={
         <>
-          <p>
-            <b>
-              {t(
-                "This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.",
-                { name: p.name },
-              )}
-            </b>{" "}
-            {t("Owners can invite and remove people, change the settings and delete places.")}
-          </p>
-          <button type="button" className="btn small-btn" disabled={busy} onClick={onKeepRole}>
-            {t("Not an owner: keep “{role}”", { role: t(ROLE[p.role]) })}
-          </button>
+          {offered && (
+            <>
+              <p>
+                <b>
+                  {withNames(
+                    t(
+                      "This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.",
+                    ),
+                    { name: p.name },
+                  )}
+                </b>{" "}
+                {t("Owners can invite and remove people, change the settings and delete places.")}
+              </p>
+              <button type="button" className="btn small-btn" disabled={busy} onClick={onKeepRole}>
+                {t("Not an owner: keep “{role}”", { role: t(ROLE[p.role]) })}
+              </button>
+            </>
+          )}
+          {p.invite && <p className="small">{t("The one that is waiting stops working.")}</p>}
+          <Pick
+            label={t("Works for")}
+            value={validFor}
+            options={DAYS.map((n) => [n, days(n)])}
+            onChange={onValidFor}
+            autoFocus
+          />
         </>
-      )}
-      {p.invite && <p className="small">{t("The one that is waiting stops working.")}</p>}
-      <Pick label={t("Works for")} value={validFor} options={DAYS.map((n) => [n, days(n)])} onChange={onValidFor} />
-      <div className="row">
-        <button type="button" className="btn small-btn primary" disabled={busy} onClick={onMake}>
-          {offered ? t("Make the owner’s invitation") : t("Make the invitation")}
-        </button>
-        <button type="button" className="btn small-btn" onClick={onCancel}>
-          {t("Cancel")}
-        </button>
-      </div>
-    </div>
+      }
+    >
+      {p.role === "owner" &&
+        withNames(
+          t(
+            "For an owner who lost their passkey: with this link {name} creates a new one. Then the old passkeys stop working and their other devices are signed out.",
+          ),
+          { name: p.name },
+        )}
+    </ConfirmBox>
   );
 }

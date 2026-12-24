@@ -211,6 +211,14 @@ ok(
   await A2.text(".people .pwrong"),
 );
 
+await A2.click('.people [id^="passkey-"]');
+ok(
+  "removing a passkey says that devices stay signed in, and where to sign them out",
+  await A2.says(".people .rollbox", "Your devices stay signed in"),
+  await A2.text(".people .rollbox"),
+);
+await A2.clickText(".people .rollbox button", /^Keep$/);
+
 // 6. The phone is lost: the host's invitation lets Anna make a new passkey, and everything older ends.
 const h = await freshHost();
 const back = must(await h.post(`/api/trips/${trip.id}/owner-link`, { person: (await me(A)).id }));

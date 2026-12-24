@@ -4,13 +4,16 @@ import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
 import { t as tt, tn, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
+import { Icon } from "../icons";
 import { peopleApi, tripKeys, type Person, type Role } from "./api";
 import { Devices, Invitation } from "./PersonAccess";
 import { sure } from "./sure";
-import { ConfirmBox, Pick, ROLE, ROLE_MEANS, Wrong, ago, until, useWork } from "./ui";
+import { ConfirmBox, Pick, ROLE, ROLE_MEANS, Wrong, ago, until, useWork, withNames } from "./ui";
 
-/** An invitation to show once. */
-export type Shown = { person: Person; join: string; expires_at: number };
+/** An invitation to show once. from: the id of the button that made it. */
+export type Shown = { person: Person; join: string; expires_at: number; from?: string };
+/** Where people sleep. nameOf: what the stay of a person (by id) is called, "" for none. picker: the choice of another. */
+export type Stays = { nameOf: (person: string) => string; picker: (person: string) => ReactNode };
 const ROLES: Role[] = ["viewer", "member", "editor", "owner"];
 /** The numbers of devices to choose from. */
 export const DEVICES = Array.from({ length: LIMITS.devices.max }, (_, i) => i + 1);
@@ -33,12 +36,12 @@ type Props = {
   mine: boolean;
   session: string | null;
   otherOwner: boolean; // the trip has an owner with a passkey besides this one
-  stay?: ReactNode;
+  stays?: Stays;
   changed: () => Promise<void>; // done when the list is there again
   onLink: (l: Shown) => void;
 };
 /** One person, with what an owner can do. */
-export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed, onLink }: Props) {
+export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed, onLink }: Props) {
   const t = useT();
   const api = peopleApi(tripId);
   const { busy, problem, run } = useWork();
@@ -50,7 +53,10 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
   const waiting = !!p.owner_until && p.owner_until > Date.now(); // for their passkey: then they are an owner
   const owns = p.role === "owner" || waiting;
   const lastOwner = p.role === "owner" && !otherOwner;
+  const sleepsAt = stays?.nameOf(p.id);
   const close = () => setAsk(null);
+  /** The id of a button or choice of this row, for the focus to come back to. */
+  const at = (what: string) => `${what}-${p.id}`;
   /** Every change here may ask for the passkey first; the server decides which. */
   const act = async (work: () => Promise<unknown>, done: string) => {
     if (await run(() => sure(tripKeys(tripId), work), done)) setAsk(null);
@@ -61,7 +67,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
     const link = await run(() => sure(tripKeys(tripId), () => api.invite(p.id, inviteDays)));
     if (link) {
       setAsk(null);
-      onLink({ person: p, ...link });
+      onLink({ person: p, ...link, from: at("invite") });
     }
     changed();
   };
@@ -79,41 +85,53 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
     <article className="prow">
       <button
         type="button"
-        className="ptop phead"
+        className="phead"
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
           setAsk(null);
         }}
       >
-        <span className="achip" style={{ background: personColor(p.id) || undefined }}>
-          {p.name}
+        <span className="ptop">
+          <bdi className="achip" style={{ background: personColor(p.id) || undefined }}>
+            {p.name}
+          </bdi>
+          <span className="small">
+            {t(ROLE[p.role])}
+            {mine ? ` · ${t("you")}` : ""}
+          </span>
+          <span className={`pon${onlineNow ? " on" : ""}`}>{presenceOf(p, onlineNow)}</span>
         </span>
-        <span className="small">
-          {t(ROLE[p.role])}
-          {mine ? ` · ${t("you")}` : ""}
-        </span>
-        <span className={`pon${onlineNow ? " on" : ""}`}>{presenceOf(p, onlineNow)}</span>
       </button>
       {waiting && (
         <p className="small">
-          {t("Becomes an owner after creating a passkey, until {when}. The app asks {name} for it.", {
-            when: until(p.owner_until!),
-            name: p.name,
-          })}
-        </p>
-      )}
-      {p.owner_until && !waiting && (
-        <p className="small">
-          {t(
-            "Didn’t create a passkey in time to become an owner. A new invitation, or choosing Owner again, gives {name} at least another week.",
+          {withNames(
+            t("Becomes an owner after creating a passkey, until {when}. The app asks {name} for it.", {
+              when: until(p.owner_until!),
+            }),
             { name: p.name },
           )}
         </p>
       )}
-      {stay}
+      {p.owner_until && !waiting && (
+        <p className="small">
+          {withNames(
+            t(
+              "Didn’t create a passkey in time to become an owner. A new invitation, or choosing Owner again, gives {name} at least another week.",
+            ),
+            { name: p.name },
+          )}
+        </p>
+      )}
+      {!open && sleepsAt && (
+        <p className="small pstayline">
+          <Icon n="home" size={14} />
+          <span className="sr">{t("Stays at")}</span> <bdi>{sleepsAt}</bdi>
+        </p>
+      )}
       {open && (
         <div className="pbody">
+          {stays?.picker(p.id)}
           <Devices
             p={p}
             mine={mine}
@@ -129,6 +147,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
             <Invitation
               p={p}
               asking={ask === "invite"}
+              from={at("invite")}
               busy={busy}
               validFor={inviteDays}
               onValidFor={setInviteDays}
@@ -152,29 +171,47 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
             <ConfirmBox
               yes={t("Make {name} an owner", { name: p.name })}
               busy={busy}
+              from={at("role")}
               onYes={() => change({ role: "owner" })}
               onNo={close}
             >
-              {t(
-                "Owners can do everything: invite and remove people, change the settings, delete places. {name} becomes one after creating a passkey, which the app asks for the next time it’s opened (within 7 days).",
+              {withNames(
+                t(
+                  "Owners can do everything: invite and remove people, change the settings, delete places. {name} becomes one after creating a passkey, which the app asks for the next time it’s opened (within 7 days).",
+                ),
                 { name: p.name },
               )}
             </ConfirmBox>
           )}
           {isRole(ask) && ask !== "owner" && (
-            <ConfirmBox danger yes={t("Change it")} busy={busy} onYes={() => change({ role: ask })} onNo={close}>
+            <ConfirmBox
+              danger
+              yes={t("Change it")}
+              busy={busy}
+              from={at("role")}
+              onYes={() => change({ role: ask })}
+              onNo={close}
+            >
               {mine
                 ? t(
                     "You will no longer be an owner, and your passkeys for this trip are deleted. Only another owner can undo this.",
                   )
-                : t(
-                    "{name} will no longer be an owner, and their passkeys for this trip are deleted. They stay signed in.",
+                : withNames(
+                    t(
+                      "{name} will no longer be an owner, and their passkeys for this trip are deleted. They stay signed in.",
+                    ),
                     { name: p.name },
                   )}
             </ConfirmBox>
           )}
           {ask === "rename" && (
-            <Rename name={p.name} busy={busy} onRename={(name) => change({ name })} onCancel={close} />
+            <Rename
+              name={p.name}
+              busy={busy}
+              from={at("rename")}
+              onRename={(name) => change({ name })}
+              onCancel={close}
+            />
           )}
           {ask === "remove" && (
             <ConfirmBox
@@ -182,11 +219,14 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
               yes={t("Remove {name}", { name: p.name })}
               no={t("Keep")}
               busy={busy}
+              from={at("remove")}
               onYes={() => act(() => api.remove(p.id), t("{name} removed", { name: p.name }))}
               onNo={close}
             >
-              {t(
-                "{name} is signed out everywhere now and loses the saved trip. What they added stays, with their name.",
+              {withNames(
+                t(
+                  "{name} is signed out everywhere now and loses the saved trip. What they added stays, with their name.",
+                ),
                 { name: p.name },
               )}
             </ConfirmBox>
@@ -194,11 +234,16 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed,
           <Wrong text={problem} />
           {(!ask || ask === "invite") && (
             <div className="row">
-              <button type="button" className="btn small-btn" onClick={() => setAsk("rename")}>
+              <button type="button" className="btn small-btn" id={at("rename")} onClick={() => setAsk("rename")}>
                 {t("Rename…")}
               </button>
               {!mine && !(owns && lastOwner) && (
-                <button type="button" className="btn small-btn danger" onClick={() => setAsk("remove")}>
+                <button
+                  type="button"
+                  className="btn small-btn danger"
+                  id={at("remove")}
+                  onClick={() => setAsk("remove")}
+                >
                   {t("Remove…")}
                 </button>
               )}
@@ -241,6 +286,7 @@ function Access({
       <h4>{t("Access")}</h4>
       <div className="pfields">
         <Pick
+          id={`role-${p.id}`}
           label={t("What they can do")}
           value={asked || role}
           disabled={busy || lastOwner}
@@ -276,37 +322,35 @@ function Access({
 function Rename({
   name,
   busy,
+  from,
   onRename,
   onCancel,
 }: {
   name: string;
   busy: boolean;
+  from: string;
   onRename: (name: string) => void;
   onCancel: () => void;
 }) {
   const t = useT();
   const [typed, setTyped] = useState(name);
   return (
-    <form
-      className="rollbox"
-      onSubmit={(e) => {
-        e.preventDefault();
+    <ConfirmBox
+      label={t("New name")}
+      yes={t("Save")}
+      busy={busy}
+      from={from}
+      onYes={() => {
         if (typed.trim() && typed.trim() !== name) onRename(typed);
         else onCancel();
       }}
-    >
-      <label className="pfield">
-        {t("New name")}
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={40} autoFocus />
-      </label>
-      <div className="row">
-        <button className="btn small-btn primary" disabled={busy}>
-          {t("Save")}
-        </button>
-        <button type="button" className="btn small-btn" onClick={onCancel}>
-          {t("Cancel")}
-        </button>
-      </div>
-    </form>
+      onNo={onCancel}
+      more={
+        <label className="pfield">
+          {t("New name")}
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={40} autoFocus />
+        </label>
+      }
+    />
   );
 }

@@ -1,6 +1,6 @@
 // People: who is on the trip, letting others in, and this device. Owners manage it all; everyone else sees names, adds
 // their own phones and can sign out. Contract: docs/CONTRACTS.md, "Signing in".
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
 import { t as tt, tn, useT } from "../../i18n";
@@ -8,10 +8,10 @@ import { peopleApi, tripKeys, type Allow, type Me, type Person } from "./api";
 import { Assistants } from "./Assistants";
 import { AddPerson, GroupLink, PersonLink } from "./Invite";
 import { PasskeyCard, Passkeys } from "./Passkeys";
-import { PersonRow, type Shown } from "./PersonRow";
+import { PersonRow, type Shown, type Stays } from "./PersonRow";
 import { ThisDevice } from "./ThisDevice";
 import { sure } from "./sure";
-import { ROLE, Wrong, ago, useList, useWork } from "./ui";
+import { ConfirmBox, ROLE, Wrong, ago, useList, useWork } from "./ui";
 
 /** What the screen needs from the page it is on: it knows nothing of the trip's data. */
 export type PeopleProps = {
@@ -23,18 +23,18 @@ export type PeopleProps = {
   watch?: (on: boolean) => void; // tell the socket "people:on" / "people:off", so that `tick` moves while this is open
   allow?: Allow; // what the trip's settings let assistants do
   allowAt?: number; // the version of the settings that says so
-  stay?: (p: Person) => ReactNode; // where someone sleeps (owners), if the trip has stays
+  stays?: Stays; // where everyone sleeps (for owners), if the trip has stays
 };
 
 /** The people of a trip, with what each viewer may see and do. */
-export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, allow, allowAt, stay }: PeopleProps) {
+export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, allow, allowAt, stays }: PeopleProps) {
   const t = useT();
   const tick = useApp((s) => s.peopleTick);
   const owner = me.role === "owner";
   const keys = useMemo(() => tripKeys(tripId), [tripId]);
   const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));
   const [link, setLink] = useState<(Shown & { asked: number }) | null>(null);
-  const onLink = (l: Shown) => setLink({ ...l, asked: asked() });
+  const onLink = (made: Shown) => setLink({ ...made, asked: asked() });
   useEffect(() => {
     load();
   }, [load, tick, owner]);
@@ -70,6 +70,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
         </div>
       )}
       {!list && !failed && <p className="status">{t("Loading…")}</p>}
+      {owner && list && <AddPerson tripId={tripId} onLink={onLink} changed={changed} />}
       {link && linkWorks && (
         <PersonLink
           shown={{ ...link, person: (got > link.asked && invited) || link.person }}
@@ -84,16 +85,16 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
             p={p}
             mine={p.id === me.id}
             session={session}
-            stay={stay?.(p)}
+            stays={stays}
             changed={changed}
             onLink={onLink}
             otherOwner={people.some((x) => x.id !== p.id && x.role === "owner" && !!x.passkeys)}
           />
         ) : (
           <div key={p.id} className="prow ptop">
-            <span className="achip" style={{ background: personColor(p.id) || undefined }}>
+            <bdi className="achip" style={{ background: personColor(p.id) || undefined }}>
               {p.name}
-            </span>
+            </bdi>
             <span className="small">
               {t(ROLE[p.role])}
               {p.id === me.id ? ` · ${t("you")}` : ""}
@@ -102,12 +103,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
         ),
       )}
       {list && !owner && <p className="small">{t("Only owners can invite people and change what they can do.")}</p>}
-      {owner && list && (
-        <>
-          <AddPerson tripId={tripId} onLink={onLink} changed={changed} />
-          <GroupLink tripId={tripId} tick={got} changed={changed} />
-        </>
-      )}
+      {owner && list && <GroupLink tripId={tripId} tick={got} changed={changed} />}
       <ThisDevice tripId={tripId} me={me} onLeft={onLeft} />
       {owner && list && (
         <>
@@ -139,7 +135,7 @@ function Removed({ tripId, list, changed }: { tripId: string; list: Person[]; ch
         {list.map((p) => (
           <li key={p.id}>
             <span className="dname">
-              {p.name}
+              <bdi>{p.name}</bdi>
               <br />
               <span className="small">{t("removed {when}", { when: ago(p.revoked_at) })}</span>
             </span>
@@ -192,24 +188,26 @@ function EveryoneOut({ tripId, changed }: { tripId: string; changed: () => void 
       </p>
       {done && <p role="status">{done}</p>}
       {asking ? (
-        <div className="rollbox">
-          <label>
-            <input type="checkbox" checked={tokens} onChange={(e) => setTokens(e.target.checked)} />{" "}
-            {t("Also end the addresses of assistants")}
-          </label>
-          <div className="row">
-            <button type="button" className="btn danger" disabled={busy} onClick={go}>
-              {t("Sign everyone out now")}
-            </button>
-            <button type="button" className="btn" onClick={() => setAsking(false)}>
-              {t("Cancel")}
-            </button>
-          </div>
-        </div>
+        <ConfirmBox
+          danger
+          label={t("Sign everyone out")}
+          yes={t("Sign everyone out now")}
+          busy={busy}
+          from="everyoneOut"
+          onYes={go}
+          onNo={() => setAsking(false)}
+          more={
+            <label className="check">
+              <input type="checkbox" checked={tokens} onChange={(e) => setTokens(e.target.checked)} />
+              {t("Also end the addresses of assistants")}
+            </label>
+          }
+        />
       ) : (
         <button
           type="button"
           className="btn danger"
+          id="everyoneOut"
           onClick={() => {
             setAsking(true);
             setDone(null);

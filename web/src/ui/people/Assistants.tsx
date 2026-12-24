@@ -1,10 +1,17 @@
 // Connector tokens, for owners: an assistant (Claude, or any app that speaks MCP) that reads and fills this trip. It is a
 // person with the role "assistant"; its address is its key.
 import { useRef, useState } from "react";
-import { useT } from "../../i18n";
+import { t as tt, useT } from "../../i18n";
 import { peopleApi, tripKeys, type Allow, type Person } from "./api";
 import { sure } from "./sure";
-import { ConfirmBox, LinkBox, Wrong, useWork } from "./ui";
+import { ConfirmBox, LinkBox, Wrong, ago, useWork, withNames } from "./ui";
+
+/** Whether an assistant can get in, and when it last did. (An older server doesn't say when.) */
+function stateOf(p: Person) {
+  if (!p.connected) return tt("no address: it can’t get in");
+  if (p.last_used === undefined) return tt("has an address");
+  return p.last_used ? tt("last used {when}", { when: ago(p.last_used) }) : tt("not used yet");
+}
 
 /** got, asked: of the list (useList), to know whether it is newer than the address shown. */
 export function Assistants({
@@ -31,11 +38,14 @@ export function Assistants({
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const [ask, setAsk] = useState<{ id: string; what: "token" | "remove" } | null>(null);
-  const [shown, setShown] = useState<{ id: string; name: string; token: string; asked: number } | null>(null);
-  const make = async (who: string, work: () => Promise<{ person: { id: string }; token: string }>) => {
+  const [shown, setShown] = useState<{ id: string; name: string; token: string; asked: number; from: string } | null>(
+    null,
+  );
+  /** from: the id of the button that led here. */
+  const make = async (who: string, from: string, work: () => Promise<{ person: { id: string }; token: string }>) => {
     const r = await run(() => sure(keys, work));
     if (r) {
-      setShown({ id: r.person.id, name: who, token: r.token, asked: asked() });
+      setShown({ id: r.person.id, name: who, token: r.token, asked: asked(), from });
       setAdding(false);
       setAsk(null);
       setName("");
@@ -59,7 +69,10 @@ export function Assistants({
       </p>
       {shown && (got <= shown.asked || list.some((p) => p.id === shown.id && p.connected)) && (
         <LinkBox
-          title={t("Address for {name}", { name: shown.name })}
+          key={shown.token}
+          title={withNames(t("Address for {name}"), { name: shown.name })}
+          level="h4"
+          from={shown.from}
           link={`${location.origin}/mcp/${shown.token}`}
           onDone={() => setShown(null)}
         >
@@ -75,15 +88,16 @@ export function Assistants({
         {list.map((p) => (
           <li key={p.id}>
             <span className="dname">
-              {p.name}
+              <bdi>{p.name}</bdi>
               <br />
-              <span className="small">{p.connected ? t("has an address") : t("no address: it can’t get in")}</span>
+              <span className="small">{stateOf(p)}</span>
             </span>
             {ask?.id === p.id && ask.what === "token" && (
               <ConfirmBox
                 yes={t("Make a new address")}
                 busy={busy}
-                onYes={() => make(p.name, () => api.newToken(p.id))}
+                from={`address-${p.id}`}
+                onYes={() => make(p.name, `address-${p.id}`, () => api.newToken(p.id))}
                 onNo={() => setAsk(null)}
               >
                 {t("The old address stops working now. Put the new one into the assistant’s settings.")}
@@ -94,6 +108,7 @@ export function Assistants({
                 danger
                 yes={t("Remove {name}", { name: p.name })}
                 busy={busy}
+                from={`remove-${p.id}`}
                 onYes={() => remove(p)}
                 onNo={() => setAsk(null)}
               >
@@ -105,6 +120,7 @@ export function Assistants({
                 <button
                   type="button"
                   className="btn small-btn"
+                  id={`address-${p.id}`}
                   aria-label={t("New address for {name}", { name: p.name })}
                   onClick={() => setAsk({ id: p.id, what: "token" })}
                 >
@@ -113,6 +129,7 @@ export function Assistants({
                 <button
                   type="button"
                   className="btn small-btn danger"
+                  id={`remove-${p.id}`}
                   aria-label={t("Remove {name}", { name: p.name })}
                   onClick={() => setAsk({ id: p.id, what: "remove" })}
                 >
@@ -123,38 +140,37 @@ export function Assistants({
           </li>
         ))}
       </ul>
+      {list.length > 0 && (
+        <p className="small">
+          {t("Does someone have an address who shouldn’t? Make a new one: the old one stops working at once.")}
+        </p>
+      )}
       {list.length > 0 && <Rights tripId={tripId} allow={allow} allowAt={allowAt} changed={changed} />}
       <Wrong text={problem} />
       {adding ? (
-        <form
-          className="rollbox"
-          onSubmit={(e) => {
-            e.preventDefault();
-            make(name.trim(), () => api.addAssistant(name));
-          }}
-        >
-          <label className="pfield">
-            {t("What to call it in the history")}
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={40}
-              autoFocus
-              autoComplete="off"
-              placeholder="Claude"
-            />
-          </label>
-          <div className="row">
-            <button className="btn small-btn primary" disabled={busy || !name.trim()}>
-              {t("Make its address")}
-            </button>
-            <button type="button" className="btn small-btn" onClick={() => setAdding(false)}>
-              {t("Cancel")}
-            </button>
-          </div>
-        </form>
+        <ConfirmBox
+          label={t("Connect an assistant")}
+          yes={t("Make its address")}
+          busy={busy || !name.trim()}
+          from="addAssistant"
+          onYes={() => make(name.trim(), "addAssistant", () => api.addAssistant(name))}
+          onNo={() => setAdding(false)}
+          more={
+            <label className="pfield">
+              {t("What to call it in the history")}
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={40}
+                autoFocus
+                autoComplete="off"
+                placeholder="Claude"
+              />
+            </label>
+          }
+        />
       ) : (
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <button type="button" className="btn" id="addAssistant" onClick={() => setAdding(true)}>
           {t("Add an assistant…")}
         </button>
       )}

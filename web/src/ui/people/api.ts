@@ -30,6 +30,7 @@ export type Person = {
   owner_until?: number | null;
   passkeys?: number;
   connected?: boolean;
+  last_used?: number | null; // when an assistant's address was last used; null: never
   invite?: Invite | null;
   devices?: Device[];
 };

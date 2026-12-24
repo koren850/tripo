@@ -10,12 +10,16 @@
 }
 .ptop {
   display: flex;
-  gap: var(--s-2);
+  gap: var(--s-1) var(--s-2);
   align-items: center;
   flex-wrap: wrap;
 }
+.ptop .achip {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .pon {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: var(--t-12);
   color: var(--muted);
 }
@@ -52,13 +56,6 @@
 .dot.on {
   background: var(--ok);
 }
-.pact {
-  margin-top: var(--s-2);
-}
-.pact .btn {
-  margin-top: 0;
-}
-
 /* a link or a code that is shown once */
 .linkbox {
   border: 1.5px solid var(--accent);
@@ -66,6 +63,23 @@
   padding: var(--s-3);
   margin: var(--s-2) 0;
   background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.linkbox .btn {
+  margin-top: 0;
+}
+.linkbox .row {
+  margin: var(--s-3) 0;
+}
+/* the title of what is shown only once: it is scrolled to, and has the focus (LinkBox.tsx) */
+.people .oncetitle,
+.oncetitle {
+  margin: 0 0 var(--s-1);
+  scroll-margin-top: var(--s-5);
+  font: 700 var(--t-16)/1.3 var(--f-display);
+  overflow-wrap: anywhere;
+}
+.oncetitle:focus {
+  outline: 0;
 }
 .linkbox code {
   display: block;
@@ -76,16 +90,6 @@
   border-radius: var(--r-1);
   margin: var(--s-2) 0;
   user-select: all;
-}
-.addperson {
-  margin: var(--s-2) 0 var(--s-1);
-}
-.addperson select {
-  border: 1px solid var(--control);
-  border-radius: var(--r-1);
-  background: var(--soft);
-  padding: var(--s-2) var(--s-3);
-  color: var(--ink);
 }
 .pstay {
   display: flex;
@@ -131,8 +135,27 @@
   align-content: center;
 }
 
+/* inviting, on top of the people */
+.people #invitePerson {
+  width: 100%;
+  margin: var(--s-1) 0 var(--s-2);
+}
+#addPerson {
+  margin: var(--s-1) 0 var(--s-4);
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--panel);
+}
+.people #addPerson > h3 {
+  margin-top: 0;
+}
+
 /* a person's row, which opens */
 .phead {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
   width: 100%;
   min-height: 44px;
   border: 0;
@@ -141,12 +164,26 @@
   text-align: start;
   cursor: pointer;
 }
-.people .pon {
-  margin-left: 0;
-  margin-inline-start: auto;
+.phead .ptop {
+  flex: 1;
+  min-width: 0;
 }
+.people .pstayline {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin: 0;
+}
+.pstayline bdi {
+  min-width: 0;
+}
+.pstayline svg {
+  flex: none;
+}
+/* the arrow: beside what wraps, so that it never stands on a line of its own */
 .phead::after {
   content: "";
+  flex: none;
   width: 8px;
   height: 8px;
   border: solid var(--muted);
@@ -167,6 +204,16 @@
 .pfailed .small-btn {
   margin-top: 0;
 }
+/* (the form in a box that asks is there for the Enter key only) */
+.rollbox > form {
+  display: contents;
+}
+.people .rollbox p {
+  margin: 0;
+}
+.people .rollbox .small-btn {
+  min-height: 44px;
+}
 .pbody .row,
 .people .rollbox .row {
   gap: var(--s-3);
@@ -184,7 +231,7 @@
 /* fields and choices, and what went wrong */
 .pfields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: var(--s-2);
   margin: var(--s-2) 0;
 }
@@ -195,6 +242,7 @@
   font-size: var(--t-14);
   color: var(--muted);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .people .rollbox label.pfield {
   align-items: stretch;
@@ -316,9 +364,19 @@
 }
 .getin.ways > p {
   font-size: var(--t-16);
-}
-.getin.ways > p {
   text-align: center;
+}
+/* On a wide screen a title in the middle would float above a card where everything starts at the edge. */
+@media (min-width: 60rem) {
+  .getin.ways h1,
+  .getin.ways .lead,
+  .getin.ways > p,
+  .homepage .getin.ways .gettitle {
+    text-align: start;
+  }
+  .getin.ways > .tripo {
+    margin-inline: 0;
+  }
 }
 .getin.ways .btn {
   width: 100%;
@@ -372,6 +430,7 @@
 }
 .pcheck {
   display: flex;
+  color: var(--ink);
   font-size: var(--t-14);
   gap: var(--s-3);
   align-items: flex-start;
@@ -379,19 +438,25 @@
   padding: var(--s-2) 0;
   cursor: pointer;
 }
-.pcheck > span {
-  padding-top: 2px;
-}
 .pcheck .small {
+  display: block;
   margin-top: var(--s-1);
 }
 .pcheck input {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   margin: 0;
   accent-color: var(--accent);
 }
-.pcheck .small {
-  display: block;
+
+/* Windows' high contrast: who is online is said in words too, but the dot must be there */
+@media (forced-colors: active) {
+  .dot {
+    border: 1px solid CanvasText;
+  }
+  .dot.on {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }

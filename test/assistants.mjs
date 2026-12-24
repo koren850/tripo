@@ -48,6 +48,28 @@ const rights = async () => (await get(t, "trip", "config")).data.assistant || {}
 const flip = (name) => box(name).evaluate((e) => /** @type {any} */ (e).click());
 const box = (name) => A.p.getByRole("checkbox", { name, exact: true });
 await box("Delete places").waitFor();
+// (Answered here: a server from before says nothing of it.)
+let lastUsed = /** @type {number | null | undefined} */ (null);
+await A.p.route("**/api/people", async (r) => {
+  if (r.request().method() !== "GET") return r.continue();
+  const answer = await r.fetch();
+  const list = (await answer.json()).map(({ last_used: _, ...p }) => ({
+    ...p,
+    ...(p.role === "assistant" && lastUsed !== undefined ? { last_used: lastUsed } : {}),
+  }));
+  await r.fulfill({ response: answer, json: list });
+});
+for (const [at, words] of /** @type {[number | null | undefined, string][]} */ ([
+  [null, "not used yet"],
+  [Date.now() - 3 * 3_600_000, "last used 3 h ago"],
+  [undefined, "has an address"],
+])) {
+  lastUsed = at;
+  await A.toList();
+  await people(A);
+  ok(`beside an assistant: ${words}`, await A.says("#assistants .devs li", words), await A.text("#assistants .devs"));
+}
+await A.p.unroute("**/api/people");
 ok(
   "with one, the owner sees what it may also do: nothing yet",
   !(await box("Delete places").isChecked()) && !(await box("Change the trip’s settings").isChecked()),

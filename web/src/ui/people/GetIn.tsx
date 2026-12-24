@@ -1,6 +1,6 @@
 // Getting in on a device that isn't signed in: a code from another device, an owner's passkey, or an invitation. It says
 // the same whether or not there is a trip at this address, so nobody can find out which trips exist.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { keepPlaceLink } from "../../lib/placelink";
 import { tk, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
@@ -78,18 +78,28 @@ export function GetIn({
   const Title = below ? "h2" : "h1";
   const Way = below ? "h3" : "h2";
   const [code, setCode] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const [refused, setRefused] = useState(false); // the code in the field was tried, and it doesn't work
   const byCode = useWork();
   const byKey = useWork();
   useEffect(keepPlaceLink, []);
   useOtherTab(reason !== "home");
+  // A code that doesn't work: back in its field, ready to be typed over.
+  useEffect(() => {
+    if (!refused || byCode.busy) return;
+    field.current?.focus();
+    field.current?.select();
+  }, [refused, byCode.busy]);
   const withCode = async () => {
     const to = await byCode.run(() =>
       call<In>("POST", "/api/code", { code }).catch((e) => {
-        if (e instanceof Problem && e.code === "unauthorized")
+        if (e instanceof Problem && e.code === "unauthorized") {
+          setRefused(true);
           throw new Problem(
             "said",
             t("This code doesn’t work. It works once and for 10 minutes: make a new one on your other device."),
           );
+        }
         if (e instanceof Problem && e.code === "forbidden")
           throw new Problem(
             "said",
@@ -137,8 +147,15 @@ export function GetIn({
           </label>
           <input
             id="incode"
+            ref={field}
+            dir="ltr"
             value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              setRefused(false);
+            }}
+            aria-invalid={refused || undefined}
+            aria-describedby={byCode.problem ? "codeProblem" : undefined}
             maxLength={12}
             required
             autoComplete="one-time-code"
@@ -147,7 +164,7 @@ export function GetIn({
             spellCheck={false}
             placeholder="ABCD EFGH"
           />
-          <Wrong text={byCode.problem} />
+          <Wrong text={byCode.problem} id="codeProblem" />
           <button className="btn primary" disabled={byCode.busy}>
             {t("Sign in with the code")}
           </button>

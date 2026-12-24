@@ -1,16 +1,29 @@
-// Small pieces the screens of this folder share: running an action, dates, the names of roles, and a link shown once.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// Small pieces the screens of this folder share: running an action, lists, dates, the names of roles, choices. The boxes that
+// ask (ConfirmBox.tsx) and that show a link once (LinkBox.tsx) have files of their own, and can be had from here too.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { holdDraft } from "../../lib/editing";
 import { useApp } from "../../data/store";
-import { locale, t as tt, tk, tn, useT } from "../../i18n";
+import { locale, t as tt, tk, tn } from "../../i18n";
 import { why, type Role } from "./api";
-import { qr } from "./qr";
+import { focusLost } from "./focus";
 
-/** Run what a button does: one at a time, with what went wrong in words. `run` gives the result, or null if it failed. */
+export { ConfirmBox } from "./ConfirmBox";
+export { LinkBox, OnceTitle, Qr, copy } from "./LinkBox";
+
+/** Run what a button does: one at a time, with what went wrong in words. `run` gives the result, or null if it failed.
+ *  Buttons are greyed out while it is busy, and a browser takes the focus off them: afterwards it comes back. */
 export function useWork() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const pressed = useRef<Element | null>(null); // what had the focus when the work began
+  useEffect(() => {
+    if (busy) return;
+    const button = pressed.current;
+    pressed.current = null;
+    if (button instanceof HTMLElement && button.isConnected && focusLost()) button.focus({ preventScroll: true });
+  }, [busy]);
   const run = useCallback(async <T,>(work: () => Promise<T>, done?: string): Promise<T | null> => {
+    pressed.current = document.activeElement;
     setBusy(true);
     setProblem(null);
     const release = holdDraft(); // a new version of the app must not break this off (an import takes minutes)
@@ -32,16 +45,16 @@ export function useWork() {
 }
 
 /** A list from the server. Answers may arrive out of order: an older one never replaces a newer one. `asked()` is the number
- *  of the last request, `got` that of the list shown, so `got > n` means: asked for after `n = asked()`. */
+ *  of the last request, `got` that of the list shown, so `got > number` means: asked for after `number = asked()`. */
 export function useList<T>(get: () => Promise<T>) {
   const last = useRef(0);
-  const [{ list, got }, setList] = useState<{ list: T | null; got: number }>({ list: null, got: 0 });
+  const [{ list, got }, setShown] = useState<{ list: T | null; got: number }>({ list: null, got: 0 });
   const [failed, setFailed] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const n = ++last.current;
+    const number = ++last.current;
     try {
-      const l = await get();
-      setList((x) => (n > x.got ? { list: l, got: n } : x));
+      const answer = await get();
+      setShown((current) => (number > current.got ? { list: answer, got: number } : current));
       setFailed(null);
     } catch (e) {
       setFailed(why(e));
@@ -49,13 +62,19 @@ export function useList<T>(get: () => Promise<T>) {
   }, [get]);
   return { list, got, failed, load, asked: useCallback(() => last.current, []) };
 }
-/** What went wrong, read out by a screen reader. */
-export const Wrong = ({ text }: { text: string | null }) =>
+
+/** What went wrong, read out by a screen reader. id: for the field it is about (aria-describedby). */
+export const Wrong = ({ text, id }: { text: string | null; id?: string }) =>
   text ? (
-    <p className="pwrong" role="alert">
+    <p className="pwrong" role="alert" id={id}>
       {text}
     </p>
   ) : null;
+
+/** A text with names, addresses or sizes in it, each kept in its own direction: an English name in a Hebrew sentence would
+ *  otherwise take the full stop with it. Use: withNames(t("Invitation for {name}"), { name }). */
+export const withNames = (text: string, values: Record<string, ReactNode>) =>
+  text.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? <bdi key={i}>{values[part] ?? `{${part}}`}</bdi> : part));
 
 /** How long ago, in words. */
 export const ago = (ms?: number | null) => {
@@ -93,24 +112,30 @@ export const ROLE_MEANS: Record<Role, string> = {
 /** How long an invitation works (LIMITS.inviteDays allows 1 to 30). */
 export const DAYS = [1, 3, 7, 14, 30];
 
-/** A labelled choice. */
+/** A labelled choice. id: when the focus has to find it again. */
 export function Pick<T extends string | number>({
   label,
   value,
   options,
   onChange,
   disabled,
+  id,
+  autoFocus,
 }: {
   label: string;
   value: T;
   options: [T, string][];
   onChange: (v: T) => void;
   disabled?: boolean;
+  id?: string;
+  autoFocus?: boolean;
 }) {
   return (
     <label className="pfield">
       {label}
       <select
+        id={id}
+        autoFocus={autoFocus}
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(options.find(([v]) => String(v) === e.target.value)![0])}
@@ -122,139 +147,5 @@ export function Pick<T extends string | number>({
         ))}
       </select>
     </label>
-  );
-}
-
-/** "Are you sure?", in place: what will happen (children), and two buttons. no: "Cancel" unless it says something else. */
-export function ConfirmBox({
-  children,
-  yes,
-  no,
-  danger,
-  busy,
-  onYes,
-  onNo,
-}: {
-  children: ReactNode;
-  yes: string;
-  no?: string;
-  danger?: boolean;
-  busy: boolean;
-  onYes: () => void;
-  onNo: () => void;
-}) {
-  const t = useT();
-  return (
-    <div className="rollbox">
-      <p className="small">{children}</p>
-      <div className="row">
-        <button
-          type="button"
-          className={`btn small-btn ${danger ? "danger" : "primary"}`}
-          disabled={busy}
-          onClick={onYes}
-        >
-          {yes}
-        </button>
-        <button type="button" className="btn small-btn" onClick={onNo}>
-          {no || t("Cancel")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Dark on white in both themes, with its white edge: cameras need both. */
-export function Qr({ text, label }: { text: string; label: string }) {
-  const { size, d } = useMemo(() => {
-    const rows = qr(text);
-    return {
-      size: rows.length + 8,
-      d: rows.flatMap((r, y) => r.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join(""),
-    };
-  }, [text]);
-  return (
-    <svg className="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shapeRendering="crispEdges">
-      <path fill="#fff" d={`M0 0h${size}v${size}H0z`} />
-      <path d={d} />
-    </svg>
-  );
-}
-
-/** Put a text on the clipboard, and say so. */
-export async function copy(text: string) {
-  const { toast } = useApp.getState();
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(tt("Copied"));
-  } catch {
-    toast(tt("Couldn’t copy"));
-  }
-}
-
-/** A link that can't be shown again (the server keeps only a hash of it). message: what is shared with it. */
-export function LinkBox({
-  title,
-  link,
-  message,
-  scan,
-  children,
-  onDone,
-}: {
-  title: string;
-  link: string;
-  message?: string;
-  scan?: boolean;
-  children: ReactNode;
-  onDone: () => void;
-}) {
-  const t = useT();
-  const text = message ? `${message}\n${link}` : link;
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-  }, [link]); // once, not each time the list changes
-  return (
-    <section className="linkbox" aria-label={title} ref={ref}>
-      <b>{title}</b>
-      <div className="small">{children}</div>
-      {scan && <Qr text={link} label={t("QR code of the link")} />}
-      <code dir="ltr">{link}</code>
-      <div className="row">
-        <button type="button" className="btn primary" onClick={() => copy(text)}>
-          {t("Copy")}
-        </button>
-        {message && (
-          <a
-            className="btn"
-            href={`https://wa.me/?text=${encodeURIComponent(text)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            WhatsApp
-          </a>
-        )}
-        {message && matchMedia("(pointer: coarse)").matches && (
-          <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>
-            SMS
-          </a>
-        )}
-        {message && "share" in navigator && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              navigator.share({ text }).catch(() => {});
-            }}
-          >
-            {t("Share…")}
-          </button>
-        )}
-        <button type="button" className="btn" onClick={onDone}>
-          {t("Done")}
-        </button>
-      </div>
-      <p className="small">{t("It’s shown only now. If it gets lost, make a new one.")}</p>
-    </section>
   );
 }

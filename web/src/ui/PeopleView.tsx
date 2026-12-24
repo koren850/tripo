@@ -5,7 +5,7 @@ import { HERE } from "../data/here";
 import { isStay, listChanges, stayLabel } from "../lib/places";
 import { useRoster } from "../lib/roster";
 import { useT } from "../i18n";
-import { BackBtn } from "./views";
+import { BackBtn } from "./detail/BackBtn";
 import { PeopleScreen } from "./people";
 import type { Allow } from "./people/api";
 
@@ -73,7 +73,14 @@ export default function PeopleBody() {
       onLeft={signedOut}
       allow={JSON.parse(allow) as Allow}
       allowAt={allowAt}
-      stay={stays.length ? (p) => <StayPicker person={p.id} stays={stays} current={stayOf(p.id)} /> : undefined}
+      stays={
+        stays.length
+          ? {
+              nameOf: (person) => stays.find(([id]) => id === stayOf(person))?.[1] || "",
+              picker: (person) => <StayPicker person={person} stays={stays} current={stayOf(person)} />,
+            }
+          : undefined
+      }
     />
   );
 }
