@@ -50,6 +50,7 @@ type State = {
   langs: LangInfo[];       // languages this trip offers (English + docs i18n/<code>)
   dictTick: number;        // bumps when the current dictionary changes (re-render)
   homeId: string | null;   // the viewer's own stay
+  today: string;           // YYYY-MM-DD, by the trip's clock
   peopleTick: number;      // bumps when people/devices change
   loaded: boolean;
   signedOut: boolean;
@@ -119,7 +120,7 @@ export const useApp = create<State>((set, get) => {
 /** Go somewhere else, unless that would lose unsaved settings: then ask first. */
 const leave = (go: () => void) => { const s = get(); if (s.view === "admin" && s.unsaved) set({ leaving: go }); else go(); };
 return {
-  places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], assistant: false, me: null, meId: null, role: "editor", passkey: null, status: "active", importing: false, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
+  places: new Map(), brief: null, trip: DEFAULT_CFG, marks: new Map(), roster: [], assistant: false, me: null, meId: null, role: "editor", passkey: null, status: "active", importing: false, meets: [], meetSel: null, onlineDevices: [], mySession: null, lang: "en", langs: [EN], dictTick: 0, homeId: null, today: "", peopleTick: 0, loaded: false, signedOut: false, deleted: false, error: null, pending: 0, rejected: [], live: false, online: [], lastSync: 0,
   view: "list", sel: null, formId: null, formCat: "", formSnap: 1, menuOpen: false, cameBy: "menu", cat: "all", sub: "", fx: NO_FX, filtersOpen: false, sort: "near", q: "", searching: false,
   hideDone: false, hideClaude: false, hintOff: false, startOff: false, doneOpen: false,
   snap: 1, picking: null, fitTick: 0, actDoc: null, adminTab: "menu", unsaved: false, leaving: null, actKind: "", secUnseen: 0, toastMsg: null, undo: null,

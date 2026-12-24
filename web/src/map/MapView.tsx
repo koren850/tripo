@@ -6,12 +6,12 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { fxCount, useApp } from "../data/store";
 import { useVisible } from "../lib/visible";
-import { CATS, HOME, catOf, catSvg, col, hasPos, isStay, personColor, stayLabel, type Place } from "../lib/places";
+import { CATS, HOME, catOf, catSvg, col, hasPos, hasStart, isStay, personColor, stayLabel, type Place } from "../lib/places";
 import { field, lang, locale, t, useLangKey } from "../i18n";
 import { edges, isWide, sheetVisible, still } from "../lib/layout";
 import { nameOf, namesOf, useMyId, useRoster } from "../lib/roster";
 import { hhmm } from "../lib/meets";
-import { resumeLocating, useLoc } from "../lib/locate";
+import { letGo, resumeLocating, useLoc } from "../lib/locate";
 import { TRIP, tripCity, type TripCfg } from "../lib/trip";
 import { OFFLINE } from "../../../lib/geo.js";
 import { arrange, hit, importance, type Mark, type Taken } from "./declutter";
@@ -100,8 +100,14 @@ function opens(m: L.Marker, open: () => void, next = open) {
 const ONE_SPOT = 14;
 /** The next one after `id` of these, round and round. */
 const after = (ids: string[], id: string) => [...ids].sort().find((x) => x > id) ?? [...ids].sort()[0];
+let next: (() => void) | null = null;
 /** Move the map: at once for people who asked their phone for less motion. */
-const go = (map: L.Map, to: L.LatLngExpression, z: number) => { map.setView(to, z, still() ? { animate: false } : undefined); };
+function go(map: L.Map, to: L.LatLngExpression, z: number) {
+  if (!(map as any)._animatingZoom) { map.setView(to, z, still() ? { animate: false } : undefined); return; }
+  // While the map zooms, Leaflet forgets any other move: after it, then, and only the last one that was asked for.
+  const mine = next = () => go(map, to, z);
+  map.once("zoomend", () => { if (next === mine) { next = null; mine(); } });
+}
 
 /** Leaflet keeps the trip's area against the edges of the whole map, half of which is under the drawer: places in the south
  *  of a small area could then never be seen. Here the wall is around the free part of the screen. */
@@ -374,6 +380,7 @@ export default function MapView() {
     const p = useApp.getState().places.get(sel);
     if (!hasPos(p)) return;
     const map = mapRef.current!;
+    letGo();
     requestAnimationFrame(() => {
       const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
       const z = Math.max(map.getZoom(), 16);
@@ -395,7 +402,7 @@ export default function MapView() {
     const map = mapRef.current!;
     const pts = rows.filter(([, p]) => hasPos(p)).map(([, p]) => [p.lat, p.lng] as [number, number]);
     if (!pts.length) return;
-    pts.push([HOME.lat, HOME.lng]);
+    if (hasStart()) pts.push([HOME.lat, HOME.lng]);
     // In half zoom levels: the map is drawn, not pictures, so it is as sharp in between.
     const { left, top, right, bottom } = edges(), bb = L.latLngBounds(pts), tl = L.point(left, top), br = L.point(right, bottom);
     const z = Math.max(map.getMinZoom(), Math.min(16, Math.floor(2 * map.getBoundsZoom(bb, false, tl.add(br))) / 2));
@@ -405,18 +412,24 @@ export default function MapView() {
   };
   const firstFit = useRef(false), moved = useRef(false); // moved: by the person; from then on only what they do moves the map
   useEffect(() => {
-    const map = mapRef.current!, box = map.getContainer(), byHand = () => { moved.current ||= !isWorld(TRIP); }; // (the whole world is no place to stay at)
+    const map = mapRef.current!, box = map.getContainer(), byHand = () => { letGo(); moved.current ||= !isWorld(TRIP); }; // (the whole world is no place to stay at)
     map.on("dragstart", byHand);
     for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.addEventListener(e, byHand, { passive: true });
     return () => { for (const e of ["wheel", "touchmove", "dblclick", "keydown"]) box.removeEventListener(e, byHand); };
   }, []);
   useEffect(() => { if (fitTick) fit(); }, [fitTick]);
-  useEffect(() => { if (loaded && !firstFit.current && (rows.length || homeId)) { firstFit.current = true; if (!moved.current) fit(); } }, [loaded, rows.length, homeId]);
-  useEffect(() => { if (!q) return; const t = setTimeout(fit, 450); return () => clearTimeout(t); }, [q]);
+  useEffect(() => {
+    if (!loaded || firstFit.current || !(rows.some(([, p]) => hasPos(p)) || (homeId && hasPos(places.get(homeId))))) return;
+    firstFit.current = true;
+    if (!moved.current && !useApp.getState().picking) fit(); // (nor away from under a pin that is being dropped)
+  }, [loaded, rows, homeId, places]);
+  // (not when a place was opened, or a point is being chosen, in the meantime)
+  useEffect(() => { if (!q) return; const t = setTimeout(() => { const s = useApp.getState(); if (s.view === "list" && !s.picking) fit(); }, 450); return () => clearTimeout(t); }, [q]);
 
   /* recentre on the viewer's stay */
   useEffect(() => {
     const h = () => {
+      if (!hasStart()) { useApp.setState((s) => ({ fitTick: s.fitTick + 1 })); return; } // no stay, no area: to the places
       const map = mapRef.current!, z = 16;
       const off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
       go(map, map.unproject(map.project([HOME.lat, HOME.lng], z).add(off), z), z);
@@ -437,7 +450,7 @@ export default function MapView() {
     for (const mt of meets) {
       if (mt.until <= now) continue;
       keep.add(mt.id);
-      const who = nameOf(mt.id) || "", key = `${mt.lat},${mt.lng},${mt.at},${who}`;
+      const who = nameOf(mt.id) || "", key = [mt.lat, mt.lng, mt.at, who, langKey, TRIP.tz].join();
       let mk = meetMarkers.current.get(mt.id);
       if (mk && (mk as any)._k !== key) { mk.remove(); mk = undefined; }
       if (!mk) {
@@ -456,7 +469,7 @@ export default function MapView() {
       meetFixed.current = [...meetMarkers.current.values()].map((mk) => ({ ll: mk.getLatLng(), r: 17, dy: -22, label: labelWidth(String(mk.options.title)), labelY: -60 }));
       layerRef.current?.paint();
     }
-  }, [meets, minute, people]);
+  }, [meets, minute, people, langKey, cats]); // (cats: the settings, which hold the time zone)
   useEffect(() => {
     const fly = (e: Event) => { const d = (e as CustomEvent).detail; if (d) { useApp.setState({ snap: 1 }); const map = mapRef.current!, z = Math.max(map.getZoom(), 16); if (still()) go(map, d, z); else map.flyTo(d, z); } };
     addEventListener("pt:fly", fly); return () => removeEventListener("pt:fly", fly);
@@ -466,11 +479,11 @@ export default function MapView() {
   const trip = useApp((s) => s.trip);
   const tripKey = JSON.stringify([trip.bounds, trip.center]);
   const firstTrip = useRef(tripKey);
+  useEffect(() => { pal = null; layerRef.current?.paint(); }, [trip]); // its categories may have other colours, or be new
   useEffect(() => {
     const map = mapRef.current!;
-    pal = null; layerRef.current?.paint(); // the trip's own category colours came with its settings
     map.setMinZoom(minZoomFor(trip)); map.setMaxBounds(trip.bounds);
-    if (tripKey !== firstTrip.current) { firstTrip.current = tripKey; if (!useApp.getState().places.size && !moved.current) map.setView([trip.center.lat, trip.center.lng], startZoom(trip)); }
+    if (tripKey !== firstTrip.current) { firstTrip.current = tripKey; if (![...useApp.getState().places.values()].some(hasPos) && !moved.current) map.setView([trip.center.lat, trip.center.lng], startZoom(trip)); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripKey]);
 
@@ -493,13 +506,16 @@ export default function MapView() {
         dot: L.marker(ll, { icon, zIndexOffset: 1100, interactive: false, keyboard: false }).addTo(map),
       };
     } else { meDot.current.dot.setLatLng(ll); meDot.current.ring.setLatLng(ll).setRadius(pos.acc); }
+    meDot.current.dot.getElement()?.firstElementChild?.classList.toggle("old", !!pos.old);
   }, [pos]);
   const centreOnMe = useRef(() => {
     const { pos: p, centred } = useLoc.getState(), map = mapRef.current!;
     if (!p || !centred) return;
     // While the map zooms, Leaflet forgets any other move: after it, then.
     if ((map as any)._animatingZoom) { map.once("zoomend", centreOnMe); return; }
-    const z = Math.max(map.getZoom(), 16), off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
+    // Only roughly known: so far out that the circle it may be in is on the screen.
+    const close = Math.min(16, Math.log2((156_543 * Math.cos((p.lat * Math.PI) / 180) * 140) / Math.max(1, p.acc)));
+    const z = Math.max(map.getZoom(), close), off = isWide() ? L.point(-210, 0) : L.point(0, Math.round(sheetVisible() / 2) - 24);
     map.setView(map.unproject(map.project([p.lat, p.lng], z).add(off), z), z, { ...(still() && { animate: false }), zoom: { noMoveStart: true }, pan: { noMoveStart: true } } as L.ZoomPanOptions);
   }).current;
   useEffect(() => { if (follow) centreOnMe(); }, [follow]);

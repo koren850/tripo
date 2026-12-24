@@ -27,7 +27,7 @@ export type Place = {
 import { t, tk, tn, names, lang, locale } from "../i18n";
 import { wholeText } from "../../../lib/schema.js";
 import { own } from "./own";
-import { TRIP } from "./trip";
+import { DEFAULT_CFG, TRIP } from "./trip";
 import { namesOf } from "./roster";
 import type { OpenHours } from "./open";
 import { BUILT_IN_QUICK, STAY_TYPES, isEmoji, tripCategories, tripFields, tripFilters, type FieldRule, type TripField } from "../../../lib/shared.js";
@@ -58,7 +58,8 @@ export function homeOf(places: Map<string, Place>, me: string | null, today = tr
   const pool = mine.length ? mine : stays.sort((a, b) => (a[1].order ?? 1e9) - (b[1].order ?? 1e9));
   if (!pool.length) return null;
   const dated = pool.filter(([, p]) => DAY.test(p.from || "")).sort((a, b) => (a[1].from! < b[1].from! ? -1 : 1));
-  const now = dated.find(([, p]) => p.from! <= today && (!DAY.test(p.to || "") || today < p.to!));
+  // (Of several, the one that began last: a stay without a check-out day ends when the next begins, and a night in a hut goes before the flat.)
+  const now = dated.filter(([, p]) => p.from! <= today && (!DAY.test(p.to || "") || today < p.to!)).reduce<[string, Place] | null>((a, b) => (a && a[1].from! >= b[1].from! ? a : b), null);
   if (now) return now[0];
   const undated = pool.find(([, p]) => !DAY.test(p.from || ""));
   if (undated) return undated[0];
@@ -87,6 +88,8 @@ export const setHome = (p: Place | undefined, id: string | null) => {
 };
 /** Where the phone is, while it shows its location inside the trip area (lib/locate.ts): distances start there instead. */
 export const PHONE: { at: { lat: number; lng: number } | null } = { at: null };
+/** Whether there is a stay or a trip centre to start from. (A trip whose place was never set has neither, only the middle of the world.) */
+export const hasStart = () => !!HOME.id || TRIP.center !== DEFAULT_CFG.center;
 /** The point distances are measured from. */
 export const origin = (): { lat: number; lng: number } => PHONE.at ?? HOME;
 
@@ -252,9 +255,10 @@ export const iconSvg = (icon: string) => `<svg viewBox="0 0 24 24" fill="none" s
 
 /** The place has a real position (a bad value from an import must not break the map). */
 export const hasPos = (p?: Place | null): p is Place & { lat: number; lng: number } => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
-/** Straight-line distance from origin() (the phone, or the viewer's stay) ×1.3 (streets aren't straight), in metres. */
+/** Straight-line distance from origin() (the phone, or the viewer's stay) ×1.3 (streets aren't straight), in metres.
+ *  null: the place, or where to measure from, is not known. */
 export const walk = (p: Place) => {
-  if (!hasPos(p)) return null;
+  if (!hasPos(p) || (!PHONE.at && !hasStart())) return null;
   const R = 6371000, r = (x: number) => (x * Math.PI) / 180;
   const o = origin(), dLa = r(p.lat - o.lat), dLo = r(p.lng - o.lng);
   const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(o.lat)) * Math.cos(r(p.lat)) * Math.sin(dLo / 2) ** 2;

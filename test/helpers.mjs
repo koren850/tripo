@@ -161,6 +161,17 @@ export async function tab(d) {
   return { ...d, ...pageOf(p, d.who), news, heard };
 }
 
+/* ---------- a phone whose position the test gives: __gps.at(lat, lng, metres) and __gps.fail(code) ---------- */
+export const fakeGps = (ctx, granted = "granted") => ctx.addInitScript((state) => {
+  const watches = new Map(), once = []; let n = 0;
+  const at = (lat, lng, accuracy) => ({ coords: { latitude: lat, longitude: lng, accuracy }, timestamp: Date.now() }), no = (code) => ({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+  Object.defineProperty(navigator, "geolocation", { value: {
+    watchPosition: (yes, err) => { watches.set(++n, [yes, err]); return n; }, clearWatch: (id) => watches.delete(id), getCurrentPosition: (yes, err) => once.push([yes, err]) } });
+  navigator.permissions.query = /** @type {any} */ (async () => ({ state }));
+  /** @type {any} */ (window).__gps = { watches, once, at: (lat, lng, acc = 15) => { for (const [yes] of [...watches.values(), ...once.splice(0)]) yes(at(lat, lng, acc)); }, fail: (code) => { for (const [, err] of [...watches.values(), ...once.splice(0)]) err(no(code)); } };
+}, granted);
+export const gps = (d, lat, lng, acc) => d.p.evaluate(([a, b, c]) => /** @type {any} */ (window).__gps.at(a, b, c), [lat, lng, acc]);
+
 /* ---------- trips ---------- */
 let host;
 /** The host's phone: the one test/local.sh made, or (run by hand on an empty server, or on a deployed one) a new one. */

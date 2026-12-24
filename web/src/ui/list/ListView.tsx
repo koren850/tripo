@@ -4,7 +4,7 @@ import { Suspense, lazy, useEffect, useState, type KeyboardEvent } from "react";
 import { useApp, prefs, fxCount, NO_FX, type Sort } from "../../data/store";
 import { pull } from "../../data/sync";
 import { useVisible, type Row } from "../../lib/visible";
-import { origin, tripToday } from "../../lib/places";
+import { hasStart, origin } from "../../lib/places";
 import { hhmm, liveMeets } from "../../lib/meets";
 import { mayEdit, nameOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { tripTitle } from "../../lib/trip";
@@ -23,8 +23,8 @@ const Unfinished = lazy(() => import("../home/Unfinished"));
 export function ListHead() {
   const t = useT();
   const { rows, query } = useVisible();
-  const cat = useApp((s) => s.cat), q = useApp((s) => s.q), sub = useApp((s) => s.sub), trip = useApp((s) => s.trip), loaded = useApp((s) => s.loaded);
-  const whole = cat === "all" && !q, w = when(trip, tripToday());
+  const cat = useApp((s) => s.cat), q = useApp((s) => s.q), sub = useApp((s) => s.sub), trip = useApp((s) => s.trip), loaded = useApp((s) => s.loaded), today = useApp((s) => s.today);
+  const whole = cat === "all" && !q, w = today ? when(trip, today) : { kind: "open" as const };
   const day = !whole ? "" : w.kind === "now" ? (w.of ? t("Day {n} of {total}", { n: w.day, total: w.of }) : t("Now")) : w.kind === "soon" ? (w.days === 1 ? t("Tomorrow") : tn(w.days, "In {n} day", "In {n} days")) : "";
   const count = cat === "book" && !query.words.length ? `${tn(rows.filter(([, p]) => !p.booked).length, "{n} to book", "{n} to book")} · ${t("most urgent first")}` : tn(rows.length, "{n} place", "{n} places");
   return (
@@ -71,8 +71,8 @@ function SortLine() {
       {choose && <div className="sortrow" role="radiogroup" aria-label={t("Change order")} onKeyDown={arrows}>
         {orders.map(([k, id, label]) => <button key={k} id={id} role="radio" aria-checked={sort === k} tabIndex={sort === k ? 0 : -1} onClick={() => prefs.sort(k)}>{label}</button>)}
       </div>}
-      <span className="small" id="distFrom">{q ? `${t("best match first")} · ` : ""}{from.phone ? (near ? t("Nearest to you first") : t("Distances from you"))
-        : from.stay ? (near ? t("Nearest first, from {stay}", { stay: from.stay }) : t("Distances from {stay}", { stay: from.stay })) : near ? t("Nearest first, from the centre") : t("Distances from the centre")}</span>
+      <span className="small" id="distFrom">{[q && t("best match first"), from.phone ? (near ? t("Nearest to you first") : t("Distances from you"))
+        : !hasStart() ? "" : from.stay ? (near ? t("Nearest first, from {stay}", { stay: from.stay }) : t("Distances from {stay}", { stay: from.stay })) : near ? t("Nearest first, from the centre") : t("Distances from the centre")].filter(Boolean).join(" · ")}</span>
     </div>
   );
 }

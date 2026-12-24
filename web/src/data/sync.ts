@@ -86,7 +86,9 @@ function publish() {
   }
   const st = useApp.getState();
   const places = changed ? next : prev;
-  const homeId = homeOf(places, st.meId);
+  const start = JSON.stringify(HOME); // where distances are measured from
+  const settings = tripState(cfg, st.trip), today = tripToday(); // before the home: which day it is, is by the trip's clock
+  const homeId = homeOf(places, st.meId, today);
   const hp = homeId ? places.get(homeId) : undefined;
   const homeMoved = homeId !== st.homeId || (hp && (hp.lat !== prevHome.lat || hp.lng !== prevHome.lng));
   if (homeMoved) { setHome(hp, homeId); prevHome = { lat: hp?.lat, lng: hp?.lng }; }
@@ -94,10 +96,10 @@ function publish() {
   if (strings && strings !== lastStrings) { lastStrings = strings; dictChanged(strings); }
   const langsChanged = !same(st.langs, langs);
   useApp.setState({
-    ...(changed ? { places: next } : {}),
-    ...(homeMoved ? { homeId, ...(changed ? {} : { places: new Map(places) }) } : {}), // distances changed: re-render the list
+    ...(changed ? { places: next } : JSON.stringify(HOME) !== start ? { places: new Map(places) } : {}), // distances changed: re-render the list
+    ...(homeMoved ? { homeId } : {}),
     ...(same(st.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
-    ...tripState(cfg, st.trip),
+    ...settings, today,
     ...(langsChanged ? { langs } : {}),
     ...(same(st.meets, meets) ? {} : { meets }),
     ...(same([...st.marks], [...marks]) ? {} : { marks }),
@@ -715,11 +717,11 @@ export async function start() {
   };
   document.addEventListener("visibilitychange", wake);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") persistNow(); });
-  // Dated stays: on check-in day the home moves to the next stay (checked when the app comes back, and hourly).
-  let day = tripToday();
-  const newDay = () => { const d = tripToday(); if (d !== day) { day = d; publish(); } };
+  // Midnight at the trip: another day of it, and on check-in day the home moves to the next stay (checked when the app
+  // comes back, and every minute).
+  const newDay = () => { if (tripToday() !== useApp.getState().today) publish(); };
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") newDay(); });
-  window.setInterval(newDay, 3_600_000);
+  window.setInterval(newDay, 60_000);
   addEventListener("online", () => { wsBackoff = 1000; flushRetry = 1000; wake(); });
   addEventListener("offline", () => { if (ws) drop(ws); }); // not "Live" any more, whatever the browser does with the socket
   addEventListener("focus", wake);
