@@ -52,8 +52,10 @@ export async function authenticate(db, req, { tripId, now }) {
   return personOnDevice(db, req, { tripId, now });
 }
 
-/** The assistant with this secret. Notes now and then that its address is in use, for the owner's list.
- *  @param {DB} db @param {string | null} secret @param {number} now */
+/**
+ * The assistant with this secret. Notes now and then that its address is in use, for the owner's list.
+ * @param {DB} db @param {string | null} secret @param {number} now
+ */
 async function assistantWith(db, secret, now) {
   if (!secret) return null;
   const tokenHash = await sha256(secret);
@@ -64,7 +66,10 @@ async function assistantWith(db, secret, now) {
   return { id: person.id, name: person.name, role: /** @type {const} */ ("assistant"), tokenHash };
 }
 
-/** The owner that an import token stands for. @param {DB} db @param {string | null} secret @param {number} now */
+/**
+ * The owner that an import token stands for.
+ * @param {DB} db @param {string | null} secret @param {number} now
+ */
 async function importerWith(db, secret, now) {
   const person = secret && importOwner(db, await sha256(secret), now);
   if (!person) return null;
@@ -77,7 +82,10 @@ async function importerWith(db, secret, now) {
   };
 }
 
-/** The person signed in on this device. Notes now and then that it is in use. @param {DB} db @param {Request} req @param {{tripId: string, now: number}} o */
+/**
+ * The person signed in on this device. Notes now and then that it is in use.
+ * @param {DB} db @param {Request} req @param {{tripId: string, now: number}} o
+ */
 async function personOnDevice(db, req, { tripId, now }) {
   const signedIn = await deviceSession(db, req, { tripId, now });
   if (!signedIn) return null;
@@ -95,8 +103,11 @@ async function personOnDevice(db, req, { tripId, now }) {
 }
 
 /* ---------- the session of a device ---------- */
-/** This device's session here, if it works. One left unused longer than the trip allows (config.idleDays; 0 or absent:
- *  no limit) ends now. @param {DB} db @param {Request} req @param {{tripId: string, now: number}} o */
+/**
+ * This device's session here, if it works. One left unused longer than the trip allows (config.idleDays; 0 or absent:
+ * no limit) ends now.
+ * @param {DB} db @param {Request} req @param {{tripId: string, now: number}} o
+ */
 export async function deviceSession(db, req, { tripId, now }) {
   const token = parseToken(readCookie(req, cookieName(tripId)));
   if (token?.tripId !== tripId) return null;
@@ -114,7 +125,10 @@ export async function deviceSession(db, req, { tripId, now }) {
   }
   return signedIn;
 }
-/** After how many days without use this trip signs a device out. 0: never. @param {DB} db */
+/**
+ * After how many days without use this trip signs a device out. 0: never.
+ * @param {DB} db
+ */
 function idleDaysOf(db) {
   const row = /** @type {any} */ (
     db.all(
@@ -124,14 +138,19 @@ function idleDaysOf(db) {
   return row?.days ?? LIMITS.idleDays;
 }
 
-/** The Set-Cookie that keeps a used device signed in (a cookie lasts a year from its last renewal), or null.
- *  @param {Request} req @param {string} tripId */
+/**
+ * The Set-Cookie that keeps a used device signed in (a cookie lasts a year from its last renewal), or null.
+ * @param {Request} req @param {string} tripId
+ */
 export function renewCookie(req, tripId) {
   const name = cookieName(tripId);
   const token = readCookie(req, name);
   return token && parseToken(token)?.tripId === tripId ? setCookie(name, token) : null;
 }
-/** The Set-Cookie that signs this device out. @param {string} tripId */
+/**
+ * The Set-Cookie that signs this device out.
+ * @param {string} tripId
+ */
 export const signOutCookie = (tripId) => clearCookie(cookieName(tripId));
 
 /* ---------- signing in without an invitation ---------- */

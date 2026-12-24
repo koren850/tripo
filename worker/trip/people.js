@@ -24,17 +24,26 @@ export const OWNER_MS = 7 * DAY_MS; // how long someone who is to be an owner ha
 /** Roles from less to more. An assistant is apart: nobody becomes one or stops being one. */
 const RANK = { viewer: 0, member: 1, editor: 2, owner: 3 };
 
-/** A person who is on the trip (not a removed one). @param {DB} db @param {string} id @returns {Person | undefined} */
+/**
+ * A person who is on the trip (not a removed one).
+ * @param {DB} db @param {string} id
+ * @returns {Person | undefined}
+ */
 export const personOf = (db, id) =>
   /** @type {any} */ (db.all("SELECT * FROM people WHERE id = ? AND revoked_at IS NULL", id)[0]);
-/** All people, also removed ones and assistants. @param {DB} db */
+/**
+ * All people, also removed ones and assistants.
+ * @param {DB} db
+ */
 export const everyone = (db) => /** @type {Person[]} */ (db.all("SELECT * FROM people ORDER BY created_at, id"));
 
 /* ---------- who may ---------- */
 /**
  * For what only an owner may do. Call it in the same synchronous stretch as the change (after reading the request): it
  * looks again, so an owner signed out a moment ago can't finish a request that was held open. fresh: also ask for a
- * passkey check of the last few minutes. @param {DB} db @param {Actor} actor @param {number} now @returns {Failure | null}
+ * passkey check of the last few minutes.
+ * @param {DB} db @param {Actor} actor @param {number} now
+ * @returns {Failure | null}
  */
 export function ownerCheck(db, actor, now, { fresh = false } = {}) {
   if (actor.role !== "owner" || !actor.sessionId) return fail("owner_only");
@@ -49,7 +58,10 @@ export function ownerCheck(db, actor, now, { fresh = false } = {}) {
   return fresh && !isFresh(session, now) ? fail("passkey_needed") : null;
 }
 
-/** Whether the trip would still have an owner with a passkey without this one. @param {DB} db @param {string} id */
+/**
+ * Whether the trip would still have an owner with a passkey without this one.
+ * @param {DB} db @param {string} id
+ */
 const otherOwner = (db, id) =>
   db.all(
     `SELECT 1 FROM people p
@@ -63,7 +75,11 @@ const LAST_OWNER = "a trip needs an owner with a passkey: make someone else an o
 /* ---------- names and settings ---------- */
 const NAME = /^[\p{L}\p{M}\p{N} .'’-]{1,40}$/u; // \p{M}: combining marks (Hindi, Thai, Vietnamese…)
 const RESERVED = ["import", "host", "assistant", "claude"]; // the history uses these for others than people
-/** The name to store, or why not. @param {DB} db @param {unknown} name @param {{role?: string, except?: string}} [o] @returns {{name: string} | Failure} */
+/**
+ * The name to store, or why not.
+ * @param {DB} db @param {unknown} name @param {{role?: string, except?: string}} [o]
+ * @returns {{name: string} | Failure}
+ */
 export function checkName(db, name, { role, except } = {}) {
   const tidy = typeof name === "string" ? name.normalize("NFC").trim().replace(/ +/g, " ") : "";
   if (!NAME.test(tidy) || !/[\p{L}\p{N}]/u.test(tidy))
@@ -72,7 +88,10 @@ export function checkName(db, name, { role, except } = {}) {
     return fail("invalid_field", "name: choose another one");
   return isNameTaken(db, tidy, except) ? fail("exists", "someone here already has this name") : { name: tidy };
 }
-/** Whether someone on the trip has this name. @param {DB} db @param {string} name @param {string} [except] not this person */
+/**
+ * Whether someone on the trip has this name.
+ * @param {DB} db @param {string} name @param {string} [except] not this person
+ */
 const isNameTaken = (db, name, except) =>
   everyone(db).some((p) => !p.revoked_at && p.id !== except && p.name.toLowerCase() === name.toLowerCase());
 
@@ -82,15 +101,21 @@ function badSettings(lang, maxDevices) {
   if (!isLangCode(lang)) return fail("invalid_argument", "lang: a language code");
   return isWhole(maxDevices, min, max) ? null : fail("invalid_argument", `max_devices: ${min} to ${max}`);
 }
-/** Whether it is a whole number from min to max. @param {unknown} value @param {number} min @param {number} max */
+/**
+ * Whether it is a whole number from min to max.
+ * @param {unknown} value @param {number} min @param {number} max
+ */
 export const isWhole = (value, min, max) =>
   Number.isInteger(value) && /** @type {number} */ (value) >= min && /** @type {number} */ (value) <= max;
 
 /* ---------- people ---------- */
 /** What anyone on the trip may know of someone. */
 const publicPerson = ({ id, name, role, lang }) => ({ id, name, role, lang });
-/** Everyone, for an owner: with devices, the waiting invitation and passkeys, and removed people. Others see names and
- *  roles of the people who are here. @param {DB} db @param {boolean} forOwner @param {number} now */
+/**
+ * Everyone, for an owner: with devices, the waiting invitation and passkeys, and removed people. Others see names and
+ * roles of the people who are here.
+ * @param {DB} db @param {boolean} forOwner @param {number} now
+ */
 export function listPeople(db, forOwner, now) {
   const people = everyone(db);
   if (!forOwner) return people.filter((p) => !p.revoked_at && p.role !== "assistant").map(publicPerson);
@@ -157,7 +182,10 @@ export function addPerson(
   });
 }
 
-/** Whether a change of someone's access needs the passkey again. @param {DB} db @param {string} id @param {any} patch */
+/**
+ * Whether a change of someone's access needs the passkey again.
+ * @param {DB} db @param {string} id @param {any} patch
+ */
 export function changeIsGuarded(db, id, patch) {
   const person = personOf(db, id);
   if (!person || patch?.role === undefined) return false;
@@ -191,15 +219,22 @@ export function changePerson(db, { by, now, id, patch }) {
 /** What changePerson takes. */
 const CHANGEABLE = ["name", "role", "lang", "max_devices"];
 
-/** Why this person can't get this role, or null. @param {DB} db @param {Person} person @param {string} role */
+/**
+ * Why this person can't get this role, or null.
+ * @param {DB} db @param {Person} person @param {string} role
+ */
 function badRoleChange(db, person, role) {
   if (role === person.role) return null;
   if (person.role === "assistant" || !Object.hasOwn(RANK, role))
     return fail("invalid_argument", "role: one of owner, editor, member, viewer");
   return person.role === "owner" && !otherOwner(db, person.id) ? fail("invalid_argument", LAST_OWNER) : null;
 }
-/** The same role again means: no longer to be an owner. @param {DB} db @param {Person} person as they were
- *  @param {string} role @param {number} now @param {(action: string, changes: Record<string, [unknown, unknown]>) => void} log */
+/**
+ * The same role again means: no longer to be an owner.
+ * @param {DB} db @param {Person} person as they were
+ *  {string} role @param {number} now
+ * @param {(action: string, changes: Record<string, [unknown, unknown]>) => void} log
+ */
 function setRole(db, person, role, now, log) {
   const isOwner = person.role === "owner";
   const wasToBeOwner = !!person.owner_until;
@@ -248,8 +283,11 @@ export function removePerson(db, { by, now, id }) {
   });
 }
 
-/** Bring back someone who was removed. They need a new invitation (an assistant: a new token).
- *  @param {DB} db @param {{by: Who, now: number, id: string}} o @returns {{ok: true} | Failure} */
+/**
+ * Bring back someone who was removed. They need a new invitation (an assistant: a new token).
+ * @param {DB} db @param {{by: Who, now: number, id: string}} o
+ * @returns {{ok: true} | Failure}
+ */
 export function restorePerson(db, { by, now, id }) {
   const person = everyone(db).find((p) => p.id === id && p.revoked_at);
   if (!person) return fail("not_found");
@@ -262,8 +300,11 @@ export function restorePerson(db, { by, now, id }) {
 }
 
 /* ---------- assistants ---------- */
-/** A new connector token for an assistant; the old one stops working.
- *  @param {DB} db @param {{by: Who, now: number, id: string, tokenHash: string}} o @returns {{ok: true} | Failure} */
+/**
+ * A new connector token for an assistant; the old one stops working.
+ * @param {DB} db @param {{by: Who, now: number, id: string, tokenHash: string}} o
+ * @returns {{ok: true} | Failure}
+ */
 export function renewAssistant(db, { by, now, id, tokenHash }) {
   const person = personOf(db, id);
   if (!person) return fail("not_found");
@@ -277,22 +318,31 @@ export function renewAssistant(db, { by, now, id, tokenHash }) {
 }
 
 const USED = "used:"; // + an assistant's id: when its address was used last
-/** When an assistant's address was used last, or null: never since it was made. @param {DB} db @param {string} id */
+/**
+ * When an assistant's address was used last, or null: never since it was made.
+ * @param {DB} db @param {string} id
+ */
 export const assistantLastUsed = (db, id) => Number(getMeta(db, `${USED}${id}`)) || null;
 /** @param {DB} db @param {string} id @param {number | null} at null: forget it */
 export const setAssistantLastUsed = (db, id, at) => setMeta(db, `${USED}${id}`, at);
 
 /* ---------- owners ---------- */
-/** Why this session may create a passkey now, or null: "owner" (it makes them one), "enroll" (it replaces what they had),
- *  "add" (another one). @param {Person} person @param {Session} session @param {number} now */
+/**
+ * Why this session may create a passkey now, or null: "owner" (it makes them one), "enroll" (it replaces what they
+ * had), "add" (another one).
+ * @param {Person} person @param {Session} session @param {number} now
+ */
 export function whyCreatePasskey(person, session, now) {
   if (person.role !== "owner") return person.owner_until && person.owner_until > now ? "owner" : null;
   if (session.enroll) return "enroll";
   return isFresh(session, now) ? "add" : null;
 }
 
-/** `me.passkey` in GET docs: what the app should ask of this person now.
- *  @param {DB} db @param {Actor} actor @param {number} now @returns {"create" | "confirm" | undefined} */
+/**
+ * `me.passkey` in GET docs: what the app should ask of this person now.
+ * @param {DB} db @param {Actor} actor @param {number} now
+ * @returns {"create" | "confirm" | undefined}
+ */
 export function passkeyNeed(db, actor, now) {
   const signedIn = actor.sessionId && sessionOf(db, actor.sessionId);
   if (!signedIn) return undefined;
@@ -302,8 +352,10 @@ export function passkeyNeed(db, actor, now) {
   return person.role === "owner" && !session.passkey_at ? "confirm" : undefined;
 }
 
-/** What a new passkey changes besides being saved (call it in the same transaction). Returns the sessions it ended.
- *  @param {DB} db @param {{person: Person, session: Session, why: "owner" | "enroll" | "add", now: number}} o */
+/**
+ * What a new passkey changes besides being saved (call it in the same transaction). Returns the sessions it ended.
+ * @param {DB} db @param {{person: Person, session: Session, why: "owner" | "enroll" | "add", now: number}} o
+ */
 export function passkeyCreated(db, { person, session, why, now }) {
   const log = (action, changes) => logAccess(db, { now, by: person, action, person, changes });
   /** @type {string[]} */
@@ -320,7 +372,11 @@ export function passkeyCreated(db, { person, session, why, now }) {
 
 /* ---------- import ---------- */
 export const IMPORT = "import_token"; // {hash, person, until}; made, ended and purged by worker/routes/archive.js
-/** The owner an import token stands for, or null. @param {DB} db @param {string} hash @param {number} now @returns {Person | null} */
+/**
+ * The owner an import token stands for, or null.
+ * @param {DB} db @param {string} hash @param {number} now
+ * @returns {Person | null}
+ */
 export function importOwner(db, hash, now) {
   const token = JSON.parse(getMeta(db, IMPORT) || "null");
   const person = token && token.hash === hash && token.until > now && personOf(db, token.person);

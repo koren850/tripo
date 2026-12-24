@@ -30,15 +30,26 @@ export class Registry extends DurableObject {
   }
 
   /* ---------- trips and their addresses ---------- */
-  /** Every trip, the newest first. @returns {TripRow[]} */
+  /**
+   * Every trip, the newest first.
+   * @returns {TripRow[]}
+   */
   trips() {
     return /** @type {any} */ (this.db.all(`${TRIPS} ORDER BY t.created_at DESC, t.id`));
   }
-  /** One trip. @param {string} id @returns {TripRow | null} */
+  /**
+   * One trip.
+   * @param {string} id
+   * @returns {TripRow | null}
+   */
   trip(id) {
     return /** @type {any} */ (this.db.all(`${TRIPS} WHERE t.id = ?`, id)[0]) || null;
   }
-  /** The current addresses of these trips, by id. @param {string[]} ids @returns {Record<string, string>} */
+  /**
+   * The current addresses of these trips, by id.
+   * @param {string[]} ids
+   * @returns {Record<string, string>}
+   */
   addresses(ids) {
     const rows = this.db.all(
       `SELECT trip_id, slug FROM slugs WHERE current = 1 AND trip_id IN (${ids.map(() => "?").join(", ")})`,
@@ -46,22 +57,35 @@ export class Registry extends DurableObject {
     );
     return Object.fromEntries(rows.map((row) => [row.trip_id, row.slug]));
   }
-  /** The trip an address leads to, also an old one; `slug` is the current one. @param {string} slug @returns {TripRow | null} */
+  /**
+   * The trip an address leads to, also an old one; `slug` is the current one.
+   * @param {string} slug
+   * @returns {TripRow | null}
+   */
   find(slug) {
     const row = this.db.all(`${TRIPS} WHERE t.id = (SELECT trip_id FROM slugs WHERE slug = ?)`, slug)[0];
     return /** @type {any} */ (row) || null;
   }
-  /** Note a trip's new name. @param {string} id @param {string} name */
+  /**
+   * Note a trip's new name.
+   * @param {string} id @param {string} name
+   */
   setName(id, name) {
     this.db.run("UPDATE trips SET name = ?2 WHERE id = ?1 AND name != ?2", id, name);
   }
-  /** Note whether a trip is active, archived or deleted. @param {string} id @param {string} status @param {number | null} deletedAt */
+  /**
+   * Note whether a trip is active, archived or deleted.
+   * @param {string} id @param {string} status @param {number | null} deletedAt
+   */
   setStatus(id, status, deletedAt) {
     this.db.run("UPDATE trips SET status = ?, deleted_at = ? WHERE id = ?", status, deletedAt, id);
   }
-  /** What a trip says about itself once a day: it puts right a message that got lost. One that is not on the list (its
-   *  host deleted it in the moment it was made) comes back on it; one in the trash doesn't, it will be erased.
-   *  @param {string} id @param {{name?: string, city?: string, start?: string, status: string, deletedAt: number | null}} o */
+  /**
+   * What a trip says about itself once a day: it puts right a message that got lost. One that is not on the list (its
+   * host deleted it in the moment it was made) comes back on it; one in the trash doesn't, it will be erased.
+   * @param {string} id
+   * @param {{name?: string, city?: string, start?: string, status: string, deletedAt: number | null}} o
+   */
   report(id, { name, city, start, status, deletedAt }) {
     if (!this.trip(id) && status !== "deleted")
       this.add({ id, slug: this.freeSlug(city || name, start), name: name || "", now: Date.now() });
@@ -81,11 +105,17 @@ export class Registry extends DurableObject {
       if (okSlug(slug) && !this.find(slug)) return slug;
     }
   }
-  /** Whether a trip has this address now (an old one of another trip may be taken). @param {string} slug @param {string} [but] */
+  /**
+   * Whether a trip has this address now (an old one of another trip may be taken).
+   * @param {string} slug @param {string} [but]
+   */
   taken(slug, but = "") {
     return this.db.all("SELECT 1 FROM slugs WHERE slug = ? AND current = 1 AND trip_id != ?", slug, but).length > 0;
   }
-  /** Give a trip an address; the one it had still leads to it. @param {string} id @param {string} slug checked with okSlug */
+  /**
+   * Give a trip an address; the one it had still leads to it.
+   * @param {string} id @param {string} slug checked with okSlug
+   */
   setSlug(id, slug) {
     const { db } = this;
     if (!db.all("SELECT 1 FROM trips WHERE id = ?", id).length) return fail("not_found");
@@ -101,7 +131,10 @@ export class Registry extends DurableObject {
     });
     return { slug };
   }
-  /** Put a new trip on the list. @param {{id: string, slug: string, name: string, now: number}} o */
+  /**
+   * Put a new trip on the list.
+   * @param {{id: string, slug: string, name: string, now: number}} o
+   */
   add({ id, slug, name, now }) {
     const { db } = this;
     db.tx(() => {
@@ -109,8 +142,11 @@ export class Registry extends DurableObject {
       this.setSlug(id, slug);
     });
   }
-  /** The trip's data is about to be erased for good (or was never made: then its address leads again to the trip `before`).
-   *  @param {string} id @param {string} [before] */
+  /**
+   * The trip's data is about to be erased for good (or was never made: then its address leads again to the trip
+   * `before`).
+   * @param {string} id @param {string} [before]
+   */
   forget(id, before) {
     const { db } = this;
     const slug = before && this.trip(id)?.slug;
@@ -124,7 +160,10 @@ export class Registry extends DurableObject {
   }
 
   /* ---------- "add this phone" codes ---------- */
-  /** Keep a new code: one per person at a time. @param {{hash: string, tripId: string, personId: string, expiresAt: number}} code hash: sha256 of the code */
+  /**
+   * Keep a new code: one per person at a time.
+   * @param {{hash: string, tripId: string, personId: string, expiresAt: number}} code hash: sha256 of the code
+   */
   saveCode({ hash, tripId, personId, expiresAt }) {
     const { db } = this;
     db.tx(() => {
@@ -138,7 +177,10 @@ export class Registry extends DurableObject {
       );
     });
   }
-  /** Use a code up: whose it was, or null when it is wrong or too old. @param {string} hash @param {number} now */
+  /**
+   * Use a code up: whose it was, or null when it is wrong or too old.
+   * @param {string} hash @param {number} now
+   */
   takeCode(hash, now) {
     const code = /** @type {any} */ (this.db.all("DELETE FROM codes WHERE code_hash = ? RETURNING *", hash)[0]);
     if (!code || code.expires_at <= now) return null;
@@ -146,13 +188,18 @@ export class Registry extends DurableObject {
   }
 
   /* ---------- the host's log, and limits on guessing ---------- */
-  /** Note what the host did. @param {number} now @param {string} action @param {string | null} [detail] */
+  /**
+   * Note what the host did.
+   * @param {number} now @param {string} action @param {string | null} [detail]
+   */
   log(now, action, detail = null) {
     this.db.run("INSERT INTO log (at, action, detail) VALUES (?, ?, ?)", now, action, detail);
     this.db.run(`DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - ${LOG_ROWS}`);
   }
-  /** Count a try before it is checked (so that many at once are all counted). false: too many, refuse without checking.
-   *  @param {string} k @param {number} now @param {{max: number, minutes: number}} limit */
+  /**
+   * Count a try before it is checked (so that many at once are all counted). false: too many, refuse without checking.
+   * @param {string} k @param {number} now @param {{max: number, minutes: number}} limit
+   */
   mayTry(k, now, { max, minutes }) {
     const { db } = this;
     const row = /** @type {any} */ (db.all("SELECT n FROM tries WHERE k = ? AND reset_at > ?", k, now)[0]);
@@ -167,7 +214,10 @@ export class Registry extends DurableObject {
     );
     return true;
   }
-  /** It was right: don't count it. @param {string} k */
+  /**
+   * It was right: don't count it.
+   * @param {string} k
+   */
   wasRight(k) {
     this.db.run("DELETE FROM tries WHERE k = ?", k);
   }

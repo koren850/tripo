@@ -25,7 +25,10 @@ const site = (req) => {
 /** Text that a browser sent as base64url. */
 const fromBase64url = (text) => atob(text.replace(/-/g, "+").replace(/_/g, "/"));
 
-/** Someone's passkeys, oldest first. @param {DB} db @param {string} personId */
+/**
+ * Someone's passkeys, oldest first.
+ * @param {DB} db @param {string} personId
+ */
 export const passkeysOf = (db, personId) =>
   /** @type {Passkey[]} */ (db.all("SELECT * FROM passkeys WHERE person_id = ? ORDER BY created_at, id", personId));
 
@@ -100,7 +103,10 @@ export function takeChallenge(db, response, { purpose, sessionId, now }) {
   return kind === purpose ? { challenge, handle } : null;
 }
 
-/** Check a new passkey. null: refused. @param {Request} req @param {any} response @param {Challenge} challenge */
+/**
+ * Check a new passkey. null: refused.
+ * @param {Request} req @param {any} response @param {Challenge} challenge
+ */
 export async function checkCreated(req, response, { challenge, handle }) {
   const { origin, rpId } = site(req);
   try {
@@ -121,8 +127,11 @@ export async function checkCreated(req, response, { challenge, handle }) {
   }
 }
 
-/** Keep a checked passkey. Call it in a transaction with the rights it gives.
- *  @param {DB} db @param {string} personId @param {NonNullable<Awaited<ReturnType<typeof checkCreated>>>} key @param {{label?: string | null, now: number}} o */
+/**
+ * Keep a checked passkey. Call it in a transaction with the rights it gives.
+ * @param {DB} db @param {string} personId @param {NonNullable<Awaited<ReturnType<typeof checkCreated>>>} key
+ * @param {{label?: string | null, now: number}} o
+ */
 export function savePasskey(db, personId, key, { label = null, now }) {
   db.run(
     `INSERT INTO passkeys (id, person_id, handle, public_key, alg, counter, label, created_at, last_used)
@@ -170,15 +179,19 @@ export async function checkAnswer(db, req, response, { challenge }, now) {
   }
   const latest = read();
   if (!latest) return null;
-  // a counter that doesn't grow: a copy of the key. Many passkeys don't count at all, and always say 0
+  // Some devices count how often a passkey was used. If such a counter didn't grow since the last time, someone may be
+  // using a copy of the key, so the answer is refused. Many passkeys don't count and always say 0: those are fine.
   const counts = counter || latest.counter;
   if (counts && counter <= latest.counter) return null;
   db.run("UPDATE passkeys SET counter = ?, last_used = ? WHERE id = ?", counter, now, key.id);
   return latest;
 }
 
-/** Whose passkey a sign-in answer says it is: a trip's id, "host", or null. Only an address: the answer is checked there.
- *  @param {any} response */
+/**
+ * Whose passkey a sign-in answer says it is: a trip's id, "host", or null. Only an address: the answer is checked
+ * there.
+ * @param {any} response
+ */
 export function passkeyHome(response) {
   try {
     const [home, rest] = fromBase64url(response.response.userHandle).split("~");

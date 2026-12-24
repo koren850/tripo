@@ -9,18 +9,27 @@ import { sessionOf } from "./trip/sessions.js";
 
 /* ---------- answers ---------- */
 const HEADERS = { "Cache-Control": "no-store" };
-/** The answer for a result or a Failure. @param {object | Failure} result */
+/**
+ * The answer for a result or a Failure.
+ * @param {object | Failure} result
+ */
 export function answer(result) {
   if (!("error" in result)) return Response.json(result, { headers: HEADERS });
   const { status, ...body } = /** @type {Failure} */ (result);
   return Response.json(body, { status, headers: HEADERS });
 }
-/** The answer for an error (ERRORS in lib/schema.js). @param {string} error @param {string} [message] */
+/**
+ * The answer for an error (ERRORS in lib/schema.js).
+ * @param {string} error @param {string} [message]
+ */
 export const refuse = (error, message) => answer(fail(error, message));
 
-/** Answer a write, and tell the open apps when it changed something (a repeated one told them already). ctx.actor: who wrote.
- *  @param {Ctx} ctx @param {import("../lib/schema.js").Collection} col @param {string} id
- *  @param {(import("../lib/schema.js").Written & {replayed?: true}) | Failure} written what write() returned */
+/**
+ * Answer a write, and tell the open apps when it changed something (a repeated one told them already). ctx.actor: who
+ * wrote.
+ * @param {Ctx} ctx @param {import("../lib/schema.js").Collection} col @param {string} id
+ *  {(import("../lib/schema.js").Written & {replayed?: true}) | Failure} written what write() returned
+ */
 export function answerWrite(ctx, col, id, written) {
   if (!("error" in written) && written.action !== "none" && !written.replayed)
     ctx.broadcast(docMessage(ctx.actor, col, id, written, ctx.now));
@@ -28,7 +37,10 @@ export function answerWrite(ctx, col, id, written) {
 }
 
 /* ---------- the request ---------- */
-/** Pieces of a body as one. @param {Uint8Array[]} chunks @param {number} size of all together */
+/**
+ * Pieces of a body as one.
+ * @param {Uint8Array[]} chunks @param {number} size of all together
+ */
 export function joinBytes(chunks, size) {
   const bytes = new Uint8Array(size);
   let at = 0;
@@ -38,8 +50,10 @@ export function joinBytes(chunks, size) {
   }
   return bytes;
 }
-/** The body, or null as soon as it is over max bytes (its length header may be missing or wrong).
- *  @param {Request} req @param {number} max */
+/**
+ * The body, or null as soon as it is over max bytes (its length header may be missing or wrong).
+ * @param {Request} req @param {number} max
+ */
 export async function readBytes(req, max) {
   if (Number(req.headers.get("content-length")) > max) return null;
   const chunks = [];
@@ -57,8 +71,11 @@ export async function readBytes(req, max) {
     }
   return joinBytes(chunks, size);
 }
-/** For documents and other large bodies, read with a limit: {body}, an object, or {error: Response}. An empty body is an error.
- *  @param {Request} req @param {number} [max] */
+/**
+ * For documents and other large bodies, read with a limit: {body}, an object, or {error: Response}. An empty body is an
+ * error.
+ * @param {Request} req @param {number} [max]
+ */
 export async function readJson(req, max = LIMITS.requestBytes) {
   const bytes = await readBytes(req, max);
   if (!bytes) return { error: refuse("too_large") };
@@ -70,8 +87,11 @@ export async function readJson(req, max = LIMITS.requestBytes) {
   }
   return isObject(body) ? { body } : { error: refuse("invalid_argument", "send a JSON object") };
 }
-/** For small bodies (up to 10,000 bytes, or max): the JSON object, {} for an empty body, null when it is anything else.
- *  @param {Request} req @param {number} [max] @returns {Promise<any>} */
+/**
+ * For small bodies (up to 10,000 bytes, or max): the JSON object, {} for an empty body, null when it is anything else.
+ * @param {Request} req @param {number} [max]
+ * @returns {Promise<any>}
+ */
 export async function readBody(req, max = 10_000) {
   const bytes = await readBytes(req, max);
   if (!bytes) return null;
@@ -83,14 +103,20 @@ export async function readBody(req, max = 10_000) {
     return null;
   }
 }
-/** A form of up to max bytes: null when it isn't one, "too large" when it is longer. @param {Request} req @param {number} max */
+/**
+ * A form of up to max bytes: null when it isn't one, "too large" when it is longer.
+ * @param {Request} req @param {number} max
+ */
 export async function readForm(req, max) {
   const bytes = await readBytes(req, max);
   if (!bytes) return "too large";
   const copy = new Response(bytes, { headers: { "Content-Type": req.headers.get("Content-Type") || "" } });
   return copy.formData().catch(() => null);
 }
-/** The edit's x-op-id: {opId} (undefined without the header), or {error: Response}. @param {Request} req */
+/**
+ * The edit's x-op-id: {opId} (undefined without the header), or {error: Response}.
+ * @param {Request} req
+ */
 export function readOpId(req) {
   const opId = req.headers.get("x-op-id");
   if (opId === null) return {};
@@ -98,9 +124,15 @@ export function readOpId(req) {
 }
 
 /* ---------- addresses ---------- */
-/** The address of an invitation. @param {Request} req @param {string} token */
+/**
+ * The address of an invitation.
+ * @param {Request} req @param {string} token
+ */
 export const joinUrl = (req, token) => `${new URL(req.url).origin}/join/${token}`;
-/** An https address without a user name or port of its own, or null. @param {string} url @param {string} [base] */
+/**
+ * An https address without a user name or port of its own, or null.
+ * @param {string} url @param {string} [base]
+ */
 export function httpsUrl(url, base) {
   try {
     const parsed = new URL(url, base);
@@ -133,11 +165,13 @@ export function callerNow({ db, actor }) {
   };
 }
 
-/** The route of an owner's change: read the body, check the owner (fresh: with a recent passkey check), change, tell the
- *  others. `change` gets a new token with its hash, for what needs one, and returns the answer (with `sids`, the sessions
- *  that ended, which are not sent) or a Failure.
- *  @param {{fresh?: boolean | ((ctx: Ctx, body: any) => boolean), change: (ctx: Ctx, o: {body: any, token: string, hash: string, req: Request}) => any}} o
- *  @returns {import("../lib/schema.js").Handler} */
+/**
+ * The route of an owner's change: read the body, check the owner (fresh: with a recent passkey check), change, tell the
+ * others. `change` gets a new token with its hash, for what needs one, and returns the answer (with `sids`, the
+ * sessions that ended, which are not sent) or a Failure.
+ * @param {{fresh?: boolean | ((ctx: Ctx, body: any) => boolean), change: (ctx: Ctx, o: {body: any, token: string, hash: string, req: Request}) => any}} o
+ * @returns {import("../lib/schema.js").Handler}
+ */
 export const ownerRoute =
   ({ fresh = false, change }) =>
   async (req, ctx) => {
@@ -151,7 +185,9 @@ export const ownerRoute =
     if ("error" in result) return answer(result);
     const { sids, ...out } = result;
     if (sids?.length) ctx.broadcast({ type: "kick", sids });
-    const about = ctx.params.id ?? body.person;
-    ctx.broadcast({ type: "people" }, (client) => client.people || client.personId === about); // also whoever it is about: what they may do may be another thing now
+    // Two kinds of apps hear of it: those that show people now, and the phones of the person who was changed, because what
+    // that person may do can be different from now on.
+    const changed = ctx.params.id ?? body.person;
+    ctx.broadcast({ type: "people" }, (client) => client.people || client.personId === changed);
     return answer(out);
   };

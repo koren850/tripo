@@ -1,7 +1,7 @@
 // GET /setup: the host's own small page. It works on a new install, before there is any trip, and with a new setup secret
 // it is the way back in. Trips are made in the app (/#new), which asks for the place, the days and the kind of trip; the
 // small form here is only for when the app doesn't open. Plain HTML. Its program is static/setup.js, a file of its own;
-// the policy below allows scripts of this site only, and nothing from anywhere else.
+// the policy below allows scripts of this site only, and nothing from anywhere else. page(), at the end, puts it together.
 import { BRAND } from "../../lib/brand.js";
 import { SECURITY } from "../headers.js";
 import { HEAD, STYLE as LOOK, TRIPO } from "../look.js";

@@ -15,7 +15,11 @@ import { IMPORT, personOf } from "./people.js";
  * @typedef {{session: Session, person: Person}} SignedIn a session, with its person
  */
 
-/** A session that works, with its person. @param {DB} db @param {string} id @returns {SignedIn | null} */
+/**
+ * A session that works, with its person.
+ * @param {DB} db @param {string} id
+ * @returns {SignedIn | null}
+ */
 export function sessionOf(db, id) {
   const session = /** @type {any} */ (db.all("SELECT * FROM sessions WHERE id = ? AND revoked_at IS NULL", id)[0]);
   const person = session && personOf(db, session.person_id);
@@ -74,8 +78,11 @@ export function openSession(db, { person, hash, device, here, now, passkeyAt = n
   return here ? endSessions(db, here.person.id, now, { sessionId: here.session.id }) : [];
 }
 
-/** Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks, sign-ins in the history
- *  longer. @param {DB} db @param {string} personId */
+/**
+ * Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks, sign-ins in the
+ * history longer.
+ * @param {DB} db @param {string} personId
+ */
 export const wasEverIn = (db, personId) =>
   db.all(
     `SELECT 1 FROM sessions WHERE person_id = ?1
@@ -111,8 +118,11 @@ export function logFull(db, { person, device, now }) {
 }
 
 /* ---------- ending them ---------- */
-/** Sign out devices of a person: one (sessionId), or all but one (except). Returns their ids, for closing their sockets.
- *  @param {DB} db @param {string} personId @param {number} now @param {{sessionId?: string, except?: string}} [o] @returns {string[]} */
+/**
+ * Sign out devices of a person: one (sessionId), or all but one (except). Returns their ids, for closing their sockets.
+ * @param {DB} db @param {string} personId @param {number} now @param {{sessionId?: string, except?: string}} [o]
+ * @returns {string[]}
+ */
 export function endSessions(db, personId, now, { sessionId = "", except = "" } = {}) {
   const ended = db.all(
     `UPDATE sessions SET revoked_at = ?1, enroll = 0
@@ -126,8 +136,11 @@ export function endSessions(db, personId, now, { sessionId = "", except = "" } =
   return ended.map((session) => /** @type {string} */ (session.id));
 }
 
-/** An owner signs out one device of someone, or all of them but the owner's own one.
- *  @param {DB} db @param {{by: Who, now: number, id: string, device?: string, except?: string}} o @returns {{ok: true, sids: string[]} | Failure} */
+/**
+ * An owner signs out one device of someone, or all of them but the owner's own one.
+ * @param {DB} db @param {{by: Who, now: number, id: string, device?: string, except?: string}} o
+ * @returns {{ok: true, sids: string[]} | Failure}
+ */
 export function signOutPerson(db, { by, now, id, device, except }) {
   const person = personOf(db, id);
   if (!person) return fail("not_found");
@@ -142,7 +155,10 @@ export function signOutPerson(db, { by, now, id, device, except }) {
     return { ok: true, sids };
   });
 }
-/** What a signed-in device of someone is called. @param {DB} db @param {string} personId @param {string} sessionId */
+/**
+ * What a signed-in device of someone is called.
+ * @param {DB} db @param {string} personId @param {string} sessionId
+ */
 function nameOfDevice(db, personId, sessionId) {
   const sql = "SELECT device FROM sessions WHERE id = ? AND person_id = ? AND revoked_at IS NULL";
   return /** @type {any} */ (db.all(sql, sessionId, personId)[0])?.device;
@@ -199,8 +215,11 @@ export function keepCode(db, { personId, sessionId, expiresAt }) {
     );
   });
 }
-/** Use up someone's code: who it signs in, or null when it ended.
- *  @param {DB} db @param {string} personId @param {number} now @returns {Person | null} */
+/**
+ * Use up someone's code: who it signs in, or null when it ended.
+ * @param {DB} db @param {string} personId @param {number} now
+ * @returns {Person | null}
+ */
 export function takeCode(db, personId, now) {
   const code = /** @type {any} */ (
     db.all("DELETE FROM challenges WHERE purpose = ? RETURNING session_id, expires_at", `code:${personId}`)[0]

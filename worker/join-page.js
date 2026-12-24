@@ -1,5 +1,6 @@
 // The page of an invitation, /join/<tripId>~<secret>: made here, not in the app, because it has to work on a phone that has
 // nothing yet, in the visitor's language. What pressing its button does: accept() in worker/join.js.
+// joinPage(), at the end, puts it together.
 import { BRAND } from "../lib/brand.js";
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
 import { HEAD, STYLE, TRIPO } from "./look.js";
@@ -52,8 +53,11 @@ const TEST_COOKIE = "__Secure-tm_test";
 const TEST_FIELD = "cookies";
 /** The Set-Cookie of the page with the button. A day, in seconds: long enough for a tab that is left open. */
 const SET_TEST_COOKIE = `${TEST_COOKIE}=1; Max-Age=86400; Path=/join; Secure; HttpOnly; SameSite=Lax`;
-/** Whether this form was sent by a browser that didn't keep the page's cookie. A form without the field (from a script, or
- *  a page of an older version) says nothing about it. @param {Request} req @param {FormData | null} form */
+/**
+ * Whether this form was sent by a browser that didn't keep the page's cookie. A form without the field (from a script,
+ * or a page of an older version) says nothing about it.
+ * @param {Request} req @param {FormData | null} form
+ */
 export const keepsNoCookies = (req, form) => !!form?.get(TEST_FIELD) && !readCookie(req, TEST_COOKIE);
 
 /** The languages a server-made page can speak: English and the trip's own. */
@@ -64,7 +68,10 @@ const tripLangs = (db) => [
     .map((row) => /** @type {string} */ (row.id))
     .filter((lang) => isLangCode(lang) && lang !== "en"),
 ];
-/** The best of them for this visitor. @param {DB} db @param {Request} req */
+/**
+ * The best of them for this visitor.
+ * @param {DB} db @param {Request} req
+ */
 export function visitorLang(db, req) {
   const header = req.headers.get("Accept-Language") || "";
   return acceptedLangs(header).length ? bestLang(header, tripLangs(db)) : "en";

@@ -32,8 +32,10 @@ export const freshRoutes = {
   },
 };
 
-/** POST /api/trips: an empty trip with its settings, and an invitation for its first owner.
- *  @param {Request} req @param {HostCtx} ctx */
+/**
+ * POST /api/trips: an empty trip with its settings, and an invitation for its first owner.
+ * @param {Request} req @param {HostCtx} ctx
+ */
 async function createTrip(req, { registry, now, body: { name, slug, owner = "Owner", lang, config = {} } }) {
   const title = typeof name === "string" ? name.trim() : "";
   if (!title || title.length > 60) return refuse("invalid_argument", "name: 1 to 60 characters");
@@ -86,7 +88,10 @@ const tripIdFrom = async (opId) => {
   return Array.from({ length: 16 }, (_, i) => "abcdefghijklmnopqrstuvwxyz234567"[byte(i) % 32]).join("");
 };
 
-/** Change the trip first (it is the truth), then the copy here. @param {HostCtx} ctx @param {string} status */
+/**
+ * Change the trip first (it is the truth), then the copy here.
+ * @param {HostCtx} ctx @param {string} status
+ */
 async function setStatus({ registry, now, params: { id } }, status) {
   if (!registry.trip(id)) return refuse("not_found");
   const result = await tripObject(registry.vars, id).setStatus(status);

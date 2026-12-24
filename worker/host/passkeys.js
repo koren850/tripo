@@ -20,13 +20,19 @@ import { answerWithCookie } from "./sessions.js";
 export const HOST_ACCOUNT = { id: "host", name: "Host" };
 const REFUSED = "the passkey was not accepted: try again";
 
-/** Why this session may create a passkey, or null: "enroll" (from the setup secret: it replaces the older ones) or "add".
- *  @param {HostSession | null} session @param {number} now */
+/**
+ * Why this session may create a passkey, or null: "enroll" (from the setup secret: it replaces the older ones) or
+ * "add".
+ * @param {HostSession | null} session @param {number} now
+ */
 function whyCreatePasskey(session, now) {
   if (session?.enroll) return "enroll";
   return isFresh(session, now) ? "add" : null;
 }
-/** What the page should ask of this session now. @param {HostSession} session */
+/**
+ * What the page should ask of this session now.
+ * @param {HostSession} session
+ */
 function passkeyNeed({ enroll, passkey_at }) {
   if (enroll) return "create";
   return passkey_at ? undefined : "confirm";
@@ -66,7 +72,8 @@ export const sessionRoutes = {
   "POST api/host/passkeys": async (req, ctx) => {
     const { db, now, currentSession } = ctx;
     const { response, label } = ctx.body;
-    if (!whyCreatePasskey(currentSession(), now)) return refuse("passkey_needed"); // before the challenge is used up: the app then sends the same answer again
+    // Before the challenge is used up: after "passkey_needed" the app asks for the passkey and sends the same answer again.
+    if (!whyCreatePasskey(currentSession(), now)) return refuse("passkey_needed");
     const challenge = takeChallenge(db, response, { purpose: "create", sessionId: currentSession().id, now });
     const key = challenge && (await checkCreated(req, response, challenge));
     if (!key) return refuse("invalid_argument", REFUSED);
@@ -83,9 +90,12 @@ export const sessionRoutes = {
     return answer({ ok: true });
   },
 };
-/** Checking the new passkey took a moment, so whether this session may do it is looked at again, together with the change.
- *  Call it in a transaction. @param {HostCtx} ctx @param {any} key what checkCreated() returned @param {string | null} label
- *  @param {string} secretHash of the setup secret, which is used up by the passkey it makes */
+/**
+ * Checking the new passkey took a moment, so whether this session may do it is looked at again, together with the
+ * change. Call it in a transaction.
+ * @param {HostCtx} ctx @param {any} key what checkCreated() returned @param {string | null} label
+ *  {string} secretHash of the setup secret, which is used up by the passkey it makes
+ */
 function saveHostPasskey({ registry, db, now, currentSession }, key, label, secretHash) {
   const session = currentSession();
   const why = whyCreatePasskey(session, now);

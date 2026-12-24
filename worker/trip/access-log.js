@@ -13,8 +13,11 @@ const ENDED_DAYS = 30; // how long sessions and invitations that ended are kept
 /** Who the history names when the host acts on a trip. */
 export const HOST = { id: "host", name: "host" };
 
-/** A history row about access. Never refused for the budget: nobody may be kept in because a trip is full.
- *  @param {DB} db @param {{now: number, by: Who, action: string, person: Who, changes?: Record<string, [unknown, unknown]>}} o */
+/**
+ * A history row about access. Never refused for the budget: nobody may be kept in because a trip is full.
+ * @param {DB} db
+ * @param {{now: number, by: Who, action: string, person: Who, changes?: Record<string, [unknown, unknown]>}} o
+ */
 export function logAccess(db, { now, by, action, person, changes = {} }) {
   const json = JSON.stringify(changes);
   db.run(
@@ -31,7 +34,10 @@ export function logAccess(db, { now, by, action, person, changes = {} }) {
   addBytes(db, byteLength(json), { always: true });
 }
 
-/** Take the names of someone's devices out of the history. @param {DB} db @param {string} personId */
+/**
+ * Take the names of someone's devices out of the history.
+ * @param {DB} db @param {string} personId
+ */
 export function forgetDevices(db, personId) {
   const rows = "col = 'people' AND doc_id = ? AND json_extract(changes, '$.device') IS NOT NULL";
   const size = /** @type {any} */ (
@@ -46,7 +52,10 @@ export function forgetDevices(db, personId) {
   db.run(`UPDATE activity SET changes = json_remove(changes, '$.device') WHERE ${rows}`, personId);
 }
 
-/** Part of the object's daily purge: old sign-ins, and access that has ended or can't be used any more. @param {DB} db @param {number} now */
+/**
+ * Part of the object's daily purge: old sign-ins, and access that has ended or can't be used any more.
+ * @param {DB} db @param {number} now
+ */
 export function purgeAccess(db, now) {
   db.tx(() => {
     const oldRows = "FROM activity WHERE col = 'people' AND action IN ('signin', 'signout', 'blocked') AND at < ?";

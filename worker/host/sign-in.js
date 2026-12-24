@@ -54,7 +54,10 @@ export const routes = {
   },
 };
 
-/** POST /setup {secret}: a session that can only create a host passkey. @param {Request} req @param {import("./handle.js").HostCtx} ctx */
+/**
+ * POST /setup {secret}: a session that can only create a host passkey.
+ * @param {Request} req @param {import("./handle.js").HostCtx} ctx
+ */
 async function signInWithSecret(req, ctx) {
   const { registry, now, body } = ctx;
   const secret = registry.vars.SETUP_SECRET;
@@ -75,9 +78,12 @@ async function signInWithSecret(req, ctx) {
   return answerWithCookie({ ok: true, passkey: "create" }, await openSession(ctx, { enroll: 1 }));
 }
 
-/** Whether the host's passkey was made with the setup secret that is set now. Then it opens nothing any more, so a secret
- *  that leaks later is worth nothing. Another secret, which only someone with the Cloudflare account can set, opens setup again.
- *  @param {Registry} registry */
+/**
+ * Whether the host's passkey was made with the setup secret that is set now. Then it opens nothing any more, so a
+ * secret that leaks later is worth nothing. Another secret, which only someone with the Cloudflare account can set,
+ * opens setup again.
+ * @param {Registry} registry
+ */
 export async function isUsedUp({ db, vars }) {
   const used = /** @type {any} */ (db.all("SELECT v FROM meta WHERE k = 'setup_used'")[0])?.v;
   return !!used && used === (await sha256(vars.SETUP_SECRET || ""));
@@ -95,7 +101,10 @@ function networkOf(ip) {
     .map((group) => group.replace(/^0+(?=.)/, ""))
     .join(":");
 }
-/** What limits on guessing count by. Hashed: the table holds no addresses. @param {Request} req @param {keyof typeof TRIES} what */
+/**
+ * What limits on guessing count by. Hashed: the table holds no addresses.
+ * @param {Request} req @param {keyof typeof TRIES} what
+ */
 async function triesKey(req, what) {
   const ip = req.headers.get("CF-Connecting-IP") || "";
   const who = ip.includes(":") ? networkOf(ip) : ip;

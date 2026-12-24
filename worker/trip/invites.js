@@ -20,12 +20,19 @@ const GROUP = { id: "group", name: "group" };
 
 /** As part of a query: an invitation that still works at the moment given. */
 const LIVE = "revoked_at IS NULL AND expires_at > ? AND uses < max_uses";
-/** The invitation with this secret, if it can be used now. @param {DB} db @param {string} hash @param {number} now @returns {Invite | undefined} */
+/**
+ * The invitation with this secret, if it can be used now.
+ * @param {DB} db @param {string} hash @param {number} now
+ * @returns {Invite | undefined}
+ */
 export function liveInvite(db, hash, now) {
   const invite = /** @type {any} */ (db.all(`SELECT * FROM invites WHERE token_hash = ? AND ${LIVE}`, hash, now)[0]);
   return invite && (!invite.person_id || personOf(db, invite.person_id)) ? invite : undefined;
 }
-/** The invitations that still work, without their secrets (only a hash is kept). @param {DB} db @param {number} now */
+/**
+ * The invitations that still work, without their secrets (only a hash is kept).
+ * @param {DB} db @param {number} now
+ */
 export const listInvites = (db, now) =>
   /** @type {any[]} */ (
     db.all(
@@ -38,12 +45,18 @@ export const endInvites = (db, personId, now) =>
   db.run("UPDATE invites SET revoked_at = ? WHERE person_id = ? AND revoked_at IS NULL", now, personId);
 
 /* ---------- making and ending one ---------- */
-/** What is wrong with how long an invitation is to work, or null. @param {unknown} days */
+/**
+ * What is wrong with how long an invitation is to work, or null.
+ * @param {unknown} days
+ */
 export function badDays(days = LIMITS.inviteDays.default) {
   const { min, max } = LIMITS.inviteDays;
   return isWhole(days, min, max) ? null : fail("invalid_argument", `days: ${min} to ${max}`);
 }
-/** Whether an invitation for this person is an owner's, which needs the passkey again. @param {DB} db @param {string} id */
+/**
+ * Whether an invitation for this person is an owner's, which needs the passkey again.
+ * @param {DB} db @param {string} id
+ */
 export const inviteIsGuarded = (db, id) => {
   const person = personOf(db, id);
   return person?.role === "owner" || !!person?.owner_until;
@@ -64,8 +77,10 @@ export function makeInvite(db, { by, now, tokenHash, person, role, days = LIMITS
   return role === undefined ? invitePerson(db, person, invite) : inviteGroup(db, role, max_uses, invite);
 }
 /** What both kinds of invitation need. @typedef {{by: Who, now: number, tokenHash: string, expiresAt: number}} NewInvite */
-/** The group link: whoever has it joins with this role. The one before it ends.
- *  @param {DB} db @param {unknown} role @param {unknown} maxUses @param {NewInvite} invite */
+/**
+ * The group link: whoever has it joins with this role. The one before it ends.
+ * @param {DB} db @param {unknown} role @param {unknown} maxUses @param {NewInvite} invite
+ */
 function inviteGroup(db, role, maxUses, invite) {
   const { by, now, expiresAt } = invite;
   const uses = maxUses ?? GROUP_USES.default;
@@ -86,7 +101,10 @@ function inviteGroup(db, role, maxUses, invite) {
     return { id, person: null, expires_at: expiresAt };
   });
 }
-/** An invitation for one person, once. The one they had ends. @param {DB} db @param {unknown} personId @param {NewInvite} invite */
+/**
+ * An invitation for one person, once. The one they had ends.
+ * @param {DB} db @param {unknown} personId @param {NewInvite} invite
+ */
 function invitePerson(db, personId, invite) {
   const { by, now, expiresAt } = invite;
   const person = typeof personId === "string" ? personOf(db, personId) : undefined;
@@ -103,9 +121,12 @@ function invitePerson(db, personId, invite) {
     return { id, person, expires_at: expiresAt };
   });
 }
-/** Write an invitation down. personId, or role for the group link. enroll: 1 for an owner's.
- *  @param {DB} db @param {NewInvite} invite @param {{personId?: string | null, role?: string | null, enroll?: number, uses: number}} o
- *  @returns {string} its id */
+/**
+ * Write an invitation down. personId, or role for the group link. enroll: 1 for an owner's.
+ * @param {DB} db @param {NewInvite} invite
+ * @param {{personId?: string | null, role?: string | null, enroll?: number, uses: number}} o
+ * @returns {string} its id
+ */
 function saveInvite(db, { now, tokenHash, expiresAt }, { personId = null, role = null, enroll = 0, uses }) {
   const id = crypto.randomUUID();
   db.run(
@@ -123,8 +144,12 @@ function saveInvite(db, { now, tokenHash, expiresAt }, { personId = null, role =
   return id;
 }
 
-/** End an invitation that still works. One that was just used lets nobody in any more, and cancelling it would say that
- *  nobody came in. @param {DB} db @param {{by: Who, now: number, id: string}} o @returns {{ok: true} | Failure} */
+/**
+ * End an invitation that still works. One that was just used can't be ended any more: that would tell the owner that
+ * nobody came in, when someone did.
+ * @param {DB} db @param {{by: Who, now: number, id: string}} o
+ * @returns {{ok: true} | Failure}
+ */
 export function endInvite(db, { by, now, id }) {
   const invite = /** @type {any} */ (
     db.all(
@@ -144,8 +169,11 @@ export function endInvite(db, { by, now, id }) {
 }
 
 /* ---------- for the host ---------- */
-/** The first person of a new trip: a viewer who becomes its owner by creating a passkey, with an invitation. Called by
- *  POST /api/trips. @param {DB} db @param {{now: number, name: unknown, lang?: unknown, tokenHash: string}} o */
+/**
+ * The first person of a new trip: a viewer who becomes its owner by creating a passkey, with an invitation. Called by
+ * POST /api/trips.
+ * @param {DB} db @param {{now: number, name: unknown, lang?: unknown, tokenHash: string}} o
+ */
 export function firstOwner(db, { now, name, lang, tokenHash }) {
   return db.tx(() => {
     const person = addPerson(db, { by: HOST, now, name, role: "owner", lang });
@@ -154,9 +182,11 @@ export function firstOwner(db, { now, name, lang, tokenHash }) {
   });
 }
 
-/** The host's way to give a trip back to its owner (POST /api/trips/:id/owner-link): the named one, or the first owner,
- *  or who is to be the first. The history shows it.
- *  @param {DB} db @param {{now: number, tokenHash: string, person?: string}} o */
+/**
+ * The host's way to give a trip back to its owner (POST /api/trips/:id/owner-link): the named one, or the first owner,
+ * or who is to be the first. The history shows it.
+ * @param {DB} db @param {{now: number, tokenHash: string, person?: string}} o
+ */
 export function ownerInvite(db, { now, tokenHash, person: personId }) {
   const owners = everyone(db)
     .filter((p) => !p.revoked_at && (p.role === "owner" || p.owner_until))

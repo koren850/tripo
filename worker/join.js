@@ -35,7 +35,10 @@ export async function join(req, trip) {
   return req.method === "POST" ? accept(visit) : look(visit);
 }
 
-/** The page was opened, or a chat makes a preview of it. Changes nothing. @param {Visit} visit */
+/**
+ * The page was opened, or a chat makes a preview of it. Changes nothing.
+ * @param {Visit} visit
+ */
 function look(visit) {
   const invite = liveInvite(visit.db, visit.inviteHash, visit.now);
   return invite ? show(visit, "invite", { invite }) : deadLink(visit);
@@ -104,7 +107,10 @@ async function deadLink(visit) {
   const isTheirs = signedIn && (!invite.person_id || invite.person_id === signedIn.person.id);
   return isTheirs ? toTrip(tripId) : show(visit, "dead", { known: !!invite });
 }
-/** On to the trip, with the cookie of a new session if there is one. @param {string} tripId @param {string} [cookie] */
+/**
+ * On to the trip, with the cookie of a new session if there is one.
+ * @param {string} tripId @param {string} [cookie]
+ */
 const toTrip = (tripId, cookie) =>
   new Response(null, {
     status: 303,

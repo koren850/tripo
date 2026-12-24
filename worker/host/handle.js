@@ -34,7 +34,11 @@ export const ROUTES = table(
 );
 const MAX_BODY = 20_000; // bytes
 
-/** Any request to the Registry. @param {Request} req @param {Registry} registry @returns {Promise<Response>} */
+/**
+ * Any request to the Registry.
+ * @param {Request} req @param {Registry} registry
+ * @returns {Promise<Response>}
+ */
 export async function handle(req, registry) {
   const { pathname } = new URL(req.url);
   const { db } = registry;
@@ -59,7 +63,11 @@ export async function handle(req, registry) {
   if (isDue) renewCookie(req, res);
   return res;
 }
-/** The request's JSON, {} when it has none. @param {Request} req @returns {Promise<{body?: any, error?: Response}>} */
+/**
+ * The request's JSON, {} when it has none.
+ * @param {Request} req
+ * @returns {Promise<{body?: any, error?: Response}>}
+ */
 async function bodyOf(req) {
   const hasBody = req.method !== "GET" && (req.headers.get("Content-Length") ?? "1") !== "0" && req.body;
   return hasBody ? readJson(req, MAX_BODY) : { body: {} };

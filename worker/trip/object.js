@@ -91,7 +91,10 @@ export class Trip extends DurableObject {
     return (this.opened ||= openTrip(this.db));
   }
 
-  /** Every request about this trip. @param {Request} req */
+  /**
+   * Every request about this trip.
+   * @param {Request} req
+   */
   async fetch(req) {
     const { db, tripId } = this;
     const now = Date.now();
@@ -118,7 +121,11 @@ export class Trip extends DurableObject {
     return this.callRoute(req, ctx, rest.slice(1).join("/"), status);
   }
 
-  /** What a route gets, but for the names in its path. @param {Actor} actor @param {number} now @returns {Ctx} */
+  /**
+   * What a route gets, but for the names in its path.
+   * @param {Actor} actor @param {number} now
+   * @returns {Ctx}
+   */
   contextFor(actor, now) {
     return {
       db: this.db,
@@ -133,13 +140,19 @@ export class Trip extends DurableObject {
     };
   }
 
-  /** /mcp and /mcp/<token>. @param {Request} req @param {Ctx} ctx */
+  /**
+   * /mcp and /mcp/<token>.
+   * @param {Request} req @param {Ctx} ctx
+   */
   async callConnector(req, ctx) {
     const tooMany = () => this.rates.isOver("assistant", ctx.actor.id, ctx.now);
     return tooMany() ? refuse("rate_limited") : mcp(req, { ...ctx, tooMany });
   }
 
-  /** /t/<id>/api/<path>. @param {Request} req @param {Ctx} ctx @param {string} path @param {string} status the trip's */
+  /**
+   * /t/<id>/api/<path>.
+   * @param {Request} req @param {Ctx} ctx @param {string} path @param {string} status the trip's
+   */
   async callRoute(req, ctx, path, status) {
     const found = match(ROUTES, req.method, path);
     if (found === "bad") return refuse("bad_path");
@@ -150,8 +163,11 @@ export class Trip extends DurableObject {
     return this.withRenewedCookie(req, ctx.actor, res);
   }
 
-  /** Why this request may not go on to its route: too many of them, or the trip takes no changes. Null: it may. It is
-   *  counted before the trip's state is looked at. @param {Request} req @param {Ctx} ctx @param {string} route its key, "GET activity" @param {string} status */
+  /**
+   * Why this request may not go on to its route: too many of them, or the trip takes no changes. Null: it may. It is
+   * counted before the trip's state is looked at.
+   * @param {Request} req @param {Ctx} ctx @param {string} route its key, "GET activity" @param {string} status
+   */
   refusal(req, { db, actor, now }, route, status) {
     const who = actor.sessionId || actor.id;
     const isSearch = route === "GET activity" && /[?&](q|who|kind)=[^&]/.test(new URL(req.url).search);
@@ -165,8 +181,11 @@ export class Trip extends DurableObject {
     return fail("read_only", isImporting ? "an import into this trip has not finished" : "this trip is archived");
   }
 
-  /** The answer, now and then with the cookie once more, so that a device in use stays signed in. Sockets too: some days a
-   *  phone only opens the socket. @param {Request} req @param {Actor & {renew?: boolean}} actor @param {Response} res */
+  /**
+   * The answer, now and then with the cookie once more, so that a device in use stays signed in. Sockets too: some days
+   * a phone only opens the socket.
+   * @param {Request} req @param {Actor & {renew?: boolean}} actor @param {Response} res
+   */
   withRenewedCookie(req, actor, res) {
     const cookie = actor.renew && !res.headers.has("Set-Cookie") && renewCookie(req, this.tripId);
     if (!cookie) return res;
@@ -203,8 +222,10 @@ export class Trip extends DurableObject {
   }
 
   /* ---------- for the front door and the Registry (never reachable from outside) ---------- */
-  /** This trip in a few words for a device whose cookie works here; null otherwise. renew: send the cookie again.
-   *  @returns {Promise<Card | null>} */
+  /**
+   * This trip in a few words for a device whose cookie works here; null otherwise. renew: send the cookie again.
+   * @returns {Promise<Card | null>}
+   */
   async card(/** @type {string} */ cookies) {
     if (!this.open()) return null;
     const { db, tripId } = this;
@@ -230,8 +251,11 @@ export class Trip extends DurableObject {
       person: actor.name,
     };
   }
-  /** A new trip with its settings and an invitation for its first owner: all of it or nothing.
-   *  @param {{config: object, owner: unknown, lang?: unknown, tokenHash: string}} o @returns {Promise<{ok: true, expires_at: number} | Failure>} */
+  /**
+   * A new trip with its settings and an invitation for its first owner: all of it or nothing.
+   * @param {{config: object, owner: unknown, lang?: unknown, tokenHash: string}} o
+   * @returns {Promise<{ok: true, expires_at: number} | Failure>}
+   */
   async create({ config, owner, lang, tokenHash }) {
     const { db } = this;
     const now = Date.now();
@@ -257,8 +281,12 @@ export class Trip extends DurableObject {
     await this.ctx.storage.setAlarm(now + DAY_MS);
     return { ok: true, expires_at: invite.expires_at };
   }
-  /** The first owner's invitation once more, when the answer of create() got lost: the earlier one stops working. Not
-   *  once an owner has a passkey here. @param {{tokenHash: string}} o @returns {{ok: true, expires_at: number} | Failure} */
+  /**
+   * The first owner's invitation once more, when the answer of create() got lost: the earlier one stops working. Not
+   * once an owner has a passkey here.
+   * @param {{tokenHash: string}} o
+   * @returns {{ok: true, expires_at: number} | Failure}
+   */
   firstLink({ tokenHash }) {
     if (!this.open()) return fail("not_found");
     if (getMeta(this.db, "status") === "deleted") return fail("trip_deleted");
@@ -267,7 +295,10 @@ export class Trip extends DurableObject {
     const invite = ownerInvite(this.db, { tokenHash, now: Date.now() });
     return "error" in invite ? invite : { ok: true, expires_at: invite.expires_at };
   }
-  /** A new invitation for an owner, made by the host: for the named one, or the first. @param {{person?: string, tokenHash: string}} o */
+  /**
+   * A new invitation for an owner, made by the host: for the named one, or the first.
+   * @param {{person?: string, tokenHash: string}} o
+   */
   ownerLink(o) {
     if (!this.open()) return fail("not_found");
     if (getMeta(this.db, "status") === "deleted") return fail("trip_deleted");
@@ -276,8 +307,10 @@ export class Trip extends DurableObject {
     this.broadcast({ type: "people" });
     return { person: { id: invite.person?.id, name: invite.person?.name }, expires_at: invite.expires_at };
   }
-  /** Archive, delete, or bring back. The Registry calls this first and then keeps a copy; repeating it changes nothing.
-   *  @param {string} status */
+  /**
+   * Archive, delete, or bring back. The Registry calls this first and then keeps a copy; repeating it changes nothing.
+   * @param {string} status
+   */
   async setStatus(status) {
     if (!this.open()) return fail("not_found");
     if (!STATUSES.includes(/** @type {any} */ (status)))
@@ -297,11 +330,17 @@ export class Trip extends DurableObject {
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + DAY_MS);
     return { ok: true, deleted_at: Number(getMeta(db, "deleted_at")) || null };
   }
-  /** Sign in with a code the Registry has used up. @param {Request} req @param {string} personId */
+  /**
+   * Sign in with a code the Registry has used up.
+   * @param {Request} req @param {string} personId
+   */
   async codeSignIn(req, personId) {
     return this.signIn((trip) => signInWithCode(req, { ...trip, personId }));
   }
-  /** Sign in with a passkey, against a challenge the Registry has used up. @param {Request} req @param {any} response @param {import("../passkeys.js").Challenge} challenge */
+  /**
+   * Sign in with a passkey, against a challenge the Registry has used up.
+   * @param {Request} req @param {any} response @param {import("../passkeys.js").Challenge} challenge
+   */
   async passkeySignIn(req, response, challenge) {
     return this.signIn((trip) => signInWithPasskey(req, { ...trip, response, challenge }));
   }

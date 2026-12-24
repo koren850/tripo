@@ -20,7 +20,11 @@ const MAX_BODY = 12_000_000; // the largest is a batch of an import, about 4 MB
 
 const redirect = (path) => new Response(null, { status: 302, headers: { Location: path } });
 
-/** Who answers this request. @param {Request} req @param {Env} env @returns {Promise<Response>} */
+/**
+ * Who answers this request.
+ * @param {Request} req @param {Env} env
+ * @returns {Promise<Response>}
+ */
 async function route(req, env) {
   const { pathname: path } = new URL(req.url);
   const isGet = req.method === "GET" || req.method === "HEAD";

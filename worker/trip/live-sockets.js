@@ -53,13 +53,19 @@ export class LiveSockets {
       send(ws, text);
     }
   }
-  /** Close the sockets of sessions that have ended. @param {string[]} sids */
+  /**
+   * Close the sockets of sessions that have ended.
+   * @param {string[]} sids
+   */
   kick(sids) {
     for (const ws of this.state.getWebSockets())
       if (sids?.includes(ws.deserializeAttachment()?.sessionId)) sayAndClose(ws, 4001, "signedout");
     this.presence();
   }
-  /** Close all of them. @param {number} code @param {string} type of the last message, which says why */
+  /**
+   * Close all of them.
+   * @param {number} code @param {string} type of the last message, which says why
+   */
   closeAll(code, type) {
     for (const ws of this.state.getWebSockets()) sayAndClose(ws, code, type);
   }
@@ -92,7 +98,10 @@ export class LiveSockets {
       if (clients[i]?.people) send(ws, text);
     });
   }
-  /** An app said something. It may only say that it starts or stops showing people. @param {WebSocket} ws @param {unknown} msg */
+  /**
+   * An app said something. It may only say that it starts or stops showing people.
+   * @param {WebSocket} ws @param {unknown} msg
+   */
   said(ws, msg) {
     if (msg !== "people:on" && msg !== "people:off") return ws.close(1008, "unexpected message");
     ws.serializeAttachment({ ...ws.deserializeAttachment(), people: msg === "people:on" });

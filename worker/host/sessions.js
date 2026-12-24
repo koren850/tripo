@@ -52,7 +52,10 @@ export async function openSession({ db, now, currentSession }, { passkeyAt = nul
   return setCookie(HOST_COOKIE, token);
 }
 
-/** The answer to a result, with a cookie. @param {object} result @param {string} cookie */
+/**
+ * The answer to a result, with a cookie.
+ * @param {object} result @param {string} cookie
+ */
 export function answerWithCookie(result, cookie) {
   const res = answer(result);
   res.headers.append("Set-Cookie", cookie);
@@ -68,7 +71,10 @@ export function touch(db, session, now) {
   db.run("UPDATE sessions SET last_seen = ? WHERE id = ?", now, session.id);
   return true;
 }
-/** Send the cookie again, unless the answer sets or removes it itself. @param {Request} req @param {Response} res */
+/**
+ * Send the cookie again, unless the answer sets or removes it itself.
+ * @param {Request} req @param {Response} res
+ */
 export function renewCookie(req, res) {
   const token = readCookie(req, HOST_COOKIE);
   if (token && !res.headers.has("Set-Cookie")) res.headers.append("Set-Cookie", setCookie(HOST_COOKIE, token));

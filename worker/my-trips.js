@@ -13,7 +13,10 @@ const MAX_TRIPS = 40;
 /** Whether the request carries something that looks like a key to this trip. Without one there is no need to wake it. */
 export const hasKey = (req, tripId) =>
   req.headers.has("Authorization") || parseToken(readCookie(req, cookieName(tripId)))?.tripId === tripId;
-/** The trips this device has a cookie for (whether it still works is for each trip to say). @param {Request} req */
+/**
+ * The trips this device has a cookie for (whether it still works is for each trip to say).
+ * @param {Request} req
+ */
 function cookieTrips(req) {
   const cookies = (req.headers.get("Cookie") || "").split(";");
   const ids = cookies.map((cookie) => /^\s*__Host-tm_([a-z0-9]+)=/.exec(cookie)?.[1]);
@@ -36,13 +39,19 @@ export async function cardOf(req, env, id, slug) {
   const current = slug === undefined ? ((await registryObject(env).trip(id))?.slug ?? null) : slug;
   return { ...rest, slug: current, cookie };
 }
-/** Send the cookies again that are due. @param {Response} res @param {({cookie: string | null} | null)[]} cards what cardOf() returned */
+/**
+ * Send the cookies again that are due.
+ * @param {Response} res @param {({cookie: string | null} | null)[]} cards what cardOf() returned
+ */
 export function withCookies(res, cards) {
   for (const card of cards) if (card?.cookie) res.headers.append("Set-Cookie", card.cookie);
   return res;
 }
 
-/** GET /api/me/trips: the trips of this device. @param {Request} req @param {Env} env */
+/**
+ * GET /api/me/trips: the trips of this device.
+ * @param {Request} req @param {Env} env
+ */
 export async function myTrips(req, env) {
   // Anyone can invent cookies, and every trip asked is a request of the daily limit: only those that exist are.
   const mine = cookieTrips(req);

@@ -15,7 +15,10 @@ export class Rates {
   /** @type {Map<string, {n: number, until: number}>} */
   counts = new Map();
 
-  /** Count one more. Whether that is over RATES. @param {keyof typeof RATES} kind @param {string} who @param {number} now */
+  /**
+   * Count one more. Whether that is over RATES.
+   * @param {keyof typeof RATES} kind @param {string} who @param {number} now
+   */
   isOver(kind, who, now) {
     const { minute, day } = RATES[kind];
     // what the minute refuses doesn't count for the day
@@ -23,8 +26,10 @@ export class Rates {
       this.count(`${kind} minute ${who}`, 60_000, now) > minute || this.count(`${kind} day ${who}`, DAY_MS, now) > day
     );
   }
-  /** One more under this key: how many it are now. They start again after `span` ms.
-   *  @param {string} key @param {number} span @param {number} now */
+  /**
+   * One more under this key: how many it are now. They start again after `span` ms.
+   * @param {string} key @param {number} span @param {number} now
+   */
   count(key, span, now) {
     let count = this.counts.get(key);
     if (!count || count.until <= now) {
