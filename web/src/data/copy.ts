@@ -1,7 +1,7 @@
 // The trip as this phone keeps it: one record with every document, and beside it single documents that changed since that
 // record was written. The big one is a megabyte or two for a large trip. An edit must be kept here before the outbox lets
 // go of it (send.ts), so without the small ones 50 waiting edits meant writing it 50 times.
-import { entries, promisifyRequest, set, type UseStore } from "idb-keyval";
+import { clear, entries, promisifyRequest, set, type UseStore } from "idb-keyval";
 import type { Member } from "./store";
 
 /** The fields of a document. */
@@ -68,3 +68,6 @@ export async function saveDoc(epoch: string, doc: Doc): Promise<boolean> {
   await set(key, { epoch, doc } satisfies Later, idb);
   return true;
 }
+
+/** The trip goes from this phone: everything in this database. */
+export const clearCopy = () => clear(idb);

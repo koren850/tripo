@@ -4,13 +4,14 @@
 import { t, tk } from "../i18n";
 import type { Entry } from "./calls";
 import type { Data, Doc } from "./copy";
+import { endsTrip } from "./end";
 import { api, editsDb } from "./here";
 import { docOf, memory } from "./memory";
 import * as box from "./outbox";
 import type { Op } from "./outbox";
 import { publishSoon } from "./publish";
 import { useApp } from "./store";
-import { apply, endsTrip, persist, persistDoc, pull, sureWhoAmI } from "./sync";
+import { apply, persist, persistDoc, pull, sureWhoAmI } from "./sync";
 
 /* ---------- the outbox on screen, and other tabs ---------- */
 // Other tabs share the outbox: tell them when it changes. An answer goes to them first ({doc}): when the edit leaves the

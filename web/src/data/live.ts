@@ -2,12 +2,13 @@
 // messages). connect() opens it and keeps opening a new one. What may have been missed in between comes with a catch-up
 // (pull in sync.ts).
 import type { Doc } from "./copy";
+import { signedOut, tripDeleted } from "./end";
 import { api, local } from "./here";
 import { memory } from "./memory";
 import { publishSoon } from "./publish";
 import { flush } from "./send";
 import { useApp } from "./store";
-import { apply, persist, pull, signedOut, stale, tripDeleted, whoAmI } from "./sync";
+import { apply, persist, refresh, stale, whoAmI } from "./sync";
 
 const PING_EVERY = 25_000;
 const PONG_WITHIN = 10_000;
@@ -19,9 +20,6 @@ let socket: WebSocket | null = null;
 let reconnectWait = FIRST_WAIT; // longer after every failure
 let opened = false; // whether this socket ever was
 const timers: Partial<Record<"connect" | "hello" | "ping" | "pong" | "reconnect", number>> = {};
-const catchUp = () => {
-  pull().catch(() => {});
-};
 
 /* ---------- the socket ---------- */
 /** Screens that show who is here now. Only for them the server sends every sign-in and who is online. */
@@ -84,7 +82,7 @@ function onOpen(s: WebSocket) {
   useApp.setState({ live: true });
   // Fill any gap while we were disconnected: the server's "hello" says whether there is one.
   clearTimeout(timers.hello);
-  timers.hello = window.setTimeout(catchUp, HELLO_WITHIN);
+  timers.hello = window.setTimeout(refresh, HELLO_WITHIN);
   flush();
   clearInterval(timers.ping);
   // Half-open sockets (Wi-Fi → mobile data) look alive forever: ping, and drop the socket if no pong comes back.
@@ -101,7 +99,7 @@ function onClose(s: WebSocket) {
   useApp.setState({ live: false, online: [], onlineDevices: [] });
   if (memory.over) return;
   // Refused at the first try: signed out, perhaps. The browser doesn't tell why, a request does.
-  if (!opened && reconnectWait === FIRST_WAIT) catchUp();
+  if (!opened && reconnectWait === FIRST_WAIT) refresh();
   timers.reconnect = window.setTimeout(connect, reconnectWait);
   reconnectWait = Math.min(reconnectWait * 2, 30_000);
 }
@@ -181,7 +179,7 @@ function compareWith(hello: any) {
     memory.meConfirmed = false;
     useApp.setState({ mySession: hello.sid });
   }
-  if (!known || !memory.epoch || hello.seq > memory.seq || stale()) catchUp();
+  if (!known || !memory.epoch || hello.seq > memory.seq || stale()) refresh();
 }
 
 /** Who is connected now. */
@@ -199,17 +197,17 @@ function onStatus(message: any) {
 /** The whole trip was replaced (an import). Until everything has come again, single changes say nothing here. */
 function onEpoch() {
   memory.epoch = "";
-  catchUp();
+  refresh();
 }
 /** Someone joined, left or changed (maybe us): the catch-up brings the names and "who am I". */
 function onPeople() {
   useApp.setState((s) => ({ peopleTick: s.peopleTick + 1 }));
-  catchUp();
+  refresh();
 }
 /** A document was changed, by anyone. */
 function onDoc(message: any) {
   if (!memory.epoch) {
-    catchUp();
+    refresh();
     return;
   }
   const { col, id, version, seq, deleted, data } = message;
@@ -217,7 +215,7 @@ function onDoc(message: any) {
   const fresh = apply(doc);
   if (seq === memory.seq + 1)
     memory.seq = seq; // contiguous: safe to advance
-  else if (seq > memory.seq) catchUp(); // gap: fetch what we missed (seq advances when that completes)
+  else if (seq > memory.seq) refresh(); // gap: fetch what we missed (seq advances when that completes)
   if (!fresh) return;
   persist();
   publishSoon();
@@ -241,5 +239,5 @@ function meetStrangers(doc: Doc) {
   const strangers = peopleNamedIn(doc).filter((id) => !known.has(id) && !met.has(id));
   if (!strangers.length) return;
   for (const id of strangers) met.add(id);
-  catchUp();
+  refresh();
 }

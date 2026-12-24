@@ -3,7 +3,7 @@
 import { t } from "../i18n";
 import { api, local } from "./here";
 import { useApp } from "./store";
-import { pull } from "./sync";
+import { pull, refresh } from "./sync";
 
 type Data = Record<string, unknown>;
 /** Call this trip's API. Throws an Error with the server's error as `code`, its message as `detail`, and `current`. */
@@ -38,7 +38,7 @@ export async function call<T = any>(
 const once = () => ({ "x-op-id": crypto.randomUUID() });
 /** After an answer: the catch-up brings what it changed. */
 const pulled = <T>(answer: T) => {
-  pull().catch(() => {});
+  refresh();
   return answer;
 };
 

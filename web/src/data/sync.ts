@@ -15,30 +15,35 @@
 // catch-up pull, so a missed message can never be skipped for good. They count within one `epoch`: when the whole trip was
 // imported or put back, it has another one, and the copy here is replaced.
 //
-// This file: the documents and their copy on the phone, who is signed in, the end of a trip here, the catch-up, and the
-// start. Everything belongs to the one trip of this page (here.ts). The files of the engine import each other in a ring:
-// that works because they call each other only once all are loaded.
-import { clear, get, set, type UseStore } from "idb-keyval";
-import { isLang, lang, setLang, t } from "../i18n";
-import { tripToday } from "../lib/places";
-import { call, checkSecurity } from "./calls";
+// This file: the documents and their copy on the phone, who is signed in, the catch-up, and the start. Beside it: the
+// person's language (language.ts), the end of the trip here (end.ts), and what the phone does meanwhile (wake.ts).
+// Everything belongs to the one trip of this page (here.ts). The files of the engine import each other in a ring: that
+// works because they call each other only once all are loaded.
+import { get, set, type UseStore } from "idb-keyval";
+import { lang, t } from "../i18n";
+import { checkSecurity } from "./calls";
 import { loadCopy, openCopy, saveCopy, saveDoc, type Copy, type Data, type Doc } from "./copy";
-import { api, copyDb, forget, HERE, local, notGone, wipeDeleted } from "./here";
+import { notGone } from "./deleted-trips";
+import { endsTrip, tripDeleted } from "./end";
+import { api, copyDb, HERE, local } from "./here";
 import { storeOf } from "./idb";
-import { checkConnection, connect, disconnect, dropConnection, forgetFailures } from "./live";
+import { followLang, tellLang } from "./language";
+import { connect } from "./live";
 import { docOf, memory, pathOf, same } from "./memory";
-import { publish, publishInNewLanguage } from "./publish";
-import { flush, forgetSendFailures, openOutbox, readOutbox, stopSending } from "./send";
+import { publish } from "./publish";
+import { flush, openOutbox, readOutbox } from "./send";
 import { useApp, type Member } from "./store";
+import { followThePhone } from "./wake";
+// What the screens use of the engine, they import from here.
 export * from "./calls";
 export { closedNow, db, rawTripConfig, rawTripDoc } from "./edits";
+export { endsTrip, signedOut, tripDeleted } from "./end";
+export { chooseLang } from "./language";
 export { uploadPhoto } from "./media";
 
 let idb: UseStore; // the copy of the trip, and the record ME
 const ME = "me";
 type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" }; // also the saved record ME
-
-const timers: Partial<Record<"persist" | "pull", number>> = {};
 
 /* ---------- documents ---------- */
 /** Only the viewer's language of each translation is kept (the server sends just that one; live messages carry all). */
@@ -63,17 +68,23 @@ export function apply(doc: Doc, force = false): boolean {
 /* ---------- the copy on this phone ---------- */
 let copyLang = ""; // the language of the translations in it
 let hasCopy = false;
+let unsaved = false; // something has changed since the copy was saved
+let saveTimer: number | undefined;
 /** Saves the copy of the trip on this phone, a second after the last change; the first one at once: until then the trip can't be opened offline. */
 export function persist() {
-  clearTimeout(timers.persist);
   if (memory.over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
-  timers.persist = window.setTimeout(persistNow, hasCopy ? 1000 : 0);
+  saveIn(hasCopy ? 1000 : 0);
+}
+function saveIn(ms: number) {
+  unsaved = true;
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(persistNow, ms);
 }
 /** The same at once, when something waits to be saved: when the app is put away. */
-async function persistNow() {
-  if (timers.persist === undefined) return;
-  clearTimeout(timers.persist);
-  timers.persist = undefined;
+export async function persistNow() {
+  if (!unsaved) return;
+  clearTimeout(saveTimer);
+  unsaved = false;
   const { docs, seq, epoch } = memory;
   if (memory.over || !epoch) return;
   await saveCopy({ docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang }).then(
@@ -81,84 +92,18 @@ async function persistNow() {
       hasCopy = true;
     },
     () => {
-      // the storage may be full only now
-      if (timers.persist === undefined && !memory.over) timers.persist = window.setTimeout(persistNow, 60_000);
+      if (!unsaved && !memory.over) saveIn(60_000); // the storage may be full only now
     },
   );
 }
+/** The trip is over here: nothing is saved any more. */
+export const stopSaving = () => clearTimeout(saveTimer);
 /** Before an edit leaves the outbox: what it became is kept. Without this the phone could open offline with the text from
  *  before its own edit, and the next one would clash with it. The document alone, because everything takes long (copy.ts). */
 export async function persistDoc(col: string, id: string) {
   const doc = docOf(col, id);
   if (memory.over || !memory.epoch || !doc) return;
   if (!(await saveDoc(memory.epoch, doc).catch(() => false))) await persistNow();
-}
-
-/* ---------- language ---------- */
-let chosenHere = false; // chosen on this device during this session: don't let a stale server value override it
-/** The person chose a language: use it here now, and on their other devices too. */
-export async function chooseLang(code: string) {
-  if (!isLang(code)) return;
-  chosenHere = true;
-  local.set("lang", code);
-  await setLang(code);
-  publishInNewLanguage();
-  pull(true).catch(() => {}); // this language's translations (and its dictionary)
-  const { meId } = useApp.getState();
-  if (!meId) return;
-  oweLang(`${meId} ${code}`);
-  if (memory.meConfirmed) tellLang(meId); // (else whoAmI does, once it is sure whose choice this is)
-}
-
-// The choice that the server doesn't have yet: "<person> <language>".
-let unnoted = ""; // …when the phone can't note it
-let declined = ""; // …that the server doesn't take
-let telling = false;
-const oweLang = (what: string) => {
-  local.set("langOwed", what);
-  unnoted = (local.get("langOwed") || "") === what ? "" : what;
-};
-const langOwed = () => unnoted || local.get("langOwed") || "";
-/** Save the choice to the person, so their other devices follow. It is owed until the server has it: a choice made without
- *  a connection must not be undone by what the server still says. It may have been made in another tab, so the owed one is
- *  sent, not this tab's. One request at a time: of two choices the last one counts. Answers whether one is owed. */
-function tellLang(meId: string): boolean {
-  const owed = langOwed();
-  const [who, code] = owed.split(" ");
-  if (!code) return false;
-  if (who !== meId) {
-    oweLang(""); // somebody else's, who was signed in here before
-    return false;
-  }
-  if (code === lang()) chosenHere = true; // an answer asked for before this one arrived may still name the older language
-  if (telling || declined === owed) return true;
-  telling = true;
-  call("POST", "me", { lang: code })
-    .then(
-      () => {
-        if (langOwed() === owed) oweLang("");
-      },
-      ({ status, code: error }) => {
-        const refused = status >= 400 && status < 500 && status !== 429 && error !== "unavailable";
-        if (refused) declined = owed; // not again until the next start
-      },
-    )
-    .finally(() => {
-      telling = false;
-      if (!memory.over && langOwed() !== owed) tellLang(meId);
-    });
-  return true;
-}
-/** The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
- *  Answers whether this device switches now; it then fetches the texts in it. */
-function followLang(code: string | undefined): boolean {
-  if (!isLang(code) || code === lang() || chosenHere) return false;
-  if (code !== "en" && !docOf("i18n", code)?.data) return false;
-  local.set("lang", code);
-  setLang(code)
-    .then(() => pull(true))
-    .catch(() => {});
-  return true;
 }
 
 /* ---------- who this device is: from a catch-up or the live connection's hello ---------- */
@@ -201,72 +146,9 @@ export async function sureWhoAmI(): Promise<boolean> {
   else if (memory.meConfirmed && saved && saved !== recheckedFor) {
     recheckedFor = saved; // (once per name, so failing storage can't make a loop)
     memory.meConfirmed = false;
-    pull().catch(() => {});
+    refresh();
   }
   return memory.meConfirmed;
-}
-
-/* ---------- the end: signed out, or the trip was deleted ---------- */
-function stop(state: { signedOut?: boolean; deleted?: boolean; error: string }) {
-  const pending = memory.waiting.length;
-  memory.over = true;
-  clearTimeout(timers.pull);
-  clearTimeout(timers.persist);
-  stopSending();
-  disconnect();
-  memory.docs.clear();
-  memory.waiting = [];
-  memory.adding = [];
-  memory.seq = 0;
-  memory.epoch = "";
-  useApp.setState({
-    ...state,
-    pending,
-    loaded: false,
-    places: new Map(),
-    marks: new Map(),
-    meets: [],
-    brief: null,
-    live: false,
-    online: [],
-    onlineDevices: [],
-    rejected: [],
-    view: "list",
-    sel: null,
-    picking: null,
-  });
-}
-/** The server said so, or the person signed out here (ui/people/ThisDevice.tsx). */
-export async function signedOut() {
-  if (memory.over) return;
-  stop({ signedOut: true, error: t("You’re signed out") });
-  // A tab that slept in the background hears of it late. If someone has signed in here since, in another tab, what is stored is
-  // theirs by now.
-  const mine = useApp.getState().mySession;
-  const now = local.get("session");
-  if (mine && now && mine !== now) {
-    location.reload();
-    return;
-  }
-  // Don't leave the trip on a device that no longer has access. Edits not sent yet stay (in their own database) and go
-  // out after the same person signs in again.
-  await clear(idb).catch(() => {});
-  await forget(); // its name, address and settings too
-}
-/** The trip was deleted, or the server knows no such trip any more. The copy goes; unsent edits stay for as long as the trip
- *  may be brought back (here.ts). Other trips on this phone are not touched. */
-export async function tripDeleted() {
-  if (memory.over) return;
-  stop({ deleted: true, error: t("This trip was deleted") });
-  await clear(idb).catch(() => {});
-  await wipeDeleted(HERE.id);
-}
-/** Whether an answer ends this trip here; then it does. Only our own API's: a hotel's sign-in page also answers 401. */
-export async function endsTrip(response: Response, body: { error?: unknown } | null): Promise<boolean> {
-  if (response.status === 401 && body?.error === "unauthorized") await signedOut();
-  else if (response.status === 410 && body?.error === "trip_deleted") await tripDeleted();
-  else return false;
-  return true;
 }
 
 /* ---------- catch-up over HTTP ---------- */
@@ -280,9 +162,15 @@ let pulledAt = 0;
 /** Whether the last catch-up was long ago. */
 export const stale = () => Date.now() - pulledAt > STALE;
 
+/** Whether one should be made now: the last failed, or was long ago. */
+export const needsCatchUp = () => retryWait > 0 || stale();
+let retryTimer: number | undefined;
+/** The trip is over here: no further try. */
+export const stopCatchingUp = () => clearTimeout(retryTimer);
+
 /** A failed catch-up is repeated until one works; while the app is hidden or offline it waits for the app to come back. */
 const retryPull = () => {
-  if (navigator.onLine && document.visibilityState === "visible") pull().catch(() => {});
+  if (navigator.onLine && document.visibilityState === "visible") refresh();
 };
 /** Fetch what changed since the last time. full: fetch everything again (after a language change, to get that language's
  *  translations). One at a time: asked for while one is running, another follows it. */
@@ -300,14 +188,14 @@ export function pull(full = false): Promise<void> {
     .then(
       () => {
         retryWait = 0;
-        clearTimeout(timers.pull);
+        clearTimeout(retryTimer);
         pulledAt = Date.now();
       },
       (e) => {
         needFull ||= everything;
         retryWait = Math.min(retryWait * 2 || 2000, 60_000);
-        clearTimeout(timers.pull);
-        timers.pull = window.setTimeout(retryPull, retryWait);
+        clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(retryPull, retryWait);
         throw e;
       },
     )
@@ -315,10 +203,23 @@ export function pull(full = false): Promise<void> {
       memory.pulling = null;
       if (pullAgain) {
         pullAgain = false;
-        pull().catch(() => {});
+        refresh();
       }
     });
   return memory.pulling;
+}
+
+/** The same for whoever doesn't wait for it: when it fails it is tried again anyway. Also when what the person may do may
+ *  have changed (a passkey made or checked, a role). */
+export const refresh = () => {
+  pull().catch(() => {});
+};
+/** So long the live connection may take to open. After that a catch-up over HTTP goes ahead of it. */
+export const LIVE_WITHIN = 8000;
+/** A catch-up in place of the live connection, when that didn't come (and none was made meanwhile). */
+export function refreshUnlessLive() {
+  const justDone = Date.now() - pulledAt < LIVE_WITHIN;
+  if (!useApp.getState().live && !memory.pulling && !justDone && navigator.onLine) refresh();
 }
 
 type Answer = WhoAmI & { docs: Doc[]; seq: number; epoch: string; roster: Member[]; assistant?: boolean };
@@ -379,11 +280,6 @@ function takePeople(answer: Answer): boolean {
   }
   return changed;
 }
-
-/** What the person may do may have changed (a passkey made or checked, a role): ask again. */
-export const refresh = () => {
-  pull().catch(() => {});
-};
 
 /* ---------- start ---------- */
 /** Wait for this, but not for ever: a tab that sleeps can hold the lock or the database it needs, and then the app would stay
@@ -451,64 +347,11 @@ export async function start() {
     // A saved copy is on screen already: open the live connection, whose "hello" says whether anything changed
     // (and one catch-up brings the names of the people). If it can't connect, catch up over HTTP.
     connect();
-    window.setTimeout(() => {
-      if (!useApp.getState().live && !memory.pulling && navigator.onLine) pull().catch(() => {});
-    }, 8000);
+    window.setTimeout(refreshUnlessLive, LIVE_WITHIN);
   } else {
     await firstPull();
     connect();
   }
   flush();
   followThePhone();
-}
-
-/** While the app is open: it goes to the background and comes back, the connection goes and returns, a day ends. */
-function followThePhone() {
-  // Back in the app. Every request counts toward the free daily limit, so: one check however many events fire
-  // (focus and visibilitychange come together), and no catch-up when the live socket is still alive (nothing was
-  // missed). A socket that died in the background is replaced, and the new one catches up when it opens.
-  let wakeTimer: number | undefined;
-  const wake = () => {
-    clearTimeout(wakeTimer);
-    wakeTimer = window.setTimeout(wakeNow, 300);
-  };
-  document.addEventListener("visibilitychange", wake);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") persistNow();
-  });
-  // Midnight at the trip: another day of it, and on check-in day the home moves to the next stay (checked when the app
-  // comes back, and every minute).
-  const newDay = () => {
-    if (tripToday() !== useApp.getState().today) publish();
-  };
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") newDay();
-  });
-  window.setInterval(newDay, 60_000);
-  addEventListener("online", () => {
-    forgetFailures();
-    forgetSendFailures();
-    wake();
-  });
-  addEventListener("offline", dropConnection);
-  addEventListener("focus", wake);
-  // Safety net if the live socket stays down: catch up slowly while the app is on screen. And open it again, and send what
-  // waits: a browser doesn't always say "online" (Firefox after a start without a connection).
-  setInterval(() => {
-    if (useApp.getState().live || !navigator.onLine || document.visibilityState !== "visible") return;
-    pull().catch(() => {});
-    connect();
-    flush();
-  }, 60_000);
-}
-function wakeNow() {
-  if (document.visibilityState !== "visible" || memory.over) return;
-  flush();
-  if ((retryWait || stale()) && navigator.onLine) pull().catch(() => {}); // a catch-up failed, or was long ago: now
-  if (checkConnection()) return;
-  connect();
-  // The live service unreachable (or the phone offline): catch up over HTTP instead.
-  window.setTimeout(() => {
-    if (!useApp.getState().live && navigator.onLine) pull().catch(() => {});
-  }, 8000);
 }
