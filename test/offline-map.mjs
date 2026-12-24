@@ -55,7 +55,7 @@ K.outside.down = true;
 await K.p.reload();
 ok("offline: the app opens and draws the map from the phone", (await K.loaded()) && (await mapDrawn(K, 60_000)));
 await K.p.evaluate(() => /** @type {any} */ (window).__map.setView([38.7105, -9.139], 13, { animate: false }));
-ok("…also after moving to another zoom", await mapDrawn(K, 60_000));
+ok("offline: the map is drawn from the phone also after moving to another zoom", await mapDrawn(K, 60_000));
 await K.ctx.setOffline(false);
 K.outside.down = false;
 
@@ -81,7 +81,7 @@ await K.click("#mapRemove");
 ok("removed on request", (await until(async () => !(await kept()).length)) && (await K.has("#mapSave")));
 await sleep(1500);
 ok(
-  "…and the panel doesn't say again that it is saved",
+  "after the map was removed, the panel doesn't say again that it is saved",
   !(await K.count("#mapRemove")) && (await K.count("#mapSave")) === 1,
   await K.text("#offPanel"),
 );
@@ -93,5 +93,5 @@ L.outside.down = true;
 await L.p.reload();
 ok("without the map service, the list and the places work", await L.loaded());
 await L.openPlace("tasca");
-ok("…and a place opens", (await L.text(".dtitle")).includes("Tasca"));
+ok("without the map service, a place opens", (await L.text(".dtitle")).includes("Tasca"));
 await done();

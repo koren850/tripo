@@ -110,7 +110,11 @@ for (const { d, opened, at } of phones) {
     starts,
     `${opened ? "opened" : "did not open"} at first; keeps ${kept.map((k) => `${k.version} (list ${k.list}, its page's code ${k.whole ? "kept" : "MISSING"})`).join(", ") || "nothing"}`,
   );
-  ok("…with the version that is online", has === now, `${has} / ${now}`);
+  ok(
+    `${d.who}, opened ${sec(at)} after the deploy: the app has the version that is online`,
+    has === now,
+    `${has} / ${now}`,
+  );
 }
 console.log(`(${Math.round((Date.now() - t0) / 1000)} s)`);
 await done();

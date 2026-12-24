@@ -145,7 +145,7 @@ await K.ctx.setOffline(false);
 ok("online again: sent", await K.gone(".syncdot.warn", 40_000));
 await T.openPlace("tasca");
 ok(
-  "…and on Ben's phone",
+  "online again: the edit is on Ben's phone",
   await T.until(() => document.querySelector("#tDone")?.textContent?.trim() === "Done"),
   await T.text("#tDone"),
 );

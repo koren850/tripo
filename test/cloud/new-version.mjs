@@ -62,7 +62,7 @@ await new Promise((yes) => {
 // Cloudflare answers with the old and the new files in turns for a while (test/cloud/rollout.mjs measures it): online is when 15 s long nothing old came.
 let last = Date.now();
 ok(
-  "…and online",
+  "the new version is online",
   await until(async () => {
     const s = await site();
     if (!s || s === old) last = Date.now();
@@ -110,7 +110,7 @@ ok(
 const missing = /dynamically imported module|MIME type of "text\/html"/;
 E.errors.splice(0, Infinity, ...E.errors.filter((x) => !missing.test(x))); // that is what was tried here
 if (!(await E.count("#at-history"))) await E.click("#adminBtn");
-ok("…and that screen opens", await E.has("#at-history"));
+ok("without a service worker: after the new start that screen opens", await E.has("#at-history"));
 
 // Back to the app: it finds the new version, and changes over as long as nothing is being typed.
 await A.toList();
@@ -124,7 +124,7 @@ ok(
     (await code(A)) === now,
 );
 ok(
-  "…with everything still there, and signed in",
+  "after the new version came everything is still there, and signed in",
   (await savedPhotos(A)) >= 80 && (await A.live()) && (await A.count("#adminBtn")) === 1,
 );
 await look(B, false);
@@ -138,12 +138,12 @@ ok(
 await B.p.fill("#f-notes", "half written when the update came");
 await B.click('#f button[type="submit"]');
 ok(
-  "…and saves them with the old version",
+  "someone in the middle of writing saves the words with the old version",
   await until(async () => (await get(t, "places", "tasca")).data.notes === "half written when the update came"),
 );
 await look(B, false);
 ok(
-  "…then gets the new one",
+  "after saving, the one who was writing gets the new version",
   (await B.until(() => !(/** @type {any} */ (window).same), undefined, 60_000)) &&
     (await B.loaded()) &&
     (await until(async () => (await code(B)) === now, 5000)),
@@ -158,11 +158,14 @@ ok(
   (await code(C)) === old ? "the old version" : "already the new version",
 );
 await C.ctx.setOffline(false);
-ok("…and sends its edit", await until(async () => (await get(t, "places", "pastelaria")).data.done === true, 60_000));
+ok(
+  "a phone that was offline all the time sends its edit",
+  await until(async () => (await get(t, "places", "pastelaria")).data.done === true, 60_000),
+);
 await C.p.reload();
 await C.loaded();
 ok(
-  "…and has the new version after a start with a connection",
+  "a phone that was offline all the time has the new version after a start with a connection",
   (await until(async () => (await code(C)) === now, 60_000)) && (await C.loaded()) && (await savedPhotos(C)) >= 80,
 );
 const shells = (await A.p.evaluate(() => caches.keys())).filter((k) => k.startsWith("tm-shell-"));

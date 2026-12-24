@@ -41,7 +41,7 @@ await quiet();
 const seen = await K.p.evaluate(() => performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname));
 const first = seen.filter((p) => RUNS.test(p)).length + calls.filter((c) => c.startsWith("sw ")).length;
 ok(
-  "…with far fewer requests than photos",
+  "a new phone gets its photos with far fewer requests than photos",
   first < 45,
   `${first} requests for ${media.length} photos and ${(await K.cards()).length} places`,
 );
@@ -110,7 +110,7 @@ ok(
 );
 await K.openPlace("tasca");
 ok(
-  "…and the change is there",
+  "reopened after a change elsewhere: the change is there",
   await K.until(() => document.body.innerText.includes("changed elsewhere")),
   (await get(t, "places", "tasca")).data.notes,
 );

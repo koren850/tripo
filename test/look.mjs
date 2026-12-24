@@ -178,8 +178,16 @@ ok("the first place arrives", (await still.d.loaded(1)) && (await moved.d.loaded
 await until(async () => (await still.at()) !== before[0]);
 await still.rest();
 await moved.rest();
-ok("…and the map goes there", (await still.at()) !== before[0], `${before[0]} → ${await still.at()}`);
-ok("…but not when its person has moved it", (await moved.at()) === before[1], `${before[1]} → ${await moved.at()}`);
+ok(
+  "the map goes to the first place that arrives",
+  (await still.at()) !== before[0],
+  `${before[0]} → ${await still.at()}`,
+);
+ok(
+  "the map doesn't go to a new place when its person has moved it",
+  (await moved.at()) === before[1],
+  `${before[1]} → ${await moved.at()}`,
+);
 await still.d.ctx.close();
 await moved.d.ctx.close();
 
@@ -286,7 +294,11 @@ const news = await A.until(() => {
   const x = document.querySelector("#toast");
   return x && { h: x.getBoundingClientRect().height, text: x.textContent };
 });
-ok("…also the news of someone else's change", news && /Ben/.test(news.text) && news.h < 80, JSON.stringify(news));
+ok(
+  "the news of someone else's change over the form is as high as its words",
+  news && /Ben/.test(news.text) && news.h < 80,
+  JSON.stringify(news),
+);
 await B2.ctx.close();
 await A.toList();
 
@@ -307,7 +319,7 @@ ok(
   said.some((x) => x.includes("3 photos added")) && said.some((x) => x.includes("1 photo added, 2 photos removed")),
   said.slice(0, 4).join(" | "),
 );
-ok("…without their ids", !said.join().includes("asset:"));
+ok("the history of the photos shows no ids", !said.join().includes("asset:"));
 
 /* ---------- languages ---------- */
 /** A phone of its own, whose requests for ready-made translations are counted. */
@@ -367,7 +379,7 @@ ok(
   await V.text(".actbar"),
 );
 ok(
-  "…and take the place of the old ones",
+  "the new texts take the place of the old ones",
   (await V.p.evaluate(async () => (await (await caches.open("tm-lang")).keys()).map((r) => r.url))).filter(
     (u) => !u.endsWith("before"),
   ).length === 1,

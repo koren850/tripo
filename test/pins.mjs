@@ -132,7 +132,7 @@ const both = await D.until(() => {
 }); // (in one look: it is gone after 2.6 s)
 ok("a message is shown", !!both);
 const [toast, sheet] = both || [];
-ok("…off the drawer", !!toast && toast.bottom <= sheet.top + 1, JSON.stringify([toast, sheet]));
+ok("the message is not on the drawer", !!toast && toast.bottom <= sheet.top + 1, JSON.stringify([toast, sheet]));
 ok(
   "the site's pictures of Tripo are there",
   (await fetch(`${BASE}/tripo.svg`)).headers.get("content-type")?.startsWith("image/svg"),

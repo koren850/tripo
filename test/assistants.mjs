@@ -24,11 +24,11 @@ ok(
 );
 await A.click("#fOpen");
 await A.has("#fpanel");
-ok("…and none in the filter panel", !(await A.count("#hideClaude")));
+ok("nobody connected: no filter for an assistant's places in the filter panel", !(await A.count("#hideClaude")));
 await A.toList();
 await A.click("#tripBtn2");
 await A.has("#briefView");
-ok("…nor a word about one at the brief", !/Claude|ssistant/.test(await words(A)));
+ok("nobody connected: not a word about an assistant at the brief", !/Claude|ssistant/.test(await words(A)));
 await people(A);
 ok("no rights to give while there is no assistant", (await A.has("#assistants")) && !(await A.count(".pmay")));
 
@@ -53,7 +53,7 @@ ok(
   !(await box("Delete places").isChecked()) && !(await box("Change the trip’s settings").isChecked()),
 );
 ok(
-  "…and the server agrees",
+  "the server agrees that a new assistant may do nothing more",
   (await mcp("delete_place", { id: "sample-1" })).isError &&
     (await mcp("update_trip_config", { city: "Porto" })).isError,
 );
@@ -65,12 +65,12 @@ ok(
     (await box("Delete places").evaluate((e) => e === document.activeElement)),
 );
 ok(
-  "…only that one",
+  "the keyboard turned on only that one switch",
   (await mcp("update_trip_config", { city: "Porto" })).isError &&
     !(await mcp("delete_place", { id: "sample-1" })).isError,
 );
 await sleep(300);
-ok("…and it stays on after the settings came back", await box("Delete places").isChecked());
+ok("the focus stays on the switch after the settings came back", await box("Delete places").isChecked());
 const low = await A.p.evaluate(() =>
   [...document.querySelectorAll("#assistants button, #assistants .pcheck")]
     .map((e) => [e.textContent, e.getBoundingClientRect().height])
@@ -159,7 +159,7 @@ ok(
   (await box("Change the trip’s settings").isChecked()) && !(await box("Delete places").isChecked()),
 );
 ok(
-  "…and are saved after it",
+  "taps during a save are saved after it",
   await until(async () => {
     const r = await rights();
     return slow === 2 && r.settings === true && r.delete === false;
@@ -167,7 +167,7 @@ ok(
   JSON.stringify([slow, await rights()]),
 );
 ok(
-  "…and stay as they are",
+  "switches tapped during a save stay as they are",
   (await until(async () => (await A.p.locator(".pmay").getAttribute("aria-busy")) === "false")) &&
     (await box("Change the trip’s settings").isChecked()) &&
     !(await box("Delete places").isChecked()),
@@ -210,7 +210,7 @@ ok(
   JSON.stringify(await rights()),
 );
 ok(
-  "…and the phone shows what is saved, before the settings came",
+  "after a right was taken away the phone shows what is saved, before the settings came",
   await until(
     async () => !(await box("Delete places").isChecked()) && (await box("Change the trip’s settings").isChecked()),
   ),
@@ -248,7 +248,7 @@ ok(
     (await M.has('[data-id="bot-2"]')),
 );
 ok(
-  "…with a filter for them",
+  "the assistant's places reach the open phones with a filter for them",
   await M.until(() => /Assistant’s picks/.test(document.querySelector("#chips")?.textContent || "")),
 );
 ok(

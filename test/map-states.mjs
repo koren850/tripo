@@ -111,7 +111,11 @@ ok(
   await loc(),
 );
 await gps(G, ...SPOT);
-ok("…and is itself again with the next one", await until(async () => (await loc()) === "on dot", 3000), await loc());
+ok(
+  "the dot is itself again with the next position",
+  await until(async () => (await loc()) === "on dot", 3000),
+  await loc(),
+);
 await gps(G, 38.9, -9.9);
 await sleep(200);
 const outside = await loc();
@@ -146,10 +150,10 @@ await G.click("#locBtn");
 await gps(G, ...SPOT, 5000);
 const rough = await rest(G);
 ok("a position that is only roughly known is no start for distances", (await from()) === stay, await from());
-ok("…and the map shows the whole circle it may be in", rough.zoom < 13.5, `zoom ${rough.zoom}`);
+ok("the map shows the whole circle that a rough position may be in", rough.zoom < 13.5, `zoom ${rough.zoom}`);
 await gps(G, ...SPOT, 20);
 await sleep(300);
-ok("…until it is exact", (await from()) !== stay, await from());
+ok("the circle goes when the position is exact", (await from()) !== stay, await from());
 await G.click("#locBtn");
 
 /* ---------- meeting points ---------- */
@@ -270,7 +274,7 @@ ok(
   JSON.stringify(none),
 );
 ok(
-  "…and no distance from there",
+  "“Where I stay” without any: no distance from there",
   !/km|walk/.test((await N.texts("#scroll .card")).join()),
   (await N.texts("#scroll .card, #distFrom")).join(" / "),
 );
@@ -288,7 +292,7 @@ ok(
 );
 must(await nowhere.api(nowhere.owner, "PATCH", "doc/places/later", { lat: 38.78, lng: -9.07 }));
 ok(
-  "…and goes to the first one that gets it",
+  "the map goes to the first place that gets a position",
   await until(
     async () =>
       (await P.p.evaluate(() =>
@@ -350,11 +354,11 @@ ok(
   String(await home()),
 );
 ok(
-  "…from the first moment on, not after another one",
+  "the home is the new stay from the first moment of check-in day on, not after another one",
   (await D.p.evaluate(() => /** @type {any} */ (window).__homes)).join() === "second",
   (await D.p.evaluate(() => /** @type {any} */ (window).__homes)).join(),
 );
-ok("…and so is the day of the trip", (await day()).includes("Day 3 of 7"), await day());
+ok("the day of the trip changes by the trip's clock too", (await day()).includes("Day 3 of 7"), await day());
 await D.p.clock.fastForward((18 * 60 - 1) * 60_000);
 await D.p.clock.runFor(3 * 60_000); // (to two minutes past midnight in Auckland, which put its clock back that night)
 ok(
@@ -362,7 +366,11 @@ ok(
   await until(async () => (await home()) === "third", 5000),
   String(await home()),
 );
-ok("…and the day of the trip too", await until(async () => (await day()).includes("Day 4 of 7"), 5000), await day());
+ok(
+  "midnight at the trip passes while the app is open: the day of the trip changes too",
+  await until(async () => (await day()).includes("Day 4 of 7"), 5000),
+  await day(),
+);
 await D.ctx.close();
 
 /* ---------- the drawing context is lost, and comes back ---------- */
@@ -385,7 +393,7 @@ const ground = () =>
       /** @type {any} */ (window).__gl.getStyle()?.layers.find((l) => l.id === "background")?.paint["background-color"],
   );
 ok(
-  "…the way the phone looks by now",
+  "a map that lost its context is drawn the way the phone looks by now",
   await until(async () => (await ground()) === "#2c3a52", 5000),
   String(await ground()),
 );

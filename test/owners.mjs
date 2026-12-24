@@ -35,11 +35,11 @@ await until(async () => (await names()).includes("Viewpoints A"));
 await B.click("#catSave");
 ok("the second owner to save categories is told of the first one's change", await B.has(".clash"));
 ok(
-  "…and nothing was overwritten",
+  "the first owner's change of the categories was not overwritten",
   (await names()).includes("Viewpoints A") && !(await names()).includes("Bakeries B"),
   (await names()).join(),
 );
-ok("…and the draft is still there", (await B.texts(".catrow b")).includes("Bakeries B"));
+ok("the second owner's draft of the categories is still there", (await B.texts(".catrow b")).includes("Bakeries B"));
 await decide(B, /Take theirs/);
 ok(
   "“Take theirs”: their categories, without the draft",
@@ -51,13 +51,13 @@ ok(
 await addCategory(B, "Bakeries B");
 await B.click("#catSave");
 ok(
-  "…and from there both are saved",
+  "from “Take theirs” on, both owners' categories can be saved",
   await until(async () => (await names()).includes("Viewpoints A") && (await names()).includes("Bakeries B")),
   (await names()).join(),
 );
 await admin(A, "cats");
 ok(
-  "…and the first owner's editor shows both when it is opened again",
+  "the first owner's editor shows both categories when it is opened again",
   await A.until(() => [...document.querySelectorAll(".catrow b")].some((x) => x.textContent === "Bakeries B")),
 );
 
@@ -88,7 +88,7 @@ ok(
 );
 await decide(B, /Save mine/);
 ok(
-  "…unless the owner says so",
+  "all settings as text: saved over a later change when the owner says so",
   await until(async () => (await config()).units === "mi" && (await config()).title === "Named by A"),
 );
 
@@ -113,7 +113,7 @@ ok(
 );
 await A.clickText(".savebar button", /Undo/);
 ok(
-  "…and comes when the draft is gone",
+  "the new version comes when the draft of the categories is gone",
   (await A.until(() => !(/** @type {any} */ (window).same))) && (await A.loaded()),
 );
 
@@ -132,13 +132,13 @@ ok(
 );
 const history = must(await t.api(t.owner, "GET", "activity?limit=500"));
 ok(
-  "…what is on the map and the list of changes stay, deleted places can't come back",
+  "making room: what is on the map and the list of changes stay, deleted places can't come back",
   (await docs(t)).filter((d) => d.col === "places" && !d.deleted).length === places &&
     history.length === Math.min(500, rows + 1) &&
     !history.find((e) => e.action === "delete" && e.doc_id === "sample-2").restorable,
 );
 ok(
-  "…and nobody but an owner can do it",
+  "nobody but an owner can make room",
   (await (await open(t, "ben")).api("POST", "admin/free-space", {})).status === 403,
 );
 
@@ -179,7 +179,7 @@ await importTrip(
   { wait: async () => {} },
 ).catch(() => {});
 ok("an unfinished import closes the trip", (await e.api(e.owner, "PUT", "doc/places/b", { name: "B" })).status === 403);
-ok("…and the list says so to the owner", await E.has("#unfinished"));
+ok("the list says to the owner that the import is unfinished", await E.has("#unfinished"));
 await E.clickText("#unfinished button", /empty trip/);
 ok(
   "the owner cancels it in the app, and the trip works again",

@@ -48,7 +48,7 @@ ok(
 );
 await phoneBack(A);
 ok(
-  "…Back again closes the question, and the text is still there",
+  "Back again closes the question about the trip info, and the text is still there",
   there(A) && (await A.gone(".pdialog", 3000)) && (await typedBrief(A)) === "Bring the red umbrella",
   await A.text("#sheethead"),
 );
@@ -60,7 +60,7 @@ if (!(await A.count("#bt"))) {
 await A.back();
 await A.has("#leaveUnsaved", 3000);
 if (await A.count("#leaveUnsaved")) await A.click("#leaveUnsaved");
-ok("…and it can be left", await list(A));
+ok("the trip info can be left without saving", await list(A));
 await A.click("#tripBtn2");
 await A.click("#briefEdit");
 await A.has("#bt");
@@ -86,7 +86,7 @@ if (!(await A.count("#meetNote"))) {
   await A.p.fill("#meetNote", "by the fountain");
 }
 await phoneBack(A);
-ok("…and leaving the screen with a note asks", await A.says(".pdialog", "Leave without saving?", 3000));
+ok("leaving the meeting point's screen with a note asks", await A.says(".pdialog", "Leave without saving?", 3000));
 if (await A.count("#leaveUnsaved")) await A.click("#leaveUnsaved");
 await A.toList();
 await A.click("#meetBtn");
@@ -211,7 +211,7 @@ await A.click("#notSaved");
 await A.has("#notSavedList");
 await phoneBack(A);
 ok(
-  "…over a place: the place stays open",
+  "Back closes the list of what was not saved over a place: the place stays open",
   there(A) && (await A.gone("#notSavedList", 3000)) && (await A.count(".dtitle")) === 1,
 );
 await again(A);
@@ -250,7 +250,7 @@ ok(
 );
 await sleep(300);
 await phoneBack(A);
-ok("…and Back leads to the list", there(A) && (await list(A)));
+ok("Back from the place of the link leads to the list", there(A) && (await list(A)));
 await sleep(600);
 await A.click("#addBtn");
 await A.has("#f-name");
@@ -266,7 +266,7 @@ if (await A.count("#f-name")) {
   await A.click("#f-discard");
   await A.click("#f-discard2");
 }
-ok("…and then the place", await A.says(".dtitle", "Pastelaria", 5000));
+ok("the place of the link opens after the form", await A.says(".dtitle", "Pastelaria", 5000));
 await A.toList();
 await sleep(600);
 await follow(A, "#place/no-such-place");
@@ -294,7 +294,10 @@ ok(
 await A.p.unroute("**/api/upload");
 await A.click("#edit");
 await A.has("#f");
-ok("…the form has it", (await A.has("#f-draft", 3000)) && (await A.has("#f-discard", 3000)));
+ok(
+  "the form has the photo that arrived after it was left",
+  (await A.has("#f-draft", 3000)) && (await A.has("#f-discard", 3000)),
+);
 if (await A.count("#f-discard")) {
   await A.click("#f-discard");
   await A.click("#f-discard2");
@@ -333,7 +336,7 @@ ok(
 );
 await A.click('#f button[type="submit"]');
 ok(
-  "…and saving it says so, with the text still there",
+  "saving the form of a place deleted elsewhere says so, with the text still there",
   (await A.toasted("was deleted on another phone", 5000)) &&
     (await A.p.inputValue("#f-notes")) === "Long words about it",
 );
@@ -343,7 +346,7 @@ await shortLived("shorter");
 await A.back();
 const heard = await A.toasts();
 ok(
-  "…and leaving it doesn't promise a draft that can't be opened",
+  "leaving the form of a place deleted elsewhere doesn't promise a draft that can't be opened",
   await A.toasted("was deleted on another phone", 5000),
   JSON.stringify([heard, await A.toasts()]),
 );
@@ -368,7 +371,7 @@ ok(
 await A.click("#f-discard");
 await A.click("#f-discard2");
 await list(A);
-ok("…and it is in the list", await A.has('[data-id="sample-5"]'));
+ok("the place that Undo brought back is in the list", await A.has('[data-id="sample-5"]'));
 
 // The phone is turned.
 await A.click("#addBtn");
@@ -389,7 +392,7 @@ ok(
 await A.click("#pinHere");
 await A.gone(".crosshair");
 ok(
-  "…the point is there, and the name",
+  "turned while choosing a point: the point is there, and the name",
   (await A.has(".spot.set")) && (await A.p.inputValue("#f-name")) === "Turned around",
 );
 await A.p.setViewportSize({ width: 1000, height: 700 });
@@ -403,7 +406,10 @@ ok(
 await phoneBack(A);
 ok("Back leaves the form, and says that it is kept", (await list(A)) && (await A.toasted("Kept as a draft")));
 await A.click("#addBtn");
-ok("…as it is", (await A.has("#f-draft")) && (await A.p.inputValue("#f-name")) === "Turned around");
+ok(
+  "the form that Back left is kept as it is",
+  (await A.has("#f-draft")) && (await A.p.inputValue("#f-name")) === "Turned around",
+);
 await A.click("#f-discard");
 await A.click("#f-discard2");
 await list(A);
@@ -535,7 +541,7 @@ ok(
 await A.p.fill("#f-notes", "typed after it");
 await sleep(200);
 ok(
-  "…and stays in the draft when more is typed",
+  "a photo that arrived in an open form stays in the draft when more is typed",
   /^asset:/.test((await kept())?.img || "") &&
     (await kept()).img !== before &&
     (await kept())?.f.notes === "typed after it",

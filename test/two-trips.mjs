@@ -71,7 +71,7 @@ ok(
 );
 const keys = await X.p.evaluate(() => Object.keys(localStorage));
 const has = (t, k) => keys.includes(`tm.${t.id}.${k}`);
-ok("…and only the first keeps an order", has(one, "sort") && !has(two, "sort"));
+ok("only the first trip keeps an order after a new start", has(one, "sort") && !has(two, "sort"));
 // What belongs to the phone and not to a trip: the trips it knows, and the language of the pages before a trip is open.
 const shared = keys.filter(
   (k) => ![one, two].some((t) => k.startsWith(`tm.${t.id}.`)) && !["tm.trips", "pt.lang"].includes(k),
@@ -83,7 +83,7 @@ ok("both trips save their map", (await saveMap(X)) && (await saveMap(Y)));
 const mapY = await savedMapFiles(Y);
 const same = async () => JSON.stringify(await savedMapFiles(Y)) === JSON.stringify(mapY);
 ok(
-  "…each in a place of its own",
+  "each trip's saved map has a place of its own",
   (await savedMapFiles(X)).length > 20 && mapY.length > 20,
   `${(await savedMapFiles(X)).length} and ${mapY.length} files`,
 );
@@ -123,7 +123,7 @@ ok(
   await until(async () => (await get(one, "places", "tasca")).data.notes === "for the first trip", 40_000),
 );
 ok(
-  "…and nothing of the other one",
+  "the first trip sends nothing of the other one's edits",
   !strays.length &&
     !(await get(two, "places", "tasca")).data.notes &&
     (await waiting({ ...X, trip: two })).length === 1,
@@ -162,10 +162,10 @@ if (gone.status === 200) {
       (await until(async () => !(await savedPhotos(X)) && !(await savedMapFiles(X)).length)),
     `${await savedPhotos(X)} photos and ${(await savedMapFiles(X)).length} map files left`,
   );
-  ok("…and the other one's photos and map stay", (await savedPhotos(Y)) >= all && (await same()));
+  ok("the other trip's photos and map stay when a trip is deleted", (await savedPhotos(Y)) >= all && (await same()));
   await Y.p.reload();
   ok(
-    "…and the other one is untouched",
+    "the other trip is untouched when a trip is deleted",
     (await Y.loaded()) &&
       (await savedPhotos(Y)) >= all &&
       (await get(two, "places", "tasca")).data.notes === "for the second trip",
@@ -218,7 +218,7 @@ if (gone.status === 200) {
   let ms = await homeIn();
   ok("home shows the other trips while a tab still has the deleted one open", ms < 15_000, `${ms} ms`);
   ok(
-    "…whose databases go although that tab is open",
+    "the deleted trip's databases go although a tab has it open",
     await until(async () => !(await databases()).length),
     (await databases()).join(),
   );
@@ -230,7 +230,7 @@ if (gone.status === 200) {
   await P.has(".signedout", 30_000);
   ms = await homeIn();
   ok(
-    "…also when that tab holds on to them",
+    "the deleted trip's databases go also when a tab holds on to them",
     ms < 15_000 && (await databases()).length > 0,
     `${ms} ms, ${(await databases()).join()}`,
   );

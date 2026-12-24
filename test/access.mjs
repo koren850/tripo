@@ -54,7 +54,10 @@ ok(
   (await D.loaded(100, 30_000)) && posts === 2,
   `${posts} requests, ${await D.text("h1")}`,
 );
-ok("…and is one device", (await api("GET", "people")).find((p) => p.name === "Dora").devices.length === 1);
+ok(
+  "a second press on Join uses no second device",
+  (await api("GET", "people")).find((p) => p.name === "Dora").devices.length === 1,
+);
 await D.ctx.close();
 
 // 2. A role changes while the app is open: the phone hears of it.
@@ -68,7 +71,7 @@ await role("ben", "viewer");
 ok("a role taken away reaches the open app", await B.until(() => !document.querySelector("#addBtn")));
 await B.clickText("#bf button", /^Save$/);
 ok(
-  "…what was being typed can't be saved, and stays to be copied",
+  "what was being typed when the role was taken away can't be saved, and stays to be copied",
   (await B.toasted("You can only view this map")) &&
     (await B.p.inputValue("#bt")) === "Typed for ten minutes" &&
     !(await B.toasts()).includes("Saved"),
@@ -101,8 +104,12 @@ ok(
   (await B.says("#notSaved", "5 changes")) && !(await done_("tasca")),
   await kept(B),
 );
-ok("…the app asks what he may do now, not once for each", asked > 0 && asked < 5, `${asked} times`);
-ok("…and the buttons go", await B.gone("#tDone"));
+ok(
+  "after the role was taken away the app asks what he may do now, not once for each edit",
+  asked > 0 && asked < 5,
+  `${asked} times`,
+);
+ok("the buttons to edit go with the role", await B.gone("#tDone"));
 await role("ben", "editor");
 await B.has("#tDone");
 await B.click("#notSaved");
@@ -111,7 +118,7 @@ for (let left = 5; left; left--) {
   await B.until((n) => document.querySelectorAll("#notSavedList section").length < n, left);
 }
 ok(
-  "…when the role is back, they can be sent again",
+  "when the role is back, the edits that were kept can be sent again",
   await until(async () => (await Promise.all(five.map(done_))).every(Boolean)),
 );
 
@@ -129,7 +136,7 @@ await role("ben", "owner");
 ok("the offer to become an owner reaches the open app", await K.has(".pdialog"));
 await K.clickText(".pdialog button", /Create my passkey/);
 ok(
-  "…and with the passkey he is one",
+  "with the passkey the new owner is one",
   await until(async () => (await api("GET", "people")).find((p) => p.id === "ben").role === "owner"),
 );
 ok("his other open phone asks for the passkey at once", await B.has(".pdialog"));
@@ -208,7 +215,7 @@ await api("POST", "people/mia/restore", {});
 await press(M2, await invite(t, "mia"));
 await M2.loaded();
 ok(
-  "…invited again, it is sent as hers",
+  "invited again, the edit of the removed person is sent as hers",
   (await until(() => done_("sample-1"))) && (await api("GET", "activity?doc=sample-1&limit=1"))[0].who === "Mia",
   await kept(M2),
 );
@@ -283,5 +290,9 @@ ok(
     60_000,
   ),
 );
-ok("…and the trip is still stored", (await stored()) === "true,true", await stored());
+ok(
+  "the trip is still stored after the tab that slept opened it again",
+  (await stored()) === "true,true",
+  await stored(),
+);
 await done();

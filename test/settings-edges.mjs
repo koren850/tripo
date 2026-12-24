@@ -56,7 +56,7 @@ await p.fill(max, "7,5");
 await A.click("#catSave");
 await until(async () => (await config()).filters?.[0]?.field?.max === 7.5);
 ok(
-  "…and they are saved",
+  "after Undo my edits, new words and a number with a comma are saved",
   JSON.stringify((await config()).filters[0].tags) === '["hot chocolate","xmas"]' &&
     (await config()).filters[0].field.max === 7.5,
   JSON.stringify((await config()).filters[0]),
@@ -153,14 +153,14 @@ await p.locator(".langs select").selectOption(other);
 ok("choosing another language asks before what was typed is lost", await A.has(".pdialog", 4000));
 await A.clickText(".pdialog button", /Stay here/);
 ok(
-  "…and staying keeps the language and the text",
+  "staying when asked keeps the language and the text",
   (await A.gone(".pdialog")) && (await val(".langs select")) === from && (await val(first)) === "My translation",
   `${await val(".langs select")} ${await val(first)}`,
 );
 await A.clickText(".langs button", /Add language/);
-ok("…and so does Add language", await A.has(".pdialog", 4000));
+ok("Add language asks before what was typed is lost", await A.has(".pdialog", 4000));
 await A.click("#leaveUnsaved");
-ok("…which then opens", await A.says(".langs", "Add a language"));
+ok("Add language then opens", await A.says(".langs", "Add a language"));
 
 // --- the history: older rows while something new comes in ---
 await A.toList();
@@ -190,7 +190,7 @@ ok(
   String(await A.count(".arow")),
 );
 ok(
-  "…each once",
+  "the older rows come once each",
   await p.evaluate(() => {
     const x = [...document.querySelectorAll(".arow li")].map((e) => e.textContent).filter((y) => /hours/.test(y));
     return new Set(x).size === x.length;

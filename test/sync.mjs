@@ -126,8 +126,8 @@ await B.live();
   await signInAs(N, "anna");
   ok("a failed catch-up is repeated", await until(() => tries >= 2, 30_000), `${tries} tries`);
   failing = false;
-  ok("…and the places arrive once the server answers", await N.loaded(), `${tries} tries`);
-  ok("…and it goes live", await N.live());
+  ok("after a failed catch-up the places arrive once the server answers", await N.loaded(), `${tries} tries`);
+  ok("after a failed catch-up the app goes live", await N.live());
   await N.ctx.close();
 }
 
@@ -176,10 +176,10 @@ await A.ctx.route(PATCHES("tasca"), async (r) => {
 await A.p.getByRole("button", { name: "Try again" }).click();
 await isSaved;
 ok("trying again sends it", (await place("tasca")).must === true);
-ok("…it stays on the phone until the answer is there", (await queue(A)).length === 1);
+ok("an edit that is tried again stays on the phone until the answer is there", (await queue(A)).length === 1);
 answer();
 ok(
-  "…and then nothing is left, waiting or refused",
+  "after trying again nothing is left, waiting or refused",
   (await until(async () => !(await waiting(A)).length)) &&
     (await A.gone("#notSavedList")) &&
     (await sent(A)) &&
@@ -219,7 +219,7 @@ ok(
 );
 const both = await listed(A);
 ok(
-  "…with both texts",
+  "notes changed by two people are listed with both texts",
   both.includes("Anna wrote this offline, twice") && both.includes("Ben wrote this meanwhile"),
   both,
 );
@@ -339,11 +339,11 @@ ok("an edit waits that the phone has not stored", (await A.has(".syncdot")) && !
 await A.p.reload();
 await A.loaded();
 ok(
-  "…and after closing the app at that moment it is sent",
+  "an edit the phone has not stored is sent after closing the app at that moment",
   (await until(async () => (await place("sample-12")).must !== wished, 20_000)) && (await sent(A)),
 );
 ok(
-  "…and noted nowhere any more",
+  "an edit the phone had not stored is noted nowhere any more once it was sent",
   await until(() => A.p.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith("tm-edits-"))), 5000),
 );
 
@@ -365,7 +365,10 @@ ok(
   (await until(() => ids.length >= 2, 40_000)) && ids[0] && ids[0] === ids[1],
   ids.join(),
 );
-ok("…and is written once", (await sent(A)) && (await get(t, "places", "sample-1")).version === v + 1);
+ok(
+  "an edit whose answer was lost is written once",
+  (await sent(A)) && (await get(t, "places", "sample-1")).version === v + 1,
+);
 await A.ctx.unroute(PATCHES("sample-1"));
 
 // The screen says at once that the phone is offline, and that it is live again.
@@ -374,7 +377,7 @@ await A.live();
 await A.ctx.setOffline(true);
 ok("offline: the screen no longer says live", await A.gone(".livedot.on", 3000));
 await A.ctx.setOffline(false);
-ok("…and says it again with a connection", await A.live());
+ok("the screen says live again with a connection", await A.live());
 
 // 6. Two tabs, both offline: both edits are kept, and each reaches the server once.
 await A.toList();
@@ -399,7 +402,7 @@ ok(
 count = 0;
 await A.ctx.setOffline(false);
 ok(
-  "…both reach the server",
+  "two tabs: both edits reach the server",
   (await until(
     async () => !!(await place("sample-2")).must !== !!wasA && !!(await place("sample-3")).must !== !!wasB,
     40_000,
@@ -407,7 +410,7 @@ ok(
     (await sent(A)) &&
     (await until(async () => !(await waiting(A)).length)),
 );
-ok("…each sent once", count === 2, `${count} requests`);
+ok("two tabs: each edit is sent once", count === 2, `${count} requests`);
 await A2.p.close();
 
 // 7. Signing out with an unsent edit: the trip leaves the phone, the edit stays, and goes out after signing in again.
@@ -424,7 +427,7 @@ ok(
 );
 ok("the unsent edit is still stored", (await queue(A)).length === 1);
 ok(
-  "…and nothing else of the trip, not even its name or address",
+  "beside the unsent edit nothing of the trip is stored, not even its name or address",
   await until(() =>
     A.p.evaluate(
       ([id, slug]) =>
@@ -453,9 +456,9 @@ let at = (await get(t, "places", "tasca")).version;
 await signInAs(A, "ben");
 await A.loaded();
 ok("another person signs in: the edit is listed", await unsaved(A));
-ok("…not sent", (await get(t, "places", "tasca")).version === at);
+ok("another person signs in: the earlier one's edit is not sent", (await get(t, "places", "tasca")).version === at);
 const whose = await listed(A);
-ok("…and says whose it was", /Anna/.test(whose), whose);
+ok("another person signs in: the list says whose edit it was", /Anna/.test(whose), whose);
 await discard(A);
 
 // 9. The same without signing out first: someone else's invitation opened on this phone.
@@ -559,7 +562,7 @@ ok(
 );
 await A.ctx.setOffline(false);
 ok(
-  "…both are saved, and none is left in storage",
+  "one failed write: both edits are saved, and none is left in storage",
   (await until(
     async () => !!(await place("sample-6")).must !== was[0] && !!(await place("sample-7")).must !== was[1],
     40_000,
@@ -593,7 +596,7 @@ await A.p.reload();
 await A.loaded();
 await A.toList();
 ok(
-  "…and the phone ends with the trip as it is",
+  "another epoch: the phone ends with the trip as it is",
   await until(
     async () =>
       (await A.cards()).length ===
@@ -624,12 +627,12 @@ ok(
 );
 await A.p.goto(`${BASE}/`);
 await sleep(500); // the home page hears it too
-ok("…the edit still waits there", (await queue(A)).length === 1);
+ok("a deleted trip: the edit still waits there", (await queue(A)).length === 1);
 must(await host.call("PATCH", `/api/trips/${t.id}`, { status: "active" }));
 await A.p.goto(`${BASE}/${t.slug}/`);
 await A.loaded();
 ok(
-  "…and is sent when the trip is back",
+  "a deleted trip: the edit is sent when the trip is back",
   (await until(async () => !!(await place("sample-10")).must !== w10, 40_000)) &&
     (await until(async () => !(await queue(A)).length && !Object.keys(await goneNotes(A)).length)),
   JSON.stringify(await waiting(A)),
@@ -655,7 +658,7 @@ ok(
   JSON.stringify(await goneNotes(A)),
 );
 ok(
-  "…nor the notes of its edits",
+  "after 37 days the notes of a deleted trip's edits are gone too",
   (await A.p.evaluate(() =>
     Object.keys(localStorage)
       .filter((k) => k.startsWith("tm-edits-"))

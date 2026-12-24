@@ -47,7 +47,7 @@ await key("End");
 const shut = await settled();
 ok("End closes it", shut < 50, `${shut}`);
 ok(
-  "…and what is off the screen can't be reached",
+  "with the drawer closed, what is off the screen can't be reached",
   await p.evaluate(
     () =>
       /** @type {any} */ (document.getElementById("scroll")).inert &&
@@ -84,7 +84,7 @@ ok(
 await p.focus("#handle");
 await key("Tab");
 ok(
-  "…also not by the Tab key",
+  "the Tab key doesn't reach what is in the closed drawer",
   !(await p.evaluate(() => !!document.activeElement?.closest("#scroll, #sheethead"))),
   await at(),
 );
@@ -193,13 +193,13 @@ for (const [button, what] of [
     );
     await key("Escape");
     ok(
-      "…and doesn't throw away what isn't saved",
+      "Escape while writing doesn't throw away what isn't saved",
       (await D.says("#toast", "Not saved yet")) && (await p.inputValue("#f-name")) === "Half a name",
     );
     await p.focus("#f-cats input:checked");
     await key("Escape");
     await sleep(300);
-    ok("…also not from a choice", (await D.count("#f-name")) === 1);
+    ok("Escape from a choice doesn't throw away what isn't saved either", (await D.count("#f-name")) === 1);
     await p.focus("#f-pick");
     await key("Enter");
     await D.has(".crosshair");
@@ -211,7 +211,7 @@ for (const [button, what] of [
         (await p.inputValue("#f-name")) === "Half a name" &&
         (await until(async () => (await high()) > 500)),
     );
-    ok("…and the focus is back on the button", await isAt("f-pick"), await at());
+    ok("after Escape ended the choosing of a point, the focus is back on the button", await isAt("f-pick"), await at());
     await key("Enter");
     await D.has(".crosshair");
     await isAt("map");
@@ -222,7 +222,7 @@ for (const [button, what] of [
       (await D.gone(".crosshair")) && (await D.says(".spot b", "Point on the map")),
     );
     ok(
-      "…and the focus is back beside it",
+      "after Enter took the spot on the map, the focus is back beside it",
       await until(() => p.evaluate(() => !!document.activeElement?.closest(".where"))),
       await at(),
     );
@@ -264,7 +264,7 @@ for (const [button, what] of [
     );
     await key("Enter");
     ok(
-      "…Enter takes the spot in the middle, and the focus is back on the button",
+      "meet here, by keyboard: Enter takes the spot in the middle, and the focus is back on the button",
       (await D.gone("#pickHint")) && (await D.says(".meet", "Point set")) && (await isAt("meetPick")),
       await at(),
     );
@@ -272,14 +272,18 @@ for (const [button, what] of [
     await p.locator("#meetPick").click();
     await D.has("#pickHint");
     await isAt("map");
-    ok("…by tap: neither", (await hints()) === "hidden,none,block", await hints());
+    ok(
+      "meet here, by tap: neither a cross nor what the keys do",
+      (await hints()) === "hidden,none,block",
+      await hints(),
+    );
     await key("Escape");
     await D.gone("#pickHint");
     await isAt("meetPick");
     await settled();
     await key("Escape");
     ok(
-      "…Escape doesn't throw the chosen point away",
+      "meet here: Escape doesn't throw the chosen point away",
       (await D.says("#toast", "Not saved yet")) && (await D.count("#meetPick")) === 1,
     );
     await D.back();
@@ -291,7 +295,7 @@ for (const [button, what] of [
   }
   await key("Escape");
   ok(`${what}: Escape closes it`, await D.gone("#back"));
-  ok("…and the focus is back on the menu's button", await isAt("menuBtn"), await at());
+  ok(`${what}: after Escape the focus is back on the menu's button`, await isAt("menuBtn"), await at());
   await p.focus("#handle");
   await key("ArrowDown");
   await settled();
@@ -313,7 +317,7 @@ ok(
 await p.fill("#bt", brief);
 await key("Escape");
 await key("Escape");
-ok("…and closes it when nothing was changed", await D.gone("#back"));
+ok("Escape closes the trip info when nothing was changed", await D.gone("#back"));
 
 // What is on the map itself: houses and meeting points
 ok(
@@ -334,7 +338,7 @@ for (const k of ["Enter", " "]) {
   ok(`my stay opens with ${k === " " ? "the space bar" : k}`, await D.says(".dtitle", "Our Airbnb"));
   await key("Escape");
   ok(
-    "…and Escape brings the focus back to it",
+    `my stay, opened with ${k === " " ? "the space bar" : k}: Escape brings the focus back to it`,
     (await D.gone(".dtitle")) &&
       (await until(() => p.evaluate(() => !!document.activeElement?.querySelector(".home.mine")))),
     await at(),
@@ -387,7 +391,11 @@ for (let i = 0; i < 3; i++) {
   }, 5000);
   met.add(await D.text(".dtitle"));
 }
-ok("…and a tap on the open one opens the other, round and round", met.size === 2, [...met].join(", "));
+ok(
+  "two stays on one spot: a tap on the open one opens the other, round and round",
+  met.size === 2,
+  [...met].join(", "),
+);
 await D.toList();
 
 // The settings: a list of rows, and a screen behind each
@@ -410,19 +418,19 @@ await p.locator("#tripSettings input").first().fill("Half a name");
 await p.focus("#back");
 await key("Escape");
 ok(
-  "…Escape asks before what isn't saved is lost",
+  "settings: Escape asks before what isn't saved is lost",
   (await D.says(".pdialog", "Leave without saving?")) && (await D.count("#tripSettings")) === 1,
 );
 await key("Escape");
 ok(
-  "…a second one stays",
+  "settings: a second Escape stays",
   (await D.gone(".pdialog")) && (await p.locator("#tripSettings input").first().inputValue()) === "Half a name",
 );
 await p.focus("#back");
 await key("Escape");
 await D.click("#leaveUnsaved");
 ok(
-  "…and on the way back the focus is on its row",
+  "settings: on the way back the focus is on its row",
   (await D.gone("#tripSettings")) && (await isAt("at-trip")),
   await at(),
 );
@@ -503,7 +511,10 @@ for (const [id, lat, lng] of [
 const W = await open(R, "owner", { cards: 3, worker: true, viewport: { width: 390, height: 844 } });
 await sleep(1500);
 ok("the middle of a road trip is saved", await saveMap(W));
-ok("…and the app itself", await W.until(() => !!navigator.serviceWorker.controller, undefined, 60_000));
+ok(
+  "the app itself is saved beside the middle of the road trip",
+  await W.until(() => !!navigator.serviceWorker.controller, undefined, 60_000),
+);
 await W.ctx.setOffline(true);
 W.outside.down = true;
 await W.p.reload();
@@ -525,10 +536,10 @@ ok(
   await until(async () => (await seen()) === 3),
   `${await seen()} of 3`,
 );
-ok("…and it says where the saved map begins", await W.says(".nomap", "Zoom in"));
+ok("the map says where the saved part begins", await W.says(".nomap", "Zoom in"));
 await W.p.evaluate(() => /** @type {any} */ (window).__map.setView([45.05, 9.7], 11, { animate: false }));
 ok(
-  "…which goes away closer in",
+  "what says where the saved map begins goes away closer in",
   await W.gone(".nomap"),
   await W.p.evaluate(
     () => `zoom ${/** @type {any} */ (window).__map.getZoom()}: ${document.querySelector(".nomap")?.textContent || ""}`,

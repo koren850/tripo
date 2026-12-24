@@ -115,7 +115,7 @@ ok(
   Math.max(...drift) <= 12,
   `at most ${drift.join(", ")} px off`,
 );
-ok("…and when they let go", Math.max(...jumped) <= 12, `${jumped.join(", ")} px`);
+ok("the spot under the fingers stays there when they let go", Math.max(...jumped) <= 12, `${jumped.join(", ")} px`);
 const slips = [];
 const went = [];
 for (const [dx, dy] of [

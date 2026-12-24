@@ -18,9 +18,9 @@ await A.p.fill("#meetNote", "by the tram stop");
 await A.click("#meetShare");
 ok("shared: back on the list, with the banner", await A.says(".meetbar", "tram stop"));
 ok("the other phone gets a toast", await B.toasted("shared where to meet"));
-ok("…a banner on the list", await B.says(".meetbar", "Anna"));
+ok("the other phone gets a banner on the list", await B.says(".meetbar", "Anna"));
 ok(
-  "…and a pin on the map with name and time",
+  "the other phone gets a pin on the map with name and time",
   await B.until(() => /Anna · \d/.test(document.querySelector(".meetpin span")?.textContent || "")),
 );
 await B.click(".meetbar .meetrow");

@@ -138,7 +138,7 @@ ok(
   (await K.p.evaluate(() => document.body.innerText)).slice(0, 80),
 );
 await K.p.goto(`${BASE}/setup`);
-ok("…and so is /setup", !(await K.count("#root")) && (await K.p.title()) !== "");
+ok("/setup is the Worker's page, not the saved app", !(await K.count("#root")) && (await K.p.title()) !== "");
 await B.p.goto(`${BASE}/`);
 ok(
   "the first page offers this phone's trip",

@@ -84,7 +84,11 @@ await benChanges({ notes: "Ben again", hours: "11-19" });
 await save(A);
 ok("an untouched form says so", await A.toasted("No changes"));
 d = await place();
-ok("…and sends nothing", A.sent.length === 0 && d.notes === "Ben again" && d.hours === "11-19", JSON.stringify(A.sent));
+ok(
+  "saving an untouched form sends nothing",
+  A.sent.length === 0 && d.notes === "Ben again" && d.hours === "11-19",
+  JSON.stringify(A.sent),
+);
 
 // --- both write the notes: nobody's words disappear unseen ---
 await openForm(A);
@@ -98,12 +102,15 @@ ok(
 );
 await A.click("#notSaved");
 ok(
-  "…both texts are shown",
+  "notes that two people changed: both texts are shown",
   (await A.says("#notSavedList", "Anna's words")) && (await A.says("#notSavedList", "Ben's newer words")),
   await A.text("#notSavedList"),
 );
 await A.clickText("#notSavedList button", /Use mine/);
-ok("…and the person decides", (await becomes((x) => x.notes === "Anna's words")) && (await A.gone("#notSaved")));
+ok(
+  "notes that two people changed: the person decides which stay",
+  (await becomes((x) => x.notes === "Anna's words")) && (await A.gone("#notSaved")),
+);
 
 // --- unticking and clearing are changes ---
 await openForm(A);
@@ -149,14 +156,18 @@ ok(
   JSON.stringify(A.sent),
 );
 ok(
-  "…and shown on the place's page",
+  "day, time and booking reference are shown on the place's page",
   (await A.has(".planned")) &&
     (await A.texts(".planned")).join(" ").includes("13 April, 20:30") &&
     (await A.texts(".planned")).join(" ").includes("EX-42"),
   (await A.texts(".planned")).join(" | "),
 );
 await A.toList();
-ok("…and on its card", await A.says(`[data-id="${id}"] .facts`, "13 April, 20:30"), await A.text(`[data-id="${id}"]`));
+ok(
+  "the planned day is shown on the place's card",
+  await A.says(`[data-id="${id}"] .facts`, "13 April, 20:30"),
+  await A.text(`[data-id="${id}"]`),
+);
 await openForm(A);
 ok(
   "the form shows them again",

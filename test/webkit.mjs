@@ -59,7 +59,7 @@ ok(
 );
 await B.click("#tMust");
 ok(
-  "…and Ben's change on Anna's",
+  "Ben's change is on Anna's screen",
   await K.until(() => /On wishlist/.test(document.querySelector("#tMust")?.textContent || "")),
   await K.text("#tMust"),
 );
@@ -113,7 +113,10 @@ await K.p.reload();
 await K.loaded(); // the app was closed meanwhile
 await K.ctx.setOffline(false);
 ok("online again: sent", await until(async () => (await get(t, "places", "tasca")).data.done === true, 60_000));
-ok("…and on Ben's phone", await B.until(() => document.querySelector("#tDone")?.textContent?.trim() === "Done"));
+ok(
+  "online again: the edit is on Ben's phone",
+  await B.until(() => document.querySelector("#tDone")?.textContent?.trim() === "Done"),
+);
 
 // Signing out takes the trip off the phone.
 await B.toList();

@@ -67,7 +67,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   );
   await sleep(1000);
   ok(
-    "…and nothing says that they are saved",
+    "with only a part of the photos, nothing says that they are saved",
     !(await A.toasts()).some((x) => /Photos saved/.test(x)),
     JSON.stringify(await A.toasts()),
   );
@@ -134,7 +134,11 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   );
   await A.click("#offBtn");
   await A.click("#mapSave");
-  ok("…and the map says why it isn't saved", await A.says("#offPanel .offerr", "no room"), await A.text("#offPanel"));
+  ok(
+    "a full phone: the map says why it isn't saved",
+    await A.says("#offPanel .offerr", "no room"),
+    await A.text("#offPanel"),
+  );
   await A.ctx.close();
 }
 
@@ -203,7 +207,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await A.click("#tDone");
   ok("an edit waits", await until(async () => (await waiting(A)).length === 1));
   await sleep(1500);
-  ok("…and is still there after the hotel's answer", (await waiting(A)).length === 1);
+  ok("the edit that waits is still there after the hotel's answer", (await waiting(A)).length === 1);
   await A.ctx.unroute((u) => u.origin === BASE).catch(() => {});
   await A.ctx.unrouteAll({ behavior: "ignoreErrors" });
   await A.p.reload();
@@ -227,7 +231,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await A.p.route("**/api/blob/**", broken);
   await A.p.goto(page);
   ok("an address that is new here, on a slow connection: not an empty page", await A.says("#root", "Loading", 3000));
-  ok("…and then the trip", await A.loaded());
+  ok("an address that is new here, on a slow connection: then the trip", await A.loaded());
   const seen = () =>
     A.p.evaluate(
       () =>
@@ -281,9 +285,9 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
     A.p.url(),
   );
   await A.back();
-  ok("…its Back button leads to the list", await A.has("#scroll .card", 5000));
+  ok("the Back button of a screen that can't come leads to the list", await A.has("#scroll .card", 5000));
   await A.openPlace("tasca");
-  ok("…and places open", (await A.text(".dtitle")).includes("Tasca"));
+  ok("places open after a screen that couldn't come", (await A.text(".dtitle")).includes("Tasca"));
   A.errors.splice(0, Infinity, ...A.errors.filter((x) => !/dynamically imported module/.test(x))); // that is what was tried here
   await A.ctx.close();
 }
@@ -450,7 +454,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   ok("a new version waits while the map is being saved", (await same()) && (await A.count("#mapStop")) === 1);
   come();
   ok(
-    "…and comes when it is",
+    "the new version comes when the map is saved",
     (await A.until(() => !(/** @type {any} */ (window).__same), undefined, 60_000)) &&
       (await A.loaded()) &&
       (await savedMapFiles(A)).some((f) => /"state":"saved"/.test(f)),
@@ -561,9 +565,13 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await until(() => sending);
   await put("hidden");
   await sleep(1500);
-  ok("…and while a file is being brought in", (await same()) && (await H.says("h1", "Filling")));
+  ok("a new version waits while a file is being brought in", (await same()) && (await H.says("h1", "Filling")));
   come();
-  ok("…which arrives whole", await H.says("h1", "Everything is in", 90_000), (await H.text("#root")).slice(0, 300));
+  ok(
+    "the file arrives whole although a new version waits",
+    await H.says("h1", "Everything is in", 90_000),
+    (await H.text("#root")).slice(0, 300),
+  );
   await H.ctx.close();
 }
 await done();

@@ -102,11 +102,11 @@ for (const [what, old] of /** @type {[string, (p: string) => boolean][]} */ ([
   await settled(a);
   deploying = false;
   for (const n of ["the next time", "and the time after"]) {
-    ok(`…${n} it starts too`, await starts(a));
+    ok(`${what}: ${n} it starts too`, await starts(a));
     await a.waitForTimeout(2000);
   }
   ok(
-    "…and then works without a connection",
+    `${what}: the app then works without a connection`,
     (await until(() => a.evaluate(() => !!navigator.serviceWorker.controller))) &&
       (await (async () => {
         await a.context().setOffline(true);
@@ -188,7 +188,7 @@ for (const [what, gone] of /** @type {[string, RegExp][]} */ ([
       () => false,
     ),
   );
-  ok("…and starts by itself as soon as it is", await started(b, 30_000));
+  ok(`${what}: the page starts by itself as soon as they are there`, await started(b, 30_000));
   await b.context().close();
 }
 missing = (p) => /\/assets\/index-[^/]+\.js$/.test(p);

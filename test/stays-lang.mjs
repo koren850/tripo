@@ -80,7 +80,7 @@ const saves = (lang) => until(async () => (await K.api("GET", "docs?since=999999
 await K.click("#tripBtn2");
 await K.clickText(".langsel button", /^Slovenčina$/);
 ok("a language switch applies at once", await K.until(() => document.documentElement.lang === "sk"));
-ok("…and is saved to the person", await saves("sk"));
+ok("the language that was chosen is saved to the person", await saves("sk"));
 await K.clickText(".langsel button", /^English$/);
 ok("back to English", (await saves("en")) && (await K.until(() => document.documentElement.lang === "en")));
 

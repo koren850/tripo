@@ -64,7 +64,10 @@ ok(
   who?.role === "viewer" && who.passkey === "create",
   JSON.stringify(who),
 );
-ok("…so nothing can be changed yet", (await call(A, "PATCH", `${at}/doc/trip/config`, { title: "x" })).status === 403);
+ok(
+  "without an owner's rights nothing can be changed yet",
+  (await call(A, "PATCH", `${at}/doc/trip/config`, { title: "x" })).status === 403,
+);
 await A.verified(false);
 await dialog(A, /Create my passkey/);
 ok(
@@ -75,7 +78,7 @@ ok(
 await A.verified(true);
 await dialog(A, /Create my passkey/);
 ok("with the passkey they are the owner", await until(async () => (await me(A)).role === "owner"));
-ok("…and the app offers what owners have, without a reload", await A.has("#adminBtn"));
+ok("with the passkey the app offers what owners have, without a reload", await A.has("#adminBtn"));
 const [key] = await A.keys();
 ok(
   "the passkey belongs to this site and can be found without a name",
@@ -110,7 +113,7 @@ ok(
   (await call(A, "PATCH", `${at}/people/${ben.person.id}`, { role: "owner" })).body.error === "passkey_needed",
 );
 ok(
-  "…a connector, an export, a removal and signing everyone out too",
+  "after five minutes: a connector, an export, a removal and signing everyone out need the passkey too",
   (
     await Promise.all(
       [
@@ -123,7 +126,7 @@ ok(
   ).every((r) => r.body.error === "passkey_needed"),
 );
 ok(
-  "…renaming a place doesn't",
+  "after five minutes: renaming a place doesn't need the passkey",
   (await call(A, "PUT", `${at}/doc/places/cafe`, { name: "Café", cat: "food", lat: 38.71, lng: -9.14 })).status === 200,
 );
 const row = async (d, name) => {
@@ -160,7 +163,7 @@ ok(
 );
 await lands(B);
 await dialog(B, /Create my passkey/);
-ok("…and is one with the passkey", await until(async () => (await me(B)).role === "owner"));
+ok("someone made an owner is one with the passkey", await until(async () => (await me(B)).role === "owner"));
 const cross = await call(B, "POST", `${at}/passkeys/options`, { purpose: "confirm" });
 ok(
   "Ben's session is not asked for Anna's passkey",
@@ -203,7 +206,7 @@ await A2.lose(fresh);
 await A2.bring(key);
 await A2.clickText(".pdialog button", /Check my passkey/);
 ok(
-  "…and the new passkey is saved, not lost",
+  "the new passkey is saved, not lost, when the last check got too old",
   await until(async () => (await call(A2, "GET", `${at}/passkeys`)).body.length === 2),
   await A2.text(".people .pwrong"),
 );
@@ -225,10 +228,10 @@ ok(
   (await me(N)).passkey === "create" && (await me(N)).role === "viewer",
 );
 await dialog(N, /Create my passkey/);
-ok("…with it Anna is the owner again", await until(async () => (await me(N)).role === "owner"));
-ok("…the question on the old device goes with its sign-in", (await A.has(".getin")) && (await A.gone(".pdialog")));
+ok("with the new passkey Anna is the owner again", await until(async () => (await me(N)).role === "owner"));
+ok("the question on the old device goes with its sign-in", (await A.has(".getin")) && (await A.gone(".pdialog")));
 ok(
-  "…and her old devices are out",
+  "after Anna's new passkey her old devices are out",
   (await call(A, "GET", `${at}/docs`)).status === 401 && (await call(A2, "GET", `${at}/docs`)).status === 401,
 );
 const O = await owner("someone with the old phone");
@@ -236,7 +239,7 @@ await O.bring(key);
 await O.p.goto(`${BASE}/${trip.slug}/`);
 await O.clickText(".getin button", /Sign in with my passkey/);
 ok(
-  "…the old passkey opens nothing any more",
+  "after Anna's new passkey the old one opens nothing any more",
   (await O.has(".getin .pwrong")) && (await call(O, "GET", `${at}/docs`)).status === 401,
 );
 ok(
@@ -262,7 +265,10 @@ ok(
 );
 await lands(P);
 await dialog(P, /Check my passkey/);
-ok("…and the passkey gives the owner's rights there", await until(async () => (await me(P)).role === "owner"));
+ok(
+  "on a phone that signed in with a code the passkey gives the owner's rights",
+  await until(async () => (await me(P)).role === "owner"),
+);
 
 // 8. Nobody else is ever asked for a passkey.
 const t = await sampleTrip();
