@@ -491,6 +491,10 @@ const HOST_RULES = {
           .passkeys.map((k) => k.id)
           .find((id) => id !== host.key.id);
       },
+      see: async () => {
+        assert.equal((await hosts.setup.get("/api/host")).status, 401, "every other device of the host is signed out");
+        hosts.setup = null; // the next test signs it in again
+      },
     },
   ],
   "GET api/trips": [{ may: "host" }],
@@ -656,6 +660,6 @@ for (const [route, rules] of Object.entries(HOST_RULES))
       for (const role of HOST_ROLES.filter((r) => may.includes(r))) {
         const r = await call(role);
         assert.equal(r.status, 200, `${role}: ${r.text.slice(0, 200)}`);
-        rule.see?.(r.body, role);
+        await rule.see?.(r.body, role);
       }
     });

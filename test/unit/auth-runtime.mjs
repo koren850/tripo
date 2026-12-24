@@ -138,7 +138,7 @@ await serve("site.jsonc", async () => {
     const { authenticatorId } = await add();
 
     await press(page, await ownerLink());
-    const [cookie] = await context.cookies();
+    const cookie = (await context.cookies()).find((c) => c.name.startsWith("__Host-"));
     assert.deepEqual(
       [cookie.name, cookie.secure, cookie.httpOnly, cookie.sameSite, cookie.path],
       ["__Host-tm_trip01", true, true, "Lax", "/"],
@@ -191,13 +191,23 @@ await serve("site.jsonc", async () => {
         const posted = p.waitForResponse((r) => r.request().method() === "POST");
         await p.getByRole("button", { name: "Join the trip" }).click();
         const res = await posted;
+        if (type) {
+          // like any browser that keeps no cookies: the page says so, and the invitation is not used up
+          assert.equal(res.status(), 400);
+          await p.getByRole("alert").filter({ hasText: "doesn’t keep the sign-in" }).waitFor();
+          assert.equal((await p.goto(link)).status(), 200);
+          done(`${name}: without the cookies nothing is used up, and the page says why`);
+          continue;
+        }
         assert.equal(res.status(), 303);
         await p.waitForURL(`${SITE}/t/trip01/`);
-        const kept = (await c.cookies()).some((x) => x.name === "__Host-tm_trip01");
-        if (!type) assert.ok(kept);
+        assert.ok((await c.cookies()).some((x) => x.name === "__Host-tm_trip01"));
         await p.goto(link);
-        assert.match(await p.textContent("h1"), /doesn’t work any more/);
-        done(`${name}: joining works once; the __Host- cookie on http://localhost is ${kept ? "kept" : "NOT kept"}`);
+        assert.equal(p.url(), `${SITE}/t/trip01/`, "on this device the used link leads to the trip");
+        const stranger = await (await b.newContext()).newPage();
+        await stranger.goto(link);
+        assert.match(await stranger.textContent("h1"), /doesn’t work any more/);
+        done(`${name}: joining works once, and the __Host- cookie is kept`);
       } finally {
         if (type) await b.close();
       }
