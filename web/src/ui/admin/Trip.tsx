@@ -14,7 +14,7 @@ import { COLORS, Scene, colorOf } from "../home/Scene";
 import { DateFields } from "../home/NewTrip";
 import { dates, dayAfter, daysBetween } from "../home/when";
 import type { Data } from "./merge";
-import { Trouble, useFields, useSave, useUnsaved } from "./save";
+import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
 
 /** A setting that is a text ("" when it isn't set). */
 const str = (value: unknown) => (typeof value === "string" ? value : "");
@@ -94,42 +94,49 @@ function ShiftStays({ by, onDone }: { by: number; onDone: () => void }) {
 /** The name, city, dates and time zone of the trip. */
 export function Basics() {
   const t = useT();
-  const s = useSave();
-  const read = (d: Data) => ({
-    title: str(d.title),
-    city: str(d.city),
-    start: str(d.start),
-    end: str(d.end),
-    tz: str(d.tz),
+  const saving = useSave();
+  const read = (data: Data) => ({
+    title: str(data.title),
+    city: str(data.city),
+    start: str(data.start),
+    end: str(data.end),
+    tz: str(data.tz),
   });
-  const { f, setF, sent, answered } = useFields(() => read(s.data));
+  const { form, setForm, sent, answered } = useFields(() => read(saving.data));
   const [shift, setShift] = useState(0); // days that the trip's start has moved, and its stays not yet
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const wrong = !!f.start && !!f.end && f.end < f.start;
-  useUnsaved(differ(f, read(s.data)));
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm({ ...form, [key]: e.target.value });
+  const endsTooEarly = !!form.start && !!form.end && form.end < form.start;
+  useAskBeforeLeaving(differ(form, read(saving.data)));
   // Names in other languages come before these two, so the old ones would stay for whoever reads the map in one of them.
   const gone = {
-    title: orNull(f.title) !== orNull(str(s.data.title)),
-    city: orNull(f.city) !== orNull(str(s.data.city)),
+    title: orNull(form.title) !== orNull(str(saving.data.title)),
+    city: orNull(form.city) !== orNull(str(saving.data.city)),
   };
-  const local = (s.data.local || {}) as LocalNames;
+  const local = (saving.data.local || {}) as LocalNames;
   const lostNames = Object.values(local).flatMap((names) => [gone.title && names?.title, gone.city && names?.city]);
   const old = [...new Set(lostNames.filter(Boolean))].join(", ");
   /** Saved in place of `was`. Days not moved yet add up: a date corrected twice moves the stays by both steps. */
-  const saved = (d: Data, was: Data) => {
-    answered(read(d));
-    const by = was.start && d.start ? daysBetween(str(was.start), str(d.start)) : 0;
+  const saved = (data: Data, was: Data) => {
+    answered(read(data));
+    const by = was.start && data.start ? daysBetween(str(was.start), str(data.start)) : 0;
     if ([...useApp.getState().places.values()].some((p) => (isStay(p) ? p.from || p.to : p.day)))
       setShift((n) => n + by);
   };
   const save = async () => {
     sent();
-    const was = s.data;
-    const d = await s.save(
-      { title: orNull(f.title), city: orNull(f.city), start: orNull(f.start), end: orNull(f.end), tz: orNull(f.tz) },
+    const was = saving.data;
+    const data = await saving.save(
+      {
+        title: orNull(form.title),
+        city: orNull(form.city),
+        start: orNull(form.start),
+        end: orNull(form.end),
+        tz: orNull(form.tz),
+      },
       old ? { follows: (now) => ({ local: localWithout((now.local || {}) as LocalNames, gone) }) } : {},
     );
-    if (d) saved(d, was);
+    if (data) saved(data, was);
   };
   return (
     <>
@@ -138,28 +145,31 @@ export function Basics() {
         id="tripSettings"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!wrong) save();
+          if (!endsTooEarly) save();
         }}
       >
         <label>
           {t("Trip name")}
-          <input value={f.title} onChange={set("title")} maxLength={60} required />
+          <input dir="auto" value={form.title} onChange={set("title")} maxLength={60} required />
         </label>
         <label>
           {t("Place")}
-          <input value={f.city} onChange={set("city")} maxLength={60} placeholder={t("A town, region or country")} />
+          <input
+            dir="auto"
+            value={form.city}
+            onChange={set("city")}
+            maxLength={60}
+            placeholder={t("A town, region or country")}
+          />
         </label>
         {old && <p className="small">{t("Its names in other languages go too: {names}.", { names: old })}</p>}
-        <DateFields start={f.start} end={f.end} onChange={(d) => setF({ ...f, ...d })} />
-        {wrong && (
-          <p className="small warn" role="alert">
-            {t("The last day is before the first.")}
-          </p>
-        )}
+        <DateFields start={form.start} end={form.end} onChange={(days) => setForm({ ...form, ...days })} />
+        <Wrong text={endsTooEarly ? t("The last day is before the first.") : null} />
         <label>
           {t("Time zone")}
           <input
-            value={f.tz}
+            dir="ltr"
+            value={form.tz}
             onChange={set("tz")}
             list="zones"
             placeholder="Europe/Lisbon"
@@ -170,12 +180,12 @@ export function Basics() {
           <span className="small">{t("For the times in the history. Empty: that of each phone.")}</span>
         </label>
         <datalist id="zones">
-          {ZONES.map((z) => (
-            <option key={z} value={z} />
+          {ZONES.map((zone) => (
+            <option key={zone} value={zone} />
           ))}
         </datalist>
-        <Trouble s={s} onData={(d, over) => (over ? saved(d, over) : answered(read(d)))} />
-        <button className="btn primary" disabled={s.busy || wrong || !f.title.trim()}>
+        <Trouble saving={saving} onData={(data, over) => (over ? saved(data, over) : answered(read(data)))} />
+        <button className="btn primary" disabled={saving.busy || endsTooEarly || !form.title.trim()}>
           {t("Save")}
         </button>
       </form>
@@ -200,15 +210,15 @@ const asSlug = (typed: string) => typed.toLowerCase().replace(/[\s_]+/g, "-");
 /** The trip's colour and its page address. */
 export function Cover() {
   const t = useT();
-  const s = useSave();
-  const trip = useApp((x) => x.trip);
-  const [color, setColor] = useState(() => str(s.data.color));
+  const saving = useSave();
+  const trip = useApp((s) => s.trip);
+  const [color, setColor] = useState(() => str(saving.data.color));
   const { busy, problem, run } = useWork();
   const [slug, setSlug] = useState(HERE.slug);
   const [savedSlug, setSavedSlug] = useState(HERE.slug);
   const good = okSlug(slug);
   const shown = colorOf({ id: HERE.id, color });
-  useUnsaved((!!color && color !== str(s.data.color)) || slug !== savedSlug);
+  useAskBeforeLeaving((!!color && color !== str(saving.data.color)) || slug !== savedSlug);
   const idea = suggestSlug(trip.city || trip.title, trip.start);
   const saveSlug = async () => {
     const saved = await run(() => putSlug(slug), t("Saved"));
@@ -222,7 +232,7 @@ export function Cover() {
   return (
     <>
       <div className="preview">
-        <Scene kind={str(s.data.preset)} color={shown} />
+        <Scene kind={str(saving.data.preset)} color={shown} />
         <div>
           <b>{trip.title}</b>
           <small>{dates(trip, locale())}</small>
@@ -243,12 +253,12 @@ export function Cover() {
           </label>
         ))}
       </fieldset>
-      <Trouble s={s} onData={(d) => setColor(str(d.color))} />
+      <Trouble saving={saving} onData={(data) => setColor(str(data.color))} />
       <button
         type="button"
         className="btn primary"
-        disabled={s.busy || !color || color === s.data.color}
-        onClick={() => s.save({ color })}
+        disabled={saving.busy || !color || color === saving.data.color}
+        onClick={() => saving.save({ color })}
       >
         {t("Save the colour")}
       </button>
@@ -266,7 +276,7 @@ export function Cover() {
           )}
         </p>
         <label>
-          {location.host}/
+          <bdi dir="ltr">{location.host}/</bdi>
           <input
             id="slug"
             dir="ltr"
@@ -280,16 +290,18 @@ export function Cover() {
             onChange={(e) => setSlug(asSlug(e.target.value))}
           />
         </label>
-        <p id="slughint" className={good ? "small" : "small warn"}>
-          {good
-            ? t("Small letters, numbers and hyphens.")
-            : t("Use 3 to 40 small letters, numbers and hyphens, and no word the app needs itself.")}{" "}
+        <div id="slughint">
+          {good ? (
+            <p className="small">{t("Small letters, numbers and hyphens.")}</p>
+          ) : (
+            <Wrong text={t("Use 3 to 40 small letters, numbers and hyphens, and no word the app needs itself.")} />
+          )}
           {idea !== savedSlug && idea !== slug && (
-            <button type="button" className="linkbtn" onClick={() => setSlug(idea)}>
+            <button type="button" className="linkbtn" dir="ltr" onClick={() => setSlug(idea)}>
               {idea}
             </button>
           )}
-        </p>
+        </div>
         <Wrong text={problem} />
         <div className="row">
           <button className="btn primary" disabled={busy || !good || slug === savedSlug}>
@@ -306,18 +318,18 @@ export function Cover() {
 
 /* ---------- map look and distances ---------- */
 /** How the map looks, and how distances are shown. */
-export function Look() {
+export function MapStyle() {
   const t = useT();
-  const s = useSave();
-  const read = (d: Data) => ({
-    travel: d.travel === "drive" || d.travel === "hike" ? d.travel : "walk",
-    units: d.units === "mi" ? "mi" : "km",
-    mapStyle: d.mapStyle === "topo" ? "topo" : "streets",
+  const saving = useSave();
+  const read = (data: Data) => ({
+    travel: data.travel === "drive" || data.travel === "hike" ? data.travel : "walk",
+    units: data.units === "mi" ? "mi" : "km",
+    mapStyle: data.mapStyle === "topo" ? "topo" : "streets",
   });
-  const { f, setF, sent, answered } = useFields(() => read(s.data));
-  useUnsaved(differ(f, read(s.data)));
+  const { form, setForm, sent, answered } = useFields(() => read(saving.data));
+  useAskBeforeLeaving(differ(form, read(saving.data)));
   /** One setting as radio buttons. options: [value, name, more about it]. */
-  const choice = (key: keyof typeof f, title: string, options: [string, string, string?][]) => (
+  const choice = (key: keyof typeof form, title: string, options: [string, string, string?][]) => (
     <fieldset className="choices">
       <legend>{title}</legend>
       {options.map(([value, text, more]) => (
@@ -326,8 +338,8 @@ export function Look() {
             type="radio"
             name={key}
             value={value}
-            checked={f[key] === value}
-            onChange={() => setF({ ...f, [key]: value })}
+            checked={form[key] === value}
+            onChange={() => setForm({ ...form, [key]: value })}
           />
           <span>
             <b>{text}</b>
@@ -344,12 +356,12 @@ export function Look() {
       onSubmit={async (e) => {
         e.preventDefault();
         sent();
-        const d = await s.save({
-          travel: f.travel === "walk" ? null : f.travel,
-          units: f.units === "mi" ? "mi" : null,
-          mapStyle: f.mapStyle === "topo" ? "topo" : null,
+        const data = await saving.save({
+          travel: form.travel === "walk" ? null : form.travel,
+          units: form.units === "mi" ? "mi" : null,
+          mapStyle: form.mapStyle === "topo" ? "topo" : null,
         });
-        if (d) answered(read(d));
+        if (data) answered(read(data));
       }}
     >
       {choice("mapStyle", t("Map"), [
@@ -365,8 +377,8 @@ export function Look() {
         ["km", t("Kilometres")],
         ["mi", t("Miles")],
       ])}
-      <Trouble s={s} onData={(d) => answered(read(d))} />
-      <button className="btn primary" disabled={s.busy}>
+      <Trouble saving={saving} onData={(data) => answered(read(data))} />
+      <button className="btn primary" disabled={saving.busy}>
         {t("Save")}
       </button>
     </form>

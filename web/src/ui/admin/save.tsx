@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp, useDraft } from "../../data/store";
 import { rawTripDoc, saveTripConfig } from "../../data/sync";
+import { own } from "../../lib/own";
 import { useAsks } from "../../lib/unsaved";
 import { t as tt, tk, useT } from "../../i18n";
+import { Wrong } from "../people/ui";
 import { changes, clashes, theirsAndMine, typedOn, type Data } from "./merge";
 
 /** Settings as they were read, and which version that was. */
@@ -48,8 +50,10 @@ type Conflict = {
   keys: string[]; // the settings that both changed
 };
 
-/** Tell the app whether the open form holds edits, so that leaving it asks first. */
-export function useUnsaved(unsaved: boolean) {
+/** unsaved: the open form holds edits. Leaving the screen with its button, or for another screen, then asks first ("Leave
+ *  without saving?"). Escape doesn't leave it at all: in a field it only ends the typing, and elsewhere it says that there
+ *  is something to save (lib/focus.ts). */
+export function useAskBeforeLeaving(unsaved: boolean) {
   useDraft(unsaved);
   useAsks(unsaved);
 }
@@ -57,19 +61,19 @@ export function useUnsaved(unsaved: boolean) {
 /** What a settings form holds. `sent()` just before a save; `answered(…)` shows what was saved, and keeps what was typed
  *  while that was on its way. */
 export function useFields<F>(first: () => F) {
-  const [f, setF] = useState(first);
-  const now = useRef(f);
-  const sent = useRef(f);
-  now.current = f;
+  const [form, setForm] = useState(first);
+  const now = useRef(form);
+  const sent = useRef(form);
+  now.current = form;
   return {
-    f,
-    setF,
+    form,
+    setForm,
     sent: () => {
       sent.current = now.current;
     },
     answered: (to: F) => {
       const next = typedOn(now.current, sent.current, to);
-      setF(next);
+      setForm(next);
       return next;
     },
   };
@@ -166,41 +170,45 @@ function short(value: unknown) {
   if (value === undefined || value === null || value === "") return tt("not set");
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
 }
-/** The name of a setting. Some have the same one, because they are changed together. */
-const nameOf = (key: string) => (NAMES[key] ? tt(NAMES[key]) : key);
+/** The name of a setting, by its key. Some have the same one, because they are changed together. */
+export const settingName = (key: string) => tt(own(NAMES, key) || key);
 
-/** Why it wasn't saved. s: what useSave gave. onData: the form shows these settings now; `over`: they were saved, in place of these. */
-export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data) => void }) {
+type TroubleProps = {
+  /** What useSave gave. */
+  saving: Save;
+  /** The form shows these settings now. over: they were saved, in place of these. */
+  onData: (data: Data, over?: Data) => void;
+};
+/** Why it wasn't saved: a sentence, or the question whose version counts. */
+export const Trouble = ({ saving, onData }: TroubleProps) =>
+  saving.problem ? <Wrong text={saving.problem} /> : <Clash saving={saving} onData={onData} />;
+
+/** Someone else saved the same settings first: both versions, and the question which one counts. */
+export function Clash({ saving, onData }: TroubleProps) {
   const t = useT();
-  const { conflict } = s;
+  const { conflict } = saving;
   const box = useRef<HTMLDivElement>(null);
   // First the decision: what is typed meanwhile would belong to neither version.
   useEffect(() => {
     const el = box.current;
     if (!conflict || !el) return;
     const rest = [...el.parentElement!.children].filter(
-      (x): x is HTMLElement => x instanceof HTMLElement && x !== el && !x.matches("dialog"),
+      (other): other is HTMLElement => other instanceof HTMLElement && other !== el && !other.matches("dialog"),
     );
-    for (const x of rest) x.inert = true;
+    for (const other of rest) other.inert = true;
     el.focus();
     return () => {
-      for (const x of rest) x.inert = false;
+      for (const other of rest) other.inert = false;
     };
   }, [conflict]);
-  if (s.problem)
-    return (
-      <p className="small warn" role="alert">
-        {s.problem}
-      </p>
-    );
   if (!conflict) return null;
-  const names = [...new Set(conflict.keys.map(nameOf))];
+  const names = [...new Set(conflict.keys.map(settingName))];
   return (
     <div className="clash" role="alert" ref={box} tabIndex={-1}>
       <b>{t("Someone else changed this while you were editing")}</b>
       <ul>
         {names.map((name) => {
-          const key = conflict.keys.find((k) => nameOf(k) === name)!;
+          const key = conflict.keys.find((k) => settingName(k) === name)!;
           const mine = short(conflict.body[key]);
           const theirs = short(conflict.theirs.data[key]);
           return (
@@ -220,10 +228,10 @@ export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data)
         <button
           type="button"
           className="btn small-btn primary"
-          disabled={s.busy}
+          disabled={saving.busy}
           onClick={async () => {
             const over = conflict.theirs.data;
-            const saved = await s.mine();
+            const saved = await saving.mine();
             if (saved) onData(saved, over);
           }}
         >
@@ -232,9 +240,9 @@ export function Trouble({ s, onData }: { s: Save; onData: (d: Data, over?: Data)
         <button
           type="button"
           className="btn small-btn"
-          disabled={s.busy}
+          disabled={saving.busy}
           onClick={() => {
-            const merged = s.theirs();
+            const merged = saving.theirs();
             if (merged) onData(merged);
           }}
         >

@@ -58,7 +58,7 @@ export function Danger() {
       </button>
       <Wrong text={problem} />
       <section className="danger-zone">
-        <h4>{t("Delete")}</h4>
+        <h3>{t("Delete")}</h3>
         {del ? (
           <DeleteTrip
             trip={{ ...HERE, name: title, mayExport: true }}

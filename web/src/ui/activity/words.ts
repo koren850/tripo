@@ -1,5 +1,5 @@
 // The words of the history: what the server's names for actions, fields and roles are called on screen.
-import { tk } from "../../i18n";
+import { t, tk } from "../../i18n";
 
 /** What was done, before the name of what it was done to: "changed", "gave access to". Any other action is "changed". */
 export const VERB: Record<string, string> = {
@@ -74,7 +74,7 @@ export const LABEL: Record<string, string> = {
 
 /** What each role may do, for a change of access. */
 export const ACCESS: Record<string, string> = {
-  owner: tk("admin"),
+  owner: tk("Owner"),
   member: tk("can mark places done and write notes"),
   assistant: tk("assistant"),
   editor: tk("can edit"),
@@ -89,3 +89,10 @@ export const KINDS: [string, string][] = [
   ["deleted", tk("Deleted")],
   ["settings", tk("Settings")],
 ];
+
+/** The server's name for a device that doesn't say what it is. */
+const UNKNOWN_DEVICE = "Device";
+/** The name of a device; "" when there is nothing to say about it. */
+export const deviceText = (name: unknown) => (typeof name === "string" && name !== UNKNOWN_DEVICE ? name : "");
+/** The same where something has to stand. */
+export const deviceName = (name: unknown) => deviceText(name) || t("Device");

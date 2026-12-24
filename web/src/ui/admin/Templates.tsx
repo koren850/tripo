@@ -1,9 +1,12 @@
 // The category editor's first section: take the categories, filters and ideas of a ready-made template.
+import { useEffect, useRef } from "react";
 import { PRESETS } from "../../../../lib/presets.js";
 import { tripCategories } from "../../../../lib/shared.js";
 import { rawTripConfig } from "../../data/sync";
 import { useT } from "../../i18n";
 import type { Place } from "../../lib/places";
+import { Icon } from "../icons";
+import { Wrong } from "../people/ui";
 
 /** How many places use a category that the template doesn't have. */
 function placesWithout(name: string, places: Iterable<Place>) {
@@ -19,7 +22,7 @@ function Consequences({ name, places }: { name: string; places: Map<string, Plac
   const mapChanges = isTopo !== (rawTripConfig().mapStyle === "topo") && name !== "city";
   const lost = placesWithout(name, places.values());
   return (
-    <p className="small">
+    <p className="small" id="tplMeans">
       {t("This replaces the categories, quick filters and search ideas with the template’s. Your places stay.")}{" "}
       {mapChanges &&
         t("It also switches the map to {style}, so phones download the map again.", {
@@ -34,17 +37,62 @@ function Consequences({ name, places }: { name: string; places: Map<string, Plac
   );
 }
 
-/** The templates. chosen: the one that is looked at, or null. */
+/** What the chosen template would do, and the button that does it. It gets the focus, so that it is read out and the
+ *  buttons are the next thing. */
+function Chosen({
+  name,
+  places,
+  problem,
+  busy,
+  onApply,
+  onCancel,
+}: {
+  name: string;
+  places: Map<string, Place>;
+  problem: string | null;
+  busy: boolean;
+  onApply: () => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), [name]);
+  return (
+    <div
+      className="rollbox"
+      ref={box}
+      tabIndex={-1}
+      role="group"
+      aria-label={t(PRESETS[name].name)}
+      aria-describedby="tplMeans"
+    >
+      <Consequences name={name} places={places} />
+      <Wrong text={problem} />
+      <div className="row">
+        <button type="button" className="btn small-btn primary" id="tplApply" disabled={busy} onClick={onApply}>
+          {t("Use this template")}
+        </button>
+        <button type="button" className="btn small-btn" onClick={onCancel}>
+          {t("Cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The templates. chosen: the one that is looked at, or null. problem: why the last one wasn't applied. */
 export function Templates({
   chosen,
   onChoose,
   onApply,
+  problem,
   busy,
   places,
 }: {
   chosen: string | null;
   onChoose: (name: string | null) => void;
   onApply: (name: string) => void;
+  problem: string | null;
   busy: boolean;
   places: Map<string, Place>;
 }) {
@@ -54,7 +102,18 @@ export function Templates({
       <summary>{t("Start from a template")}</summary>
       <div className="tpls">
         {Object.entries(PRESETS).map(([name, preset]) => (
-          <button key={name} className={`tpl${chosen === name ? " on" : ""}`} onClick={() => onChoose(name)}>
+          <button
+            type="button"
+            key={name}
+            className="tpl"
+            aria-pressed={chosen === name}
+            onClick={() => onChoose(name)}
+          >
+            {chosen === name && (
+              <span className="tick">
+                <Icon n="check" size={16} sw={3} />
+              </span>
+            )}
             <b>
               {preset.emoji} {t(preset.name)}
             </b>
@@ -63,17 +122,14 @@ export function Templates({
         ))}
       </div>
       {chosen && (
-        <div className="rollbox">
-          <Consequences name={chosen} places={places} />
-          <div className="row">
-            <button className="btn small-btn primary" id="tplApply" disabled={busy} onClick={() => onApply(chosen)}>
-              {t("Use this template")}
-            </button>
-            <button className="btn small-btn" onClick={() => onChoose(null)}>
-              {t("Cancel")}
-            </button>
-          </div>
-        </div>
+        <Chosen
+          name={chosen}
+          places={places}
+          problem={problem}
+          busy={busy}
+          onApply={() => onApply(chosen)}
+          onCancel={() => onChoose(null)}
+        />
       )}
     </details>
   );

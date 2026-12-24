@@ -4,6 +4,7 @@ import { useApp } from "../../data/store";
 import { people, type Person } from "../../data/sync";
 import { personColor } from "../../lib/places";
 import { t as tt, tn, useT } from "../../i18n";
+import { deviceName } from "../activity/words";
 import { ago } from "../people";
 import { Trouble, useFields, useSave } from "./save";
 
@@ -52,35 +53,44 @@ export function Devices() {
   };
   return (
     <>
-      <p className="small">
+      <p className="nowonline">
         {onlineNow
           ? tn(onlineNow, "{n} device online now", "{n} devices online now")
-          : t("Nobody is online right now.")}{" "}
+          : t("Nobody is online right now.")}
+      </p>
+      <p className="small">
         {t("A signed-out device needs a new invitation, or a code from another device of that person.")}
       </p>
       {!devices.length && <div className="empty">{t("No devices signed in.")}</div>}
       <ul className="devs">
         {devices.map(({ person, device, isOnline }) => (
           <li key={device.id}>
-            <span className={`dot${isOnline ? " on" : ""}`} aria-label={isOnline ? t("online") : t("offline")} />
             <span className="dname">
               <span className="achip" style={{ background: personColor(person.id) || undefined }}>
-                {person.name}
+                <bdi>{person.name}</bdi>
               </span>{" "}
-              {device.device || t("Device")}
-              {device.place ? ` · ${device.place}` : ""}
-              <br />
-              <span className="small">
-                {t("signed in {when} · active {active}", {
-                  when: ago(device.created_at),
-                  active: isOnline ? t("now") : ago(device.last_seen),
-                })}
+              <bdi>{deviceName(device.device)}</bdi>
+              {device.place && (
+                <>
+                  {" · "}
+                  <bdi>{device.place}</bdi>
+                </>
+              )}
+              <span className="small state">
+                <span className={`dot${isOnline ? " on" : ""}`} aria-hidden="true" />
+                {isOnline ? t("Online now") : t("Offline, last active {when}", { when: ago(device.last_seen) })}
               </span>
+              <span className="small state">{t("Signed in {when}", { when: ago(device.created_at) })}</span>
             </span>
             {device.id !== mine ? (
               <button
+                type="button"
                 className="btn small-btn"
-                onClick={() => signOut(person, device.id, device.device || t("Device"))}
+                aria-label={t("Sign out {person}, {device}", {
+                  person: person.name,
+                  device: deviceName(device.device),
+                })}
+                onClick={() => signOut(person, device.id, deviceName(device.device))}
               >
                 {t("Sign out")}
               </button>
@@ -98,9 +108,9 @@ export function Devices() {
 /** After how many days an unused device is signed out. */
 function IdleDays() {
   const t = useT();
-  const s = useSave();
+  const saving = useSave();
   const read = (d: Record<string, unknown>) => (Number.isInteger(d.idleDays) ? Number(d.idleDays) : 0);
-  const { f: days, setF: setDays, sent, answered } = useFields(() => read(s.data));
+  const { form: days, setForm: setDays, sent, answered } = useFields(() => read(saving.data));
   const options = [...new Set([0, 30, 90, 180, 365, days])].sort((a, b) => a - b);
   return (
     <form
@@ -109,22 +119,22 @@ function IdleDays() {
       onSubmit={async (e) => {
         e.preventDefault();
         sent();
-        const d = await s.save({ idleDays: days || null });
-        if (d) answered(read(d));
+        const saved = await saving.save({ idleDays: days || null });
+        if (saved) answered(read(saved));
       }}
     >
       <label>
         {t("Sign out devices nobody uses")}
         <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-          {options.map((d) => (
-            <option key={d} value={d}>
-              {d ? tn(d, "After {n} day", "After {n} days") : t("Never")}
+          {options.map((n) => (
+            <option key={n} value={n}>
+              {n ? tn(n, "After {n} day", "After {n} days") : t("Never")}
             </option>
           ))}
         </select>
       </label>
-      <Trouble s={s} onData={(d) => answered(read(d))} />
-      <button className="btn" disabled={s.busy || days === read(s.data)}>
+      <Trouble saving={saving} onData={(data) => answered(read(data))} />
+      <button className="btn" disabled={saving.busy || days === read(saving.data)}>
         {t("Save")}
       </button>
     </form>

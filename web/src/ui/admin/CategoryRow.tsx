@@ -1,23 +1,25 @@
-// One category in the category editor: a line with its icon and the arrows that move it, and, when it is open, its name,
-// colour, icon and sub-categories.
-import type { MouseEvent } from "react";
+// One category in the category editor: a button with its icon and name that opens it, the arrows that move it, and, when it
+// is open, its name, colour, icon and sub-categories.
+import { useId } from "react";
 import { isEmoji, type Sub } from "../../../../lib/shared.js";
-import { useT } from "../../i18n";
+import { lang, tn, useT } from "../../i18n";
 import { ICON_KEYS, iconSvg } from "../../lib/places";
-import type { Category, Edit } from "./categoryDraft";
+import { removeAt, type Category, type Edit } from "./categoryDraft";
+import { ICON_NAMES } from "./iconNames";
+import { RemoveButton } from "./RemoveButton";
 
 const MOST_SUBS = 20;
 
-/** A drawing, or any emoji. */
-function IconPicker({ icon, onPick }: { icon: string; onPick: (icon: string) => void }) {
+/** The drawings, or any emoji. label: the id of the group's name. */
+function IconPicker({ icon, label, onPick }: { icon: string; label: string; onPick: (icon: string) => void }) {
   const t = useT();
   return (
-    <div className="icongrid">
+    <div className="icongrid" role="group" aria-labelledby={label}>
       {ICON_KEYS.map((key) => (
         <button
           key={key}
           type="button"
-          aria-label={key}
+          aria-label={t(ICON_NAMES[key] || key)}
           aria-pressed={icon === key}
           onClick={() => onPick(key)}
           dangerouslySetInnerHTML={{ __html: iconSvg(key) }}
@@ -38,47 +40,61 @@ function IconPicker({ icon, onPick }: { icon: string; onPick: (icon: string) => 
   );
 }
 
-/** One sub-category: its name, and whether it is indoors when that differs from its category. */
+/** One sub-category: its name, and whether it is indoors when that differs from its category. shownAs: its name in the
+ *  person's language, when that is another one. */
 function SubRow({
   sub,
+  shownAs,
   onEdit,
   onRemove,
 }: {
   sub: Sub;
+  shownAs: string;
   onEdit: (edit: (sub: Sub) => Sub) => void;
   onRemove: () => void;
 }) {
   const t = useT();
   const [, name, indoors] = sub;
   return (
-    <div className="row subrow">
-      <input
-        value={name}
-        maxLength={40}
-        aria-label={t("Name")}
-        onChange={(e) => {
-          const typed = e.target.value;
-          onEdit(([key, , ...rest]) => [key, typed, ...rest] as Sub);
-        }}
-      />
-      <select
-        value={indoors || ""}
-        aria-label={t("Indoors or outdoors")}
-        onChange={(e) => {
-          const chosen = e.target.value;
-          onEdit(([key, label]) => (chosen ? [key, label, chosen] : [key, label]) as Sub);
-        }}
-      >
-        <option value="">{t("like the category")}</option>
-        <option value="in">{t("indoors")}</option>
-        <option value="out">{t("outdoors")}</option>
-      </select>
-      <button className="btn small-btn danger" aria-label={t("Remove")} onClick={onRemove}>
-        ✕
-      </button>
+    <div className="subrow">
+      <div className="onerow">
+        <input
+          value={name}
+          dir="auto"
+          maxLength={40}
+          aria-label={t("Name of the sub-category")}
+          onChange={(e) => {
+            const typed = e.target.value;
+            onEdit(([key, , ...rest]) => [key, typed, ...rest] as Sub);
+          }}
+        />
+        <RemoveButton name={name} onRemove={onRemove} />
+      </div>
+      <div className="subwhere">
+        <select
+          value={indoors || ""}
+          aria-label={name.trim() ? t("{name}: indoors or outdoors", { name }) : t("Indoors or outdoors")}
+          onChange={(e) => {
+            const chosen = e.target.value;
+            onEdit(([key, label]) => (chosen ? [key, label, chosen] : [key, label]) as Sub);
+          }}
+        >
+          <option value="">{t("like the category")}</option>
+          <option value="in">{t("indoors")}</option>
+          <option value="out">{t("outdoors")}</option>
+        </select>
+        {shownAs && (
+          <span className="small">
+            <bdi>{shownAs}</bdi>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
+
+/** The name in the person's language, when it is not the one that is written here; else "". */
+const otherName = (name: string, shown: string) => (shown === name ? "" : shown);
 
 /** What is under the line of the open category. */
 function CategoryFields({
@@ -97,12 +113,14 @@ function CategoryFields({
   onRemove: () => void;
 }) {
   const t = useT();
+  const id = useId();
   return (
-    <div className="catbody form">
+    <>
       <label>
-        {t("Name")}
+        {t("Name of the category")}
         <input
           value={category.name}
+          dir="auto"
           maxLength={40}
           onChange={(e) =>
             onEdit((copy) => {
@@ -111,71 +129,73 @@ function CategoryFields({
           }
         />
       </label>
-      <div className="row">
-        <label className="colorlab">
-          {t("Colour")}
-          <input
-            type="color"
-            value={category.color}
-            onChange={(e) =>
-              onEdit((copy) => {
-                copy.color = e.target.value;
-              })
-            }
-          />
-        </label>
-        <label className="small chk">
-          <input
-            type="checkbox"
-            checked={category.indoor}
-            onChange={(e) =>
-              onEdit((copy) => {
-                copy.indoor = e.target.checked;
-              })
-            }
-          />{" "}
-          {t("Mostly indoors (for ☔)")}
-        </label>
-      </div>
-      <span className="small">{t("Icon")}</span>
+      <label className="colorlab">
+        {t("Colour")}
+        <input
+          type="color"
+          value={category.color}
+          onChange={(e) =>
+            onEdit((copy) => {
+              copy.color = e.target.value;
+            })
+          }
+        />
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={category.indoor}
+          onChange={(e) =>
+            onEdit((copy) => {
+              copy.indoor = e.target.checked;
+            })
+          }
+        />
+        {t("Mostly indoors (for ☔)")}
+      </label>
+      <span className="lbl" id={`${id}icon`}>
+        {t("Icon")}
+      </span>
       <IconPicker
         icon={category.icon}
+        label={`${id}icon`}
         onPick={(icon) =>
           onEdit((copy) => {
             copy.icon = icon;
           })
         }
       />
-      <span className="small">{t("Sub-categories")}</span>
-      {category.subs.map((sub, i) => (
-        <SubRow
-          key={sub[0]}
-          sub={sub}
-          onEdit={(edit) =>
-            onEdit((copy) => {
-              copy.subs[i] = edit(copy.subs[i]);
-            })
-          }
-          onRemove={() =>
-            onEdit((copy) => {
-              copy.subs.splice(i, 1);
-            })
-          }
-        />
-      ))}
-      {category.subs.length < MOST_SUBS && (
-        <button className="btn small-btn" onClick={onAddSub}>
-          + {t("Sub-category")}
-        </button>
-      )}
-      <div className="row" style={{ marginTop: 10 }}>
-        <button className="btn small-btn danger" disabled={isOnly} onClick={onRemove}>
+      <span className="lbl" id={`${id}subs`}>
+        {t("Sub-categories")}
+      </span>
+      <div className="subs" role="group" aria-labelledby={`${id}subs`}>
+        {category.subs.map((sub, i) => (
+          <SubRow
+            key={sub[0]}
+            sub={sub}
+            shownAs={otherName(sub[1], category.tr?.[lang()]?.subs?.[sub[0]] || t(sub[1]))}
+            onEdit={(edit) =>
+              onEdit((copy) => {
+                copy.subs[i] = edit(copy.subs[i]);
+              })
+            }
+            onRemove={() => onEdit((copy) => removeAt(copy.subs, i))}
+          />
+        ))}
+        {category.subs.length < MOST_SUBS && (
+          <button type="button" className="btn" onClick={onAddSub}>
+            + {t("Sub-category")}
+          </button>
+        )}
+      </div>
+      <div className="row">
+        <button type="button" className="btn danger" disabled={isOnly} onClick={onRemove}>
           {places
             ? t("Remove category ({n} places move to the first one)", { n: String(places) })
             : t("Remove category")}
         </button>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -204,38 +224,69 @@ export function CategoryRow({
   onRemove: () => void;
 }) {
   const t = useT();
-  const move = (by: -1 | 1) => (e: MouseEvent) => {
-    e.stopPropagation(); // the line itself opens the category
-    onMove(by);
-  };
+  const id = useId();
+  const { name, color, icon, tr } = category;
+  const shownAs = otherName(name, tr?.[lang()]?.name || t(name));
   return (
     <div className={`catrow${isOpen ? " open" : ""}`}>
-      <div className="cattop" onClick={onToggle}>
-        <span
-          className="catsw"
-          style={{ background: category.color }}
-          dangerouslySetInnerHTML={{ __html: iconSvg(category.icon) }}
-        />
-        <b>{category.name || "…"}</b>
-        <span className="small">{t("{n} places", { n: String(places) })}</span>
+      <div className="cattop">
+        <button
+          type="button"
+          className="catopen"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? id : undefined}
+          onClick={onToggle}
+        >
+          <span
+            className="catsw"
+            aria-hidden="true"
+            style={{ background: color }}
+            dangerouslySetInnerHTML={{ __html: iconSvg(icon) }}
+          />
+          <span>
+            <b>
+              <bdi>{name || "…"}</bdi>
+            </b>
+            <small>
+              {shownAs && (
+                <>
+                  <bdi>{shownAs}</bdi> ·{" "}
+                </>
+              )}
+              {tn(places, "{n} place", "{n} places")}
+            </small>
+          </span>
+        </button>
         <span className="catmv">
-          <button aria-label={t("Move up")} disabled={isFirst} onClick={move(-1)}>
+          <button
+            type="button"
+            aria-label={t("Move {name} up", { name })}
+            disabled={isFirst}
+            onClick={() => onMove(-1)}
+          >
             ▲
           </button>
-          <button aria-label={t("Move down")} disabled={isLast} onClick={move(1)}>
+          <button
+            type="button"
+            aria-label={t("Move {name} down", { name })}
+            disabled={isLast}
+            onClick={() => onMove(1)}
+          >
             ▼
           </button>
         </span>
       </div>
       {isOpen && (
-        <CategoryFields
-          category={category}
-          places={places}
-          isOnly={isFirst && isLast}
-          onEdit={onEdit}
-          onAddSub={onAddSub}
-          onRemove={onRemove}
-        />
+        <div className="catbody form" id={id}>
+          <CategoryFields
+            category={category}
+            places={places}
+            isOnly={isFirst && isLast}
+            onEdit={onEdit}
+            onAddSub={onAddSub}
+            onRemove={onRemove}
+          />
+        </div>
       )}
     </div>
   );

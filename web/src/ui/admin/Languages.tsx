@@ -1,11 +1,15 @@
 // Settings → Languages.
 import { useEffect, useRef, useState } from "react";
+import { isRtl } from "../../../../lib/shared.js";
 import { useApp } from "../../data/store";
 import { people } from "../../data/sync";
 import { tn, useT } from "../../i18n";
 import { packTexts } from "../../i18n/packs";
 import { own } from "../../lib/own";
-import { useUnsaved } from "./save";
+import { Wrong } from "../people/ui";
+import { count } from "./numbers";
+import { useAskBeforeLeaving } from "./save";
+import { SaveBar } from "./SaveBar";
 
 /** The most texts that are shown at once. (The line under them says this number too.) */
 const SHOWN = 200;
@@ -44,23 +48,28 @@ function AddLanguage({
           "Add a language: its code (like de, fr or pt-BR) and its name in that language. Then translate its texts here.",
         )}
       </p>
-      <div className="row">
-        <label>
-          {t("Code")}
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="de"
-            autoCapitalize="off"
-            maxLength={10}
-          />
-        </label>
-        <label>
-          {t("Name")}
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Deutsch" maxLength={40} />
-        </label>
-      </div>
-      {problem && <p className="small warn">{problem}</p>}
+      <label>
+        {t("Code")}
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder={t("e.g. {example}", { example: "de" })}
+          autoCapitalize="off"
+          maxLength={10}
+        />
+      </label>
+      <label>
+        {t("Name of the language")}
+        <input
+          value={name}
+          dir="auto"
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("e.g. {example}", { example: "Deutsch" })}
+          maxLength={40}
+        />
+      </label>
+
+      <Wrong text={problem} />
       <div className="row">
         <button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>
           {t("Add language")}
@@ -92,7 +101,7 @@ export function Languages() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
-  useUnsaved(adding ? !!(code || name) : Object.keys(edits).length > 0);
+  useAskBeforeLeaving(adding ? !!(code || name) : Object.keys(edits).length > 0);
   useEffect(() => {
     if (!lang || adding) return;
     let live = true;
@@ -177,8 +186,8 @@ export function Languages() {
   const keys = data ? data.keys.filter((k) => (!onlyMissing || !textOf(k) || k in edits) && isFound(k)) : [];
   const missing = data ? data.keys.filter((k) => !textOf(k)).length : 0;
   return (
-    <div className="langs">
-      <div className="row">
+    <div className="langs form fill">
+      <div className="onerow">
         <select
           value={lang}
           onChange={(e) => {
@@ -193,57 +202,58 @@ export function Languages() {
             </option>
           ))}
         </select>
-        <button className="btn small-btn" onClick={() => leave(() => setAdding(true))}>
+        <button type="button" className="btn" onClick={() => leave(() => setAdding(true))}>
           {t("Add language")}
         </button>
       </div>
-      {!data ? (
-        <div className="status">{err || t("Loading…")}</div>
-      ) : (
+      {!data && !err && <div className="status">{t("Loading…")}</div>}
+      {!data && <Wrong text={err} />}
+      {data && (
         <>
           <p className="small">
             {missing
-              ? tn(missing, "{n} text not translated yet", "{n} texts not translated yet")
-              : t("Everything is translated.")}{" "}
-            {t("Keep {placeholders} as they are.")}
+              ? tn(missing, "{n} text not translated yet", "{n} texts not translated yet", { n: count(missing) })
+              : t("Everything is translated.")}
           </p>
-          <div className="row">
-            <input
-              type="search"
-              className="asearch"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("Search texts…")}
-              aria-label={t("Search texts…")}
-            />
-            <label className="small">
-              <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />{" "}
-              {t("Missing only")}
-            </label>
-          </div>
+          <p className="small">{t("Keep {placeholders} as they are.")}</p>
+          <input
+            type="search"
+            className="asearch"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("Search texts…")}
+            aria-label={t("Search texts…")}
+          />
+          <label className="check">
+            <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
+            {t("Missing only")}
+          </label>
           {keys.slice(0, SHOWN).map((k) => (
-            <div key={k} className={`srow${textOf(k) ? "" : " miss"}`}>
-              <span className="en">{k}</span>
+            <label key={k} className={`srow${textOf(k) ? "" : " miss"}`}>
+              <span className="en" lang="en" dir="ltr">
+                {k}
+              </span>
               <input
                 value={k in edits ? edits[k] : data.strings[k] || ""}
                 placeholder={own(ready, k)}
                 onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}
                 lang={lang}
+                dir={isRtl(lang) ? "rtl" : "ltr"}
               />
-            </div>
+            </label>
           ))}
           {keys.length > SHOWN && (
-            <p className="small">{t("Showing 200 of {n}: search to find others.", { n: String(keys.length) })}</p>
+            <p className="small">{t("Showing 200 of {n}: search to find others.", { n: count(keys.length) })}</p>
           )}
-          {err && <p className="small warn">{err}</p>}
-          <button
-            className="btn primary"
-            style={{ position: "sticky", bottom: 8, width: "100%", marginTop: 8 }}
-            disabled={busy || !edited}
-            onClick={save}
-          >
-            {edited ? tn(edited, "Save {n} change", "Save {n} changes") : t("Save")}
-          </button>
+          {edited > 0 && (
+            <SaveBar
+              id="langSave"
+              label={tn(edited, "Save {n} change", "Save {n} changes")}
+              problem={err}
+              busy={busy}
+              onSave={save}
+            />
+          )}
         </>
       )}
     </div>

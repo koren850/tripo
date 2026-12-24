@@ -40,6 +40,14 @@ ok(
 );
 await pick("Nature");
 ok("picking a template warns how many places don't fit it", await A.says(".cated .rollbox", "places use a category"));
+ok(
+  "the picked template is marked, and what it does has the focus",
+  await A.until(
+    () =>
+      document.querySelectorAll('.tpl[aria-pressed="true"]').length === 1 &&
+      !!document.activeElement?.matches(".cated .rollbox"),
+  ),
+);
 await A.click("#tplApply");
 ok(
   "applying it: the editor shows the template's categories",
@@ -53,7 +61,17 @@ ok(
 ok("places from categories it doesn't have still show (under the first)", (await B.cards()).length > 50);
 
 // edit: rename the first, give it an emoji icon and a colour, add a sub-category, add a category, save
-await A.click(".catrow .cattop");
+ok("a category is opened by a button that says so", (await A.p.getAttribute(".catopen", "aria-expanded")) === "false");
+await A.p.locator(".catopen").first().press("Enter");
+ok(
+  "Enter opens a category",
+  (await A.has(".catbody")) &&
+    (await A.p.evaluate(() => {
+      const button = document.querySelector('.catopen[aria-expanded="true"]');
+      return !!document.getElementById(button?.getAttribute("aria-controls") || "-");
+    })),
+);
+ok("nothing changed: no Save bar", !(await A.count(".savebar")));
 await A.has(".catbody");
 await A.p.fill(".catbody label input", "Walks");
 await A.p.fill(".catbody .emojiin", "🥾");

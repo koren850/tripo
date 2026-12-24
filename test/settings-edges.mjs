@@ -62,11 +62,11 @@ ok(
   JSON.stringify((await config()).filters[0]),
 );
 // a field that is removed, and a new one
-await A.until(() => /** @type {any} */ (document.querySelector("#catSave")).disabled);
+await A.gone("#catSave");
 await p.locator(".fieldrow").nth(1).locator("button.danger").click();
 await A.click("#catSave");
 await until(async () => (await config()).fields.length === 1);
-await A.until(() => /** @type {any} */ (document.querySelector("#catSave")).disabled);
+await A.gone("#catSave");
 await A.click("#fieldAdd");
 await p.locator(".fieldrow").nth(1).locator("input").first().fill("Dogs welcome");
 await p.locator(".fieldrow").nth(1).locator("select").first().selectOption("yesno");
@@ -90,12 +90,11 @@ const boats = await until(async () =>
   Object.entries((await config()).categories || {}).find(([, c]) => c.name === "Boats"),
 );
 must(await t.api(t.owner, "PATCH", "doc/places/sample-3", { cat: boats[0], sub: boats[1].subs[0][0] }));
-await A.has("#catSave");
-await A.until(() => /** @type {any} */ (document.querySelector("#catSave")).disabled);
+await A.gone("#catSave");
 await p.locator(".catbody .row button.danger").last().click();
 await A.click("#catSave");
 await until(async () => !(await config()).categories[boats[0]]);
-await A.until(() => /** @type {any} */ (document.querySelector("#catSave")).disabled);
+await A.gone("#catSave");
 await A.click("#catAdd");
 await p.locator(".catbody label input").first().fill("Caves");
 await A.clickText(".catbody .btn", /Sub-category/);

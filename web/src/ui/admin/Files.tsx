@@ -17,10 +17,11 @@ import { Bar } from "../home/Build";
 import { copyNote } from "../home/api";
 import Unfinished from "../home/Unfinished";
 import { ChooseFile, ExportTrip, Inside, said } from "../home/Move";
-import { Trouble, useFields, useSave, useUnsaved } from "./save";
+import type { Data } from "./merge";
+import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
 
-/** Settings → Export. */
-export function Export() {
+/** Settings → Export: the whole trip, or its places for another map app. */
+export function ExportScreen() {
   const t = useT();
   const places = useApp((s) => s.places);
   const [stays, setStays] = useState(false);
@@ -65,7 +66,7 @@ export function Export() {
             saveFile(kml(pins(), tripTitle()), fileName(HERE.slug, "kml"), "application/vnd.google-earth.kml+xml")
           }
         >
-          {t("KML (Google Earth, My Maps)")}
+          <bdi>{t("KML (Google Earth, My Maps)")}</bdi>
         </button>
         <button
           type="button"
@@ -134,7 +135,7 @@ function Imported({ result }: { result: ImportResult }) {
 }
 
 /** Into this trip, while it is empty; or a key for scripts/import-trip.mjs, for a file that is too big for a phone. */
-export function Import() {
+export function ImportTrip() {
   const t = useT();
   const importing = useApp((s) => s.importing);
   const full = useApp((s) => s.places.size > 0) && !importing;
@@ -211,26 +212,26 @@ export function Import() {
 }
 
 /** All settings as text. */
-export function Raw() {
+export function SettingsAsText() {
   const t = useT();
-  const s = useSave();
-  const write = (d: Record<string, unknown>) => JSON.stringify(d, null, 2);
-  const { f: json, setF: setJson, sent, answered } = useFields(() => write(s.data));
-  useUnsaved(json !== write(s.data));
+  const saving = useSave();
+  const write = (data: Data) => JSON.stringify(data, null, 2);
+  const { form: json, setForm: setJson, sent, answered } = useFields(() => write(saving.data));
+  useAskBeforeLeaving(json !== write(saving.data));
   const save = async () => {
-    let o: unknown;
+    let typed: unknown;
     try {
-      o = JSON.parse(json);
+      typed = JSON.parse(json);
     } catch {
-      o = null;
+      typed = null;
     }
-    if (!o || typeof o !== "object" || Array.isArray(o)) {
-      s.setProblem(t("That isn’t valid JSON."));
+    if (!typed || typeof typed !== "object" || Array.isArray(typed)) {
+      saving.setProblem(t("That isn’t valid JSON."));
       return;
     }
     sent();
-    const d = await s.save(o as Record<string, unknown>, { whole: true });
-    if (d) answered(write(d));
+    const data = await saving.save(typed as Data, { whole: true });
+    if (data) answered(write(data));
   };
   return (
     <div className="form">
@@ -246,17 +247,17 @@ export function Raw() {
         spellCheck={false}
         autoCapitalize="none"
       />
-      <Trouble s={s} onData={(d, over) => (over ? answered : setJson)(write(d))} />
+      <Trouble saving={saving} onData={(data, over) => (over ? answered : setJson)(write(data))} />
       <div className="row">
-        <button type="button" className="btn primary" disabled={s.busy} onClick={save}>
+        <button type="button" className="btn primary" disabled={saving.busy} onClick={save}>
           {t("Save all settings")}
         </button>
         <button
           type="button"
           className="btn"
           onClick={() => {
-            setJson(write(s.data));
-            s.setProblem(null);
+            setJson(write(saving.data));
+            saving.setProblem(null);
           }}
         >
           {t("Undo my edits")}

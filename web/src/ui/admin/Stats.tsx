@@ -8,16 +8,15 @@ import { locale, tn, useT } from "../../i18n";
 import { tripKeys } from "../people/api";
 import { sure } from "../people/sure";
 import { Wrong, useWork } from "../people/ui";
+import { lastDays } from "./days";
+import { apart, count, megabytes } from "./numbers";
 
-/** "3 May, 14:05"; a dash for never. */
-const fmtDate = (ms: number | null) =>
-  ms
-    ? new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(
-        new Date(ms),
-      )
-    : "–";
+/** "3 May, 14:05" */
+const moment = (ms: number) =>
+  new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(
+    new Date(ms),
+  );
 
-const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 
 /** How many places there are, by what is said of them and by category. */
@@ -25,13 +24,13 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
   const t = useT();
   const card = (n: number, label: string) => (
     <div>
-      <b>{n ?? 0}</b>
+      <b>{count(n ?? 0)}</b>
       <span>{label}</span>
     </div>
   );
   return (
-    <>
-      <h4>{t("Places")}</h4>
+    <section>
+      <h3>{t("Places")}</h3>
       <div className="cards">
         {card(places.total, t("places"))}
         {card(places.done, t("✓ done"))}
@@ -40,91 +39,116 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
         {card(places.booked, t("booked"))}
         {places.assistant > 0 && card(places.assistant, t("✨ Assistant’s picks"))}
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>{t("Category")}</th>
-            <th className="n">{t("places")}</th>
-            <th className="n">{t("✓ done")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {cats.map(({ cat, n, done }) => (
-            <tr key={cat}>
-              <td>{catName(cat)}</td>
-              <td className="n">{n}</td>
-              <td className="n">{done || 0}</td>
+      <div className="tablebox">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t("Category")}</th>
+              <th scope="col" className="n">
+                {t("places")}
+              </th>
+              <th scope="col" className="n">
+                {t("✓ done")}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
+          </thead>
+          <tbody>
+            {cats.map(({ cat, n, done }) => (
+              <tr key={cat}>
+                <td>
+                  <bdi>{catName(cat)}</bdi>
+                </td>
+                <td className="n">{count(n)}</td>
+                <td className="n">{count(done || 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
-/** Who is on the trip: their devices, when they were last here, and how much they changed. */
+/** Who is on the trip: how much they changed, their devices, and when they were last here. Two lines for each, because
+ *  four columns don't fit a phone. */
 function PeopleNumbers({ stats }: { stats: Stats }) {
   const t = useT();
   const editsOf = new Map(stats.edits.map((edits) => [edits.who_id, edits]));
   return (
-    <>
-      <h4>{t("People")}</h4>
-      <table>
-        <thead>
-          <tr>
-            <th>{t("Name")}</th>
-            <th className="n">{t("Devices")}</th>
-            <th>{t("Last active")}</th>
-            <th className="n">{t("Changes")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {stats.people.map((person) => {
-            const edits = editsOf.get(person.id);
-            const isAssistant = person.role === "assistant"; // it has no devices, so its last change counts
-            return (
-              <tr key={person.id}>
-                <td>{person.name}</td>
-                <td className="n">{isAssistant ? "–" : `${person.devices}/${person.max_devices}`}</td>
-                <td>{fmtDate(isAssistant ? (edits?.last ?? null) : person.last_active)}</td>
-                <td className="n">
-                  {edits ? edits.changes : 0}
-                  {edits?.added ? ` (+${edits.added})` : ""}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </>
+    <section>
+      <h3>{t("People")}</h3>
+      <ul className="whodid">
+        {stats.people.map((person) => {
+          const edits = editsOf.get(person.id);
+          const isAssistant = person.role === "assistant"; // it has no devices, so its last change counts
+          const last = isAssistant ? edits?.last : person.last_active;
+          return (
+            <li key={person.id}>
+              <b>
+                <bdi>{person.name}</bdi>
+              </b>
+              <span>
+                {tn(edits?.changes || 0, "{n} change", "{n} changes", { n: count(edits?.changes || 0) })}
+                {edits?.added ? ` · ${tn(edits.added, "{n} added", "{n} added", { n: count(edits.added) })}` : ""}
+              </span>
+              <small>
+                {!isAssistant &&
+                  `${t("{n} of {max} devices", { n: count(person.devices), max: count(person.max_devices) })} · `}
+                {last ? t("last active {when}", { when: apart(moment(last)) }) : t("not here yet")}
+              </small>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
 /** The changes of the last two weeks, a bar for each day. */
-function DayNumbers({ stats: { days } }: { stats: Stats }) {
+function DayNumbers({ stats }: { stats: Stats }) {
   const t = useT();
-  const most = Math.max(1, ...days.map((day) => day.changes));
+  const days = lastDays(stats.days, Date.now());
+  const most = Math.max(...days.map((day) => day.changes));
+  const total = sum(days.map((day) => day.changes));
+  const format = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: "UTC" });
+  const nameOf = (day: string) => format.format(Date.parse(day));
+  const first = nameOf(days[0].day);
+  const last = nameOf(days[days.length - 1].day);
+  const busiest = days.find((day) => day.changes === most)!;
+  const inWords = most
+    ? t("Changes on each day from {first} to {last}. The most were {n}, on {day}.", {
+        first,
+        last,
+        n: count(most),
+        day: nameOf(busiest.day),
+      })
+    : t("No changes from {first} to {last}.", { first, last });
   return (
-    <>
-      <h4>{t("Last 14 days")}</h4>
-      <div className="bars" aria-hidden="true">
+    <section>
+      <h3>{t("Last 14 days")}</h3>
+      {most > 0 && <p className="small most">{t("Most in one day: {n}", { n: count(most) })}</p>}
+      <div className="bars" role="img" aria-label={inWords}>
         {days.map(({ day, changes, blocked }) => (
           <i
             key={day}
-            className={blocked ? "blk" : ""}
-            style={{ height: `${(changes / most) * 100}%` }}
-            title={`${day}: ${changes}`}
+            className={blocked ? "blk" : changes ? "" : "none"}
+            style={{ height: `${(changes / (most || 1)) * 100}%` }}
+            title={`${nameOf(day)}: ${count(changes)}`}
           />
         ))}
       </div>
+      <p className="small ends" aria-hidden="true">
+        <bdi>{first}</bdi>
+        <bdi>{last}</bdi>
+      </p>
       <p className="small">
         {t("{c} changes · {s} sign-ins · {b} refused devices", {
-          c: String(sum(days.map((day) => day.changes))),
-          s: String(sum(days.map((day) => day.signins || 0))),
-          b: String(sum(days.map((day) => day.blocked || 0))),
+          c: count(total),
+          s: count(sum(days.map((day) => day.signins || 0))),
+          b: count(sum(days.map((day) => day.blocked || 0))),
         })}
       </p>
-    </>
+    </section>
   );
 }
 
@@ -155,7 +179,7 @@ export function StatsBody() {
   const makeRoom = () =>
     run(async () => {
       const { freed } = await sure(tripKeys(HERE.id), people.freeSpace);
-      useApp.getState().toast(t("{n} MB are free again", { n: mb(freed) }));
+      useApp.getState().toast(t("{size} are free again", { size: megabytes(freed) }));
       setAsking(false);
       await load();
     });
@@ -171,12 +195,15 @@ export function StatsBody() {
       <PlaceNumbers stats={stats} />
       <PeopleNumbers stats={stats} />
       <DayNumbers stats={stats} />
-      <h4>{t("Storage")}</h4>
+      <h3>{t("Storage")}</h3>
       <p className="small">
-        {t("This trip uses {used} MB of the {max} MB it may.", { used: mb(stats.bytes), max: mb(stats.limit) })}{" "}
-        {tn(stats.photos, "{n} photo", "{n} photos")}
+        {t("This trip uses {used} of the {max} it may.", {
+          used: megabytes(stats.bytes),
+          max: megabytes(stats.limit),
+        })}{" "}
+        {tn(stats.photos, "{n} photo", "{n} photos", { n: count(stats.photos) })}
       </p>
-      <div className="meter">
+      <div className="meter" aria-hidden="true">
         <i style={{ width: `${Math.min(100, (stats.bytes / stats.limit) * 100)}%` }} />
       </div>
       {stats.bytes > 0.8 * stats.limit && (

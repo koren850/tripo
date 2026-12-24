@@ -1,0 +1,29 @@
+// The bar with Save under a long screen of settings. It looks like the one of the place form (.formbar in forms.css), and
+// is there only while there is something to save.
+import type { ReactNode } from "react";
+import { Wrong } from "../people/ui";
+
+/** problem: why it wasn't saved, said beside the button, where one looks. children: more buttons. */
+export const SaveBar = ({
+  id,
+  label,
+  problem,
+  busy,
+  onSave,
+  children,
+}: {
+  id: string;
+  label: string;
+  problem?: string | null;
+  busy: boolean;
+  onSave: () => void;
+  children?: ReactNode;
+}) => (
+  <div className="formbar savebar">
+    <Wrong text={problem || null} />
+    <button type="button" className="btn primary" id={id} disabled={busy} onClick={onSave}>
+      {label}
+    </button>
+    {children}
+  </div>
+);

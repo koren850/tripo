@@ -2,6 +2,7 @@
 import type { FieldRule, TripField } from "../../../../lib/shared.js";
 import { useT } from "../../i18n";
 import type { Edit, Filter } from "./categoryDraft";
+import { RemoveButton } from "./RemoveButton";
 import { Typed } from "./Typed";
 
 const MOST_WORDS = 12;
@@ -30,7 +31,7 @@ export function FilterRow({
   const t = useT();
   return (
     <div className="filtrow form">
-      <div className="row">
+      <div className="onerow">
         <input
           className="emojiin"
           value={filter.emoji}
@@ -44,6 +45,7 @@ export function FilterRow({
         />
         <input
           value={filter.label}
+          dir="auto"
           maxLength={30}
           placeholder={t("Label")}
           aria-label={t("Label")}
@@ -53,11 +55,10 @@ export function FilterRow({
             })
           }
         />
-        <button className="btn small-btn danger" aria-label={t("Remove")} onClick={onRemove}>
-          ✕
-        </button>
+        <RemoveButton name={filter.label} onRemove={onRemove} />
       </div>
       <Typed
+        dir="auto"
         value={filter.tags || []}
         show={(tags) => tags.join(", ")}
         read={wordsIn}
@@ -188,7 +189,7 @@ function RuleFields({
               onValue={(max) => onChange({ key: field.key, min: rule?.min, max })}
             />
           </label>
-          {field.unit && <span className="small">{field.unit}</span>}
+          {field.unit && <bdi className="small">{field.unit}</bdi>}
         </>
       )}
     </div>

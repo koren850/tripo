@@ -20,7 +20,7 @@ export type Category = {
   indoor: boolean;
   about?: string;
   subs: Sub[];
-  tr?: unknown;
+  tr?: Record<string, { name?: string; subs?: Record<string, string> } | undefined>;
 };
 /** A quick filter of the trip's own: a place matches by keyword, by sub-category or by a rule on one of its fields. */
 export type Filter = {
@@ -38,6 +38,24 @@ export type Idea = [emoji: string, word: string];
 export type Draft = { cats: Category[]; filters: Filter[]; quick: string[]; ideas: Idea[]; fields: TripField[] };
 /** Changes a copy of something in the draft. */
 export type Edit<T> = (copy: T) => void;
+/** What each section of the editor gets. change: edits a copy of the draft, which then takes its place. */
+export type SectionProps = { draft: Draft; change: (edit: Edit<Draft>) => void };
+/** As many as the server takes. */
+export const MOST = { categories: 24, fields: 12, filters: 12, ideas: 16 };
+
+/* What an edit does with a list of the draft. */
+/** Add one at the end. */
+export const addTo = <T>(list: T[], item: T) => {
+  list.push(item);
+};
+/** Take out the one at this position. */
+export const removeAt = (list: unknown[], i: number) => {
+  list.splice(i, 1);
+};
+/** Move the one at this position one up (-1) or down (1). */
+export const moveAt = <T>(list: T[], i: number, by: -1 | 1) => {
+  [list[i], list[i + by]] = [list[i + by], list[i]];
+};
 
 /** The search ideas of a trip that has none of its own. */
 const CITY_IDEAS: Idea[] = [

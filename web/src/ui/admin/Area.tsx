@@ -1,69 +1,29 @@
-// Settings → Map area: where the map opens, how far it goes, and the part "Save map offline" saves. A small drawing shows
-// both with the trip's places, and places that would fall outside are named before anything is saved.
+// Settings → Map area: where the map opens, how far it goes, and the part "Save map offline" saves. A small drawing
+// (AreaPicture.tsx) shows both with the trip's places, and places that would fall outside are named before anything is saved.
 import { useMemo, useState } from "react";
 import type { Bounds, LatLng } from "../../../../lib/geo.js";
 import { useApp } from "../../data/store";
-import { categoryColor, isStay, type Place } from "../../lib/places";
+import type { Place } from "../../lib/places";
 import { OfflinePanel } from "../../map/OfflineMap";
 import { planAreas } from "../../map/offline";
 import { field, t as tt, tn, useT } from "../../i18n";
 import { areaOf, around, boxAround, common, middle, offlineSize, outside, union } from "../home/area";
 import { Destination } from "../home/Destination";
-import { mb } from "../home/Move";
+import { AreaPicture } from "./AreaPicture";
 import type { Data } from "./merge";
-import { Trouble, useFields, useSave, useUnsaved } from "./save";
+import { distance, download } from "./numbers";
+import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
 
 /** What is set here. offline: the part that "Save map offline" saves, or null for around the places. */
 type Area = { center: LatLng; bounds: Bounds | null; offline: Bounds | null; city?: string };
-const read = (d: Data): Area => {
-  const bounds = (d.bounds as Bounds) || null;
-  const center = (d.center as LatLng) || (bounds ? middle(bounds) : { lat: 20, lng: 0 });
-  return { center, bounds, offline: (d.offline as { bounds?: Bounds })?.bounds || null };
+const read = (data: Data): Area => {
+  const bounds = (data.bounds as Bounds) || null;
+  const center = (data.center as LatLng) || (bounds ? middle(bounds) : { lat: 20, lng: 0 });
+  return { center, bounds, offline: (data.offline as { bounds?: Bounds })?.bounds || null };
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Kilometres around the centre, for the offline part. */
 const RADII = [2, 4, 7, 12, 20, 35, 60];
-
-/** The area as a drawing, not a map: nothing is fetched for it. Its unit is a degree of latitude; the corner is north-west. */
-function Picture({ area, places }: { area: Area; places: Place[] }) {
-  const t = useT();
-  if (!area.bounds) return null;
-  const [[south, west], [north, east]] = area.bounds;
-  // A degree of longitude gets shorter towards the poles.
-  const narrowing = Math.max(0.1, Math.cos((((south + north) / 2) * Math.PI) / 180));
-  const x = (lng: number) => (lng - west) * narrowing;
-  const y = (lat: number) => north - lat;
-  const width = x(east);
-  const height = y(south);
-  const size = Math.max(width, height * 1.6); // the picture is 1.6 times as wide as high
-  const pad = size * 0.06;
-  const dot = size / 90;
-  const viewBox = [
-    width / 2 - size / 2 - pad,
-    height / 2 - size / 3.2 - pad,
-    size + 2 * pad,
-    size / 1.6 + 2 * pad,
-  ].join(" ");
-  const box = ([[bottom, left], [top, right]]: Bounds, cls: string) => (
-    <rect className={cls} x={x(left)} y={y(top)} width={x(right) - x(left)} height={y(bottom) - y(top)} rx={dot} />
-  );
-  return (
-    <svg
-      className="areapic"
-      viewBox={viewBox}
-      role="img"
-      aria-label={t("The map area with its places, and the part that is saved for offline use")}
-    >
-      {box(area.bounds, "abox")}
-      {area.offline && box(area.offline, "aoff")}
-      {places
-        .filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
-        .map((p, i) => (
-          <circle key={i} cx={x(p.lng!)} cy={y(p.lat!)} r={isStay(p) ? dot * 1.5 : dot} fill={categoryColor(p.cat)} />
-        ))}
-    </svg>
-  );
-}
 
 /** Choices for the offline part, as long as they may be saved: so many km around the centre, but not outside the area. */
 function offlineChoices({ bounds, center }: Area) {
@@ -77,20 +37,21 @@ function offlineChoices({ bounds, center }: Area) {
 }
 /** The size of an offline part that is none of the choices. */
 const sizeText = ({ bytes, fits }: { bytes: number; fits: boolean }) =>
-  fits ? tt("As it is now · about {size} MB", { size: mb(bytes) }) : tt("As it is now: too big to save");
+  fits ? tt("As it is now · about {size}", { size: download(bytes) }) : tt("As it is now: too big to save");
 
 /** Settings → Map area. */
 export function AreaSettings() {
   const t = useT();
-  const s = useSave();
-  const all = useApp((x) => x.places);
-  const trip = useApp((x) => x.trip);
+  const saving = useSave();
+  const all = useApp((s) => s.places);
+  const trip = useApp((s) => s.trip);
+  const inMiles = trip.units === "mi";
   const places = useMemo(() => [...all.values()], [all]);
-  const { f: area, setF: setArea, sent, answered } = useFields(() => read(s.data));
-  const [picking, setPicking] = useState(!s.data.bounds); // another town or region
-  const dirty = !same(area, read(s.data));
+  const { form: area, setForm: setArea, sent, answered } = useFields(() => read(saving.data));
+  const [picking, setPicking] = useState(!saving.data.bounds); // another town or region
+  const dirty = !same(area, read(saving.data));
   const left = area.bounds ? outside(places, area.bounds) : []; // places that the map would leave out
-  useUnsaved(dirty);
+  useAskBeforeLeaving(dirty);
   const saved = useMemo(() => planAreas(places, trip)[0], [places, trip]);
   const sizes = useMemo(() => offlineChoices(area), [area.bounds, area.center]);
   const chosen = sizes.find((size) => same(size.box, area.offline));
@@ -102,17 +63,17 @@ export function AreaSettings() {
   };
   const save = async () => {
     sent();
-    const data = await s.save({
+    const data = await saving.save({
       center: area.center,
       bounds: area.bounds,
       offline: area.offline ? { bounds: area.offline } : null,
-      ...(area.city && !s.data.city ? { city: area.city } : {}),
+      ...(area.city && !saving.data.city ? { city: area.city } : {}),
     });
     if (data) answered(read(data));
   };
   return (
     <div className="form" id="areaForm">
-      <Picture area={area} places={places} />
+      {area.bounds && <AreaPicture bounds={area.bounds} offline={area.offline} places={places} inMiles={inMiles} />}
       {!area.bounds && <p>{t("The map has no area yet, so it shows the whole world.")}</p>}
       {picking ? (
         <>
@@ -175,19 +136,25 @@ export function AreaSettings() {
             {area.offline && !chosen && <option value="own">{sizeText(offlineSize(area.offline))}</option>}
             {sizes.map(({ km, bytes }) => (
               <option key={km} value={km}>
-                {t("{km} km around the centre · about {size} MB", { km, size: mb(bytes) })}
+                {t("{distance} around the centre · about {size}", {
+                  distance: distance(km, inMiles),
+                  size: download(bytes),
+                })}
               </option>
             ))}
           </select>
           <span className="small">{t("Each phone saves it only when its owner presses the button.")}</span>
         </label>
       )}
-      <Trouble s={s} onData={(data, over) => answered({ ...read(data), ...(over ? {} : { city: area.city }) })} />
+      <Trouble
+        saving={saving}
+        onData={(data, over) => answered({ ...read(data), ...(over ? {} : { city: area.city }) })}
+      />
       <button
         type="button"
         className="btn primary"
         id="areaSave"
-        disabled={s.busy || !dirty || !area.bounds}
+        disabled={saving.busy || !dirty || !area.bounds}
         onClick={save}
       >
         {t("Save the area")}

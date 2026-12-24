@@ -1,7 +1,8 @@
 // One of the trip's own place fields in the category editor ("Distance, a number in km, for hikes").
 import type { TripField } from "../../../../lib/shared.js";
 import { tk, useT } from "../../i18n";
-import type { Category, Edit } from "./categoryDraft";
+import { removeAt, type Category, type Edit } from "./categoryDraft";
+import { RemoveButton } from "./RemoveButton";
 import { Typed } from "./Typed";
 
 const TYPE_NAMES: Record<TripField["type"], string> = {
@@ -26,9 +27,10 @@ function Options({
   return (
     <>
       {options.map(([key, label], i) => (
-        <div key={key} className="row subrow">
+        <div key={key} className="onerow">
           <input
             value={label}
+            dir="auto"
             maxLength={30}
             placeholder={t("Option")}
             aria-label={t("Option")}
@@ -38,22 +40,15 @@ function Options({
               })
             }
           />
-          <button
-            className="btn small-btn danger"
-            aria-label={t("Remove")}
+          <RemoveButton
+            name={label}
             disabled={options.length <= 2}
-            onClick={() =>
-              onEdit((copy) => {
-                copy.options!.splice(i, 1);
-              })
-            }
-          >
-            ✕
-          </button>
+            onRemove={() => onEdit((copy) => removeAt(copy.options!, i))}
+          />
         </div>
       ))}
       {options.length < MOST_OPTIONS && (
-        <button className="btn small-btn" onClick={onAdd}>
+        <button type="button" className="btn" onClick={onAdd}>
           + {t("Option")}
         </button>
       )}
@@ -78,9 +73,10 @@ export function PlaceFieldRow({
   const t = useT();
   return (
     <div className="filtrow form fieldrow">
-      <div className="row">
+      <div className="onerow">
         <input
           value={field.label}
+          dir="auto"
           maxLength={30}
           placeholder={t("Label")}
           aria-label={t("Label")}
@@ -90,6 +86,9 @@ export function PlaceFieldRow({
             })
           }
         />
+        <RemoveButton name={field.label} onRemove={onRemove} />
+      </div>
+      <div className="onerow">
         <select
           value={field.type}
           aria-label={t("Type")}
@@ -126,9 +125,6 @@ export function PlaceFieldRow({
             }
           />
         )}
-        <button className="btn small-btn danger" aria-label={t("Remove")} onClick={onRemove}>
-          ✕
-        </button>
       </div>
       {field.type === "choice" && <Options options={field.options || []} onEdit={onEdit} onAdd={onAddOption} />}
       <select

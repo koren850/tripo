@@ -9,20 +9,20 @@ import type { TripCfg } from "../lib/trip";
 import { planAreas } from "../map/offline";
 import { useSavedMap } from "../map/OfflineMap";
 import { locale, t as tt, tk, tn, useT } from "../i18n";
-import { BackBtn } from "./views";
+import { BackBtn } from "./detail/BackBtn";
 import PeopleBody from "./PeopleView";
 import ActivityBody from "./ActivityView";
 import CategoryEditor from "./CategoryEditor";
 import { About } from "./home/About";
-import { mb } from "./home/Move";
 import { dates } from "./home/when";
 import { AreaSettings } from "./admin/Area";
 import { Danger } from "./admin/Danger";
 import { Devices } from "./admin/Devices";
-import { Export, Import, Raw } from "./admin/Files";
+import { ExportScreen, ImportTrip, SettingsAsText } from "./admin/Files";
 import { Languages } from "./admin/Languages";
+import { apart, count, download } from "./admin/numbers";
 import { StatsBody } from "./admin/Stats";
-import { Basics, Cover, Look } from "./admin/Trip";
+import { Basics, Cover, MapStyle } from "./admin/Trip";
 
 type Screen = Exclude<AdminTab, "menu">;
 const TITLES: Record<Screen, string> = {
@@ -86,7 +86,7 @@ export function AdminHead() {
 /** The map area and its offline part, in a few words. bytes: about how big that part is, when it is known. */
 function areaText(hasBounds: boolean, bytes?: number) {
   if (!hasBounds) return tt("Not set: the whole world");
-  return bytes === undefined ? tt("Set") : tt("About {size} MB offline", { size: mb(bytes) });
+  return bytes === undefined ? tt("Set") : tt("About {size} offline", { size: download(bytes) });
 }
 /** How distances are shown. */
 function travelText(travel: TripCfg["travel"]) {
@@ -105,8 +105,8 @@ function useNow(): Partial<Record<Screen, string>> {
   const [area] = planAreas(places.values(), trip);
   const cats = Object.keys(CATS).filter((c) => c !== "stay").length;
   return {
-    trip: [trip.title, dates(trip, locale())].filter(Boolean).join(" · "),
-    cover: `/${HERE.slug}/`,
+    trip: [trip.title, dates(trip, locale())].filter(Boolean).map(apart).join(" · "),
+    cover: apart(`/${HERE.slug}/`),
     area: areaText(!!raw.bounds, area?.estBytes),
     look: [
       trip.mapStyle === "topo" ? tt("Outdoors") : tt("Streets"),
@@ -114,7 +114,7 @@ function useNow(): Partial<Record<Screen, string>> {
       trip.units === "mi" ? tt("Miles") : tt("Kilometres"),
     ].join(" · "),
     cats: tn(cats, "{n} category", "{n} categories"),
-    langs: langs.map((l) => l.name).join(", "),
+    langs: langs.map((l) => apart(l.name)).join(", "),
     people: tn(roster.length, "{n} person", "{n} people"),
     export: tt("The whole trip, or its places for another app"),
     import: places.size ? tt("Fills a trip that has no places") : tt("Fill this trip from an exported file"),
@@ -152,7 +152,12 @@ function Rows() {
                 <b>{t(TITLES[screen])}</b>
                 {now[screen] && <small>{now[screen]}</small>}
               </span>
-              {screen === "history" && unseen > 0 && <em>{unseen}</em>}
+              {screen === "history" && unseen > 0 && (
+                <em className="secbadge">
+                  {count(unseen)}
+                  <span className="vh"> {t("refused sign-ins")}</span>
+                </em>
+              )}
               <i aria-hidden="true" />
             </button>
           </li>
@@ -184,16 +189,16 @@ const SCREENS: Record<Screen, () => ReactNode> = {
   trip: () => <Basics />,
   cover: () => <Cover />,
   area: () => <AreaSettings />,
-  look: () => <Look />,
+  look: () => <MapStyle />,
   cats: () => <CategoryEditor />,
   langs: () => <Languages />,
   people: () => <PeopleBody />,
   online: () => <Devices />,
   history: () => <ActivityBody />,
   stats: () => <StatsBody />,
-  export: () => <Export />,
-  import: () => <Import />,
-  raw: () => <Raw />,
+  export: () => <ExportScreen />,
+  import: () => <ImportTrip />,
+  raw: () => <SettingsAsText />,
   danger: () => <Danger />,
   about: () => <About />,
 };
@@ -216,6 +221,7 @@ export default function AdminBody() {
   // The forms start from the settings as they are: not before those are here.
   if (!loaded) return <div className="status">{t("Loading…")}</div>;
   return (
+    // a-area, a-cats…: the styles of one screen (styles/admin.css)
     <div className={`admin${tab === "menu" ? "" : ` a-${tab}`}`}>{tab === "menu" ? <Rows /> : SCREENS[tab]()}</div>
   );
 }
