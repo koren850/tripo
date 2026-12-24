@@ -59,9 +59,11 @@ function readCursor(cursor) {
   const key = at > 0 ? Number(cursor.slice(0, at)) : NaN;
   return Number.isFinite(key) ? { key, id: /** @type {string} */ (cursor).slice(at + 1) } : null;
 }
-/** By key (the place in the order, or the distance), then by id. */
+/** By key (the place in the order, or the distance), then by id. The key may be NaN: a distance from a spot that is not on
+ *  the earth. */
 function inOrder(a, b) {
-  if (a.key !== b.key) return a.key - b.key;
+  const byKey = a.key - b.key;
+  if (byKey) return byKey;
   if (a.id === b.id) return 0;
   return a.id < b.id ? -1 : 1;
 }
@@ -147,7 +149,7 @@ const EXACT = ["sub", "status", "confidence", "day"]; // the place's field must 
 /** What get_activity can be asked for. */
 const KINDS = ["places", "deleted", "settings"];
 /** What is wrong with the values of list_places' filters, or null: a filter that is dropped or misread would look like one
- *  that found everything, or nothing. a: the arguments without empty ones. */
+ *  that found everything, or nothing. args: the arguments without empty ones. */
 function wrongFilter(db, args, places) {
   for (const key of YES_NO)
     if (args[key] !== undefined && typeof args[key] !== "boolean") return `${key}: true or false (not as a text)`;
@@ -167,7 +169,7 @@ function wrongFilter(db, args, places) {
     wrongNear(args.near)
   );
 }
-/** (What only places have is right too: a category the trip no longer has.) */
+/** What is wrong with cat or sub, or null. A category the trip no longer has is right while a place still has it. */
 function wrongCategory(categories, { cat, sub }, places) {
   const isUsed = (field, value) => places.some((place) => place[field] === value);
   if (cat && cat !== "trip" && !Object.hasOwn(categories, cat) && !isUsed("cat", cat))
@@ -179,7 +181,7 @@ function wrongCategory(categories, { cat, sub }, places) {
   if (subs.includes(sub)) return null;
   return `sub: ${subs.length ? `one of ${subs.join(", ")}` : "this category has none"}`;
 }
-/** (And a language the trip stopped using.) */
+/** The same for a language: one the trip stopped using is right while a place still has it. */
 function wrongLanguage(db, lang, places) {
   if (!lang) return null;
   const langs = ["en", ...list(db, "i18n").map((row) => row.id)];
@@ -196,7 +198,7 @@ function wrongNear(near) {
   return isRight ? null : "near: {lat, lng} as numbers, and km (a number above 0) if you want a limit";
 }
 
-/** Whether a place fits list_places' filters. personId: who `for` names; near: only with a km limit. */
+/** Whether a place fits list_places' filters. personId: who `for` names. near: filters only when it has km. */
 function fitsFilters(place, args, { personId, near }) {
   const isInCategory = place.cat === args.cat || (args.cat === "stay" && place.cat === "trip");
   if (args.cat && !isInCategory) return false;
