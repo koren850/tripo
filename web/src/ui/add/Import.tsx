@@ -29,6 +29,12 @@ function some(names: string[]) {
   return rest > 0 ? tn(rest, "{names} and {n} more", "{names} and {n} more", { names: first }) : first;
 }
 
+/** Which of the three screens is shown: choosing a file, looking at what is in it, or what was added. */
+function stepOf(isDone: boolean, isOpen: boolean) {
+  if (isDone) return "done";
+  return isOpen ? "look" : "choose";
+}
+
 /** "Import places from a file", from choosing it to saving. */
 export default function Import() {
   const t = useT();
@@ -50,7 +56,7 @@ export default function Import() {
   const owner = useApp((s) => s.role === "owner");
   const input = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const step = done ? "done" : open ? "look" : "choose";
+  const step = stepOf(!!done, !!open);
   const seen = useRef(step);
   // Another step is another screen: start at its top, also for a screen reader.
   useEffect(() => {
@@ -69,9 +75,9 @@ export default function Import() {
       const { cat, places } = useApp.getState();
       if (!here.current) return; // left meanwhile
       if (!got.places.length) throw new ImportError("empty");
-      const { rows, cats, count } = plan(got.places, places, firstCategory("", cat));
-      setCats(cats);
-      setOpen({ ...got, file: file.name, rows, count });
+      const planned = plan(got.places, places, firstCategory("", cat));
+      setCats(planned.cats);
+      setOpen({ ...got, file: file.name, rows: planned.rows, count: planned.count });
     } catch (e) {
       setWrong(t(e instanceof ImportError ? WRONG[e.code] : WRONG.broken));
     }

@@ -22,6 +22,9 @@ type Doc = Record<string, unknown>;
 /** The texts of a place (all in TR_FIELDS). Editing them in another language than the place was written in saves a translation. */
 const TEXTS = ["name", "about", "hours", "tips", "notes", "bookHow"] as const;
 
+/** The language a place was written in. */
+export const languageOf = (place: Place) => place.srcLang || "en";
+
 /** The category that new places start in. asked: the one the form was opened for ("": none), also a stay. open: that of the
  *  open list, never a stay. */
 export function firstCategory(asked: string, open: string) {
@@ -168,8 +171,8 @@ const kindFields = (form: Form): Doc =>
         bookRef: form.bookRef.trim() || null,
       };
 
-/** What a set of form values stands for: to save, and (for the opened values) to compare with. Apart: the texts, which may
- *  be a translation, the trip's own fields, and the rest. */
+/** What a set of form values stands for: to save, and (for the opened values) to compare with. In three parts: the texts,
+ *  which may be a translation; `own`, the trip's own fields; and `body`, the rest. */
 function toSave({ f: form, ll: position, img, extra }: Values, id: string | null) {
   const isStay = form.cat === "stay";
   const texts = Object.fromEntries(TEXTS.map((key) => [key, form[key].trim()])) as Record<string, string>;
@@ -257,9 +260,6 @@ export function buildPatch({
   }
   return Object.assign(patch, listChanges(listsOf(start, opened, now)));
 }
-
-/** The language a place was written in. */
-export const languageOf = (place: Place) => place.srcLang || "en";
 
 /** The document of a new place, without what is empty. note: said on it until someone has checked it (not on a stay). */
 export function buildNewPlace({

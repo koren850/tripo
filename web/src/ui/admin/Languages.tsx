@@ -7,7 +7,7 @@ import { packTexts } from "../../i18n/packs";
 import { own } from "../../lib/own";
 import { useUnsaved } from "./save";
 
-/** The most texts that are shown at once. */
+/** The most texts that are shown at once. (The line under them says this number too.) */
 const SHOWN = 200;
 
 /** The form for a language the trip doesn't have yet. onCancel: only when there is another one to go back to. */

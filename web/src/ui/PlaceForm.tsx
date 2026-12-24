@@ -54,10 +54,11 @@ export function FormHead() {
         <h2 style={{ textAlign: "end" }}>{t("Import places")}</h2>
       </>
     );
+  const newTitle = stay ? t("Where you stay") : t("New place");
   return (
     <>
       <BackBtn label={t("Back")} />
-      <h2 style={{ textAlign: "end" }}>{id ? t("Edit place") : stay ? t("Where you stay") : t("New place")}</h2>
+      <h2 style={{ textAlign: "end" }}>{id ? t("Edit place") : newTitle}</h2>
     </>
   );
 }
@@ -149,15 +150,9 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const [moreOpen, setMoreOpen] = useState(!!draft && hasDetails(first));
   const isStay = form.cat === "stay";
   const values: Values = { f: form, guests, forList: goodFor, ll: position, img, imgs, extra };
-  const { dirty, state, settle } = useFormDraft({ id, start, language }, values, opened, uploading > 0);
-  const photos = usePhotoUploads({
-    subject: { id, start, language },
-    values,
-    draft: state,
-    setImg,
-    setImgs,
-    setUploading,
-  });
+  const subject = { id, start, language };
+  const { dirty, state, settle } = useFormDraft(subject, values, opened, uploading > 0);
+  const photos = usePhotoUploads({ subject, values, draft: state, setImg, setImgs, setUploading });
 
   // What a search result filled in gives way to the next result's; what the person typed or chose stays.
   const filled = useRef({ name: "", address: "", catChosen: !id && !!useApp.getState().formCat });
@@ -208,7 +203,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
 
   /** What stands in the way of saving is said and gets the focus, one thing at a time. true: there was something. */
   const saidWhatIsWrong = () => {
-    const focus = (field: string) => document.getElementById(`f-${field}`)?.focus();
+    const focus = (input: string) => document.getElementById(`f-${input}`)?.focus();
     const sayDate = (found: Slip) => {
       setSlip(found);
       focus(found.at);
@@ -237,23 +232,24 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     return halfPlan ? sayDate({ at: halfPlan, why: "half" }) : false;
   };
 
-  const saveEdit = (id: string) => {
-    const stored = useApp.getState().places.get(id);
+  const saveEdit = (placeId: string) => {
+    const stored = useApp.getState().places.get(placeId);
     // A place that isn't there: a new one that was refused takes the change along to "Not saved"; for one that was deleted, the form keeps it.
-    const refused = !stored && useApp.getState().rejected.some((r) => r.kind === "create" && r.id === id);
+    const refused = !stored && useApp.getState().rejected.some((r) => r.kind === "create" && r.id === placeId);
     if (!stored && !refused) {
       toast(t("That place was deleted on another phone, so your change wasn’t saved."));
       return;
     }
-    const patch = buildPatch({ id, start, stored, opened, now: values, language });
+    const patch = buildPatch({ id: placeId, start, stored, opened, now: values, language });
     const isEmpty = !Object.keys(patch).length;
-    if (!isEmpty && !db.patchPlace(id, patch, start)) return; // not allowed (any more), and said so: the form stays
+    if (!isEmpty && !db.patchPlace(placeId, patch, start)) return; // not allowed (any more), and said so: the form stays
     settle();
     if (refused) useApp.setState({ view: "list", sel: null, picking: null });
-    else useApp.getState().closeForm(id);
+    else useApp.getState().closeForm(placeId);
     if (isEmpty) toast(t("No changes"));
     else toast(refused ? t("A change couldn’t be saved.") : t("Saved"));
   };
+
   const saveNew = () => {
     const newId = "u-" + crypto.randomUUID();
     const note = t("Added by us, not verified yet.");
@@ -262,6 +258,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     useApp.getState().closeForm(newId);
     toast(position ? t("Saved") : t("Saved. Add a pin so it shows on the map"));
   };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (uploading) return; // a photo is still uploading: saving now would leave it out

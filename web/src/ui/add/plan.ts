@@ -91,8 +91,8 @@ export function toSave(
   });
   return list.map(([id, body]) => [`${id}-${list.length}`, body]);
 }
-/** of: how many it had. Fewer are here when some were deleted, or are still being sent by the phone that added them.
- *  The imports whose places are (partly) still on the map, the latest first. */
+/** The imports whose places are (partly) still on the map, the latest first.
+ *  of: how many it had. Fewer are here when some were deleted, or are still being sent by the phone that added them. */
 export function imports(places: Map<string, Place>) {
   const by = new Map<string, { batch: string; of: number; ids: string[]; names: string[]; at: number }>();
   for (const [id, p] of places) {
