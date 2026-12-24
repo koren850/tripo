@@ -8,7 +8,7 @@ import { useApp } from "../../data/store";
 import { refresh } from "../../data/sync";
 import { catName, catOf, col, isStay } from "../../lib/places";
 import { tripTitle } from "../../lib/trip";
-import { field, locale, tn, useT } from "../../i18n";
+import { field, locale, t as tt, tn, useT } from "../../i18n";
 import { Problem, call, tripKeys } from "../people/api";
 import { sure } from "../people/sure";
 import { Wrong, until, useWork } from "../people/ui";
@@ -25,16 +25,16 @@ export function Export() {
   const places = useApp((s) => s.places);
   const [stays, setStays] = useState(false);
   const list = [...places.values()].filter((p) => stays || !isStay(p));
-  const there = list.filter((p) => p.lat != null && p.lng != null);
+  const withPin = list.filter((p) => p.lat != null && p.lng != null);
   const pins = (): Pin[] =>
-    there.map((p) => {
-      const c = col(p.cat);
+    withPin.map((p) => {
+      const color = col(p.cat);
       return {
         name: field(p, "name"),
         lat: p.lat,
         lng: p.lng,
         cat: catName(catOf(p.cat)),
-        color: c.startsWith("#") ? c : undefined,
+        color: color.startsWith("#") ? color : undefined, // (not a colour of the app's own style)
         about: field(p, "about"),
         tips: field(p, "tips"),
         hours: field(p, "hours"),
@@ -60,7 +60,7 @@ export function Export() {
           type="button"
           className="btn"
           id="exportKml"
-          disabled={!there.length}
+          disabled={!withPin.length}
           onClick={() =>
             saveFile(kml(pins(), tripTitle()), fileName(HERE.slug, "kml"), "application/vnd.google-earth.kml+xml")
           }
@@ -71,19 +71,65 @@ export function Export() {
           type="button"
           className="btn"
           id="exportGeo"
-          disabled={!there.length}
+          disabled={!withPin.length}
           onClick={() => saveFile(geoJson(pins()), fileName(HERE.slug, "geojson"), "application/geo+json")}
         >
           GeoJSON
         </button>
       </div>
       <p className="small">
-        {tn(there.length, "{n} place", "{n} places")}
-        {list.length > there.length
-          ? ` · ${tn(list.length - there.length, "{n} has no position and is left out", "{n} have no position and are left out")}`
+        {tn(withPin.length, "{n} place", "{n} places")}
+        {list.length > withPin.length
+          ? ` · ${tn(list.length - withPin.length, "{n} has no position and is left out", "{n} have no position and are left out")}`
           : ""}
       </p>
     </>
+  );
+}
+
+/** A key for one import into this trip. until: when it ends. */
+type ImportToken = { token: string; until: number };
+/** Ask the server for one, with the owner's passkey. */
+const askForToken = () =>
+  sure(tripKeys(HERE.id), () => call<ImportToken>("POST", `/t/${HERE.id}/api/import/token`, {})).catch((e) => {
+    throw e instanceof Problem && e.code === "exists"
+      ? new Problem("said", tt("This trip has places already. A file can only go into an empty trip."))
+      : e;
+  });
+
+/** What came in with a file. */
+function Imported({ result }: { result: ImportResult }) {
+  const t = useT();
+  return (
+    <div role="status" id="imported">
+      <h3>{result.alreadyImported ? t("This file is already here") : t("Everything is in")}</h3>
+      {result.alreadyImported && (
+        <p>
+          {t("It was brought into this trip on {when}. Nothing was sent now; these are the numbers of that day.", {
+            when: new Intl.DateTimeFormat(locale(), { dateStyle: "long", timeStyle: "short" }).format(
+              new Date(result.alreadyImported),
+            ),
+          })}
+        </p>
+      )}
+      <p>
+        {[
+          tn(result.places, "{n} place", "{n} places"),
+          tn(result.media, "{n} photo file", "{n} photo files"),
+          tn(result.history, "{n} line of history", "{n} lines of history"),
+        ].join(" · ")}
+      </p>
+      {!result.alreadyImported && (
+        <p>
+          {t("You are {name} now, the owner in the file. The others need an invitation each: Settings → People.", {
+            name: result.owner.name,
+          })}
+        </p>
+      )}
+      <button type="button" className="btn primary" onClick={() => useApp.getState().setView("list")}>
+        {t("Show the map")}
+      </button>
+    </div>
   );
 }
 
@@ -93,11 +139,11 @@ export function Import() {
   const importing = useApp((s) => s.importing);
   const full = useApp((s) => s.places.size > 0) && !importing;
   const { busy, problem, run } = useWork();
-  const key = useWork();
+  const key = useWork(); // the same, for making a key
   const [file, setFile] = useState<Archive | null>(null);
   const [photos, setPhotos] = useState({ done: 0, total: 0 });
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [token, setToken] = useState<{ token: string; until: number } | null>(null);
+  const [token, setToken] = useState<ImportToken | null>(null);
   const bring = async () => {
     const r = await run(() => importTrip(HERE.id, file!, setPhotos).catch(said));
     if (r) {
@@ -106,50 +152,8 @@ export function Import() {
       refresh();
     }
   };
-  const makeToken = async () =>
-    setToken(
-      await key.run(() =>
-        sure(tripKeys(HERE.id), () =>
-          call<{ token: string; until: number }>("POST", `/t/${HERE.id}/api/import/token`, {}),
-        ).catch((e) => {
-          throw e instanceof Problem && e.code === "exists"
-            ? new Problem("said", t("This trip has places already. A file can only go into an empty trip."))
-            : e;
-        }),
-      ),
-    );
-  if (result)
-    return (
-      <div role="status" id="imported">
-        <h3>{result.alreadyImported ? t("This file is already here") : t("Everything is in")}</h3>
-        {result.alreadyImported && (
-          <p>
-            {t("It was brought into this trip on {when}. Nothing was sent now; these are the numbers of that day.", {
-              when: new Intl.DateTimeFormat(locale(), { dateStyle: "long", timeStyle: "short" }).format(
-                new Date(result.alreadyImported),
-              ),
-            })}
-          </p>
-        )}
-        <p>
-          {[
-            tn(result.places, "{n} place", "{n} places"),
-            tn(result.media, "{n} photo file", "{n} photo files"),
-            tn(result.history, "{n} line of history", "{n} lines of history"),
-          ].join(" · ")}
-        </p>
-        {!result.alreadyImported && (
-          <p>
-            {t("You are {name} now, the owner in the file. The others need an invitation each: Settings → People.", {
-              name: result.owner.name,
-            })}
-          </p>
-        )}
-        <button type="button" className="btn primary" onClick={() => useApp.getState().setView("list")}>
-          {t("Show the map")}
-        </button>
-      </div>
-    );
+  const makeToken = async () => setToken(await key.run(askForToken));
+  if (result) return <Imported result={result} />;
   return (
     <>
       <p className="small">
