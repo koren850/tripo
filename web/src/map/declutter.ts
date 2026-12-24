@@ -1,7 +1,7 @@
 // Which places get a full pin when many lie close together, and what a finger hits. The places that matter most to the trip
 // keep their pin; one that would lie on a more important pin, on a stay or on the open place becomes a dot. Zooming in turns
 // dots back into pins. Only distances between places count, so moving the map changes nothing. Pure maths, in pixels:
-// drawing and hit-testing (MapView.tsx) both work from what arrange() returns, so what you see is what you tap.
+// drawing and hit-testing (pinLayer.ts) both work from what arrange() returns, so what you see is what you tap.
 
 /** A place on the map: x, y is the spot itself (a pin's tip), size the diameter of its pin's head. */
 export type Spot = { x: number; y: number; size: number };

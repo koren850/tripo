@@ -36,6 +36,7 @@ const fixedBy = ({ marker }: Drawn): Fixed => ({
   labelY: -60,
 });
 
+/** Draws them again when one is new, changed or expired. */
 export function useMeetPins(parts: MapParts) {
   const meets = useApp((s) => s.meets);
   const trip = useApp((s) => s.trip);

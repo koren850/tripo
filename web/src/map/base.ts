@@ -1,5 +1,5 @@
 // The drawn map under the pins: MapLibre, moved by Leaflet through its adapter. This file and MapLibre load on their own,
-// after the list is on screen (MapView imports it when the page is idle). If it fails, pins and list work without it.
+// after the list is on screen (drawnMap.ts imports it when the page is idle). If it fails, pins and list work without it.
 import L from "leaflet";
 import { addProtocol, setWorkerUrl, type Map as GLMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";

@@ -27,6 +27,7 @@ function addDot(map: L.Map, at: L.LatLng, accuracy: number) {
   };
 }
 
+/** Draws the dot, follows it, and turns the location back on if it was on last time. */
 export function useMyLocation(parts: MapParts) {
   const pos = useLoc((s) => s.pos);
   const follow = useLoc((s) => s.follow);

@@ -2,8 +2,9 @@
 // into a small canvas once, a "sprite": copying that is much faster than drawing the SVG again for every pin.
 import { CATS, catOf, col } from "../lib/places";
 
-/** The size of a pin's head, in pixels: small when zoomed out, and for places that are done. */
+/** The size of a pin's head in pixels when zoomed out, and for places that are done. */
 export const SMALL = 22;
+/** The size of the others. */
 export const BIG = 30;
 /** Places that are done. */
 export const DONE_GREY = "#6b7280";

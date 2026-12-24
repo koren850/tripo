@@ -10,6 +10,7 @@ import type { Fixed } from "./parts";
 
 /** The houses that are drawn, by the stay's id. sameSpot: the other stays on the spot of this one. */
 export type Stays = { drawn: Map<string, Drawn>; sameSpot: (id: string) => string[] };
+/** Before any is drawn. */
 export const noStays = (): Stays => ({ drawn: new Map(), sameSpot: () => [] });
 
 /** Puts one house on the map. sleepers: the names under a house that isn't the viewer's. */

@@ -7,6 +7,7 @@ import { arrange, hit, type Mark, type Taken } from "./declutter";
 import type { Fixed, MapParts, Pin } from "./parts";
 import { BIG, DONE_GREY, SMALL, drawDot, palette, sprite } from "./sprites";
 
+/** What the rest of the map may ask of the canvas. */
 export type PinLayer = {
   /** Draw them again: the places, what is fixed, or the colours changed. */
   paint(): void;

@@ -2,6 +2,7 @@
 // file's own and fetches nothing, so a file can't do anything but be read. Names of tags and attributes come without their
 // namespace and in small letters: <gx:Track> is "track".
 
+/** One tag of a file. text: what stands directly in it, all in one. */
 export type Tag = { tag: string; attributes: Record<string, string>; children: Tag[]; text: string };
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
