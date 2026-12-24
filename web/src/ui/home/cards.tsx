@@ -73,7 +73,9 @@ export function TripCard({ trip, first, onMore }: { trip: HomeItem; first?: bool
         <Scene kind={trip.preset} color={colorOf(trip)} />
         <span className="tbody">
           {time && <span className={`tbadge${time.now ? " now" : ""}`}>{time.text}</span>}
-          <b className="tname">{name || t("A trip")}</b>
+          <b className="tname" dir="auto">
+            {name || t("A trip")}
+          </b>
           {facts && <span className="tfacts">{facts}</span>}
           <span className="tmeta">
             <Reach trip={trip} />
@@ -93,7 +95,7 @@ export function TripLine({
   children,
 }: {
   trip: HomeItem;
-  note?: string;
+  note?: ReactNode;
   onMore?: () => void;
   children?: ReactNode;
 }) {
@@ -101,7 +103,9 @@ export function TripLine({
     <>
       <Scene kind={trip.preset} color={colorOf(trip)} />
       <span>
-        <b>{nameOf(trip)}</b>
+        <b>
+          <bdi>{nameOf(trip)}</bdi>
+        </b>
         {note && <small>{note}</small>}
       </span>
     </>

@@ -2,8 +2,9 @@
 // the person says so (web/src/lib/geocode.ts).
 import { useId, useRef, useState } from "react";
 import { GeocodeError, search, type Found } from "../../lib/geocode";
-import { tk, useT } from "../../i18n";
+import { tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
+import { Wrong } from "../people/ui";
 
 const WHY: Record<GeocodeError["code"], string> = {
   offline: tk("Searching needs a connection."),
@@ -59,7 +60,7 @@ export function Destination({
           go();
         }}
       >
-        <label htmlFor={id} className="vh">
+        <label htmlFor={id} className="sr">
           {label}
         </label>
         <input
@@ -85,12 +86,9 @@ export function Destination({
             {t("Nothing found for “{q}”. Check the spelling, or try a bigger place nearby.", { q: found.q })}
           </p>
         )}
+        {!busy && !!found?.list.length && <p className="sr">{tn(found.list.length, "{n} result", "{n} results")}</p>}
       </div>
-      {problem && (
-        <p className="pwrong" role="alert">
-          {t(problem)}
-        </p>
-      )}
+      <Wrong text={problem && t(problem)} />
       {!busy && !!found?.list.length && (
         <ul className="destlist" aria-label={t("Search results")}>
           {found.list.map((x, i) => (
@@ -98,8 +96,14 @@ export function Destination({
               <button type="button" onClick={() => onPick(x)}>
                 <Icon n="pin" size={20} />
                 <span>
-                  <b>{x.name}</b>
-                  {x.address && <small>{x.address}</small>}
+                  <b>
+                    <bdi>{x.name}</bdi>
+                  </b>
+                  {x.address && (
+                    <small>
+                      <bdi>{x.address}</bdi>
+                    </small>
+                  )}
                 </span>
               </button>
             </li>

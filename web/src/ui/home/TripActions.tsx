@@ -7,7 +7,8 @@ import { OwnerRecovery, hostKeys, sure } from "../people";
 import { Dialog } from "../people/sure";
 import { TRASH_DAYS, site } from "./api";
 import { nameOf } from "./cards";
-import { DeleteTrip, ExportTrip } from "./Move";
+import { DeleteTrip } from "./DeleteTrip";
+import { ExportTrip } from "./ExportTrip";
 import type { HomeItem } from "./useTrips";
 
 /** Does `work`, says `done` or what went wrong, and loads the lists again. True when it worked. */

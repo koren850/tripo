@@ -11,33 +11,23 @@ import {
   emptyTrip,
   freshHost,
   invite,
+  keyDevice,
   must,
   ok,
   open,
   press,
   sampleTrip,
+  signInAs,
   sleep,
   until,
 } from "./helpers.mjs";
 
 const path = (d) => new URL(d.p.url()).pathname;
 const hash = (d) => new URL(d.p.url()).hash;
-/** A phone that can make and use passkeys, as in test/passkeys.mjs. */
-async function withKeys(d) {
-  const cdp = await d.ctx.newCDPSession(d.p);
-  await cdp.send("WebAuthn.enable");
-  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  return Object.assign(d, { forgetKeys: () => cdp.send("WebAuthn.clearCredentials", { authenticatorId }) }); // it holds three at most
-}
+/** This phone's passkeys are gone: the browser's stand-in holds three at most. */
+const forgetKeys = async (d) => {
+  for (const key of await d.keys()) await d.lose(key);
+};
 /** The place search answers with an invented town that has an extent, as Photon does for towns. */
 const TOWN = {
   type: "Feature",
@@ -186,6 +176,32 @@ ok(
   "a stranger can't start a trip: the page asks for the host's passkey",
   (await S.has(".getin .btn")) && !(await S.count(".destq")),
 );
+await S.p.goto(`${BASE}/#`);
+await S.p.reload();
+await S.has(".getin #incode");
+await S.p.keyboard.press("End");
+ok(
+  "the keys scroll the page at once, before anything in it was pressed",
+  await S.until(() => document.querySelector(".homepage").scrollTop > 100),
+);
+await S.p.locator(".footlang select").selectOption("sk");
+ok(
+  "a stranger can choose another language, by its own name",
+  (await S.until(() => document.documentElement.lang === "sk")) &&
+    (await S.says(".footlang option:checked", "Slovenčina")) &&
+    (await S.says(".homefoot a", "O tejto stránke")),
+);
+await S.p.reload();
+ok("the language is kept", await S.says(".homefoot a", "O tejto stránke"));
+await S.p.locator(".footlang select").selectOption("en");
+await S.click("#about");
+ok(
+  "About starts at its top, names itself in the browser's tab, and leads to the guide and the code",
+  (await S.until(() => document.activeElement?.tagName === "H1" && !document.querySelector(".homepage").scrollTop)) &&
+    /^About this site/.test(await S.p.title()) &&
+    (await S.count('.about a[href$="/docs/GUIDE.md"]')) === 1,
+  await S.p.title(),
+);
 await S.ctx.close();
 
 const M = await open(one, "mia");
@@ -252,7 +268,7 @@ ok("without a connection at first: trying again helps", (await M.gone(".offnote"
 await M.ctx.close();
 
 /* ---------- the host makes a trip on a phone ---------- */
-const H = await withKeys(await device({ who: "the host", model: "iPhone 15", acceptDownloads: true }));
+const H = await keyDevice("the host", { model: "iPhone 15", acceptDownloads: true });
 const host = await freshHost();
 await H.ctx.addCookies(
   [...host.jar].map(([name, value]) => ({
@@ -278,6 +294,8 @@ await H.p.keyboard.press("Enter");
 ok("a search that finds nothing says so", await H.says(".dest", "Nothing found"));
 await H.p.fill(".destq", "Vila Exemplo");
 await H.p.keyboard.press("Enter");
+await H.has(".destlist");
+ok("a search says how many it found", await H.says(".dest [role=status]", "1 result"));
 await H.clickText(".destlist button", /Vila Exemplo/);
 ok("choosing a destination goes on to the dates", (await H.has("input[type=date]")) && hash(H) === "#new/when");
 await H.p.locator("input[type=date]").first().fill("2030-06-10");
@@ -305,6 +323,17 @@ await H.click(".btn.big");
 await H.has(".style");
 ok("each style has its picture", (await H.count(".style .scene")) === 5);
 await H.click('.style input[value="nature"]');
+ok("the chosen kind is marked", (await H.has(".style.on input:checked")) && (await H.count(".style.on")) === 1);
+ok(
+  "the bar with Next is flush with the lower edge, and the last kind ends above it",
+  await H.until(() => {
+    const page = document.querySelector(".homepage");
+    page.scrollTop = page.scrollHeight;
+    const bar = document.querySelector(".stickygo").getBoundingClientRect();
+    const last = [...document.querySelectorAll(".style")].at(-1).getBoundingClientRect();
+    return Math.abs(bar.bottom - innerHeight) < 1 && last.bottom < bar.top;
+  }),
+);
 await H.click(".btn.big");
 await H.has("#newname");
 ok("a name is suggested", (await H.p.inputValue("#newname")) === "Vila Exemplo 2030", await H.p.inputValue("#newname"));
@@ -430,7 +459,7 @@ ok(
   (await H.texts("#starter li")).join(" | "),
 );
 await H.clickText("#starter button", /Invite the others/);
-ok("a first step leads to where it is done", await H.has(".addperson, #assistants"));
+ok("a first step leads to where it is done", await H.has("#invitePerson"));
 await H.back();
 ok("Back from a first step leads to the list again", await H.has("#starter"));
 
@@ -578,7 +607,7 @@ ok(
     (await H.count("#still")) === 1,
 );
 must(await (await freshHost()).call("DELETE", `/api/trips/${half.id}`));
-await H.forgetKeys();
+await forgetKeys(H);
 
 // a file that stopped, whose owner no longer has it
 const E = await emptyTrip({ name: "Half a file", owner: "Olga" });
@@ -699,8 +728,21 @@ ok(
   (await H.has(".people .devs li")) && /What happened lately/.test(await H.text(".people")),
 );
 
+const invented = (id) => ({ id, label: `Phone ${id}`, created_at: 1, last_used: null });
+await H.ctx.route("**/api/host/passkeys", (r) => r.fulfill({ json: { passkeys: [invented("a"), invented("b")] } }));
+await H.p.reload();
+await H.click("#passkey-a");
+ok(
+  "before the host's passkey is removed it says that the other devices are signed out",
+  await H.says(".people .rollbox", "Your other devices are signed out as host."),
+);
+await H.ctx.unroute("**/api/host/passkeys");
+
 /* ---------- the owner: export, import key, import ---------- */
-const A = await withKeys(await open(one, "anna", { model: "Desktop Chrome", acceptDownloads: true }));
+const A = await keyDevice("anna", { model: "Desktop Chrome", acceptDownloads: true });
+A.trip = one;
+await signInAs(A, "anna");
+await A.loaded();
 await A.p.goto(`${BASE}/${one.slug}/#settings`);
 ok("the address with #settings opens the settings", (await A.has("#at-export")) && hash(A) === "");
 await A.click("#at-export");
@@ -822,7 +864,7 @@ ok(
 
 // a new, empty trip: the key works, once
 await lastStep(H);
-await H.forgetKeys();
+await forgetKeys(H);
 ok(
   "the next new trip starts empty",
   (await H.p.inputValue("#newname")) === "" && (await H.says(".preview", "No dates yet")),

@@ -1,14 +1,16 @@
 // "New trip" in four short steps: where, when, what kind, and a name. Each step is a place in the browser's history, so
 // the phone's back button goes one step back, and what was typed survives a reload. Ends in Build.tsx.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PRESETS, presetConfig } from "../../../../lib/presets.js";
 import type { Found } from "../../lib/geocode";
 import { locale, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
+import { Wrong } from "../people/ui";
 import { areaOf } from "./area";
 import { Build, type Plan } from "./Build";
 import { Destination } from "./Destination";
 import { COLORS, Scene, colorFor } from "./Scene";
+import { Step } from "./Step";
 import { dates, dayAfter, daysBetween, today } from "./when";
 
 /** What was typed so far. style: the template (lib/presets.js). named: they typed the name themselves, so it isn't suggested
@@ -69,51 +71,6 @@ export function planOf(d: Draft): Plan {
       },
     },
   };
-}
-
-/** The steps' common frame. The heading takes the focus, so that a screen reader starts there. */
-export function Step({
-  title,
-  lead,
-  at,
-  of,
-  onBack,
-  children,
-}: {
-  title: string;
-  lead?: string;
-  at?: number;
-  of?: number;
-  onBack: () => void;
-  children: ReactNode;
-}) {
-  const t = useT();
-  const h = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    scrollTo(0, 0);
-    if (!document.activeElement?.matches("input")) h.current?.focus();
-  }, [title]);
-  return (
-    <section className="step">
-      <div className="stepbar">
-        <button type="button" className="back" onClick={onBack}>
-          <Icon n="back" size={18} /> {t("Back")}
-        </button>
-        {of && (
-          <span className="dots" role="img" aria-label={t("Step {n} of {total}", { n: at!, total: of })}>
-            {Array.from({ length: of }, (_, i) => (
-              <i key={i} className={i < at! ? "on" : ""} />
-            ))}
-          </span>
-        )}
-      </div>
-      <h1 ref={h} tabIndex={-1}>
-        {title}
-      </h1>
-      {lead && <p className="lead">{lead}</p>}
-      {children}
-    </section>
-  );
 }
 
 /** The last day, when the first one changes to `to`. If that is after the last day, the trip moves and stays as long as it
@@ -222,8 +179,14 @@ function WhereStep({ draft, set, next, onBack }: StepProps) {
         <div className="picked">
           <Icon n="check" size={20} />
           <span>
-            <b>{draft.place.name}</b>
-            {draft.place.address && <small>{draft.place.address}</small>}
+            <b>
+              <bdi>{draft.place.name}</bdi>
+            </b>
+            {draft.place.address && (
+              <small>
+                <bdi>{draft.place.address}</bdi>
+              </small>
+            )}
           </span>
           <button type="button" className="btn primary" onClick={() => next("when")}>
             {t("Next")}
@@ -251,7 +214,6 @@ function WhenStep({ draft, set, next, onBack }: StepProps) {
   const wrong = !!start && !!end && end < start;
   const length = start && end && !wrong ? daysBetween(start, end) + 1 : 0;
   const note = () => {
-    if (wrong) return t("The last day is before the first.");
     if (!length) return t("You can change this later.");
     return (
       <>
@@ -275,8 +237,9 @@ function WhenStep({ draft, set, next, onBack }: StepProps) {
         }}
       >
         <DateFields start={start} end={end} onChange={set} />
-        <p className={wrong ? "pwrong" : "small"} role="status">
-          {note()}
+        <Wrong text={wrong ? t("The last day is before the first.") : null} />
+        <p className="small" role="status">
+          {!wrong && note()}
         </p>
         <button className="btn primary big" disabled={wrong}>
           {start ? t("Next") : t("I don’t know yet")}
@@ -304,9 +267,9 @@ function StyleStep({ draft, set, next, onBack }: StepProps) {
         }}
       >
         <fieldset className="styles">
-          <legend className="vh">{t("What kind of trip?")}</legend>
+          <legend className="sr">{t("What kind of trip?")}</legend>
           {Object.entries(PRESETS).map(([key, preset]) => (
-            <label key={key} className="style">
+            <label key={key} className={`style${draft.style === key ? " on" : ""}`}>
               <input
                 type="radio"
                 name="style"
@@ -351,7 +314,7 @@ function NameStep({ draft, set, onBack, onReady }: StepProps & { onReady: (final
         <div className="preview">
           <Scene kind={draft.style} color={colorFor(name.trim())} />
           <div>
-            <b>{name.trim() || t("Trip name")}</b>
+            <b dir="auto">{name.trim() || t("Trip name")}</b>
             <small>
               {[draft.place?.name, dates(draft, locale())].filter(Boolean).join(" · ") || t("No dates yet")}
             </small>

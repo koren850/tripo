@@ -4,20 +4,25 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { known } from "../../data/here";
 import { useApp } from "../../data/store";
-import { tn, useT } from "../../i18n";
+import { tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Logo } from "../Tripo";
 import { HostSecurity, HostSignIn, useHost, type Host } from "../people";
 import { GetIn } from "../people/GetIn";
 import { why } from "../people/api";
+import { focusLost } from "../people/focus";
 import { ago } from "../people/ui";
 import { About } from "./About";
 import { TRASH_DAYS, site } from "./api";
 import { TripCard, TripLine, factsOf, nameOf } from "./cards";
 import { Intro } from "./Intro";
-import { BringIn, CopyTrip } from "./Move";
-import { NewTrip, Step } from "./NewTrip";
+import { BringIn } from "./BringIn";
+import { CopyTrip } from "./CopyTrip";
+import { Language } from "./Language";
+import { NewTrip } from "./NewTrip";
 import { Scene, colorOf } from "./Scene";
+import { Step } from "./Step";
+import { useTabTitle } from "./tabTitle";
 import { TripActions, type Act } from "./TripActions";
 import { useTrips, type HomeItem } from "./useTrips";
 import { dayAfter, daysBetween, today } from "./when";
@@ -47,6 +52,17 @@ const go = (to: string) => {
   location.hash = to;
 };
 
+/** The page scrolls inside .homepage, and the keys only scroll what has the focus: so it gets it, when it is loaded and
+ *  after each change of the screen, unless something on the screen has taken it. */
+function useKeysScroll(screen: string) {
+  useEffect(() => {
+    const page = document.querySelector<HTMLElement>(".homepage");
+    if (!page || !focusLost()) return;
+    page.tabIndex = -1;
+    page.focus({ preventScroll: true });
+  }, [screen]);
+}
+
 /** The page without a trip: your trips, and the screens to make one or get into one. */
 export default function Home() {
   const t = useT();
@@ -55,6 +71,7 @@ export default function Home() {
   const trips = useTrips(host, isHost);
   const { answer, here, lists } = trips;
   const hash = useHash();
+  useKeysScroll(hash);
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
   const first = useRef(hash === ""); // just arrived, and not by a link to a screen of this page
   const act: Act = async (work, done) => {
@@ -163,8 +180,9 @@ function Foot({ isHost }: { isHost: boolean }) {
         </a>
       )}
       <a id="about" href="/#about">
-        {t("About")}
+        {t("About this site")}
       </a>
+      <Language />
     </footer>
   );
 }
@@ -172,7 +190,16 @@ function Foot({ isHost }: { isHost: boolean }) {
 /* ---------- the screens named in the address ---------- */
 
 type Trips = ReturnType<typeof useTrips>;
-const SCREENS = ["about", "join", "host", "new", "import", "copy"];
+/** Their names, and what the browser's tab says. */
+const TITLES: Record<string, string> = {
+  about: tk("About this site"),
+  join: tk("Join with a code"),
+  host: tk("Passkeys and log of this site"),
+  new: tk("New trip"),
+  import: tk("Bring in a trip"),
+  copy: tk("Copy as a new trip"),
+};
+const SCREENS = Object.keys(TITLES);
 const toTrips = () => go("trips");
 
 /** One of SCREENS. detail: what comes after its name in the address (new/when, copy/<id>). */
@@ -190,9 +217,10 @@ function NamedScreen({
   trips: Trips;
 }) {
   const t = useT();
+  useTabTitle(t(TITLES[screen]));
   if (screen === "about")
     return (
-      <Step title={t("About")} onBack={toTrips}>
+      <Step title={t("About this site")} onBack={toTrips}>
         <About />
       </Step>
     );
@@ -258,7 +286,7 @@ function NoConnection({ onAgain }: { onAgain: () => void }) {
 
 /** Something didn't load, with a way to try again. role: "alert" for what went wrong, "status" for what is only good to
  *  know. */
-function Trouble({
+function LoadProblem({
   cls,
   role,
   onAgain,
@@ -309,14 +337,14 @@ function YourTrips({
         )}
       </div>
       {answer && !answer.online && (
-        <Trouble cls="offnote" role="status" onAgain={load}>
+        <LoadProblem cls="offnote" role="status" onAgain={load}>
           {t("No connection. These trips are saved on this phone.")}
-        </Trouble>
+        </LoadProblem>
       )}
       {host.failed && answer?.online && (
-        <Trouble cls="offnote" role="alert" onAgain={host.reload}>
+        <LoadProblem cls="offnote" role="alert" onAgain={host.reload}>
           {host.failed}
-        </Trouble>
+        </LoadProblem>
       )}
       {needsKey(host) && (
         <div className="hostcard">
@@ -343,9 +371,9 @@ function YourTrips({
         </a>
       </div>
       {siteFailed && (
-        <Trouble cls="pwrong" role="alert" onAgain={loadSite}>
+        <LoadProblem cls="pwrong" role="alert" onAgain={loadSite}>
           {t("The site’s other trips can’t be shown.")} {siteFailed}
-        </Trouble>
+        </LoadProblem>
       )}
       {others.length > 0 && (
         <section>
@@ -353,7 +381,12 @@ function YourTrips({
           <p className="small">{t("You manage them as the host. To open one, ask its owner for an invitation.")}</p>
           <ul className="tlines">
             {others.map((trip) => (
-              <TripLine key={trip.id} trip={trip} note={`/${trip.slug}/`} onMore={() => onMore(trip.id)} />
+              <TripLine
+                key={trip.id}
+                trip={trip}
+                note={<bdi dir="ltr">{`/${trip.slug}/`}</bdi>}
+                onMore={() => onMore(trip.id)}
+              />
             ))}
           </ul>
         </section>

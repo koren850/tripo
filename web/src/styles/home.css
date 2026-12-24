@@ -16,27 +16,54 @@
   width: 100%;
   height: 100%;
   --m: var(--panel);
-  --snow: color-mix(in srgb, var(--pic) 3%, var(--m));
-  --deep: color-mix(in srgb, var(--pic) 82%, var(--c-stay));
-  background: color-mix(in srgb, var(--pic) 16%, var(--m));
+  --snow: var(--m);
+  --deep: var(--pic);
+  background: var(--m);
 }
 .scene .s0 {
   fill: var(--snow);
 }
-.scene .s1 {
-  fill: color-mix(in srgb, var(--pic) 18%, var(--m));
-}
-.scene .s2 {
-  fill: color-mix(in srgb, var(--pic) 36%, var(--m));
-}
-.scene .s3 {
-  fill: color-mix(in srgb, var(--pic) 58%, var(--m));
-}
-.scene .s4 {
-  fill: color-mix(in srgb, var(--pic) 80%, var(--m));
-}
 .scene .s5 {
   fill: var(--deep);
+}
+/* A browser that can't mix colours (Chrome before 111) lets the paper shine through instead. A plain colour in front of each
+   color-mix would not help: with a variable in it, it only turns out to be unknown when it is used, and the shape is black. */
+.scene :is(.s1, .s2, .s3, .s4) {
+  fill: var(--pic);
+}
+.scene .s1 {
+  fill-opacity: 0.18;
+}
+.scene .s2 {
+  fill-opacity: 0.36;
+}
+.scene .s3 {
+  fill-opacity: 0.58;
+}
+.scene .s4 {
+  fill-opacity: 0.8;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .scene {
+    --snow: color-mix(in srgb, var(--pic) 3%, var(--m));
+    --deep: color-mix(in srgb, var(--pic) 82%, var(--c-stay));
+    background: color-mix(in srgb, var(--pic) 16%, var(--m));
+  }
+  .scene :is(.s1, .s2, .s3, .s4) {
+    fill-opacity: 1;
+  }
+  .scene .s1 {
+    fill: color-mix(in srgb, var(--pic) 18%, var(--m));
+  }
+  .scene .s2 {
+    fill: color-mix(in srgb, var(--pic) 36%, var(--m));
+  }
+  .scene .s3 {
+    fill: color-mix(in srgb, var(--pic) 58%, var(--m));
+  }
+  .scene .s4 {
+    fill: color-mix(in srgb, var(--pic) 80%, var(--m));
+  }
 }
 .scene .sl {
   fill: none;
@@ -61,14 +88,24 @@
 .scene .post {
   stroke-width: 5;
 }
+/* the moon and the snow stay the lightest at night too */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .scene {
-    --snow: color-mix(in srgb, var(--pic) 30%, var(--ink));
+    --snow: var(--ink);
   }
 }
-/* the moon and the snow stay the lightest at night too */
 :root[data-theme="dark"] .scene {
-  --snow: color-mix(in srgb, var(--pic) 30%, var(--ink));
+  --snow: var(--ink);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .scene {
+      --snow: color-mix(in srgb, var(--pic) 30%, var(--ink));
+    }
+  }
+  :root[data-theme="dark"] .scene {
+    --snow: color-mix(in srgb, var(--pic) 30%, var(--ink));
+  }
 }
 /* the page */
 .homepage {
@@ -78,6 +115,10 @@
   background: var(--bg);
   padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px))
     calc(env(safe-area-inset-bottom, 0px) + 32px) max(16px, env(safe-area-inset-left, 0px));
+}
+/* it has the focus so that the keys scroll it (useKeysScroll in Home.tsx); there is nothing to press */
+.homepage:focus {
+  outline: 0;
 }
 .homepage > * {
   max-width: 34rem;
@@ -386,17 +427,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-}
-.offnote .linkish {
-  flex: none;
-}
-.offnote {
   margin: 0 0 var(--s-3);
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-2);
   background: var(--warn-bg);
   color: var(--warn);
   font-size: var(--t-14);
+}
+.offnote .linkish {
+  flex: none;
 }
 .offnote .linkish,
 .note a {
@@ -431,6 +470,25 @@
   color: var(--muted);
   font-size: var(--t-14);
   text-underline-offset: 3px;
+}
+.footlang {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.footlang select {
+  max-width: 100%;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.footlang option {
+  background: var(--panel);
 }
 /* trip cards */
 .tgrid,
@@ -925,7 +983,7 @@
   }
 }
 
-/* step 3: the kinds of trip, each with its picture */
+/* step 3: the kinds of trip, each with its picture. The chosen one has the class "on". */
 .styles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
@@ -992,21 +1050,38 @@
   color: var(--accent-ink);
   place-items: center;
 }
-.style:has(:checked) {
+.style.on {
   box-shadow: 0 0 0 3px var(--accent);
 }
-.style:has(:checked) .tick {
+.style.on .tick {
   display: grid;
 }
 .style:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
+/* (Firefox before 121 has no :has: there the ring is inside the picture) */
+@supports not selector(:has(a)) {
+  .style input:focus-visible + .scene {
+    outline: 3px solid var(--ink);
+    outline-offset: -6px;
+  }
+}
+/* The bar with the step's button, like the place form's (.formbar): solid, at the lower edge of the screen, with a line on
+   top. --below is what .homepage leaves free there. The border image paints it over the whole width of the screen, however
+   narrow the step is, without making the page wider. */
 .stickygo {
+  --below: calc(env(safe-area-inset-bottom, 0px) + 32px);
   position: sticky;
-  bottom: 0;
-  padding: var(--s-1) 0 var(--s-3);
-  background: linear-gradient(transparent, var(--bg) 30%);
+  z-index: 2;
+  bottom: calc(-1 * var(--below));
+  margin: var(--s-5) 0 calc(-1 * var(--below));
+  padding: var(--s-3) 0 calc(env(safe-area-inset-bottom, 0px) + var(--s-3));
+  background: var(--panel);
+  border-image: linear-gradient(var(--line) 1px, var(--panel) 1px) fill 0 / 0 / 0 100vmax;
+}
+.stickygo .btn.big {
+  margin-top: 0;
 }
 
 /* step 4: the trip as it will look */
@@ -1172,7 +1247,7 @@
 }
 .parts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
 }
 /* a new trip's first steps, on top of its list */
 .starter {
@@ -1225,4 +1300,26 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
+}
+
+/* Windows' high contrast: it takes the colours away that say what is chosen, how far one is, and what is done */
+@media (forced-colors: active) {
+  .style.on {
+    outline: 4px solid Highlight;
+  }
+  .style .tick,
+  .dots .on,
+  .starter .ok i,
+  .tbadge.now {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .dots i {
+    border: 1px solid CanvasText;
+  }
+  .stickygo {
+    border-image: none;
+    border-top: 1px solid CanvasText;
+  }
 }

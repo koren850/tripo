@@ -8,6 +8,8 @@ type Strings = Record<string, string>;
 declare const __PACKS__: Record<string, string>;
 /** The languages there are, and the version of each. (Not there in the unit tests.) */
 const PACKS = typeof __PACKS__ === "undefined" ? {} : __PACKS__;
+/** The codes of those languages. */
+export const READY_MADE = Object.keys(PACKS);
 const CACHE = "tm-lang";
 const file = (code: string) => `/assets/lang-${code}.json`;
 const urlOf = (code: string) => `${file(code)}?v=${own(PACKS, code)}`;

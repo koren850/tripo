@@ -11,7 +11,7 @@ import { sure } from "../people/sure";
 import { Wrong, useWork } from "../people/ui";
 import { cancelImport, copyNote } from "./api";
 import { Bar } from "./Build";
-import { said } from "./Move";
+import { inOurWords } from "./ExportTrip";
 
 const GONE = ["unauthorized", "not_found", "trip_deleted", "owner_only"];
 /** settings: on the screen where a file is chosen. */
@@ -51,7 +51,7 @@ export default function Unfinished({ settings }: { settings?: boolean }) {
           return send();
         });
         end();
-      })().catch(said),
+      })().catch(inOurWords),
     );
   const empty = () =>
     run(async () => {

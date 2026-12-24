@@ -78,7 +78,7 @@ export function Checklist() {
               <i aria-hidden="true">{ok && <Icon n="check" size={14} sw={3.5} />}</i>
               <span>
                 {text}
-                {ok && <span className="vh"> ({t("done")})</span>}
+                {ok && <span className="sr"> ({t("done")})</span>}
               </span>
             </button>
           </li>

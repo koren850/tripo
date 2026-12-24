@@ -9,7 +9,7 @@ import { whyArchive } from "../../data/archive";
 import { useDraft } from "../../data/store";
 import { tn, useT } from "../../i18n";
 import { PasskeyCard } from "../people/Passkeys";
-import { until } from "../people/ui";
+import { Wrong, until, withNames } from "../people/ui";
 import { LinkBox } from "../people";
 import { Problem, why } from "../people/api";
 import { copyNote, joinHere, madeIt, makingId, markNew, site, type CopyFrom, type Made } from "./api";
@@ -143,17 +143,20 @@ export function Build({
     return (
       <Screen heading={head} title={t("“{title}” is ready", { title })}>
         <LinkBox
-          title={t("Invitation for {name}", { name: plan.trip.owner })}
+          title={withNames(t("Invitation for {name}"), { name: plan.trip.owner })}
+          level="h2"
           link={made.current!.join}
           message={t("You’re the owner of the trip “{title}”. Open this link to start:", { title })}
           scan
           onDone={onHome}
         >
           <p>
-            {t("Send it only to {name}, or let them scan it. It works once, until {when}.", {
-              name: plan.trip.owner,
-              when: until(made.current!.expires_at),
-            })}
+            {withNames(
+              t("Send it only to {name}, or let them scan it. It works once, until {when}.", {
+                when: until(made.current!.expires_at),
+              }),
+              { name: plan.trip.owner },
+            )}
           </p>
         </LinkBox>
       </Screen>
@@ -207,9 +210,7 @@ export function Build({
       {!problem && step === "making" && <Bar done={0} total={0} label={t("Loading…")} />}
       {problem && (
         <>
-          <p className="pwrong" role="alert">
-            {problem}
-          </p>
+          <Wrong text={problem} />
           {made.current && (
             <p>
               {filling
