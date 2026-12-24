@@ -2,6 +2,7 @@
 // and giving someone a file. The reading and writing of zips loads only when it is needed.
 import type { Archive, ArchivedDoc, ImportResult } from "../../../lib/archive.js";
 import { t } from "../i18n";
+import { photoIdOf } from "../lib/links";
 import { localWithout } from "../lib/trip";
 
 const lib = () => import("../../../lib/archive.js");
@@ -69,7 +70,7 @@ export async function copyOf(from: Archive, { places, title, start, end }: CopyO
         const p = data as Data;
         return [p.img, ...(Array.isArray(p.imgs) ? p.imgs : [])];
       })
-      .map((v) => /^asset:([0-9a-f]{32})$/.exec(String(v))?.[1]),
+      .map(photoIdOf),
   );
   const media = from.media.filter((m) => used.has(m.id.replace(/-s$/, "")));
   const { sha256 } = await lib();

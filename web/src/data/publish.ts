@@ -3,7 +3,7 @@
 // shows it renders again.
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
-import { CATS, HOME, homeOf, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
+import { CATS, HOME, homeOf, isGroup, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
 import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
 import type { Data } from "./copy";
 import { HERE, remember } from "./here";
@@ -146,7 +146,7 @@ function publishSettings(settings: Data | null, shown: TripCfg) {
 /** The open category, or its sub-category, may be gone with the new settings: back to all places, or to the whole category. */
 function leaveGoneCategory() {
   const { cat, sub } = useApp.getState();
-  if (!["all", "must", "book", "claude"].includes(cat) && !Object.hasOwn(CATS, cat)) return { cat: "all", sub: "" };
+  if (!isGroup(cat) && !Object.hasOwn(CATS, cat)) return { cat: "all", sub: "" };
   if (sub && !SUBS[cat]?.some(([key]) => key === sub)) return { sub: "" };
   return {};
 }

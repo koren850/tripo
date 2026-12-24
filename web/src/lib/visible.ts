@@ -4,7 +4,17 @@ import { createContext, useContext, useMemo } from "react";
 import { useLangKey } from "../i18n";
 import { useApp, type Filters, type Sort } from "../data/store";
 import { useLoc } from "./locate";
-import { QUICK, byAssistant, catOf, forWho, isStay, walkingDistance, type Place } from "./places";
+import {
+  QUICK,
+  byAssistant,
+  catOf,
+  forWho,
+  isGroup,
+  isStay,
+  walkingDistance,
+  type GroupKey,
+  type Place,
+} from "./places";
 import { useGroup, useRoster } from "./roster";
 import { parseQuery, score } from "./search";
 
@@ -47,8 +57,8 @@ export const VisibleContext = createContext<Visible>({ rows: [], query: parseQue
 /** The visible places, computed once in App and shared (map, list header and list). */
 export const useVisible = () => useContext(VisibleContext);
 
-/** The chips that are no category, but a group of places from all of them. */
-const GROUPS: Record<string, (p: Place) => boolean> = {
+/** The places of each chip that is no category. */
+const GROUPS: Record<GroupKey, (p: Place) => boolean> = {
   all: () => true,
   must: (p) => !!p.must,
   book: (p) => !!p.book,
@@ -56,7 +66,7 @@ const GROUPS: Record<string, (p: Place) => boolean> = {
 };
 /** Whether a place belongs to the open chips. (A hidden category's places show under the first.) */
 const inCategory = (p: Place, cat: string, sub: string) =>
-  (Object.hasOwn(GROUPS, cat) ? GROUPS[cat](p) : catOf(p.cat) === cat) && (!sub || p.sub === sub);
+  (isGroup(cat) ? GROUPS[cat](p) : catOf(p.cat) === cat) && (!sub || p.sub === sub);
 /** Further than anything: a place whose distance isn't known comes last. */
 const UNKNOWN = 9e9;
 

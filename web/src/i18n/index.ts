@@ -10,7 +10,7 @@ import { own } from "../lib/own";
 import { hasPack, newPack, savedPack } from "./packs";
 import { TR_FIELDS, isLangCode, isRtl } from "../../../lib/shared.js";
 
-/** "en", or a language this trip has (two letters). */
+/** "en", or a language this trip has: two letters, some with a region ("pt-BR"). */
 export type Lang = string;
 /** name: the language in itself, "Português". */
 export type LangInfo = { code: string; name: string };

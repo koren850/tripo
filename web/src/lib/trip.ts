@@ -13,11 +13,11 @@ export type TripCfg = {
   city: string; // where the trip is, e.g. "Lisbon"
   center: { lat: number; lng: number };
   bounds: Bounds; // how far the map can pan; also "you are here" only shows inside
-  offline?: { bounds: Bounds; minZoom: number; maxZoom: number }; // map tiles kept on the phone for offline use
+  offline?: { bounds: Bounds }; // the area of the map that can be saved on the phone
   start?: string; // the first day, YYYY-MM-DD
   end?: string; // the last one
   local?: Record<string, { title?: string; city?: string }>; // title/city per language, e.g. { pt: { city: "Lisboa" } }
-  tz?: string; // the trip's time zone, e.g. "Europe/Lisbon" (times in the activity log)
+  tz?: string; // the trip's time zone, e.g. "Europe/Lisbon": which day it is, what is open now, and the times shown
   travel?: "walk" | "drive" | "hike"; // distances as walking times (default), driving times, or just the distance
   units?: "km" | "mi";
   categories?: unknown; // the trip's own (lib/shared.js tripCategories)
@@ -75,9 +75,7 @@ function centerOf({ center, bounds }: Json): TripCfg["center"] {
   return { lat: (south + north) / 2, lng: (west + east) / 2 };
 }
 function offlineOf(offline: any): TripCfg["offline"] {
-  if (!offline || !isBounds(offline.bounds)) return undefined;
-  const zoom = (v: any, otherwise: number) => Math.max(1, Math.min(18, Math.round(v ?? otherwise)));
-  return { bounds: offline.bounds, minZoom: zoom(offline.minZoom, 12), maxZoom: zoom(offline.maxZoom, 16) };
+  return offline && isBounds(offline.bounds) ? { bounds: offline.bounds } : undefined;
 }
 /** The title and the city in each language. */
 function localOf(local: unknown): TripCfg["local"] {

@@ -2,6 +2,7 @@
 // A photo's address never changes (a new photo gets a new id), so a saved copy is always right. The service worker shows
 // them from the same cache, and adds the ones that are looked at.
 import { t } from "../i18n";
+import { photoIdOf } from "../lib/links";
 import { api, local, photoCache } from "./here";
 import { useApp } from "./store";
 import * as box from "./outbox";
@@ -73,9 +74,8 @@ export async function uploadPhoto(file: File): Promise<string> {
 }
 
 /* ---------- the trip's photos, offline ---------- */
-const ASSET = /^asset:([0-9a-f]{32})$/;
 type Pictured = { img?: unknown; imgs?: unknown };
-const idsOf = (values: unknown[]) => values.flatMap((v) => (typeof v === "string" && ASSET.exec(v)?.[1]) || []);
+const idsOf = (values: unknown[]) => values.flatMap((value) => photoIdOf(value) || []);
 /** The photos to keep, in the order to fetch them: the small ones first (the list is usable at once), then each place's
  *  main photo. The gallery's full ones are kept once looked at. */
 export function photosToKeep(places: Iterable<Pictured>): string[] {

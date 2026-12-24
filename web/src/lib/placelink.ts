@@ -35,9 +35,12 @@ export function keepPlaceLink() {
 function keptPlace(): string | null {
   try {
     const k = JSON.parse(localStorage.getItem(KEPT) || "null");
-    if (!k || (k.slug !== slugHere() && Date.now() - k.at < DAY)) return null;
+    if (!k) return null;
+    const isFresh = Date.now() - k.at < DAY;
+    const isOurs = k.slug === slugHere();
+    if (isFresh && !isOurs) return null; // it waits for its own trip
     localStorage.removeItem(KEPT);
-    return Date.now() - k.at < DAY && typeof k.id === "string" ? k.id : null;
+    return isFresh && typeof k.id === "string" ? k.id : null;
   } catch {
     return null;
   }

@@ -5,14 +5,16 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
 const stub = `export const kept = new Map(), state = { places: new Map(), loaded: true, lastSync: 1, importing: false, signedOut: false, deleted: false, toastMsg: null, toast: (x) => said.push(x) }, said = [], subs = [];
-export const t = (x) => x, tn = (n, one, more) => (n === 1 ? one : more).replace("{n}", n);
+export const t = (x) => x, tk = t, lang = () => "en", locale = () => "en-GB", tn = (n, one, more) => (n === 1 ? one : more).replace("{n}", n);
 export const api = (p) => "/t/abc/api/" + p, photoCache = () => "tm-media-abc", local = { get: (k) => kept.get(k) ?? null, set: (k, v) => kept.set(k, v) };
 export const useApp = { getState: () => state, subscribe: (f) => subs.push(f) };
 export const snapshot = async () => ({ ops: [], rejected: [] });`;
 const url = "data:text/javascript," + encodeURIComponent(stub);
 registerHooks({
   resolve: (s, c, next) =>
-    ["../i18n", "./here", "./store", "./outbox"].includes(s) ? { url, shortCircuit: true } : next(s, c),
+    ["../i18n", "./here", "./store", "./outbox"].includes(s)
+      ? { url, shortCircuit: true }
+      : next(s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/") ? `${s}.ts` : s, c),
 });
 const { kept, state, said, subs } = await import(url);
 const { pack } = await import("../../lib/archive.js");

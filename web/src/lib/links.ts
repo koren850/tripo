@@ -60,9 +60,11 @@ export const setPhotoBase = (path: string) => {
   photos = path;
 };
 const idOf = (asset: string) => asset.slice("asset:".length);
+/** The id in what a place holds as a photo; undefined: it isn't one. */
+export const photoIdOf = (value: unknown): string | undefined =>
+  typeof value === "string" ? /^asset:([0-9a-f]{32})$/.exec(value)?.[1] : undefined;
 /** A photo's address ("asset:<id>" → <base><id>, or its small version). */
 export const blobUrl = (asset: string, small = false) => `${photos}${idOf(asset)}${small ? "-s" : ""}`;
-const isAsset = (a: unknown): a is string => typeof a === "string" && /^asset:[0-9a-f]{32}$/.test(a);
 /** Full-size and small image URLs. Uploaded photos (asset:<id>) have unique ids, so they never get stuck in a cache. */
 export function imgSrc(p: Place, small = false): string {
   const { img } = p;
@@ -72,7 +74,7 @@ export function imgSrc(p: Place, small = false): string {
 /** The gallery: up to MAX_GALLERY more photos besides the main one (place.imgs). */
 export const MAX_GALLERY = 6;
 /** The photos besides the main one. */
-export const galleryOf = (p: Place) => (Array.isArray(p.imgs) ? p.imgs.filter(isAsset).slice(0, MAX_GALLERY) : []);
+export const galleryOf = (p: Place) => (Array.isArray(p.imgs) ? p.imgs.filter(photoIdOf).slice(0, MAX_GALLERY) : []);
 /** A change of a place's photos in words ("2 photos added"): their ids say nothing to people. Each side is a
  *  photo, a list or nothing. */
 export function photosSaid(before: unknown, after: unknown): string {

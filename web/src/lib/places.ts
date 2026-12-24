@@ -201,6 +201,12 @@ export function setCategories(cfg: unknown) {
   TRIP_IDEAS = shownIdeas(ideas, noDefaults);
 }
 
+/** The chips that are no category, but a group of places from all of them (which places: lib/visible.ts). */
+export const GROUP_KEYS = ["all", "must", "book", "claude"] as const;
+/** One of GROUP_KEYS. */
+export type GroupKey = (typeof GROUP_KEYS)[number];
+/** Whether a chip is one of them. */
+export const isGroup = (key: string): key is GroupKey => (GROUP_KEYS as readonly string[]).includes(key);
 /** A place's category key (an unknown or hidden one shows as the first category). */
 export const catOf = (c?: string) => {
   if (c === "trip") return "stay";
