@@ -1,5 +1,6 @@
 // What the Worker's own two pages (/setup and /join) share: colours, controls, icons and Tripo. The app's colours are in
 // web/src/styles/tokens.css; these are the same few.
+/** The start of the head: encoding, size and icons. */
 export const HEAD = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">`;
 /** The app's figure. */
 export const TRIPO = `<img class="tripo" src="/tripo.svg" alt="" width="104" height="104">`;

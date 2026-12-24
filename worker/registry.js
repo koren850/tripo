@@ -11,8 +11,10 @@ import { runMigrations } from "./trip/migrations.js";
 /** Migration n is MIGRATIONS[n - 1]. Add new ones at the end; never edit an old one. */
 const MIGRATIONS = [REGISTRY_SQL];
 /** @typedef {{id: string, slug: string, name: string, status: string, created_at: number, deleted_at: number | null}} TripRow */
-const TRIPS =
-  "SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at FROM trips t JOIN slugs s ON s.trip_id = t.id AND s.current = 1";
+/** The start of a query for TripRows. */
+const TRIPS = `SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at
+  FROM trips t JOIN slugs s ON s.trip_id = t.id AND s.current = 1`;
+const LOG_ROWS = 500; // of the host's log are kept
 
 /** The one object of a site that knows all trips: their addresses, the host and the codes. It holds nothing of what is in a trip. */
 export class Registry extends DurableObject {
@@ -28,37 +30,32 @@ export class Registry extends DurableObject {
   }
 
   /* ---------- trips and their addresses ---------- */
-  /** @returns {TripRow[]} */
+  /** Every trip, the newest first. @returns {TripRow[]} */
   trips() {
     return /** @type {any} */ (this.db.all(`${TRIPS} ORDER BY t.created_at DESC, t.id`));
   }
-  /** @param {string} id @returns {TripRow | null} */
+  /** One trip. @param {string} id @returns {TripRow | null} */
   trip(id) {
     return /** @type {any} */ (this.db.all(`${TRIPS} WHERE t.id = ?`, id)[0]) || null;
   }
   /** The current addresses of these trips, by id. @param {string[]} ids @returns {Record<string, string>} */
   addresses(ids) {
-    return Object.fromEntries(
-      this.db
-        .all(
-          `SELECT trip_id, slug FROM slugs WHERE current = 1 AND trip_id IN (${ids.map(() => "?").join(", ")})`,
-          ...ids,
-        )
-        .map((r) => [r.trip_id, r.slug]),
+    const rows = this.db.all(
+      `SELECT trip_id, slug FROM slugs WHERE current = 1 AND trip_id IN (${ids.map(() => "?").join(", ")})`,
+      ...ids,
     );
+    return Object.fromEntries(rows.map((row) => [row.trip_id, row.slug]));
   }
   /** The trip an address leads to, also an old one; `slug` is the current one. @param {string} slug @returns {TripRow | null} */
   find(slug) {
-    return (
-      /** @type {any} */ (this.db.all(`${TRIPS} WHERE t.id = (SELECT trip_id FROM slugs WHERE slug = ?)`, slug)[0]) ||
-      null
-    );
+    const row = this.db.all(`${TRIPS} WHERE t.id = (SELECT trip_id FROM slugs WHERE slug = ?)`, slug)[0];
+    return /** @type {any} */ (row) || null;
   }
-  /** @param {string} id @param {string} name */
+  /** Note a trip's new name. @param {string} id @param {string} name */
   setName(id, name) {
     this.db.run("UPDATE trips SET name = ?2 WHERE id = ?1 AND name != ?2", id, name);
   }
-  /** @param {string} id @param {string} status @param {number | null} deletedAt */
+  /** Note whether a trip is active, archived or deleted. @param {string} id @param {string} status @param {number | null} deletedAt */
   setStatus(id, status, deletedAt) {
     this.db.run("UPDATE trips SET status = ?, deleted_at = ? WHERE id = ?", status, deletedAt, id);
   }
@@ -68,15 +65,16 @@ export class Registry extends DurableObject {
   report(id, { name, city, start, status, deletedAt }) {
     if (!this.trip(id) && status !== "deleted")
       this.add({ id, slug: freeSlug(this, city || name, start), name: name || "", now: Date.now() });
-    const t = this.trip(id);
-    if (t && name) this.setName(id, name);
-    if (t && (t.status !== status || t.deleted_at !== deletedAt)) this.setStatus(id, status, deletedAt);
+    const trip = this.trip(id);
+    if (!trip) return;
+    if (name) this.setName(id, name);
+    if (trip.status !== status || trip.deleted_at !== deletedAt) this.setStatus(id, status, deletedAt);
   }
   /** Whether a trip has this address now (an old one of another trip may be taken). @param {string} slug @param {string} [but] */
   taken(slug, but = "") {
     return this.db.all("SELECT 1 FROM slugs WHERE slug = ? AND current = 1 AND trip_id != ?", slug, but).length > 0;
   }
-  /** @param {string} id @param {string} slug checked with okSlug */
+  /** Give a trip an address; the one it had still leads to it. @param {string} id @param {string} slug checked with okSlug */
   setSlug(id, slug) {
     const { db } = this;
     if (!db.all("SELECT 1 FROM trips WHERE id = ?", id).length) return fail("not_found");
@@ -84,14 +82,15 @@ export class Registry extends DurableObject {
     db.tx(() => {
       db.run("UPDATE slugs SET current = 0 WHERE trip_id = ? AND slug != ?", id, slug); // first: only one may be current
       db.run(
-        "INSERT INTO slugs (slug, trip_id, current) VALUES (?, ?, 1) ON CONFLICT (slug) DO UPDATE SET trip_id = excluded.trip_id, current = 1",
+        `INSERT INTO slugs (slug, trip_id, current) VALUES (?, ?, 1)
+         ON CONFLICT (slug) DO UPDATE SET trip_id = excluded.trip_id, current = 1`,
         slug,
         id,
       );
     });
     return { slug };
   }
-  /** @param {{id: string, slug: string, name: string, now: number}} o */
+  /** Put a new trip on the list. @param {{id: string, slug: string, name: string, now: number}} o */
   add({ id, slug, name, now }) {
     const { db } = this;
     db.tx(() => {
@@ -105,19 +104,16 @@ export class Registry extends DurableObject {
     const { db } = this;
     const slug = before && this.trip(id)?.slug;
     db.tx(() => {
-      for (const sql of [
-        "DELETE FROM slugs WHERE trip_id = ?",
-        "DELETE FROM trips WHERE id = ?",
-        "DELETE FROM codes WHERE trip_id = ?",
-      ])
-        db.run(sql, id);
+      db.run("DELETE FROM slugs WHERE trip_id = ?", id);
+      db.run("DELETE FROM trips WHERE id = ?", id);
+      db.run("DELETE FROM codes WHERE trip_id = ?", id);
       if (slug)
         db.run("INSERT INTO slugs (slug, trip_id, current) SELECT ?, id, 0 FROM trips WHERE id = ?", slug, before);
     });
   }
 
   /* ---------- "add this phone" codes ---------- */
-  /** One per person at a time. @param {{hash: string, tripId: string, personId: string, expiresAt: number}} c hash: sha256 of the code */
+  /** Keep a new code: one per person at a time. @param {{hash: string, tripId: string, personId: string, expiresAt: number}} code hash: sha256 of the code */
   saveCode({ hash, tripId, personId, expiresAt }) {
     const { db } = this;
     db.tx(() => {
@@ -131,31 +127,30 @@ export class Registry extends DurableObject {
       );
     });
   }
-  /** Use a code up. @param {string} hash @param {number} now */
+  /** Use a code up: whose it was, or null when it is wrong or too old. @param {string} hash @param {number} now */
   takeCode(hash, now) {
-    const c = /** @type {any} */ (this.db.all("DELETE FROM codes WHERE code_hash = ? RETURNING *", hash)[0]);
-    return c && c.expires_at > now
-      ? { tripId: /** @type {string} */ (c.trip_id), personId: /** @type {string} */ (c.person_id) }
-      : null;
+    const code = /** @type {any} */ (this.db.all("DELETE FROM codes WHERE code_hash = ? RETURNING *", hash)[0]);
+    if (!code || code.expires_at <= now) return null;
+    return { tripId: /** @type {string} */ (code.trip_id), personId: /** @type {string} */ (code.person_id) };
   }
 
   /* ---------- the host's log, and limits on guessing ---------- */
-  /** @param {number} now @param {string} action @param {string | null} [detail] */
+  /** Note what the host did. @param {number} now @param {string} action @param {string | null} [detail] */
   log(now, action, detail = null) {
     this.db.run("INSERT INTO log (at, action, detail) VALUES (?, ?, ?)", now, action, detail);
-    this.db.run("DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - 500");
+    this.db.run(`DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - ${LOG_ROWS}`);
   }
   /** Count a try before it is checked (so that many at once are all counted). false: too many, refuse without checking.
    *  @param {string} k @param {number} now @param {{max: number, minutes: number}} limit */
   mayTry(k, now, { max, minutes }) {
     const { db } = this;
-    const n = Number(
-      /** @type {any} */ (db.all("SELECT n FROM tries WHERE k = ? AND reset_at > ?", k, now)[0])?.n || 0,
-    );
-    if (n >= max) return false; // writes nothing: being refused costs nothing
-    if (!n) db.run("DELETE FROM tries WHERE reset_at <= ?", now);
+    const row = /** @type {any} */ (db.all("SELECT n FROM tries WHERE k = ? AND reset_at > ?", k, now)[0]);
+    const tries = Number(row?.n || 0);
+    if (tries >= max) return false; // writes nothing: being refused costs nothing
+    if (!tries) db.run("DELETE FROM tries WHERE reset_at <= ?", now);
     db.run(
-      "INSERT INTO tries (k, n, reset_at) VALUES (?, 1, ?) ON CONFLICT (k) DO UPDATE SET n = n + 1",
+      `INSERT INTO tries (k, n, reset_at) VALUES (?, 1, ?)
+       ON CONFLICT (k) DO UPDATE SET n = n + 1`,
       k,
       now + minutes * 60_000,
     );
