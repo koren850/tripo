@@ -250,11 +250,12 @@ export const cancelDelete = (col: string, id: string) => locked(async () => {
 /** Throw a refused edit away. */
 export const discard = (key: string) => locked(() => drop(REFUSED + key));
 
-/** Queue a refused edit again (at the end), as the person signed in now. After a conflict they have seen the other text. */
-export const retry = (key: string, who: string | undefined) => locked(async () => {
+/** Queue a refused edit again (at the end), as the person signed in now. After a conflict they have seen the other text.
+ *  body: in place of what was refused. */
+export const retry = (key: string, who: string | undefined, body?: Data) => locked(async () => {
   const { ops, rejected } = await read();
   const r = rejected.find((x) => x.key === key);
   if (!r) return;
-  await append({ kind: r.kind, col: r.col, id: r.id, body: r.body, at: r.at, who, base: r.now ?? r.base }, ops);
+  await append({ kind: r.kind, col: r.col, id: r.id, body: body ?? r.body, at: r.at, who, base: r.now ?? r.base }, ops);
   await drop(REFUSED + key);
 });

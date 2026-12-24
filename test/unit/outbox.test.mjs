@@ -180,6 +180,14 @@ test("after a conflict, trying again starts from the text that was shown", async
   await empty();
 });
 
+test("trying again can send something else in its place", async () => {
+  await create("a", { name: "New", cat: "gone" });
+  await box.reject(await box.claim(), REFUSED);
+  await box.retry((await box.snapshot()).rejected[0].key, "p-anna", { name: "New", cat: "food" });
+  assert.deepEqual((await all()).map((o) => [o.kind, o.body]), [["create", { name: "New", cat: "food" }]]);
+  await empty();
+});
+
 test("a new place that is refused takes its later edits along, before and after", async () => {
   await create("n", { name: "New", tags: ["x"], about: "a" });
   const op = await box.claim();

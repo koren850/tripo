@@ -1,6 +1,6 @@
 // "Meet here": share a pin for everyone (where you are now, or a point you tap on the map) with a short note; it
 // disappears by itself after a few hours. Also shows an open pin: who, note, when, directions, remove.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp, type Meet } from "../data/store";
 import { hhmm, liveMeets } from "../lib/meets";
 import { nameOf, useMyId, useRoster } from "../lib/roster";
@@ -33,7 +33,6 @@ export default function MeetBody() {
   const toast = useApp.getState().toast;
   const [pt, setPt] = useState<{ lat: number; lng: number } | null>(null), [how, setHow] = useState<"" | "gps" | "map">("");
   const [note, setNote] = useState(""), [hours, setHours] = useState(3), [busy, setBusy] = useState(false);
-  const turn = useRef(0); // the last way that was chosen: a position that arrives after it is not wanted any more
   const open = sel ? meets.find((m) => m.id === sel) : null;
 
   useUnsaved(!open && (!!pt || !!note.trim()));
@@ -58,14 +57,13 @@ export default function MeetBody() {
 
   const gps = () => {
     if (!("geolocation" in navigator)) { toast(t("This phone can’t share its location.")); return; }
-    const my = ++turn.current;
     setHow("gps"); setPt(null);
-    navigator.geolocation.getCurrentPosition((p) => { if (my === turn.current) setPt({ lat: p.coords.latitude, lng: p.coords.longitude }); },
-      () => { if (my !== turn.current) return; setHow(""); toast(t("Couldn’t get your location. Pick the point on the map instead.")); }, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 });
+    navigator.geolocation.getCurrentPosition((p) => setPt({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => { setHow(""); toast(t("Couldn’t get your location. Pick the point on the map instead.")); }, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 });
   };
   const pick = () => {
-    turn.current++; setHow("map");
-    useApp.setState({ snap: 0, picking: (p) => { turn.current++; setHow("map"); setPt({ lat: p.lat, lng: p.lng }); useApp.setState({ picking: null, snap: 2 }); } });
+    setHow("map");
+    useApp.setState({ snap: 0, picking: (p) => { setPt({ lat: p.lat, lng: p.lng }); useApp.setState({ picking: null, snap: 2 }); } });
   };
   const share = async () => {
     if (!pt) return;

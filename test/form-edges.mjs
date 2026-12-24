@@ -2,7 +2,7 @@
 // replaced while it uploads, an upload that never ends, and another language chosen while something is typed.   test/local.sh form-edges
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
-import { done, docs, get, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { done, docs, get, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip(), A = await open(t), { p } = A;
 await A.live();
@@ -119,4 +119,31 @@ await t.api(t.owner, "DELETE", "doc/places/sample-5"); await A.until(() => !docu
 await A.toasts(); await p.evaluate(() => { /** @type {any} */ (window).__toasts.length = 0; });
 await save(); await sleep(1500);
 ok("saving a place that was deleted meanwhile says so, never “Saved”, and keeps what was typed", !(await A.toasts()).includes("Saved") && (await A.toasts()).some((x) => x.includes("deleted on another phone")) && await val("#f-notes") === "Typed for nothing?", (await A.toasts()).join(" | "));
+await drop();
+
+// --- a new place that the server refuses while it is open for a change ---
+const make = async (name) => { await A.toList(); await A.click("#addBtn"); await A.has("#f-name"); await p.fill("#f-name", name); }, box = async () => (await waiting(A)).filter(([k]) => k.startsWith("no:")).map(([, v]) => v);
+let answer = () => {}; const asked = new Promise((r) => { answer = () => r(null); });
+await p.route("**/api/doc/places/u-*", async (r) => { if (r.request().method() !== "PUT") return r.fallback(); await asked; await r.fulfill({ status: 507, contentType: "application/json", body: '{"error":"quota"}' }); });
+await make("No room"); await save(); await A.click("#edit"); await A.has("#f"); await p.locator("#f-notes").fill("Typed later", { force: true });
+answer(); await until(async () => (await box()).length === 1); await A.has("#notSaved"); await A.toasts(); await p.evaluate(() => { /** @type {any} */ (window).__toasts.length = 0; });
+await save();
+ok("a change of a new place that was refused goes along with it to “Not saved”", await until(async () => (await box())[0]?.body.notes === "Typed later", 5000) && !(await A.toasts()).some((x) => x === "Saved" || x.includes("deleted")), JSON.stringify([await A.toasts(), (await box()).map((x) => x.body)]));
+await p.unroute("**/api/doc/places/u-*");
+await A.click("#notSaved"); await A.clickText("#notSavedList button", /^Discard$/); await A.gone("#notSaved"); await A.toList();
+
+// --- the settings change while a new place is typed, or waits to be sent ---
+const own = { food: { name: "Food", icon: "food" }, boats: { name: "Boats", icon: "star" }, caves: { name: "Caves", icon: "star" } }, setCats = async (body) => { const r = must(await t.api(t.owner, "PATCH", "doc/trip/config", body)); await A.heard("trip", "config", r.version); };
+await setCats({ base: "none", categories: own });
+await make("Typed meanwhile"); await A.click('#f-cats input[value="boats"]');
+await setCats({ categories: { food: own.food, caves: own.caves } });
+ok("the category of a new place is gone: the form shows the first one, where such places are", await A.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "food", undefined, 5000));
+await save(); const named = async (name) => (await docs(t)).find((x) => x.col === "places" && !x.deleted && x.data.name === name)?.data;
+ok("…and it is saved there", (await until(async () => await named("Typed meanwhile"), 6000))?.cat === "food", JSON.stringify((await box()).map((x) => x.message)));
+let send = () => {}; const wait = new Promise((r) => { send = () => r(null); });
+await p.route("**/api/doc/places/u-*", async (r) => { await wait; await r.continue(); });
+await make("Sent too late"); await A.click('#f-cats input[value="caves"]'); await save(); await A.gone("#f");
+await setCats({ categories: { food: own.food }, fields: null }); send();
+await A.click("#notSaved"); await A.clickText("#notSavedList button", /Try again/);
+ok("a place that waited longer than its category was there can be sent again", (await until(async () => await named("Sent too late"), 6000))?.cat === "food" && (await box()).length === 0, JSON.stringify((await box()).map((x) => x.message)));
 await done();

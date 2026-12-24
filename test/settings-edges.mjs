@@ -79,15 +79,10 @@ await A.says(".arow", "burst"); await sleep(1500);
 for (let i = 0; i < 2; i++) { const n = await A.count(".arow"); await A.clickText(".activity .btn", /^Older$/); await A.until((n) => document.querySelectorAll(".arow").length > n, n); }
 ok("after very many changes at once, no row between the new ones and the old ones is missing", await p.evaluate(() => new Set([...document.querySelectorAll(".arow li")].map((e) => (e.textContent || "").match(/→ (burst \d+)$/)?.[1]).filter(Boolean)).size) === 130, String(await p.evaluate(() => new Set([...document.querySelectorAll(".arow li")].map((e) => (e.textContent || "").match(/→ (burst \d+)$/)?.[1]).filter(Boolean)).size)));
 
-// --- "Meet here": the phone's position arrives after a point was chosen on the map ---
-await p.evaluate(() => { const g = navigator.geolocation; g.getCurrentPosition = (yes) => { /** @type {any} */ (window).__late = () => yes(/** @type {any} */ ({ coords: { latitude: 1.5, longitude: 2.5, accuracy: 5 } })); }; });
-await A.toList(); await A.click("#meetBtn"); await A.click("#meetGps"); await A.click("#meetPick"); await sleep(600);
+// --- "Meet here" (a position that comes late: test/late-answers.mjs) ---
+await A.toList(); await A.click("#meetBtn"); await A.click("#meetPick"); await sleep(600);
 await p.evaluate(() => { const c = /** @type {any} */ (window).__map; c.fire("click", { latlng: { lat: 38.7201, lng: -9.1401 }, containerPoint: { x: 5, y: 5 } }); });
-await A.until(() => !/** @type {any} */ (document.querySelector("#meetShare")).disabled);
-await p.evaluate(() => /** @type {any} */ (window).__late()); await sleep(200);
 await A.click("#meetShare");
-const mine = await until(async () => (await get(t, "meet", "anna"))?.data);
-ok("the point chosen on the map is shared, not a position that came later", Math.abs(mine.lat - 38.7201) < 1e-3, JSON.stringify(mine));
 await A.click(".meetbar .meetrow"); await A.has(".meet-open");
 await p.locator(".meet-open .danger").dblclick();
 await A.gone(".meet-open"); await sleep(800);

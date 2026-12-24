@@ -8,7 +8,7 @@ import { useApp } from "../data/store";
 import { closedNow, db, uploadPhoto } from "../data/sync";
 import { mayEdit, useRoster } from "../lib/roster";
 import { FIELDS, fieldsFor, fieldLabel, optLabel } from "../lib/places";
-import { CATS, SUBS, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
+import { CATS, SUBS, catOf, STAY_TYPES, stayKind, galleryOf, blobUrl, MAX_GALLERY, catName, tagsOf, typedTags, forWho, listChanges, type Place } from "../lib/places";
 import { field, fieldIn, lang, locale, t as tt, useT } from "../i18n";
 import { useUnsaved } from "../lib/unsaved";
 import { BackBtn } from "./views";
@@ -90,6 +90,7 @@ const typed = (now: Values, opened: Values, id: string | null) => {
 
 function Editor({ id, startOver }: { id: string | null; startOver: () => void }) {
   const t = useT();
+  useApp((s) => s.trip); // its categories and fields may change while the form is open
   const role = useApp((s) => s.role), isOwner = role === "owner", places = useApp((s) => s.places), picking = useApp((s) => !!s.picking);
   const draft = useRef(draftOf<Values>(id)).current;
   const start = useRef<Place>(draft?.start || (id ? { ...useApp.getState().places.get(id)! } : blank(useApp.getState().formCat, useApp.getState().cat))).current;
@@ -176,7 +177,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     const stay = f.cat === "stay";
     const text: Record<string, string> = { name: f.name.trim(), about: f.about.trim(), hours: f.hours.trim(), tips: f.tips.trim(), notes: f.notes.trim(), bookHow: f.bookHow.trim() };
     const body: Record<string, unknown> = {
-      cat: f.cat, address: f.address.trim(),
+      cat: id ? f.cat : catOf(f.cat), address: f.address.trim(), // (the settings may have changed while the form was open)
       must: stay ? false : f.must, book: stay ? false : f.book, booked: stay ? false : f.booked, done: stay ? false : f.done,
       bookUrl: linkOf(f.bookUrl) || "", lat: ll?.lat ?? null, lng: ll?.lng ?? null, img,
       ...(stay ? { stayType: f.stayType, from: f.from || null, to: f.from && f.to && f.to >= f.from ? f.to : null } : { sub: SUBS[f.cat]?.some(([k]) => k === f.sub) ? f.sub : null, veg: f.veg || null, crowd: f.crowd || null, day: f.day || null, time: f.time || null, bookRef: f.bookRef.trim() || null }),
@@ -184,7 +185,8 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     const own: Record<string, unknown> = {}; // the trip's own fields
     for (const fd of fieldsFor(f.cat)) {
       const raw = (extra[fd.key] ?? "").trim(), n = numberOf(raw);
-      own[fd.key] = !raw ? null : fd.type === "number" ? (Number.isNaN(n) ? null : n) : fd.type === "yesno" ? raw === "yes" : raw.slice(0, 200);
+      own[fd.key] = !raw ? null : fd.type === "number" ? (Number.isNaN(n) ? null : n) : fd.type === "yesno" ? (raw === "yes" ? true : raw === "no" ? false : null)
+        : fd.type === "choice" && !fd.options!.some(([k]) => k === raw) ? null : raw.slice(0, 200);
     }
     return { text, body, own };
   };
@@ -218,7 +220,9 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     const { text, body, own } = toSave(values);
     if (id) {
       const before = toSave(opened), now = useApp.getState().places.get(id);
-      if (!now) { toast(t("That place was deleted on another phone, so your change wasn’t saved.")); return; } // the form keeps it, for when the place is brought back
+      // A place that isn't there: a new one that was refused takes the change along to "Not saved"; for one that was deleted, the form keeps it.
+      const refused = !now && useApp.getState().rejected.some((r) => r.kind === "create" && r.id === id);
+      if (!now && !refused) { toast(t("That place was deleted on another phone, so your change wasn’t saved.")); return; }
       if (inBase) { Object.assign(body, text); Object.assign(before.body, before.text); }
       const diff = changed(before.body, body);
       // A pin is one thing: half of it could be put together with half of a pin someone else set meanwhile.
@@ -241,8 +245,8 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       Object.assign(diff, listChanges(lists()));
       if (Object.keys(diff).length && !db.patchPlace(id, diff, start)) return; // not allowed (any more), and said so: the form stays
       settle();
-      useApp.getState().closeForm(id);
-      toast(Object.keys(diff).length ? t("Saved") : t("No changes"));
+      if (refused) useApp.setState({ view: "list", sel: null, picking: null }); else useApp.getState().closeForm(id);
+      toast(!Object.keys(diff).length ? t("No changes") : refused ? t("A change couldn’t be saved.") : t("Saved"));
     } else {
       const nid = "u-" + crypto.randomUUID();
       const extras = Object.fromEntries(Object.entries(own).filter(([, v]) => v != null));
@@ -418,7 +422,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
       </> : <>
         {where}
         {nameField}
-        <CatPick value={f.cat} onChange={setCat} />
+        <CatPick value={id ? f.cat : catOf(f.cat)} onChange={setCat} />
         {staying}
         <details className="more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}><summary>{t("More details")} <span className="small">{t("address, notes, photos, booking…")}</span></summary>{moreOpen && more}</details>
         <button type="button" className="linkbtn toimport" id="f-import" onClick={() => turnTo(true)}>{t("Import places from a file")}</button>
