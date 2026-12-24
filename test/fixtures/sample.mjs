@@ -39,10 +39,20 @@ const GENERATED = Array.from({ length: 120 }, (_, i) => {
 /** A coloured card with a number. */
 const card = (i, w) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${Math.round(w * 0.66)}"><rect width="100%" height="100%" fill="hsl(${(i * 47) % 360} 55% 55%)"/><circle cx="${(w * (1 + (i % 5))) / 6}" cy="50%" r="${w / 8}" fill="#fff"/></svg>`)).jpeg({ quality: 80 }).toBuffer();
 
-/** The trip as an exported zip file. more: further places, as [id, data]. */
-export async function sampleArchive(more = /** @type {[string, any][]} */ ([])) {
+/** So many further places, the last ones of `photos` with a photo of their own: a trip as large as people make them
+ *  (test/perf.mjs). The texts are as long as real ones. */
+export const manyPlaces = (n, photos = 0) => Array.from({ length: n }, (_, i) => {
+  const [id, p] = GENERATED[i % GENERATED.length], own = i < photos, turn = 1 + Math.floor(i / GENERATED.length) * 0.35, say = (what, times) => Array(times).fill(`${what} number ${i} is made up, like everything here.`).join(" ");
+  return /** @type {[string, any]} */ ([`more-${i}-${id}`, { ...p, name: `${p.name} ${i}`, lat: +(38.7110 + (p.lat - 38.7110) * turn).toFixed(5), lng: +(-9.1390 + (p.lng + 9.1390) * turn).toFixed(5), order: 1000 + i, rating: 3 + (i % 20) / 10, ratingCount: 10 + i,
+    img: own ? `asset:${ownPhoto(i)}` : p.img, about: say("About", 5), tips: say("Tip", 4), hours: "Mon–Sun 10:00–18:00", tr: { ru: { name: `Место ${i}`, about: say("О месте", 5) } } }]);
+});
+const ownPhoto = (i) => `c${i.toString(16).padStart(31, "0")}`;
+
+/** The trip as an exported zip file. more: further places, as [id, data]. photos: how many of manyPlaces have their own. */
+export async function sampleArchive(more = /** @type {[string, any][]} */ ([]), photos = 0) {
   const parts = [], zip = zipTo((c) => parts.push(new Blob([c]))), media = [];
-  for (let i = 0; i < PHOTOS; i++) for (const [id, w] of [[photoId(i), 800], [`${photoId(i)}-s`, 192]]) {
+  const ids = [...Array.from({ length: PHOTOS }, (_, i) => photoId(i)), ...Array.from({ length: photos }, (_, i) => ownPhoto(i))];
+  for (const [i, photo] of ids.entries()) for (const [id, w] of /** @type {[string, number][]} */ ([[photo, 800], [`${photo}-s`, 192]])) {
     const bytes = new Uint8Array(await card(i, w));
     zip.add(`media/${id}`, bytes);
     media.push({ id, type: "image/jpeg", size: bytes.length, created_at: T0, sha256: createHash("sha256").update(bytes).digest("hex") });
