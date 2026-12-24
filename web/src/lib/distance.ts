@@ -30,10 +30,11 @@ export const origin = (): Spot => PHONE.at ?? HOME;
 
 /* ---------- how far ---------- */
 const EARTH = 6_371_000; // its radius in metres
-/** Streets aren't straight: a walk is about this much longer than the straight line. */
+/** Streets aren't straight: the way in a town or by car is about this much longer than the straight line. */
 const DETOUR = 1.3;
-/** Straight-line distance from origin() (the phone, or the viewer's stay) ×1.3, in metres.
- *  null: the place, or where to measure from, is not known. */
+/** How far it is from origin() (the phone, or the viewer's stay), in metres, for this trip's kind of travel: the way on
+ *  foot or by car is guessed from the straight line (DETOUR); on a hike it is the straight line itself, because nobody can
+ *  guess how a trail winds. null: the place, or where to measure from, is not known. */
 export const walkingDistance = (p: Place) => {
   if (!hasPos(p) || (!PHONE.at && !hasStart())) return null;
   const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -42,7 +43,8 @@ export const walkingDistance = (p: Place) => {
   const east = radians(p.lng - from.lng);
   // The haversine formula: the way over a ball.
   const h = Math.sin(north / 2) ** 2 + Math.cos(radians(from.lat)) * Math.cos(radians(p.lat)) * Math.sin(east / 2) ** 2;
-  return 2 * EARTH * Math.asin(Math.sqrt(h)) * DETOUR;
+  const straight = 2 * EARTH * Math.asin(Math.sqrt(h));
+  return TRIP.travel === "hike" ? straight : straight * DETOUR;
 };
 const WALKABLE = 2800; // metres: about 35 minutes
 /** Too far to walk. */
@@ -79,7 +81,7 @@ export const distanceText = (metres: number | null) => {
     if (min < 60) return t("{dist} · {n} min drive", { dist, n: String(min) });
     return t("{dist} · {h} h {n} min drive", { dist, h: String(Math.floor(min / 60)), n: String(min % 60) });
   }
-  if (TRIP.travel === "hike") return t("{dist} away", { dist }); // straight line: trails wind
+  if (TRIP.travel === "hike") return t("{dist} away", { dist }); // the straight line (walkingDistance)
   if (metres < WALKABLE) return t("{n} min walk", { n: Math.round(metres / 80) });
   return t("{dist} · public transport", { dist });
 };

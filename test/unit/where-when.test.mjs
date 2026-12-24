@@ -223,6 +223,30 @@ test("today is the trip's day, not the phone's, also where the clocks change", (
   setTrip({ ...AREA, tz: "Pacific/Honolulu" });
   assert.equal(tripToday(), "2027-04-04");
 });
+test("today is written the same in a browser with another idea of Canada's dates", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-04-05T12:00:00Z") });
+  const Real = Intl.DateTimeFormat;
+  t.mock.method(Intl, "DateTimeFormat", function (locale, options) {
+    // Chrome 110 writes Canada's dates like this: "4/5/2027", where the others have "2027-04-05".
+    return new Real(locale === "en-CA" ? "en-US" : locale, options);
+  });
+  setTrip({ ...AREA, tz: "Asia/Tokyo" }); // (another time zone than in the tests before: the format is made anew)
+  assert.equal(tripToday(), "2027-04-05");
+  setTrip(AREA);
+});
+test("a hike: the straight line as it is; a walk or a drive is longer than that", () => {
+  const place = /** @type {any} */ ({ name: "x", cat: "food", lat: 38.8, lng: -9.14 });
+  const metres = (travel) => {
+    setTrip({ ...AREA, travel });
+    setHome(undefined, null);
+    return /** @type {number} */ (walkingDistance(place));
+  };
+  PHONE.at = null;
+  const straight = metres("hike");
+  assert.ok(Math.abs(straight - 10_007) < 10, `0.09 degrees north: ${straight}`);
+  assert.equal(metres("drive"), straight * 1.3);
+  assert.equal(metres(undefined), straight * 1.3);
+});
 test("no stay and no area: no distances from the middle of the world", () => {
   setTrip(readCfg({ title: "New" }));
   setHome(undefined, null);

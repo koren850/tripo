@@ -21,14 +21,16 @@ export const tripToday = () => {
   // (without a time zone: the phone's, which may travel)
   if (!days || !TRIP.tz || daysOf !== TRIP.tz) {
     daysOf = TRIP.tz;
-    days = new Intl.DateTimeFormat("en-CA", {
+    days = new Intl.DateTimeFormat("en-GB", {
       timeZone: TRIP.tz || undefined,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
     });
   }
-  return days.format(new Date());
+  // Put together from its parts: no language writes a date like this in every browser (Chrome 110 changed Canada's).
+  const parts = Object.fromEntries(days.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
 };
 /** "2027-04-12" → "12 April", in the person's language. */
 export const niceDate = (day?: string) => {
