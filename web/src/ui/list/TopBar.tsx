@@ -5,7 +5,18 @@ import { TRIP, tripCity } from "../../lib/trip";
 import { useApp, fxCount, type Fx } from "../../data/store";
 import { passFx } from "../../lib/visible";
 import { nameOf, useMyId, useRoster } from "../../lib/roster";
-import { byAssistant, QUICK, quickLabel, catOf, isStay, SUBS, CATS, catName, col, type Place } from "../../lib/places";
+import {
+  byAssistant,
+  QUICK,
+  quickLabel,
+  catOf,
+  isStay,
+  SUBS,
+  CATS,
+  catName,
+  categoryColor,
+  type Place,
+} from "../../lib/places";
 import { useT, useLangKey } from "../../i18n";
 import { Icon } from "../icons";
 import { chipColors } from "./colors";
@@ -52,7 +63,7 @@ function useCategoryChips() {
       .filter((key) => key !== "stay")
       .map((key): CategoryChip => {
         const inIt = count((p) => catOf(p.cat) === key);
-        return { key, label: catName(key), count: inIt, color: col(key), dot: true };
+        return { key, label: catName(key), count: inIt, color: categoryColor(key), dot: true };
       })
       .filter((chip) => chip.count);
     return { special, categories };
@@ -197,7 +208,7 @@ function NarrowDown() {
         <button
           className="chip sm"
           aria-pressed={!sub}
-          style={chipColors(col(cat))}
+          style={chipColors(categoryColor(cat))}
           onClick={() => sub && useApp.getState().setSub(sub)}
         >
           {t("All")} <span className="n">{subs.all}</span>
@@ -209,7 +220,7 @@ function NarrowDown() {
           className="chip sm"
           data-sub={key}
           aria-pressed={sub === key}
-          style={chipColors(col(cat))}
+          style={chipColors(categoryColor(cat))}
           onClick={() => useApp.getState().setSub(key)}
         >
           {label} <span className="n">{count}</span>

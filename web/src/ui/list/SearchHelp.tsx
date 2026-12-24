@@ -2,7 +2,7 @@
 // whose name fits while something is typed.
 import { useMemo } from "react";
 import { useApp } from "../../data/store";
-import { SUBS, TRIP_IDEAS, catName, col } from "../../lib/places";
+import { SUBS, TRIP_IDEAS, catName, categoryColor } from "../../lib/places";
 import { parseQuery, score } from "../../lib/search";
 import { tk, useLangKey, useT } from "../../i18n";
 
@@ -83,10 +83,10 @@ export function SearchHelp({ q }: { q: string }) {
         <button
           key={cat + sub}
           className="chip sm"
-          style={{ ["--cc" as string]: col(cat) }}
+          style={{ ["--cc" as string]: categoryColor(cat) }}
           onClick={() => useApp.getState().openCat(cat, sub)}
         >
-          <i style={{ background: col(cat) }} />
+          <i style={{ background: categoryColor(cat) }} />
           {label} →
         </button>
       ))}

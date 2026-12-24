@@ -6,7 +6,7 @@ import { geoJson, kml, type Pin } from "../../data/geofiles";
 import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";
 import { refresh } from "../../data/sync";
-import { catName, catOf, col, isStay } from "../../lib/places";
+import { catName, catOf, categoryColor, isStay } from "../../lib/places";
 import { tripTitle } from "../../lib/trip";
 import { field, locale, t as tt, tn, useT } from "../../i18n";
 import { Problem, call, tripKeys } from "../people/api";
@@ -28,7 +28,7 @@ export function Export() {
   const withPin = list.filter((p) => p.lat != null && p.lng != null);
   const pins = (): Pin[] =>
     withPin.map((p) => {
-      const color = col(p.cat);
+      const color = categoryColor(p.cat);
       return {
         name: field(p, "name"),
         lat: p.lat,

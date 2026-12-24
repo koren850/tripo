@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Bounds, LatLng } from "../../../../lib/geo.js";
 import { useApp } from "../../data/store";
-import { col, isStay, type Place } from "../../lib/places";
+import { categoryColor, isStay, type Place } from "../../lib/places";
 import { OfflinePanel } from "../../map/OfflineMap";
 import { planAreas } from "../../map/offline";
 import { field, t as tt, tn, useT } from "../../i18n";
@@ -59,7 +59,7 @@ function Picture({ area, places }: { area: Area; places: Place[] }) {
       {places
         .filter((p) => typeof p.lat === "number" && typeof p.lng === "number")
         .map((p, i) => (
-          <circle key={i} cx={x(p.lng!)} cy={y(p.lat!)} r={isStay(p) ? dot * 1.5 : dot} fill={col(p.cat)} />
+          <circle key={i} cx={x(p.lng!)} cy={y(p.lat!)} r={isStay(p) ? dot * 1.5 : dot} fill={categoryColor(p.cat)} />
         ))}
     </svg>
   );

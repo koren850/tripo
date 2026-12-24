@@ -1,6 +1,6 @@
 // The pictures of pins and dots, and their colours. Each look of a pin (category, size, colour) is an SVG that is turned
 // into a small canvas once, a "sprite": copying that is much faster than drawing the SVG again for every pin.
-import { CATS, catOf, col } from "../lib/places";
+import { CATS, catOf, categoryColor } from "../lib/places";
 
 /** The size of a pin's head in pixels when zoomed out, and for places that are done. */
 export const SMALL = 22;
@@ -83,7 +83,7 @@ export function palette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const byCategory: Record<string, string> = {};
   for (const cat of Object.keys(CATS)) {
-    const color = col(cat);
+    const color = categoryColor(cat);
     byCategory[cat] = color.startsWith("var(") ? css.getPropertyValue(color.slice(4, -1)).trim() || "#0d0d0d" : color;
   }
   known = { gold: css.getPropertyValue("--gold").trim(), byCategory };

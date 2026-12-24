@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import L from "leaflet";
 import { useApp } from "../../data/store";
-import { catSvg, col } from "../../lib/places";
+import { catSvg, categoryColor } from "../../lib/places";
 import { isWide, visFor } from "../../lib/layout";
 import { useBackStep } from "../../lib/nav";
 import { useT } from "../../i18n";
@@ -120,7 +120,7 @@ export function usePinOnMap(at: At | null, cat: string) {
           })
         : L.divIcon({
             className: "",
-            html: `<div class="pin sel" style="--c:${col(cat)}">${catSvg(cat)}</div>`,
+            html: `<div class="pin sel" style="--c:${categoryColor(cat)}">${catSvg(cat)}</div>`,
             iconSize: [30, 30],
             iconAnchor: [15, 30],
           });

@@ -1,7 +1,7 @@
 // Small pieces used on several screens: category dot, and the place's photos with their credit and a
 // placeholder for a missing one.
 import { useEffect, useRef, useState } from "react";
-import { blobUrl, catName, catOf, col, creditOf, galleryOf, imgSrc, type Place } from "../lib/places";
+import { blobUrl, catName, catOf, categoryColor, creditOf, galleryOf, imgSrc, type Place } from "../lib/places";
 import { useT } from "../i18n";
 import { still } from "../lib/layout";
 import { CatIcon } from "./icons";
@@ -11,7 +11,7 @@ export const CatDot = ({ c }: { c: string }) => {
   useT();
   return (
     <span className="cat">
-      <i style={{ background: col(c) }} />
+      <i style={{ background: categoryColor(c) }} />
       {catName(c)}
     </span>
   );
@@ -41,7 +41,7 @@ function PhotoInner({ p, cls, small }: { p: Place; cls: string; small?: boolean 
   });
   if (!src || bad === src)
     return (
-      <div className={`${cls} ph`} style={{ background: col(p.cat) }}>
+      <div className={`${cls} ph`} style={{ background: categoryColor(p.cat) }}>
         <CatIcon c={p.cat} />
       </div>
     );
@@ -55,14 +55,14 @@ function PhotoInner({ p, cls, small }: { p: Place; cls: string; small?: boolean 
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      style={{ background: col(p.cat) }}
+      style={{ background: categoryColor(p.cat) }}
       onError={() => (small && !fallback ? setFallback(true) : setBad(src))}
     />
   );
 }
 
 /** The category's colour with its icon on it. Stays are near-white in the dark, so theirs is dark then. */
-const fill = (c: string) => ({ background: col(c), color: catOf(c) === "stay" ? "var(--panel)" : "#fff" });
+const fill = (c: string) => ({ background: categoryColor(c), color: catOf(c) === "stay" ? "var(--panel)" : "#fff" });
 
 /** One photo of the gallery. Without the full one (no connection) its small version stays; without that, a plain card
  *  that says so, until the phone is online again. */
@@ -84,7 +84,7 @@ function Pic({ p, a, alt, eager }: { p: Place; a: string; alt: string; eager: bo
       decoding="async"
       loading={eager ? "eager" : "lazy"}
       referrerPolicy="no-referrer"
-      style={{ backgroundColor: col(p.cat), backgroundImage: `url(${blobUrl(a, true)})` }}
+      style={{ backgroundColor: categoryColor(p.cat), backgroundImage: `url(${blobUrl(a, true)})` }}
       onError={() => setStep((n) => n + 1)}
     />
   );

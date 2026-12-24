@@ -243,7 +243,7 @@ const AUTO = [
 export const autoColor = (key: string) => AUTO[hash(key) % AUTO.length];
 /** The category colour: its own (the defaults have theirs in lib/shared.js), else one picked from its key. Stays follow
  *  the theme (styles.css --c-stay). */
-export const col = (c?: string) => {
+export const categoryColor = (c?: string) => {
   const key = catOf(c);
   return CATS[key]?.color || (key === "stay" ? "var(--c-stay)" : autoColor(key));
 };
@@ -265,7 +265,7 @@ export const fieldsFor = (cat?: string) => {
 /** The name of a trip's own field, in the person's language. */
 export const fieldLabel = (f: TripField) => f.tr?.[lang()]?.label || t(f.label);
 /** The name of one of its choices. */
-export const optLabel = (f: TripField, key: string) => {
+export const optionLabel = (f: TripField, key: string) => {
   const option = f.options?.find(([k]) => k === key);
   return option ? f.tr?.[lang()]?.options?.[key] || t(option[1]) : key;
 };
@@ -275,11 +275,11 @@ export const fieldText = (f: TripField, value: unknown) => {
   if (f.type === "number" && typeof value === "number")
     return `${Number(value.toFixed(2)).toLocaleString(lang())}${f.unit ? " " + f.unit : ""}`;
   if (f.type === "yesno") return value ? t("Yes") : t("No");
-  if (f.type === "choice") return optLabel(f, String(value));
+  if (f.type === "choice") return optionLabel(f, String(value));
   return String(value);
 };
 /** Does a place pass a filter's field rule (equal to a choice / yes-no, or within min…max)? */
-export const ruleOk = (p: Place, rule: FieldRule) => {
+export const passesRule = (p: Place, rule: FieldRule) => {
   const value = p.extra?.[rule.key];
   if (value == null) return false;
   if (rule.eq !== undefined && value !== rule.eq) return false;
@@ -327,7 +327,7 @@ const ownFilter = (filter: TripFilter): Quick => {
   const { key, emoji, label, field } = filter;
   const tags = (filter.tags || []).map((tag) => tag.toLowerCase());
   const subs = new Set(filter.subs || []);
-  const test = (p: Place) => tagged(p, ...tags) || subs.has(p.sub || "") || (!!field && ruleOk(p, field));
+  const test = (p: Place) => tagged(p, ...tags) || subs.has(p.sub || "") || (!!field && passesRule(p, field));
   return { k: `f_${key}`, emoji, label, own: filter, test };
 };
 /** The "Only" quick filters, in the order shown: the built-in ones, then the trip's own (e.g. 🎄 Christmas on a December

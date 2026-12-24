@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { TripField } from "../../../../lib/shared.js";
 import { useT } from "../../i18n";
-import { SUBS, fieldLabel, fieldsFor, optLabel } from "../../lib/places";
+import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
 import type { Member } from "../../lib/roster";
 import { TRIP, tripCity } from "../../lib/trip";
 import type { Slip } from "./dates";
@@ -93,7 +93,7 @@ function OwnField({
           ) : (
             field.options!.map(([key, name]) => (
               <option key={key} value={key}>
-                {optLabel(field, key) || name}
+                {optionLabel(field, key) || name}
               </option>
             ))
           )}

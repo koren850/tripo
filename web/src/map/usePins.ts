@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import { useApp } from "../data/store";
 import { field, useLangKey } from "../i18n";
-import { catSvg, col, hasPos, isStay, type Place } from "../lib/places";
+import { catSvg, categoryColor, hasPos, isStay, type Place } from "../lib/places";
 import { useMyId, useRoster } from "../lib/roster";
 import { useVisible, type Row } from "../lib/visible";
 import { importance } from "./declutter";
@@ -26,7 +26,7 @@ function addOpenPin(parts: MapParts, id: string, place: Place & { lat: number; l
   const looks = ["pin", place.must ? "must" : "", place.done ? "done" : "", "sel"].join(" ");
   const icon = L.divIcon({
     className: "",
-    html: `<div class="${looks}" style="--c:${col(place.cat)}">${catSvg(place.cat)}</div>${MORE_BADGE}`,
+    html: `<div class="${looks}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div>${MORE_BADGE}`,
     iconSize: [30, 30],
     iconAnchor: [15, 30],
   });
