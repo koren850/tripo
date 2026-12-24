@@ -420,6 +420,21 @@ for (const [width, height] of [
     ),
   );
 }
+await A.toList();
+await A.p.setViewportSize({ width: 320, height: 568 });
+await A.p.reload();
+await A.loaded();
+const drawer = () => A.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
+await A.openPlace("t-all");
+await sleep(800);
+ok("320x568: a usual place keeps the drawer half open", (await drawer()) > 200, `${await drawer()} px`);
+await A.toList();
+await A.p.addStyleTag({ content: ".dtitle { padding-top: 200px }" }); // as with very large letters
+await A.p.locator("#scroll .card").first().tap();
+await A.has(".dtitle");
+ok("when the actions don't fit, the drawer opens fully", await until(async () => (await drawer()) < 100));
+await A.toList();
+ok("and is half open again back on the list", await until(async () => (await drawer()) > 200), `${await drawer()} px`);
 
 /* ---------- with an assistant ---------- */
 await checkedAgo(t, 1000);

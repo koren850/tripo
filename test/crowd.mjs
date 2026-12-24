@@ -1,6 +1,6 @@
 // Many pins close together, on a phone: 1,000 places in one city. Pins stay readable (the less important ones are dots),
 // a tap opens what is drawn there, the open place and the stay always show, and drawing stays quick.   test/local.sh crowd
-import { done, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { checkedAgo, done, invite, must, ok, open, phone, sampleTrip, sleep, until } from "./helpers.mjs";
 
 let seed = 5;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -125,6 +125,35 @@ for (let i = 0; i < 2; i++) {
   seen.add(await D.text(".dtitle"));
 }
 ok("a tap on the pin of an open place opens the next one in the same building", seen.size === 3, [...seen].join(", "));
+await D.toList();
+
+// From six on, who wants to go is the first names and how many more, and a press shows them all.
+await checkedAgo(t, 1000); // (a slow run may have used up the passkey's five minutes)
+const wantsToGo = async (person) => {
+  const p = phone();
+  const page = new URL(await invite(t, person)).pathname;
+  must({ ...(await p.call("GET", page)), body: {} });
+  await p.post(page);
+  must(await t.api(p, "PUT", `doc/marks/pastelaria.${person}`, { want: true }));
+};
+const added = [];
+for (const name of ["Olga", "Rui", "Lia", "Tom", "Eva", "Ivo"])
+  added.push(must(await t.api(t.owner, "POST", "people", { name, role: "member" })).person.id);
+for (const id of added.slice(0, 3)) await wantsToGo(id);
+await D.openPlace("pastelaria");
+ok(
+  "a large group, few who want to go: all their names",
+  await D.until(() => /Want to go: .+ and /.test(document.querySelector("#whoWants")?.textContent || "")),
+  await D.text("#whoWants"),
+);
+for (const id of added.slice(3)) await wantsToGo(id);
+ok("from six on: two names, and how many more", await D.says("#whoWants", "and 4 more"), await D.text("#whoWants"));
+await D.click("#whoWants button");
+ok(
+  "a press shows them all",
+  (await D.gone("#whoWants button[aria-expanded=false]")) && !/more/.test(await D.text("#whoWants")),
+  await D.text("#whoWants"),
+);
 await D.toList();
 
 // Choosing a point on the map, right on a house: the house doesn't open, the point is set.

@@ -25,6 +25,7 @@ ok("looking at the map saves nothing", !(await kept()).length);
 const before = K.outside.tiles.length;
 await K.click("#offBtn");
 await K.has("#offPanel");
+ok("the panel's title has the focus", await K.until(() => document.activeElement?.id === "offTitle"));
 ok("the panel says how much it is", /\d+ MB/.test(await K.text("#offPanel")), await K.text("#offPanel"));
 let busy = 0;
 let most = 0;
@@ -36,6 +37,15 @@ for (const e of /** @type {const} */ (["requestfinished", "requestfailed"]))
     if (/\.pbf$/.test(r.url())) busy--;
   });
 ok("saved", await saveMap(K), await K.text("#offPanel"));
+ok(
+  "after Save the keyboard is still in the panel",
+  await K.until(() => !!document.activeElement?.closest("#offPanel")),
+);
+await K.p.keyboard.press("Escape");
+ok(
+  "Escape closes the panel also then, and its button has the focus",
+  (await K.gone("#offPanel", 3000)) && (await K.until(() => document.activeElement?.id === "offBtn")),
+);
 const files = await kept();
 const asked = K.outside.tiles.slice(before);
 ok(
@@ -86,6 +96,21 @@ ok(
   await K.text("#offPanel"),
 );
 await K.ctx.close();
+
+// A browser without a service worker (inside another app): the page itself could not open without a connection.
+const N = await open(t, "mia");
+await N.click("#offBtn");
+ok(
+  "a browser that can't open the app offline says so, and offers no save",
+  (await N.says("#offPanel", "can’t open the trip without a connection")) && (await N.gone("#mapSave")),
+  await N.text("#offPanel"),
+);
+await N.ctx.close();
+// An iPhone in the browser: the app on its home screen has a store of its own.
+const I = await open(t, "ben", { model: "iPhone 15", worker: true });
+await I.click("#offBtn");
+ok("on an iPhone in the browser: first the home screen", await I.says("#offPanel", "home screen"));
+await I.ctx.close();
 
 // The map service is down on a new phone: everything but the map works.
 const L = await open(t, "ben", { model: "iPhone 15" });

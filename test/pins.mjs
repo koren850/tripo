@@ -116,6 +116,30 @@ await D.has(".sheet.closed");
 await sleep(500);
 ok("putting the list away doesn't move the map", Math.abs((await spot()) - south) < 2, `${Math.round(await spot())}`);
 
+// What a search finds has a full pin, also beside a meeting point.
+const { places: _, ...AREA } = TRIPS["a small city"];
+const beside = await emptyTrip({ name: "Beside", owner: "Anna", config: { title: "Beside", ...AREA } });
+const MIDDLE = { lat: 38.711, lng: -9.138 };
+must(await beside.api(beside.owner, "PUT", "doc/places/middle", { name: "Middle", cat: "sight", ...MIDDLE }));
+for (let i = 0; i < 12; i++) {
+  const place = { name: `Other ${i}`, cat: "food", lat: 38.7 + i / 1000, lng: -9.15 };
+  must(await beside.api(beside.owner, "PUT", `doc/places/o-${i}`, place));
+}
+must(await beside.api(beside.owner, "POST", "people", { name: "Lia", role: "member" }));
+must(await beside.api(beside.owner, "POST", "meet", { lat: MIDDLE.lat, lng: MIDDLE.lng + 0.0001, hours: 1 }));
+const S = await open(beside, "owner", { cards: 13, ...SCREENS.phone });
+await S.has(".meetpin");
+const middle = () => S.p.evaluate(() => /** @type {any} */ (window).__pinPts().find((x) => x.id === "middle"));
+ok("beside a meeting point a place is a dot", await until(async () => (await middle())?.dot === true));
+await S.click("#sOpen");
+await S.p.fill("#tq", "Middle");
+ok(
+  "a place that is searched for keeps its pin beside a meeting point",
+  await until(async () => (await middle())?.dot === false),
+  JSON.stringify(await middle()),
+);
+await S.ctx.close();
+
 // A message never covers a form.
 await D.openPlace("middle");
 await D.click("#edit");

@@ -41,7 +41,23 @@ ok(
 await B.toList();
 await B.click("#meetBtn");
 await B.click("#meetPick");
-await B.has("#pickHint");
+await B.has(".crosshair");
+ok(
+  "choosing on the map: only the crosshair, its two buttons and the location button are left",
+  await B.until(() => {
+    const seen = (s) => !!(/** @type {any} */ (document.querySelector(s))?.checkVisibility());
+    return seen("#pinHere") && seen("#pinCancel") && seen("#locBtn") && !seen("#offBtn") && !seen("#addBtn");
+  }),
+);
+await B.p.locator("#pinCancel").click();
+ok(
+  "Cancel leaves no point, and the form is back",
+  (await B.gone(".crosshair")) &&
+    (await B.until(() => /** @type {any} */ (document.querySelector("#meetShare"))?.disabled)) &&
+    (await B.until(() => document.querySelector("#app")?.classList.contains("sheet-high"))),
+);
+await B.click("#meetPick");
+await B.has(".crosshair");
 const box = await B.p.locator(".leaflet-container").boundingBox();
 const spot = [box.x + box.width / 2, box.y + box.height / 3];
 await B.until(([x, y]) => document.elementFromPoint(x, y)?.closest("#map"), spot); // the drawer is on its way down
@@ -51,6 +67,12 @@ ok(
   await B.until(
     () => document.querySelector("#meetShare") && !(/** @type {any} */ (document.querySelector("#meetShare")).disabled),
   ),
+);
+ok(
+  "the chosen point says how far it is, and is a pin on the map",
+  (await B.until(() => /Point set · .*(walk|km|m)/.test(document.querySelector(".meetpoint")?.textContent || ""))) &&
+    (await B.count(".meetpin")) === 2,
+  await B.text(".meetpoint"),
 );
 await B.click("#meetShare");
 const pins = (d, n) => d.until((n) => document.querySelectorAll(".meetpin").length === n, n);

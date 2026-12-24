@@ -219,6 +219,62 @@ ok(
 );
 await M.ctx.close();
 
+/* ---------- choosing a point ---------- */
+const C = await open(t, "anna", PHONE);
+await rest(C);
+/** The spot of the map at a point of the screen. */
+const spotAt = (x, y) =>
+  C.p.evaluate(
+    ([a, b]) => {
+      const p = /** @type {any} */ (window).__map.containerPointToLatLng([a, b]);
+      return [p.lat, p.lng];
+    },
+    [x, y],
+  );
+const underCross = async () => {
+  const c = await C.p.locator(".crosshair").boundingBox();
+  return spotAt(c.x + c.width / 2, c.y + c.height / 2);
+};
+const metres = (a, b) => Math.hypot((a[0] - b[0]) * 111_000, (a[1] - b[1]) * 87_000);
+await C.p.evaluate(() => /** @type {any} */ (window).__map.setZoom(15, { animate: false }));
+const before = await view(C);
+const looked = await spotAt(195, 230); // the middle between the chips and the drawer
+await C.click("#addBtn");
+await C.click("#f-pick");
+await C.has(".crosshair");
+await rest(C);
+const off = metres(looked, await underCross());
+ok("choosing starts at the part of the map one was looking at", off < 200, `${Math.round(off)} m off`);
+const clear = await C.p.evaluate(() => {
+  const box = (s) => document.querySelector(s).getBoundingClientRect();
+  const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+  const bar = box(".pickbar");
+  return [".crosshair", "#locBtn", ".mapcredits", "#sheet"].filter((s) => !apart(bar, box(s)));
+});
+ok("the bar with its buttons covers nothing", !clear.length, clear.join());
+await C.click("#pinCancel");
+await C.gone(".crosshair");
+const after = await rest(C);
+ok(
+  "Cancel: the map is where it was",
+  metres([before.lat, before.lng], [after.lat, after.lng]) < 5,
+  JSON.stringify([before, after]),
+);
+// A spot at the very edge of the trip's area can come under the crosshair too.
+await C.click("#f-pick");
+await C.has(".crosshair");
+const north = await C.p.evaluate(
+  () =>
+    /** @type {any} */ (window).__map.options.maxBounds.getNorth?.() ??
+    /** @type {any} */ (window).__map.options.maxBounds[1][0],
+);
+await C.p.evaluate(() => /** @type {any} */ (window).__map.panBy([0, -100000], { animate: false }));
+await rest(C);
+const edge = await underCross();
+ok("the area's edge can come under the crosshair", Math.abs(edge[0] - north) < 0.001, `${edge[0]} of ${north}`);
+await C.click("#pinCancel");
+await C.ctx.close();
+
 /* ---------- a trip without an area, or without positions ---------- */
 const bare = await emptyTrip({ name: "No area", owner: "Olga" });
 for (const [id, cat, lat, lng] of /** @type {[string, string, number, number][]} */ ([
