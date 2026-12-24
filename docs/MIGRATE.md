@@ -79,6 +79,7 @@ In the browser the owner will use, on a device with a fingerprint, face or PIN:
    pbpaste > $M/token && pbcopy < /dev/null
    ```
    (That is for a Mac. Elsewhere, paste it into a new file `token` in that folder with an editor.)
+
 The key opens one import into this one empty trip, for an hour. An unfinished import can be finished with a new key.
 
 ## 6. The import
