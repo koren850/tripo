@@ -83,7 +83,7 @@ export type ZipSink = { add(name: string, bytes: Uint8Array): void; end(): void 
 
 /** In manifest.json: which kind of file it is, and which version of the format. */
 export const FORMAT: "tripmap";
-/** The version of the format; an archive of a newer one is refused. */
+/** The version of the format; an archive of another one is refused. */
 export const VERSION: 1;
 /** About how much one request of an import or export carries. */
 export const BATCH: { bytes: number; rows: number; docs: number; media: number };

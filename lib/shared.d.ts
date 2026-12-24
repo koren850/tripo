@@ -46,7 +46,7 @@ export type TripField = {
   cats?: string[];
   tr?: Record<string, { label?: string; options?: Record<string, string> }>;
 };
-/** The trip's own place fields (trip/config.fields): e.g. a hike's distance, ascent and difficulty. */
+/** The types a trip's own place field can have. */
 export const FIELD_TYPES: string[];
 /** The trip's own place fields (trip/config.fields). Damaged ones are left out. */
 export function tripFields(cfg: unknown): TripField[];
