@@ -67,8 +67,8 @@ function followScreenSize(map: L.Map) {
   return () => removeEventListener("resize", onResize);
 }
 
-/** window.__map, for the tests and for choosing a point on the map (lib/focus.ts, ui/add/DropPin.tsx), and for the tests
- *  window.__pinPts(): the middle of every pin and dot on the screen. */
+/** What others reach the map by. window.__map: the map, for choosing a point on it (lib/focus.ts, ui/add/DropPin.tsx) and
+ *  for the tests. window.__pinPts(): the middle of every pin and dot on the screen, only for the tests. */
 function showToOthers(parts: MapParts) {
   const { map, pinLayer } = parts;
   (window as any).__map = map;

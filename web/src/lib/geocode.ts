@@ -2,8 +2,8 @@
 // (the public server is for light use). The server is set in lib/geo.js (GEOCODER); setGeocoder swaps the provider.
 import { GEOCODER, type Bounds, type LatLng } from "../../../lib/geo.js";
 
-/** A place that was found. bounds: how far a town, region or country reaches (a single address has none). kind: "city", "state", "country", "house"…
- *  tag: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
+/** A place that was found. bounds: how far a town, region or country reaches (a single address has none). kind: "city",
+ *  "state", "country", "house"… tag: what OpenStreetMap says it is, as "amenity=cafe", if the server tells. */
 export type Found = {
   name: string;
   address: string;
@@ -78,8 +78,9 @@ export const setGeocoder = (g: Geocoder) => {
   restUntil = 0;
 };
 
-/* ---------- easy on the public server: the same question is asked once, two questions never within a second, and after
-   "slow down" nothing for a minute, however often the button is pressed ---------- */
+/* ---------- searching ---------- */
+// Easy on the public server: the same question is asked once, two questions never within a second, and after "slow down"
+// nothing for a minute, however often the button is pressed.
 const kept = new Map<string, Found[]>();
 /** How many answers are kept. */
 const KEEP = 30;

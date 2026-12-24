@@ -195,7 +195,8 @@ export function scanTile(buf: ArrayBuffer, blocks: Set<number>, lang: string) {
     }
     if (!keys.some((key) => shown.has(key))) continue;
 
-    // 2. Which values are names that are shown. A feature's tags are pairs of numbers: a key's and a value's place in the list.
+    // 2. Which values are names that are shown. A feature's tags are pairs of numbers: a key's and a value's place in
+    // those lists.
     const names = new Set<number>();
     for (const feature of features)
       for (const [part, [from, to]] of fields(bytes, feature)) {

@@ -12,7 +12,8 @@ export const hasPos = (p?: Place | null): p is Place & Spot => !!p && Number.isF
 /** The viewer's stay: distances are measured from here (sync sets it when places or the person change).
  *  Until a stay is known (or if it has no position): the trip centre. */
 export const HOME = { lat: TRIP.center.lat, lng: TRIP.center.lng, id: null as string | null };
-/** Whose stay distances start from: the place, or undefined for the trip's centre. Changes HOME, so set homeId in the store too. */
+/** Whose stay distances start from: the place, or undefined for the trip's centre. Changes HOME, so set homeId in the
+ *  store too. */
 export const setHome = (p: Place | undefined, id: string | null) => {
   const at = hasPos(p) ? p : TRIP.center;
   HOME.lat = at.lat;
@@ -21,7 +22,8 @@ export const setHome = (p: Place | undefined, id: string | null) => {
 };
 /** Where the phone is, while it shows its location inside the trip area (lib/locate.ts): distances start there instead. */
 export const PHONE: { at: Spot | null } = { at: null };
-/** Whether there is a stay or a trip centre to start from. (A trip whose place was never set has neither, only the middle of the world.) */
+/** Whether there is a stay or a trip centre to start from. (A trip whose place was never set has neither, only the middle
+ *  of the world.) */
 export const hasStart = () => !!HOME.id || TRIP.center !== DEFAULT_CFG.center;
 /** The point distances are measured from. */
 export const origin = (): Spot => PHONE.at ?? HOME;

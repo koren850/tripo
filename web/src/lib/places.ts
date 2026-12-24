@@ -170,7 +170,8 @@ const shownIdeas = (ideas: unknown, noDefaults: boolean): [string, string][] | n
   if (Array.isArray(ideas)) return ideas;
   return noDefaults ? [] : null;
 };
-/** Take the categories, fields and filters from the trip's settings. Changes CATS, SUBS, FIELDS, QUICK and TRIP_IDEAS; the store must change after it, or no screen shows it. */
+/** Take the categories, fields and filters from the trip's settings. Changes CATS, SUBS, FIELDS, QUICK and TRIP_IDEAS;
+ *  the store must change after it, or no screen shows it. */
 export function setCategories(cfg: unknown) {
   const categories = tripCategories(cfg);
   for (const table of [CATS, SUBS, SUB_IO] as Record<string, unknown>[])

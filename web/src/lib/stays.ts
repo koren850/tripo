@@ -64,7 +64,8 @@ export function homeOf(places: Map<string, Place>, me: string | null, today = tr
   const dated = pool.filter(([, p]) => DAY.test(p.from || "")).sort((a, b) => (a[1].from! < b[1].from! ? -1 : 1));
   const running = dated.filter(([, p]) => p.from! <= today && (!DAY.test(p.to || "") || today < p.to!));
   if (running.length) {
-    // (Of several, the one that began last: a stay without a check-out day ends when the next begins, and a night in a hut goes before the flat.)
+    // (Of several, the one that began last: a stay without a check-out day ends when the next begins, and a night in a
+    // hut goes before the flat.)
     const [now] = running.reduce((a, b) => (a[1].from! >= b[1].from! ? a : b));
     return now;
   }
