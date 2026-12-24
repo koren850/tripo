@@ -22,15 +22,15 @@ export const TripHead = () => {
 /** Language picker: saved to the person, so all their devices follow. */
 export function LangPicker() {
   const t = useT();
-  const cur = useApp((s) => s.lang);
-  const LANGS = useApp((s) => s.langs);
-  if (LANGS.length < 2) return null; // an English-only trip
+  const current = useApp((s) => s.lang);
+  const langs = useApp((s) => s.langs);
+  if (langs.length < 2) return null; // an English-only trip
   return (
     <>
       <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
       <nav className="langsel" aria-label="Language">
-        {LANGS.map((l) => (
-          <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>
+        {langs.map((l) => (
+          <button key={l.code} lang={l.code} aria-pressed={current === l.code} onClick={() => chooseLang(l.code)}>
             {l.name}
           </button>
         ))}
@@ -39,52 +39,53 @@ export function LangPicker() {
   );
 }
 
-/** Tiny safe formatter for the brief: ## headings, - lists, **bold**, [text](https://…) and bare https links. Builds React nodes, never HTML. */
-function inline(s: string): ReactNode[] {
+/** The bold parts and links in a line of the brief: **bold**, [text](https://…) and bare https links (shown as an arrow). */
+function inline(line: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s<)]+)|\*\*([^*]+)\*\*/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let k = 0;
-  while ((m = re.exec(s))) {
-    if (m.index > last) out.push(s.slice(last, m.index));
-    if (m[1])
+  const pattern = /\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s<)]+)|\*\*([^*]+)\*\*/g;
+  let end = 0; // of what is done
+  let key = 0;
+  for (const match of line.matchAll(pattern)) {
+    const [whole, linkText, linkUrl, bareUrl, bold] = match;
+    if (match.index > end) out.push(line.slice(end, match.index));
+    if (linkText)
       out.push(
-        <a key={k++} href={m[2]} target="_blank" rel="noopener noreferrer">
-          {m[1]}
+        <a key={key++} href={linkUrl} target="_blank" rel="noopener noreferrer">
+          {linkText}
         </a>,
       );
-    else if (m[3])
+    else if (bareUrl)
       out.push(
-        <a key={k++} href={m[3]} target="_blank" rel="noopener noreferrer">
+        <a key={key++} href={bareUrl} target="_blank" rel="noopener noreferrer">
           ↗
         </a>,
       );
-    else out.push(<b key={k++}>{m[4]}</b>);
-    last = re.lastIndex;
+    else out.push(<b key={key++}>{bold}</b>);
+    end = match.index + whole.length;
   }
-  if (last < s.length) out.push(s.slice(last));
+  if (end < line.length) out.push(line.slice(end));
   return out;
 }
+/** The brief with its simple formatting: ## headings, - lists, and what inline() knows. Builds React nodes, never HTML. */
 function Brief({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
-  let ul: ReactNode[] = [];
-  const flush = () => {
-    if (ul.length) {
-      blocks.push(<ul key={blocks.length}>{ul}</ul>);
-      ul = [];
+  let items: ReactNode[] = []; // of the list that is being read
+  const endList = () => {
+    if (items.length) {
+      blocks.push(<ul key={blocks.length}>{items}</ul>);
+      items = [];
     }
   };
   for (const raw of text.split("\n")) {
-    const l = raw.trim();
-    const li = /^[-•]\s+/.test(l);
-    if (!li) flush();
-    if (!l) continue;
-    if (l.startsWith("## ")) blocks.push(<h3 key={blocks.length}>{inline(l.slice(3))}</h3>);
-    else if (li) ul.push(<li key={ul.length}>{inline(l.replace(/^[-•]\s+/, ""))}</li>);
-    else blocks.push(<p key={blocks.length}>{inline(l)}</p>);
+    const line = raw.trim();
+    const isItem = /^[-•]\s+/.test(line);
+    if (!isItem) endList();
+    if (!line) continue;
+    if (line.startsWith("## ")) blocks.push(<h3 key={blocks.length}>{inline(line.slice(3))}</h3>);
+    else if (isItem) items.push(<li key={items.length}>{inline(line.replace(/^[-•]\s+/, ""))}</li>);
+    else blocks.push(<p key={blocks.length}>{inline(line)}</p>);
   }
-  flush();
+  endList();
   return <>{blocks}</>;
 }
 
@@ -96,12 +97,13 @@ export function TripBody() {
   const loaded = useApp((s) => s.loaded);
   const canEdit = useApp((s) => mayEdit(s.role));
   // The draft, the text as it was when editing started, and its language: the app's may change meanwhile, on another device too.
-  const [editing, setEditing] = useState<{ was: string; draft: string; l: string } | null>(null);
+  const [editing, setEditing] = useState<{ was: string; draft: string; language: string } | null>(null);
   const typed = !!editing && editing.draft !== editing.was;
   useUnsaved(typed);
   useAsks(typed);
   const text = field(brief as Record<string, unknown> | null, "text");
-  const inBase = (editing?.l ?? lang()) === "en";
+  const empty = loaded ? t("Nothing here yet.") : t("Loading…");
+  const inBase = (editing?.language ?? lang()) === "en";
   if (editing !== null)
     return (
       <form
@@ -111,7 +113,7 @@ export function TripBody() {
           e.preventDefault();
           // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
           const changed = editing.draft !== editing.was;
-          if (changed && !db.setBrief(editing.draft, inBase ? null : editing.l, editing.was)) return; // the text stays, to be copied
+          if (changed && !db.setBrief(editing.draft, inBase ? null : editing.language, editing.was)) return; // the text stays, to be copied
           setEditing(null);
           useApp.getState().toast(changed ? t("Saved") : t("No changes"));
         }}
@@ -139,11 +141,15 @@ export function TripBody() {
         {assistant && ` ${t("An assistant reads this too, so keep it up to date.")}`}
       </p>
       <div className="brief" id="briefView">
-        {text ? <Brief text={text} /> : loaded ? t("Nothing here yet.") : t("Loading…")}
+        {text ? <Brief text={text} /> : empty}
       </div>
       <div className="row" style={{ marginTop: 10 }}>
         {canEdit && (
-          <button className="btn" id="briefEdit" onClick={() => setEditing({ was: text, draft: text, l: lang() })}>
+          <button
+            className="btn"
+            id="briefEdit"
+            onClick={() => setEditing({ was: text, draft: text, language: lang() })}
+          >
             {t("Edit")}
           </button>
         )}
