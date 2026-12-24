@@ -80,8 +80,9 @@ export const locale = () => (current === "en" ? "en-GB" : current);
 let turns = 0;
 /** The next dictTick: the texts are others now, so what shows them is drawn again. */
 const nextTick = () => useApp.getState().dictTick + 1;
-/** Switch language. The dictionary comes from the trip's data (or this phone's saved copy, for an instant start). */
-export async function setLang(chosen: Lang) {
+/** Switch language. The dictionary comes from the trip's data (or this phone's saved copy, for an instant start). It is kept
+ *  for the next trip, and for the pages without one. guess: nobody has chosen it (bootLang), so without a trip it isn't. */
+export async function setLang(chosen: Lang, guess = false) {
   let l = isLang(chosen) ? chosen : "en";
   const turn = ++turns;
   const kept = l === "en" ? null : await savedPack(l);
@@ -93,8 +94,7 @@ export async function setLang(chosen: Lang) {
   plural = new Intl.PluralRules(l);
   dictionary = saved || {};
   markPage();
-  // for the next trip, and the pages without one
-  if (HERE.id)
+  if (HERE.id || !guess)
     try {
       localStorage.setItem("pt.lang", l);
     } catch {}
@@ -143,13 +143,23 @@ export function dictChanged(strings: Record<string, string> | null) {
   local.set(`dict.${current}`, JSON.stringify(strings));
   useApp.setState({ dictTick: nextTick() });
 }
-/** The language to start with, before the trip's data is read. */
+/** The language to start with, before the trip's data is read: the one used last on this phone. When there is none yet, a
+ *  trip starts in English (the person's language arrives with its data), and a page without a trip in the browser's. */
 export function bootLang(): Lang {
   let kept: string | null = null;
   try {
     kept = localStorage.getItem("pt.lang");
   } catch {}
-  return isLang(kept) ? kept : "en"; // the person's saved language arrives with the data
+  if (isLang(kept)) return kept;
+  return HERE.id ? "en" : browserLang();
+}
+/** The first of the browser's languages that the app has texts for; English is one of them. */
+function browserLang(): Lang {
+  for (const wanted of navigator.languages || []) {
+    const [code] = wanted.toLowerCase().split("-"); // "he-IL" → "he"
+    if (code === "en" || hasPack(code)) return code;
+  }
+  return "en";
 }
 
 /* ---------- the texts of places ---------- */

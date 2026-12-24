@@ -1,11 +1,50 @@
 // Before the app: what this page shows when the app itself doesn't start. In the first minute after a deploy Cloudflare may
 // still answer with files of the version before, so that the page and its code don't fit together. Then the page is loaded
-// again, a few times by itself, and after that when the person asks. No part of the build: it must work without the app.
+// again, a few times by itself, and after that when the person asks. In a browser that is too old for the app it says that
+// instead: loading again wouldn't help. No part of the build, and in the JavaScript of old browsers: it must work without
+// the app.
 (function () {
   var KEY = "tm.starts"; // sessionStorage: how often the page was loaded again
   var WAITS = [2, 5, 15, 30]; // seconds before each try
   var said = false;
 
+  /** A line in place of the app, without its styles (they may not be there). */
+  function line(id, text) {
+    var p = document.createElement("p");
+    p.id = id;
+    p.setAttribute("role", "status");
+    p.style.cssText = "margin:0 auto;max-width:34rem;padding:30vh 24px 0;text-align:center;font:16px/1.5 system-ui,sans-serif";
+    p.textContent = text;
+    return p;
+  }
+
+  /* ---------- a browser that is too old ---------- */
+  /** Whether something is missing that the app can't do without. The newest of these came with Safari and iOS 15.4, Chrome 98
+   *  and Firefox 98. (What newer ones have, the app adds itself: web/src/lib/old-browsers.ts.) */
+  function isTooOld() {
+    var dialog = window.HTMLDialogElement;
+    return !(Object.hasOwn && Array.prototype.at && window.structuredClone && dialog && dialog.prototype.showModal);
+  }
+  function sayTooOld() {
+    var root = document.getElementById("root");
+    if (said || !root) return;
+    said = true;
+    var text = line(
+      "too-old",
+      "This browser is too old for this page. It needs Safari or iOS 15.4, Chrome 98 or Firefox 98, or a newer one. " +
+        "Update it, or open this link in another browser or on another device.",
+    );
+    var words = document.getElementById("before-app"); // the home page's (worker/home-page.js): they stay, below this
+    if (words) text.style.padding = "24px 0";
+    (words || root).insertBefore(text, (words || root).firstChild);
+  }
+  if (isTooOld()) {
+    window.tmTooOld = true; // web/src/main.tsx then doesn't start the app
+    document.addEventListener("readystatechange", sayTooOld); // the page is there, and its code has not run yet
+    return;
+  }
+
+  /* ---------- a page that didn't load completely ---------- */
   /** Counts this failure and answers how many came before it. */
   function countFailure() {
     var before;
@@ -26,11 +65,7 @@
     var before = countFailure();
     var byItself = before < WAITS.length;
 
-    var text = document.createElement("p");
-    text.id = "starting";
-    text.setAttribute("role", "status");
-    text.style.cssText = "margin:0;padding:30vh 24px 0;text-align:center;font:16px/1.5 system-ui,sans-serif";
-    text.textContent = byItself ? "Getting the newest version… " : "The page didn’t load completely. ";
+    var text = line("starting", byItself ? "Getting the newest version… " : "The page didn’t load completely. ");
     var link = document.createElement("a");
     link.href = location.href;
     link.textContent = "Reload";

@@ -1,5 +1,7 @@
 // The app's start: styles (with the fonts), which trip this address is, then the first render once the saved language is set, then
 // sync, photos and the service worker. At "/": the home screen (ui/home/), which loads only there.
+import "./lib/old-browsers"; // first: the rest counts on it
+import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import App from "./App";
@@ -16,8 +18,8 @@ import { bootLang, setLang, t } from "./i18n";
 
 const root = createRoot(document.getElementById("root")!);
 
-/** Instead of a trip: a few words, and what to do. */
-function Door({ title, text, again }: { title: string; text?: string; again?: boolean }) {
+/** Instead of a trip: a few words, and what to do. again: the words on a button that loads the page again. */
+function Door({ title, text, again }: { title: string; text?: string; again?: string }) {
   return (
     <main className="signedout">
       <Tripo big />
@@ -26,15 +28,39 @@ function Door({ title, text, again }: { title: string; text?: string; again?: bo
       {again && (
         <p>
           <button className="btn" onClick={() => location.reload()}>
-            {t("Try again")}
+            {again}
           </button>
         </p>
       )}
-      <p>
-        <a href="/#trips">{t("Your trips")}</a>
-      </p>
+      {/* (On the home page itself this link leads nowhere else.) */}
+      {location.pathname !== "/" && (
+        <p>
+          <a href="/#trips">{t("Your trips")}</a>
+        </p>
+      )}
     </main>
   );
+}
+/** An error that no screen has caught (App.tsx has a boundary for each): React then takes everything away, and the page would
+ *  stay white. It is loaded again only when the person asks, so an error at every start can't go round for ever. */
+class LastBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.error(e);
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <Door
+        title={t("Something went wrong.")}
+        text={t("Load the page again. Changes that weren’t sent yet are safe on this phone.")}
+        again={t("Reload")}
+      />
+    );
+  }
 }
 /** The installed app is this trip's: its name and address. The answer needs the trip's cookie. */
 function linkManifest() {
@@ -48,7 +74,7 @@ async function open() {
   // An address that is new here waits for the server, on a bad connection for up to 20 seconds: say so meanwhile.
   let waiting = true;
   setTimeout(async () => {
-    if (waiting) await setLang(bootLang()).catch(() => {});
+    if (waiting) await setLang(bootLang(), true).catch(() => {});
     if (waiting)
       root.render(
         <main className="signedout">
@@ -66,14 +92,22 @@ async function open() {
     loadPrefs();
   }
   // Use the saved dictionary before the first render, so the app never flashes in the wrong language.
-  await setLang((HERE.id && local.get("lang")) || bootLang()).catch(() => {});
+  await setLang((HERE.id && local.get("lang")) || bootLang(), true).catch(() => {});
   if (found === "open") {
-    root.render(<App />);
+    root.render(
+      <LastBoundary>
+        <App />
+      </LastBoundary>,
+    );
     start();
     keepPhotos();
   } else if (found === "home") {
     const { default: Home } = await import("./ui/home/Home");
-    root.render(<Home />);
+    root.render(
+      <LastBoundary>
+        <Home />
+      </LastBoundary>,
+    );
   } else if (found === "not_found") root.render(<GetIn reason="trip" />);
   else if (found === "trip_deleted") root.render(<Door title={t("This trip was deleted")} />);
   else
@@ -81,7 +115,7 @@ async function open() {
       <Door
         title={t("Can’t reach the map right now")}
         text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")}
-        again
+        again={t("Try again")}
       />,
     );
   dispatchEvent(new Event("tm:started"));
@@ -90,9 +124,12 @@ async function open() {
 addEventListener("dragstart", (e) => {
   if (e.target instanceof Element && e.target.closest("img, svg, a")) e.preventDefault();
 });
-dropOldEdits().catch(() => {});
-open().catch((e) => {
-  console.warn("start", e);
-  dispatchEvent(new Event("tm:failed")); // static/start.js loads the page again
-});
-registerSW();
+// (Else static/start.js has said that this browser is too old.)
+if (!window.tmTooOld) {
+  dropOldEdits().catch(() => {});
+  open().catch((e) => {
+    console.warn("start", e);
+    dispatchEvent(new Event("tm:failed")); // static/start.js loads the page again
+  });
+  registerSW();
+}

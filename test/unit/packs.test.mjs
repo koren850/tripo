@@ -3,7 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
-registerHooks({ resolve: (s, c, next) => next(/lib\/own$/.test(s) ? `${s}.ts` : s, c) });
+registerHooks({
+  resolve: (s, c, next) =>
+    s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/")
+      ? next(s.endsWith("/i18n") ? `${s}/index.ts` : `${s}.ts`, c)
+      : next(s, c),
+});
 const kept = new Map();
 const abs = (k) => new URL(typeof k === "string" ? k : k.url, "https://trip.example").href;
 const bare = (u) => u.split("?")[0];
@@ -29,7 +34,19 @@ const cache = {
 globalThis.caches = /** @type {any} */ ({ open: async () => cache });
 globalThis.fetch = /** @type {any} */ (async (u) => answer(u));
 globalThis.__PACKS__ = { he: "new", ru: "1" };
+const shelf = new Map();
+globalThis.localStorage = /** @type {any} */ ({
+  getItem: (k) => shelf.get(k) ?? null,
+  setItem: (k, v) => shelf.set(k, v),
+});
+globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} } });
+const speaks = (/** @type {string[]} */ ...languages) =>
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true, languages } });
+speaks("en");
+await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
 const { newPack, savedPack } = await import("../../web/src/i18n/packs.ts");
+const { bootLang, lang, setLang } = await import("../../web/src/i18n/index.ts");
+const { HERE } = await import("../../web/src/data/here.ts");
 const OLD = "/assets/lang-he.json?v=old";
 const start = () => {
   kept.clear();
@@ -72,4 +89,29 @@ test("the app was closed after the new texts were stored and before the old ones
   kept.set(abs("/assets/lang-he.json?v=new"), Response.json({ Save: "new" }));
   assert.equal(await newPack("he"), null, "it has them");
   assert.deepEqual(await savedPack("he"), { Save: "new" });
+});
+
+test("a page without a trip starts in the browser's language, if there are texts for it", async () => {
+  const first = (/** @type {string[]} */ ...languages) => {
+    speaks(...languages);
+    return bootLang();
+  };
+  shelf.clear();
+  assert.equal(first("he-IL", "en"), "he");
+  assert.equal(first("de-DE", "ru-RU", "en"), "ru");
+  assert.equal(first("en-GB", "he-IL"), "en", "English listed first means English");
+  assert.equal(first("de-DE"), "en");
+  assert.equal(first(), "en");
+  await setLang(first("he-IL"), true);
+  assert.deepEqual([lang(), shelf.get("pt.lang")], ["he", undefined], "a guess is not kept");
+  HERE.id = "sample";
+  assert.equal(first("he-IL"), "en", "inside a trip the person's language arrives with its data");
+  HERE.id = "";
+});
+test("a language that was chosen on such a page is kept, and wins", async () => {
+  shelf.clear();
+  speaks("he-IL");
+  await setLang("en");
+  assert.equal(shelf.get("pt.lang"), "en");
+  assert.equal(bootLang(), "en");
 });

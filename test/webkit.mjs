@@ -118,6 +118,19 @@ ok(
   await B.until(() => document.querySelector("#tDone")?.textContent?.trim() === "Done"),
 );
 
+// An iPhone with iOS 15.8 lacks these (web/src/lib/old-browsers.ts).
+await S.ctx.addInitScript(() => {
+  delete (/** @type {any} */ (AbortSignal).timeout);
+  delete (/** @type {any} */ (Element.prototype).checkVisibility);
+});
+await S.p.reload();
+ok("an older iPhone: the trip opens and is live", (await S.loaded()) && (await S.live()));
+await S.openPlace("tasca");
+ok(
+  "an older iPhone: a place opens, and its name has the focus",
+  await S.until(() => !!document.activeElement?.matches(".dtitle")),
+);
+
 // Signing out takes the trip off the phone.
 await B.toList();
 await B.click("#tripBtn2");
