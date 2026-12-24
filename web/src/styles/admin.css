@@ -312,6 +312,9 @@ select.small-btn {
 }
 
 /* translating the texts of the app */
+.langs > .asearch {
+  flex: none; /* (the form is a column: it would take the free height) */
+}
 .langs .srow {
   padding-bottom: var(--s-3);
   border-bottom: 1px solid var(--soft);
