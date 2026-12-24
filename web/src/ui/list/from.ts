@@ -23,11 +23,10 @@ export function fromText(
   const m = walk(p);
   const far = walkTxt(m);
   if (!far) return "";
-  if (isNextDoor(m))
-    return phone ? t("right by you") : stay ? t("next door to {stay}", { stay }) : t("right in the centre");
-  return phone
-    ? t("{walk} from you", { walk: far })
-    : stay
-      ? t("{walk} from {stay}", { walk: far, stay })
-      : t("{walk} from the centre", { walk: far });
+  if (isNextDoor(m)) {
+    if (phone) return t("right by you");
+    return stay ? t("next door to {stay}", { stay }) : t("right in the centre");
+  }
+  if (phone) return t("{walk} from you", { walk: far });
+  return stay ? t("{walk} from {stay}", { walk: far, stay }) : t("{walk} from the centre", { walk: far });
 }
