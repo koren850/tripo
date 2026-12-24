@@ -4,15 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb, softPasskey } from "./auth-helpers.mjs";
 import { CODE, LIMITS, REGISTRY_SQL, cookieName } from "../../lib/schema.js";
-import {
-  SERVER_KEYS,
-  authenticate,
-  deviceName,
-  join,
-  renewCookie,
-  signInWithCode,
-  signInWithPasskey,
-} from "../../worker/auth.js";
+import { authenticate, deviceName, join, renewCookie, signInWithCode, signInWithPasskey } from "../../worker/auth.js";
+import { SERVER_KEYS } from "../../worker/join-page.js";
 import { MAX_PASSKEYS, getOptions, passkeyHome, takeChallenge } from "../../worker/passkeys.js";
 import { newToken, readCode } from "../../worker/tokens.js";
 import { countBytes, getMeta, setMeta } from "../../worker/trip/db.js";
