@@ -29,7 +29,8 @@ self.addEventListener("install", (e) => {
       // A file that isn't there is answered with the app page: that must not be kept under its name.
       if (!r.ok || (u !== "/" && (r.headers.get("content-type") || "").includes("text/html"))) throw new Error(`missing: ${u}`);
       if (u === "/") {
-        const other = [...(await r.clone().text()).matchAll(/["'](\/assets\/[^"']+)["']/g)].map((x) => x[1]).filter((x) => !m.shell.includes(x));
+        const code = [...(await r.clone().text()).matchAll(/["'](\/assets\/[^"']+)["']/g)].map((x) => x[1]), other = code.filter((x) => !m.shell.includes(x));
+        if (!code.length) throw new Error("not the app's page"); // a hotel's sign-in page: kept, it would be the app from then on
         if (other.length) throw new Error(`the page is of another version: ${other[0]}`);
       }
       await c.put(u, r);
@@ -80,7 +81,8 @@ async function photo(req, p, name) {
   if (!job) {
     job = fetch(req).then(async (res) => {
       // Kept only while the app has a cache for this trip: signing out removes it, and a late photo must not bring it back.
-      if (res.status === 200 && (await caches.has(name))) await (await caches.open(name)).put(p, res.clone()).catch(() => {});
+      // And only a picture: a hotel's sign-in page also answers 200, and would stand in the photo's place for good.
+      if (res.status === 200 && (res.headers.get("content-type") || "").startsWith("image/") && (await caches.has(name))) await (await caches.open(name)).put(p, res.clone()).catch(() => {});
       return res;
     });
     inflight.set(p, job);

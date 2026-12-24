@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { useApp } from "../data/store";
 import { lang, t, tk, useT } from "../i18n";
 import { Icon } from "../ui/icons";
+import { holdDraft } from "../lib/editing";
 import { SaveError, covers, planAreas, removeMap, saveArea, savedMap, type Area, type Progress, type Saved } from "./offline";
 import { CREDITS, OFFLINE_RULES } from "./provider";
 
@@ -22,21 +23,22 @@ const WHY: Record<SaveError["code"], string> = {
   offline: tk("The connection broke. What was saved so far is kept: try again to go on."),
   refused: tk("The map service didn’t send the whole map. What was saved so far is kept: try again later to go on."),
   unsupported: tk("This browser can’t save the map."),
+  removed: "", // the person did that, or signed out: nothing to say
 };
 function start(area: Area) {
   if (running) return;
-  const stop = new AbortController();
+  const stop = new AbortController(), release = holdDraft(); // a new version of the app must not break this off
   // Ask the browser not to clear it when the phone runs low on space (it may say no; the map is saved all the same).
   navigator.storage?.persist?.().catch(() => {});
   useSavedMap.setState({ error: null, progress: { done: 0, total: area.tiles, bytes: 0 } });
   const done = saveArea(area, (progress) => { if (!stop.signal.aborted) useSavedMap.setState({ progress }); }, stop.signal, lang())
     .then(() => useApp.getState().toast(t("The map is saved on this phone")), (e) => {
-      if (stop.signal.aborted) return;
+      if (stop.signal.aborted || (e instanceof SaveError && e.code === "removed")) return;
       if (!(e instanceof SaveError)) console.warn("saving the map", e);
       useSavedMap.setState({ error: WHY[e instanceof SaveError ? e.code : "offline"] });
     })
     .then(reload)
-    .finally(() => { running = null; useSavedMap.setState({ progress: null }); });
+    .finally(() => { running = null; release(); useSavedMap.setState({ progress: null }); useApp.setState({}); }); // (sw-register.ts waits for it)
   running = { stop, done };
 }
 async function remove() {
@@ -67,11 +69,11 @@ export function OfflinePanel({ area }: { area: Area }) {
         <button className="btn" id="mapStop" onClick={() => running?.stop.abort()}>{t("Stop")}</button>
       </> : <>
         {!saved && !big && <p>{t("Save the map of the trip’s area on this phone, so that it works with no connection. About {size}.", { size: mb(area.estBytes) })}</p>}
-        {!saved && big && <p>{t(WHY.too_big)}</p>}
         {saved?.state === "saved" && <p>{t("Saved on this phone")} · {mb(saved.bytes)}</p>}
         {saved?.state === "saved" && !saved.full && <p className="small">{t("The area reached the limit of {size}, so its edges show less detail.", { size: mb(OFFLINE_RULES.maxBytes) })}</p>}
         {moved && <p>{t("The trip’s area has changed since.")}</p>}
         {saved?.state === "partial" && <p>{t("Only a part of the map is saved ({size}).", { size: mb(saved.bytes) })}</p>}
+        {big && (!saved || moved || saved.state === "partial") && <p>{t(WHY.too_big)}</p>}
         {error && !(big && !saved) && <p className="offerr" role="alert">{t(error)}</p>}
         <div className="row">
           {!saved && !big && save(t("Save"))}
@@ -97,7 +99,7 @@ export default function MapFoot() {
   return (
     <div className="mapfoot" onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
       {can && open && <OfflinePanel area={area} />}
-      {can && <button className={`offbtn${fine && !progress ? " ok" : ""}`} id="offBtn" aria-expanded={open} aria-label={label ? undefined : t("Offline map: saved")} onClick={() => setOpen(!open)}>
+      {can && <button className={`offbtn${fine && !progress ? " ok" : ""}`} id="offBtn" aria-expanded={open} aria-label={label ? undefined : t("Offline map: saved")} onClick={() => { if (!open) reload(); setOpen(!open); }}>
         <Icon n="map" size={18} />{fine && !progress && <Icon n="check" size={16} sw={3} />}{label && <span>{label}</span>}{!saved && !progress && !tooBig(area) && <small><bdi>{mb(area.estBytes)}</bdi></small>}
       </button>}
       <div className="mapcredits" dir="ltr">{CREDITS.map((c) => <span key={c.name}>{c.before}<a href={c.url} target="_blank" rel="noopener noreferrer">{c.name}</a></span>)}</div>

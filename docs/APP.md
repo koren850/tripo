@@ -49,7 +49,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | Key | Holds |
 |---|---|
 | `lang` | The person's language here |
-| `langOwed` | Who chose which language, until the server has it |
+| `langOwed` | Who chose which language here, until the server has it |
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
 | `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
@@ -125,3 +125,6 @@ The page's security policy allows only the hosts named in `lib/geo.js`.
 `web/sw.template.js`, for the home page and all trips. It answers a page address from the saved app, so that the app opens without a connection. It never does that for `/join/…`, `/setup`, `/mcp…`, `/t/…` and `/api/…`: those
 answers must come from the server. Each build has its own version, and the one before is kept for tabs that still use it.
 It is installed only when the page and all files are of its own version: in the seconds of a deploy they come from two versions in turns, and a mix that is kept would not start any more. The browser tries again at the next visit.
+
+A page changes over to a new version when it is in the background, and not while something is open or running that would be lost: a form, a save of the map, an import
+(`editing` in `web/src/lib/editing.ts`).

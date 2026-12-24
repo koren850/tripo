@@ -46,6 +46,21 @@ for (const [what, old] of /** @type {[string, (p: string) => boolean][]} */ ([["
   ok("…and then works without a connection", await until(() => a.evaluate(() => !!navigator.serviceWorker.controller)) && await (async () => { await a.context().setOffline(true); await a.reload(); return a.waitForSelector(".homepage .btn", { timeout: 10_000 }).then(() => true, () => false); })());
   await a.context().close();
 }
+{ // Two tabs, and a new version comes: the tab that is in use keeps its own version, also for screens it hasn't opened yet.
+  fromOld = () => true; deploying = true;
+  const a = await phone(), code = (page) => page.evaluate(() => new URL(/** @type {any} */ (document.querySelector('script[type="module"][src]')).src).pathname);
+  ok("the older version starts", await starts(a) && await until(() => a.evaluate(() => !!navigator.serviceWorker.controller)));
+  await a.reload(); await started(a); await a.mouse.click(5, 5); await a.evaluate(() => { /** @type {any} */ (window).same = true; });
+  const old = await code(a), part = readdirSync(join(OLD, "assets")).find((f) => /^PlaceForm-.*\.js$/.test(f));
+  deploying = false;
+  const b = await a.context().newPage(); await starts(b);
+  ok("a second tab brings the new version", await until(async () => await code(b) !== old)); // (this tab was just opened, so it changes over by itself. Loading it again and again would only put off the browser's look for a new version)
+  await a.context().setOffline(true);
+  ok("the first one is not loaded again, and gets its own files, also without a connection", await a.evaluate((f) => /** @type {any} */ (window).same && import(`/assets/${f}`).then(() => true, () => false), part));
+  await a.evaluate(() => { Object.defineProperty(document, "visibilityState", { get: () => "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }).catch(() => {});
+  ok("put away, it changes over, and starts", await until(async () => await code(a) !== old) && await a.waitForSelector(".homepage .btn", { timeout: 10_000 }).then(() => true, () => false));
+  await a.context().close();
+}
 for (const [what, gone] of /** @type {[string, RegExp][]} */ ([["the page's own code isn't there yet", /\/assets\/index-[^/]+\.js$/], ["a later part isn't there yet", /\/assets\/Home-[^/]+\.js$/]])) {
   let asked = 0; missing = (p) => gone.test(p) && ++asked <= 2;
   const b = await phone(); await b.goto(base);

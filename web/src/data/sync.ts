@@ -125,25 +125,29 @@ let langLocal = false; // chosen on this device during this session: don't let a
 export async function chooseLang(l: string) {
   if (!isLang(l)) return;
   langLocal = true;
-  local.set("lang", l);
+  local.set("lang", l); local.set("langNew", useApp.getState().meId || "");
   await setLang(l);
   lastStrings = null; publish();
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
   const { meId } = useApp.getState();
-  if (meId) { oweLang(`${meId} ${l}`); tellLang(meId); }
+  if (meId) { oweLang(`${meId} ${l}`); if (meConfirmed) tellLang(meId); } // (else whoAmI does, once it is sure whose choice this is)
 }
-let unnoted = "", telling = false; // unnoted: what is owed, when the phone can't note it
+let unnoted = "", telling = false, declined = ""; // unnoted: what is owed, when the phone can't note it; declined: what the server doesn't take
 const oweLang = (what: string) => { local.set("langOwed", what); unnoted = (local.get("langOwed") || "") === what ? "" : what; };
 const langOwed = () => unnoted || local.get("langOwed") || "";
 /** Save the choice to the person, so their other devices follow. It is owed until the server has it: a choice made without
- *  a connection must not be undone by what the server still says. One request at a time: of two choices the last one counts.
- *  Answers whether one is owed. */
+ *  a connection must not be undone by what the server still says. It may have been made in another tab, so the owed one is
+ *  sent, not this tab's. One request at a time: of two choices the last one counts. Answers whether one is owed. */
 function tellLang(meId: string) {
   const owed = langOwed(), [who, l] = owed.split(" ");
-  if (!l || who !== meId) return false;
-  if (telling) return true;
+  if (!l) return false;
+  if (who !== meId) { oweLang(""); return false; } // somebody else's, who was signed in here before
+  if (l === lang()) langLocal = true; // an answer asked for before this one arrived may still name the older language
+  if (telling || declined === owed) return true;
   telling = true;
-  call("POST", "me", { lang: l }).then(() => { if (langOwed() === owed) oweLang(""); }).catch(() => {}).finally(() => {
+  call("POST", "me", { lang: l }).then(() => { if (langOwed() === owed) oweLang(""); }, (e) => {
+    if (e.status >= 400 && e.status < 500 && e.status !== 429 && e.code !== "unavailable") declined = owed; // not again until the next start
+  }).finally(() => {
     telling = false;
     if (!over && langOwed() !== owed) tellLang(meId);
   });

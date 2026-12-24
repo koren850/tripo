@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { ImportResult } from "../../../../lib/archive.js";
 import { myTrips, remember } from "../../data/here";
 import { whyArchive } from "../../data/archive";
+import { useDraft } from "../../data/store";
 import { tn, useT } from "../../i18n";
 import { PasskeyCard } from "../people/Passkeys";
 import { until } from "../people/ui";
@@ -73,6 +74,7 @@ export function Build({ plan, onBack, onHome, onMade }: { plan: Plan; onBack: ()
   });
   /** The passkey was refused, or its answer got lost: go on only if this device has an owner's rights by now. */
   const perhaps = async () => { if ((await myTrips())?.some((x) => x.id === made.current!.id && x.role === "owner")) fill(); };
+  useDraft(true); // a new version of the app waits: how far this is, that it is done, and an invitation for someone else, is only here
   useEffect(() => { make(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (step !== "filling" || problem) return;

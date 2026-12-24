@@ -334,3 +334,29 @@ test("a trip archived, or a role taken away, for a moment only: an edit is refus
     assert.ok(knew, `${what}, seed ${seed}: refused as ${no}, though the phone thinks it may`);
   }
 });
+
+test("a language chosen offline, then a start whose first answer is from before the server heard of it: the choice stays", async () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const { w, anna, tab } = await setup(seed);
+    anna.langs.anna = "en";
+    anna.line(false); tab.app.chooseLang("ru"); await w.run(2000);
+    tab.close(); anna.line(true);
+    const again = anna.open();
+    let was = "", back = false;
+    const watch = () => { const l = again.app.lang(); if (was === "ru" && l !== "ru") back = true; was = l; };
+    for (let i = 0; i < 40; i++) { await w.run(w.some(0, 100), watch); again.app.refresh(); }
+    await w.run(30_000, watch);
+    assert.ok(!back, `seed ${seed}: back to the older language`);
+    assert.deepEqual([again.app.lang(), anna.langs.anna, anna.shelf.get("tm.sample.langOwed") || ""], ["ru", "ru", ""], `seed ${seed}`);
+  }
+});
+
+test("a language chosen by one person on this phone is not told as the choice of the next one", async () => {
+  const { w, anna, tab } = await setup();
+  anna.langs.dora = "en";
+  anna.line(false); tab.app.chooseLang("ru"); await w.run(2000);
+  tab.close(); anna.who = "dora"; anna.line(true);
+  const again = anna.open();
+  await w.run(30_000);
+  assert.deepEqual([anna.langs.dora, again.app.lang()], ["en", "en"]);
+});
