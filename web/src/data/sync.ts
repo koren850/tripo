@@ -8,18 +8,18 @@
 // whole trip was imported or put back, it has another one, and the copy here is replaced.
 //
 // Everything here belongs to the one trip of this page (here.ts). What only runs on demand is in calls.ts.
-import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
 import { clear, get, set, type UseStore } from "idb-keyval";
-import { useApp, type Meet, type Member } from "./store";
+import { memory, pathOf, same } from "./memory";
 import * as box from "./outbox";
 import type { Op, Rejected } from "./outbox";
+import { publish, publishInNewLanguage, publishSoon } from "./publish";
+import { useApp } from "./store";
 import { storeOf } from "./idb";
 import { loadCopy, openCopy, saveCopy, saveDoc, type Data, type Doc } from "./copy";
-import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDeleted } from "./here";
-import { applyPatch, type Patch } from "../../../lib/merge.js";
+import { api, copyDb, editsDb, forget, HERE, local, notGone, wipeDeleted } from "./here";
 import { checkExtra } from "../../../lib/shared.js";
-import { CATS, FIELDS, SUBS, catOf, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
-import { t, tk, isLang, setLang, lang, fieldIn, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
+import { FIELDS, catOf, tripToday, type Place } from "../lib/places";
+import { t, tk, isLang, setLang, lang, fieldIn } from "../i18n";
 import { call, checkSecurity, type Entry } from "./calls";
 export * from "./calls";
 export { uploadPhoto } from "./media";
@@ -29,12 +29,7 @@ type Me = { id: string; name: string; role: string; passkey?: "create" | "confir
 const ME = "me";
 let idb: UseStore;
 
-const docs = new Map<string, Doc>(); // "col/id" → doc
-let seq = 0;
-let epoch = ""; // "": not known, or changed since: the next catch-up brings everything
 let copyLang = "";
-let outbox: Op[] = []; // what waits to be sent: as last read from outbox.ts, plus `adding`
-let adding: Op[] = []; // edits made a moment ago, not in outbox.ts yet: re-reading it must not take them off the screen
 let ws: WebSocket | null = null;
 let wsBackoff = 1000;
 let helloT: number | undefined;
@@ -42,151 +37,8 @@ let pingT: number | undefined;
 let reconnectT: number | undefined;
 let connectT: number | undefined;
 let pongT: number | undefined;
-let over = false; // signed out, or the trip was deleted: nothing is fetched, sent or saved any more
-// Who was signed in last time may be out of date (someone else's invitation opened on this phone since): an edit that
-// carries a person waits until the server has said who is signed in.
-let meConfirmed = false;
 let meRechecked: string | undefined;
-const pathOf = (col: string, id: string) => `${col}/${id}`;
 const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
-
-/* ---------- publish to the UI (structurally shared: unchanged places keep their object, so nothing re-renders) ---------- */
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
-let lastStrings: unknown = null;
-dictSource((l) => {
-  const s = docs.get(pathOf("i18n", l))?.data?.strings;
-  return s && typeof s === "object" ? (s as Record<string, string>) : null;
-});
-function publish() {
-  if (over) return;
-  const prev = useApp.getState().places;
-  const next = new Map<string, Place>();
-  let brief: Data | null = null;
-  let cfg: Data | null = null;
-  const langs: LangInfo[] = [EN];
-  const meets: Meet[] = [];
-  const wants = new Set<string>();
-  const { roster } = useApp.getState();
-  const here = (id: string) => roster.some((p) => p.id === id);
-  for (const d of docs.values()) {
-    if (d.deleted || !d.data) continue;
-    if (d.col === "marks") {
-      if (d.data.want) wants.add(d.id);
-      continue;
-    }
-    if (d.col === "meet") {
-      if (roster.length && !here(d.id)) continue;
-      const m = d.data as Record<string, unknown>;
-      if (typeof m.lat === "number" && typeof m.lng === "number" && typeof m.until === "number")
-        meets.push({
-          id: d.id,
-          by: String(m.by || ""),
-          lat: m.lat,
-          lng: m.lng,
-          note: typeof m.note === "string" ? m.note : undefined,
-          at: Number(m.at) || 0,
-          until: m.until,
-        });
-      continue;
-    }
-    if (d.col === "places") next.set(d.id, d.data as Place);
-    else if (d.col === "trip" && d.id === "brief") brief = d.data;
-    else if (d.col === "trip" && d.id === "config") cfg = d.data;
-    else if (d.col === "i18n" && isLang(d.id) && d.id !== "en")
-      langs.push({ code: d.id, name: typeof d.data.name === "string" ? d.data.name : d.id });
-  }
-  // Pending local edits are shown on top of server data until they are confirmed.
-  for (const op of outbox) {
-    if (op.col === "marks") {
-      op.kind === "delete" ? wants.delete(op.id) : wants.add(op.id);
-      continue;
-    }
-    if (op.col !== "places") {
-      if (op.col === "trip" && op.id === "brief" && op.body) brief = applyPatch(brief || {}, op.body as Patch);
-      continue;
-    }
-    if (op.kind === "delete") next.delete(op.id);
-    else if (op.kind !== "patch") next.set(op.id, op.body as Place);
-    else {
-      const cur = next.get(op.id);
-      if (cur) next.set(op.id, applyPatch(cur, op.body as Patch));
-    }
-  }
-  // Who wants to go where; marks of a place or person that is gone don't count.
-  const marks = new Map<string, string[]>();
-  for (const id of [...wants].sort()) {
-    const at = id.lastIndexOf(".");
-    const place = id.slice(0, at);
-    const who = id.slice(at + 1);
-    if (next.has(place) && here(who)) marks.set(place, [...(marks.get(place) || []), who]);
-  }
-  let changed = next.size !== prev.size;
-  for (const [id, p] of next) {
-    const old = prev.get(id);
-    if (old && same(old, p)) next.set(id, old);
-    else changed = true;
-  }
-  const st = useApp.getState();
-  const places = changed ? next : prev;
-  const start = JSON.stringify(HOME); // where distances are measured from
-  const settings = tripState(cfg, st.trip);
-  const today = tripToday(); // before the home: which day it is, is by the trip's clock
-  const homeId = homeOf(places, st.meId, today);
-  const hp = homeId ? places.get(homeId) : undefined;
-  const homeMoved = homeId !== st.homeId || (hp && (hp.lat !== prevHome.lat || hp.lng !== prevHome.lng));
-  if (homeMoved) {
-    setHome(hp, homeId);
-    prevHome = { lat: hp?.lat, lng: hp?.lng };
-  }
-  const strings =
-    lang() === "en"
-      ? null
-      : (docs.get(pathOf("i18n", lang()))?.data?.strings as Record<string, string> | undefined) || null;
-  if (strings && strings !== lastStrings) {
-    lastStrings = strings;
-    dictChanged(strings);
-  }
-  const langsChanged = !same(st.langs, langs);
-  useApp.setState({
-    ...(changed ? { places: next } : JSON.stringify(HOME) !== start ? { places: new Map(places) } : {}), // distances changed: re-render the list
-    ...(homeMoved ? { homeId } : {}),
-    ...(same(st.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
-    ...settings,
-    today,
-    ...(langsChanged ? { langs } : {}),
-    ...(same(st.meets, meets) ? {} : { meets }),
-    ...(same([...st.marks], [...marks]) ? {} : { marks }),
-    pending: outbox.length,
-  });
-  if (langsChanged) markPage();
-}
-/** Trip settings: only replaced (and the map told) when they really change. */
-function tripState(cfg: Data | null, cur: TripCfg) {
-  const next = readCfg(cfg);
-  if (same(next, cur)) {
-    document.title = tripTitle();
-    return {};
-  } // (the language may have changed)
-  setTrip(next);
-  setCategories(next);
-  document.title = tripTitle();
-  remember(HERE.id, HERE.slug, next.title); // the trip's name in this phone's list of trips
-  document
-    .querySelector('meta[name="apple-mobile-web-app-title"]')
-    ?.setAttribute("content", (next.city || next.title).slice(0, 12));
-  if (!HOME.id) {
-    HOME.lat = next.center.lat;
-    HOME.lng = next.center.lng;
-  }
-  // The open category, or its sub-category, may be gone with the new settings: back to all places, or to the whole category.
-  const { cat, sub } = useApp.getState();
-  const gone = !["all", "must", "book", "claude"].includes(cat) && !Object.hasOwn(CATS, cat);
-  return gone
-    ? { trip: next, cat: "all", sub: "" }
-    : sub && !SUBS[cat]?.some(([k]) => k === sub)
-      ? { trip: next, sub: "" }
-      : { trip: next };
-}
 
 /* ---------- language ---------- */
 let langLocal = false; // chosen on this device during this session: don't let a stale server value override it
@@ -196,13 +48,12 @@ export async function chooseLang(l: string) {
   langLocal = true;
   local.set("lang", l);
   await setLang(l);
-  lastStrings = null;
-  publish();
+  publishInNewLanguage();
   pull(true).catch(() => {}); // this language's translations (and its dictionary)
   const { meId } = useApp.getState();
   if (meId) {
     oweLang(`${meId} ${l}`);
-    if (meConfirmed) tellLang(meId);
+    if (memory.meConfirmed) tellLang(meId);
   } // (else whoAmI does, once it is sure whose choice this is)
 }
 let unnoted = "";
@@ -238,28 +89,17 @@ function tellLang(meId: string) {
     )
     .finally(() => {
       telling = false;
-      if (!over && langOwed() !== owed) tellLang(meId);
+      if (!memory.over && langOwed() !== owed) tellLang(meId);
     });
   return true;
 }
-
-let prevHome: { lat?: number | null; lng?: number | null } = {};
-let publishT = 0;
-let copyRead = false; // before that there is nothing to show
-const publishSoon = () => {
-  if (publishT || !copyRead) return;
-  publishT = requestAnimationFrame(() => {
-    publishT = 0;
-    publish();
-  });
-};
 
 let persistT: number | undefined;
 let kept = false; // this phone has a copy
 /** Saves the copy of the trip on this phone, a second after the last change; the first one at once: until then the trip can't be opened offline. */
 function persist() {
   clearTimeout(persistT);
-  if (over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
+  if (memory.over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
   persistT = window.setTimeout(persistNow, kept ? 1000 : 0);
 }
 /** The same at once, when something waits to be saved: when the app is put away. */
@@ -267,22 +107,28 @@ async function persistNow() {
   if (persistT === undefined) return;
   clearTimeout(persistT);
   persistT = undefined;
-  if (over || !epoch) return;
-  await saveCopy({ docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang }).then(
+  if (memory.over || !memory.epoch) return;
+  await saveCopy({
+    docs: [...memory.docs.values()],
+    seq: memory.seq,
+    epoch: memory.epoch,
+    roster: useApp.getState().roster,
+    lang: copyLang,
+  }).then(
     () => {
       kept = true;
     },
     () => {
-      if (persistT === undefined && !over) persistT = window.setTimeout(persistNow, 60_000); // the storage may be full only now
+      if (persistT === undefined && !memory.over) persistT = window.setTimeout(persistNow, 60_000); // the storage may be full only now
     },
   );
 }
 /** Before an edit leaves the outbox: what it became is kept. Without this the phone could open offline with the text from
  *  before its own edit, and the next one would clash with it. The document alone, because everything takes long (copy.ts). */
 async function persistDoc(col: string, id: string) {
-  const d = docs.get(pathOf(col, id));
-  if (over || !epoch || !d) return;
-  if (!(await saveDoc(epoch, d).catch(() => false))) await persistNow();
+  const d = memory.docs.get(pathOf(col, id));
+  if (memory.over || !memory.epoch || !d) return;
+  if (!(await saveDoc(memory.epoch, d).catch(() => false))) await persistNow();
 }
 
 // Only the viewer's language of each translation is kept (the server sends just that one; live messages carry all).
@@ -295,18 +141,18 @@ function trimTr(data: Data | null) {
 let came: Doc[] = []; // since the running catch-up was asked for: what its answer may not have yet
 function apply(d: Doc, force = false) {
   const k = pathOf(d.col, d.id);
-  const cur = docs.get(k);
+  const cur = memory.docs.get(k);
   // Already have this or newer. A forced (full) pull may replace the same version, never a newer one that arrived meanwhile.
   if (cur && (force ? cur.seq > d.seq : cur.seq >= d.seq)) return false;
   d = { ...d, data: trimTr(d.data) };
-  docs.set(k, d);
-  if (pulling) came.push(d);
+  memory.docs.set(k, d);
+  if (memory.pulling) came.push(d);
   return true;
 }
 
 /* ---------- the end: signed out, or the trip was deleted ---------- */
 function stop(state: { signedOut?: boolean; deleted?: boolean; error: string; pending: number }) {
-  over = true;
+  memory.over = true;
   clearTimeout(reconnectT);
   clearInterval(pingT);
   clearTimeout(pullT);
@@ -315,11 +161,11 @@ function stop(state: { signedOut?: boolean; deleted?: boolean; error: string; pe
   try {
     ws?.close();
   } catch {}
-  docs.clear();
-  outbox = [];
-  adding = [];
-  seq = 0;
-  epoch = "";
+  memory.docs.clear();
+  memory.waiting = [];
+  memory.adding = [];
+  memory.seq = 0;
+  memory.epoch = "";
   useApp.setState({
     ...state,
     loaded: false,
@@ -338,8 +184,8 @@ function stop(state: { signedOut?: boolean; deleted?: boolean; error: string; pe
 }
 /** The server said so, or the person signed out here (ui/people/ThisDevice.tsx). */
 export async function signedOut() {
-  if (over) return;
-  stop({ signedOut: true, error: t("You’re signed out"), pending: outbox.length });
+  if (memory.over) return;
+  stop({ signedOut: true, error: t("You’re signed out"), pending: memory.waiting.length });
   // A tab that slept in the background hears of it late. If someone has signed in here since, in another tab, what is stored is
   // theirs by now.
   const mine = useApp.getState().mySession;
@@ -356,8 +202,8 @@ export async function signedOut() {
 /** The trip was deleted, or the server knows no such trip any more. The copy goes; unsent edits stay for as long as the trip
  *  may be brought back (here.ts). Other trips on this phone are not touched. */
 async function tripDeleted() {
-  if (over) return;
-  stop({ deleted: true, error: t("This trip was deleted"), pending: outbox.length });
+  if (memory.over) return;
+  stop({ deleted: true, error: t("This trip was deleted"), pending: memory.waiting.length });
   await clear(idb).catch(() => {});
   await wipeDeleted(HERE.id);
 }
@@ -382,9 +228,9 @@ const held = () => waitsForPasskey() || useApp.getState().importing;
  *  one then switches and fetches the texts in it). */
 function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
   const { me } = j;
-  const first = !meConfirmed;
+  const first = !memory.meConfirmed;
   const st = useApp.getState();
-  meConfirmed = true;
+  memory.meConfirmed = true;
   const changed = st.meId !== me.id || st.me !== me.name;
   const may =
     st.role !== me.role ||
@@ -408,7 +254,7 @@ function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; impor
   // The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
   if (
     isLang(j.lang) &&
-    (j.lang === "en" || docs.get(pathOf("i18n", j.lang))?.data) &&
+    (j.lang === "en" || memory.docs.get(pathOf("i18n", j.lang))?.data) &&
     j.lang !== lang() &&
     !langLocal
   ) {
@@ -422,7 +268,6 @@ function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; impor
 }
 
 /* ---------- catch-up over HTTP ---------- */
-let pulling: Promise<void> | null = null;
 let pullAgain = false;
 let needFull = false; // a full catch-up is owed (asked for, and not done yet)
 // Changes of people don't move seq, and only screens that show people hear of them. So the names here, and what is asked
@@ -438,19 +283,19 @@ const retryPull = () => {
 };
 /** full: fetch everything again (after a language change, to get that language's translations). */
 export function pull(full = false): Promise<void> {
-  if (over) return Promise.resolve();
+  if (memory.over) return Promise.resolve();
   needFull ||= full;
-  if (pulling) {
+  if (memory.pulling) {
     pullAgain = true;
-    return pulling;
+    return memory.pulling;
   } // a pull already running: go again after it
   const all = needFull;
   needFull = false;
   came = [];
-  pulling = (async () => {
-    const since = all ? 0 : seq;
+  memory.pulling = (async () => {
+    const since = all ? 0 : memory.seq;
     const asked = lang();
-    const from = epoch; // asked: the language these texts come in
+    const from = memory.epoch; // asked: the language these texts come in
     // A request stuck on bad mobile internet mustn't block every later catch-up: give up and try again later.
     const r = await fetch(api(`docs?since=${since}&epoch=${encodeURIComponent(from)}&lang=${asked}`), {
       credentials: "same-origin",
@@ -458,22 +303,22 @@ export function pull(full = false): Promise<void> {
       signal: AbortSignal.timeout(since ? 20_000 : 60_000),
     });
     const j = await r.json().catch(() => null);
-    if (over || (await ended(r, j))) return;
+    if (memory.over || (await ended(r, j))) return;
     if (r.status === 404 && j?.error === "not_found") {
       await tripDeleted();
       return;
     }
     if (!r.ok || !Array.isArray(j?.docs) || !j.me) throw new Error("unavailable");
-    if (epoch !== from) {
+    if (memory.epoch !== from) {
       pullAgain = true;
       return;
     } // the trip was replaced while this was on its way
     const replace = j.epoch !== from; // the server then sent everything
     const later = came.filter((d) => d.seq > j.seq); // (an own edit, saved after this answer was written)
     if (replace) {
-      docs.clear();
-      seq = 0;
-      epoch = j.epoch;
+      memory.docs.clear();
+      memory.seq = 0;
+      memory.epoch = j.epoch;
     }
     let changed = replace;
     if (replace) for (const d of later) apply(d);
@@ -487,7 +332,7 @@ export function pull(full = false): Promise<void> {
       local.set("assistant", j.assistant ? "1" : "0");
     }
     if (all || replace) copyLang = asked;
-    if (j.seq > seq) seq = j.seq;
+    if (j.seq > memory.seq) memory.seq = j.seq;
     notGone(HERE.id);
     whoAmI(j); // after the docs: a new language's dictionary may have just arrived with them
     persist();
@@ -509,13 +354,13 @@ export function pull(full = false): Promise<void> {
       },
     )
     .finally(() => {
-      pulling = null;
+      memory.pulling = null;
       if (pullAgain) {
         pullAgain = false;
         pull().catch(() => {});
       }
     });
-  return pulling;
+  return memory.pulling;
 }
 
 /** What the person may do may have changed (a passkey made or checked, a role): ask again. */
@@ -533,9 +378,9 @@ let flushT: number | undefined;
 let tabs: BroadcastChannel | null = null;
 async function reloadOutbox() {
   const s = await box.snapshot();
-  if (over) return;
-  outbox = [...s.ops, ...adding];
-  useApp.setState({ pending: outbox.length, rejected: s.rejected });
+  if (memory.over) return;
+  memory.waiting = [...s.ops, ...memory.adding];
+  useApp.setState({ pending: memory.waiting.length, rejected: s.rejected });
   publishSoon();
 }
 const boxChanged = () => {
@@ -556,7 +401,7 @@ function openOutbox() {
   if (!("BroadcastChannel" in window)) return;
   tabs = new BroadcastChannel(editsDb());
   tabs.onmessage = ({ data }) => {
-    if (data?.doc && !over && apply(data.doc)) persist();
+    if (data?.doc && !memory.over && apply(data.doc)) persist();
     if (data?.opened) recoverBox();
     reloadOutbox()
       .then(flush)
@@ -566,7 +411,7 @@ function openOutbox() {
 
 /** The name of an edit's place on this phone, if it has one. */
 const nameOf = (op: Pick<Op, "col" | "id" | "body">) => {
-  const n = op.body?.name ?? docs.get(pathOf(op.col, op.id))?.data?.name;
+  const n = op.body?.name ?? memory.docs.get(pathOf(op.col, op.id))?.data?.name;
   return typeof n === "string" ? n : undefined;
 };
 /** Move a refused edit to the "Not saved" list, with the place's name, which a place that was deleted meanwhile doesn't have any more. */
@@ -590,7 +435,7 @@ async function deletedBy(op: Op): Promise<number | "back" | "never" | null> {
     signal: AbortSignal.timeout(30_000),
   });
   const rows = await r.json().catch(() => null);
-  if (over || (await ended(r, rows)) || !r.ok || !Array.isArray(rows)) return null;
+  if (memory.over || (await ended(r, rows)) || !r.ok || !Array.isArray(rows)) return null;
   const last = (rows as Entry[]).find((e) => e.col === op.col);
   return !last ? "never" : last.action === "delete" ? last.id : "back";
 }
@@ -609,7 +454,7 @@ async function send(op: Op): Promise<boolean> {
     }
     if (entry === "back") {
       await pull();
-      const now = docs.get(pathOf(op.col, op.id));
+      const now = memory.docs.get(pathOf(op.col, op.id));
       await persistDoc(op.col, op.id);
       await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
       return true;
@@ -631,7 +476,7 @@ async function send(op: Op): Promise<boolean> {
     return false;
   } // offline or flaky: keep it queued
   const res = await r.json().catch(() => null);
-  if (over || (await ended(r, res))) return false;
+  if (memory.over || (await ended(r, res))) return false;
   // Busy, or an answer that isn't our API's (captive portal, proxy, firewall page): keep the edit and try again later.
   // A full trip (507) is an answer: waiting would hold back the edits behind it, deletes among them.
   if (
@@ -651,7 +496,7 @@ async function send(op: Op): Promise<boolean> {
     } catch {
       return false;
     }
-    if (over) return false;
+    if (memory.over) return false;
   }
   // Refused, though this phone thought it was allowed: something changed since it last heard, so ask (not a catch-up that is on
   // its way already, which may be from before the change; and not when it is known: every waiting edit would ask again). A
@@ -661,12 +506,12 @@ async function send(op: Op): Promise<boolean> {
     const { role, status, importing } = useApp.getState();
     if (role !== "viewer" && status === "active" && !importing)
       try {
-        await pulling?.catch(() => {});
+        await memory.pulling?.catch(() => {});
         await pull();
       } catch {
         return false;
       }
-    if (over || held()) return false;
+    if (memory.over || held()) return false;
     if (useApp.getState().role !== "viewer" && useApp.getState().status === "active" && doubted !== op.op) {
       doubted = op.op;
       return false;
@@ -682,11 +527,11 @@ async function send(op: Op): Promise<boolean> {
   // (While the whole trip is on its way again, there is no copy to save the edit in: first that, else the edit is sent once more.)
   if (r.ok)
     try {
-      while (!over && !epoch) await pull();
+      while (!memory.over && !memory.epoch) await pull();
     } catch {
       return false;
     }
-  if (over) return false;
+  if (memory.over) return false;
   if (r.ok) {
     await persistDoc(op.col, op.id);
     await box.sent(op.key, res);
@@ -694,7 +539,7 @@ async function send(op: Op): Promise<boolean> {
   }
   // A place this phone never got from the server was not deleted by anyone: it was never saved.
   const error =
-    r.status === 404 && !docs.has(pathOf(op.col, op.id))
+    r.status === 404 && !memory.docs.has(pathOf(op.col, op.id))
       ? "never_saved"
       : r.status === 403 && useApp.getState().status === "archived"
         ? "archived"
@@ -725,13 +570,13 @@ function theirText(op: Op, data: Data | null): Data {
 async function sureWhoAmI() {
   const saved = ((await get(ME, idb).catch(() => undefined)) as { id?: string } | undefined)?.id;
   if (saved === useApp.getState().meId) meRechecked = undefined;
-  else if (meConfirmed && saved && saved !== meRechecked) {
+  else if (memory.meConfirmed && saved && saved !== meRechecked) {
     // (once per name, so failing storage can't make a loop)
     meRechecked = saved;
-    meConfirmed = false;
+    memory.meConfirmed = false;
     pull().catch(() => {});
   }
-  return meConfirmed;
+  return memory.meConfirmed;
 }
 
 async function flush() {
@@ -739,16 +584,16 @@ async function flush() {
     flushAgain = true;
     return;
   } // the running one may already be past the last edit: look again after it
-  if (over || !navigator.onLine) return;
+  if (memory.over || !navigator.onLine) return;
   flushing = true;
   let retry = false;
   try {
     await box.sending(async () => {
-      while (!over && !held()) {
+      while (!memory.over && !held()) {
         const op = await box.claim();
         if (!op) break;
         if (op.who && (!(await sureWhoAmI()) || held())) break;
-        if (over) break; // signed out during these waits: it stays for the next sign-in
+        if (memory.over) break; // signed out during these waits: it stays for the next sign-in
         if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
         else if (!(await send(op))) {
           retry = true;
@@ -765,7 +610,7 @@ async function flush() {
     if (flushAgain) {
       flushAgain = false;
       flush();
-    } else if (retry && !over) {
+    } else if (retry && !memory.over) {
       clearTimeout(flushT);
       flushT = window.setTimeout(flush, flushRetry);
       flushRetry = Math.min(flushRetry * 2, 30000);
@@ -793,7 +638,7 @@ function queue(edit: Pick<Op, "kind" | "col" | "id" | "body">, changed = false) 
  *  now, and said so. */
 function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = false) {
   const st = useApp.getState();
-  if (over) return false;
+  if (memory.over) return false;
   if (closedNow()) return false;
   if (st.role === "viewer") {
     st.toast(t("You can only view this map."));
@@ -806,7 +651,7 @@ function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = f
       ? undefined
       : changed
         ? box.CHANGED
-        : (docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined));
+        : (memory.docs.get(pathOf(edit.col, edit.id))?.version ?? (edit.col === "trip" ? 0 : undefined));
     const name = edit.kind === "patch" ? nameOf(edit) : undefined;
     return {
       ...edit,
@@ -817,12 +662,12 @@ function queueAll(edits: Pick<Op, "kind" | "col" | "id" | "body">[], changed = f
     };
   });
   const now = new Set<Op>(ops.map((op) => ({ ...op, key: "", op: "" })));
-  adding = [...adding, ...now];
-  outbox = [...outbox, ...now];
+  memory.adding = [...memory.adding, ...now];
+  memory.waiting = [...memory.waiting, ...now];
   publish(); // on screen at once; stored right after
   (ops.length === 1 ? box.add(ops[0]) : box.addAll(ops))
     .then(() => {
-      adding = adding.filter((o) => !now.has(o));
+      memory.adding = memory.adding.filter((o) => !now.has(o));
       return boxChanged();
     })
     .then(flush)
@@ -881,7 +726,12 @@ export const db = {
       return true;
     }
     // A place that never reached the server has no history: it is simply made again.
-    queue({ kind: docs.has(pathOf("places", id)) ? "restore" : "create", col: "places", id, body: { ...place } });
+    queue({
+      kind: memory.docs.has(pathOf("places", id)) ? "restore" : "create",
+      col: "places",
+      id,
+      body: { ...place },
+    });
     return useApp.getState().places.has(id);
   },
   /** "I want to go here", for the person signed in. */
@@ -922,7 +772,7 @@ export const db = {
 export const rawTripConfig = (): Data => rawTripDoc().data;
 /** …with their version, which a save sends along. */
 export const rawTripDoc = (): { data: Data; version: number } => {
-  const d = docs.get(pathOf("trip", "config"));
+  const d = memory.docs.get(pathOf("trip", "config"));
   return { data: { ...(d?.data || {}) }, version: d?.version ?? 0 };
 };
 
@@ -974,7 +824,7 @@ function meetStrangers(d: Doc) {
 }
 function connect() {
   clearTimeout(reconnectT);
-  if (over || !navigator.onLine) return;
+  if (memory.over || !navigator.onLine) return;
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   const s = new WebSocket(
     `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${api("live")}${showsPeople(useApp.getState().view) ? "?people=1" : ""}`,
@@ -1010,10 +860,10 @@ function connect() {
     }
     if (m.type === "hello") {
       clearTimeout(helloT);
-      if (!over) local.set("session", m.sid); // for the other tabs: who is signed in here now (signedOut)
+      if (!memory.over) local.set("session", m.sid); // for the other tabs: who is signed in here now (signedOut)
       const behind = () => {
-        if (over) return;
-        if (m.epoch !== epoch) epoch = "";
+        if (memory.over) return;
+        if (m.epoch !== memory.epoch) memory.epoch = "";
         // hello doesn't say what an owner still has to do. So another person or role than the one known here is asked
         // about first (GET docs says it all), and edits wait until then.
         const { meId, role, passkey } = useApp.getState();
@@ -1021,12 +871,12 @@ function connect() {
         if (known) {
           if (whoAmI({ ...m, me: { ...m.me, passkey: passkey || undefined } })) return;
         } else {
-          meConfirmed = false;
+          memory.meConfirmed = false;
           useApp.setState({ mySession: m.sid });
         }
-        if (!known || !epoch || m.seq > seq || stale()) pull().catch(() => {});
+        if (!known || !memory.epoch || m.seq > memory.seq || stale()) pull().catch(() => {});
       };
-      if (pulling) pulling.then(behind, behind);
+      if (memory.pulling) memory.pulling.then(behind, behind);
       else behind(); // a catch-up already under way may bring us level
       return;
     }
@@ -1051,7 +901,7 @@ function connect() {
     }
     // The whole trip was replaced (an import). Until everything has come again, single changes say nothing here.
     if (m.type === "epoch") {
-      epoch = "";
+      memory.epoch = "";
       pull().catch(() => {});
       return;
     }
@@ -1062,15 +912,15 @@ function connect() {
       return;
     }
     if (m.type !== "doc") return;
-    if (!epoch) {
+    if (!memory.epoch) {
       pull().catch(() => {});
       return;
     }
     const d: Doc = { col: m.col, id: m.id, version: m.version, seq: m.seq, deleted: m.deleted, data: m.data };
     const fresh = apply(d);
-    if (m.seq === seq + 1)
-      seq = m.seq; // contiguous: safe to advance
-    else if (m.seq > seq) pull().catch(() => {}); // gap: fetch what we missed (seq advances when that completes)
+    if (m.seq === memory.seq + 1)
+      memory.seq = m.seq; // contiguous: safe to advance
+    else if (m.seq > memory.seq) pull().catch(() => {}); // gap: fetch what we missed (seq advances when that completes)
     if (fresh) {
       persist();
       publishSoon();
@@ -1087,7 +937,7 @@ function connect() {
     clearTimeout(pongT);
     clearTimeout(connectT);
     useApp.setState({ live: false, online: [], onlineDevices: [] });
-    if (over) return;
+    if (memory.over) return;
     reconnectT = window.setTimeout(connect, wsBackoff);
     wsBackoff = Math.min(wsBackoff * 2, 30000);
   };
@@ -1125,41 +975,41 @@ export async function start() {
   await inTime(
     loadCopy().then(({ copy: c, rest }) => {
       const me = rest.get(ME) as Me | undefined;
-      if (over || epoch) return; // it came so late that the trip is here from the server
+      if (memory.over || memory.epoch) return; // it came so late that the trip is here from the server
       if (c) {
         for (const x of c.docs)
-          if (!((docs.get(pathOf(x.col, x.id))?.seq ?? 0) > x.seq)) docs.set(pathOf(x.col, x.id), x); // (another tab may have told of a newer one by now)
-        ({ seq, epoch, lang: copyLang } = c);
+          if (!((memory.docs.get(pathOf(x.col, x.id))?.seq ?? 0) > x.seq)) memory.docs.set(pathOf(x.col, x.id), x); // (another tab may have told of a newer one by now)
+        ({ seq: memory.seq, epoch: memory.epoch, lang: copyLang } = c);
         kept = true;
         useApp.setState({ roster: c.roster || [] });
         if (copyLang !== lang()) needFull = true; // it has another language's translations
       }
-      if (me?.id && !meConfirmed)
+      if (me?.id && !memory.meConfirmed)
         useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
-      if (copyRead && docs.size) {
+      if (memory.copyRead && memory.docs.size) {
         publish();
         useApp.setState({ loaded: true });
       } // late, but there was nothing else to show
     }),
   ); // (it fails in private mode etc.: run from the network only)
-  copyRead = true;
-  if (docs.size) {
+  memory.copyRead = true;
+  if (memory.docs.size) {
     publish();
     useApp.setState({ loaded: true });
   }
 
-  if (docs.size && !needFull && seq > 0) {
+  if (memory.docs.size && !needFull && memory.seq > 0) {
     // A saved copy is on screen already: open the live connection, whose "hello" says whether anything changed
     // (and one catch-up brings the names of the people). If it can't connect, catch up over HTTP.
     connect();
     window.setTimeout(() => {
-      if (!useApp.getState().live && !pulling && navigator.onLine) pull().catch(() => {});
+      if (!useApp.getState().live && !memory.pulling && navigator.onLine) pull().catch(() => {});
     }, 8000);
   } else {
     try {
       await pull();
     } catch {
-      if (!docs.size)
+      if (!memory.docs.size)
         useApp.setState({
           error: navigator.onLine
             ? t("Can’t reach the map right now. Retrying…")
@@ -1179,7 +1029,7 @@ export async function start() {
     wakeT = window.setTimeout(wakeNow, 300);
   };
   const wakeNow = () => {
-    if (document.visibilityState !== "visible" || over) return;
+    if (document.visibilityState !== "visible" || memory.over) return;
     flush();
     if ((pullWait || stale()) && navigator.onLine) pull().catch(() => {}); // a catch-up failed, or was long ago: now
     if (ws?.readyState === WebSocket.OPEN) {
