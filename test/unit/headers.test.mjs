@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SECURITY, secure } from "../../worker/headers.js";
+import { STYLE } from "../../worker/look.js";
 
 test("static/_headers has the Worker's list", () => {
   const lines = readFileSync(new URL("../../static/_headers", import.meta.url), "utf8").split("\n");
@@ -27,4 +28,17 @@ test("secure: adds the list, keeps what the answer says itself", () => {
     ["same-origin", "private", "DENY"],
   );
   assert.equal(secure(new Response("x")).headers.get("Cache-Control"), "no-store");
+});
+
+test("the Worker's own pages have the app's colours", () => {
+  const css = readFileSync(new URL("../../web/src/styles/tokens.css", import.meta.url), "utf8");
+  const colours = (text) => Object.fromEntries([...text.matchAll(/--([\w-]+): (#\w+);/g)].map((m) => [m[1], m[2]]));
+  const app = { light: colours(css.split("@media")[0]), dark: colours(css.split("@media")[1]) };
+  const [light, dark] = STYLE.split("@media").map(colours);
+  const expected = ({ panel, ink, muted, control, accent, danger, ...more }, bg) => ({
+    ...{ bg, panel, ink, muted, line: control, accent },
+    ...{ on: more["accent-ink"], bad: danger },
+  });
+  assert.deepEqual(light, expected(app.light, app.light.tint));
+  assert.deepEqual(dark, expected(app.dark, app.dark.bg));
 });

@@ -1,6 +1,5 @@
 // The host, trips kept apart, addresses, statuses and live sockets, on a running Worker (test/api.sh isolation).
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { cpSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join as path } from "node:path";
@@ -94,15 +93,13 @@ test("a new passkey from the setup secret ends the older ones; signing in with i
   says(await p.get("/api/host"), 401, "unauthorized");
 });
 
-test("the host's page runs only its own script", async () => {
+test("the host's page runs only the site's own files, and nothing in the page itself", async () => {
   const r = await phone().get("/setup", { "Sec-Fetch-Mode": "navigate" });
-  const script = /<script>([\s\S]*)<\/script>/.exec(r.text)[1];
-  new Function(script); // it parses
-  assert.ok(
-    r.headers
-      .get("content-security-policy")
-      .includes(`script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`),
-  );
+  assert.deepEqual(r.text.match(/<script[^>]*>[^<]*/g), ['<script src="/setup.js">']);
+  assert.match(r.headers.get("content-security-policy"), /^default-src 'none'; script-src 'self'; /);
+  const script = await phone().get("/setup.js");
+  assert.match(script.headers.get("content-type"), /javascript/);
+  assert.equal(script.text, readFileSync("static/setup.js", "utf8"));
   assert.equal(r.headers.get("cache-control"), "no-store");
 });
 
