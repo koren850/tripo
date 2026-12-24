@@ -121,12 +121,12 @@ export function localWithout(
   local: unknown,
   gone: { title?: boolean; city?: boolean },
 ): Record<string, Record<string, unknown>> | null {
-  const left: Record<string, Record<string, unknown>> = {};
+  const left: [string, Record<string, unknown>][] = [];
   for (const [code, names] of Object.entries((local || {}) as Record<string, Record<string, unknown> | null>)) {
     const kept = Object.entries(names || {}).filter(([field]) => !gone[field as "title" | "city"]);
-    if (kept.length) left[code] = Object.fromEntries(kept);
+    if (kept.length) left.push([code, Object.fromEntries(kept)]);
   }
-  return Object.keys(left).length ? left : null;
+  return left.length ? Object.fromEntries(left) : null;
 }
 
 /* ---------- the trip that is open ---------- */

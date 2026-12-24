@@ -132,7 +132,8 @@ function useFocusOnHeading(key: string, sheet: RefObject<HTMLElement | null>) {
       const at = document.activeElement as HTMLElement | null;
       const lost = !shown(at) || at === document.body;
       if (key === "list") {
-        if (lost || box.contains(at)) focusList(box); // on a chip, the search or the map: it stays there
+        const elsewhere = !lost && !box.contains(at); // on a chip, the search or the map: it stays there
+        if (!elsewhere) focusList(box);
         return;
       }
       // A field that took the focus itself, or a tab of this screen that was pressed.

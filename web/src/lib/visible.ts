@@ -16,8 +16,9 @@ export const passFx = (p: Place, f: Fx) =>
 export type Row = [string, Place];
 /** What the orders need to know. near: how far, in metres. wants: how many people want to go. */
 type By = { near: (row: Row) => number; wants: (id: string) => number };
-/** Yes comes before no. */
+/** For sorting: yes comes before no, or after it. */
 const yesFirst = (a: unknown, b: unknown) => Number(!!b) - Number(!!a);
+const yesLast = (a: unknown, b: unknown) => Number(!!a) - Number(!!b);
 /** The orders of the list. Every one ends with the distance, so equal places never jump around. */
 export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number> = {
   near:
@@ -35,7 +36,7 @@ export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number
   book:
     ({ near }) =>
     (a, b) =>
-      yesFirst(b[1].booked, a[1].booked) || // still to book: first
+      yesLast(a[1].booked, b[1].booked) || // still to book: first
       (a[1].bookPri ?? 9) - (b[1].bookPri ?? 9) ||
       yesFirst(a[1].must, b[1].must) ||
       near(a) - near(b),
@@ -99,7 +100,7 @@ export function useComputeVisible(): Visible {
     const by: By = { near: ([id]) => distances.get(id)!, wants: (id) => marks?.get(id)?.length || 0 };
     const order = ORDER[cat === "book" && !searching ? "book" : sortBy](by);
     const points = ([id]: Row) => scores.get(id) || 0; // all 0 without a search
-    rows.sort((a, b) => points(b) - points(a) || yesFirst(b[1].done, a[1].done) || order(a, b)); // done places sink
+    rows.sort((a, b) => points(b) - points(a) || yesLast(a[1].done, b[1].done) || order(a, b)); // done places sink
     return { rows, query };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, cat, sub, fx, sortBy, marks, query, hideDone, hideClaude, homeId, from, lang, people]);

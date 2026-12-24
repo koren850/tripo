@@ -18,8 +18,10 @@ export const dirUrl = (p: Place) =>
   `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${travelMode(p)}`;
 /** The place in Google Maps: its own link, or a search for it. */
 export const gmapsUrl = (p: Place) => {
-  const words = () => encodeURIComponent(wholeText(`${p.name || ""}, ${p.address || TRIP.city}`));
-  return safeUrl(p.gmaps) || `https://www.google.com/maps/search/?api=1&query=${words()}`;
+  const ownLink = safeUrl(p.gmaps);
+  if (ownLink) return ownLink;
+  const words = wholeText(`${p.name || ""}, ${p.address || TRIP.city}`);
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words)}`;
 };
 
 /** "example.com" */
@@ -71,7 +73,8 @@ export function imgSrc(p: Place, small = false): string {
 export const MAX_GALLERY = 6;
 /** The photos besides the main one. */
 export const galleryOf = (p: Place) => (Array.isArray(p.imgs) ? p.imgs.filter(isAsset).slice(0, MAX_GALLERY) : []);
-/** A change of a place's photos in words ("2 photos added"): their ids say nothing to people. Each side is a photo, a list or nothing. */
+/** A change of a place's photos in words ("2 photos added"): their ids say nothing to people. Each side is a
+ *  photo, a list or nothing. */
 export function photosSaid(before: unknown, after: unknown): string {
   const listOf = (v: unknown) => [...new Set((Array.isArray(v) ? v : [v]).filter((x) => x && typeof x === "string"))];
   const was = listOf(before);
