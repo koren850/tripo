@@ -109,9 +109,8 @@ const shortLived = async (id) => {
 };
 await shortLived("short-lived");
 ok("a place deleted elsewhere leaves its open form alone", await sleep(300).then(() => A.p.inputValue("#f-notes")) === "Long words about it");
-await A.click('#f button[type="submit"]'); await A.has("#notSaved"); await A.click("#notSaved");
-ok("…and saving it keeps the text under “Not saved”", await A.says("#notSavedList", "Long words about it"));
-await A.clickText("#notSavedList button", /Discard/); await A.gone("#notSaved"); await A.toList();
+await A.click('#f button[type="submit"]');
+ok("…and saving it says so, with the text still there", await A.toasted("was deleted on another phone", 5000) && await A.p.inputValue("#f-notes") === "Long words about it"); await A.toList();
 await shortLived("shorter"); await A.back();
 ok("…and leaving it doesn't promise a draft that can't be opened", await A.toasted("was deleted on another phone", 5000)); await A.toList();
 

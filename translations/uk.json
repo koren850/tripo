@@ -648,6 +648,8 @@
   "That file only points to a map online. Export it again without the option that keeps it up to date.": "У цьому файлі лише посилання на мапу в інтернеті. Експортуйте його ще раз без опції, що підтримує його актуальним.",
   "That is no longer there. Someone may have changed it.": "Цього вже немає. Можливо, хтось це змінив.",
   "That isn’t a file with places. It has to be GeoJSON, KML, KMZ, GPX or CSV.": "Це не файл із місцями. Потрібен GeoJSON, KML, KMZ, GPX або CSV.",
+  "That isn’t a link. A link starts like this: https://example.com": "Це не посилання. Посилання починається так: https://example.com",
+  "That isn’t a number.": "Це не число.",
   "That isn’t the setup secret.": "Це не секрет налаштування.",
   "That isn’t valid JSON.": "Це некоректний JSON.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Drop pin”.": "Посилання не відкрилося. Відкрийте його в браузері та скопіюйте довгу адресу або натисніть «Поставити мітку».",

@@ -12,13 +12,14 @@ import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
 import { clear, get, set, type UseStore } from "idb-keyval";
 import { useApp, type Meet, type Member } from "./store";
 import * as box from "./outbox";
-import type { Op } from "./outbox";
+import type { Op, Rejected } from "./outbox";
 import { storeOf } from "./idb";
 import { loadCopy, openCopy, saveCopy, saveDoc, type Data, type Doc } from "./copy";
 import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDeleted } from "./here";
 import { applyPatch, type Patch } from "../../../lib/merge.js";
-import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
-import { t, tk, isLang, setLang, lang, field, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
+import { checkExtra } from "../../../lib/shared.js";
+import { CATS, FIELDS, SUBS, catOf, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
+import { t, tk, isLang, setLang, lang, fieldIn, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
 import { call, checkSecurity, type Entry } from "./calls";
 export * from "./calls";
 export { uploadPhoto } from "./media";
@@ -115,10 +116,10 @@ function tripState(cfg: Data | null, cur: TripCfg) {
   remember(HERE.id, HERE.slug, next.title); // the trip's name in this phone's list of trips
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", (next.city || next.title).slice(0, 12));
   if (!HOME.id) { HOME.lat = next.center.lat; HOME.lng = next.center.lng; }
-  // The open category may have been hidden by the new settings: back to all places.
-  const { cat } = useApp.getState();
+  // The open category, or its sub-category, may be gone with the new settings: back to all places, or to the whole category.
+  const { cat, sub } = useApp.getState();
   const gone = !["all", "must", "book", "claude"].includes(cat) && !Object.hasOwn(CATS, cat);
-  return gone ? { trip: next, cat: "all", sub: "" } : { trip: next };
+  return gone ? { trip: next, cat: "all", sub: "" } : sub && !SUBS[cat]?.some(([k]) => k === sub) ? { trip: next, sub: "" } : { trip: next };
 }
 
 /* ---------- language ---------- */
@@ -523,6 +524,14 @@ function patchPlace(id: string, body: Data, seen?: Place) {
   return queue(edit, box.guards(edit).some((l) => box.guardedText(edit, from, l) !== box.guardedText(edit, now, l)));
 }
 
+/** What was refused because the trip's settings had changed, as they allow it now; sent as it was, it would be refused for ever.
+ *  A category that is gone becomes the first one, where its other places are shown; values of fields that are gone go. */
+function mended({ col, error, body }: Rejected): Data | undefined {
+  if (col !== "places" || error !== "invalid_field" || !body) return;
+  const { cat, extra } = body, fits = ([k, v]: [string, unknown]) => !checkExtra({ [k]: v }, FIELDS);
+  return { ...body, ...(typeof cat === "string" && cat !== "trip" ? { cat: catOf(cat) } : {}), ...(extra && typeof extra === "object" ? { extra: Object.fromEntries(Object.entries(extra).filter(fits)) } : {}) };
+}
+
 /** A new place's id: random, so that two phones without a connection never choose the same one. */
 export const newId = () => `p-${crypto.randomUUID()}`;
 /** Every edit of a document that a screen can make. It shows at once and is sent when there is a connection. */
@@ -551,10 +560,10 @@ export const db = {
    *  else has changed it since, theirs is not overwritten. false: not allowed (any more), and said so. */
   setBrief: (text: string, l: string | null, was: string) => {
     publish();
-    return queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== field(useApp.getState().brief as Data | null, "text"));
+    return queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== fieldIn(useApp.getState().brief as Data | null, "text", l || "en"));
   },
   /* The "Not saved" list */
-  retry: (key: string) => { box.retry(key, useApp.getState().meId || undefined).then(boxChanged).then(flush).catch(() => {}); },
+  retry: (key: string) => { const st = useApp.getState(), it = st.rejected.find((r) => r.key === key); box.retry(key, st.meId || undefined, it && mended(it)).then(boxChanged).then(flush).catch(() => {}); },
   discard: (key: string) => { box.discard(key).then(boxChanged).catch(() => {}); },
 };
 

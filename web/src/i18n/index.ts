@@ -107,10 +107,12 @@ export function bootLang(): Lang {
 }
 
 /** A place's (or the brief's) text in the current language, falling back to the original. */
-export function field(p: Record<string, unknown> | null | undefined, f: (typeof TR_FIELDS)[number]): string {
+export const field = (p: Record<string, unknown> | null | undefined, f: (typeof TR_FIELDS)[number]) => fieldIn(p, f, cur);
+/** The same in a given language: a form keeps the one it was opened in. */
+export function fieldIn(p: Record<string, unknown> | null | undefined, f: (typeof TR_FIELDS)[number], l: Lang): string {
   if (!p) return "";
   const tr = p.tr as Record<string, Record<string, unknown>> | undefined;
-  const v = tr && Object.hasOwn(tr, cur) ? tr[cur]?.[f] : undefined;
+  const v = tr && Object.hasOwn(tr, l) ? tr[l]?.[f] : undefined;
   return typeof v === "string" && v ? v : typeof p[f] === "string" ? (p[f] as string) : "";
 }
 

@@ -42,7 +42,7 @@ if (!await G.count("#meetNote")) { await G.toList(); await G.click("#meetBtn"); 
 await G.click("#meetGps"); await gps(G, 38.71, -9.13);
 let answer = () => {}; const held = new Promise((r) => { answer = () => r(true); });
 await G.ctx.route(/\/api\/meet$/, async (r) => { await held; await r.continue(); });
-await G.click("#meetShare"); await G.toList(); await G.openPlace("tasca"); answer(); await G.toasted("Shared with everyone"); await sleep(200);
+await G.click("#meetShare"); await G.back(); await G.click("#leaveUnsaved"); await G.openPlace("tasca"); answer(); await G.toasted("Shared with everyone"); await sleep(200);
 ok("shared after a slow answer: the place that was opened meanwhile stays open", await G.count(".dtitle") === 1);
 await G.ctx.unroute(/\/api\/meet$/); await G.toList();
 // Removed: every phone hears of it over the live connection, this one mostly before the answer to its own request.

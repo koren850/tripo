@@ -648,6 +648,8 @@
   "That file only points to a map online. Export it again without the option that keeps it up to date.": "Tento súbor len odkazuje na mapu na internete. Exportujte ho znova bez možnosti, ktorá ho udržiava aktuálny.",
   "That is no longer there. Someone may have changed it.": "Už to tu nie je. Možno to niekto zmenil.",
   "That isn’t a file with places. It has to be GeoJSON, KML, KMZ, GPX or CSV.": "Toto nie je súbor s miestami. Musí to byť GeoJSON, KML, KMZ, GPX alebo CSV.",
+  "That isn’t a link. A link starts like this: https://example.com": "To nie je odkaz. Odkaz sa začína takto: https://example.com",
+  "That isn’t a number.": "To nie je číslo.",
   "That isn’t the setup secret.": "Toto nie je tajný kľúč nastavenia.",
   "That isn’t valid JSON.": "Toto nie je platný JSON.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Drop pin”.": "Odkaz sa nepodarilo otvoriť. Otvorte ho v prehliadači a skopírujte dlhú adresu alebo použite „Pridať špendlík“.",

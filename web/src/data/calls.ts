@@ -8,10 +8,11 @@ import { pull } from "./sync";
 type Data = Record<string, unknown>;
 /** Call this trip's API. Throws an Error with the server's error as `code`, its message as `detail`, and `current`. */
 export async function call<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  // Without a time limit, a button that waits for an answer would stay off for as long as a dead connection says nothing.
   const r = await fetch(api(path), {
     method, credentials: "same-origin", cache: "no-store", body: body === undefined ? undefined : JSON.stringify(body),
-    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
-  });
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, signal: AbortSignal.timeout(60_000),
+  }).catch(() => { throw Object.assign(new Error(t("That didn’t work. Try again.")), { code: "unavailable", detail: null }); });
   const j = await r.json().catch(() => null);
   if (!r.ok || !j || j.error) throw Object.assign(new Error(j?.message || j?.error || t("That didn’t work. Try again.")), { code: j?.error || "unavailable", detail: j?.message || null, status: r.status, current: j?.current });
   return j;

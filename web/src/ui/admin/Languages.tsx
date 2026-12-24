@@ -1,5 +1,5 @@
 // Settings → Languages.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../data/store";
 import { people } from "../../data/sync";
 import { tn, useT } from "../../i18n";
@@ -19,11 +19,15 @@ export function Languages() {
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
   useUnsaved(adding ? !!(code || name) : Object.keys(edits).length > 0);
-  useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); Promise.all([people.strings(lang), packTexts(lang)]).then(([d, texts]) => { if (live) { setReady(texts); setData(d); } }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!lang || adding) return; let live = true; setData(null); setEdits({}); setErr(null); Promise.all([people.strings(lang), packTexts(lang)]).then(([d, texts]) => { if (live) { setReady(texts); setData(d); } }).catch(() => { if (live) setErr(t("That didn’t work. Try again.")); }); return () => { live = false; }; }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useRef(lang);
+  shown.current = lang;
+  /** Another language, or a new one: what is typed and not saved would be lost, so it asks first (AdminView.tsx). */
+  const leave = (go: () => void) => { if (Object.keys(edits).length) useApp.setState({ leaving: go }); else go(); };
   const save = async () => {
-    const sent = edits;
+    const sent = edits, at = lang;
     setBusy(true); setErr(null);
-    try { await people.saveStrings(lang, sent); toast(t("Saved")); setData((d) => d && { ...d, strings: { ...d.strings, ...sent } }); setEdits((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k]))); }
+    try { await people.saveStrings(lang, sent); toast(t("Saved")); if (shown.current !== at) return; setData((d) => d && { ...d, strings: { ...d.strings, ...sent } }); setEdits((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k]))); }
     catch (e: any) { setErr(e.message || t("That didn’t work. Try again.")); } finally { setBusy(false); }
   };
   const add = async () => {
@@ -48,8 +52,8 @@ export function Languages() {
   return (
     <div className="langs">
       <div className="row">
-        <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("Language")}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
-        <button className="btn small-btn" onClick={() => setAdding(true)}>{t("Add language")}</button>
+        <select value={lang} onChange={(e) => { const to = e.target.value; leave(() => setLang(to)); }} aria-label={t("Language")}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
+        <button className="btn small-btn" onClick={() => leave(() => setAdding(true))}>{t("Add language")}</button>
       </div>
       {!data ? <div className="status">{err || t("Loading…")}</div> : <>
         <p className="small">{missing ? tn(missing, "{n} text not translated yet", "{n} texts not translated yet") : t("Everything is translated.")} {t("Keep {placeholders} as they are.")}</p>
