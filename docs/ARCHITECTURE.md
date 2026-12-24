@@ -45,6 +45,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `worker/auth.js`, `join-page.js`, `passkeys.js`, `tokens.js` | Sessions, invitations and their page (`/join`), passkeys |
 | `worker/registry.js` | The list of trips, page addresses, the host, codes and limits on guessing |
 | `worker/headers.js`, `look.js` | Security headers; how the pages made by the Worker look (`/join`, `/setup`) |
+| `worker/packs.js` | Reads the ready-made translations, for `/join` and the connector |
 | `lib/` | Rules shared by app, Worker and scripts ([below](#the-shared-files-in-lib)) |
 | `web/src/data/` | The app's data. `sync.ts` tells the life of an edit and brings in what changed; beside it `memory.ts` (the documents of the open trip), `edits.ts` (what a screen can change), `outbox.ts` (unsent edits), `send.ts` (sending them), `publish.ts` (from the documents to the screens), `live.ts` (the live connection), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
 | `web/src/lib/` | What the screens and the map share, without a screen: places, stays, distances, search, which places show, focus |
@@ -74,12 +75,12 @@ to look for what](#i-want-to-change-where-do-i-look).
 | what a place can hold | `PLACE_FIELDS` in `lib/schema.js`; the form `web/src/ui/PlaceForm.tsx`, its longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/` |
 | who may do what | `canWrite` in `lib/schema.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
 | a setting of a trip | `checkTripConfig` in `lib/shared.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
-| categories, templates, icons | `lib/shared.js`, `lib/presets.js`, `web/src/lib/places.ts` |
+| categories, templates, icons | `lib/shared.js`, `lib/presets.js`, `web/src/lib/places.ts`; the screen `web/src/ui/CategoryEditor.tsx`; [from the settings to the pin](#from-a-new-category-to-its-pins) |
 | a limit | `LIMITS` in `lib/schema.js`; `RATES` in `worker/trip/object.js`; [the whole list](CONTRACTS.md#limits) |
 | a route, or add one | `worker/routes/`; [how](API.md#adding-a-route) |
 | a tool of the connector | `worker/mcp/tools/`; [how](CONNECTOR.md#adding-a-tool) |
 | what assistants are told | `worker/mcp/instructions.js` |
-| signing in, invitations | `worker/auth.js`, `worker/trip/people.js`, `worker/passkeys.js`; [the rules](CONTRACTS.md#signing-in) |
+| signing in, invitations | `worker/auth.js`, `worker/trip/people.js`, `worker/passkeys.js`; the screens `web/src/ui/people/`; [from the invitation to the trip](#from-an-invitation-to-the-trip), [the rules](CONTRACTS.md#signing-in) |
 | the database tables | `TABLES_SQL` in `lib/tables.js` says what is there; a change is a new entry in `worker/trip/migrations.js`; [the tables](CONTRACTS.md#database-tables) |
 | what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/object.js`, `connect` in `web/src/data/live.ts` |
 | edits without a connection | `web/src/data/outbox.ts`, `web/src/data/send.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
@@ -105,6 +106,29 @@ Someone marks a place as done. The app sends `PATCH /t/<id>/api/doc/places/<plac
    calling, because reading took time.
 4. `write()` in `worker/trip/store.js` checks and saves the change, with a row in the history.
 5. The handler sends the change to all other open phones (`broadcast`), and answers.
+6. On another phone `onDoc` (`web/src/data/live.ts`) puts the document among the others, saves the phone's copy and has
+   the screens drawn again (`publishSoon`).
+
+What happens on the first phone before the request, also without a connection: [from an edit to the
+server](APP.md#from-an-edit-to-the-server).
+
+## From an invitation to the trip
+1. The owner makes the link in `web/src/ui/people/Invite.tsx`: `POST invites` (`worker/routes/invites.js`), and
+   `makeInvite` in `worker/trip/people.js` writes it down. The address is `/join/<tripId>~<secret>`.
+2. The friend opens it. `worker/index.js` sends it to the trip's object, and `join` in `worker/auth.js` shows the page
+   made by `worker/join-page.js`. Nothing is used up yet.
+3. The button sends the page's form to the same address. Now `join` counts the use and makes the session of this device
+   (`useInvite`, `openSession`), sets its cookie, and leads to `/t/<tripId>/`.
+4. `worker/index.js` leads from there to the trip's page, `/<slug>/`. The app starts, and the cookie lets it in.
+
+## From a new category to its pins
+1. `web/src/ui/CategoryEditor.tsx` holds a draft (`web/src/ui/admin/categoryDraft.ts`). Saving turns it into settings
+   (`toConfig`) and sends only those, as an edit of the document `trip/config`. Settings need a connection: they never
+   wait in the outbox.
+2. The server checks them with `checkTripConfig` (`lib/shared.js`) and tells the other phones, like any edit.
+3. On every phone `publishSettings` (`web/src/data/publish.ts`) sees that the settings are new, and `setCategories`
+   (`web/src/lib/places.ts`) builds the tables `CATS` and `SUBS` from them.
+4. The map draws its pins again (`web/src/map/usePins.ts`), with the new colours and icons (`web/src/map/sprites.ts`).
 
 ## Writing
 Every edit, from the app, the API or an assistant, goes through `write()` in `worker/trip/store.js`. ([Three

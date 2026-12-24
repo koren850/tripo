@@ -12,8 +12,8 @@ service worker](#the-service-worker)
 1. A screen calls `db.patchPlace(…)` or a function like it (`web/src/data/edits.ts`).
 2. The edit is shown at once, and saved in the **outbox** (`web/src/data/outbox.ts`), with a random id (`x-op-id`) and
    the id of the person who made it. An edit is never sent under someone else's name.
-3. `flush()` (`web/src/data/send.ts`) sends the edits one after another, in the order they were made. Several patches to one document become one
-   while they wait. A request that has started is never changed again.
+3. `flush()` (`web/src/data/send.ts`) sends the edits one after another, in the order they were made. Several patches to
+   one document become one while they wait. A request that has started is never changed again.
 4. Saved: the document it became is kept on the phone (`persistDoc` in `sync.ts`, a `doc:…` record beside the saved
    copy), other tabs are told of it, and only then the edit leaves the outbox. So at every moment the screen and the
    next start have the edit from one of the two. If later edits of the same guarded text wait, they get the new version
@@ -116,9 +116,9 @@ because functions that are not components read them, for each pin and row:
 | the texts of the language | `web/src/i18n/index.ts` | `setLang`, `dictChanged` |
 
 **React doesn't see such a change.** The code that makes it must change something in the store right after it, so that
-the screen is drawn again: `publish()` in `web/src/data/publish.ts` sets new `places` and `trip`, a new home sets `homeId`, a language
-sets `dictTick`, and the phone's position sets `from` in `useLoc`. So a component that shows one of these values must
-also use the matching one from the store (for texts: `useT()` or `useLangKey()`).
+the screen is drawn again: `publish()` in `web/src/data/publish.ts` sets new `places` and `trip`, a new home sets
+`homeId`, a language sets `dictTick`, and the phone's position sets `from` in `useLoc`. So a component that shows one of
+these values must also use the matching one from the store (for texts: `useT()` or `useLangKey()`).
 
 ## Messages between parts
 `static/start.js`, which the page loads before the app, listens to two events of `web/src/main.tsx`: `tm:started`, and
