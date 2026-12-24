@@ -1,24 +1,25 @@
 // The longer part of the place form, "More details" of a new place: when to go, who it is for, the trip's own fields, texts,
 // booking and photos. Most of it isn't for a stay.
-import type { Dispatch, SetStateAction } from "react";
 import type { TripField } from "../../../../lib/shared.js";
 import { useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
-import type { Member } from "../../lib/roster";
 import { TRIP, tripCity } from "../../lib/trip";
-import type { Slip } from "./dates";
+import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
-import type { PhotoUploads } from "./usePhotoUploads";
+import type { PlaceForm } from "./usePlaceForm";
 
 /** The categories where it matters what a vegetarian can eat. */
 const FOOD = ["food", "sweets", "drinks"];
 const CROWDS = ["quiet", "moderate", "busy", "packed"];
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 
-/** The day and time a place is planned for. slip: which of them is only half typed, after saving was tried. */
-function PlanFields({ form, onField, slip, clearSlip }: FieldProps & { slip: Slip | null; clearSlip: () => void }) {
+/** The day and time a place is planned for. */
+function PlanFields({ form: { values, onField, problem, clearProblem } }: { form: PlaceForm }) {
   const t = useT();
+  const form = values.f;
+  const slip = slipIn(problem, "day", "time"); // which of them is only half typed
+  const clearSlip = () => clearProblem("day", "time");
   return (
     <>
       <div className="row" id="f-plan">
@@ -176,44 +177,17 @@ function StatusBoxes({ form, onField }: FieldProps) {
   );
 }
 
-/** Everything under "More details".
- *  extra: the trip's own fields, as typed. wrong: the key of one of them, or "bookurl": what is typed there can't be saved. */
-export function MoreFields({
-  form,
-  onField,
-  slip,
-  clearSlip,
-  wrong,
-  clearWrong,
-  everyone,
-  goodFor,
-  setGoodFor,
-  extra,
-  setExtra,
-  img,
-  imgs,
-  setImgs,
-  photos,
-}: FieldProps & {
-  slip: Slip | null;
-  clearSlip: () => void;
-  wrong: string;
-  clearWrong: () => void;
-  everyone: Member[];
-  goodFor: string[];
-  setGoodFor: Dispatch<SetStateAction<string[]>>;
-  extra: Record<string, string>;
-  setExtra: Dispatch<SetStateAction<Record<string, string>>>;
-  img: string;
-  imgs: string[];
-  setImgs: Dispatch<SetStateAction<string[]>>;
-  photos: PhotoUploads;
-}) {
+/** Everything under "More details". */
+export function MoreFields({ form: whole }: { form: PlaceForm }) {
   const t = useT();
+  const { values, change, onField, everyone, photos, problem, clearProblem } = whole;
+  const { f: form, forList, extra, img, imgs } = values;
+  /** What was typed in this field can't be saved. */
+  const isUnreadable = (field: string) => problem?.why === "unreadable" && problem.field === field;
   const isStay = form.cat === "stay";
   return (
     <>
-      {!isStay && <PlanFields form={form} onField={onField} slip={slip} clearSlip={clearSlip} />}
+      {!isStay && <PlanFields form={whole} />}
       {!isStay && SUBS[form.cat] && (
         <label>
           {t("Sub-category")}
@@ -228,7 +202,13 @@ export function MoreFields({
         </label>
       )}
       {!isStay && everyone.length > 1 && (
-        <PeopleTicks id="f-for" title={t("Good for")} everyone={everyone} chosen={goodFor} setChosen={setGoodFor} />
+        <PeopleTicks
+          id="f-for"
+          title={t("Good for")}
+          everyone={everyone}
+          chosen={forList}
+          setChosen={(next) => change((now) => ({ forList: next(now.forList) }))}
+        />
       )}
       {!isStay && FOOD.includes(form.cat) && (
         <label>
@@ -247,10 +227,10 @@ export function MoreFields({
           key={field.key}
           field={field}
           value={extra[field.key] ?? ""}
-          wrong={wrong === field.key}
+          wrong={isUnreadable(field.key)}
           onChange={(typed) => {
-            setExtra((all) => ({ ...all, [field.key]: typed }));
-            clearWrong();
+            change((now) => ({ extra: { ...now.extra, [field.key]: typed } }));
+            clearProblem(field.key);
           }}
         />
       ))}
@@ -297,9 +277,18 @@ export function MoreFields({
         <textarea id="f-tips" maxLength={3000} value={form.tips} onChange={onField("tips")} />
       </label>
       <NotesField form={form} onField={onField} />
-      {!isStay && <BookingFields form={form} onField={onField} wrong={wrong === "bookurl"} clearWrong={clearWrong} />}
+      {!isStay && (
+        <BookingFields
+          form={form}
+          onField={onField}
+          wrong={isUnreadable("bookurl")}
+          clearWrong={() => clearProblem("bookurl")}
+        />
+      )}
       <MainPhotoField img={img} photos={photos} />
-      {!isStay && <GalleryField imgs={imgs} setImgs={setImgs} photos={photos} />}
+      {!isStay && (
+        <GalleryField imgs={imgs} setImgs={(next) => change((now) => ({ imgs: next(now.imgs) }))} photos={photos} />
+      )}
       {!isStay && <StatusBoxes form={form} onField={onField} />}
     </>
   );

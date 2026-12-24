@@ -9,15 +9,16 @@ import { MAX_GALLERY } from "../../lib/places";
 import { draftOf, keepDraft } from "./drafts";
 import { formValues, type Values } from "./formValues";
 import type { DraftState, Subject } from "./useFormDraft";
+import type { Change } from "./usePlaceValues";
 
-type Change = (values: Values) => Values;
+type Add = (values: Values) => Values;
 
 /** By place (null: a new one), the last main photo that was chosen or taken away: an upload of an earlier one says nothing any
  *  more, also when the form was left and opened again since. */
 const lastChoice = new Map<string | null, number>();
 let choices = 0;
 /** The form that is open now, for a photo that was still on its way when this same form was left before. */
-let openNow: { id: string | null; change: (add: Change) => void } | null = null;
+let openNow: { id: string | null; add: (add: Add) => void } | null = null;
 
 /** What is said about a photo. failed: it didn't arrive. */
 type Said = { text: string; failed?: boolean };
@@ -34,15 +35,13 @@ export function usePhotoUploads({
   subject: { id, start },
   values,
   draft,
-  setImg,
-  setImgs,
+  change,
   setUploading,
 }: {
   subject: Subject;
   values: Values;
   draft: DraftState;
-  setImg: (img: string) => void;
-  setImgs: (change: string[] | ((imgs: string[]) => string[])) => void;
+  change: Change;
   setUploading: (change: (running: number) => number) => void;
 }) {
   const [main, setMain] = useState<Said>(values.img ? NOTHING : { text: t("No photo") });
@@ -57,13 +56,10 @@ export function usePhotoUploads({
   useEffect(() => {
     const me = (openNow = {
       id,
-      change: (add: Change) => {
-        const next = add(held.current);
-        setImgs(next.imgs);
-        if (next.img !== held.current.img) {
-          setImg(next.img);
-          setMain({ text: t("Photo uploaded ✓") });
-        }
+      add: (add: Add) => {
+        const { img, imgs } = add(held.current);
+        if (img !== held.current.img) setMain({ text: t("Photo uploaded ✓") });
+        change({ img, imgs });
       },
     });
     return () => {
@@ -74,7 +70,7 @@ export function usePhotoUploads({
 
   /** A photo that has arrived after the form was left goes into its draft, or into the same form if that is open again.
    *  add null: the upload failed. false: this form is still there, and shows it itself. */
-  const arrivedLate = (add: Change | null) => {
+  const arrivedLate = (add: Add | null) => {
     if (!gone.current) return false;
     const { places, signedOut, deleted, toast } = useApp.getState();
     const place = id ? places.get(id) : start;
@@ -85,7 +81,7 @@ export function usePhotoUploads({
       return true;
     }
     if (add && openNow?.id === id) {
-      openNow.change(add);
+      openNow.add(add);
       return true;
     }
     // No draft, though there was one: saved or thrown away since. Those words don't come back: an edit gets the photo alone.
@@ -118,7 +114,7 @@ export function usePhotoUploads({
     try {
       const img = "asset:" + (await uploadPhoto(file));
       if (choice !== lastChoice.get(id) || arrivedLate((old) => ({ ...old, img }))) return;
-      setImg(img);
+      change({ img });
       setMainPreview("");
       setMain({ text: t("Photo uploaded ✓") });
     } catch (e: any) {
@@ -131,7 +127,7 @@ export function usePhotoUploads({
   };
   const removeMainPhoto = () => {
     newChoice();
-    setImg("");
+    change({ img: "" });
     setMainPreview("");
     setMain({ text: start.img ? t("Photo removed (save to apply)") : t("No photo") });
   };
@@ -147,7 +143,8 @@ export function usePhotoUploads({
         try {
           const photo = "asset:" + (await uploadPhoto(file));
           const withPhoto = (imgs: string[]) => [...imgs, photo].slice(0, MAX_GALLERY);
-          if (!arrivedLate((old) => ({ ...old, imgs: withPhoto(old.imgs) }))) setImgs(withPhoto);
+          if (!arrivedLate((old) => ({ ...old, imgs: withPhoto(old.imgs) })))
+            change((now) => ({ imgs: withPhoto(now.imgs) }));
         } catch (e: any) {
           if (arrivedLate(null)) return;
           setGallery(photoProblem(e?.code));

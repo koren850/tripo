@@ -1,11 +1,11 @@
 // The part of the place form that only a stay has: its dates, what kind of place it is, and who sleeps there.
-import type { Dispatch, SetStateAction } from "react";
 import { locale, t as tt, useT } from "../../i18n";
 import { STAY_TYPES, stayKind } from "../../lib/places";
-import type { Member } from "../../lib/roster";
 import { TRIP } from "../../lib/trip";
+import { slipIn } from "./check";
 import type { Slip } from "./dates";
-import { FieldWrong, PeopleTicks, type FieldProps } from "./parts";
+import { FieldWrong, PeopleTicks } from "./parts";
+import type { PlaceForm } from "./usePlaceForm";
 
 /** "3 May 2027 – 9 May 2027": the days of the trip. */
 function tripDays() {
@@ -34,23 +34,16 @@ function datesProblem({ why }: Slip) {
   }
 }
 
-/** The dates, the type and the guests of a stay. slip: what is wrong with the dates, after saving was tried. */
+/** The dates, the type and the guests of a stay. */
 export function StayFields({
-  form,
-  onField,
-  slip,
-  clearSlip,
-  everyone,
-  guests,
-  setGuests,
-}: FieldProps & {
-  slip: Slip | null;
-  clearSlip: () => void;
-  everyone: Member[];
-  guests: string[];
-  setGuests: Dispatch<SetStateAction<string[]>>;
+  form: { values, change, onField, everyone, problem, clearProblem },
+}: {
+  form: PlaceForm;
 }) {
   const t = useT();
+  const { f: form, guests } = values;
+  const slip = slipIn(problem, "from", "to");
+  const clearSlip = () => clearProblem("from", "to");
   return (
     <>
       <p className="note" id="f-everyone">
@@ -102,7 +95,13 @@ export function StayFields({
           ))}
         </select>
       </label>
-      <PeopleTicks id="f-guests" title={t("Who stays here")} everyone={everyone} chosen={guests} setChosen={setGuests}>
+      <PeopleTicks
+        id="f-guests"
+        title={t("Who stays here")}
+        everyone={everyone}
+        chosen={guests}
+        setChosen={(next) => change((now) => ({ guests: next(now.guests) }))}
+      >
         <span className="small">{t("Their distances and home button use this place.")}</span>
       </PeopleTicks>
     </>

@@ -1,15 +1,18 @@
-// What the place form asks twice: the line about a draft ("Start over"), the bar with Save and Discard, and deleting a place.
-// Whether a question is open is kept by the form (`asking`), so it stays when the form around it is drawn anew.
-// A question has the focus on its safe answer, and "Keep" gives it back to the button that asked.
+// The lines that the three place forms share: the one about a draft ("Start over"), the one about a translation, the bar
+// with Save and Discard, and deleting a place. A question has the focus on its safe answer, and "Keep" gives it back to the
+// button that asked.
+import { useState } from "react";
 import { locale, useT } from "../../i18n";
+import { goBack } from "../../lib/nav";
 import { useFocusBack } from "./useFocusBack";
+import type { PlaceForm } from "./usePlaceForm";
 
-type Question = { asking: boolean; ask: (open: boolean) => void };
-
-/** "This is your draft from …", with a way to start over. at: when it was kept. */
-export function DraftNotice({ at, asking, ask, onStartOver }: Question & { at: number; onStartOver: () => void }) {
+/** "This is your draft from …", with a way to start over. Nothing for a form without a draft. */
+export function DraftNotice({ form, startOver }: { form: PlaceForm; startOver: () => void }) {
   const t = useT();
+  const [asking, ask] = useState(false);
   const asker = useFocusBack(asking);
+  if (!form.draft) return null;
   if (asking)
     return (
       <p className="hint draft" id="f-draft">
@@ -17,7 +20,15 @@ export function DraftNotice({ at, asking, ask, onStartOver }: Question & { at: n
         <button type="button" className="btn" id="f-over-no" autoFocus onClick={() => ask(false)}>
           {t("Keep")}
         </button>
-        <button type="button" className="btn danger" id="f-over2" onClick={onStartOver}>
+        <button
+          type="button"
+          className="btn danger"
+          id="f-over2"
+          onClick={() => {
+            form.settle();
+            startOver();
+          }}
+        >
           {t("Start over")}
         </button>
       </p>
@@ -27,7 +38,7 @@ export function DraftNotice({ at, asking, ask, onStartOver }: Question & { at: n
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(at);
+  }).format(form.draft.at);
   return (
     <p className="hint draft" id="f-draft">
       <span>{t("This is your draft from {when}.", { when })}</span>{" "}
@@ -38,15 +49,17 @@ export function DraftNotice({ at, asking, ask, onStartOver }: Question & { at: n
   );
 }
 
-/** Save and Discard. dirty: there is something to discard. uploading: a photo is on its way, and saving waits for it. */
-export function SaveBar({
-  dirty,
-  uploading,
-  asking,
-  ask,
-  onDiscard,
-}: Question & { dirty: boolean; uploading: boolean; onDiscard: () => void }) {
+/** What is typed in another language than the place's own is a translation. */
+export function TranslationNotice({ form }: { form: PlaceForm }) {
   const t = useT();
+  if (!form.isTranslation) return null;
+  return <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>;
+}
+
+/** Save, and Discard once something was typed. Saving waits for a photo that is on its way. */
+export function SaveBar({ form: { dirty, isUploading, settle } }: { form: PlaceForm }) {
+  const t = useT();
+  const [asking, ask] = useState(false);
   const asker = useFocusBack(asking);
   if (asking)
     return (
@@ -55,7 +68,15 @@ export function SaveBar({
         <button type="button" className="btn" autoFocus onClick={() => ask(false)}>
           {t("Keep")}
         </button>
-        <button type="button" className="btn danger" id="f-discard2" onClick={onDiscard}>
+        <button
+          type="button"
+          className="btn danger"
+          id="f-discard2"
+          onClick={() => {
+            settle();
+            goBack();
+          }}
+        >
           {t("Discard")}
         </button>
       </div>
@@ -70,18 +91,19 @@ export function SaveBar({
       <button
         className="btn primary"
         type="submit"
-        disabled={uploading}
-        title={uploading ? t("Uploading…") : undefined}
+        disabled={isUploading}
+        title={isUploading ? t("Uploading…") : undefined}
       >
-        {uploading ? t("Uploading…") : t("Save")}
+        {isUploading ? t("Uploading…") : t("Save")}
       </button>
     </div>
   );
 }
 
 /** Delete the place, for the trip's owner. */
-export function DeletePlace({ name, asking, ask, onDelete }: Question & { name: string; onDelete: () => void }) {
+export function DeletePlace({ name, onDelete }: { name: string; onDelete: () => void }) {
   const t = useT();
+  const [asking, ask] = useState(false);
   const asker = useFocusBack(asking);
   if (!asking)
     return (

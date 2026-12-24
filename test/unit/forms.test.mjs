@@ -17,6 +17,8 @@ await import("../../web/src/data/store.ts"); // first: it and i18n need each oth
 const { setCategories } = await import("../../web/src/lib/places.ts");
 const { blankPlace, buildNewPlace, buildPatch, formValues, hasTyped, linkOf, numberOf, unreadable } =
   await import("../../web/src/ui/add/formValues.ts");
+const { firstProblem, inputOf, slipIn } = await import("../../web/src/ui/add/check.ts");
+const { fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
 const { fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
   await import("../../web/src/ui/admin/categoryDraft.ts");
 
@@ -173,6 +175,54 @@ test("a new place holds what was filled in and nothing empty, and the server tak
   });
   const { error, message } = checkWrite("places", "tasca-azul", "create", place, placeContext({ fields: FIELDS }));
   assert.equal(error, undefined, message);
+});
+
+test("what stands in the way of saving is found one thing at a time", () => {
+  const opened = formValues({ ...CAFE, cat: "stay", from: "", to: "" }, "p1", "en");
+  const with_ = (f, more = {}) => ({ ...opened, ...more, f: { ...opened.f, ...f } });
+  assert.equal(firstProblem(opened, opened, "editor"), null);
+  assert.deepEqual(firstProblem(with_({ name: " ", to: "2027-05-09" }), opened, "editor"), {
+    field: "name",
+    why: "missing",
+  });
+  assert.deepEqual(firstProblem(with_({ to: "2027-05-09" }), opened, "editor"), { field: "from", why: "alone" });
+  assert.deepEqual(firstProblem(opened, opened, "editor", ["to"]), { field: "to", why: "half" });
+  // a member changes only notes and done: the dates of the stay don't stop them
+  assert.equal(firstProblem(with_({ to: "2027-05-09" }), opened, "member"), null);
+  // the day and time are not for a stay
+  assert.equal(firstProblem(opened, opened, "editor", ["day"]), null);
+  assert.deepEqual(firstProblem(with_({ cat: "food" }), opened, "editor", ["day"]), { field: "day", why: "half" });
+  const far = firstProblem(with_({ cat: "food" }, { extra: { km: "far" } }), opened, "editor");
+  assert.deepEqual(far, { field: "km", why: "unreadable" });
+  assert.equal(inputOf(far), "f-x-km");
+  assert.equal(inputOf({ field: "bookurl", why: "unreadable" }), "f-bookurl");
+  assert.equal(slipIn(far, "from", "to"), null);
+  assert.deepEqual(slipIn({ field: "to", why: "order" }, "from", "to"), { at: "to", why: "order" });
+});
+
+test("a search result gives way to the next one, and what was typed stays", () => {
+  const form = formValues(blankPlace("", "food"), null, "en").f;
+  const none = { name: "", address: "", catChosen: false };
+  const cafe = { lat: 1, lng: 1, name: "Azul", address: "Rua Um 1", tag: "tourism=museum", label: "Azul" };
+  const one = fillIn(form, none, cafe, false);
+  assert.deepEqual([one.form.name, one.form.address, one.form.cat], ["Azul", "Rua Um 1", "museum"]);
+  const two = fillIn(one.form, one.filled, { ...cafe, name: "Verde", address: "Rua Dois 2" }, false);
+  assert.deepEqual([two.form.name, two.form.address], ["Verde", "Rua Dois 2"]);
+  // a bare point has no address: the one that was filled in goes, the name stays
+  const point = fillIn(two.form, two.filled, { lat: 2, lng: 2, label: "Point on the map" }, false);
+  assert.deepEqual([point.form.name, point.form.address], ["Verde", ""]);
+  // typed or chosen by the person
+  const typed = { ...one.form, name: "Our bar", address: "At the corner", cat: "food" };
+  const kept = fillIn(
+    typed,
+    { ...one.filled, catChosen: true },
+    { ...cafe, name: "Verde", address: "Rua Dois 2" },
+    false,
+  );
+  assert.deepEqual(kept.form, typed);
+  // in an edit the address is replaced, never the name or the category
+  const edit = fillIn(typed, none, { ...cafe, address: "Rua Dois 2" }, true);
+  assert.deepEqual(edit.form, { ...typed, address: "Rua Dois 2" });
 });
 
 /* ---------- the category editor ---------- */
