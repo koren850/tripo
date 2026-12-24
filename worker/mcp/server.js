@@ -118,8 +118,9 @@ async function rpc(message, ctx, mustCount) {
 const rpcRefusal = (status, code, message) =>
   Response.json({ jsonrpc: "2.0", id: null, error: { code, message } }, { status });
 
-/** Any request to /mcp or /mcp/<token>, once the object knows who it is. @param {Request} req @param {import("../../lib/schema.js").Ctx & {countAndCheck?: () => boolean, tooMany?: () => boolean}} given
- *  countAndCheck: see McpCtx in common.js */
+/** Any request to /mcp or /mcp/<token>, once the object knows who it is. countAndCheck: see McpCtx in common.js.
+ *  @param {Request} req
+ *  @param {import("../../lib/schema.js").Ctx & {countAndCheck?: () => boolean, tooMany?: () => boolean}} given */
 export async function mcp(req, given) {
   const { tooMany, ...rest } = given; // its old name, until the packages are merged
   const ctx = { countAndCheck: tooMany, ...rest, url: req.url };

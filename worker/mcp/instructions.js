@@ -102,9 +102,10 @@ const ADVICE = {
   short:
     'always fill it in, e.g. "Pork knuckle and house beer", "Baroque library with painted ceilings"; no name repeats, no hype',
   lat: "5 or more decimals",
-  gmaps: "https://www.google.com/maps/search/?api=1&query=<name, street, city> URL-encoded",
+  gmaps: "a search link looks like https://www.google.com/maps/search/?api=1&query=<name, street, city> URL-encoded",
   tips: "also the walk or drive time from where the people stay (see STAYS)",
   confidence: 'see step 4 of WHEN THE USER SAYS "add me X, Y, Z"',
+  veg: "for food, cafés and bars",
   why: "their taste is in the brief",
   tags: "see SUB-CATEGORIES for those the filters use",
   rating: "one decimal; never invent one",

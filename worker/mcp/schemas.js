@@ -1,5 +1,6 @@
-// The tools' input schemas for a place. Fields, limits and what a field is come from PLACE_FIELDS (lib/place-fields.js), the category keys and
-// the trip's own fields from its settings. Only keys: names and descriptions people wrote stay out of the tools' texts.
+// The tools' input schemas for a place. Fields, limits and what a field is come from PLACE_FIELDS (lib/place-fields.js),
+// the category keys and the trip's own fields from its settings. Only keys: names and descriptions
+// people wrote stay out of the tools' texts.
 import { PLACE_FIELDS, PLACE_TR_FIELDS, placeJsonSchema } from "../../lib/schema.js";
 import { tripCategories, tripFields } from "../../lib/shared.js";
 import { BASE_VERSION } from "./common.js";

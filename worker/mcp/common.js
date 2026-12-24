@@ -3,8 +3,8 @@ import { PEOPLE_LISTS, docMessage } from "../../lib/schema.js";
 import { isObject } from "../../lib/util.js";
 import { list, read, write } from "../trip/store.js";
 
-/** What the object gives a route, plus the address that was called, and countAndCheck: counts one more call of this assistant,
- *  and says whether that is one too many.
+/** What the object gives a route, plus the address that was called, and countAndCheck: counts one more call of this
+ *  assistant, and says whether that is one too many.
  *  @typedef {import("../../lib/schema.js").Ctx & {url: string, countAndCheck?: () => boolean}} McpCtx */
 /** @typedef {import("../../lib/schema.js").Actor & {tokenHash?: string}} Assistant */
 /** @typedef {{content: {type: "text", text: string}[], isError?: true}} Answer */
@@ -137,8 +137,9 @@ function describeWriteShortly(ctx, id, written, before) {
   const whole = describeWrite(ctx, id, written, { before });
   return JSON.stringify(whole).length > MAX_CHARS ? describeWrite(ctx, id, written, { before, max: 80 }) : whole;
 }
-/** The answer after a write, also after one that was refused. The values it shows (before and after, a photo's credit) are the trip's or the web's, so it ends with
- *  the note on data. An error is reported as one, so the model sees that it failed.
+/** The answer after a write, also after one that was refused: that is reported as an error, so the model sees that it
+ *  failed. The values it shows (before and after, a photo's credit) are the trip's or the web's, so it ends with the note
+ *  on data.
  *  @param {McpCtx} ctx @param {string} id @param {any} written @param {{before?: any, more?: object, notes?: string[]}} [o] */
 export function writeAnswer(ctx, id, written, { before, more, notes = [] } = {}) {
   if (written.error) return errorAnswer(problem(written));
