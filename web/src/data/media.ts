@@ -9,6 +9,7 @@ import * as box from "./outbox";
 const url = (id: string) => api(`blob/${id}`);
 
 /* ---------- a new photo ---------- */
+/** The picture in a file, ready to be drawn. */
 async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
   try {
     return await createImageBitmap(file);
@@ -26,22 +27,20 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 /** Resized to fit `max` px, as WebP (much smaller than JPEG at the same look); browsers that can't write WebP give JPEG. */
-function encode(src: ImageBitmap | HTMLImageElement, max: number, q: number): Promise<Blob> {
-  const w = "naturalWidth" in src ? src.naturalWidth : src.width;
-  const h = "naturalHeight" in src ? src.naturalHeight : src.height;
-  const s = Math.min(1, max / Math.max(w, h));
-  const c = document.createElement("canvas");
-  c.width = Math.round(w * s);
-  c.height = Math.round(h * s);
-  c.getContext("2d")!.drawImage(src, 0, 0, c.width, c.height);
-  const as = (type: string) => new Promise<Blob | null>((res) => c.toBlob(res, type, q));
-  return (async () => {
-    let b = await as("image/webp");
-    if (!b || b.type !== "image/webp") b = await as("image/jpeg"); // (asked for WebP, got PNG: no WebP encoder)
-    c.width = c.height = 0;
-    if (!b) throw new Error("encode");
-    return b;
-  })();
+async function encode(src: ImageBitmap | HTMLImageElement, max: number, quality: number): Promise<Blob> {
+  const width = "naturalWidth" in src ? src.naturalWidth : src.width;
+  const height = "naturalHeight" in src ? src.naturalHeight : src.height;
+  const scale = Math.min(1, max / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  canvas.getContext("2d")!.drawImage(src, 0, 0, canvas.width, canvas.height);
+  const as = (type: string) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
+  let blob = await as("image/webp");
+  if (!blob || blob.type !== "image/webp") blob = await as("image/jpeg"); // (asked for WebP, got PNG: no WebP encoder)
+  canvas.width = canvas.height = 0;
+  if (!blob) throw new Error("encode");
+  return blob;
 }
 /** Send a photo; answers its id. Needs a connection. Error code: "offline", or the server's ("too_large", "quota"…). */
 export async function uploadPhoto(file: File): Promise<string> {
@@ -57,8 +56,8 @@ export async function uploadPhoto(file: File): Promise<string> {
     method: "POST",
     body: fd,
     credentials: "same-origin",
-    signal: AbortSignal.timeout(120_000),
-  }); // (the form can't be saved while this runs)
+    signal: AbortSignal.timeout(120_000), // (the form can't be saved while this runs)
+  });
   const j = await r.json().catch(() => null);
   if (!r.ok || !j?.id) {
     const code = j?.error || (r.status === 413 ? "too_large" : "failed");
@@ -67,8 +66,8 @@ export async function uploadPhoto(file: File): Promise<string> {
   if (!gone())
     try {
       // it is here already: no need to fetch it back
-      const c = await caches.open(photoCache());
-      await Promise.all([c.put(url(j.id), new Response(full)), c.put(url(`${j.id}-s`), new Response(small))]);
+      const cache = await caches.open(photoCache());
+      await Promise.all([cache.put(url(j.id), new Response(full)), cache.put(url(`${j.id}-s`), new Response(small))]);
     } catch {}
   return j.id as string;
 }
@@ -88,6 +87,7 @@ export function photosToKeep(places: Iterable<Pictured>): string[] {
 
 let pack = 200; // photos asked for at once; an answer holds about 4 MB of them. Fewer after one that took too long
 const DAY = 86_400_000;
+/** The trip is over on this phone: nothing of it may be fetched or kept any more. */
 const gone = () => {
   const s = useApp.getState();
   return s.signedOut || s.deleted;
@@ -103,21 +103,35 @@ const missing = (): Record<string, number> => {
 
 /** How a look ended: all are here, some are still to come, the phone has no room, or the person doesn't want them now. */
 type End = "all" | "later" | "full" | "no";
+/** Drop the photos in the cache that no place and no waiting or refused edit shows any more. */
+async function dropUnused(cache: Cache, have: Set<string>, places: unknown[]) {
+  const { ops, rejected } = await box.snapshot();
+  const used = new Set(JSON.stringify([places, ops, rejected]).match(/[0-9a-f]{32}/g));
+  for (const id of have) if (!used.has(id.slice(0, 32))) await cache.delete(url(id));
+}
+/** One answer with several photos (unpack in lib/archive.js takes it apart). */
+async function fetchPack(ids: string[]): Promise<ArrayBuffer> {
+  const r = await fetch(api("pack"), {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.arrayBuffer();
+}
 /** Fetch what isn't here yet, in packs, and drop what no place shows any more. got: how many came. */
 async function savePhotos(): Promise<{ got: number; end: End }> {
   const places = [...useApp.getState().places.values()];
   const want = photosToKeep(places);
-  const c = await caches.open(photoCache()); // also when nothing may be fetched: from now on what is looked at is kept
-  const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname.split("/").pop()!));
+  const cache = await caches.open(photoCache()); // also when nothing may be fetched: from now on what is looked at is kept
+  const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname.split("/").pop()!));
   const none = missing();
   const now = Date.now();
   for (const id of Object.keys(none)) if (!(now - none[id] < DAY)) delete none[id];
   // Never from an empty or old list: only what the server's own list has said today.
-  if (places.length && useApp.getState().lastSync) {
-    const { ops, rejected } = await box.snapshot();
-    const used = new Set(JSON.stringify([places, ops, rejected]).match(/[0-9a-f]{32}/g));
-    for (const id of have) if (!used.has(id.slice(0, 32))) await c.delete(url(id));
-  }
+  if (places.length && useApp.getState().lastSync) await dropUnused(cache, have, places);
   const todo = want.filter((id) => !have.has(id) && !none[id]);
   if (!todo.length) return { got: 0, end: "all" };
   if (!mayDownload()) return { got: 0, end: "no" };
@@ -128,15 +142,7 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
     while (todo.length && end === "all" && !gone()) {
       const ids = todo.splice(0, pack);
       try {
-        const r = await fetch(api("pack"), {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ids }),
-          signal: AbortSignal.timeout(120_000),
-        });
-        if (!r.ok) throw new Error(String(r.status));
-        const items = unpack(await r.arrayBuffer());
+        const items = unpack(await fetchPack(ids));
         const asked = new Set(ids);
         if (!items.length) throw new Error("empty");
         for (const { head, bytes } of items) {
@@ -147,7 +153,7 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
           }
           if (gone()) return;
           try {
-            await c.put(url(head.id), new Response(bytes, { headers: { "content-type": head.type } }));
+            await cache.put(url(head.id), new Response(bytes, { headers: { "content-type": head.type } }));
           } catch {
             end = "full";
             return;
@@ -158,7 +164,8 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
       } catch (e) {
         // offline, or the connection dropped or is slow
         if (end === "all") end = "later";
-        if ((e as Error)?.name === "TimeoutError") pack = Math.min(pack, Math.max(10, ids.length >> 2)); // (only then: many small requests use up the free plan)
+        // (only then: many small requests use up the free plan)
+        if ((e as Error)?.name === "TimeoutError") pack = Math.min(pack, Math.max(10, ids.length >> 2));
       }
     }
   };
@@ -169,9 +176,9 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
 
 /** The first download on mobile data: only when the person agrees, asked once. */
 function mayDownload() {
-  const c = (navigator as any).connection;
-  if (c?.saveData) return false;
-  if (c?.type !== "cellular" || local.get("offline") === "1") return true;
+  const connection = (navigator as any).connection;
+  if (connection?.saveData) return false;
+  if (connection?.type !== "cellular" || local.get("offline") === "1") return true;
   const said = local.get("cellularOk");
   if (said) return said === "1";
   const ok = confirm(
@@ -182,7 +189,7 @@ function mayDownload() {
   local.set("cellularOk", ok ? "1" : "0");
   return ok;
 }
-/** Answers whether to try again in a while. */
+/** One look at the photos. Answers whether to try again in a while. */
 async function run(): Promise<boolean> {
   const st = useApp.getState();
   // (During an import the server doesn't have the photos yet. The end of the import brings us back.)
@@ -231,11 +238,12 @@ export function keepPhotos() {
       wait = Math.min(wait * 2, 30 * 60_000);
     } else wait = 60_000;
   };
+  // A burst of changes: once, after it.
   const soon = (ms = 20_000) => {
     clearTimeout(timer);
     timer = window.setTimeout(go, ms);
-  }; // a burst of changes: once, after it
-  let last = "";
+  };
+  let last = ""; // the photos that were wanted at the last look
   const look = (ms?: number) => {
     const s = useApp.getState();
     const list = s.loaded ? photosToKeep(s.places.values()).join() : "";
@@ -251,11 +259,11 @@ export function keepPhotos() {
   });
   addEventListener("online", () => soon(5000));
   // From mobile data to Wi-Fi: a phone doesn't always say "online" then. (It says "change" also for another speed.)
-  const c = (navigator as any).connection;
-  let type = c?.type;
-  c?.addEventListener?.("change", () => {
-    if (c.type !== type) {
-      type = c.type;
+  const connection = (navigator as any).connection;
+  let type = connection?.type;
+  connection?.addEventListener?.("change", () => {
+    if (connection.type !== type) {
+      type = connection.type;
       soon(5000);
     }
   });

@@ -36,6 +36,14 @@ function Door({ title, text, again }: { title: string; text?: string; again?: bo
     </main>
   );
 }
+/** The installed app is this trip's: its name and address. The answer needs the trip's cookie. */
+function linkManifest() {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (!link) return;
+  link.crossOrigin = "use-credentials";
+  link.href = `/t/${HERE.id}/manifest.webmanifest`;
+}
+/** Find the trip of this address and show it, or say why not. */
 async function open() {
   // An address that is new here waits for the server, on a bad connection for up to 20 seconds: say so meanwhile.
   let waiting = true;
@@ -54,12 +62,7 @@ async function open() {
   if (found === "open") {
     setPhotoBase(api("blob/"));
     setMapTrip(HERE.id);
-    // The installed app is this trip's: its name and address. The answer needs the trip's cookie.
-    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    if (link) {
-      link.crossOrigin = "use-credentials";
-      link.href = `/t/${HERE.id}/manifest.webmanifest`;
-    }
+    linkManifest();
     loadPrefs();
   }
   // Use the saved dictionary before the first render, so the app never flashes in the wrong language.
@@ -86,6 +89,6 @@ async function open() {
 dropOldEdits().catch(() => {});
 open().catch((e) => {
   console.warn("start", e);
-  dispatchEvent(new Event("tm:failed"));
-}); // static/start.js loads the page again
+  dispatchEvent(new Event("tm:failed")); // static/start.js loads the page again
+});
 registerSW();

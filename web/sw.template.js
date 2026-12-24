@@ -14,64 +14,64 @@ const PACK = /^\/assets\/lang-[^/]+\.json$/;
 const PHOTO = /^\/t\/([a-z0-9]+)\/api\/blob\/[0-9a-f]{32}(-s)?$/;
 const inflight = new Map(); // photos being fetched right now
 
+/* ---------- a new version: saved whole, or not at all ---------- */
+/** The list of this version's files, made by the build. */
 const manifest = () =>
   fetch(`/precache.json?v=${VERSION}`, { cache: "no-store" }).then((r) => {
     if (!r.ok) throw new Error("manifest");
     return r.json();
   });
-
+const isHtml = (res) => (res.headers.get("content-type") || "").includes("text/html");
+/** Throws when this isn't the app's page, or is that of another version. files: those of this version. */
+function checkPage(html, files) {
+  const code = [...html.matchAll(/["'](\/assets\/[^"']+)["']/g)].map((match) => match[1]);
+  const other = code.filter((path) => !files.includes(path));
+  if (!code.length) throw new Error("not the app's page"); // a hotel's sign-in page: kept, it would be the app from then on
+  if (other.length) throw new Error(`the page is of another version: ${other[0]}`);
+}
+async function saveShell() {
+  // In the seconds of a deploy, Cloudflare answers with files of the old and of the new version in turns. A mix must not be
+  // kept: an old page under the new version would ask for code that is gone, at every start, until the next release. So
+  // this fails, the version before stays, and the browser tries again at the next visit.
+  const list = await manifest();
+  if (list.version !== VERSION) throw new Error(`the list is of version ${list.version}`);
+  const cache = await caches.open(SHELL);
+  await Promise.all(
+    list.shell.map(async (path) => {
+      // no-cache: the server is asked about every file, but what the page has just loaded doesn't come a second time.
+      const res = await fetch(path, { cache: "no-cache" });
+      // A file that isn't there is answered with the app page: that must not be kept under its name.
+      if (!res.ok || (path !== "/" && isHtml(res))) throw new Error(`missing: ${path}`);
+      if (path === "/") checkPage(await res.clone().text(), list.shell);
+      await cache.put(path, res);
+    }),
+  );
+  await cache.put("/precache.json", new Response(JSON.stringify(list)));
+  await self.skipWaiting();
+}
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    (async () => {
-      // In the seconds of a deploy, Cloudflare answers with files of the old and of the new version in turns. A mix must not be
-      // kept: an old page under the new version would ask for code that is gone, at every start, until the next release. So
-      // this fails, the version before stays, and the browser tries again at the next visit.
-      const m = await manifest();
-      if (m.version !== VERSION) throw new Error(`the list is of version ${m.version}`);
-      const c = await caches.open(SHELL);
-      await Promise.all(
-        m.shell.map(async (u) => {
-          // no-cache: the server is asked about every file, but what the page has just loaded doesn't come a second time.
-          const r = await fetch(u, { cache: "no-cache" });
-          // A file that isn't there is answered with the app page: that must not be kept under its name.
-          if (!r.ok || (u !== "/" && (r.headers.get("content-type") || "").includes("text/html")))
-            throw new Error(`missing: ${u}`);
-          if (u === "/") {
-            const code = [...(await r.clone().text()).matchAll(/["'](\/assets\/[^"']+)["']/g)].map((x) => x[1]);
-            const other = code.filter((x) => !m.shell.includes(x));
-            if (!code.length) throw new Error("not the app's page"); // a hotel's sign-in page: kept, it would be the app from then on
-            if (other.length) throw new Error(`the page is of another version: ${other[0]}`);
-          }
-          await c.put(u, r);
-        }),
-      );
-      await c.put("/precache.json", new Response(JSON.stringify(m)));
-      await self.skipWaiting();
-    })(),
-  );
+  e.waitUntil(saveShell());
 });
 
+/** Whether a version was saved to the end: its list is written last. */
+const isWhole = async (shell) => !!(await (await caches.open(shell)).match("/precache.json"));
+/** Keep the previous shell for one version, so a page that is still open can lazy-load its chunks. */
+async function dropOldShells() {
+  const isOld = (name) => name.startsWith(SHELL_NAME) && name !== SHELL;
+  const old = (await caches.keys()).filter(isOld);
+  const whole = await Promise.all(old.map(isWhole));
+  const previous = old.filter((_, i) => whole[i]).at(-1);
+  for (const name of await caches.keys()) if (isOld(name) && name !== previous) await caches.delete(name);
+}
 self.addEventListener("activate", (e) => {
-  e.waitUntil(
-    (async () => {
-      // Keep the previous shell for one version, so a page that is still open can lazy-load its chunks.
-      const shells = (await caches.keys()).filter((k) => k.startsWith(SHELL_NAME) && k !== SHELL);
-      const keep = (
-        await Promise.all(shells.map(async (k) => [k, (await (await caches.open(k)).match("/precache.json")) ? 1 : 0]))
-      )
-        .filter(([, ok]) => ok)
-        .slice(-1)
-        .map(([k]) => k);
-      for (const k of await caches.keys())
-        if (k.startsWith(SHELL_NAME) && k !== SHELL && !keep.includes(k)) await caches.delete(k);
-      await self.clients.claim();
-    })(),
-  );
+  e.waitUntil(dropOldShells().then(() => self.clients.claim()));
 });
 
+/* ---------- requests ---------- */
+/** From this version's files, else from those of the one before. */
 async function fromShell(req) {
-  const c = await caches.open(SHELL);
-  return (await c.match(req, { ignoreSearch: true })) || caches.match(req, { ignoreSearch: true });
+  const cache = await caches.open(SHELL);
+  return (await cache.match(req, { ignoreSearch: true })) || caches.match(req, { ignoreSearch: true });
 }
 
 self.addEventListener("fetch", (e) => {
@@ -79,12 +79,13 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  const p = url.pathname;
-  if (PHOTO.test(p) && req.mode !== "navigate") {
-    e.respondWith(photo(req, p, `tm-media-${PHOTO.exec(p)[1]}`));
+  const path = url.pathname;
+  const photoOf = PHOTO.exec(path);
+  if (photoOf && req.mode !== "navigate") {
+    e.respondWith(photo(req, path, `tm-media-${photoOf[1]}`));
     return;
   }
-  if (WORKER.test(p) || PACK.test(p) || p === "/sw.js") return;
+  if (WORKER.test(path) || PACK.test(path) || path === "/sw.js") return;
 
   if (req.mode === "navigate") {
     // Instant start from the saved shell; the network is only needed the very first time.
@@ -95,25 +96,23 @@ self.addEventListener("fetch", (e) => {
   e.respondWith((async () => (await fromShell(req)) || fetch(req))());
 });
 
-async function photo(req, p, name) {
-  const hit = await caches.match(p, { cacheName: name });
-  if (hit) return hit;
+/** A photo from the trip's cache, else from the server, and then kept there. */
+async function photo(req, path, cacheName) {
+  const saved = await caches.match(path, { cacheName });
+  if (saved) return saved;
   // The list and the map may ask for the same photo at once: one request, shared.
-  let job = inflight.get(p);
+  let job = inflight.get(path);
   if (!job) {
     job = fetch(req).then(async (res) => {
       // Kept only while the app has a cache for this trip: signing out removes it, and a late photo must not bring it back.
       // And only a picture: a hotel's sign-in page also answers 200, and would stand in the photo's place for good.
-      if (
-        res.status === 200 &&
-        (res.headers.get("content-type") || "").startsWith("image/") &&
-        (await caches.has(name))
-      )
-        await (await caches.open(name)).put(p, res.clone()).catch(() => {});
+      const isPicture = res.status === 200 && (res.headers.get("content-type") || "").startsWith("image/");
+      if (isPicture && (await caches.has(cacheName)))
+        await (await caches.open(cacheName)).put(path, res.clone()).catch(() => {});
       return res;
     });
-    inflight.set(p, job);
-    job.finally(() => inflight.delete(p)).catch(() => {});
+    inflight.set(path, job);
+    job.finally(() => inflight.delete(path)).catch(() => {});
   }
   return (await job).clone();
 }

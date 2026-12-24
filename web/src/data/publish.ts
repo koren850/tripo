@@ -1,0 +1,209 @@
+// From the documents in memory to the screens: publish() lays the waiting edits over what the server has said and puts the
+// result into the store (store.ts). Structurally shared: a place that didn't change keeps its object, so nothing that
+// shows it renders again.
+import { applyPatch, type Patch } from "../../../lib/merge.js";
+import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
+import { CATS, HOME, homeOf, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
+import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
+import type { Data } from "./copy";
+import { HERE, remember } from "./here";
+import { docOf, memory, same } from "./memory";
+import type { Op } from "./outbox";
+import { useApp, type Meet, type Member } from "./store";
+
+/* ---------- the dictionary: the trip's own translations of the interface ---------- */
+/** The interface's texts in a language, if the trip has its own. */
+const stringsIn = (code: string) => docOf("i18n", code)?.data?.strings;
+dictSource((code) => {
+  const strings = stringsIn(code);
+  return strings && typeof strings === "object" ? (strings as Record<string, string>) : null;
+});
+
+let lastStrings: unknown = null; // the dictionary the screens show now
+/** Tell the interface when the dictionary of its language has changed. */
+function publishDictionary() {
+  const strings = lang() === "en" ? null : (stringsIn(lang()) as Record<string, string> | undefined) || null;
+  if (!strings || strings === lastStrings) return;
+  lastStrings = strings;
+  dictChanged(strings);
+}
+/** The language was changed: everything again, with its dictionary. */
+export function publishInNewLanguage() {
+  lastStrings = null;
+  publish();
+}
+
+/* ---------- publish, step by step ---------- */
+/** What the documents say, sorted by what it is. */
+type Found = {
+  places: Map<string, Place>;
+  brief: Data | null;
+  settings: Data | null;
+  langs: LangInfo[];
+  meets: Meet[];
+  /** Ids of marks: "<place>.<person>". */
+  wants: Set<string>;
+};
+
+/** A "meet here" pin as the screens know it. null: it has no position or no end. */
+function meetOf(id: string, data: Data): Meet | null {
+  const { lat, lng, until, note } = data;
+  if (typeof lat !== "number" || typeof lng !== "number" || typeof until !== "number") return null;
+  return {
+    id,
+    by: String(data.by || ""),
+    lat,
+    lng,
+    note: typeof note === "string" ? note : undefined,
+    at: Number(data.at) || 0,
+    until,
+  };
+}
+
+function readDocs(members: Set<string>): Found {
+  const found: Found = { places: new Map(), brief: null, settings: null, langs: [EN], meets: [], wants: new Set() };
+  for (const { col, id, deleted, data } of memory.docs.values()) {
+    if (deleted || !data) continue;
+    if (col === "places") found.places.set(id, data as Place);
+    else if (col === "marks") {
+      if (data.want) found.wants.add(id);
+    } else if (col === "meet") {
+      // The pin of someone who left doesn't count. (Without a roster nobody is known yet.)
+      const pin = members.size && !members.has(id) ? null : meetOf(id, data);
+      if (pin) found.meets.push(pin);
+    } else if (col === "i18n") {
+      if (isLang(id) && id !== "en")
+        found.langs.push({ code: id, name: typeof data.name === "string" ? data.name : id });
+    } else if (col === "trip" && id === "brief") found.brief = data;
+    else if (col === "trip" && id === "config") found.settings = data;
+  }
+  return found;
+}
+
+/** Pending local edits are shown on top of server data until they are confirmed. */
+function applyWaitingEdits(found: Found) {
+  for (const op of memory.waiting) {
+    if (op.col === "places") applyToPlaces(op, found.places);
+    else if (op.col === "marks") {
+      if (op.kind === "delete") found.wants.delete(op.id);
+      else found.wants.add(op.id);
+    } else if (op.col === "trip" && op.id === "brief" && op.body)
+      found.brief = applyPatch(found.brief || {}, op.body as Patch);
+  }
+}
+function applyToPlaces(op: Op, places: Map<string, Place>) {
+  if (op.kind === "delete") places.delete(op.id);
+  else if (op.kind !== "patch") places.set(op.id, op.body as Place);
+  else {
+    const place = places.get(op.id);
+    if (place) places.set(op.id, applyPatch(place, op.body as Patch));
+  }
+}
+
+/** Who wants to go where: place id → person ids. Marks of a place or person that is gone don't count. */
+function marksByPlace({ wants, places }: Found, members: Set<string>) {
+  const marks = new Map<string, string[]>();
+  for (const id of [...wants].sort()) {
+    const dot = id.lastIndexOf(".");
+    const place = id.slice(0, dot);
+    const person = id.slice(dot + 1);
+    if (places.has(place) && members.has(person)) marks.set(place, [...(marks.get(place) || []), person]);
+  }
+  return marks;
+}
+
+/** Puts the object that is on screen back for every place that is still the same. Answers whether anything is new. */
+function keepUnchanged(places: Map<string, Place>, shown: Map<string, Place>): boolean {
+  let changed = places.size !== shown.size;
+  for (const [id, place] of places) {
+    const old = shown.get(id);
+    if (old && same(old, place)) places.set(id, old);
+    else changed = true;
+  }
+  return changed;
+}
+
+/** Trip settings: only replaced (and the map told) when they really change. */
+function publishSettings(settings: Data | null, shown: TripCfg) {
+  const trip = readCfg(settings);
+  if (same(trip, shown)) {
+    document.title = tripTitle(); // (the language may have changed)
+    return {};
+  }
+  setTrip(trip);
+  setCategories(trip);
+  document.title = tripTitle();
+  remember(HERE.id, HERE.slug, trip.title); // the trip's name in this phone's list of trips
+  document
+    .querySelector('meta[name="apple-mobile-web-app-title"]')
+    ?.setAttribute("content", (trip.city || trip.title).slice(0, 12));
+  if (!HOME.id) {
+    HOME.lat = trip.center.lat;
+    HOME.lng = trip.center.lng;
+  }
+  return { trip, ...leaveGoneCategory() };
+}
+/** The open category, or its sub-category, may be gone with the new settings: back to all places, or to the whole category. */
+function leaveGoneCategory() {
+  const { cat, sub } = useApp.getState();
+  if (!["all", "must", "book", "claude"].includes(cat) && !Object.hasOwn(CATS, cat)) return { cat: "all", sub: "" };
+  if (sub && !SUBS[cat]?.some(([key]) => key === sub)) return { sub: "" };
+  return {};
+}
+
+let homeAt: { lat?: number | null; lng?: number | null } = {}; // where the home was when it was last set
+/** The viewer's stay of today, from which distances are measured. Answers what changes in the store. */
+function publishHome(places: Map<string, Place>, today: string) {
+  const shown = useApp.getState();
+  const homeId = homeOf(places, shown.meId, today);
+  const home = homeId ? places.get(homeId) : undefined;
+  const moved = homeId !== shown.homeId || (home && (home.lat !== homeAt.lat || home.lng !== homeAt.lng));
+  if (!moved) return {};
+  setHome(home, homeId);
+  homeAt = { lat: home?.lat, lng: home?.lng };
+  return { homeId };
+}
+
+/** Everything in memory, to the screens. */
+export function publish() {
+  if (memory.over) return;
+  const shown = useApp.getState();
+  const members = new Set(shown.roster.map((p: Member) => p.id));
+  const found = readDocs(members);
+  applyWaitingEdits(found);
+  const { brief, langs, meets } = found;
+  const marks = marksByPlace(found, members);
+  const placesChanged = keepUnchanged(found.places, shown.places);
+  const places = placesChanged ? found.places : shown.places;
+
+  const homeBefore = JSON.stringify(HOME);
+  const settings = publishSettings(found.settings, shown.trip);
+  const today = tripToday(); // before the home: which day it is, is by the trip's clock
+  const home = publishHome(places, today);
+  publishDictionary();
+  const distancesChanged = JSON.stringify(HOME) !== homeBefore;
+  const langsChanged = !same(shown.langs, langs);
+  useApp.setState({
+    ...(placesChanged ? { places } : {}),
+    ...(!placesChanged && distancesChanged ? { places: new Map(places) } : {}), // the same ones: re-render the list
+    ...home,
+    ...(same(shown.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
+    ...settings,
+    today,
+    ...(langsChanged ? { langs } : {}),
+    ...(same(shown.meets, meets) ? {} : { meets }),
+    ...(same([...shown.marks], [...marks]) ? {} : { marks }),
+    pending: memory.waiting.length,
+  });
+  if (langsChanged) markPage();
+}
+
+let nextFrame = 0;
+/** The same with the next frame: once, however many changes come before it. */
+export function publishSoon() {
+  if (nextFrame || !memory.copyRead) return;
+  nextFrame = requestAnimationFrame(() => {
+    nextFrame = 0;
+    publish();
+  });
+}
