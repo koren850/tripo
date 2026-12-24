@@ -28,7 +28,7 @@ export const refuse = (error, message) => answer(fail(error, message));
  * Answer a write, and tell the open apps when it changed something (a repeated one told them already). ctx.actor: who
  * wrote.
  * @param {Ctx} ctx @param {import("../lib/schema.js").Collection} col @param {string} id
- *  {(import("../lib/schema.js").Written & {replayed?: true}) | Failure} written what write() returned
+ * @param {(import("../lib/schema.js").Written & {replayed?: true}) | Failure} written what write() returned
  */
 export function answerWrite(ctx, col, id, written) {
   if (!("error" in written) && written.action !== "none" && !written.replayed)

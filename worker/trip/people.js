@@ -232,7 +232,7 @@ function badRoleChange(db, person, role) {
 /**
  * The same role again means: no longer to be an owner.
  * @param {DB} db @param {Person} person as they were
- *  {string} role @param {number} now
+ * @param {string} role @param {number} now
  * @param {(action: string, changes: Record<string, [unknown, unknown]>) => void} log
  */
 function setRole(db, person, role, now, log) {

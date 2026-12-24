@@ -367,6 +367,12 @@ test("the trip opens in the language the invitation's page spoke: the first time
   P.purgeAccess(s.db, s.now);
   await s.device().join(await invite("Ann"), { headers: he });
   assert.equal(s.person("Ann").lang, "en", "nor when the first session is long gone");
+  s.now += 100 * DAY;
+  P.purgeAccess(s.db, s.now);
+  assert.equal(s.db.all("SELECT 1 FROM sessions WHERE person_id = ?", s.person("Ann").id).length, 1);
+  s.db.run("DELETE FROM sessions WHERE person_id = ?", s.person("Ann").id); // as a long time after signing out
+  await s.device().join(await invite("Ann"), { headers: he });
+  assert.equal(s.person("Ann").lang, "en", "nor when the history has forgotten it too");
   await s.device().join(await add("Dan", "sk"), { headers: he });
   assert.equal(s.person("Dan").lang, "sk", "what the owner chose stays");
   await s.device().join(await add("Eva"), { headers: { "Accept-Language": "en-GB" } });

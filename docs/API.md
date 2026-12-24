@@ -47,8 +47,8 @@ text for it. `message` is plain English for developers and assistants. `current`
 
 ## Routes of the site
 Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Registry; the others are in
-`worker/index.js`, `worker/my-trips.js` and `worker/join.js`. *Host* is a host session that has checked its passkey; *fresh* is one that did
-so in the last five minutes.
+`worker/index.js`, `worker/my-trips.js` and `worker/join.js`. *Host* is a host session that has checked its passkey;
+*fresh* is one that did so in the last five minutes.
 
 | Route | Who | What |
 |---|---|---|

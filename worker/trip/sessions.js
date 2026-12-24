@@ -2,8 +2,9 @@
 // the "add this phone" codes, which end with the session that made them. Synchronous, no I/O besides db. Who is asking,
 // from a cookie to a session: worker/auth.js. The rules: docs/CONTRACTS.md, "Sessions and devices".
 import { fail } from "../../lib/schema.js";
+import { DAY_MS } from "../../lib/util.js";
 import { randomText } from "../tokens.js";
-import { logAccess } from "./access-log.js";
+import { ACCESS_DAYS, logAccess } from "./access-log.js";
 import { setMeta } from "./db.js";
 import { IMPORT, personOf } from "./people.js";
 /**
@@ -79,16 +80,17 @@ export function openSession(db, { person, hash, device, here, now, passkeyAt = n
 }
 
 /**
- * Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks, sign-ins in the
- * history longer.
- * @param {DB} db @param {string} personId
+ * Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks and sign-ins in the
+ * history for ACCESS_DAYS, so of someone who was added earlier than that nobody can tell: then it says yes.
+ * @param {DB} db @param {Person} person @param {number} now
  */
-export const wasEverIn = (db, personId) =>
+export const mayHaveBeenIn = (db, { id, created_at }, now) =>
+  created_at < now - ACCESS_DAYS * DAY_MS ||
   db.all(
     `SELECT 1 FROM sessions WHERE person_id = ?1
      UNION ALL SELECT 1 FROM activity WHERE doc_id = ?1 AND col = 'people' AND action = 'signin'
      LIMIT 1`,
-    personId,
+    id,
   ).length > 0;
 /** The sessions of a person, the one unused longest first. (rowid: of two used at the same moment, the newer one stays.) */
 export const devicesOf = (db, personId) =>

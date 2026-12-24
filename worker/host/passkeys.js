@@ -94,7 +94,7 @@ export const sessionRoutes = {
  * Checking the new passkey took a moment, so whether this session may do it is looked at again, together with the
  * change. Call it in a transaction.
  * @param {HostCtx} ctx @param {any} key what checkCreated() returned @param {string | null} label
- *  {string} secretHash of the setup secret, which is used up by the passkey it makes
+ * @param {string} secretHash of the setup secret, which is used up by the passkey it makes
  */
 function saveHostPasskey({ registry, db, now, currentSession }, key, label, secretHash) {
   const session = currentSession();

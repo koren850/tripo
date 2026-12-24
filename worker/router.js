@@ -28,7 +28,7 @@ const isName = (part) => part[0] === ":";
 
 /** The route for a method and path: its key ("PATCH doc/:col/:id"), its handler and its decoded parameters; null: none; "bad": not a well-formed path.
  *  @template H @param {{key: string, method: string, parts: string[], handler: H}[]} routes @param {string} method @param {string} path
- *  {{key: string, handler: H, params: Record<string, string>} | null | "bad"} */
+ *  @returns {{key: string, handler: H, params: Record<string, string>} | null | "bad"} */
 export function match(routes, method, path) {
   let sent;
   try {

@@ -286,7 +286,8 @@ setting, the brief's `text`, a place's `notes`, and the translations of the last
 
 ## Signing in
 What keeps a person signed in is the session of their device, never a link. How someone proves who they are is apart
-from that (`worker/auth.js`, `worker/join.js`, `worker/passkeys.js`), so that another way can be added without changing the routes.
+from that (`worker/auth.js`, `worker/join.js`, `worker/passkeys.js`), so that another way can be added without changing
+the routes.
 
 **Tokens.** Invitations, session cookies and connector tokens look like `<tripId>~<secret>` (`parseToken`). Only the
 SHA-256 hash of the secret is stored, so a copy of the database lets nobody in. Each is shown once.
@@ -319,7 +320,8 @@ SHA-256 hash of the secret is stored, so a copy of the database lets nobody in. 
   from a browser that would not keep the sign-in either: it gets the page again, with what to do. A form without the
   field, from a script, is taken as it is.
 - **The language** of someone who comes in for the first time with a personal invitation is the one the page spoke, if
-  the owner left it at English. Later sign-ins never change it. The group link always takes the page's language.
+  the owner left it at English and added them in the last 90 days (of someone added earlier, nothing may be left that
+  says whether they were in before). Later sign-ins never change it. The group link always takes the page's language.
 - **The form can be sent twice.** A second press, or loading the page again after the answer got lost, signs the same
   device in again. The form holds a random `once`, and the secret of the session is made of that and the invitation's.
   After that device was signed out, the old form brings nobody back.

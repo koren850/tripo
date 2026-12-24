@@ -9,7 +9,7 @@ import { packOf } from "./packs.js";
 import { newToken, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
 import { liveInvite } from "./trip/invites.js";
 import { OWNER_MS, addPerson, personOf } from "./trip/people.js";
-import { announce, deviceName, isFull, logFull, openSession, sessionOf, wasEverIn } from "./trip/sessions.js";
+import { announce, deviceName, isFull, logFull, mayHaveBeenIn, openSession, sessionOf } from "./trip/sessions.js";
 /**
  * @typedef {import("../lib/schema.js").DB} DB
  * @typedef {import("../lib/schema.js").Ctx["broadcast"]} Broadcast
@@ -32,16 +32,17 @@ export async function join(req, trip) {
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD, POST" } });
   /** @type {Visit} */ const visit = { ...trip, req, inviteHash: await sha256(trip.secret) };
   if (!visit.db) return deadLink(visit);
-  return req.method === "POST" ? accept(visit) : look(visit);
+  return req.method === "POST" ? accept(visit) : showInvitation(visit);
 }
 
 /**
- * The page was opened, or a chat makes a preview of it. Changes nothing.
- * @param {Visit} visit
+ * The page with the button: when it is opened, when a chat makes a preview of it, and again when the browser keeps no
+ * cookies. Changes nothing.
+ * @param {Visit} visit @param {{problem?: string, typed?: unknown}} [o] what is wrong, and the name as it was sent
  */
-function look(visit) {
+function showInvitation(visit, o) {
   const invite = liveInvite(visit.db, visit.inviteHash, visit.now);
-  return invite ? show(visit, "invite", { invite }) : deadLink(visit);
+  return invite ? show(visit, "invite", { ...o, invite }) : deadLink(visit);
 }
 
 /**
@@ -57,10 +58,7 @@ async function accept(visit) {
   const form = await readForm(req, MAX_FORM);
   if (form === "too large") return Response.json(fail("too_large"), { status: 413 });
   const name = form?.get("name");
-  if (keepsNoCookies(req, form)) {
-    const invite = liveInvite(db, inviteHash, now);
-    return invite ? show(visit, "invite", { invite, problem: COOKIES_BLOCKED, typed: name }) : deadLink(visit);
-  }
+  if (keepsNoCookies(req, form)) return showInvitation(visit, { problem: COOKIES_BLOCKED, typed: name });
   const once = form?.get("once");
   const hasOnce = typeof once === "string" && /^[\w-]{32}$/.test(once);
   const here = await deviceSession(db, req, { tripId, now });
@@ -157,7 +155,7 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
     logFull(db, { person, device, now });
     return { outcome: "full" };
   }
-  takeLanguage(db, person, lang);
+  takeLanguage(db, person, lang, now);
   db.run("UPDATE invites SET uses = uses + 1 WHERE id = ?", invite.id);
   if (invite.enroll && person.owner_until)
     db.run("UPDATE people SET owner_until = ? WHERE id = ?", Math.max(person.owner_until, now + OWNER_MS), person.id);
@@ -167,9 +165,9 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
 /**
  * The page of the invitation spoke the browser's language, so the trip does too when someone comes in for the first time,
  * unless the owner chose another one for them than English. Later the choice is theirs.
- * @param {DB} db @param {Person} person @param {string} lang the page's
+ * @param {DB} db @param {Person} person @param {string} lang the page's @param {number} now
  */
-function takeLanguage(db, person, lang) {
-  if (person.lang !== "en" || lang === "en" || wasEverIn(db, person.id)) return;
+function takeLanguage(db, person, lang, now) {
+  if (person.lang !== "en" || lang === "en" || mayHaveBeenIn(db, person, now)) return;
   db.run("UPDATE people SET lang = ? WHERE id = ?", lang, person.id);
 }

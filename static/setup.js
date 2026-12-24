@@ -181,7 +181,6 @@ when(byId("new"), "submit", async () => {
 });
 when(byId("out"), "click", async () => {
   await api("DELETE", "/api/host");
-  byId("link").hidden = true;
-  await show();
+  location.reload(); // the page may be from before the setup secret was used up: then it would still ask for it first
 });
 show().catch((error) => showMessage(error.message));

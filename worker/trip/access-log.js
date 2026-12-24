@@ -8,7 +8,7 @@ import { addBytes, byteLength } from "./db.js";
  * @typedef {{id: string, name: string}} Who who did it, or whom it is about
  */
 
-const ACCESS_DAYS = 90; // how long sign-ins stay in the history
+export const ACCESS_DAYS = 90; // how long sign-ins stay in the history
 const ENDED_DAYS = 30; // how long sessions and invitations that ended are kept
 /** Who the history names when the host acts on a trip. */
 export const HOST = { id: "host", name: "host" };

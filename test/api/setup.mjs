@@ -74,8 +74,7 @@ test("from a new install to a trip, and back in", async () => {
   assert.match(await page.locator("#trips li").innerText(), /The owner can't get in\s+Makes an invitation .* replaces/);
   assert.equal(await heading.innerText(), "Host");
 
-  await page.click("#out");
-  await page.goto(`${BASE}/setup`); // the secret is used up: the passkey is the way in, and how to get another secret is said
+  await page.click("#out"); // the secret is used up: the passkey is the way in, and how to get another secret is said
   await page.locator("#in", { hasText: "Settings, Variables and Secrets, SETUP_SECRET" }).waitFor();
   assert.ok(!(await page.locator("#secret").count()) && (await passkey.getAttribute("class")) === null);
   await page.click("#signin");
