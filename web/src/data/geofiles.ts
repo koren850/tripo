@@ -48,10 +48,10 @@ export function geoJson(pins: Pin[]): string {
   );
 }
 
-// Characters XML can't hold, not even written as a number.
-// eslint-disable-next-line no-control-regex
+/** A text inside XML, without the characters that XML can't hold, not even written as a number. */
 const esc = (s: string) =>
   s
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
     .replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** "#rrggbb" as KML writes it: opacity, blue, green, red. */

@@ -166,5 +166,5 @@ export const rawTripConfig = (): Data => rawTripDoc().data;
 /** …with their version, which a save sends along. */
 export const rawTripDoc = (): { data: Data; version: number } => {
   const doc = docOf("trip", "config");
-  return { data: { ...(doc?.data || {}) }, version: doc?.version ?? 0 };
+  return { data: { ...doc?.data }, version: doc?.version ?? 0 };
 };
