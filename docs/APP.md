@@ -53,6 +53,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
 | `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
 | `assistant` | Whether an assistant is connected |
+| `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
 | `locOn` | "Where am I" was on |
 | `drafts` | What was typed in the place form and not saved, by person and place. Only the person who wrote it gets it back. At most 8 each, for 30 days |

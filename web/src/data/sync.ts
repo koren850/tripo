@@ -14,7 +14,7 @@ import { useApp, type Meet, type Member } from "./store";
 import * as box from "./outbox";
 import type { Op } from "./outbox";
 import { storeOf } from "./idb";
-import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, signedInHere, wipeDeleted } from "./here";
+import { api, copyDb, editsDb, forget, HERE, local, notGone, remember, wipeDeleted } from "./here";
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { CATS, setCategories, homeOf, setHome, tripToday, type Place, HOME } from "../lib/places";
 import { t, tk, isLang, setLang, lang, field, dictSource, dictChanged, markPage, EN, type LangInfo } from "../i18n";
@@ -186,7 +186,8 @@ export async function signedOut() {
   stop({ signedOut: true, error: t("You’re signed out"), pending: outbox.length });
   // A tab that slept in the background hears of it late. If someone has signed in here since, in another tab, what is stored is
   // theirs by now.
-  if (await signedInHere()) { location.reload(); return; }
+  const mine = useApp.getState().mySession, now = local.get("session");
+  if (mine && now && mine !== now) { location.reload(); return; }
   // Don't leave the trip on a device that no longer has access. Edits not sent yet stay (in their own database) and go
   // out after the same person signs in again.
   await clear(idb).catch(() => {});
@@ -561,6 +562,7 @@ function connect() {
     let m: any; try { m = JSON.parse(e.data); } catch { return; }
     if (m.type === "hello") {
       clearTimeout(helloT);
+      if (!over) local.set("session", m.sid); // for the other tabs: who is signed in here now (signedOut)
       const behind = () => {
         if (over) return;
         if (m.epoch !== epoch) epoch = "";

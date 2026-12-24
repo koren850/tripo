@@ -104,9 +104,6 @@ async function ask(slug: string): Promise<At | "not_found" | "trip_deleted" | "o
     return j.error === "not_found" || j.error === "trip_deleted" ? j.error : "offline";
   } catch { return "offline"; }
 }
-/** Whether this browser is signed in to the open trip (again). No answer within 5 seconds: no. */
-export const signedInHere = () => fetch(`/api/at/${HERE.slug}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(5000) })
-  .then(async (r) => r.ok && (await r.json()).id === HERE.id).catch(() => false);
 /** status "unavailable": it can't answer now (then there is nothing but the id). */
 export type MyTrip = { id: string; slug: string | null; name?: string; status: string; city?: string; start?: string; end?: string; color?: string; preset?: string; local?: Record<string, { title?: string; city?: string }>; role?: string; person?: string };
 /** The trips this device is signed in to; null without a connection. */
