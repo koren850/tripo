@@ -105,7 +105,9 @@ if (await A.count("#f-discard")) { await A.click("#f-discard"); await A.click("#
 const shortLived = async (id) => {
   must(await t.api(t.owner, "PUT", `doc/places/${id}`, { name: "Short lived", cat: "food", lat: 38.711, lng: -9.137 })); await A.has(`[data-id="${id}"]`);
   await A.openPlace(id); await A.click("#edit"); await A.has("#f-name"); await A.p.fill("#f-notes", "Long words about it");
-  must(await t.api(t.owner, "DELETE", `doc/places/${id}`)); await until(() => A.news.some((m) => m.deleted && m.id === id));
+  await A.p.evaluate(() => { /** @type {any} */ (window).__toasts.length = 0; }); must(await t.api(t.owner, "DELETE", `doc/places/${id}`));
+  // Until the app has heard of it, and drawn it: it draws in the next frame, and until then the place is still there for it.
+  await A.until(() => /** @type {any} */ (window).__toasts.some((/** @type {string} */ x) => /deleted Short lived|made \d+ changes/.test(x))); await A.p.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
 };
 await shortLived("short-lived");
 ok("a place deleted elsewhere leaves its open form alone", await sleep(300).then(() => A.p.inputValue("#f-notes")) === "Long words about it");
@@ -113,7 +115,7 @@ await A.click('#f button[type="submit"]');
 ok("…and saving it says so, with the text still there", await A.toasted("was deleted on another phone", 5000) && await A.p.inputValue("#f-notes") === "Long words about it"); await A.toList();
 await A.gone("#toast"); // (the same words again would not count as a new message)
 await shortLived("shorter"); await A.back();
-ok("…and leaving it doesn't promise a draft that can't be opened", await A.toasted("was deleted on another phone", 5000)); await A.toList();
+const heard = await A.toasts(); ok("…and leaving it doesn't promise a draft that can't be opened", await A.toasted("was deleted on another phone", 5000), JSON.stringify([heard, await A.toasts()])); await A.toList();
 
 // Deleted here, and taken back while another form is open.
 await A.openPlace("sample-5"); await A.click("#edit"); await A.click("#f-del"); await A.click("#f-del2"); await A.has("#undoBtn"); ok("deleted from its form: back to the list", await list(A));
