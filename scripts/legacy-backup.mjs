@@ -24,7 +24,8 @@ if (!relative(repo, resolve(dir)).startsWith("..")) {
 process.umask(0o077);
 
 const where = process.env.LOCAL ? ["--local", "--persist-to", resolve(process.env.LOCAL)] : ["--remote"];
-const once = (sql) =>
+/** Ask the database once, with wrangler. Gives the rows. */
+const askOnce = (sql) =>
   new Promise((yes, no) =>
     execFile(
       process.execPath,
@@ -53,26 +54,28 @@ const once = (sql) =>
   );
 /** Everything here only reads, so it can be asked again. */
 async function ask(sql) {
-  for (let i = 1; ; i++)
+  for (let attempt = 1; ; attempt++)
     try {
-      return await once(sql);
+      return await askOnce(sql);
     } catch (e) {
-      if (i >= 4) throw e;
-      await new Promise((r) => setTimeout(r, 1500 * i));
+      if (attempt >= 4) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
     }
 }
-async function pool(items, n, work) {
-  let i = 0;
+/** Do the work for every item, a few at a time. */
+async function pool(items, atOnce, work) {
+  let next = 0;
   await Promise.all(
-    Array.from({ length: n }, async () => {
-      while (i < items.length) await work(items[i++]);
+    Array.from({ length: atOnce }, async () => {
+      while (next < items.length) await work(items[next++]);
     }),
   );
 }
-const hash = (b) => createHash("sha256").update(b).digest("hex");
+const sha256 = (b) => createHash("sha256").update(b).digest("hex");
+/** The rows of a table, as the backup has them. */
 const rows = (f) => JSON.parse(readFileSync(join(dir, `${f}.json`), "utf8"));
 const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
-const top = (list, f) => list.reduce((m, x) => Math.max(m, f(x)), 0);
+const highest = (list, f) => list.reduce((m, x) => Math.max(m, f(x)), 0);
 
 /** What tells whether anything changed. Sign-ins and changes of people's access are not part of what moves. */
 const STATE = `SELECT (SELECT COUNT(*) FROM docs) docs, (SELECT COALESCE(SUM(version), 0) FROM docs) versions, (SELECT COALESCE(MAX(seq), 0) FROM docs) seq,
@@ -85,9 +88,9 @@ function stateOf() {
   return {
     docs: docs.length,
     versions: sum(docs, (d) => d.version),
-    seq: top(docs, (d) => d.seq),
+    seq: highest(docs, (d) => d.seq),
     history: activity.length,
-    last: top(activity, (r) => r.id),
+    last: highest(activity, (r) => r.id),
     photos: blobs.length,
     bytes: sum(blobs, (b) => b.n),
     people: rows("people").length,
@@ -104,47 +107,62 @@ async function check() {
   return !changed.length;
 }
 
-async function backup() {
-  if (existsSync(join(dir, "docs.json"))) throw new Error("there is a backup in this folder already: use a new one");
-  mkdirSync(join(dir, "blobs"), { recursive: true });
-  const [docs, people, list, [{ last }]] = [
-    await ask("SELECT * FROM docs"),
-    await ask("SELECT * FROM people"),
-    await ask("SELECT id, type, created_at, LENGTH(data) AS n FROM blobs ORDER BY id"),
-    await ask("SELECT COALESCE(MAX(id), 0) AS last FROM activity"),
-  ];
+/** The history up to the row `last`, in parts: one answer can only be so long. */
+async function readHistory(last) {
+  const PART = 150;
   const activity = [];
-  const from = Array.from({ length: Math.ceil(last / 150) }, (_, i) => i * 150);
-  await pool(from, 4, async (a) => {
-    activity.push(...(await ask(`SELECT * FROM activity WHERE id > ${a} AND id <= ${a + 150}`)));
+  const starts = Array.from({ length: Math.ceil(last / PART) }, (_, i) => i * PART);
+  await pool(starts, 4, async (start) => {
+    activity.push(...(await ask(`SELECT * FROM activity WHERE id > ${start} AND id <= ${start + PART}`)));
   });
-  activity.sort((a, b) => a.id - b.id);
+  return activity.sort((a, b) => a.id - b.id);
+}
+
+/** Photos to ask for together: at most 25, and about 1.5 MB. Gives lists of ids. */
+function photoGroups(photos) {
   const groups = [];
-  let size = Infinity;
-  for (const b of list) {
-    if (!/^[0-9a-f]{32}(-s)?$/.test(b.id)) throw new Error("a photo has an id of another kind");
-    if (size + b.n > 1_500_000 || groups.at(-1).length >= 25) {
+  let size = Infinity; // so that the first photo starts a group
+  for (const photo of photos) {
+    if (!/^[0-9a-f]{32}(-s)?$/.test(photo.id)) throw new Error("a photo has an id of another kind");
+    if (size + photo.n > 1_500_000 || groups.at(-1).length >= 25) {
       groups.push([]);
       size = 0;
     }
-    groups.at(-1).push(b.id);
-    size += b.n;
+    groups.at(-1).push(photo.id);
+    size += photo.n;
   }
-  const sha = new Map();
-  await pool(groups, 4, async (ids) => {
-    for (const { id, h } of await ask(
-      `SELECT id, HEX(data) AS h FROM blobs WHERE id IN (${ids.map((x) => `'${x}'`).join(",")})`,
-    )) {
-      const b = Buffer.from(h, "hex");
-      writeFileSync(join(dir, "blobs", id), b);
-      sha.set(id, hash(b));
+  return groups;
+}
+
+/** Save every photo as blobs/<id>. Gives the list with the hash of each. */
+async function savePhotos(photos) {
+  const file = (id) => join(dir, "blobs", id);
+  const hashes = new Map();
+  await pool(photoGroups(photos), 4, async (ids) => {
+    const list = ids.map((id) => `'${id}'`).join(",");
+    for (const { id, h } of await ask(`SELECT id, HEX(data) AS h FROM blobs WHERE id IN (${list})`)) {
+      const bytes = Buffer.from(h, "hex");
+      writeFileSync(file(id), bytes);
+      hashes.set(id, sha256(bytes));
     }
   });
-  const blobs = list.map((b) => ({ ...b, sha256: sha.get(b.id) }));
-  if (blobs.some((b) => !b.sha256 || readFileSync(join(dir, "blobs", b.id)).length !== b.n))
+  const blobs = photos.map((photo) => ({ ...photo, sha256: hashes.get(photo.id) }));
+  if (blobs.some((b) => !b.sha256 || readFileSync(file(b.id)).length !== b.n))
     throw new Error("a photo did not arrive whole: take the backup again");
-  for (const [k, v] of Object.entries({ activity, people, blobs, docs }))
-    writeFileSync(join(dir, `${k}.json`), JSON.stringify(v)); // docs last: it marks a finished backup
+  return blobs;
+}
+
+async function backup() {
+  if (existsSync(join(dir, "docs.json"))) throw new Error("there is a backup in this folder already: use a new one");
+  mkdirSync(join(dir, "blobs"), { recursive: true });
+  const docs = await ask("SELECT * FROM docs");
+  const people = await ask("SELECT * FROM people");
+  const photos = await ask("SELECT id, type, created_at, LENGTH(data) AS n FROM blobs ORDER BY id");
+  const [{ last }] = await ask("SELECT COALESCE(MAX(id), 0) AS last FROM activity");
+  const activity = await readHistory(last);
+  const blobs = await savePhotos(photos);
+  for (const [name, list] of Object.entries({ activity, people, blobs, docs }))
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(list)); // docs last: it marks a finished backup
 }
 
 try {

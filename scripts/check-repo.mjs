@@ -67,80 +67,99 @@ if (git(["rev-parse", "--is-shallow-repository"]).toString().trim() === "true") 
   process.exit(1);
 }
 
-// Every file version there ever was, plus what is staged now: blob id → the paths it had.
-const blobs = new Map();
-const add = (id, path) => {
-  if (!blobs.has(id)) blobs.set(id, new Set());
-  blobs.get(id).add(path);
-};
-// --raw -z: ":<modes> <old id> <new id> <status>" and then the path, as two entries. -m: merges against each parent.
-const raw = lines(["log", "--all", "-m", "--no-renames", "--root", "--raw", "--no-abbrev", "-z", "--format="]);
-for (let i = 0; i < raw.length; i++) {
-  const m = /^\n?:\d+ (\d+) [0-9a-f]+ ([0-9a-f]+) /.exec(raw[i]);
-  if (!m) continue;
-  const path = raw[++i];
-  if (m[1].startsWith("100") || m[1] === "120000") add(m[2], path); // files and links (not deletions or submodules)
+const bad = []; // what is wrong, one line each
+
+/** Every file version there ever was, plus what is staged now. versions: blob id → the paths it had; staged: path → blob id. */
+function readVersions() {
+  const versions = new Map();
+  const add = (id, path) => {
+    if (!versions.has(id)) versions.set(id, new Set());
+    versions.get(id).add(path);
+  };
+  // --raw -z: ":<modes> <old id> <new id> <status>" and then the path, as two entries. -m: merges against each parent.
+  const raw = lines(["log", "--all", "-m", "--no-renames", "--root", "--raw", "--no-abbrev", "-z", "--format="]);
+  for (let i = 0; i < raw.length; i++) {
+    const [, mode, id] = /^\n?:\d+ (\d+) [0-9a-f]+ ([0-9a-f]+) /.exec(raw[i]) || [];
+    if (!mode) continue;
+    const path = raw[++i];
+    if (mode.startsWith("100") || mode === "120000") add(id, path); // files and links (not deletions or submodules)
+  }
+  const staged = new Map();
+  for (const line of lines(["ls-files", "-s", "-z"])) {
+    const [, mode, id, path] = /^(\d+) ([0-9a-f]+) \d\t([\s\S]*)$/.exec(line) || [];
+    if (!mode || mode === "160000") continue; // (a submodule)
+    add(id, path);
+    staged.set(path, id);
+  }
+  return { versions, staged };
 }
-const now = new Map(); // path → blob id, of what is staged
-for (const l of lines(["ls-files", "-s", "-z"])) {
-  const m = /^(\d+) ([0-9a-f]+) \d\t([\s\S]*)$/.exec(l);
-  if (m && m[1] !== "160000") {
-    add(m[2], m[3]);
-    now.set(m[3], m[2]);
+
+/** Is it a picture, by its first bytes? */
+function looksLikeImage(bytes) {
+  const hex = bytes.subarray(0, 4).toString("hex");
+  const text = (from, to) => bytes.subarray(from, to).toString("latin1");
+  return (
+    hex === "89504e47" || // PNG
+    hex.startsWith("ffd8ff") || // JPEG
+    hex === "49492a00" || // TIFF, in its two byte orders
+    hex === "4d4d002a" ||
+    text(0, 4) === "GIF8" ||
+    (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") ||
+    (text(4, 8) === "ftyp" && /^(heic|heix|mif1|msf1|avif)/.test(text(8, 12)))
+  );
+}
+
+/** The content of each blob, one after another: [id, bytes]. */
+function* contents(ids) {
+  // cat-file --batch answers "<id> blob <size>\n<bytes>\n" for each id.
+  const out = git(["cat-file", "--batch"], ids.join("\n") + "\n");
+  for (let at = 0; at < out.length;) {
+    const lineEnd = out.indexOf(10, at);
+    const [id, type, size] = out.toString("latin1", at, lineEnd).split(" ");
+    if (type !== "blob") throw new Error(`git cat-file: ${id} ${type}`);
+    const bytesEnd = lineEnd + 1 + Number(size);
+    yield [id, out.subarray(lineEnd + 1, bytesEnd)];
+    at = bytesEnd + 1;
   }
 }
 
-const looksLikeImage = (b) => {
-  const hex = b.subarray(0, 4).toString("hex");
-  const tag = (a, z) => b.subarray(a, z).toString("latin1");
-  return (
-    hex === "89504e47" ||
-    hex.startsWith("ffd8ff") ||
-    hex === "49492a00" ||
-    hex === "4d4d002a" ||
-    tag(0, 4) === "GIF8" ||
-    (tag(0, 4) === "RIFF" && tag(8, 12) === "WEBP") ||
-    (tag(4, 8) === "ftyp" && /^(heic|heix|mif1|msf1|avif)/.test(tag(8, 12)))
-  );
-};
-// cat-file --batch answers "<id> blob <size>\n<bytes>\n" for each id.
-const out = git(["cat-file", "--batch"], [...blobs.keys()].join("\n") + "\n");
-const bad = [];
-let inDocs = 0; // bytes
-for (let at = 0; at < out.length;) {
-  const nl = out.indexOf(10, at);
-  const [id, type, size] = out.toString("latin1", at, nl).split(" ");
-  if (type !== "blob") throw new Error(`git cat-file: ${id} ${type}`);
-  const body = out.subarray(nl + 1, nl + 1 + Number(size));
-  at = nl + 2 + Number(size);
-  const image = looksLikeImage(body);
-  for (const path of blobs.get(id))
-    if (path.startsWith("docs/") && now.get(path) === id && (image || IMAGE_NAME.test(path))) inDocs += body.length;
-  for (const path of blobs.get(id))
-    if ((image || IMAGE_NAME.test(path)) && !IMAGES.has(`${path} ${id}`))
-      bad.push(`image not on the list: "${path} ${id}"`);
+/** 1 and 2: only listed images, and those in docs/ not too heavy together. */
+function checkImages({ versions, staged }) {
+  let bytesInDocs = 0;
+  for (const [id, bytes] of contents([...versions.keys()])) {
+    const isImage = looksLikeImage(bytes);
+    for (const path of versions.get(id)) {
+      if (!isImage && !IMAGE_NAME.test(path)) continue;
+      if (path.startsWith("docs/") && staged.get(path) === id) bytesInDocs += bytes.length;
+      if (!IMAGES.has(`${path} ${id}`)) bad.push(`image not on the list: "${path} ${id}"`);
+    }
+  }
+  if (bytesInDocs > MAX_DOCS_MB * 1e6)
+    bad.push(`the pictures in docs/ are ${(bytesInDocs / 1e6).toFixed(1)} MB together: at most ${MAX_DOCS_MB}`);
 }
 
-if (inDocs > MAX_DOCS_MB * 1e6)
-  bad.push(`the pictures in docs/ are ${(inDocs / 1e6).toFixed(1)} MB together: at most ${MAX_DOCS_MB}`);
-
-// Addresses are not printed: CI logs are public.
-const people = git(["log", "--all", "--format=%h%x09%ae%x09%ce"]).toString().split("\n").filter(Boolean);
-for (const l of people) {
-  const [commit, author, committer] = l.split("\t");
-  if (!NOREPLY.test(author)) bad.push(`commit ${commit}: the author address is not a noreply one`);
-  if (!NOREPLY.test(committer)) bad.push(`commit ${commit}: the committer address is not a noreply one`);
+/** 3: the addresses in commits and tags. They are not printed: CI logs are public. Gives how many commits there are. */
+function checkAddresses() {
+  const textLines = (args) => git(args).toString().split("\n").filter(Boolean);
+  const commits = textLines(["log", "--all", "--format=%h%x09%ae%x09%ce"]);
+  for (const line of commits) {
+    const [commit, author, committer] = line.split("\t");
+    if (!NOREPLY.test(author)) bad.push(`commit ${commit}: the author address is not a noreply one`);
+    if (!NOREPLY.test(committer)) bad.push(`commit ${commit}: the committer address is not a noreply one`);
+  }
+  for (const line of textLines(["for-each-ref", "--format=%(refname)%09%(taggeremail)", "refs/tags"])) {
+    const [ref, email] = line.split("\t");
+    if (email && !NOREPLY.test(email.replace(/^<|>$/g, "")))
+      bad.push(`${ref}: the tagger address is not a noreply one`);
+  }
+  return commits.length;
 }
-for (const l of git(["for-each-ref", "--format=%(refname)%09%(taggeremail)", "refs/tags"])
-  .toString()
-  .split("\n")
-  .filter(Boolean)) {
-  const [ref, email] = l.split("\t");
-  if (email && !NOREPLY.test(email.replace(/^<|>$/g, ""))) bad.push(`${ref}: the tagger address is not a noreply one`);
-}
 
+const found = readVersions();
+checkImages(found);
+const commits = checkAddresses();
 if (bad.length) {
   console.error(bad.join("\n"));
   process.exit(1);
 }
-console.log(`check-repo: ${blobs.size} file versions, ${people.length} commits, all fine`);
+console.log(`check-repo: ${found.versions.size} file versions, ${commits} commits, all fine`);
