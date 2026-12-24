@@ -120,9 +120,10 @@ function NotSaved() {
    search and the filters. A step inside a screen goes first (lib/nav.ts). One history entry is kept while anything is open.
    The browser goes back a moment after it is asked: what was opened in that moment stays open, and takes over the entry.
    Every entry of ours says so (pt: 1 while something is open, else 0). One without a mark was made by a link to a place
-   (#place/…) that was opened in this page: the browser reports it like a step back, but it is none. */
+   (#place/…) that was opened in this page: the browser reports it like a step back, but it is none. (Or, without a #, by an
+   older version of the app: going back to that one is a step.) */
 let dropping = false;
-const fromLink = () => { if (history.state) return false; history.replaceState({ pt: inside(useApp.getState()) ? 1 : 0 }, ""); return true; };
+const fromLink = () => { if (history.state) return false; history.replaceState({ pt: inside(useApp.getState()) ? 1 : 0 }, ""); return !!location.hash; };
 function useBackButton() {
   const open = useApp(inside);
   useEffect(() => { fromLink(); addEventListener("hashchange", fromLink); return () => removeEventListener("hashchange", fromLink); }, []);

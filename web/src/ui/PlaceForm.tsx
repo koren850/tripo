@@ -83,6 +83,9 @@ const typed = (now: Values, opened: Values, id: string | null) => {
   return what(now) !== what(opened);
 };
 
+/** The form that is open now, for a photo that was still on its way when this same form was left before. */
+let openNow: { id: string | null; change: (add: (v: Values) => Values) => void } | null = null;
+
 function Editor({ id, startOver }: { id: string | null; startOver: () => void }) {
   const t = useT();
   const role = useApp((s) => s.role), isOwner = role === "owner", places = useApp((s) => s.places), picking = useApp((s) => !!s.picking);
@@ -119,17 +122,27 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
     if (!left.current || settled.current || signedOut || deleted) return;
     toast(id && !places.has(id) ? tt("That place was deleted on another phone, so your change wasn’t saved.") : tt("Kept as a draft")); // (its draft can't be opened)
   }, []);
-  /** A photo that has arrived after the form was left goes into its draft. false: the form is still there. */
+  /** A photo that has arrived after the form was left goes into its draft, or into the same form if that is open again.
+   *  false: this form is still there. */
   const gone = useRef(false), held = useRef(values);
   held.current = values;
-  useEffect(() => () => { gone.current = true; }, []);
+  useEffect(() => {
+    const me = openNow = { id, change: (add) => {
+      const v = add(held.current);
+      setImgs(v.imgs); if (v.img !== held.current.img) { setImg(v.img); setPhotoMsg(tt("Photo uploaded ✓")); }
+    } };
+    return () => { gone.current = true; if (openNow === me) openNow = null; };
+  }, []);
   const late = (add: ((v: Values) => Values) | null) => {
     if (!gone.current) return false;
-    const { signedOut, deleted, toast } = useApp.getState();
+    const { places, signedOut, deleted, toast } = useApp.getState(), place = id ? places.get(id) : start, d = draftOf<Values>(id);
     if (settled.current || signedOut || deleted) return true; // thrown away, and the photo with it; or nothing of the trip may stay here
-    const d = draftOf<Values>(id);
-    if (add) keepDraft(id, { start: d?.start || start, values: add(d?.values || held.current) });
-    toast(add ? tt("Kept as a draft") : tt("Upload failed"));
+    if (!place) { toast(tt("That place was deleted on another phone, so your change wasn’t saved.")); return true; }
+    if (add && openNow?.id === id) { openNow.change(add); return true; }
+    // No draft, though there was one: saved or thrown away since. Those words don't come back: an edit gets the photo alone.
+    if (!add || (!id && !d && left.current)) { toast(tt("Upload failed")); return true; }
+    keepDraft(id, { start: d?.start || place, values: add(d?.values || formOf(place, id)) });
+    toast(tt("Kept as a draft"));
     return true;
   };
   /** Saved, deleted or thrown away: nothing to keep any more. */

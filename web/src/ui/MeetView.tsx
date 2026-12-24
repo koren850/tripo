@@ -38,6 +38,7 @@ export default function MeetBody() {
 
   useUnsaved(!open && (!!pt || !!note.trim())); useAsks(!open && !!note.trim());
   const turn = useRef(0); // the last way chosen to say where: a position that comes after another choice is not wanted any more
+  const visit = useRef(0); // this pin or form, as long as it is the one that is open: an answer that comes later leaves the next one alone
   const removing = useRef(false), gone = !!sel && !open;
   useEffect(() => { // taken away, or over: the heading would go on naming it
     if (gone && !removing.current) { useApp.setState({ meetSel: null }); toast(t("That place isn’t on this map any more.")); }
@@ -45,9 +46,9 @@ export default function MeetBody() {
   // Back ends the choosing on the map first; and it doesn't go on when another screen has taken this one's place.
   const picking = useApp((s) => !!s.picking);
   useBackStep(picking, () => useApp.setState({ picking: null, snap: 2 }));
-  useEffect(() => () => { turn.current++; useApp.setState({ picking: null }); }, [sel]);
-  /** Done, and back to the list, unless the person has gone somewhere else meanwhile. */
-  const leave = () => { if (useApp.getState().view === "meet") useApp.setState({ view: "list", meetSel: null }); };
+  useEffect(() => () => { turn.current++; visit.current++; removing.current = false; useApp.setState({ picking: null }); }, [sel]);
+  /** Done, and back to the list, unless the person has gone somewhere else since that visit. */
+  const leave = (then: number) => { if (then === visit.current) useApp.setState({ view: "list", meetSel: null }); };
 
   if (open) {
     const mine = open.id === me;
@@ -60,8 +61,8 @@ export default function MeetBody() {
           <a className="btn primary" href={dir(open)} target="_blank" rel="noopener noreferrer">{t("Directions")}</a>
           <button className="btn" onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: open.lat, lng: open.lng } }))}>{t("Show on map")}</button>
           {(mine || role === "owner") && <button className="btn danger" onClick={async () => {
-            removing.current = true;
-            try { await meet.remove(open.id); toast(t("Removed")); leave(); } catch { removing.current = false; toast(t("That didn’t work. Try again.")); }
+            const now = visit.current; removing.current = true;
+            try { await meet.remove(open.id); toast(t("Removed")); leave(now); } catch { if (now === visit.current) removing.current = false; toast(t("That didn’t work. Try again.")); }
           }}>{t("Remove")}</button>}
         </div>
       </div>
@@ -71,7 +72,7 @@ export default function MeetBody() {
   const gps = () => {
     if (!("geolocation" in navigator)) { toast(t("This phone can’t share its location.")); return; }
     const my = ++turn.current;
-    setHow("gps"); setPt(null);
+    setHow("gps"); setPt(null); useApp.setState({ picking: null }); // one way at a time
     navigator.geolocation.getCurrentPosition((p) => { if (my === turn.current) setPt({ lat: p.coords.latitude, lng: p.coords.longitude }); },
       () => { if (my !== turn.current) return; setHow(""); toast(t("Couldn’t get your location. Pick the point on the map instead.")); }, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 });
   };
@@ -81,8 +82,9 @@ export default function MeetBody() {
   };
   const share = async () => {
     if (!pt) return;
+    const now = visit.current;
     setBusy(true);
-    try { await meet.share(pt.lat, pt.lng, note, hours); toast(t("Shared with everyone")); leave(); }
+    try { await meet.share(pt.lat, pt.lng, note, hours); toast(t("Shared with everyone")); leave(now); }
     catch { toast(navigator.onLine ? t("That didn’t work. Try again.") : t("Sharing needs a connection.")); }
     finally { setBusy(false); }
   };

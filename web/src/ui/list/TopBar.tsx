@@ -109,9 +109,7 @@ function SearchHelp({ q }: { q: string }) {
   if (!hits.length) return null;
   return (
     <div className="chips row2" id="jump" aria-label={t("Open a category")}>
-      {hits.slice(0, 6).map(([c, k, label]) => <button key={c + k} className="chip sm" style={{ ["--cc" as string]: col(c) }} onClick={() => {
-        const s = useApp.getState(); useApp.setState({ q: "", searching: false }); if (s.cat !== c) s.setCat(c); if (k) useApp.getState().setSub(k);
-      }}><i style={{ background: col(c) }} />{label} →</button>)}
+      {hits.slice(0, 6).map(([c, k, label]) => <button key={c + k} className="chip sm" style={{ ["--cc" as string]: col(c) }} onClick={() => useApp.getState().openCat(c, k)}><i style={{ background: col(c) }} />{label} →</button>)}
     </div>
   );
 }

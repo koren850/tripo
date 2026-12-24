@@ -1,7 +1,7 @@
 // The screens as a machine of states: nothing typed goes without a word, answers that come too late change nothing, the
 // phone's Back closes what lies on top, and a link to a place opens it over whatever is open. (The same rules on random
 // paths, without a browser: test/unit/screens.test.mjs.)   test/local.sh screens
-import { BASE, done, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { BASE, checkedAgo, done, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip(), PHONE = { viewport: { width: 390, height: 844 } }, DESK = { model: "Desktop Chrome", viewport: { width: 1280, height: 800 } };
 const page = `/${t.slug}/`, there = (d) => new URL(d.p.url()).pathname === page;
@@ -132,6 +132,56 @@ ok("wide and back: the form fills the screen, with what was typed", await A.unti
 await phoneBack(A); ok("Back leaves the form, and says that it is kept", await list(A) && await A.toasted("Kept as a draft"));
 await A.click("#addBtn"); ok("…as it is", await A.has("#f-draft") && await A.p.inputValue("#f-name") === "Turned around");
 await A.click("#f-discard"); await A.click("#f-discard2"); await list(A);
+
+/* What one answer or question does to the next screen. */
+const tap = (/** @type {any} */ ll) => A.p.evaluate((x) => { /** @type {any} */ (window).__map.fire("click", { latlng: x, containerPoint: { x: 200, y: 200 } }); }, ll);
+// The same answer when the form is open again, with another note.
+const slow = []; await A.p.route("**/api/meet", async (r) => { if (r.request().method() === "POST") await new Promise((go) => slow.push(go)); await r.continue(); });
+await A.click("#meetBtn"); await A.click("#meetPick"); await A.has("#pickHint"); await tap(chosen); await A.says(".meet", "Point set");
+await A.click("#meetShare"); await until(() => slow.length); await A.back(); await list(A); await A.click("#meetBtn"); await A.p.fill("#meetNote", "the next one");
+for (const go of slow) go(); await A.toasted("Shared with everyone"); await sleep(200);
+ok("“Shared” doesn't close the same form, opened again, with its new note", await A.p.evaluate(() => /** @type {any} */ (document.querySelector("#meetNote"))?.value) === "the next one", await A.text("#sheethead"));
+await A.p.unroute("**/api/meet"); await A.toList(); if (await A.count("#leaveUnsaved")) await A.click("#leaveUnsaved"); await list(A);
+
+// "Where I am now" while the map waits for a tap: one way at a time.
+await A.click("#meetBtn"); await A.click("#meetPick"); await A.has("#pickHint"); await A.click("#meetGps");
+ok("“Where I am now” ends the choosing on the map", await A.gone("#pickHint", 2000)); await A.toList(); await list(A);
+
+// The question lies on top, also over choosing a point.
+await A.click("#meetBtn"); await A.p.fill("#meetNote", "by the fountain"); await A.click("#meetPick"); await A.has("#pickHint"); await A.clickText("#chips .chip", /^Food/); await A.has("#leaveUnsaved"); await phoneBack(A);
+ok("Back closes the question first, and the choosing goes on", !await A.count(".pdialog") && await A.count("#pickHint") === 1, `${await A.count(".pdialog")} ${await A.count("#pickHint")}`);
+if (await A.count(".pdialog")) await A.clickText(".pdialog button", /Stay/); await A.toList(); if (!await A.count("#leaveUnsaved")) await A.toList(); if (await A.count("#leaveUnsaved")) await A.click("#leaveUnsaved"); await list(A);
+
+// The passkey question lies on top too.
+await checkedAgo(t, 6 * 60_000); await sleep(500); await A.click("#adminBtn"); await A.click("#at-import"); await A.click("#importToken"); await A.says(".pdialog", "Is it you?"); await phoneBack(A);
+ok("Back closes the question for the passkey, and the screen under it stays", !await A.count(".pdialog") && await A.count("#importKey") === 1, await A.text("#sheethead"));
+if (await A.count(".pdialog")) await A.clickText(".pdialog button", /Cancel/); await checkedAgo(t, 1000);
+
+// A photo on its way, and the form opened again.
+const kept = () => A.p.evaluate(() => { for (const v of Object.values(localStorage)) if (v.includes('"values"')) { const d = Object.entries(JSON.parse(v)).find(([k]) => k.endsWith("|sample-3")); if (d) return d[1].values; } return null; });
+await A.toList(); await list(A);
+const onWay = []; await A.p.route("**/api/upload", async (r) => { await new Promise((go) => onWay.push(go)); await r.continue(); });
+const sendOne = async (notes = "") => { onWay.length = 0; await A.openPlace("sample-3"); await A.click("#edit"); await A.has("#f"); if (notes) await A.p.fill("#f-notes", notes); await A.p.setInputFiles("#f-photo-row input[type=file]", "test/fixtures/photo-s.jpg"); await until(() => onWay.length); await A.back(); await A.has(".dtitle"); };
+const arrive = async () => { await A.gone("#toast"); await A.p.evaluate(() => { /** @type {any} */ (window).__toasts.length = 0; }); for (const go of onWay) go(); };
+const before = must(await t.api(t.owner, "GET", "docs")).docs.find((d) => d.id === "sample-3").data.img;
+await sendOne(); await A.click("#edit"); await A.has("#f"); await arrive();
+ok("a photo that arrives when its form is open again goes into that form", await A.says("#f-photo", "Photo uploaded", 8000), await A.text("#f-photo"));
+await A.p.fill("#f-notes", "typed after it"); await sleep(200);
+ok("…and stays in the draft when more is typed", /^asset:/.test((await kept())?.img || "") && (await kept()).img !== before && (await kept())?.f.notes === "typed after it", JSON.stringify(await kept())?.slice(0, 200));
+await A.click("#f-discard"); await A.click("#f-discard2"); await A.toList(); await list(A);
+await sendOne("Words thrown away"); await A.click("#edit"); await A.has("#f-draft"); await A.click("#f-discard"); await A.click("#f-discard2"); await A.has(".dtitle"); await arrive(); await A.toasted("Kept as a draft", 8000);
+const after = await kept();
+ok("what was thrown away meanwhile doesn't come back with the photo", !!after && after.img !== before && after.f.notes !== "Words thrown away", JSON.stringify(after)?.slice(0, 200));
+await A.toList(); await list(A);
+await sendOne(); must(await t.api(t.owner, "DELETE", "doc/places/sample-3")); await until(() => A.news.some((m) => m.deleted && m.id === "sample-3")); await arrive();
+ok("its place was deleted meanwhile: it says so, and promises no draft", await A.toasted("was deleted on another phone", 8000), JSON.stringify(await A.toasts()));
+await A.p.unroute("**/api/upload"); await A.toList(); await list(A);
+
+// An older version of the app didn't mark its first history entry; the page is loaded anew with a place open.
+await sleep(600); await A.p.evaluate(() => history.replaceState(null, "")); await A.openPlace("tasca"); await sleep(300); await A.p.reload(); await A.loaded(90); await A.live(); await sleep(800);
+await A.openPlace("tasca"); await A.has(".dtitle"); await sleep(300); await phoneBack(A);
+ok("after an update with a place open, the first Back closes a screen", there(A) && await A.gone(".dtitle", 2000), A.p.url());
+await again(A); await A.toList();
 await A.ctx.close();
 
 /* ---------- 2. With a wide screen the search, the filters and the map stay beside a form ---------- */
@@ -154,6 +204,13 @@ ok("“Leave without saving” goes on to what was asked for", await W.until(() 
 await W.click("#tqx");
 await brief(W); await W.p.evaluate(() => { const m = /** @type {any} */ (window).__map, q = /** @type {any} */ (window).__pinPts()[0]; m.fire("click", { latlng: m.containerPointToLatLng([q.x, q.y]), containerPoint: { x: q.x, y: q.y } }); });
 ok("a pin beside the trip info asks too", await W.says(".pdialog", "Leave without saving?", 3000) && await typedBrief(W) === "Bring the red umbrella", await W.text("#sheethead"));
+if (await W.count("#leaveUnsaved")) await W.click("#leaveUnsaved"); await W.toList(); await list(W);
+// The search offers a category with its kind: one step, also through the question.
+await W.click("#sOpen"); await W.p.locator("#tq").pressSequentially("asia"); await W.has("#jump"); await W.p.evaluate(() => /** @type {any} */ (document.querySelector("#menuBtn")).click()); await W.click("#adminBtn"); await W.click("#at-trip"); await W.has("#tripSettings"); await W.p.locator("#tripSettings input").first().fill("Half a title");
+await W.clickText("#jump .chip", /Asian/); await W.has("#leaveUnsaved");
+ok("asked, the search still stands", await W.count(".top.searching") === 1);
+await W.click("#leaveUnsaved"); await list(W);
+ok("a category found by the search opens with its kind, also after the question", await W.until(() => document.querySelector('[data-sub="asian"]')?.getAttribute("aria-pressed") === "true", undefined, 3000), JSON.stringify(await W.texts("#subchips .chip")));
 await W.ctx.close();
 
 /* ---------- 3. Random paths through the real screens ---------- */

@@ -106,6 +106,7 @@ type State = {
   back: () => void;
   setCat: (c: string) => void;
   setSub: (s: string) => void;
+  openCat: (c: string, sub: string) => void;
   setFx: (f: Record<string, string | boolean>) => void;
   setQ: (q: string) => void;
   setSnap: (n: number) => void;
@@ -150,6 +151,7 @@ return {
   },
   setCat: (c) => leave(() => set((s) => ({ cat: s.cat === c && c !== "all" ? "all" : c, sub: "", view: "list", sel: null, fitTick: s.fitTick + 1 }))),
   setSub: (sub) => leave(() => set((s) => ({ sub: s.sub === sub ? "" : sub, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
+  openCat: (cat, sub) => leave(() => set((s) => ({ cat, sub, q: "", searching: false, view: "list", sel: null, fitTick: s.fitTick + 1 }))), // found by the search
   setFx: (f) => leave(() => set((s) => ({ fx: { ...s.fx, ...f }, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
   setQ: (q) => leave(() => set((s) => ({ q, view: "list", sel: s.view === "list" ? s.sel : null, snap: Math.max(s.snap, 1) }))),
   toggleFilters: () => leave(() => set((s) => ({ filtersOpen: !s.filtersOpen || s.view !== "list", view: "list", sel: null, snap: Math.max(s.snap, 1) }))),

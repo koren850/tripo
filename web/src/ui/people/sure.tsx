@@ -3,13 +3,15 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useT } from "../../i18n";
+import { useBackStep } from "../../lib/nav";
 import { Problem, type KeyApi } from "./api";
 import { Wrong, useWork } from "./ui";
 import { askKey } from "./webauthn";
 
-/** A dialog over everything. The browser keeps the focus inside and closes it with Escape. */
+/** A dialog over everything. The browser keeps the focus inside and closes it with Escape; the phone's Back closes it too. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useBackStep(true, onClose);
   // Closed while it is still in the page: the focus then goes back to what opened it.
   useLayoutEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
   return <dialog ref={ref} className="pdialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}><h2>{title}</h2>{children}</dialog>;

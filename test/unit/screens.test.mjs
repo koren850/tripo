@@ -41,6 +41,7 @@ const EVENTS = {
   briefHistory: [() => s().view === "trip" && !s().unsaved, () => s().openHistory("brief")],
   category: [() => true, (r) => s().setCat(r(["all", "food"]))],
   sub: [() => true, () => s().setSub("local")],
+  found: [() => s().searching, (r) => s().openCat("food", r(["", "local"]))], // a category the search offers
   filter: [() => true, (r) => s().setFx({ who: r(["", "p1"]) })],
   filters: [() => true, () => s().toggleFilters()],
   search: [() => true, () => { useApp.setState({ searching: true }); s().setSnap(1); }],
@@ -105,4 +106,10 @@ test("Back answers “Leave without saving?” with staying; the question then g
 test("something that lies over the list counts as open, for the phone's Back", () => {
   useApp.setState({ ...first }, true); assert.equal(inside(s()), false);
   useApp.setState({ steps: 1 }); assert.equal(inside(s()), true);
+});
+
+test("a category that the search offers: after the question too, with its kind, and until then the search stays", () => {
+  useApp.setState({ ...first, view: "admin", adminTab: "trip", unsaved: true, q: "loc", searching: true }, true);
+  s().openCat("food", "local"); assert.deepEqual([s().view, s().q, s().searching, s().cat], ["admin", "loc", true, "all"]);
+  happen("agree"); assert.deepEqual([s().view, s().q, s().searching, s().cat, s().sub], ["list", "", false, "food", "local"]);
 });
