@@ -133,6 +133,16 @@ test("mobile data: a trip that had no photos yet, or only one sent from this pho
   assert.deepEqual(packs, [200, 200, 200]);
   assert.deepEqual(said, ["Photos saved for offline ✓"]);
 });
+test("photos that come later just come: only the first time is said", async () => {
+  start("wifi");
+  show(3);
+  await rest();
+  said.length = 0;
+  show(5);
+  await rest();
+  assert.equal(stores.get("tm-media-abc").size, 10);
+  assert.deepEqual(said, []);
+});
 test("after a break: again a minute later, in packs as big as before (small ones cost many more requests)", async () => {
   start("wifi");
   show(300);

@@ -1,7 +1,7 @@
 // Photos: making and sending new ones, and keeping the trip's photos on this phone for offline use.
 // A photo's address never changes (a new photo gets a new id), so a saved copy is always right. The service worker shows
 // them from the same cache, and adds the ones that are looked at.
-import { t, tn } from "../i18n";
+import { t } from "../i18n";
 import { api, local, photoCache } from "./here";
 import { useApp } from "./store";
 import * as box from "./outbox";
@@ -121,7 +121,7 @@ async function fetchPack(ids: string[]): Promise<ArrayBuffer> {
   if (!r.ok) throw new Error(String(r.status));
   return r.arrayBuffer();
 }
-/** Fetch what isn't here yet, in packs, and drop what no place shows any more. got: how many came. */
+/** Fetch what isn't here yet, in packs, and drop what no place shows any more. got: how many files came. */
 async function savePhotos(): Promise<{ got: number; end: End }> {
   const places = [...useApp.getState().places.values()];
   const want = photosToKeep(places);
@@ -202,9 +202,8 @@ async function run(): Promise<boolean> {
     : await savePhotos();
   if (gone()) return false;
   if (end !== "all" || !got) return end === "later"; // (nothing came: the first download, which asks on mobile data, may be still ahead)
-  const first = local.get("offline") !== "1";
+  if (local.get("offline") !== "1") sayLater(t("Photos saved for offline ✓")); // said once: later ones just come
   local.set("offline", "1");
-  sayLater(first ? t("Photos saved for offline ✓") : tn(got, "Updated {n} photo", "Updated {n} photos"));
   return false;
 }
 /** News that can wait: never in place of a message that is being read, such as where someone wants to meet. */
