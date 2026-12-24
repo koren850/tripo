@@ -3,7 +3,8 @@
 //   test/local.sh perf                 the sample trip (130 places)
 //   PLACES=1000 test/local.sh perf     as many places, up to 810 of them with a photo of their own
 // "work" is what the page's main thread really computed (thread time, times 4), so other programs on this computer hardly
-// change it; "ms" on the clock does depend on them.
+// change it; "ms" on the clock does depend on them. A later start that takes seconds: the map of the page before was still
+// being drawn, which the processor does here for lack of a graphics card (never seen in 16 starts without the drawn map).
 import { done, open, sampleTrip, savedPhotos, sleep, until, waiting } from "./helpers.mjs";
 import { manyPlaces } from "./fixtures/sample.mjs";
 

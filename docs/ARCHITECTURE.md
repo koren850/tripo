@@ -138,4 +138,4 @@ English is in the code, and is the key: `t("Mark done")`. The build collects eve
 language, with translations in `tr`; when the original changes, its old translations are dropped, so nobody reads something outdated.
 
 ## Speed
-`test/perf.mjs`, `test/pinch.mjs` and `test/drawer.mjs` measure on a slowed-down processor; `test/requests.mjs` holds the number of requests down.
+`test/perf.mjs` (`PLACES=1000 test/local.sh perf`: a large trip), `test/pinch.mjs` and `test/drawer.mjs` measure on a slowed-down processor; `test/requests.mjs` holds the number of requests down.
