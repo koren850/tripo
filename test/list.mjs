@@ -17,7 +17,7 @@ export const api = () => files("./api/").filter((n) => n !== "helpers" && !n.end
 
 /** Seconds on GitHub, only to make the parts even; a test that isn't here counts as 20. */
 const SECONDS = { "api client": 100, "api import": 34, "api isolation": 16, "api data": 10, "api mcp": 5, "api setup": 2, "webkit webkit": 50, // (with its download)
-  drawer: 75, screens: 75, sync: 45, slow: 27, requests: 22, people: 19, "two-trips": 18, pins: 15, locate: 15, address: 14, passkeys: 14, edit: 11, pinch: 30, admin: 9, e2e: 9, "stays-lang": 9,
+  drawer: 75, screens: 45, walk: 45, sync: 45, slow: 27, requests: 22, people: 19, "two-trips": 18, pins: 15, locate: 15, address: 14, passkeys: 14, edit: 11, pinch: 30, admin: 9, e2e: 9, "stays-lang": 9,
   categories: 7, "offline-map": 7, "new-trip": 6, look: 45, "mixed-files": 35, ratings: 6, templates: 5, meet: 4, "photo-blob": 4, "trip-config": 4, "action-cat": 2 };
 /** Every test once, in n parts: the longest first, each into the part that is shortest so far. */
 export function shards(n) {
