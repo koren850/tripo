@@ -203,7 +203,9 @@ try {
     "new-trip-kind": async (name) => {
       const p = await device({ ...PHONE, viewport: { width: 390, height: 960 } });
       await signIn(p, host);
-      await p.goto(`${site.url}/#new/style`);
+      await p.goto(`${site.url}/#new`);
+      await p.getByRole("button", { name: "Decide this later" }).click();
+      await p.locator(".step form .btn.primary").click();
       await p.waitForSelector(".style");
       await save(p, name);
     },

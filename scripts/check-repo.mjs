@@ -22,7 +22,7 @@ const IMAGES = new Set([
   "docs/shots/hike-place.webp 377033185900573712a4c8411130653dba6ad0c1",
   "docs/shots/home-phone.webp 659d1908a4d9144be617a581a8570207f5bca20e",
   "docs/shots/invite-phone.webp eb92ef41e33bf618c61030140eebce07e8bdc85e",
-  "docs/shots/list-phone.webp 1d7c2e98bd0bab315986ebf8d41cefb2fe6a930a",
+  "docs/shots/list-phone.webp 13b5b6df0319fc116d91b0356ca6a8167aa61491",
   "docs/shots/live-still.webp 48d7d8da8f571f54f55cc502b57f6e1e8022f6e2",
   "docs/shots/live.gif 2daf10751436a0117c1338b237377023bcfad7a9",
   "docs/shots/map-laptop.webp 06ba39c257d379c62a135db8b3d5d749836d811a",
@@ -39,6 +39,7 @@ const IMAGES = new Set([
   "static/icon-maskable-512.png 954070361df81a9e97e9505970c3d78a05c66a3c",
   "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
   // earlier ones, still in the history
+  "docs/shots/list-phone.webp 1d7c2e98bd0bab315986ebf8d41cefb2fe6a930a",
   "docs/shots/hike-place.webp b6ba46a36132a78b3a7f606cdc743955689143cb",
   "docs/shots/live-still.webp e2432166eed45a2cbc292e9c8e1c075f5cb7eb64",
   "docs/shots/live.gif dfda359c8d4f2ff79c07420864203d00ec4cacde",
