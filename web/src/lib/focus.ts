@@ -34,10 +34,13 @@ const keyPressed = () => {
 /** The spot under the cross in the middle of the map (map/MapView.tsx). */
 function aim() {
   const map = (window as { __map?: L.Map }).__map;
-  const c = document.getElementById("aim")?.getBoundingClientRect();
-  const m = document.getElementById("map")?.getBoundingClientRect();
-  if (!map || !c || !m) return null;
-  const { lat, lng } = map.containerPointToLatLng([c.left + c.width / 2 - m.left, c.top + c.height / 2 - m.top]);
+  const cross = document.getElementById("aim")?.getBoundingClientRect();
+  const box = document.getElementById("map")?.getBoundingClientRect();
+  if (!map || !cross || !box) return null;
+  const { lat, lng } = map.containerPointToLatLng([
+    cross.left + cross.width / 2 - box.left,
+    cross.top + cross.height / 2 - box.top,
+  ]);
   return { lat, lng };
 }
 /** Headings take the focus only from here, not from the Tab key. */
@@ -52,21 +55,28 @@ function focusHeading(el: HTMLElement) {
 let from: { id?: string; el?: HTMLElement; menu?: boolean } = {};
 useApp.subscribe((s, was) => {
   if (was.view !== "list" || s.view === "list") return;
-  const el = document.activeElement as HTMLElement | null;
-  const id = el?.closest<HTMLElement>("#scroll [data-id]")?.dataset.id;
-  from = id ? { id } : el?.closest(".tripmenu") ? { menu: true } : el && el !== document.body ? { el } : {};
+  from = leftFrom(document.activeElement as HTMLElement | null);
 });
+function leftFrom(el: HTMLElement | null): typeof from {
+  const id = el?.closest<HTMLElement>("#scroll [data-id]")?.dataset.id;
+  if (id) return { id };
+  if (el?.closest(".tripmenu")) return { menu: true };
+  return el && el !== document.body ? { el } : {};
+}
 
-/** Do it as soon as it can be done (the drawer first has to open or close), if nothing else came in between. */
+/** So many frames are waited, for the drawer to open or close and for a screen to load. */
+const FRAMES = 600;
+let turn = 0;
+/** Do it as soon as it can be done (the drawer first has to open or close), if nothing else came in between. what: says
+ *  whether it is done. */
 function soon(what: () => boolean) {
   const mine = ++turn;
   let tries = 0;
   const go = () => {
-    if (mine === turn && !what() && tries++ < 600) requestAnimationFrame(go);
+    if (mine === turn && !what() && tries++ < FRAMES) requestAnimationFrame(go);
   };
   requestAnimationFrame(go);
 }
-let turn = 0;
 /** What started choosing a point on the map, and how far the drawer was open then. */
 let chose: { by: HTMLElement | null; snap: number } | null = null;
 const onMap = (el: Element | null) => !shown(el) || el === document.body || !!el.closest("#map");
@@ -92,82 +102,94 @@ useApp.subscribe((s, was) => {
   }
 });
 
-/** key: which screen is open ("list", or anything else). */
-export function useFocusOnView(key: string, sheet: RefObject<HTMLElement | null>) {
+/** Fields one writes in or chooses from. */
+const WRITING = "input:not([type=checkbox],[type=radio]),select,textarea,[contenteditable]";
+/** What lies over the screens and closes itself with Escape. */
+const ON_TOP = 'dialog[open],[aria-modal="true"],.signedout,.getin';
+/** In the order they are looked for, when a screen has opened. (While a screen's file loads, React keeps the old screen,
+ *  hidden: only what shows counts. The Back button shown meanwhile goes away again, and would take the focus with it.) */
+const HEADINGS = ["#scroll .dtitle", "#sheethead h2", "#back:not([data-loading] *)"];
+
+/** Back on the list: to the card or button that led away from it, else to the list's heading. */
+function focusList(sheet: HTMLElement) {
+  const card = from.id ? sheet.querySelector(`#scroll [data-id="${CSS.escape(from.id)}"]`) : null;
+  const button = from.menu ? sheet.querySelector("#menuBtn") : from.el;
+  const to = [card, button].find(shown) ?? sheet.querySelector<HTMLElement>("#sheethead h2");
+  if (!to) return;
+  if (to.matches("h2")) focusHeading(to);
+  else focus(to);
+}
+/** A screen that has opened gets the focus on its heading. key: which screen is open ("list", or anything else). */
+function useFocusOnHeading(key: string, sheet: RefObject<HTMLElement | null>) {
   const last = useRef(key);
   useLayoutEffect(() => {
     if (last.current === key) return; // (the first screen leaves the focus to the page)
     last.current = key;
     const box = sheet.current!;
-    let raf = 0;
+    let frame = 0;
     let tries = 0;
     const move = () => {
       const at = document.activeElement as HTMLElement | null;
       const lost = !shown(at) || at === document.body;
       if (key === "list") {
-        if (!lost && !box.contains(at)) return; // on a chip, the search or the map: it stays there
-        const card = from.id ? box.querySelector(`#scroll [data-id="${CSS.escape(from.id)}"]`) : null;
-        const button = from.menu ? box.querySelector("#menuBtn") : from.el;
-        const to = shown(card) ? card : shown(button) ? button : box.querySelector<HTMLElement>("#sheethead h2");
-        if (to) to.matches("h2") ? focusHeading(to) : focus(to);
+        if (lost || box.contains(at)) focusList(box); // on a chip, the search or the map: it stays there
         return;
       }
       // A field that took the focus itself, or a tab of this screen that was pressed.
       if (!lost && box.contains(at) && !at.matches(".dtitle, #sheethead *, .card")) return;
-      // (While a screen's file loads, React keeps the old screen, hidden: only what shows counts. The Back button shown
-      // meanwhile goes away again, and would take the focus with it.)
-      const to = ["#scroll .dtitle", "#sheethead h2", "#back:not([data-loading] *)"]
-        .map((x) => box.querySelector(x))
-        .find(shown);
-      if (to) focusHeading(to);
-      else if (tries++ < 600) raf = requestAnimationFrame(move);
+      const heading = HEADINGS.map((selector) => box.querySelector(selector)).find(shown);
+      if (heading) focusHeading(heading);
+      else if (tries++ < FRAMES) frame = requestAnimationFrame(move);
     };
     move();
-    return () => cancelAnimationFrame(raf);
+    return () => cancelAnimationFrame(frame);
   }, [key]);
+}
 
+/** Whether something on top, or the element itself, takes this Escape. */
+const takesEscape = (e: KeyboardEvent, at: Element | null) =>
+  e.isComposing ||
+  e.repeat ||
+  !!document.querySelector(ON_TOP) ||
+  !!at?.closest(".top input") ||
+  (!!at?.closest(".mapfoot") && !!document.getElementById("offPanel"));
+/** Escape while writing only leaves the field: what was typed must not go with one key. */
+function leaveField(field: HTMLElement, sheet: HTMLElement) {
+  const heading = sheet.querySelector<HTMLElement>("#sheethead h2, #back");
+  if (heading) focusHeading(heading);
+  else field.blur();
+}
+/** Escape goes back, and Enter chooses the middle of the map while a point is being chosen. */
+function useKeys(sheet: RefObject<HTMLElement | null>) {
   useEffect(() => {
     // Whether something on top takes the Escape is asked first: by the time it reaches us, that has closed.
     let taken = false;
     const before = (e: KeyboardEvent) => {
       keyPressed();
-      if (e.key !== "Escape") return;
-      const at = e.target as Element | null;
-      taken =
-        e.isComposing ||
-        e.repeat ||
-        !!document.querySelector('dialog[open],[aria-modal="true"],.signedout,.getin') ||
-        !!at?.closest(".top input") ||
-        (!!at?.closest(".mapfoot") && !!document.getElementById("offPanel"));
+      if (e.key === "Escape") taken = takesEscape(e, e.target as Element | null);
     };
     const after = (e: KeyboardEvent) => {
       const { picking, view, toast } = useApp.getState();
       // Choosing a point without a finger or a mouse: Enter on the map takes the spot under the cross in its middle.
       if (picking && e.key === "Enter" && !e.repeat && !e.defaultPrevented && (e.target as Element).id === "map") {
         const spot = aim();
-        if (spot) {
-          e.preventDefault();
-          picking(spot);
-        }
+        if (!spot) return;
+        e.preventDefault();
+        picking(spot);
         return;
       }
-      if (picking && e.key === "Escape" && !taken && !e.defaultPrevented) {
+      if (e.key !== "Escape" || taken || e.defaultPrevented) return;
+      if (picking) {
         // only the choosing ends
         e.preventDefault();
         useApp.setState({ picking: null, snap: chose?.snap ?? 2 });
         return;
       }
-      if (e.key !== "Escape" || taken || e.defaultPrevented || view === "list") return;
+      if (view === "list") return;
       const at = e.target as HTMLElement | null;
       const box = sheet.current;
-      // While writing, Escape only leaves the field: what was typed must not go with one key.
-      if (
-        at?.matches("input:not([type=checkbox],[type=radio]),select,textarea,[contenteditable]") &&
-        box?.contains(at)
-      ) {
-        const head = box.querySelector<HTMLElement>("#sheethead h2, #back");
-        if (head) focusHeading(head);
-        else at.blur();
+      if (at?.matches(WRITING) && box?.contains(at)) {
+        leaveField(at, box);
         e.preventDefault();
         return;
       }
@@ -182,4 +204,10 @@ export function useFocusOnView(key: string, sheet: RefObject<HTMLElement | null>
       removeEventListener("keydown", after);
     };
   }, []);
+}
+
+/** Lets the focus and the keys follow the screens in the drawer. key: which screen is open ("list", or anything else). */
+export function useFocusOnView(key: string, sheet: RefObject<HTMLElement | null>) {
+  useFocusOnHeading(key, sheet);
+  useKeys(sheet);
 }
