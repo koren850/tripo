@@ -6,9 +6,6 @@ import { editing } from "./lib/editing";
 /** Start the service worker (sw.template.js), and use a new version of the app when it is safe to. */
 export function registerSW() {
   if (!("serviceWorker" in navigator)) return;
-  // Asked now, not when the page has loaded: a service worker that the visit before began to install may take over in between.
-  let fromServer = !navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { fromServer = false; }, { once: true });
   const go = async () => {
     try {
       const reg = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
@@ -23,7 +20,7 @@ export function registerSW() {
       });
       // A new version took over: reload quietly the next time the app is in the background (never mid-use).
       // Not when the page came from the server itself, as on a phone's first visit: then it is already the newest.
-      let refreshing = fromServer;
+      let refreshing = !navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (refreshing) { refreshing = false; return; }
         // Never in the middle of an edit: what was typed would be lost. Then: when the edit is done.

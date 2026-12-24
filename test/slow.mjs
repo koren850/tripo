@@ -126,20 +126,16 @@ const N = await open(t, "mia", { worker: true });
 await N.until(() => !!navigator.serviceWorker.controller, undefined, 60_000);
 /** Load the page, let the service worker "take over", and see whether the page then loads itself again. */
 async function takenOver(fromServer) {
-  await N.p.evaluate((x) => { sessionStorage.fromServer = x || ""; }, fromServer);
+  await N.p.evaluate((x) => { sessionStorage.fromServer = x ? "1" : ""; }, fromServer);
   await N.p.reload(); await N.loaded();
   await N.p.evaluate(async () => { await navigator.serviceWorker.ready; /** @type {any} */ (window).__same = true; });
   await sleep(1000); // the app has registered it by now
   await N.p.evaluate(() => { navigator.serviceWorker.dispatchEvent(new Event("controllerchange")); }).catch(() => {});
   return N.until(() => !(/** @type {any} */ (window).__same), undefined, 3000);
 }
-await N.p.addInitScript(() => {
-  if (sessionStorage.fromServer) Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { configurable: true, get: () => null });
-  if (sessionStorage.fromServer === "while loading") addEventListener("load", () => { delete (/** @type {any} */ (ServiceWorkerContainer.prototype)).controller; Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => ({}) }); }, true);
-});
-ok("a page from the server is not loaded a second time when offline use is ready", !await takenOver("yes"));
-ok("…nor when the service worker takes over before the page has loaded", !await takenOver("while loading"));
-ok("a page of the version before is, while nobody has touched it", await takenOver(""));
+await N.p.addInitScript(() => { if (sessionStorage.fromServer) Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null }); });
+ok("a page from the server is not loaded a second time when offline use is ready", !await takenOver(true));
+ok("a page of the version before is, while nobody has touched it", await takenOver(false));
 await N.ctx.close();
 
 // 7. The first visit over a slow connection: first what the list needs, and only that.
