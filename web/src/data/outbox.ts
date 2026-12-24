@@ -106,7 +106,7 @@ function lock<T>(name: string, fn: () => Promise<T>): Promise<T> {
 }
 const locked = <T>(fn: () => Promise<T>) => lock(names.lock, fn);
 /** One sender at a time, across tabs: edits reach the server in the order they were made. */
-export const sending = (fn: () => Promise<void>) => lock(names.send, fn);
+export const sending = <T>(fn: () => Promise<T>) => lock(names.send, fn);
 
 async function read() {
   await settle();

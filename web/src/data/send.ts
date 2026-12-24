@@ -162,22 +162,6 @@ function mayEdit() {
   const { role, status } = useApp.getState();
   return role !== "viewer" && status === "active";
 }
-/** A catch-up. false: it didn't work. */
-const caughtUp = () =>
-  pull().then(
-    () => true,
-    () => false,
-  );
-/** One that is asked for only now: one that is on its way already may be from before the change. */
-async function caughtUpAnew() {
-  await memory.pulling?.catch(() => {});
-  return caughtUp();
-}
-/** The first catch-up after the whole trip was replaced. false: it didn't work. */
-async function copyIsBack() {
-  while (!memory.over && !memory.epoch) if (!(await caughtUp())) return false;
-  return true;
-}
 
 /** What the answer says the document is now: into memory, the copy and the other tabs. */
 function keepCurrent(op: Op, now: Partial<Current> | undefined) {
@@ -216,13 +200,24 @@ async function send(op: Op): Promise<boolean> {
 
   // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
   if (status === 404) {
-    if (!(await caughtUp())) return false;
+    try {
+      await pull();
+    } catch {
+      return false;
+    }
     if (memory.over) return false;
   }
   if (status === 403) {
-    // Refused, though this phone thought it was allowed: something changed since it last heard, so ask. (Not when it is
-    // known: every waiting edit would ask again.)
-    if (mayEdit() && !useApp.getState().importing && !(await caughtUpAnew())) return false;
+    // Refused, though this phone thought it was allowed: something changed since it last heard, so ask (not a catch-up that
+    // is on its way already, which may be from before the change; and not when it is known: every waiting edit would ask
+    // again).
+    if (mayEdit() && !useApp.getState().importing)
+      try {
+        await memory.pulling?.catch(() => {});
+        await pull();
+      } catch {
+        return false;
+      }
     // A passkey that has to be used first, or an import, is no reason to refuse the edit: then it waits.
     if (memory.over || held()) return false;
     // And when it is allowed by now, the refusal may be from the moment before: it is believed only the second time.
@@ -235,7 +230,12 @@ async function send(op: Op): Promise<boolean> {
   const now = ok ? answer : answer.current;
   keepCurrent(op, now);
   // While the whole trip is on its way again, there is no copy to save the edit in: first that, else the edit is sent once more.
-  if (ok && !(await copyIsBack())) return false;
+  if (ok)
+    try {
+      while (!memory.over && !memory.epoch) await pull();
+    } catch {
+      return false;
+    }
   if (memory.over) return false;
   if (ok) {
     await persistDoc(op.col, op.id);
@@ -294,9 +294,7 @@ export async function flush() {
   flushing = true;
   let retry = false;
   try {
-    await box.sending(async () => {
-      retry = await sendWaiting();
-    });
+    retry = await box.sending(sendWaiting);
     if (!retry) retryWait = FIRST_WAIT;
   } catch {
     retry = true;
