@@ -46,7 +46,7 @@ const tabLock = (tab: string) => `${names.db}.tab.${tab}`;
 const PENDING = "op:";
 const REFUSED = "no:";
 /** A copy of the records, for when the browser can't read them. */
-const mem = new Map<string, Op>();
+const records = new Map<string, Op>();
 /** Writes (a record) and deletes (null) that storage refused (private mode, full disk, a dropped connection): kept
  *  here, laid over what is stored, and tried again at every operation. */
 const unsaved = new Map<string, Op | null>();
@@ -85,8 +85,8 @@ function keepRest() {
   sweep();
 }
 const overlay = (k: string, v: Op | null) => {
-  if (v) mem.set(k, v);
-  else mem.delete(k);
+  if (v) records.set(k, v);
+  else records.delete(k);
 };
 /** Write a record, or delete it (null). */
 async function write(k: string, v: Op | null) {
@@ -118,13 +118,13 @@ async function read() {
   await settle();
   try {
     const all = await entries<string, Op>(store);
-    mem.clear();
-    for (const [k, v] of all) mem.set(k, v);
+    records.clear();
+    for (const [k, v] of all) records.set(k, v);
   } catch {
     failed();
   }
   for (const [k, v] of unsaved) overlay(k, v);
-  const sorted = [...mem].sort(([a], [b]) => (a < b ? -1 : 1));
+  const sorted = [...records].sort(([a], [b]) => (a < b ? -1 : 1));
   const of = (prefix: string) => sorted.filter(([k]) => k.startsWith(prefix)).map(([, v]) => v);
   return { ops: of(PENDING), rejected: of(REFUSED) as Rejected[] };
 }
@@ -233,19 +233,19 @@ export async function recover(later = () => {}) {
     (await navigator.locks?.query())?.held
       ?.map((held) => held.name!)
       .filter((name) => name.startsWith(tabLock("")) && name !== tabLock(TAB)) || [];
-  await take((tab) => tab !== TAB && !openTabs.includes(tabLock(tab)));
+  await queueNotesOf((tab) => tab !== TAB && !openTabs.includes(tabLock(tab)));
   for (const name of openTabs) {
     if (watched.has(name)) continue;
     watched.add(name);
     navigator.locks
-      .request(name, () => take((tab) => tabLock(tab) === name)) // it gets the lock when that tab is gone
+      .request(name, () => queueNotesOf((tab) => tabLock(tab) === name)) // it gets the lock when that tab is gone
       .then(later)
       .catch(() => {});
   }
 }
 const watched = new Set<string>(); // the locks of open tabs that are waited for
 /** Queue what these tabs noted, and strike it out. */
-const take = (from: (tab: string) => boolean) =>
+const queueNotesOf = (from: (tab: string) => boolean) =>
   locked(async () => {
     let keys: string[] = [];
     try {
