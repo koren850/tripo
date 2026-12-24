@@ -233,8 +233,13 @@ await H.p.setInputFiles("#tripfile", { name: "holiday.zip", mimeType: "applicati
 ok("a wrong file is refused before anything is made", await H.says(".step .pwrong", "can’t be used"), await errorText(H));
 await H.p.setInputFiles("#tripfile", zip.file);
 ok("a good one says what is in it", await H.says(".inside", "124 places") && await H.says(".inside", "40 photos") && await H.says(".inside", "3 people"), await H.text(".inside"));
-await H.p.locator(".step .form input").fill("Brought in"); await H.click(".step .btn.big"); await H.has(".pkcard", 40_000); await H.clickText(".pkcard button", /Create my passkey/);
-ok("…and arrives whole in a new trip", await H.says("h1", "Everything is in", 90_000), await errorText(H));
+await H.p.locator(".step .form input").fill("Brought in"); await H.click(".step .btn.big"); await H.has(".pkcard", 40_000);
+let tries = 0; await H.ctx.route("**/api/passkeys", async (r) => { if (r.request().method() !== "POST") return r.continue(); if (tries++) await r.fetch(); await r.abort(); }); // the first never arrives; of the second only the answer gets lost
+await H.clickText(".pkcard button", /Create my passkey/); await H.until(() => !!document.querySelector(".step [role=alert]"));
+ok("the new passkey didn't reach the server: the step stays, nothing is filled in yet", await H.has(".pkcard .pwrong") && !await H.says("h1", "Filling", 1000), await H.text(".step"));
+await H.clickText(".pkcard button", /Create my passkey/);
+ok("…and arrives whole in a new trip, also when only the passkey's answer got lost", await H.says("h1", "Everything is in", 90_000), await errorText(H));
+await H.ctx.unroute("**/api/passkeys");
 await H.clickText(".btn.big", /Open the trip/); await H.loaded();
 const inAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body, brought = await docsOf(H, inAt.id);
 ok("…under its new name, with its owner and people", brought.docs.find((x) => x.id === "config").data.title === "Brought in" && brought.me.id === "anna" && brought.me.role === "owner" && brought.roster.length === 3, JSON.stringify([brought.me, brought.roster]));

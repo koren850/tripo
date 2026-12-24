@@ -312,3 +312,25 @@ test("a tab that opens while another one sends an edit shows it from the start",
     await w.run(3000, () => { if (second.state.loaded) assert.equal(second.place("cafe").notes, "typed", `seed ${seed}`); });
   }
 });
+
+test("a trip archived, or a role taken away, for a moment only: an edit is refused only while the phone itself knows of it", async () => {
+  const off = { archive: ({ w }) => w.status("archived"), role: ({ w, anna }) => { anna.role = "viewer"; w.broadcast({ type: "people" }); } };
+  const on = { archive: ({ w }) => w.status("active"), role: ({ w, anna }) => { anna.role = "owner"; w.broadcast({ type: "people" }); } };
+  for (const what of ["archive", "role"]) for (let seed = 1; seed <= 60; seed++) {
+    const all = await setup(seed), { w, anna, tab, notes } = all;
+    let knew = true, before = false;
+    const watch = () => {
+      const now = refused(anna).length > 0, may = tab.state.role !== "viewer" && tab.state.status === "active";
+      if (now && !before && may) knew = false;
+      before = now;
+    };
+    off[what](all);
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(w.some(0, 600), watch);
+    on[what](all);
+    await w.run(60_000, watch);
+    const no = refused(anna).map((r) => r.error);
+    assert.deepEqual([tab.state.pending, notes()], [0, no.length ? "first" : "typed"], `${what}, seed ${seed}`);
+    assert.ok(knew, `${what}, seed ${seed}: refused as ${no}, though the phone thinks it may`);
+  }
+});

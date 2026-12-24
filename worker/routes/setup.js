@@ -130,6 +130,7 @@ const SESSION = {
     return why ? answer(createOptions(db, req, { prefix: HOST.id, person: HOST, sessionId: s.id, replace: why === "enroll", now })) : no("passkey_needed");
   },
   "POST api/host/passkeys": async (req, { reg, db, now, me, body: { response, label } }) => {
+    if (!mayCreate(me(), now)) return no("passkey_needed"); // before the challenge is used up: the app then sends the same answer again
     const challenge = takeChallenge(db, response, { purpose: "create", sessionId: me().id, now });
     const key = challenge && await checkCreated(req, response, challenge);
     if (!key) return no("invalid_argument", REFUSED);

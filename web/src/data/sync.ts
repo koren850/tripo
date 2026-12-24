@@ -209,6 +209,10 @@ function stop(state: { signedOut?: boolean; deleted?: boolean; error: string; pe
 export async function signedOut() {
   if (over) return;
   stop({ signedOut: true, error: t("You’re signed out"), pending: outbox.length });
+  // A tab that slept in the background hears of it late. If someone has signed in here since, in another tab, what is stored is
+  // theirs by now.
+  const mine = useApp.getState().mySession, now = local.get("session");
+  if (mine && now && mine !== now) { location.reload(); return; }
   // Don't leave the trip on a device that no longer has access. Edits not sent yet stay (in their own database) and go
   // out after the same person signs in again.
   await clear(idb).catch(() => {});
@@ -241,7 +245,7 @@ const held = () => waitsForPasskey() || useApp.getState().importing;
 function whoAmI(j: { me: Me; sid?: string; lang?: string; status?: string; importing?: boolean }): boolean {
   const { me } = j, first = !meConfirmed, st = useApp.getState();
   meConfirmed = true;
-  const changed = st.meId !== me.id || st.me !== me.name, may = st.role !== me.role || st.passkey !== (me.passkey || null) || (st.importing && !j.importing);
+  const changed = st.meId !== me.id || st.me !== me.name, may = st.role !== me.role || st.passkey !== (me.passkey || null) || (st.importing && !j.importing) || (st.status === "archived") !== (j.status === "archived");
   useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, ...(j.sid ? { mySession: j.sid } : {}), status: j.status === "archived" ? "archived" : "active", importing: !!j.importing });
   if (me.role === "owner" && st.role !== "owner") checkSecurity();
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
@@ -365,6 +369,7 @@ async function deletedBy(op: Op): Promise<number | "back" | "never" | null> {
   return !last ? "never" : last.action === "delete" ? last.id : "back";
 }
 
+let doubted = ""; // the edit whose refusal was not believed yet
 /** Send one waiting edit. false: try again later (or the end). */
 async function send(op: Op): Promise<boolean> {
   let r: Response;
@@ -397,11 +402,15 @@ async function send(op: Op): Promise<boolean> {
   if (r.ok ? !res?.ok : !res?.error || r.status === 401 || r.status === 410 || r.status === 429 || (r.status >= 500 && res.error !== "quota")) return false;
   // "Not found" is the place, or the whole trip: a catch-up tells which (and brings the deletion of the place).
   if (r.status === 404) { try { await pull(); } catch { return false; } if (over) return false; }
-  // Not allowed, though this phone thought so: something changed since it last heard. A passkey that has to be used again, or
-  // an import, is no reason to refuse the edit: then it waits. (A catch-up already on its way may be from before the change.)
+  // Refused, though this phone thought it was allowed: something changed since it last heard, so ask (not a catch-up that is on
+  // its way already, which may be from before the change; and not when it is known: every waiting edit would ask again). A
+  // passkey that has to be used first, or an import, is no reason to refuse the edit: then it waits. And when it is allowed by
+  // now, the refusal may be from the moment before: it is believed only the second time.
   if (r.status === 403) {
-    if (useApp.getState().role !== "viewer") try { await pulling?.catch(() => {}); await pull(); } catch { return false; }
+    const { role, status, importing } = useApp.getState();
+    if (role !== "viewer" && status === "active" && !importing) try { await pulling?.catch(() => {}); await pull(); } catch { return false; }
     if (over || held()) return false;
+    if (useApp.getState().role !== "viewer" && useApp.getState().status === "active" && doubted !== op.op) { doubted = op.op; return false; }
   }
   const now: { data: Data | null; version: number; seq: number } | undefined = r.ok ? res : res.current;
   if (now?.seq && now.data !== undefined) {
@@ -533,10 +542,10 @@ export const db = {
     if (meId) queue(on ? { kind: "set", col: "marks", id, body: { want: true } } : { kind: "delete", col: "marks", id });
   },
   /** l: the language, when it is a translation that was edited. was: the text as it was when editing started; if someone
-   *  else has changed it since, theirs is not overwritten. */
+   *  else has changed it since, theirs is not overwritten. false: not allowed (any more), and said so. */
   setBrief: (text: string, l: string | null, was: string) => {
     publish();
-    queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== field(useApp.getState().brief as Data | null, "text"));
+    return queue({ kind: "patch", col: "trip", id: "brief", body: l ? { tr: { [l]: { text } } } : { text } }, was !== field(useApp.getState().brief as Data | null, "text"));
   },
   /* The "Not saved" list */
   retry: (key: string) => { box.retry(key, useApp.getState().meId || undefined).then(boxChanged).then(flush).catch(() => {}); },
@@ -601,6 +610,7 @@ function connect() {
     let m: any; try { m = JSON.parse(e.data); } catch { return; }
     if (m.type === "hello") {
       clearTimeout(helloT);
+      if (!over) local.set("session", m.sid); // for the other tabs: who is signed in here now (signedOut)
       const behind = () => {
         if (over) return;
         if (m.epoch !== epoch) epoch = "";

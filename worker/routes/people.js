@@ -40,7 +40,8 @@ export const ownerRoute = ({ fresh = false, change }) => async (req, ctx) => {
   if ("error" in r) return answer(r);
   const { sids, ...out } = r;
   if (sids?.length) ctx.broadcast({ type: "kick", sids });
-  ctx.broadcast({ type: "people" }, (c) => c.people);
+  const about = ctx.params.id ?? body.person;
+  ctx.broadcast({ type: "people" }, (c) => c.people || c.personId === about); // also whoever it is about: what they may do may be another thing now
   return answer(out);
 };
 const what = (ctx) => ({ by: ctx.actor, now: ctx.now, id: ctx.params.id });

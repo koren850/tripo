@@ -28,6 +28,18 @@ const open = (to: In) => { const path = to.slug ? `/${to.slug}/` : "/"; if (loca
 export function GetIn({ reason = "trip", unsent = 0, onIn = open }: { reason?: "signed-out" | "trip" | "home"; unsent?: number; onIn?: (to: In) => void }) {
   const t = useT(), [code, setCode] = useState(""), byCode = useWork(), byKey = useWork();
   useEffect(keepPlaceLink, []);
+  // Signed in meanwhile in another tab of this browser: then the trip opens here too.
+  useEffect(() => {
+    if (reason === "home") return;
+    let asking = false; // coming back gives two events, and one question is enough
+    const look = () => {
+      if (asking || document.visibilityState !== "visible") return;
+      asking = true;
+      call("GET", `/api/at/${location.pathname.split("/")[1]}`).then(() => location.reload(), () => {}).finally(() => { asking = false; });
+    };
+    document.addEventListener("visibilitychange", look); addEventListener("focus", look);
+    return () => { document.removeEventListener("visibilitychange", look); removeEventListener("focus", look); };
+  }, [reason]);
   const withCode = async () => {
     const to = await byCode.run(() => call<In>("POST", "/api/code", { code }).catch((e) => {
       if (e instanceof Problem && e.code === "unauthorized") throw new Problem("said", t("This code doesn’t work. It works once and for 10 minutes: make a new one on your other device."));

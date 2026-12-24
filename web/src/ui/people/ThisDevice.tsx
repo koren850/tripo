@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../../data/store";
 import { tn, useT } from "../../i18n";
+import { CODE } from "../../../../lib/schema.js";
 import { peopleApi, type Me } from "./api";
 import { Wrong, until, useWork } from "./ui";
 
@@ -9,7 +10,7 @@ import { Wrong, until, useWork } from "./ui";
 export function ThisDevice({ tripId, me, onLeft }: { tripId: string; me: Me; onLeft: () => void }) {
   const t = useT(), api = peopleApi(tripId), add = useWork(), leave = useWork(), unsent = useApp((s) => s.pending);
   const [code, setCode] = useState<{ code: string; expires_at: number } | null>(null), [leaving, setLeaving] = useState(false);
-  useEffect(() => {
+  useEffect(() => { // expires_at is by this phone's clock, which may be hours away from the server's
     if (!code) return;
     const id = window.setTimeout(() => setCode(null), Math.max(0, code.expires_at - Date.now()));
     return () => clearTimeout(id);
@@ -32,7 +33,7 @@ export function ThisDevice({ tripId, me, onLeft }: { tripId: string; me: Me; onL
       ) : (
         <>
           <p className="small">{t("Use the trip on another phone or computer too, or from your iPhone’s home screen: that asks for a code once.")}</p>
-          <button type="button" className="btn" disabled={add.busy} onClick={async () => setCode(await add.run(api.code))}>{t("Show a code")}</button>
+          <button type="button" className="btn" disabled={add.busy} onClick={async () => { const c = await add.run(api.code); if (c) setCode({ ...c, expires_at: Date.now() + CODE.ttlMs }); }}>{t("Show a code")}</button>
         </>
       )}
       <Wrong text={add.problem} />

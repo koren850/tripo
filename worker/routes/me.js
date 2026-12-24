@@ -9,14 +9,16 @@ import { isLangCode } from "../../lib/shared.js";
 import { signOutCookie } from "../auth.js";
 import { newCode, sha256 } from "../tokens.js";
 import { endSessions, keepCode, sessionOf } from "../trip/people.js";
+import { callerNow } from "./doc.js";
 import { answer, readBody } from "./people.js";
 
 /** @typedef {import("../../lib/schema.js").Ctx & {saveCode: (c: {hash: string, tripId: string, personId: string, expiresAt: number}) => Promise<void>}} MeCtx */
 
 /** @type {import("../../lib/schema.js").Routes} */
 export const routes = {
-  "POST me": async (req, { db, actor, broadcast }) => {
-    const lang = (await readBody(req))?.lang;
+  "POST me": async (req, ctx) => {
+    const lang = (await readBody(req))?.lang, { actor, error: gone } = callerNow(ctx), { db, broadcast } = ctx;
+    if (gone) return gone;
     if (!actor.sessionId) return answer(fail("forbidden"));
     if (!isLangCode(lang)) return answer(fail("invalid_argument", "lang: a language code"));
     db.run("UPDATE people SET lang = ? WHERE id = ?", lang, actor.id);

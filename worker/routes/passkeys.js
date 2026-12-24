@@ -16,7 +16,7 @@ async function readAnswer(req) {
   try { const b = JSON.parse(text); return b?.response && typeof b.response === "object" ? b : null; } catch { return null; }
 }
 const REFUSED = "the passkey was not accepted: try again";
-const tell = (ctx, sids = []) => { if (sids.length) ctx.broadcast({ type: "kick", sids }); ctx.broadcast({ type: "people" }, (c) => c.people); };
+const tell = (ctx, sids = []) => { if (sids.length) ctx.broadcast({ type: "kick", sids }); ctx.broadcast({ type: "people" }, (c) => c.people || c.personId === ctx.actor.id); }; // their other devices too: those have to show the passkey now
 /** The session asking, read now. A connector or import token has none. */
 const mine = ({ db, actor }) => (actor.sessionId ? sessionOf(db, actor.sessionId) : null);
 /** Why it may not create a passkey: an owner has to confirm first, for anyone else it is not theirs to have. */
@@ -35,7 +35,9 @@ export const routes = {
     return answer(createOptions(db, req, { prefix: params.tripId, person, sessionId: session.id, replace: why === "enroll", now }));
   },
   "POST passkeys": async (req, ctx) => {
-    const b = await readAnswer(req), { db, now, actor } = ctx;
+    const b = await readAnswer(req), { db, now, actor } = ctx, asks = mine(ctx);
+    // Before the challenge is used up: after "passkey_needed" the app asks for the passkey and sends the same answer again.
+    if (!asks || !mayCreatePasskey(asks.person, asks.session, now)) return answer(refusal(asks));
     const challenge = b && actor.sessionId && takeChallenge(db, b.response, { purpose: "create", sessionId: actor.sessionId, now });
     const key = challenge && await checkCreated(req, b.response, challenge);
     if (!key) return answer(fail("invalid_argument", REFUSED));

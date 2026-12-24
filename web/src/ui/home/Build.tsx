@@ -71,6 +71,8 @@ export function Build({ plan, onBack, onHome, onMade }: { plan: Plan; onBack: ()
     copyNote.drop(made.current!.id);
     setStep("done");
   });
+  /** The passkey was refused, or its answer got lost: go on only if this device has an owner's rights by now. */
+  const perhaps = async () => { if ((await myTrips())?.some((x) => x.id === made.current!.id && x.role === "owner")) fill(); };
   useEffect(() => { make(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (step !== "filling" || problem) return;
@@ -100,7 +102,7 @@ export function Build({ plan, onBack, onHome, onMade }: { plan: Plan; onBack: ()
     <section className="step">
       <h1 ref={head} tabIndex={-1}>{t("“{title}” is ready", { title: plan.trip.name })}</h1>
       <p className="lead">{t("One last step: make your key to it.")}</p>
-      <PasskeyCard need="create" tripId={made.current!.id} onDone={fill} later={plan.fill ? undefined : go} />
+      <PasskeyCard need="create" tripId={made.current!.id} onDone={fill} onUnsure={perhaps} later={plan.fill ? undefined : go} />
     </section>
   );
   if (step === "done" && result) return (

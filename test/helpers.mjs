@@ -125,6 +125,8 @@ export async function keyDevice(who, { verified = true, ...o } = {}) {
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: verified, automaticPresenceSimulation: true } });
   return Object.assign(d, {
     verified: (yes) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: yes }),
+    /** The device has no such passkey any more. */
+    lose: (credential) => cdp.send("WebAuthn.removeCredential", { authenticatorId, credentialId: credential.credentialId }),
     keys: async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials,
     /** The same passkey on this device, as a password manager brings it along. Those don't count their uses, this one
      *  does, so it always starts above what the server has seen: a count that goes back is refused as a copied key. */

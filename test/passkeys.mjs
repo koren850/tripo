@@ -72,14 +72,26 @@ await A2.clickText(".people button", /Add a passkey/); await A2.until(() => !!do
 if (await A2.count(".pdialog")) await A2.clickText(".pdialog button", /Check my passkey/);
 await A2.clickText(".people button", /Create the passkey/);
 ok("a device that has the passkey already is not given a second one for nothing", await A2.has(".people .pwrong"), await A2.text(".people .pwrong"));
+// (As with a security key: the new passkey goes somewhere else than the first. The virtual device holds one after the other.)
+await A2.clickText(".people button", /Add a passkey/); await A2.until(() => [...document.querySelectorAll(".people button")].some((b) => /Create the passkey/.test(b.textContent)));
+await A2.lose(key);
+await checkedAgo({ owner: { key: { id: mine[0].id } } }, 6 * 60_000);
+await A2.clickText(".people button", /Create the passkey/);
+ok("the last check got too old while the new one was made: it is asked for", await A2.has(".pdialog"));
+const [fresh] = await A2.keys(); await A2.lose(fresh); await A2.bring(key); await A2.clickText(".pdialog button", /Check my passkey/);
+ok("…and the new passkey is saved, not lost", await until(async () => (await call(A2, "GET", `${at}/passkeys`)).body.length === 2), await A2.text(".people .pwrong"));
 
 // 6. The phone is lost: the host's invitation lets Anna make a new passkey, and everything older ends.
 const h = await freshHost(), back = must(await h.post(`/api/trips/${trip.id}/owner-link`, { person: (await me(A)).id }));
 const N = await owner("Anna's new phone");
+await checkedAgo({ owner: { key: { id: mine[0].id } } }, 6 * 60_000); // …while one of her old devices is asked for the passkey
+await people(A); await row(A, "Ben"); await A.clickText(".pbody button", /^Remove…/); await A.clickText(".pbody button", /^Remove Ben$/);
+ok("an old device is asked for the passkey", await A.has(".pdialog"));
 await press(N, back.join); await lands(N);
 ok("an owner's new invitation asks for a new passkey", (await me(N)).passkey === "create" && (await me(N)).role === "viewer");
 await dialog(N, /Create my passkey/);
 ok("…with it Anna is the owner again", await until(async () => (await me(N)).role === "owner"));
+ok("…the question on the old device goes with its sign-in", await A.has(".getin") && await A.gone(".pdialog"));
 ok("…and her old devices are out", (await call(A, "GET", `${at}/docs`)).status === 401 && (await call(A2, "GET", `${at}/docs`)).status === 401);
 const O = await owner("someone with the old phone");
 await O.bring(key);

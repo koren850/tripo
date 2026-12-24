@@ -6,7 +6,7 @@ import { HEAD, STYLE, TRIPO } from "./look.js";
 import { LIMITS, actingRole, cookieName, fail, parseToken } from "../lib/schema.js";
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
 import { checkAnswer } from "./passkeys.js";
-import { clearCookie, newToken, readCookie, sameSite, setCookie, sha256 } from "./tokens.js";
+import { clearCookie, newToken, randomText, readCookie, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
 import { packOf } from "./packs.js";
 import { OWNER_MS, addPerson, endSessions, importOwner, liveInvite, logAccess, personOf, sessionOf, takeCode } from "./trip/people.js";
 /**
@@ -148,24 +148,34 @@ export async function signInWithPasskey(req, { db, tripId, response, challenge, 
 /**
  * GET and HEAD show a page and change nothing, so a preview uses nothing up. POST (the page's button) counts the use and
  * makes the session in one transaction, then goes to the trip. `db: null` stands for a trip that doesn't exist, which
- * answers like any link that doesn't work. @param {Request} req
+ * answers like any link that doesn't work.
+ * Pressed twice, or sent again because the answer got lost, the form signs the same device in again: it holds a random
+ * `once`, and the session's secret is made of that and the invitation's. @param {Request} req
  * @param {{db: DB | null, tripId: string, secret: string, now: number, broadcast?: Broadcast, env?: any}} o
  */
 export async function join(req, { db, tripId, secret, now, broadcast, env }) {
   if (!["GET", "HEAD", "POST"].includes(req.method)) return new Response(null, { status: 405, headers: { Allow: "GET, HEAD, POST" } });
   const hash = await sha256(secret), show = async (kind, o) => joinPage(req, db, kind, o, db && o.known !== false ? await packOf(env, visitorLang(db, req)) : {});
-  if (!db || !liveInvite(db, hash, now)) return show("dead", { known: !!db?.all("SELECT 1 FROM invites WHERE token_hash = ?", hash).length });
-  if (req.method !== "POST") return show("invite", { invite: liveInvite(db, hash, now) });
+  const go = (cookie) => new Response(null, { status: 303, headers: { Location: `/t/${tripId}/`, "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) } });
+  // People open the link in their chat again, as if it were the trip's address: on a device that is in already, it is.
+  const dead = async () => {
+    const i = /** @type {any} */ (db?.all("SELECT person_id FROM invites WHERE token_hash = ?", hash)[0]), at = i && await deviceSession(db, req, { tripId, now });
+    return at && (!i.person_id || i.person_id === at.person.id) ? go() : show("dead", { known: !!i });
+  };
+  if (!db) return dead();
+  if (req.method !== "POST") { const invite = liveInvite(db, hash, now); return invite ? show("invite", { invite }) : dead(); }
   if (!sameSite(req)) return Response.json(fail("bad_origin"), { status: 403 });
   if (!(Number(req.headers.get("Content-Length") || 0) <= 5000)) return Response.json(fail("too_large"), { status: 413 });
-  const name = (await req.formData().catch(() => null))?.get("name");
-  const here = await deviceSession(db, req, { tripId, now }), { token, hash: sessionHash } = await newToken(tripId);
-  const go = (cookie) => new Response(null, { status: 303, headers: { Location: `/t/${tripId}/`, "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) } });
+  const form = await req.formData().catch(() => null), name = form?.get("name"), once = form?.get("once");
+  const here = await deviceSession(db, req, { tripId, now });
+  const { token, hash: sessionHash } = await newToken(tripId, typeof once === "string" && /^[\w-]{32}$/.test(once) ? await secretFrom(`${secret} ${once}`) : undefined);
 
   // From here nothing waits: the invitation is read again and used in one transaction.
   const r = db.tx(() => {
-    const i = liveInvite(db, hash, now);
+    const i = liveInvite(db, hash, now), before = /** @type {any} */ (db.all("SELECT id, revoked_at FROM sessions WHERE token_hash = ?", sessionHash)[0]);
+    if (before && sessionOf(db, before.id)) return { sids: null }; // this very form was sent before
     if (!i) return { page: "dead" };
+    if (before) return { page: "invite", invite: i }; // …and signed out since: a new form
     if (here && (i.person_id ? i.person_id === here.person.id && !i.enroll : true)) return { already: true };
     /** @type {Person | Failure | undefined} */
     const p = i.person_id ? personOf(db, i.person_id) : addPerson(db, { by: { id: "", name: "" }, now, name, role: i.role, lang: visitorLang(db, req), action: "joined" });
@@ -178,9 +188,10 @@ export async function join(req, { db, tripId, secret, now, broadcast, env }) {
     if (i.enroll && p.owner_until) db.run("UPDATE people SET owner_until = ? WHERE id = ?", Math.max(p.owner_until, now + OWNER_MS), p.id);
     return { sids: openSession(db, req, { person: p, hash: sessionHash, here, now, enroll: i.enroll }) };
   });
-  if (r.page) return show(r.page, { ...r, known: true, typed: name });
+  if (r.page === "dead") return dead();
+  if (r.page) return show(r.page, { ...r, typed: name });
   if (r.already) return go();
-  announce(broadcast, r.sids);
+  if (r.sids) announce(broadcast, r.sids);
   return go(setCookie(cookieName(tripId), token));
 }
 
@@ -211,7 +222,7 @@ function joinPage(req, db, kind, { invite, known = true, problem, typed } = /** 
   if (kind === "invite") {
     config = JSON.parse(/** @type {any} */ (db.all("SELECT data FROM docs WHERE col = 'trip' AND id = 'config' AND deleted = 0")[0])?.data || "{}");
     const title = config.local?.[lang]?.title || config.title || config.local?.[lang]?.city || config.city, p = invite.person_id && personOf(db, invite.person_id);
-    body = `<h1>${p ? t(HELLO, { name: p.name }) : t(INVITED)}</h1><p>${title ? `<strong>${esc(title)}</strong><br>` : ""}${p ? t(ONCE) : ""}</p><form method="post">${p ? "" : `<label for="name">${t(YOUR_NAME)}</label>
+    body = `<h1>${p ? t(HELLO, { name: p.name }) : t(INVITED)}</h1><p>${title ? `<strong>${esc(title)}</strong><br>` : ""}${p ? t(ONCE) : ""}</p><form method="post"><input type="hidden" name="once" value="${randomText()}">${p ? "" : `<label for="name">${t(YOUR_NAME)}</label>
 <input id="name" name="name" required maxlength="40" autocomplete="given-name" autofocus aria-describedby="hint" value="${esc(typeof typed === "string" ? typed.slice(0, 80) : "")}"${problem ? ' aria-invalid="true"' : ""}>
 <p id="hint"${problem ? ' class="bad" role="alert"' : ""}>${t(problem || SEEN)}</p>`}<button>${t(JOIN)}</button></form>`;
   }

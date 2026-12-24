@@ -325,9 +325,10 @@ export function makeInvite(db, { by, now, tokenHash, person, role, days = LIMITS
   });
 }
 
-/** @param {DB} db @param {{by: Who, now: number, id: string}} o @returns {{ok: true} | Failure} */
+/** Only one that still works: one that was just used lets nobody in any more, and cancelling it would say that nobody came in.
+ *  @param {DB} db @param {{by: Who, now: number, id: string}} o @returns {{ok: true} | Failure} */
 export function endInvite(db, { by, now, id }) {
-  const i = /** @type {any} */ (db.all("SELECT i.person_id, p.name FROM invites i LEFT JOIN people p ON p.id = i.person_id WHERE i.id = ? AND i.revoked_at IS NULL", id)[0]);
+  const i = /** @type {any} */ (db.all("SELECT i.person_id, p.name FROM invites i LEFT JOIN people p ON p.id = i.person_id WHERE i.id = ? AND i.revoked_at IS NULL AND i.expires_at > ? AND i.uses < i.max_uses", id, now)[0]);
   if (!i) return fail("not_found");
   return db.tx(() => {
     db.run("UPDATE invites SET revoked_at = ? WHERE id = ?", now, id);

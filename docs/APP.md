@@ -12,6 +12,7 @@ How the React app in `web/src/` keeps, sends and shows a trip, and the names in 
 4. Saved: the edit leaves the outbox. If later edits of the same guarded text wait, they get the new version as their base. Otherwise a person's own first edit would refuse their second.
 5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an import runs, and until an owner has used the passkey (`held` in `sync.ts`).
 6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a conflict, both texts are shown.
+   After a 403 the app first asks what this person may do now. If they became an owner on another device, the edit waits until they have shown the passkey here. If what they may do changed while the request was on its way, the edit is sent once more.
 
 - `x-base-version: 0` tells the server: someone changed this text after the person began to write. (In the outbox that is `CHANGED`, because 0 is also the trip info that nobody has written yet.) See [conflicts](CONTRACTS.md#two-people-change-the-same-text).
 - Undoing a delete that is on its way waits in the outbox too (kind `restore`). It looks for the delete in the history and restores the version before it. So it also works after a restart of the app.
@@ -53,6 +54,7 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
 | `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
 | `assistant` | Whether an assistant is connected |
+| `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
 | `locOn` | "Where am I" was on |
 | `drafts` | What was typed in the place form and not saved, by person and place. Only the person who wrote it gets it back. At most 8 each, for 30 days |
