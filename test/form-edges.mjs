@@ -207,7 +207,7 @@ await edit("pastelaria");
 await A.has("#f-draft");
 await save();
 await A.gone("#f");
-await sleep(1500);
+await until(async () => (await place("pastelaria")).tr?.ru?.tips === "Черновик");
 let d = await place("pastelaria");
 ok(
   "a draft written in another language is saved in that language, and the original stays",
@@ -237,7 +237,7 @@ await p.fill("#f-hours", "Open from nine");
 await switched("ru");
 await save();
 await A.gone("#f");
-await sleep(1500);
+await until(async () => (await place("pastelaria")).hours === "Open from nine");
 d = await place("pastelaria");
 ok(
   "a form that was opened in English saves English, whatever language the app is in by then",
@@ -251,7 +251,7 @@ await A.has("#bt");
 await p.fill("#bt", "English plan");
 await switched("ru");
 await A.click("#bf .primary");
-await sleep(1500);
+await until(async () => (await get(t, "trip", "brief"))?.data.text === "English plan");
 const brief = (await get(t, "trip", "brief")).data;
 ok(
   "trip info that was opened in English saves English, whatever language the app is in by then",

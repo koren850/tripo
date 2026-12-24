@@ -20,14 +20,11 @@ let choices = 0;
 let openNow: { id: string | null; change: (add: Change) => void } | null = null;
 
 /** Why a photo didn't arrive, in words. */
-function mainPhotoProblem(code?: string) {
+function photoProblem(code?: string) {
   if (code === "too_large") return t("That photo is too large");
   if (code === "offline") return t("You’re offline. Add the photo later.");
   return t("Upload failed");
 }
-/** The same for a photo of the gallery. */
-const galleryProblem = (code?: string) =>
-  code === "offline" ? t("You’re offline. Add the photo later.") : t("Upload failed");
 
 /** Choosing, uploading and removing the photos of the open form. The photos themselves are part of its values. */
 export function usePhotoUploads({
@@ -119,7 +116,7 @@ export function usePhotoUploads({
       setMainMessage(t("Photo uploaded ✓"));
     } catch (e: any) {
       if (choice !== lastChoice.get(id) || arrivedLate(null)) return;
-      setMainMessage(mainPhotoProblem(e?.code));
+      setMainMessage(photoProblem(e?.code));
     } finally {
       setUploading((running) => running - 1);
     }
@@ -144,7 +141,7 @@ export function usePhotoUploads({
           if (!arrivedLate((old) => ({ ...old, imgs: withPhoto(old.imgs) }))) setImgs(withPhoto);
         } catch (e: any) {
           if (arrivedLate(null)) return;
-          setGalleryMessage(galleryProblem(e?.code));
+          setGalleryMessage(photoProblem(e?.code));
           return;
         }
       }

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Plugin } from "vite";
-import { shortHash, walk } from "./files";
+import { shortHash, walk } from "./files.ts";
 
 /** The ready-made translations are left out: each phone keeps only its own, see web/src/i18n/packs.ts. */
 const TRANSLATION = /^\/assets\/lang(s|-[\w-]+)\.json$/;

@@ -235,7 +235,7 @@ function Editor({ id, startOver }: { id: string | null; startOver: () => void })
   const saveEdit = (placeId: string) => {
     const stored = useApp.getState().places.get(placeId);
     // A place that isn't there: a new one that was refused takes the change along to "Not saved"; for one that was deleted, the form keeps it.
-    const refused = !stored && useApp.getState().rejected.some((r) => r.kind === "create" && r.id === placeId);
+    const refused = useApp.getState().rejected.some((r) => r.kind === "create" && r.id === placeId);
     if (!stored && !refused) {
       toast(t("That place was deleted on another phone, so your change wasn’t saved."));
       return;

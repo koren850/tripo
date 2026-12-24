@@ -5,7 +5,7 @@ import { LIMITS, actingRole, cookieName, fail, parseToken } from "../lib/schema.
 import { DAY_MS } from "../lib/util.js";
 import { NAME_PROBLEMS, joinPage, visitorLang } from "./join-page.js";
 import { checkAnswer } from "./passkeys.js";
-import { clearCookie, newToken, readCookie, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
+import { bearerOf, clearCookie, newToken, readCookie, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
 import { packOf } from "./packs.js";
 import {
   OWNER_MS,
@@ -43,7 +43,7 @@ const TOUCH_MS = 15 * 60_000; // how often a device's last use is written down
  */
 export async function authenticate(db, req, { tripId, now }) {
   const { pathname } = new URL(req.url);
-  const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "")?.[1];
+  const bearer = bearerOf(req);
   const secretOf = (token) => {
     const parsed = parseToken(token);
     return parsed?.tripId === tripId ? parsed.secret : null;

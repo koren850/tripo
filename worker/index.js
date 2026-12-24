@@ -5,7 +5,7 @@ import { SLUG, cookieName, parseToken } from "../lib/schema.js";
 import { renewCookie } from "./auth.js";
 import { secure } from "./headers.js";
 import { answer, refuse } from "./http.js";
-import { readCookie, sameSite } from "./tokens.js";
+import { bearerOf, readCookie, sameSite } from "./tokens.js";
 
 export { Trip } from "./trip/object.js";
 export { Registry } from "./registry.js";
@@ -92,7 +92,7 @@ async function route(req, env) {
 
   if (top === "mcp") {
     // a token, never a cookie: other sites can't misuse it
-    const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "")?.[1];
+    const bearer = bearerOf(req);
     const token = parseToken(bearer || tokenIn(second));
     return token ? tripOf(env, token.tripId).fetch(req) : refuse("unauthorized");
   }

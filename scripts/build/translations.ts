@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { shortHash } from "./files";
+import { shortHash } from "./files.ts";
 
 /** root: the folder of the repo. */
 export function readyTranslations(root: string): Plugin {

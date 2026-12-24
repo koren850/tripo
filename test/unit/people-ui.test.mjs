@@ -44,6 +44,12 @@ test("any word can be searched, also one that every object has", () => {
   for (const q of ["constructor", "__proto__ coffee"])
     assert.equal(score({ name: "Café", cat: "food" }, parseQuery(q)), 0);
 });
+test("a keyword that is the typed word counts more than one that only means the same", () => {
+  const found = (tag, typed) => score({ name: "Place", cat: "food", tags: [tag] }, parseQuery(typed));
+  assert.ok(found("coffee", "coffee") > found("cafe", "coffee"));
+  assert.equal(found("cafe", "coffee"), found("espresso", "coffee"), "both only mean the same");
+  assert.ok(found("bar", "bars") > found("drinks", "bars"), "one or many is the same word");
+});
 test("names come from the roster; someone who isn't in it is not shown", () => {
   assert.equal(nameOf("p2"), "Ben");
   assert.equal(nameOf(null), undefined);

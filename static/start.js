@@ -8,12 +8,12 @@
 
   /** Counts this failure and answers how many came before it. */
   function countFailure() {
-    var before = WAITS.length;
+    var before;
     try {
       before = Number(sessionStorage.getItem(KEY)) || 0;
       sessionStorage.setItem(KEY, String(before + 1));
     } catch (e) {
-      /* no storage: not by itself, or it might never end */
+      before = WAITS.length; // nothing can be counted: not by itself, or it might never end
     }
     return before;
   }

@@ -425,6 +425,7 @@ test("sockets: changes to everyone, people only to those who show them, and out 
   says(await t.api(t.owner, "POST", "people", { name: "Eva", role: "viewer" }), 403, "read_only");
   assert.equal(ok(await t.api(t.owner, "GET", "docs")).status, "archived");
   ok(await t.api(dan, "POST", "me", { lang: "de" })); // your own access still works
+  ok(await t.api(dan, "POST", "me/%63ode", {})); // also when the path is written in another way
   says(await host.call("PATCH", `/api/trips/${t.id}`, { status: "deleted" }), 400, "invalid_argument"); // only DELETE, which asks for the passkey
 
   ok(await host.call("DELETE", `/api/trips/${t.id}`));

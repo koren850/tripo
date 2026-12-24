@@ -149,7 +149,7 @@ function request(op: Op, body: Data | undefined): Promise<Response> {
 
 /** Whether this is our API's answer to the edit. It isn't when the server is busy, nor from a captive portal, a proxy or a
  *  firewall's page: then keep the edit and try again later. */
-function isAnswer({ ok, status }: Response, answer: Answer | null): answer is Answer {
+export function isAnswer({ ok, status }: Response, answer: Answer | null): answer is Answer {
   if (ok) return !!answer?.ok;
   if (!answer?.error) return false;
   if (status === 401 || status === 410 || status === 429) return false;

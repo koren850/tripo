@@ -46,7 +46,7 @@ export function SaveBar({
   const t = useT();
   if (asking)
     return (
-      <div className="formbar">
+      <div className="formbar" key="asking" /* a bar of its own, so that "Keep" gets the focus */>
         <span role="alert">{t("Throw away what you typed?")}</span>
         <button type="button" className="btn" autoFocus onClick={() => ask(false)}>
           {t("Keep")}

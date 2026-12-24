@@ -61,3 +61,6 @@ export function sameSite(req) {
   if (origin) return origin === new URL(req.url).origin;
   return !from || from === "same-origin";
 }
+
+/** The token of an "Authorization: Bearer …" header, or undefined. @param {Request} req */
+export const bearerOf = (req) => /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "")?.[1];

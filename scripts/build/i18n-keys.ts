@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { walk } from "./files";
+import { walk } from "./files.ts";
 
 /** A text in double quotes. Its one group is what is between them, with \" and the like as they are written. */
 const QUOTED = String.raw`"((?:[^"\\]|\\.)*)"`;

@@ -56,7 +56,7 @@ export const ROUTES = table(
 );
 /** What still works in an archived trip, and during an import, though it is not a GET: reading, your own access, and
  *  taking access away. The store refuses every change of a document then, whoever asks. */
-const ALWAYS = [
+const WORKS_WHEN_LOCKED = new Set([
   "POST pack",
   "POST me",
   "DELETE me",
@@ -69,8 +69,7 @@ const ALWAYS = [
   "DELETE people/:id",
   "POST people/:id/signout",
   "DELETE invites/:id",
-];
-const WORKS_WHEN_LOCKED = new RegExp(`^(${ALWAYS.map((route) => route.replace(":id", "[^/]+")).join("|")})$`);
+]);
 
 /** One trip. Cloudflare makes the object when a request for its id comes, and lets it sleep when none do: nothing that
  *  matters may be only in memory. */
@@ -148,16 +147,15 @@ export class Trip extends DurableObject {
     const found = match(ROUTES, req.method, path);
     if (found === "bad") return refuse("bad_path");
     if (!found) return refuse("not_found");
-    const refused = this.refusal(req, ctx, path, status);
+    const refused = this.refusal(req, ctx, found.key, status);
     if (refused) return answer(refused);
     const res = await found.handler(req, { ...ctx, params: { ...found.params, tripId: this.tripId } });
     return this.withRenewedCookie(req, ctx.actor, res);
   }
 
   /** Why this request may not go on to its route: too many of them, or the trip takes no changes. Null: it may. It is
-   *  counted before the trip's state is looked at. @param {Request} req @param {Ctx} ctx @param {string} path @param {string} status */
-  refusal(req, { db, actor, now }, path, status) {
-    const route = `${req.method} ${path}`;
+   *  counted before the trip's state is looked at. @param {Request} req @param {Ctx} ctx @param {string} route its key, "GET activity" @param {string} status */
+  refusal(req, { db, actor, now }, route, status) {
     const who = actor.sessionId || actor.id;
     const isSearch = route === "GET activity" && /[?&](q|who|kind)=[^&]/.test(new URL(req.url).search);
     if (isSearch && this.tooMany("search", who, now)) return fail("rate_limited");
@@ -166,7 +164,7 @@ export class Trip extends DurableObject {
     const isImporting = !!getMeta(db, "importing");
     const isLocked = status !== "active" || isImporting;
     const continuesImport = status === "active" && (route === "POST import" || route === "POST import/token");
-    if (!isLocked || WORKS_WHEN_LOCKED.test(route) || continuesImport) return null;
+    if (!isLocked || WORKS_WHEN_LOCKED.has(route) || continuesImport) return null;
     return fail("read_only", isImporting ? "an import into this trip has not finished" : "this trip is archived");
   }
 

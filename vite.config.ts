@@ -5,9 +5,9 @@ import react from "@vitejs/plugin-react";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { BRAND } from "./lib/brand.js";
-import { i18nKeys } from "./scripts/build/i18n-keys";
-import { offlineManifest } from "./scripts/build/offline-manifest";
-import { readyTranslations } from "./scripts/build/translations";
+import { i18nKeys } from "./scripts/build/i18n-keys.ts";
+import { offlineManifest } from "./scripts/build/offline-manifest.ts";
+import { readyTranslations } from "./scripts/build/translations.ts";
 
 const ROOT = import.meta.dirname;
 

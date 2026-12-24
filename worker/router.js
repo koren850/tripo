@@ -7,15 +7,15 @@ export const table = (...modules) =>
     .flatMap((module) => Object.entries(module))
     .map(([key, handler]) => {
       const [method, path] = key.split(" ");
-      return { method, parts: path.split("/"), handler };
+      return { key, method, parts: path.split("/"), handler };
     })
     .sort((a, b) => a.parts.filter(isName).length - b.parts.filter(isName).length);
 /** Whether a part of a route's path stands for any value, like :id. */
 const isName = (part) => part[0] === ":";
 
-/** The route for a method and path, with its decoded parameters; null: none; "bad": not a well-formed path.
- *  @template H @param {{method: string, parts: string[], handler: H}[]} routes @param {string} method @param {string} path
- *  @returns {{handler: H, params: Record<string, string>} | null | "bad"} */
+/** The route for a method and path: its key ("PATCH doc/:col/:id"), its handler and its decoded parameters; null: none; "bad": not a well-formed path.
+ *  @template H @param {{key: string, method: string, parts: string[], handler: H}[]} routes @param {string} method @param {string} path
+ *  @returns {{key: string, handler: H, params: Record<string, string>} | null | "bad"} */
 export function match(routes, method, path) {
   let sent;
   try {
@@ -27,5 +27,5 @@ export function match(routes, method, path) {
   const route = routes.find((r) => r.method === method && r.parts.length === sent.length && r.parts.every(fits));
   if (!route) return null;
   const named = route.parts.flatMap((part, i) => (isName(part) ? [[part.slice(1), sent[i]]] : []));
-  return { handler: route.handler, params: Object.fromEntries(named) };
+  return { key: route.key, handler: route.handler, params: Object.fromEntries(named) };
 }

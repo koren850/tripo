@@ -34,7 +34,7 @@ import { isLangCode } from "../../lib/shared.js";
 import { ARCHIVED, BATCH, MAX_FILE, cleanDoc, imageType, pack, sha256, unpack } from "../../lib/archive.js";
 import { DAY_MS, isObject } from "../../lib/util.js";
 import { callerNow } from "../http.js";
-import { newToken, randomText, sha256 as sha256OfText } from "../tokens.js";
+import { bearerOf, newToken, randomText, sha256 as sha256OfText } from "../tokens.js";
 import { addBytes, byteLength, countBytes, getMeta, inBudget, newEpoch, setMeta } from "../trip/db.js";
 import { importOwner } from "../trip/people.js";
 
@@ -175,8 +175,6 @@ async function importToken(_req, ctx) {
   return answer({ token, until });
 }
 
-/** The import token of a request, or undefined: then it is the owner's own device. */
-const bearer = (req) => /^Bearer (\S+)$/.exec(req.headers.get("authorization") || "")?.[1];
 /** Part of the object's daily purge. @param {DB} db @param {number} now */
 export function purgeArchive(db, now) {
   for (const k of ["import_token", "exporting"]) if ((getJson(db, k)?.until ?? Infinity) <= now) setMeta(db, k, null);
@@ -190,7 +188,7 @@ export function purgeArchive(db, now) {
  */
 async function importer(req, ctx) {
   const { db, now } = ctx;
-  const secret = parseToken(bearer(req))?.secret;
+  const secret = parseToken(bearerOf(req))?.secret; // no token: it is the owner's own device
   const hash = secret && (await sha256OfText(secret));
   const byToken = () => {
     const person = importOwner(db, hash, now);
@@ -221,7 +219,7 @@ async function importTrip(req, ctx) {
     return takePhotos(db, String(new URL(req.url).searchParams.get("key")), bytes, importerNow);
 
   const body = parseBody(bytes);
-  const hasToken = !!bearer(req);
+  const hasToken = !!bearerOf(req);
   if (body?.step === "cancel") return cancelStep(ctx, body, hasToken);
   if (!body || typeof body.key !== "string" || !KEY.test(body.key))
     return refuse("invalid_argument", "key: the archive's fingerprint");

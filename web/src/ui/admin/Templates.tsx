@@ -23,7 +23,7 @@ function Consequences({ name, places }: { name: string; places: Map<string, Plac
       {t("This replaces the categories, quick filters and search ideas with the template’s. Your places stay.")}{" "}
       {mapChanges &&
         t("It also switches the map to {style}, so phones download the map again.", {
-          style: isTopo ? t("Topographic (trails, contours)") : t("Streets"),
+          style: isTopo ? t("Outdoors") : t("Streets"),
         })}{" "}
       {lost > 0 &&
         t(

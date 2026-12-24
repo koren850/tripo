@@ -203,6 +203,12 @@ test("an old trip moves in with the two scripts: converted, sent, counted", asyn
   assert.equal(imported.code, 0, imported.out);
   assert.doesNotMatch(imported.out, /^NOT/m);
   assert.ok(!imported.out.includes(token));
+  for (const word of ["Bearer", "bearer"])
+    says(
+      await phone().post(`/t/${T.id}/api/import`, begin, { Authorization: `${word} ${token}` }),
+      401,
+      "unauthorized",
+    );
   assert.match(imported.out, new RegExp(`^ok  places: ${PLACES - 1} in the file, ${PLACES - 1} in the trip$`, "m"));
   await live.until((m) => m.type === "epoch");
 

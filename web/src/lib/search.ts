@@ -71,7 +71,7 @@ const SYNONYMS: Record<string, string[]> = {
 };
 
 /** What was typed, ready to compare. words: for each word, everything that counts as it (singular, other words for the same).
- *  The word itself comes first, then its singular (when that is the same: the first of the other words). */
+ *  The word itself comes first. */
 export type Query = { raw: string; words: string[][] };
 /** "pastries" → "pastry", "bars" → "bar". */
 const singular = (word: string) => (word.length > 3 ? word.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : word);
@@ -132,9 +132,9 @@ function searchable(p: Place): Searchable {
 
 /** How well one typed word is found, by the best of all that counts as it; 0: not at all. */
 function wordScore(word: string[], { name, tags, tagText, text }: Searchable) {
-  const [typed, second] = word;
+  const itself = [word[0], singular(word[0])]; // what was typed; the rest of the word's forms are other words for it
   const points = word.map((form) => {
-    if (tags.includes(form)) return form === typed || form === second ? POINTS.ownTag : POINTS.otherTag;
+    if (tags.includes(form)) return itself.includes(form) ? POINTS.ownTag : POINTS.otherTag;
     if (name.includes(form)) return POINTS.name;
     if (tagText.includes(form)) return POINTS.partOfTag;
     return text.includes(form) ? POINTS.text : 0;
