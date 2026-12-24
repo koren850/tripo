@@ -1,0 +1,205 @@
+// What the category editor holds, without a screen: the draft made from the trip's settings, the settings made from the
+// draft, and keys for what is added. The editor itself is ui/CategoryEditor.tsx.
+import {
+  BUILT_IN_QUICK,
+  tripCategories,
+  tripFields,
+  type FieldRule,
+  type Sub,
+  type TripField,
+} from "../../../../lib/shared.js";
+import type { Place } from "../../lib/places";
+import type { Data } from "./merge";
+
+/** A category. about and tr (its translations) have no field in the editor and are saved as they were. */
+export type Category = {
+  key: string;
+  name: string;
+  icon: string;
+  color: string;
+  indoor: boolean;
+  about?: string;
+  subs: Sub[];
+  tr?: unknown;
+};
+/** A quick filter of the trip's own: a place matches by keyword, by sub-category or by a rule on one of its fields. */
+export type Filter = {
+  key: string;
+  emoji: string;
+  label: string;
+  tags?: string[];
+  subs?: string[];
+  field?: FieldRule;
+  tr?: Record<string, string>;
+};
+/** A search idea: its emoji and its word. */
+export type Idea = [emoji: string, word: string];
+/** Everything in the editor. quick: the built-in quick filters that are on. */
+export type Draft = { cats: Category[]; filters: Filter[]; quick: string[]; ideas: Idea[]; fields: TripField[] };
+/** Changes a copy of something in the draft. */
+export type Edit<T> = (copy: T) => void;
+
+/** The search ideas of a trip that has none of its own. */
+const CITY_IDEAS: Idea[] = [
+  ["☕", "coffee"],
+  ["🌇", "view"],
+  ["🍺", "beer"],
+  ["🥟", "local food"],
+  ["🌱", "vegetarian"],
+  ["☔", "rainy day"],
+  ["🆓", "free"],
+  ["📸", "photo"],
+];
+/** Colours for categories without one, in turn. */
+const COLORS = [
+  "#2f5fd0",
+  "#c2461f",
+  "#0b7a69",
+  "#c63c80",
+  "#7a49c2",
+  "#8f6208",
+  "#237433",
+  "#e03131",
+  "#1c7ed6",
+  "#7b5e3b",
+];
+const colorNo = (i: number) => COLORS[i % COLORS.length];
+
+/** The first of `key`, `key_2`, `key_3`… that isn't taken. */
+function freeKey(key: string, taken: Set<string>) {
+  let free = key;
+  for (let i = 2; taken.has(free); i++) free = `${key}_${i}`;
+  return free;
+}
+
+/** The keys that places still use, also of what was removed here before. A new category or field must not get one of those, or it
+ *  would show what was written for the old one. */
+export type UsedKeys = { cats: string[]; subs: string[]; fields: string[]; options: Record<string, string[]> };
+/** Collect them from the trip's places. */
+export function usedKeys(places: Iterable<Place>): UsedKeys {
+  const used: UsedKeys = { cats: [], subs: [], fields: [], options: {} };
+  for (const place of places) {
+    used.cats.push(place.cat);
+    if (place.sub) used.subs.push(place.sub);
+    for (const [key, value] of Object.entries(place.extra || {})) {
+      used.fields.push(key);
+      if (typeof value === "string") (used.options[key] ||= []).push(value);
+    }
+  }
+  return used;
+}
+
+/** A category to add at the end. */
+export function newCategory(cats: Category[], used: UsedKeys, name: string): Category {
+  const taken = new Set([...cats.map((c) => c.key), "stay", "all", "trip", ...used.cats]);
+  return {
+    key: freeKey(`cat${cats.length + 1}`, taken),
+    name,
+    icon: "star",
+    color: colorNo(cats.length),
+    indoor: false,
+    subs: [],
+  };
+}
+/** A sub-category to add. Its key is new among those of all categories. */
+export function newSub(cats: Category[], used: UsedKeys): Sub {
+  const taken = new Set([...cats.flatMap((c) => c.subs.map(([key]) => key)), ...used.subs]);
+  return [freeKey(`sub${taken.size + 1}`, taken), ""];
+}
+/** A place field to add. */
+export function newField(fields: TripField[], used: UsedKeys): TripField {
+  const taken = new Set([...fields.map((f) => f.key), ...used.fields]);
+  return { key: freeKey(`x${taken.size + 1}`, taken), label: "", type: "number" };
+}
+/** An option to add to a choice field. */
+export function newOption(field: TripField, used: UsedKeys): [string, string] {
+  const taken = new Set([...(field.options || []).map(([key]) => key), ...(used.options[field.key] || [])]);
+  return [freeKey(`o${taken.size + 1}`, taken), ""];
+}
+/** A quick filter to add. */
+export function newFilter(filters: Filter[]): Filter {
+  const taken = new Set(filters.map((f) => f.key));
+  return { key: freeKey(`f${taken.size + 1}`, taken), emoji: "⭐", label: "", tags: [] };
+}
+
+/** The draft for the trip's settings. "base: none" means that the settings hold all there is; without it the app's own
+ *  filters and ideas count too. The category of stays can't be edited, so it is left out. */
+export function fromConfig(raw: Data): Draft {
+  const onlyOwn = raw.base === "none";
+  const listOr = <T>(value: unknown, otherwise: T[]) => (Array.isArray(value) ? (value as T[]) : otherwise);
+  const cats = Object.entries(tripCategories(raw))
+    .filter(([key]) => key !== "stay")
+    .map(([key, category], i) => ({
+      key,
+      name: category.name,
+      icon: category.icon,
+      color: category.color || colorNo(i),
+      indoor: category.indoor,
+      about: category.about,
+      subs: category.subs.map((sub) => [...sub] as Sub),
+      tr: category.tr,
+    }));
+  return {
+    cats,
+    filters: structuredClone(listOr<Filter>(raw.filters, [])),
+    quick: listOr<string>(raw.quick, onlyOwn ? [] : [...BUILT_IN_QUICK]),
+    ideas: structuredClone(listOr<Idea>(raw.ideas, onlyOwn ? [] : CITY_IDEAS)),
+    fields: structuredClone(tripFields(raw)),
+  };
+}
+
+const saysNothing = ({ eq, min, max }: FieldRule) =>
+  (eq === undefined || eq === "") && min === undefined && max === undefined;
+/** Without the parts that are undefined, as the server will store it. */
+const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+function categoriesToSave(cats: Category[], raw: Data): Data {
+  const out: Data = {};
+  for (const { key, name, icon, color, indoor, subs, about, tr } of cats)
+    out[key] = {
+      name: name.trim() || key,
+      icon,
+      color,
+      indoor,
+      subs: subs.filter(([, label]) => label.trim()),
+      ...(about ? { about } : {}),
+      ...(tr ? { tr } : {}),
+    };
+  const stay = (raw.categories as Data | undefined)?.stay;
+  if (stay) out.stay = stay;
+  return out;
+}
+/** The fields that have a name, each only with what its type can have. */
+const fieldsToSave = (fields: TripField[]) =>
+  fields
+    .filter((field) => field.label.trim())
+    .map((field) => ({
+      ...field,
+      label: field.label.trim(),
+      options: field.type === "choice" ? (field.options || []).filter(([, label]) => label.trim()) : undefined,
+      unit: field.type === "number" ? field.unit : undefined,
+      cats: field.cats?.length ? field.cats : undefined,
+    }));
+/** The filters that have a name and can find something. fields: those that are saved with them. */
+function filtersToSave(filters: Filter[], fields: { key: string }[]) {
+  const there = new Set(fields.map((field) => field.key));
+  return filters
+    .map((filter) => {
+      const useless = filter.field && (!there.has(filter.field.key) || saysNothing(filter.field));
+      return useless ? { ...filter, field: undefined } : filter;
+    })
+    .filter((filter) => filter.label.trim() && (filter.tags?.length || filter.subs?.length || filter.field));
+}
+
+/** The draft as settings to save, without rows that were left empty. raw: the settings it was made from. */
+export function toConfig(draft: Draft, raw: Data): Data {
+  const fields = fieldsToSave(draft.fields);
+  return {
+    base: "none",
+    categories: categoriesToSave(draft.cats, raw),
+    filters: plain(filtersToSave(draft.filters, fields)),
+    quick: draft.quick,
+    ideas: draft.ideas.filter(([emoji, word]) => emoji.trim() && word.trim()),
+    fields: plain(fields),
+  };
+}
