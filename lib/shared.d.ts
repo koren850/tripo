@@ -29,7 +29,6 @@ export function isDate(s: unknown): boolean;
 export const CONFIG_KEYS: string[];
 export function checkTripConfig(c: unknown): string | null;
 export function checkTripConfigWhole(c: unknown): string | null;
-export function checkPlace(p: unknown, cats?: string[], fields?: TripField[]): string | null;
 /** One of the trip's own place fields (trip/config.fields). options of a choice: [key, label]. cats: only for places of these categories. */
 export type TripField = {
   key: string;
