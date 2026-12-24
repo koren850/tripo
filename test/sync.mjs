@@ -103,7 +103,10 @@ const copyWhenSent = A.p.evaluate((id) => new Promise((yes) => {
   (async function look() {
     const keys = /** @type {string[]} */ (await read(`tm-edits-${id}`, "ops", (s) => s.getAllKeys())).filter((k) => k.startsWith("op:"));
     if (keys.length) waited = true;
-    if (waited && !keys.length) return yes((await read(`tm-${id}`, "kv", (s) => s.get("copy"))).docs.find((/** @type {any} */ d) => d.id === "tasca").data.notes);
+    if (waited && !keys.length) { // the copy, and the single documents beside it (web/src/data/copy.ts)
+      const all = await read(`tm-${id}`, "kv", (s) => s.getAll()), docs = [...all.find((/** @type {any} */ x) => x.docs).docs, ...all.flatMap((/** @type {any} */ x) => x.doc || [])];
+      return yes(docs.filter((/** @type {any} */ d) => d.id === "tasca").sort((/** @type {any} */ a, /** @type {any} */ b) => b.seq - a.seq)[0].data.notes);
+    }
     setTimeout(look, 5);
   })();
 }), t.id);

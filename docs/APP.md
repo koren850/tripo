@@ -25,7 +25,7 @@ Many trips share one address, so everything has the trip's id in its name. An ed
 
 | Name | Holds | Code |
 |---|---|---|
-| `tm-<id>` | The copy of the trip: the records `copy` (documents, `seq`, `epoch`) and `me` (who is signed in) | `web/src/data/sync.ts` |
+| `tm-<id>` | The copy of the trip: the records `copy` (documents, `seq`, `epoch`), `doc:…` (single documents that changed since `copy` was written) and `me` (who is signed in) | `web/src/data/copy.ts`, `web/src/data/sync.ts` |
 | `tm-edits-<id>` | Edits: `op:…` wait to be sent, `no:…` were refused | `web/src/data/outbox.ts` |
 | `tm-gone` | Deleted trips with edits that still wait here, and since when | `web/src/data/here.ts` |
 
