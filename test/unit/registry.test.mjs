@@ -88,6 +88,36 @@ test("the host's second passkey: when the check gets too old while it is made, t
   assert.equal((await setup(r, `${SECRET}-another`)).status, 200);
 });
 
+test("removing a passkey of the host signs out every other device: the one that was lost may be signed in", async () => {
+  const r = install({ SETUP_SECRET: SECRET });
+  const ask = async (cookie, method, path, body) => {
+    const res = await r.fetch(
+      new Request(SITE + path, {
+        method,
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      }),
+    );
+    return { status: res.status, cookie: res.headers.get("Set-Cookie")?.split(";")[0], ...(await res.json()) };
+  };
+  const here = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0];
+  const keys = [softPasskey(), softPasskey()];
+  let userHandle;
+  for (const key of keys) {
+    const options = await ask(here, "POST", "/api/host/passkeys/options", { purpose: "create" });
+    userHandle = options.user.id;
+    assert.equal((await ask(here, "POST", "/api/host/passkeys", { response: key.create(options) })).status, 200);
+  }
+  const options = await ask("", "POST", "/api/passkey/options", {});
+  const lost = (await ask("", "POST", "/api/passkey", { response: keys[1].get(options, { userHandle }) })).cookie;
+  assert.equal((await ask(lost, "GET", "/api/trips")).status, 200);
+  assert.equal((await ask(here, "DELETE", "/api/host/passkeys/nosuchkey")).status, 404);
+  assert.equal((await ask(lost, "GET", "/api/trips")).status, 200, "a refused request signs nobody out");
+  assert.equal((await ask(here, "DELETE", `/api/host/passkeys/${keys[1].id}`)).status, 200);
+  assert.equal((await ask(lost, "GET", "/api/trips")).status, 401);
+  assert.equal((await ask(here, "GET", "/api/trips")).status, 200, "the device that asked stays");
+});
+
 test("making a trip can be repeated when the answer got lost: one trip, and only the newest invitation", async () => {
   const trips = new Map();
   const env = { SETUP_SECRET: SECRET };

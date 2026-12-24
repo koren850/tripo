@@ -364,12 +364,16 @@ const FOR_HOST = {
 };
 /** Asks for the passkey again. @type {HostRoutes} */
 const FOR_FRESH_HOST = {
-  "DELETE api/host/passkeys/:id": (_req, { registry, db, now, params }) => {
+  // Whoever has the device of that passkey may be signed in there still: every other device of the host is signed out too.
+  "DELETE api/host/passkeys/:id": (_req, { registry, db, now, params, currentSession }) => {
     const existing = passkeysOf(db, HOST.id);
     if (!existing.some((key) => key.id === params.id)) return refuse("not_found");
     if (existing.length < 2) return refuse("invalid_argument", "the last passkey can't be removed");
-    db.run("DELETE FROM passkeys WHERE id = ?", params.id);
-    registry.log(now, "host passkey removed");
+    db.tx(() => {
+      db.run("DELETE FROM passkeys WHERE id = ?", params.id);
+      db.run("DELETE FROM sessions WHERE id != ?", currentSession().id);
+      registry.log(now, "host passkey removed");
+    });
     return answer({ ok: true });
   },
   "DELETE api/trips/:id": (_req, ctx) => setStatus(ctx, "deleted"),
