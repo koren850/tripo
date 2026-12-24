@@ -21,19 +21,21 @@ import {
 } from "./offline";
 import { CREDITS, OFFLINE_RULES } from "./provider";
 
-type S = { saved: Saved | null; progress: Progress | null; error: string | null; drawn: boolean };
+type SavedMap = { saved: Saved | null; progress: Progress | null; error: string | null; drawn: boolean };
 /** What this phone has saved of the trip's map, and a save that is running (it goes on when the panel is closed).
  *  drawn: the map has been on screen once, which makes the size a better guess. */
-export const useSavedMap = create<S>(() => ({ saved: null, progress: null, error: null, drawn: false }));
+export const useSavedMap = create<SavedMap>(() => ({ saved: null, progress: null, error: null, drawn: false }));
 let looks = 0;
 /** Look again what is saved. Only the last look counts: one from before "Remove" may answer after it. */
 const reload = async () => {
-  const my = ++looks;
+  const mine = ++looks;
   const saved = await savedMap();
-  if (my === looks) useSavedMap.setState({ saved });
+  if (mine === looks) useSavedMap.setState({ saved });
 };
 
+/** The save that is under way. */
 let running: { stop: AbortController; done: Promise<void> } | null = null;
+/** Why it didn't work, in words. */
 const WHY: Record<SaveError["code"], string> = {
   too_big: tk("This trip’s area is too big to save. The owner can choose a smaller one in the settings."),
   busy: tk("Another tab is saving a map. Wait until it is done."),
@@ -43,6 +45,7 @@ const WHY: Record<SaveError["code"], string> = {
   unsupported: tk("This browser can’t save the map."),
   removed: "", // the person did that, or signed out: nothing to say
 };
+/** Starts saving. */
 function start(area: Area) {
   if (running) return;
   const stop = new AbortController();
@@ -71,10 +74,11 @@ function start(area: Area) {
       running = null;
       release();
       useSavedMap.setState({ progress: null });
-      useApp.setState({});
-    }); // (sw-register.ts waits for it)
+      useApp.setState({}); // (sw-register.ts waits for it)
+    });
   running = { stop, done };
 }
+/** Stops a save, and deletes what is there. */
 async function remove() {
   running?.stop.abort();
   await running?.done; // or a file under way would bring the cache back
@@ -159,7 +163,13 @@ export function OfflinePanel({ area }: { area: Area }) {
   );
 }
 
-/** At the foot of the map, just above the sheet (on a wide screen: beside the list). */
+/** What the button says. "": the map is saved and up to date, which a tick shows. */
+function buttonLabel(progress: Progress | null, saved: Saved | null, fine: boolean) {
+  if (progress) return `${percent(progress)}%`;
+  if (fine) return "";
+  return saved ? t("Update offline map") : t("Save map offline");
+}
+/** The button and who made the map: at the foot of the map, just above the sheet (on a wide screen: beside the list). */
 export default function MapFoot() {
   const t = useT();
   const places = useApp((s) => s.places);
@@ -176,13 +186,7 @@ export default function MapFoot() {
   const can = loaded && area && OFFLINE_RULES.allowed && "caches" in window;
   useBackStep(!!can && open && seen, () => setOpen(false));
   const fine = saved?.state === "saved" && covers(saved, area ?? { ...saved, estBytes: 0 });
-  const label = progress
-    ? `${percent(progress)}%`
-    : fine
-      ? ""
-      : saved
-        ? t("Update offline map")
-        : t("Save map offline");
+  const label = buttonLabel(progress, saved, fine);
   return (
     <div
       className="mapfoot"

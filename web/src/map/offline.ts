@@ -46,13 +46,13 @@ const key = (path: string) => `${ROOT}${PROVIDER}/${path}`;
 /* ---------- one file ---------- */
 /** fetch that gives up after `ms`, or when `signal` says so. */
 async function get(url: string, ms: number, signal?: AbortSignal) {
-  const c = new AbortController();
-  const stop = () => c.abort(signal?.reason);
-  const timer = setTimeout(() => c.abort(new Error("timeout")), ms);
+  const own = new AbortController();
+  const stop = () => own.abort(signal?.reason);
+  const timer = setTimeout(() => own.abort(new Error("timeout")), ms);
   if (signal?.aborted) stop();
   signal?.addEventListener("abort", stop);
   try {
-    const res = await fetch(url, { signal: c.signal });
+    const res = await fetch(url, { signal: own.signal });
     const type = res.headers.get("content-type") || "application/octet-stream";
     const ok = res.ok && !type.includes("text/html"); // (a hotel's or an office's own page: no map file)
     return { status: res.status, ok, buf: ok ? await res.arrayBuffer() : null, type };
@@ -69,25 +69,28 @@ function tileTemplate(): Promise<string> {
   if (!template) {
     const mine = {
       at: Date.now(),
-      url: get(TILE_JSON, 20_000).then((r) => {
-        const url = r.buf && JSON.parse(new TextDecoder().decode(r.buf)).tiles?.[0];
-        if (typeof url !== "string") throw new Error(`tile address: ${r.status}`);
+      url: get(TILE_JSON, 20_000).then(({ buf, status }) => {
+        const url = buf && JSON.parse(new TextDecoder().decode(buf)).tiles?.[0];
+        if (typeof url !== "string") throw new Error(`tile address: ${status}`);
         return url;
       }),
     };
     template = mine;
+    // When that fails, the next tile asks again.
     mine.url.catch(() => {
       if (template === mine) template = null;
-    }); // the next tile asks again
+    });
   }
   return template.url;
 }
+/** From the map host. path: "t/<z>/<x>/<y>", "font/<name>/<letters>" or "sprite/<file>". */
 async function fetchFile(path: string, signal?: AbortSignal) {
   const [kind, ...rest] = path.split("/");
   if (kind === "font" || kind === "sprite") return get(fileUrl(kind, rest.join("/")), 30_000, signal);
+  const [z, x, y] = rest;
   const tile = async () => {
-    const t = await tileTemplate();
-    return get(t.replace("{z}", rest[0]).replace("{x}", rest[1]).replace("{y}", rest[2]), 30_000, signal);
+    const url = await tileTemplate();
+    return get(url.replace("{z}", z).replace("{x}", x).replace("{y}", y), 30_000, signal);
   };
   const res = await tile();
   // An app left open for weeks: the planet it knew is gone from the host.
@@ -109,33 +112,55 @@ export async function mapFile(path: string, signal?: AbortSignal): Promise<Array
 }
 
 /* ---------- which letters a tile's names need ---------- */
-function* fields(u8: Uint8Array, from = 0, to = u8.length): Generator<[number, number, number]> {
-  let i = from;
-  const varint = () => {
-    let v = 0;
-    let m = 1;
-    let b;
+/* A tile is a file in the Mapbox Vector Tile format (https://github.com/mapbox/vector-tile-spec), written as a protobuf:
+   a row of fields, each with a number that says what it is. This reads only as much of it as the names need. */
+/** The numbers of the fields that are read here, by what they are in. */
+const TILE = { layer: 3 };
+const LAYER = { feature: 2, key: 3, value: 4 };
+const FEATURE = { tags: 2 };
+const VALUE = { text: 1 };
+/** How a field's content is written: the last three bits of what stands before it. */
+const WIRE = { varint: 0, eightBytes: 1, withLength: 2, fourBytes: 5 };
+/** A part of a file: from (included) and to (not included). */
+type Part = [from: number, to: number];
+
+/** Reads numbers one after the other. A "varint" has 7 bits in each byte, the lowest first; the top bit says that more
+ *  follow. */
+function reader(bytes: Uint8Array, from: number) {
+  const at = { pos: from, varint };
+  function varint() {
+    let value = 0;
+    let factor = 1;
+    let byte;
     do {
-      b = u8[i++];
-      v += (b & 127) * m;
-      m *= 128;
-    } while (b & 128);
-    return v;
-  };
-  while (i < to) {
-    const tag = varint();
-    const no = Math.floor(tag / 8);
+      byte = bytes[at.pos++];
+      value += (byte & 127) * factor;
+      factor *= 128;
+    } while (byte & 128);
+    return value;
+  }
+  return at;
+}
+/** The fields in a part of a file that have a length (texts, and things made of fields): their number, and where their
+ *  content is. The others are skipped. */
+function* fields(bytes: Uint8Array, [from, to]: Part = [0, bytes.length]): Generator<[number: number, content: Part]> {
+  const read = reader(bytes, from);
+  while (read.pos < to) {
+    const tag = read.varint();
+    const number = Math.floor(tag / 8);
     const wire = tag & 7;
-    if (wire === 0) varint();
-    else if (wire === 1) i += 8;
-    else if (wire === 5) i += 4;
-    else if (wire === 2) {
-      const len = varint();
-      yield [no, i, i + len];
-      i += len;
-    } else return;
+    if (wire === WIRE.varint) read.varint();
+    else if (wire === WIRE.eightBytes) read.pos += 8;
+    else if (wire === WIRE.fourBytes) read.pos += 4;
+    else if (wire === WIRE.withLength) {
+      const length = read.varint();
+      const start = read.pos;
+      yield [number, [start, start + length]];
+      read.pos = start + length;
+    } else return; // damaged
   }
 }
+
 // Scripts MapLibre draws with the phone's own font (Chinese, Japanese, Korean; Indic and South-East Asian): no files.
 const PHONE_FONT =
   /[\u0900-\u109f\u1100-\u11ff\u1700-\u17ff\u1900-\u194f\u19e0-\u1aaf\u1b00-\u1c4f\u2e80-\ua4cf\ua800-\ud7ff\uf900-\ufaff\ufe10-\ufe4f\uff00-\uffef]/;
@@ -152,164 +177,205 @@ export function letterBlocks(text: string, blocks: Set<number>) {
 /** Adds the letter blocks of the names a map in `lang` shows. A tile has names in some 80 languages: reading them all asked
  *  for nearly every alphabet there is (over 50 MB), so only the keys that are shown count (nameIn in source.ts). */
 export function scanTile(buf: ArrayBuffer, blocks: Set<number>, lang: string) {
-  const u8 = new Uint8Array(buf);
-  const dec = new TextDecoder();
+  const bytes = new Uint8Array(buf);
+  const decoder = new TextDecoder();
+  const textAt = ([from, to]: Part) => decoder.decode(bytes.subarray(from, to));
   const shown = new Set(["name", "name:latin", `name:${lang}`, "ref"]);
-  for (const [a, s, e] of fields(u8)) {
-    if (a !== 3) continue; // a layer
+  for (const [number, layer] of fields(bytes)) {
+    if (number !== TILE.layer) continue;
+
+    // 1. What the layer holds. Its features don't write out their keys and values, but say which of these two lists it is.
     const keys: string[] = [];
-    const values: [number, number][] = [];
-    const features: [number, number][] = [];
-    const use = new Set<number>();
-    for (const [b, s2, e2] of fields(u8, s, e)) {
-      if (b === 2) features.push([s2, e2]);
-      else if (b === 3) keys.push(dec.decode(u8.subarray(s2, e2)));
-      else if (b === 4) values.push([s2, e2]);
+    const values: Part[] = [];
+    const features: Part[] = [];
+    for (const [part, content] of fields(bytes, layer)) {
+      if (part === LAYER.feature) features.push(content);
+      else if (part === LAYER.key) keys.push(textAt(content));
+      else if (part === LAYER.value) values.push(content);
     }
-    if (!keys.some((k) => shown.has(k))) continue;
-    for (const [s2, e2] of features)
-      for (const [c, s3, e3] of fields(u8, s2, e2)) {
-        if (c !== 2) continue; // its tags: pairs of (key, value)
-        let i = s3;
-        const next = () => {
-          let v = 0;
-          let m = 1;
-          let b;
-          do {
-            b = u8[i++];
-            v += (b & 127) * m;
-            m *= 128;
-          } while (b & 128);
-          return v;
-        };
-        while (i < e3) {
-          const k = next();
-          const v = next();
-          if (shown.has(keys[k])) use.add(v);
+    if (!keys.some((key) => shown.has(key))) continue;
+
+    // 2. Which values are names that are shown. A feature's tags are pairs of numbers: a key's and a value's place in the list.
+    const names = new Set<number>();
+    for (const feature of features)
+      for (const [part, [from, to]] of fields(bytes, feature)) {
+        if (part !== FEATURE.tags) continue;
+        const read = reader(bytes, from);
+        while (read.pos < to) {
+          const key = read.varint();
+          const value = read.varint();
+          if (shown.has(keys[key])) names.add(value);
         }
       }
-    for (const v of use)
-      if (values[v])
-        for (const [c, s3, e3] of fields(u8, ...values[v]))
-          if (c === 1) letterBlocks(dec.decode(u8.subarray(s3, e3)), blocks);
+
+    // 3. The letters of those.
+    for (const name of names)
+      if (values[name])
+        for (const [part, content] of fields(bytes, values[name]))
+          if (part === VALUE.text) letterBlocks(textAt(content), blocks);
   }
 }
 
 /* ---------- what to save ---------- */
 type Tile = [z: number, x: number, y: number];
-/** The area's tiles, zoom 8 to 14, the middle first. Up to zoom 13 with one more tile all round, so that the screen beyond
- *  the area's edge isn't blank (at zoom 14 the map then shows the tile of zoom 13, a little simpler). */
+/** The tiles to save at one zoom, from x0 to x1 and y0 to y1, and the middle of the area. Up to zoom 13 with one more tile
+ *  all round, so that the screen beyond the area's edge isn't blank (at zoom 14 the map then shows the tile of zoom 13, a
+ *  little simpler). */
+function tilesAt(bounds: Bounds, z: number) {
+  const { x0, x1, y0, y1 } = tileRange(bounds, z);
+  const more = z < OFFLINE.maxZoom ? 1 : 0;
+  const last = 2 ** z - 1;
+  return {
+    x0: Math.max(0, x0 - more),
+    x1: Math.min(last, x1 + more),
+    y0: Math.max(0, y0 - more),
+    y1: Math.min(last, y1 + more),
+    middle: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 },
+  };
+}
+/** The zooms that are saved: 8 to 14. */
+const ZOOMS = Array.from({ length: OFFLINE.maxZoom - OFFLINE.minZoom + 1 }, (_, i) => OFFLINE.minZoom + i);
+/** The area's tiles, zoom by zoom, the middle first. */
 export function areaTiles(bounds: Bounds): Tile[] {
-  const out: Tile[] = [];
-  for (let z = OFFLINE.minZoom; z <= OFFLINE.maxZoom; z++) {
-    const r = tileRange(bounds, z);
-    const pad = z < OFFLINE.maxZoom ? 1 : 0;
-    const max = 2 ** z - 1;
-    const mx = (r.x0 + r.x1) / 2;
-    const my = (r.y0 + r.y1) / 2;
-    const level: Tile[] = [];
-    for (let x = Math.max(0, r.x0 - pad); x <= Math.min(max, r.x1 + pad); x++)
-      for (let y = Math.max(0, r.y0 - pad); y <= Math.min(max, r.y1 + pad); y++) level.push([z, x, y]);
-    out.push(...level.sort((a, b) => Math.hypot(a[1] - mx, a[2] - my) - Math.hypot(b[1] - mx, b[2] - my)));
-  }
-  return out;
+  return ZOOMS.flatMap((z) => {
+    const { x0, x1, y0, y1, middle } = tilesAt(bounds, z);
+    const tiles: Tile[] = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) tiles.push([z, x, y]);
+    const fromMiddle = ([, x, y]: Tile) => Math.hypot(x - middle.x, y - middle.y);
+    return tiles.sort((a, b) => fromMiddle(a) - fromMiddle(b));
+  });
 }
-/** Tiles of each zoom, without listing them (an area can be a whole country). */
-function tileCounts(bounds: Bounds) {
-  const out: number[] = [];
-  for (let z = OFFLINE.minZoom; z <= OFFLINE.maxZoom; z++) {
-    const r = tileRange(bounds, z);
-    const pad = z < OFFLINE.maxZoom ? 1 : 0;
-    const max = 2 ** z - 1;
-    out.push(
-      (Math.min(max, r.x1 + pad) - Math.max(0, r.x0 - pad) + 1) *
-        (Math.min(max, r.y1 + pad) - Math.max(0, r.y0 - pad) + 1),
-    );
-  }
-  return out;
-}
+/** How many tiles each zoom has, without listing them (an area can be a whole country). */
+const tileCounts = (bounds: Bounds) =>
+  ZOOMS.map((z) => {
+    const { x0, x1, y0, y1 } = tilesAt(bounds, z);
+    return (x1 - x0 + 1) * (y1 - y0 + 1);
+  });
+
 /* How big will it be? A zoom 14 tile is 4 KB in the hills and 600 KB in Tokyo, so counting tiles alone was wrong by up to 13
    times. Average KB of a tile at zooms 8 to 14 in a city and in the country (seven areas saved in December 2026), and
    where this area lies between them: from the tiles of it that the map has already shown, else from its size. */
 const CITY_KB = [150, 160, 110, 85, 115, 105, 370];
 const COUNTRY_KB = [225, 165, 90, 50, 24, 11, 7];
-const OTHER_KB = 2700;
+const OTHER_KB = 2700; // letters and icons
 const seen = new Map<string, number>(); // "z/x/y" → bytes, of tiles this map has shown
-function density(bounds: Bounds, zoom14: number) {
-  for (const z of [13, 12, 14, 11]) {
-    const r = tileRange(bounds, z);
-    const sizes: number[] = [];
-    for (const [k, n] of seen) {
-      const [tz, x, y] = k.split("/").map(Number);
-      if (tz === z && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) sizes.push(n / 1000);
-    }
-    if (!sizes.length) continue;
-    const i = z - OFFLINE.minZoom;
-    const kb = Math.max(1, sizes.reduce((a, b) => a + b, 0) / sizes.length);
-    return Math.max(0, Math.min(1.2, Math.log(kb / COUNTRY_KB[i]) / Math.log(CITY_KB[i] / COUNTRY_KB[i])));
+const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
+/** The average KB of this area's tiles at one zoom, of those that were shown; null when none was. */
+function averageSeen(bounds: Bounds, zoom: number) {
+  const { x0, x1, y0, y1 } = tileRange(bounds, zoom);
+  const sizes: number[] = [];
+  for (const [tile, bytes] of seen) {
+    const [z, x, y] = tile.split("/").map(Number);
+    if (z === zoom && x >= x0 && x <= x1 && y >= y0 && y <= y1) sizes.push(bytes / 1000);
   }
-  return Math.max(0, Math.min(1, 1 - Math.log10(zoom14 / 40)));
+  return sizes.length ? sum(sizes) / sizes.length : null;
 }
+/** Where the area lies between the country (0) and a city (1, or a little more). lastCount: its tiles at zoom 14. */
+function density(bounds: Bounds, lastCount: number) {
+  // The zooms that tell most come first.
+  for (const zoom of [13, 12, 14, 11]) {
+    const average = averageSeen(bounds, zoom);
+    if (average === null) continue;
+    const country = COUNTRY_KB[zoom - OFFLINE.minZoom];
+    const city = CITY_KB[zoom - OFFLINE.minZoom];
+    return Math.max(0, Math.min(1.2, Math.log(Math.max(1, average) / country) / Math.log(city / country)));
+  }
+  return Math.max(0, Math.min(1, 1 - Math.log10(lastCount / 40)));
+}
+/** The bytes of an area. counts: its tiles at each zoom. */
 function estimate(bounds: Bounds, counts: number[]) {
-  const d = density(bounds, counts[counts.length - 1]);
+  const dense = density(bounds, counts[counts.length - 1]);
+  const tilesKb = counts.map((count, i) => count * COUNTRY_KB[i] * (CITY_KB[i] / COUNTRY_KB[i]) ** dense);
   // × 0.7: what is on screen first is the middle, the densest part. Measured: between 25% too low and 50% too high.
-  const kb =
-    OTHER_KB + 0.7 * counts.reduce((sum, n, i) => sum + n * COUNTRY_KB[i] * (CITY_KB[i] / COUNTRY_KB[i]) ** d, 0);
+  const kb = OTHER_KB + 0.7 * sum(tilesKb);
   return Math.min(OFFLINE.maxBytes, Math.round(1000 * kb)); // saving stops there
 }
 
 type At = { lat?: number | null; lng?: number | null };
-const inside = ([[s, w], [n, e]]: Bounds, [[S, W], [N, E]]: Bounds) => s >= S && w >= W && n <= N && e <= E;
+/** A box around the places, and about a kilometre more; undefined without any. */
+function boundsAround(places: Iterable<At>): Bounds | undefined {
+  const spots = [...places].filter(
+    (p): p is { lat: number; lng: number } => typeof p.lat === "number" && typeof p.lng === "number",
+  );
+  if (!spots.length) return undefined;
+  const lats = spots.map((p) => p.lat);
+  const lngs = spots.map((p) => p.lng);
+  const more = 0.01;
+  return [
+    [Math.min(...lats) - more, Math.min(...lngs) - more],
+    [Math.max(...lats) + more, Math.max(...lngs) + more],
+  ];
+}
 /** What "Save for offline" would save. One area for now (config.offline, else a box around the places); none for a trip
  *  with neither. More than OFFLINE.maxTiles tiles: too big to save. */
 export function planAreas(places: Iterable<At>, config: { offline?: { bounds: Bounds } | null }): Area[] {
-  let bounds = config.offline?.bounds;
-  if (!bounds) {
-    const ps = [...places].filter(
-      (p): p is { lat: number; lng: number } => typeof p.lat === "number" && typeof p.lng === "number",
-    );
-    if (!ps.length) return [];
-    const lat = ps.map((p) => p.lat);
-    const lng = ps.map((p) => p.lng);
-    const pad = 0.01; // about a kilometre
-    bounds = [
-      [Math.min(...lat) - pad, Math.min(...lng) - pad],
-      [Math.max(...lat) + pad, Math.max(...lng) + pad],
-    ];
-  }
+  const bounds = config.offline?.bounds || boundsAround(places);
+  if (!bounds) return [];
   const counts = tileCounts(bounds);
-  return [{ bounds, tiles: counts.reduce((a, b) => a + b, 0), estBytes: estimate(bounds, counts) }];
+  return [{ bounds, tiles: sum(counts), estBytes: estimate(bounds, counts) }];
 }
 /** Whether what is saved still covers the area (the trip's settings may have changed since). */
-export const covers = (saved: Saved, area: Area) => inside(area.bounds, saved.bounds);
+export function covers(saved: Saved, area: Area) {
+  const [[south, west], [north, east]] = saved.bounds;
+  const [[s, w], [n, e]] = area.bounds;
+  return s >= south && w >= west && n <= north && e <= east;
+}
 
 /* ---------- saving ---------- */
 /** What this phone has saved of a trip's map, or null. */
 export async function savedMap(id = trip): Promise<Saved | null> {
   if (!id || !supported()) return null;
   try {
-    return await (await caches.match(NOTE, { cacheName: cacheName(id) }))!.json();
+    const note = await caches.match(NOTE, { cacheName: cacheName(id) }); // (never creates the cache)
+    return await note!.json();
   } catch {
-    return null;
-  } // (never creates the cache)
+    return null; // nothing saved
+  }
 }
 /** Deletes a trip's saved map (also for a trip this phone lost access to). */
 export const removeMap = async (id = trip) => {
   if (id && supported()) await caches.delete(cacheName(id));
 };
 
+/** So many milliseconds, unless `signal` says to stop. */
 const wait = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((ok, no) => {
+  new Promise<void>((resolve, reject) => {
     const stop = () => {
-      clearTimeout(t);
-      no(signal!.reason);
+      clearTimeout(timer);
+      reject(signal!.reason);
     };
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       signal?.removeEventListener("abort", stop);
-      ok();
+      resolve();
     }, ms);
     signal?.addEventListener("abort", stop, { once: true });
   });
+function outOfSpace(): never {
+  throw new SaveError("no_space");
+}
+/** One file into the cache (or found there). null: letters the host has no file for (404), which the phone's own font
+ *  draws. Any other file must come: the host answers with a tile even where nothing is, so "no" means that it refuses us
+ *  or that the address is wrong, and the map would be blank there. */
+async function saveFile(cache: Cache, path: string, signal?: AbortSignal): Promise<ArrayBuffer | null> {
+  const hit = await cache.match(key(path));
+  if (hit) return hit.arrayBuffer();
+  for (let tries = 0; ; tries++) {
+    signal?.throwIfAborted();
+    const res = await fetchFile(path, signal).catch(() => {
+      signal?.throwIfAborted();
+      return { status: 0, buf: null, type: "" };
+    });
+    if (res.buf) {
+      await cache
+        .put(key(path), new Response(res.buf.slice(0), { headers: { "content-type": res.type } }))
+        .catch(outOfSpace);
+      return res.buf;
+    }
+    if (res.status === 404 && path.startsWith("font/")) return null;
+    if (tries === 2) throw new SaveError(res.status ? "refused" : "offline");
+    await wait(tries ? 5000 : 1000, signal);
+  }
+}
 /** Saves an area's tiles, and the letters and icons they need. Files already saved are not fetched again, so after a break
  *  it goes on where it stopped. Throws SaveError, or the signal's reason when stopped. */
 export async function saveArea(
@@ -328,6 +394,13 @@ export async function saveArea(
     return save(id, area, onProgress, signal, lang);
   });
 }
+/** A city's biggest files, in bytes. */
+const BIG_FILE = 600_000;
+/** Left free by the tiles for the letters, which come after them. */
+const ROOM_FOR_LETTERS = 4_500_000;
+/** After so many files it is written down how far the save is. */
+const NOTE_EVERY = 40;
+/** saveArea, once nothing speaks against it. id: the trip it is for (another one may be opened meanwhile). */
 async function save(
   id: string,
   area: Area,
@@ -362,45 +435,22 @@ async function save(
       .catch(outOfSpace);
   };
 
-  /** One file into the cache (or found there). null: letters the host has no file for (404), which the phone's own font
-   *  draws. Any other file must come: the host answers with a tile even where nothing is, so "no" means that it refuses us
-   *  or that the address is wrong, and the map would be blank there. */
-  const one = async (path: string): Promise<ArrayBuffer | null> => {
-    const hit = await cache.match(key(path));
-    if (hit) return hit.arrayBuffer();
-    for (let tries = 0; ; tries++) {
-      signal?.throwIfAborted();
-      const res = await fetchFile(path, signal).catch((e) => {
-        signal?.throwIfAborted();
-        return { status: 0, buf: null, type: "", why: e };
-      });
-      if (res.buf) {
-        await cache
-          .put(key(path), new Response(res.buf.slice(0), { headers: { "content-type": res.type } }))
-          .catch(outOfSpace);
-        return res.buf;
-      }
-      if (res.status === 404 && path.startsWith("font/")) return null;
-      if (tries === 2) throw new SaveError(res.status ? "refused" : "offline");
-      await wait(tries ? 5000 : 1000, signal);
-    }
-  };
   /** A few at a time. `room`: bytes to leave free for what comes after; false when it ran out of the limit. */
-  const run = async (paths: string[], room: number, each?: (buf: ArrayBuffer) => void) => {
-    let i = 0;
+  const saveAll = async (paths: string[], room: number, each?: (buf: ArrayBuffer) => void) => {
+    let next = 0;
     let fits = true;
     let failed: unknown;
     await Promise.all(
       Array.from({ length: parallel }, async () => {
-        while (i < paths.length && fits && failed === undefined) {
-          // Stop while there is still room for the files under way (a city's biggest are about 600 KB).
-          if (counts.bytes + room + parallel * 600_000 > maxBytes) {
+        while (next < paths.length && fits && failed === undefined) {
+          // Stop while there is still room for the files under way.
+          if (counts.bytes + room + parallel * BIG_FILE > maxBytes) {
             fits = false;
             return;
           }
-          const path = paths[i++];
+          const path = paths[next++];
           try {
-            const buf = await one(path);
+            const buf = await saveFile(cache, path, signal);
             keep.add(key(path));
             if (buf) {
               counts.bytes += buf.byteLength;
@@ -412,7 +462,7 @@ async function save(
           }
           counts.done++;
           onProgress({ ...counts });
-          if (counts.done % 40 === 0)
+          if (counts.done % NOTE_EVERY === 0)
             await note("partial").catch((e) => {
               failed ??= e;
             });
@@ -426,29 +476,28 @@ async function save(
   signal?.throwIfAborted();
   await note("partial");
   try {
-    await run(
-      [".json", ".png", "@2x.json", "@2x.png"].map((x) => `sprite/ofm${x}`),
+    await saveAll(
+      [".json", ".png", "@2x.json", "@2x.png"].map((end) => `sprite/ofm${end}`),
       0,
     );
-    full = await run(
-      tiles.map((t) => `t/${t.join("/")}`),
-      4_500_000,
+    full = await saveAll(
+      tiles.map((tile) => `t/${tile.join("/")}`),
+      ROOM_FOR_LETTERS,
       (buf) => scanTile(buf, letters, lang),
     );
-    const files = FONTS.flatMap((f) => [...letters].map((b) => `font/${f}/${b * 256}-${b * 256 + 255}`));
+    const files = FONTS.flatMap((font) =>
+      [...letters].map((block) => `font/${font}/${block * 256}-${block * 256 + 255}`),
+    );
     counts.total = counts.done + files.length;
-    full = (await run(files, 0)) && full;
+    full = (await saveAll(files, 0)) && full;
   } catch (e) {
     await note("partial").catch(() => {});
     throw e;
   }
   // Left from an area that was saved before.
   for (const req of await cache.keys()) {
-    const p = decodeURI(new URL(req.url).pathname);
-    if (!keep.has(p)) await cache.delete(req);
+    const path = decodeURI(new URL(req.url).pathname);
+    if (!keep.has(path)) await cache.delete(req);
   }
   await note("saved");
-}
-function outOfSpace(): never {
-  throw new SaveError("no_space");
 }
