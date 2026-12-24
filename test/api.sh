@@ -11,13 +11,25 @@ cd "$(dirname "$0")/.." || exit 1
 FAILED=""
 [ $# -gt 0 ] || set -- $(node test/list.mjs api)   # every file in test/api/ that is a test
 for t in "$@"; do
-  # These two also look inside the store, which a running Worker doesn't let them: first on node:sqlite. data.mjs then
-  # starts a small Worker of its own, with a real Durable Object.
-  case $t in data|mcp) echo "── $t, on node:sqlite"; (unset BASE; node "test/api/$t.mjs") || FAILED="$FAILED $t(node:sqlite)";; esac
-  if [ "$t" = data ]; then echo "── $t, in a Durable Object"; (unset BASE; PORT=$PORT node test/api/data.mjs) || FAILED="$FAILED $t"; continue; fi
+  # These two also look inside the store, which a running Worker doesn't let them: first on node:sqlite.
+  case $t in data|mcp)
+    echo "── $t, on node:sqlite"
+    (unset BASE; node "test/api/$t.mjs") || FAILED="$FAILED $t(node:sqlite)"
+  esac
+  # data.mjs then starts a small Worker of its own, with a real Durable Object.
+  if [ "$t" = data ]; then
+    echo "── $t, in a Durable Object"
+    (unset BASE; PORT=$PORT node test/api/data.mjs) || FAILED="$FAILED $t"
+    continue
+  fi
   start "$t"
   echo "── $t"
-  node "test/api/$t.mjs" || { FAILED="$FAILED $t"; tail -40 "$LOG"; [ -z "$TEST_RESULTS" ] || { mkdir -p "$TEST_RESULTS" && cp "$LOG" "$TEST_RESULTS/server-$t.log"; }; }
+  if ! node "test/api/$t.mjs"; then
+    FAILED="$FAILED $t"
+    tail -40 "$LOG"
+    [ -z "$TEST_RESULTS" ] || { mkdir -p "$TEST_RESULTS" && cp "$LOG" "$TEST_RESULTS/server-$t.log"; }
+  fi
   stop
 done
-[ -z "$FAILED" ] && echo "ALL API TESTS PASSED" || { echo "FAILED:$FAILED"; exit 1; }
+if [ -n "$FAILED" ]; then echo "FAILED:$FAILED"; exit 1; fi
+echo "ALL API TESTS PASSED"
