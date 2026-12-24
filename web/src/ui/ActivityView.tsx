@@ -1,13 +1,14 @@
 // Activity: every change by anyone (people and assistants), newest first, with what changed; any earlier version of a
-// place or the brief can be brought back. Entries hold person ids: people have the name they have now, and someone who is
+// place or the trip info can be brought back. Entries hold person ids: people have the name they have now, and someone who is
 // not here any more the one written down at the time. The parts are in activity/.
 import { useEffect, useState } from "react";
 import { nameOf, useRoster } from "../lib/roster";
 import { useApp } from "../data/store";
-import { markSecuritySeen, people, restoreEntry, type Entry } from "../data/sync";
-import { BackBtn } from "./views";
-import { EntryRow, type Authors } from "./activity/EntryRow";
+import { markSecuritySeen, people, type Entry } from "../data/sync";
+import { BackBtn } from "./detail/BackBtn";
+import { EntryRow, subjectOf, type Authors } from "./activity/EntryRow";
 import { allEntries, csvOf, saveCsv } from "./activity/csv";
+import { bringBack } from "./activity/restore";
 import { useActivity } from "./activity/useActivity";
 import { KINDS } from "./activity/words";
 import { field, useT } from "../i18n";
@@ -73,6 +74,46 @@ function authorsFrom(known: KnownPerson[]): Authors {
   };
 }
 
+/** So many names fit as buttons before they fill the screen. */
+const MOST_BUTTONS = 7;
+/** Whose changes to show: a button for each person, or a list to choose from in a large group. */
+function PersonFilter({
+  who,
+  people: everybody,
+  onChoose,
+}: {
+  who: string;
+  people: { id: string; name: string }[];
+  onChoose: (id: string) => void;
+}) {
+  const t = useT();
+  const choices = [{ id: "", name: t("Everyone") }, ...everybody];
+  if (everybody.length > MOST_BUTTONS)
+    return (
+      <select
+        className="asearch"
+        value={who}
+        aria-label={t("Filter by person")}
+        onChange={(e) => onChoose(e.target.value)}
+      >
+        {choices.map(({ id, name }) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    );
+  return (
+    <nav className="seg wide" aria-label={t("Filter by person")}>
+      {choices.map(({ id, name }) => (
+        <button type="button" key={id} aria-pressed={who === id} onClick={() => onChoose(id)}>
+          <bdi>{name}</bdi>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /** The history of the trip, or of one place. */
 export default function ActivityBody() {
   const t = useT();
@@ -94,19 +135,9 @@ export default function ActivityBody() {
 
   const restore = async (entry: Entry) => {
     setRestoring(entry.id);
-    try {
-      await restoreEntry(entry.id);
-      toast(
-        entry.action === "delete"
-          ? t("Brought back {name}", { name: entry.name })
-          : t("Restored {name} to that version", { name: entry.name }),
-      );
-      load();
-    } catch {
-      toast(t("Couldn’t restore"));
-    } finally {
-      setRestoring(null);
-    }
+    await bringBack(entry, subjectOf(entry, authors.nameNow), rows || []);
+    setRestoring(null);
+    load();
   };
   // The owner looking at sign-ins and refused devices: the alert badge is cleared.
   useEffect(() => {
@@ -130,7 +161,12 @@ export default function ActivityBody() {
         <div className="afilters">
           <nav className="seg wide" aria-label={t("Filter by kind")}>
             {KINDS.filter(([key]) => key !== "access" || owner).map(([key, label]) => (
-              <button key={key} aria-pressed={kind === key} onClick={() => useApp.setState({ actKind: key })}>
+              <button
+                type="button"
+                key={key}
+                aria-pressed={kind === key}
+                onClick={() => useApp.setState({ actKind: key })}
+              >
                 {t(label)}
               </button>
             ))}
@@ -145,22 +181,14 @@ export default function ActivityBody() {
               aria-label={t("Search the history…")}
             />
             {owner && (
-              <button className="btn small-btn" onClick={exportCsv}>
+              <button type="button" className="btn" onClick={exportCsv}>
                 {t("Export")}
               </button>
             )}
           </div>
         </div>
       )}
-      {!doc && (
-        <nav className="seg wide" aria-label={t("Filter by person")}>
-          {[{ id: "", name: t("Everyone") }, ...filterBy].map((person) => (
-            <button key={person.id} aria-pressed={who === person.id} onClick={() => setWho(person.id)}>
-              {person.name}
-            </button>
-          ))}
-        </nav>
-      )}
+      {!doc && <PersonFilter who={who} people={filterBy} onChoose={setWho} />}
       {error && <div className="status">{error}</div>}
       {rows && !rows.length && <div className="empty">{t("No changes yet.")}</div>}
       {rows?.map((entry) => (
@@ -174,7 +202,7 @@ export default function ActivityBody() {
         />
       ))}
       {rows && more && (
-        <button className="btn" style={{ width: "100%", marginTop: 8 }} onClick={() => load(rows[rows.length - 1]?.id)}>
+        <button type="button" className="btn older" onClick={() => load(rows[rows.length - 1]?.id)}>
           {t("Older")}
         </button>
       )}

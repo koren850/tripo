@@ -1,0 +1,59 @@
+// Bring back a version from the history, with the same Undo bar that deleting a place has.
+import { docOf } from "../../data/memory";
+import { useApp } from "../../data/store";
+import { db, fetchActivity, restoreEntry, type Entry } from "../../data/sync";
+import { t } from "../../i18n";
+import { byKeyboard } from "../detail/remove";
+import { isMissing, rowOfVersion } from "./versions";
+
+/** How to take a restore back, or null when that can't be done: the version from before is in no row any more. */
+async function wayBack(entry: Entry, rows: Entry[]): Promise<(() => Promise<unknown>) | null> {
+  const { col, doc_id } = entry;
+  const now = docOf(col, doc_id);
+  if (isMissing(now)) return col === "places" ? async () => db.deletePlace(doc_id) : null;
+  const { version } = now!;
+  const isLoaded = rowOfVersion(rows, entry, version);
+  // (not on the screen: older than the pages that are loaded, or left out by a filter)
+  const before =
+    isLoaded ||
+    rowOfVersion(await fetchActivity({ doc: doc_id, limit: 20, imports: 1 }).catch(() => []), entry, version);
+  return before ? () => restoreEntry(before.id) : null;
+}
+
+/** Take it back, unless someone has changed it since: their change stays. */
+async function undo({ col, doc_id }: Entry, name: string, version: number, goBack: () => Promise<unknown>) {
+  const { toast } = useApp.getState();
+  // The button that was pressed goes with the bar: with the keyboard one goes on from the top of the screen.
+  if (byKeyboard()) document.getElementById("back")?.focus();
+  useApp.setState({ undo: null });
+  if ((docOf(col, doc_id)?.version ?? 0) > version) {
+    toast(t("{name} was changed again meanwhile, so it stays as it is", { name }));
+    return;
+  }
+  try {
+    await goBack();
+    toast(t("{name} is as it was before", { name }));
+  } catch {
+    toast(t("That didn’t work. Try again."));
+  }
+}
+
+/** Put the version of a row back. name: of what it is about. rows: the history on the screen. */
+export async function bringBack(entry: Entry, name: string, rows: Entry[]) {
+  const { toast } = useApp.getState();
+  const byKey = byKeyboard();
+  const wasMissing = isMissing(docOf(entry.col, entry.doc_id));
+  try {
+    const goBack = await wayBack(entry, rows);
+    const { action, version } = await restoreEntry(entry.id);
+    if (action === "none") {
+      toast(t("{name} is like that already", { name }));
+      return;
+    }
+    const text = wasMissing ? t("Brought back {name}", { name }) : t("Restored {name} to that version", { name });
+    if (goBack) useApp.setState({ undo: { text, byKey, run: () => undo(entry, name, version, goBack) } });
+    else toast(text);
+  } catch {
+    toast(t("Couldn’t restore"));
+  }
+}

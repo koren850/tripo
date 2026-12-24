@@ -1,13 +1,17 @@
 // One entry of the history: who did what to what, when, what it changed, and the button that brings that version back.
 import type { ReactNode } from "react";
+import { isRtl } from "../../../../lib/shared.js";
 import { ASSISTANT_COLOR, personColor, photosSaid } from "../../lib/places";
 import { own } from "../../lib/own";
 import { mayEdit } from "../../lib/roster";
+import { docOf } from "../../data/memory";
 import { useApp } from "../../data/store";
 import type { Entry } from "../../data/sync";
+import { settingName } from "../admin/save";
 import { Icon } from "../icons";
-import { field, names, t as tt, tk, tn, useT } from "../../i18n";
-import { ACCESS, LABEL, VERB } from "./words";
+import { field, lang, names, t as tt, tk, tn, useT } from "../../i18n";
+import { offerOf } from "./versions";
+import { ACCESS, LABEL, VERB, deviceText } from "./words";
 import { when } from "./when";
 
 /** Who is behind the ids in an entry. nameNow: undefined for someone the app knows nothing of. */
@@ -27,7 +31,7 @@ function placeId({ col, doc_id }: Entry) {
   return col === "places" ? doc_id : "";
 }
 
-/** Whether this person may bring that version back (the rule is canWrite in lib/schema.js). */
+/** Whether this person may bring that version back (the rule is writeRefusal in lib/schema.js). */
 function mayRestore(entry: Entry, role: string) {
   const { col, action } = entry;
   if (!entry.restorable || action === "upload") return false;
@@ -37,14 +41,19 @@ function mayRestore(entry: Entry, role: string) {
   return mayEdit(role) && action !== "delete" && (col === "trip" || !!placeOf(entry));
 }
 
+/** The trip's settings: one document, which the server has no name for. */
+const isSettings = ({ col, doc_id }: Entry) => col === "trip" && doc_id === "config";
+
 /** What was done, in English: t() translates it. */
-function verbOf({ col, action }: Entry) {
+function verbOf(entry: Entry) {
+  const { col, action } = entry;
+  if (isSettings(entry) && action === "create") return tk("changed"); // the first setting that was ever saved
   if (col !== "marks") return own(VERB, action) || tk("changed");
   return action === "delete" ? tk("no longer wants to go to") : tk("wants to go to");
 }
 
 /** What it was done to: the name it has now, or the one written down at the time. */
-function subjectOf(entry: Entry, nameNow: Authors["nameNow"]) {
+export function subjectOf(entry: Entry, nameNow: Authors["nameNow"]) {
   if (entry.col === "people") {
     if (entry.doc_id === "group") return tt("the group link");
     if (entry.doc_id === "all") return tt("everyone");
@@ -52,7 +61,8 @@ function subjectOf(entry: Entry, nameNow: Authors["nameNow"]) {
   }
   const place = useApp.getState().places.get(placeOf(entry));
   if (place) return field(place, "name");
-  return entry.doc_id === "brief" ? tt("Trip brief") : entry.name || entry.doc_id;
+  if (isSettings(entry)) return entry.action === "cleanup" ? tt("the trip") : tt("the trip’s settings");
+  return entry.doc_id === "brief" ? tt("Trip info") : entry.name || entry.doc_id;
 }
 
 /** A value before or after a change, cut short when it is long. */
@@ -72,22 +82,21 @@ function valueOf(key: string, value: unknown, nameNow: Authors["nameNow"]) {
   return names(value.map((id) => nameNow(String(id)) || tt("someone no longer here")));
 }
 
+/** From one value to the other, in the direction one reads. Each value keeps its own order of letters and numbers. */
+const FromTo = ({ before, after }: { before: ReactNode; after: ReactNode }) => (
+  <>
+    <bdi>{before}</bdi> {isRtl(lang()) ? "←" : "→"} <bdi>{after}</bdi>
+  </>
+);
+
 /** One field of a change: what it was, and what it became. */
 function changeOf(key: string, before: unknown, after: unknown, nameNow: Authors["nameNow"]) {
   if (key === "tr" || key === "credits") return tt("updated"); // too long to show
   if (key === "img" || key === "imgs") return photosSaid(before, after);
-  return (
-    <>
-      {valueOf(key, before, nameNow)} → {valueOf(key, after, nameNow)}
-    </>
-  );
+  return <FromTo before={valueOf(key, before, nameNow)} after={valueOf(key, after, nameNow)} />;
 }
 
-const Note = ({ children }: { children: ReactNode }) => (
-  <p className="small" style={{ margin: "4px 0 0" }}>
-    {children}
-  </p>
-);
+const Note = ({ children }: { children: ReactNode }) => <p className="small anote">{children}</p>;
 
 /** The line under some entries: which version came back, how many devices were signed out, the old name, the device, the
  *  role. */
@@ -95,6 +104,7 @@ function Notes({ entry: { action, col, changes } }: { entry: Entry }) {
   const t = useT();
   const restoredFrom = changes.restoredFrom?.[1];
   const newRole = String(changes.role?.[1]);
+  const device = deviceText(changes.device?.[0]);
   return (
     <>
       {action === "restore" && typeof restoredFrom === "number" && (
@@ -109,15 +119,12 @@ function Notes({ entry: { action, col, changes } }: { entry: Entry }) {
       )}
       {action === "rename" && (
         <Note>
-          {String(changes.name?.[0])} → {String(changes.name?.[1])}
+          <FromTo before={String(changes.name?.[0])} after={String(changes.name?.[1])} />
         </Note>
       )}
-      {col === "people" && (changes.device || changes.role) && action !== "update" && (
-        <Note>
-          {changes.device
-            ? t("Device: {d}", { d: String(changes.device[0]) })
-            : t("Now: {r}", { r: t(own(ACCESS, newRole) || newRole) })}
-        </Note>
+      {col === "people" && action !== "update" && device && <Note>{t("Device: {d}", { d: device })}</Note>}
+      {col === "people" && action !== "update" && !changes.device && changes.role && (
+        <Note>{t("Now: {r}", { r: t(own(ACCESS, newRole) || newRole) })}</Note>
       )}
     </>
   );
@@ -135,10 +142,43 @@ function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"]
         .filter(([key]) => key !== "restoredFrom" && key !== "undeleted") // said in Notes
         .map(([key, [before, after]]) => (
           <li key={key}>
-            <b>{t(own(LABEL, key) || key)}</b>: {changeOf(key, before, after, nameNow)}
+            <b>{isSettings(entry) ? settingName(key) : t(own(LABEL, key) || key)}</b>:{" "}
+            {changeOf(key, before, after, nameNow)}
           </li>
         ))}
     </ul>
+  );
+}
+
+/** What can be done with this version: a button, or why there is none. */
+function Restore({
+  entry,
+  subject,
+  busy,
+  onRestore,
+}: {
+  entry: Entry;
+  subject: string;
+  busy: boolean;
+  onRestore: () => void;
+}) {
+  const t = useT();
+  const offer = offerOf(entry, docOf(entry.col, entry.doc_id));
+  if (offer === "is back") return <p className="small anote">{t("It’s back")}</p>;
+  if (offer === "current") return <p className="small anote">{t("Current version")}</p>;
+  const isDeleted = offer === "bring back";
+  // In a list of the same buttons a screen reader has to hear which one this is.
+  const what = { name: subject, when: when(entry.at) };
+  return (
+    <button
+      type="button"
+      className="btn small-btn"
+      disabled={busy}
+      aria-label={isDeleted ? t("Bring back {name}, deleted {when}", what) : t("Restore {name}, {when}", what)}
+      onClick={onRestore}
+    >
+      <Icon n="undo" size={15} /> {isDeleted ? t("Bring it back") : t("Restore this version")}
+    </button>
   );
 }
 
@@ -167,29 +207,27 @@ export function EntryRow({
     <article className="arow">
       <div className="atop">
         <span className="achip" style={{ background: color() }}>
-          {author(entry)}
+          <bdi>{author(entry)}</bdi>
         </span>
         <span className="awhat">
           {t(verbOf(entry))}{" "}
           {entry.action !== "upload" &&
             entry.action !== "signin" &&
             (place ? (
-              <button className="alink" onClick={() => useApp.getState().openDetail(place)}>
-                {subject}
+              <button type="button" className="alink" onClick={() => useApp.getState().openDetail(place)}>
+                <bdi>{subject}</bdi>
               </button>
             ) : (
-              <b>{subject}</b>
+              <b>
+                <bdi>{subject}</bdi>
+              </b>
             ))}
         </span>
         <time>{when(entry.at)}</time>
       </div>
       <Notes entry={entry} />
       <Changes entry={entry} nameNow={nameNow} />
-      {mayRestore(entry, role) && (
-        <button className="btn small-btn" disabled={busy} onClick={onRestore}>
-          <Icon n="undo" size={15} /> {entry.action === "delete" ? t("Bring it back") : t("Restore this version")}
-        </button>
-      )}
+      {mayRestore(entry, role) && <Restore entry={entry} subject={subject} busy={busy} onRestore={onRestore} />}
     </article>
   );
 }

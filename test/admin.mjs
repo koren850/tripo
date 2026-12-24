@@ -77,6 +77,44 @@ ok(
   "the owner brings it back from the history",
   (await until(async () => !!(await get(t, "places", "sample-1")))) && (await B.has('[data-id="sample-1"]')),
 );
+// what is there already isn't offered again, and what was brought back can be undone
+ok(
+  "a place that is back isn't offered to be brought back again",
+  (await A.until(() => [...document.querySelectorAll(".arow")].some((x) => /It’s back/.test(x.textContent)))) &&
+    !(await A.texts(".arow button")).includes("Bring it back"),
+);
+ok("Undo after bringing a place back", await A.says("#undo", "Brought back"));
+await A.click("#undoBtn");
+ok(
+  "takes it off the map again, and the history offers it again",
+  (await until(async () => !(await get(t, "places", "sample-1")))) &&
+    (await A.until(() =>
+      [...document.querySelectorAll(".arow button")].some((x) => /Bring it back/.test(x.textContent)),
+    )),
+);
+await A.clickText(".arow button", /Bring it back/);
+await until(async () => !!(await get(t, "places", "sample-1")));
+// an earlier version of a place, and back to the one before
+must(await t.api(t.owner, "PATCH", "doc/places/sample-1", { hours: "first" }));
+must(await t.api(t.owner, "PATCH", "doc/places/sample-1", { hours: "second" }));
+await A.says(".arow", "second");
+const hours = async () => (await get(t, "places", "sample-1")).data.hours;
+const button = (/** @type {number} */ n) =>
+  A.p.evaluate((n) => document.querySelectorAll(".arow")[n].querySelector(".btn")?.getAttribute("aria-label") || "", n);
+ok(
+  "the current version has no button, and says so",
+  (await A.until(() => /Current version/.test(document.querySelector(".arow").textContent))) && !(await button(0)),
+);
+ok(
+  "the button of an earlier version says of what and when",
+  /^Restore .+, .+\d\d:\d\d$/.test(await button(1)),
+  await button(1),
+);
+await A.p.evaluate(() => /** @type {any} */ (document.querySelectorAll(".arow")[1].querySelector(".btn")).click());
+ok("an earlier version comes back", await until(async () => (await hours()) === "first"));
+await A.says("#undo", "Restored");
+await A.click("#undoBtn");
+ok("Undo puts the version from before back", await until(async () => (await hours()) === "second"));
 
 // settings: the form and the raw ones; bad values are refused with the reason
 await tab("trip");
@@ -104,8 +142,8 @@ await A.p.fill("#cfgJson", JSON.stringify({ ...(await config()), units: "miles" 
 await A.click("#cfgJson ~ .row .primary");
 ok(
   "a bad setting is refused, and says why",
-  await A.until(() => [...document.querySelectorAll(".admin .warn")].some((x) => /units/.test(x.textContent))),
-  await A.text(".admin .warn"),
+  await A.until(() => [...document.querySelectorAll(".admin .pwrong")].some((x) => /units/.test(x.textContent))),
+  await A.text(".admin .pwrong"),
 );
 ok("an editor can't change settings", (await B.api("PATCH", "doc/trip/config", { title: "Hacked" })).status === 403);
 
@@ -288,7 +326,7 @@ await A.p.locator(".fieldrow input").first().fill("Ascent");
 await A.click("#back");
 ok("the category editor asks before its edits are lost", await A.has(".pdialog"));
 await A.clickText(".pdialog button", /Stay here/);
-await A.click(".catrow .cattop");
+await A.click(".catrow .catopen");
 await A.p.locator(".catbody input").first().fill("My food");
 const cats = { food: { name: "Their food", icon: "food", color: "#c2461f" } };
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { categories: { ...(await config()).categories, ...cats } }));
@@ -321,9 +359,9 @@ ok(
       (await config()).categories.food.name === "Their food",
   ),
   JSON.stringify([
-    await A.text(".cated .warn"),
+    await A.text(".cated .pwrong"),
     await A.text(".clash"),
-    await A.p.locator("#catSave").isDisabled(),
+    await A.count("#catSave"),
     (await config()).fields,
   ]),
 );
@@ -393,12 +431,20 @@ ok(
   await A.until(() => document.querySelectorAll(".langs .srow").length > 10),
 );
 await A.p.fill(".langs input[type=search]", "Places");
+ok(
+  "every text to translate names its field",
+  await A.p.evaluate(() =>
+    [...document.querySelectorAll(".langs .srow input")].every(
+      (x) => /** @type {any} */ (x).labels[0]?.querySelector(".en")?.textContent,
+    ),
+  ),
+);
 await A.p
   .locator(".langs .srow")
   .filter({ has: A.p.locator(".en", { hasText: /^Places$/ }) })
   .locator("input")
   .fill("Orte");
-await A.click(".langs > button.primary");
+await A.click("#langSave");
 ok(
   "a translated text is saved",
   await until(async () => (await t.api(t.owner, "GET", "admin/strings?lang=de")).body.strings.Places === "Orte"),
