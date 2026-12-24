@@ -176,10 +176,11 @@ function Rights({
 }) {
   const t = useT();
   const { busy, problem, run } = useWork();
-  const [wish, setWish] = useState<Allow>({});
-  const waiting = useRef<Allow>({});
-  const saving = useRef(false); // wish: taps not saved yet; waiting: those not even sent
-  const [saved, setSaved] = useState<{ at: number; allow: Allow } | null>(null); // as the last save left it, until the settings of that version are here too
+  const [wish, setWish] = useState<Allow>({}); // taps not saved yet
+  const waiting = useRef<Allow>({}); // those of them that are not even sent
+  const saving = useRef(false);
+  // As the last save left it, until the settings of that version are here too.
+  const [saved, setSaved] = useState<{ at: number; allow: Allow } | null>(null);
   const now = { ...(saved && saved.at > allowAt ? saved.allow : allow), ...wish };
   const set = async (k: keyof Allow, on: boolean) => {
     setWish((w) => ({ ...w, [k]: on }));

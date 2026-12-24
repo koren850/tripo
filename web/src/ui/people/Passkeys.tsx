@@ -125,7 +125,8 @@ export function Passkeys({ keys }: { keys: KeyApi }) {
   useEffect(() => {
     load();
   }, [load]);
-  const ask = () => sure(keys, () => keys.options("create")); // the server takes an answer for five minutes: later it is asked again
+  // The server takes an answer for five minutes: later it is asked again.
+  const ask = () => sure(keys, () => keys.options("create"));
   const begin = async () => {
     const options = await run(ask);
     setAdding(options && { at: Date.now(), options });

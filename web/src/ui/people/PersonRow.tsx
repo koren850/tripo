@@ -19,6 +19,14 @@ export const DEVICES = Array.from({ length: LIMITS.devices.max }, (_, i) => i + 
 type Ask = null | "remove" | "invite" | "rename" | Role;
 const isRole = (ask: Ask): ask is Role => ROLES.includes(ask as Role);
 
+/** Whether someone is here now, was here, or never got in. */
+function presenceOf(p: Person, onlineNow: number) {
+  const [latest] = p.devices || [];
+  if (onlineNow) return tn(onlineNow, "{n} online", "{n} online");
+  if (latest) return tt("active {when}", { when: ago(latest.last_seen ?? latest.created_at) });
+  return p.invite ? tt("invited") : tt("not signed in");
+}
+
 type Props = {
   tripId: string;
   p: Person;
@@ -29,14 +37,6 @@ type Props = {
   changed: () => Promise<void>; // done when the list is there again
   onLink: (l: Shown) => void;
 };
-/** Whether someone is here now, was here, or never got in. */
-function presenceOf(p: Person, onlineNow: number) {
-  const [latest] = p.devices || [];
-  if (onlineNow) return tn(onlineNow, "{n} online", "{n} online");
-  if (latest) return tt("active {when}", { when: ago(latest.last_seen ?? latest.created_at) });
-  return p.invite ? tt("invited") : tt("not signed in");
-}
-
 /** One person, with what an owner can do. */
 export function PersonRow({ tripId, p, mine, session, otherOwner, stay, changed, onLink }: Props) {
   const t = useT();

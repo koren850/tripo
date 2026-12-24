@@ -19,7 +19,8 @@ export function useWork() {
       if (done) useApp.getState().toast(done);
       return r;
     } catch (e) {
-      if ((e as { code?: string })?.code !== "dismissed") setProblem(why(e)); // dismissed: they closed the passkey question themselves
+      // dismissed: they closed the passkey question themselves
+      if ((e as { code?: string })?.code !== "dismissed") setProblem(why(e));
       return null;
     } finally {
       setBusy(false);

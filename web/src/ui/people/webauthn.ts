@@ -85,7 +85,8 @@ export async function askKey(o: GetOptions) {
   });
 }
 
-/** What to look for in the browser's description of itself, in this order: an iPhone's also says "Mac OS X", Android's "Linux". */
+/** What to look for in the browser's description of itself, in this order: an iPhone's also says "Mac OS X", Android's
+ *  "Linux". */
 const DEVICES: [RegExp, string][] = [
   [/iPhone/, "iPhone"],
   [/iPad/, "iPad"],

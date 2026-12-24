@@ -5,7 +5,8 @@ import { LIMITS } from "../../../../lib/schema.js";
 import type { Person } from "./api";
 import { DAYS, Pick, ROLE, ago, days, until } from "./ui";
 
-/** The devices a person is signed in on. session: the one this app runs on. signOut: of one device, or without it of all others. */
+/** The devices a person is signed in on. session: the one this app runs on. signOut: of one device, or without it of all
+ *  others. */
 export function Devices({
   p,
   mine,

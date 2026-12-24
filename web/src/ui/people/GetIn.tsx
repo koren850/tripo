@@ -60,7 +60,8 @@ function useOtherTab(active: boolean) {
 
 /**
  * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
- * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the trip's page is opened.
+ * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the
+ * trip's page is opened.
  */
 export function GetIn({
   reason = "trip",
