@@ -9,10 +9,10 @@ How the React app in `web/src/` keeps, sends and shows a trip, and the names in 
 1. A screen calls `db.patchPlace(…)` or a function like it (`web/src/data/sync.ts`).
 2. The edit is shown at once, and saved in the **outbox** (`web/src/data/outbox.ts`), with a random id (`x-op-id`) and the id of the person who made it. An edit is never sent under someone else's name.
 3. `flush()` sends the edits one after another, in the order they were made. Several patches to one document become one while they wait. A request that has started is never changed again.
-4. Saved: the edit leaves the outbox. If later edits of the same guarded text wait, they get the new version as their base. Otherwise a person's own first edit would refuse their second.
+4. Saved: the document it became is kept on the phone (`persistDoc` in `sync.ts`, a `doc:…` record beside the saved copy), other tabs are told of it, and only then the edit leaves the outbox. So at every moment the screen and the next start have the edit from one of the two. If later edits of the same guarded text wait, they get the new version as their base. Otherwise a person's own first edit would refuse their second.
 5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an import runs, and until an owner has used the passkey (`held` in `sync.ts`).
 6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a conflict, both texts are shown.
-   After a 403 the app first asks what this person may do now. If they became an owner on another device, the edit waits until they have shown the passkey here. If what they may do changed while the request was on its way, the edit is sent once more.
+   After a 403 the app first asks what this person may do now. If it is allowed by then (a role or an archived trip changed while the request was on its way), the edit is sent once more, and only the second refusal is believed.
 
 - `x-base-version: 0` tells the server: someone changed this text after the person began to write. (In the outbox that is `CHANGED`, because 0 is also the trip info that nobody has written yet.) See [conflicts](CONTRACTS.md#two-people-change-the-same-text).
 - Undoing a delete that is on its way waits in the outbox too (kind `restore`). It looks for the delete in the history and restores the version before it. So it also works after a restart of the app.
@@ -63,13 +63,15 @@ The lock `tm-map-save` has no trip in its name on purpose: this phone saves one 
 **localStorage, for a moment:** `tm-edits-<id>:<time>-…`, a new edit until it is stored in the database of the same name. The database needs a moment,
 and an app closed in that moment would lose the edit. `tm-edits-<id>:0-…` holds what the database refuses to write, for as long as it does. What is left is queued at the next start (`recover` in `web/src/data/outbox.ts`)
 
-**localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.place` (a place whose link was opened before signing in; one day), `pt.lang` (the language of pages without a trip).
+**localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one day), `pt.lang` (the language of pages without a trip).
 **sessionStorage:** `tm.starts` (how often the page loaded itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
 
 **When it goes.** Signing out, or a deleted trip (410), removes everything of the trip, also its name and drafts, **but not edits that were not sent**, because they are nowhere else. Those of a deleted trip go after 37 days: 30 in
 which it can come back, and a week because this phone may hear of it late. The browser keeps no photos of its own (`no-store`).
 
 `tm` is the prefix for new names. `pt` is that of an earlier version. It stays where phones have it already, and in the names of events.
+
+**At the start** the outbox is read before the saved copy: an edit that another tab saves in that moment is then in one of the two. A document that another tab has told of meanwhile is not replaced by an older one from the copy.
 
 ## Values outside the store
 The state is in one Zustand store, `useApp` in `web/src/data/store.ts`. A few values are plain variables instead, because functions that are not components read them, for each pin and row:

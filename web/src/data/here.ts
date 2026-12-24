@@ -74,21 +74,30 @@ const editsWait = (id: string) => new Promise<boolean>((yes) => {
     n.onsuccess = () => end(n.result > 0); n.onerror = () => end(true);
   };
 });
+/** The deleted trips whose copy is not all gone yet. */
+function wiping(ids?: string[]): string[] {
+  try { if (ids) localStorage.setItem("tm.wiping", JSON.stringify(ids)); return JSON.parse(localStorage.getItem("tm.wiping") || "[]"); } catch { return []; }
+}
 /** The server says that this trip was deleted: everything goes but edits that wait.
  *  Tabs that have its databases open let go of them (idb.ts). One that doesn't, with an older version of the app, keeps them
  *  until it closes, and until then nobody can open them. So don't make anyone wait for this. */
 export async function wipeDeleted(id: string) {
+  wiping([...wiping().filter((x) => x !== id), id]); // the app may be closed before the end: the next start goes on (dropOldEdits)
   await forget(id);
   try {
-    indexedDB.deleteDatabase(copyDb(id));
-    if (!await editsWait(id)) indexedDB.deleteDatabase(editsDb(id));
-    else if (!await get(id, gone())) await set(id, Date.now(), gone());
+    const drop = (name: string) => new Promise((yes) => { indexedDB.deleteDatabase(name).onsuccess = yes; }), copy = drop(copyDb(id));
+    const done = () => wiping(wiping().filter((x) => x !== id));
+    const waits = Object.keys(localStorage).some((k) => k.startsWith(`${editsDb(id)}:`)) || await editsWait(id); // (the first: the notes of outbox.ts)
+    if (!waits) { Promise.all([copy, drop(editsDb(id))]).then(done); return; }
+    if (!await get(id, gone())) await set(id, Date.now(), gone());
+    copy.then(done);
   } catch {}
 }
 /** It is open here again. */
-export const notGone = async (id: string) => { try { if (await anyGone()) await del(id, gone()); } catch {} };
-/** At the app's start: the edits of trips that can't come back any more. */
+export const notGone = async (id: string) => { if (wiping().includes(id)) wiping(wiping().filter((x) => x !== id)); try { if (await anyGone()) await del(id, gone()); } catch {} };
+/** At the app's start: what is left of a deleted trip because the app was closed, and the edits of trips that can't come back any more. */
 export async function dropOldEdits(now = Date.now()) {
+  for (const id of wiping()) if (!known()[id]) await wipeDeleted(id); // (known: it was brought back, and opened here again)
   if (await anyGone()) for (const [id, since] of await entries<string, number>(gone())) if (!(now - since < KEEP_EDITS)) {
     indexedDB.deleteDatabase(editsDb(id)); await del(id, gone());
     try { for (const key of Object.keys(localStorage)) if (key.startsWith(`${editsDb(id)}:`)) localStorage.removeItem(key); } catch {} // the notes of outbox.ts

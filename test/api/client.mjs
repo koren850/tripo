@@ -408,7 +408,7 @@ test("a trip the server no longer knows goes from the phone; an unsent edit stay
   await page.locator(".signedout", { hasText: "deleted" }).waitFor();
   const left = await edits(page, B.id);
   assert.equal(left.length, 1); assert.ok(!left[0][0].startsWith("no:"));
-  assert.ok(!(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes(B.id));
+  await until("nothing about it is in the settings", async () => !(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes(B.id));
   await page.goto(`${BASE}/setup`); // the app had the database open: it goes when the page does
   await until("the copy is gone, the edit is there", async () => { const n = await dbNames(page); return !n.includes(`tm-${B.id}`) && n.includes(`tm-edits-${B.id}`); });
   await ctx.close();
@@ -428,11 +428,16 @@ test("a deleted trip goes from the phone, with everything of it and nothing of a
   const ctx = await device();
   const a = await join(ctx, (await A.invite("Hana")).join, "a1"), b = await join(ctx, (await B.invite("Hana")).join, "b1");
   await a.waitForTimeout(1500);
+  // The app is closed as soon as it says so, in the middle of removing the trip: the next start of any page does the rest.
+  await a.evaluate(() => { caches.delete = () => new Promise(() => {}); });
   ok(await confirm(host, "/api/host", host.key)); // on a slow computer the last time is more than 5 minutes ago
   assert.equal((await host.call("DELETE", `/api/trips/${A.id}`)).status, 200);
   await a.locator(".signedout", { hasText: "deleted" }).waitFor();
   await a.close();
+  assert.ok((await dbNames(b)).includes(`tm-${A.id}`));
+  await b.reload(); await shown(b, "b1").waitFor({ state: "attached" });
   await until("only the other trip's databases are left", async () => (await dbNames(b)).every((n) => !n.includes(A.id)));
+  await until("nothing is left to do", () => b.evaluate(() => !/[^[\]]/.test(localStorage.getItem("tm.wiping") || "")));
   const left = await b.evaluate(async () => ({ keys: Object.keys(localStorage), trips: localStorage.getItem("tm.trips"), caches: await caches.keys() }));
   assert.ok(!JSON.stringify(left).includes(A.id));
   assert.ok((await dbNames(b)).includes(`tm-${B.id}`) && left.trips.includes(B.id));

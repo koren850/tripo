@@ -111,6 +111,7 @@ await shortLived("short-lived");
 ok("a place deleted elsewhere leaves its open form alone", await sleep(300).then(() => A.p.inputValue("#f-notes")) === "Long words about it");
 await A.click('#f button[type="submit"]');
 ok("…and saving it says so, with the text still there", await A.toasted("was deleted on another phone", 5000) && await A.p.inputValue("#f-notes") === "Long words about it"); await A.toList();
+await A.gone("#toast"); // (the same words again would not count as a new message)
 await shortLived("shorter"); await A.back();
 ok("…and leaving it doesn't promise a draft that can't be opened", await A.toasted("was deleted on another phone", 5000)); await A.toList();
 
@@ -172,6 +173,10 @@ await sendOne("Words thrown away"); await A.click("#edit"); await A.has("#f-draf
 const after = await kept();
 ok("what was thrown away meanwhile doesn't come back with the photo", !!after && after.img !== before && after.f.notes !== "Words thrown away", JSON.stringify(after)?.slice(0, 200));
 await A.toList(); await list(A);
+await sendOne(); await A.click("#edit"); await A.has("#f"); await A.p.setInputFiles("#f-photo-row input[type=file]", "test/fixtures/photo-s.jpg"); await until(() => onWay.length === 2); onWay[1](); await A.says("#f-photo", "Photo uploaded", 8000);
+const chosenLast = (await kept())?.img; onWay[0](); await sleep(2500);
+ok("two photos over two openings of the form: the one chosen last stays, also when the first arrives later", !!chosenLast && (await kept())?.img === chosenLast, `${chosenLast}, then ${(await kept())?.img}`);
+await A.click("#f-discard"); await A.click("#f-discard2"); await A.toList(); await list(A);
 await sendOne(); must(await t.api(t.owner, "DELETE", "doc/places/sample-3")); await until(() => A.news.some((m) => m.deleted && m.id === "sample-3")); await arrive();
 ok("its place was deleted meanwhile: it says so, and promises no draft", await A.toasted("was deleted on another phone", 8000), JSON.stringify(await A.toasts()));
 await A.p.unroute("**/api/upload"); await A.toList(); await list(A);

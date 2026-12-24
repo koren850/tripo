@@ -96,7 +96,7 @@ Over a daily limit the site answers with errors until the next day; phones go on
 
 ## Tests
 ```sh
-npm test                          # unit tests
+npm test                          # unit tests, and random stories of phones (test/unit/sync-model.test.mjs: SEED, STORIES)
 test/api.sh                       # the server: every route, sign-in, trips kept apart, import, the connector, the demo
 test/local.sh                     # the app in a real browser
 test/local.sh e2e drawer          # only these
@@ -154,6 +154,9 @@ Around a deploy, with `DEPLOY=<command that deploys>`: `update` (what the trips 
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
+| `screens`, `walk` | What closes what: the phone's Back over questions, lists and steps inside a screen, text that is not saved, answers that come after their screen was left. `walk` goes through the app at random (`SEED`, `STEPS`). |
+| `form-edges`, `settings-edges` | The place form and the settings when something is slow, wrong or changed underneath: numbers and links that can't be saved, photos chosen twice, another language, categories and fields that are gone. |
+| `map-states`, `late-answers` | The map, the phone's position and "Meet here" in the moments between: midnight, a check-in day, an area set late, a rough position, an answer after the person has gone on. |
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |

@@ -170,7 +170,7 @@ export class Tab {
     /** @type {any} */ const g = {
       document: doc, navigator: { get onLine() { return phone.onLine; }, locks, storage: { persist: async () => true } },
       location: { protocol: "https:", host: "trips.example", pathname: "/sample/", search: "", hash: "", reload() {} }, history: { state: null, replaceState() {} },
-      localStorage: shelf, sessionStorage: { getItem: () => null, setItem() {} }, indexedDB: { databases: async () => [], deleteDatabase: (n) => { phone.disks.delete(n); } }, caches: { delete: async () => true },
+      localStorage: shelf, sessionStorage: { getItem: () => null, setItem() {} }, indexedDB: { databases: async () => [], deleteDatabase: (n) => { const q = /** @type {any} */ ({}); this.later(1, () => { phone.disks.delete(n); q.onsuccess?.(); }); return q; } }, caches: { delete: async () => true },
       fetch: (url, init) => this.fetch(url, init), WebSocket: socketOf(this), BroadcastChannel: Channel, AbortSignal: { timeout: (ms) => ({ ms }) },
       setTimeout: (f, ms) => timer(f, ms), clearTimeout: clearTimer, setInterval: (f, ms) => timer(f, ms, true), clearInterval: clearTimer,
       requestAnimationFrame: (f) => { this.visible ? this.later(16, f) : this.frames.push(f); return 1; }, addEventListener: listen, removeEventListener: (e, f) => this.heard.get(e)?.delete(f), dispatchEvent: (e) => this.fire(e.type),

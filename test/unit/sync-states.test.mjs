@@ -360,3 +360,21 @@ test("a language chosen by one person on this phone is not told as the choice of
   await w.run(30_000);
   assert.deepEqual([anna.langs.dora, again.app.lang()], ["en", "en"]);
 });
+
+test("signed out while an edit is on its way: nothing of the trip stays on the phone, and no edit is lost or sent twice", async () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const { w, anna, tab, notes } = await setup(seed);
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(w.some(0, 900));
+    anna.who = "";
+    for (const s of [...w.sockets]) if (w.random() < 0.5) s.fromServer({ type: "signedout" }); // else its next request tells it
+    tab.app.db.patchPlace("cafe", { address: "Harbour 1" });
+    await w.run(100_000);
+    assert.ok(tab.state.signedOut, `seed ${seed}`);
+    assert.deepEqual([...anna.disk("tm-sample").keys()], [], `seed ${seed}: the trip is still on the phone`);
+    tab.close(); anna.who = "anna";
+    const again = anna.open();
+    await w.run(30_000);
+    assert.deepEqual([again.state.pending, refused(anna).length, notes(), w.docs()["places/cafe"].address], [0, 0, "typed", "Harbour 1"], `seed ${seed}`);
+  }
+});

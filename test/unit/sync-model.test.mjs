@@ -70,7 +70,7 @@ async function story(seed) {
       const s = tab.state;
       if (s.loaded) {
         const there = [...s.places.keys()], id = w.pick(there), what = w.random(), v = `${phone.who}-${++n}`;
-        const may = s.role !== "viewer" && !s.importing;
+        const may = s.role !== "viewer" && !s.importing && s.status === "active";
         if (what > 0.95) { tell(tab.name, "writes the trip info", v); tab.app.db.setBrief(v, null, s.brief?.text ?? ""); if (may) note(tab, "brief", "text", v); }
         else if (what < 0.04 && id) { const on = !(s.marks.get(id) || []).includes(phone.who); tell(tab.name, on ? "wants" : "no longer wants", id); tab.app.db.want(id, on); if (may) phone.wants.set(id, on); }
         else if (what < 0.06) { // an import, and perhaps all of it taken back
@@ -100,6 +100,8 @@ async function story(seed) {
     else if (r < 0.74) { tell(phone.who, "online"); phone.line(true); }
     else if (r < 0.8) { tell(phone.who, "loses an answer"); phone.loseNext++; }
     else if (r < 0.86) { tell(tab.name, tab.visible ? "behind" : "in front"); tab.show(!tab.visible); }
+    else if (r < 0.863) { w.archived = !w.archived; tell(w.archived ? "the trip is archived" : "the trip is active again"); w.status(w.archived ? "archived" : "active"); }
+    else if (r < 0.866) { ben.role = ben.role === "viewer" ? "editor" : "viewer"; tell("ben is now", ben.role); if (w.random() < 0.7) w.broadcast({ type: "people" }); }
     else if (r < 0.87) { w.write("cem", "patch", "trip", "brief", { text: `cem-${++n}` }); }
     else if (r < 0.88) { const on = !w.imports; w.imports = on; tell(on ? "an import begins" : "the import ends"); w.importing(on); }
     else if (r < 0.89) { const on = !anna.passkey; anna.passkey = on ? "confirm" : ""; anna.role = on ? "viewer" : "owner"; tell(on ? "anna needs the passkey" : "anna used the passkey"); if (w.random() < 0.7) w.broadcast({ type: "people" }); }
@@ -117,6 +119,8 @@ async function story(seed) {
   }
   tell("the end: everyone is online");
   if (w.imports) w.importing(false);
+  if (w.archived) w.status("active");
+  ben.role = "editor";
   if (anna.passkey) { anna.passkey = ""; anna.role = "owner"; }
   w.broadcast({ type: "people" });
   for (const p of phones) { p.line(true); p.loseNext = 0; p.full = p.broken = p.noLive = false; if (!p.tabs.length) open(p); for (const t of p.tabs) t.show(true); }
