@@ -57,7 +57,7 @@ export function guessCat(text?: string): { cat: string; sub: string } | null {
   const it = norm(text);
   // The trip's own names first, in the reader's language and in English.
   for (const cat of Object.keys(CATS))
-    if ([cat, CATS[cat].n, catName(cat)].some((n) => norm(n) === it)) return { cat, sub: "" };
+    if ([cat, CATS[cat].name, catName(cat)].some((n) => norm(n) === it)) return { cat, sub: "" };
   for (const [cat, subs] of Object.entries(SUBS))
     for (const [sub, n] of subs) if ([n, subName(cat, sub)].some((x) => norm(x) === it)) return { cat, sub };
   for (const [re, fits] of RULES)

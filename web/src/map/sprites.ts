@@ -35,14 +35,14 @@ function pinSvg({ cat, small, must, color, gold }: PinLook, size: number, pixels
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${pixels}" height="${pixels}" viewBox="0 0 ${size} ${size}"><defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity=".35"/></filter></defs>` +
     `<g transform="translate(${mid - pin / 2} ${mid - pin / 2}) rotate(-45 ${pin / 2} ${pin / 2})">${back}<path d="${pinPath(edge, pin - 2 * edge, Math.max(4 - edge, 1))}" fill="${color}"/></g>` +
-    `<svg x="${mid - icon / 2}" y="${mid - icon / 2}" width="${icon}" height="${icon}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(cat)].i}</svg></svg>`
+    `<svg x="${mid - icon / 2}" y="${mid - icon / 2}" width="${icon}" height="${icon}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CATS[catOf(cat)].icon}</svg></svg>`
   );
 }
 
 /** The picture of a pin. The first time it is not ready yet: onReady is called when it is. */
 export function sprite(look: PinLook, onReady: () => void): Sprite {
   const { cat, small, must, color, gold } = look;
-  const key = [cat, small, must, color, gold, CATS[catOf(cat)]?.i].join("|"); // (the icon: a category can get a new one)
+  const key = [cat, small, must, color, gold, CATS[catOf(cat)]?.icon].join("|"); // (the icon: a category can get a new one)
   const had = sprites.get(key);
   if (had) return had;
   const size = Math.ceil((small ? SMALL : BIG) * 1.5) + 12;

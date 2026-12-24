@@ -10,7 +10,7 @@ import { parseQuery, score } from "./search";
 
 /** Filters (who it suits, by person id, + the quick filters): apply to the list, the map and search alike. */
 export const passFx = (p: Place, f: Fx) =>
-  (!f.who || forWho(p).includes(f.who)) && QUICK.every((q) => !f[q.k] || q.test(p));
+  (!f.who || forWho(p).includes(f.who)) && QUICK.every((q) => !f[q.key] || q.test(p));
 
 /** [id, place] */
 export type Row = [string, Place];

@@ -11,7 +11,10 @@ export function useQuick() {
   const fx = useApp((s) => s.fx);
   const trip = useApp((s) => s.trip);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => QUICK.filter((q) => fx[q.k] || [...places.values()].some((p) => q.test(p))), [places, fx, trip]);
+  return useMemo(
+    () => QUICK.filter((q) => fx[q.key] || [...places.values()].some((p) => q.test(p))),
+    [places, fx, trip],
+  );
 }
 
 /** The filter panel at the top of the list. */
@@ -61,7 +64,7 @@ export function FilterPanel() {
         <div className="fgroup">
           <span className="flabel">{t("Only")}</span>
           {quick.map((q) => (
-            <Fragment key={q.k}>{tog(q.k, `${q.emoji} ${quickLabel(q)}`)}</Fragment>
+            <Fragment key={q.key}>{tog(q.key, `${q.emoji} ${quickLabel(q)}`)}</Fragment>
           ))}
         </div>
       )}

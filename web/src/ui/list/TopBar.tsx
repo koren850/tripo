@@ -249,7 +249,7 @@ function activePills(t: ReturnType<typeof useT>, fx: Fx, me: string | null) {
     pills.push({ key: "who", label, off: { who: "" } });
   }
   for (const quick of QUICK)
-    if (fx[quick.k])
-      pills.push({ key: quick.k, label: `${quick.emoji} ${quickLabel(quick)}`, off: { [quick.k]: false } });
+    if (fx[quick.key])
+      pills.push({ key: quick.key, label: `${quick.emoji} ${quickLabel(quick)}`, off: { [quick.key]: false } });
   return pills;
 }

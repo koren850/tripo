@@ -15,7 +15,7 @@ export type Fx = { who: string; [quick: string]: string | boolean };
 /** No filter is on. */
 export const NO_FX: Fx = { who: "" };
 /** How many filters are on. */
-export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.k]).length;
+export const fxCount = (f: Fx) => +!!f.who + QUICK.filter((q) => f[q.key]).length;
 /** The screens in the drawer. */
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */

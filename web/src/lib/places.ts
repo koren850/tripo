@@ -157,8 +157,8 @@ const iconInner = (icon: string) =>
     ? `<text x="12" y="18" font-size="17" text-anchor="middle" stroke="none" fill="currentColor">${icon}</text>`
     : ICONS[icon] || ICONS.star;
 type Cat = {
-  n: string; // its name
-  i: string; // the inside of its icon (iconInner)
+  name: string; // its name
+  icon: string; // the inside of its icon (iconInner)
   color?: string;
   indoor: boolean;
   tr?: Record<string, { name?: string; subs?: Record<string, string> }>;
@@ -188,7 +188,7 @@ export function setCategories(cfg: unknown) {
   for (const table of [CATS, SUBS, SUB_IO] as Record<string, unknown>[])
     for (const key of Object.keys(table)) delete table[key];
   for (const [key, { name, icon, color, indoor, tr, subs }] of Object.entries(categories)) {
-    CATS[key] = { n: name, i: iconInner(icon), color, indoor, tr };
+    CATS[key] = { name, icon: iconInner(icon), color, indoor, tr };
     if (subs.length) SUBS[key] = subs.map(([sub, subName]) => [sub, subName]);
     SUB_IO[key] = Object.fromEntries(subs.map(([sub, , inOrOut]) => [sub, inOrOut]));
   }
@@ -197,7 +197,7 @@ export function setCategories(cfg: unknown) {
   const noDefaults = base === "none";
   const shown = shownBuiltIn(quick, noDefaults);
   const ownFilters = tripFilters(cfg) as TripFilter[];
-  QUICK = [...BUILT_IN.filter((q) => shown.includes(q.k)), ...ownFilters.map(ownFilter)];
+  QUICK = [...BUILT_IN.filter((q) => shown.includes(q.key)), ...ownFilters.map(ownFilter)];
   TRIP_IDEAS = shownIdeas(ideas, noDefaults);
 }
 
@@ -211,7 +211,7 @@ const translated = (key: string) => CATS[catOf(key)]?.tr?.[lang()];
 /** The name of a category in the person's language. */
 export const catName = (c?: string) => {
   const key = catOf(c);
-  return translated(key)?.name || t(CATS[key]?.n || key);
+  return translated(key)?.name || t(CATS[key]?.name || key);
 };
 /** The name of a sub-category, or "". */
 export const subName = (c?: string, s?: string) => {
@@ -250,7 +250,7 @@ export const categoryColor = (c?: string) => {
 const iconAround = (inner: string, stroke: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 /** The icon of a category, as SVG text. */
-export const catSvg = (c?: string, stroke = "currentColor") => iconAround(CATS[catOf(c)]?.i || ICONS.star, stroke);
+export const catSvg = (c?: string, stroke = "currentColor") => iconAround(CATS[catOf(c)]?.icon || ICONS.star, stroke);
 /** One icon by name or emoji (the category editor's picker). */
 export const iconSvg = (icon: string) => iconAround(iconInner(icon), "currentColor");
 
@@ -315,20 +315,20 @@ export type TripFilter = {
   field?: FieldRule;
   tr?: Record<string, string>;
 };
-/** A quick filter: a chip that shows only the places that pass its test. k: its key. own: the trip's own one. */
-export type Quick = { k: string; emoji: string; label: string; test: (p: Place) => boolean; own?: TripFilter };
+/** A quick filter: a chip that shows only the places that pass its test. own: the trip's own one. */
+export type Quick = { key: string; emoji: string; label: string; test: (p: Place) => boolean; own?: TripFilter };
 const BUILT_IN: Quick[] = [
-  { k: "veg", emoji: "🌱", label: tk("Vegetarian"), test: vegOk },
-  { k: "indoor", emoji: "☔", label: tk("Indoor"), test: isIndoor },
-  { k: "free", emoji: "🆓", label: tk("Free"), test: isFree },
-  { k: "calm", emoji: "🤫", label: tk("Not crowded"), test: notCrowded },
+  { key: "veg", emoji: "🌱", label: tk("Vegetarian"), test: vegOk },
+  { key: "indoor", emoji: "☔", label: tk("Indoor"), test: isIndoor },
+  { key: "free", emoji: "🆓", label: tk("Free"), test: isFree },
+  { key: "calm", emoji: "🤫", label: tk("Not crowded"), test: notCrowded },
 ];
 const ownFilter = (filter: TripFilter): Quick => {
   const { key, emoji, label, field } = filter;
   const tags = (filter.tags || []).map((tag) => tag.toLowerCase());
   const subs = new Set(filter.subs || []);
   const test = (p: Place) => tagged(p, ...tags) || subs.has(p.sub || "") || (!!field && passesRule(p, field));
-  return { k: `f_${key}`, emoji, label, own: filter, test };
+  return { key: `f_${key}`, emoji, label, own: filter, test };
 };
 /** The "Only" quick filters, in the order shown: the built-in ones, then the trip's own (e.g. 🎄 Christmas on a December
  *  trip). A filter only appears when some place of the trip passes it. Keys are the on/off switches in the store (Fx). */
