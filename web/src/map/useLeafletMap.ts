@@ -1,0 +1,118 @@
+// Makes the Leaflet map, once, with what belongs to it from its start to its end: the drawn map under it, the canvas with
+// the pins, taps and the mouse, and the size of the screen.
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { useApp } from "../data/store";
+import { still } from "../lib/layout";
+import { HOME } from "../lib/places";
+import { TRIP, type TripCfg } from "../lib/trip";
+import { onThemeChange, startDrawnMap } from "./drawnMap";
+import { useSavedMap } from "./OfflineMap";
+import type { MapParts } from "./parts";
+import { addPinLayer } from "./pinLayer";
+import { nameUnderMouse, openOnTap } from "./pointer";
+import { forgetPalette } from "./sprites";
+import { SAVED_FROM, minZoomFor, startZoom, wallAroundFreePart } from "./view";
+
+function newMap(box: HTMLElement, trip: TripCfg) {
+  const map = L.map(box, {
+    zoomControl: false,
+    attributionControl: false,
+    minZoom: minZoomFor(trip),
+    maxZoom: 19,
+    // A pinch stops exactly where the fingers leave it: snapping to a whole zoom level afterwards zooms around the
+    // screen centre, so the spot you pinched slid away ("jumps"). Buttons, double-tap and the wheel still step by 1.
+    zoomSnap: 0,
+    zoomDelta: 1,
+    wheelPxPerZoomLevel: 120,
+    // The edge of the trip's area is a firm wall: a softer one let the map be dragged past it, then sprang back.
+    maxBounds: trip.bounds,
+    maxBoundsViscosity: 1,
+    inertia: !still(),
+  });
+  wallAroundFreePart(map);
+  map.setView([HOME.lat, HOME.lng], startZoom(trip));
+  return map;
+}
+
+/** Further out than the saved map goes, with no connection: then the screen says why there are only pins. */
+function watchTooFar(map: L.Map, setTooFar: (far: boolean) => void) {
+  const check = () => setTooFar(!navigator.onLine && !!useSavedMap.getState().saved && map.getZoom() < SAVED_FROM);
+  addEventListener("online", check);
+  addEventListener("offline", check);
+  map.on("zoomend", check);
+  const stopFollowing = useSavedMap.subscribe((s, was) => {
+    if (!s.saved !== !was.saved) check();
+  });
+  return () => {
+    stopFollowing();
+    removeEventListener("online", check);
+    removeEventListener("offline", check);
+  };
+}
+
+/** The screen changed size (rotation, keyboard, the browser's bars): keep what's on screen where it is (the default keeps
+ *  the centre, which moved the map by half the change), once per frame. */
+function followScreenSize(map: L.Map) {
+  let frame = 0;
+  const onResize = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      map.invalidateSize({ pan: false });
+      map.setMinZoom(minZoomFor(TRIP));
+    });
+  };
+  addEventListener("resize", onResize);
+  return () => removeEventListener("resize", onResize);
+}
+
+/** window.__map, for the tests and for choosing a point on the map (lib/focus.ts, ui/add/DropPin.tsx), and for the tests
+ *  window.__pinPts(): the middle of every pin and dot on the screen. */
+function showToOthers(parts: MapParts) {
+  const { map, pinLayer } = parts;
+  (window as any).__map = map;
+  (window as any).__pinPts = () => {
+    const box = map.getContainer().getBoundingClientRect();
+    const origin = map.getPixelOrigin();
+    return pinLayer.marks().map((mark, i) => {
+      const at = map.layerPointToContainerPoint(L.point(mark.x - origin.x, mark.y - origin.y));
+      return { id: parts.pins[i].id, x: box.left + at.x, y: box.top + at.y, dot: mark.dot };
+    });
+  };
+}
+
+/** Makes the map in the element that gets `box`, and fills parts.map and parts.pinLayer. noMap: streets and names can't be
+ *  shown. tooFar: zoomed out further than the saved map goes. */
+export function useLeafletMap(parts: MapParts) {
+  const box = useRef<HTMLDivElement>(null);
+  const [noMap, setNoMap] = useState(false);
+  const [tooFar, setTooFar] = useState(false);
+  useEffect(() => {
+    const map = newMap(box.current!, useApp.getState().trip);
+    parts.map = map;
+    const drawnMap = startDrawnMap(map, setNoMap);
+    const stopTooFar = watchTooFar(map, setTooFar);
+    const pinLayer = addPinLayer(map, parts);
+    parts.pinLayer = pinLayer;
+    // Pin colours come from CSS variables: read them once, and again when the phone switches light/dark.
+    const stopTheme = onThemeChange(() => {
+      forgetPalette();
+      pinLayer.paint();
+      drawnMap.restyle();
+    });
+    showToOthers(parts);
+    const stopNames = nameUnderMouse(parts);
+    openOnTap(parts);
+    const stopSize = followScreenSize(map);
+    return () => {
+      drawnMap.stop();
+      stopNames();
+      stopTooFar();
+      stopTheme();
+      stopSize();
+      map.remove();
+    };
+  }, []);
+  return { box, noMap, tooFar };
+}

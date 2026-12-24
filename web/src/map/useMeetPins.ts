@@ -1,0 +1,72 @@
+// "Meet here" pins: name and time, in the person's colour; a tap opens the meeting point. Expired ones go (checked every
+// minute).
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import { useApp, type Meet } from "../data/store";
+import { t, useLangKey } from "../i18n";
+import { hhmm } from "../lib/meets";
+import { personColor } from "../lib/places";
+import { nameOf, useRoster } from "../lib/roster";
+import { TRIP } from "../lib/trip";
+import { labelWidth, opens, type Drawn } from "./markers";
+import type { Fixed, MapParts } from "./parts";
+
+function addMeetPin(map: L.Map, meet: Meet, who: string) {
+  const label = `${who} · ${hhmm(meet.at)}`;
+  const icon = L.divIcon({
+    className: "",
+    html: `<div class="meetpin" style="--pc:${personColor(meet.id)}"><i>📍</i><span></span></div>`,
+    iconSize: [36, 44],
+    iconAnchor: [18, 40],
+  });
+  const marker = L.marker([meet.lat, meet.lng], { icon, zIndexOffset: 1200, keyboard: true, title: label }).addTo(map);
+  const text = marker.getElement()?.querySelector(".meetpin span");
+  if (text) text.textContent = label; // text, never HTML
+  marker.getElement()?.setAttribute("aria-label", t("Meet here") + `: ${label}`);
+  opens(marker, () => useApp.getState().openMeet(meet.id, 1));
+  return marker;
+}
+
+/** What a pin keeps free: its head, and the label above it. */
+const fixedBy = ({ marker }: Drawn): Fixed => ({
+  at: marker.getLatLng(),
+  r: 17,
+  dy: -22,
+  label: labelWidth(String(marker.options.title)),
+  labelY: -60,
+});
+
+export function useMeetPins(parts: MapParts) {
+  const meets = useApp((s) => s.meets);
+  const trip = useApp((s) => s.trip);
+  const people = useRoster();
+  const langKey = useLangKey();
+  const drawn = useRef(new Map<string, Drawn>()).current;
+  const [minute, setMinute] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setMinute((n) => n + 1), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const now = Date.now();
+    const live = new Set<string>();
+    for (const meet of meets) {
+      if (meet.until <= now) continue;
+      live.add(meet.id);
+      const who = nameOf(meet.id) || "";
+      const key = [meet.lat, meet.lng, meet.at, who, langKey, TRIP.tz].join();
+      const had = drawn.get(meet.id);
+      if (had?.key === key) continue;
+      had?.marker.remove();
+      drawn.set(meet.id, { marker: addMeetPin(parts.map, meet, who), key });
+    }
+    for (const [id, { marker }] of drawn)
+      if (!live.has(id)) {
+        marker.remove();
+        drawn.delete(id);
+      }
+    if (!parts.meetFixed.length && !drawn.size) return;
+    parts.meetFixed = [...drawn.values()].map(fixedBy);
+    parts.pinLayer.paint();
+  }, [meets, minute, people, langKey, trip]); // (trip: the settings, which hold the time zone)
+}

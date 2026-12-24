@@ -1,0 +1,115 @@
+// The stays on the map, as houses: the viewer's own is the big one; other people's are smaller, labelled with who sleeps
+// there. They always show, whatever the filters say.
+import L from "leaflet";
+import { useApp } from "../data/store";
+import { field, t } from "../i18n";
+import { catSvg, hasPos, isStay, stayLabel, type Place } from "../lib/places";
+import { namesOf } from "../lib/roster";
+import { MORE_BADGE, ONE_SPOT, after, labelWidth, opens, showMore, type Drawn } from "./markers";
+import type { Fixed } from "./parts";
+
+/** The houses that are drawn, by the stay's id. sameSpot: the other stays on the spot of this one. */
+export type Stays = { drawn: Map<string, Drawn>; sameSpot: (id: string) => string[] };
+export const noStays = (): Stays => ({ drawn: new Map(), sameSpot: () => [] });
+
+/** Puts one house on the map. sleepers: the names under a house that isn't the viewer's. */
+function addHouse(
+  map: L.Map,
+  stays: Stays,
+  id: string,
+  stay: Place,
+  house: { mine: boolean; label: string },
+  sleepers: string,
+) {
+  const { mine, label } = house;
+  const icon = mine
+    ? L.divIcon({
+        className: "",
+        html: `<div class="home mine">${catSvg("stay")}</div>${MORE_BADGE}`,
+        iconSize: [42, 42],
+        iconAnchor: [21, 21],
+      })
+    : L.divIcon({
+        className: "",
+        html: `<div class="home fam">${catSvg("stay")}<span class="stayl"></span></div>${MORE_BADGE}`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+      });
+  const marker = L.marker([stay.lat!, stay.lng!], { icon, keyboard: true, title: label }).addTo(map);
+  const { openDetail } = useApp.getState();
+  // A tap on the open one opens the next stay on that spot.
+  const onTap = () => {
+    const others = useApp.getState().sel === id ? stays.sameSpot(id) : [];
+    openDetail(others.length ? after(others, id) : id);
+  };
+  opens(marker, () => openDetail(id), onTap);
+  const el = marker.getElement();
+  const names = el?.querySelector(".stayl");
+  if (names) names.textContent = sleepers;
+  el?.setAttribute("aria-label", label); // a screen reader would read only the names under the house
+  return marker;
+}
+
+/** Whose map it is: sel is the open place, homeId the viewer's own stay, me the viewer. */
+export type Viewer = { sel: string | null; homeId: string | null; me: string | null };
+/** Draws the houses of these places, takes away those that are gone, and says what they cover. */
+export function drawStays(map: L.Map, stays: Stays, places: Map<string, Place>, { sel, homeId, me }: Viewer): Fixed[] {
+  const fixed: Fixed[] = [];
+  const there = new Set<string>();
+  for (const [id, stay] of places) {
+    if (!isStay(stay) || !hasPos(stay)) continue;
+    there.add(id);
+    const mine = id === homeId;
+    const label = stayLabel(stay, me);
+    const sleepers = namesOf(stay.guests).join(" & ") || field(stay, "short") || t("Stay");
+    const key = `${mine}|${label}|${sleepers}`;
+    let house = stays.drawn.get(id);
+    if (house && house.key === key) house.marker.setLatLng([stay.lat, stay.lng]);
+    else {
+      house?.marker.remove();
+      house = { marker: addHouse(map, stays, id, stay, { mine, label }, sleepers), key };
+      stays.drawn.set(id, house);
+    }
+    const { marker } = house;
+    marker.getElement()?.firstElementChild?.classList.toggle("on", id === sel);
+    const at = marker.getLatLng();
+    fixed.push(mine ? { at, r: 24, dy: 0 } : { at, r: 19, dy: 0, label: labelWidth(sleepers), labelY: 22 });
+  }
+  for (const [id, { marker }] of stays.drawn)
+    if (!there.has(id)) {
+      marker.remove();
+      stays.drawn.delete(id);
+    }
+  return fixed;
+}
+
+/** Stays at one address (two families, two flats): the open one lies on top, else the viewer's own; it says how many more
+ *  there are. Which lie on each other changes with the zoom, so call the answer after each one. */
+export function stackStays(map: L.Map, stays: Stays, { sel, homeId }: Viewer) {
+  const rank = (id: string) => {
+    if (id === sel) return 0;
+    return id === homeId ? 1 : 2;
+  };
+  const height = (id: string) => {
+    if (id === sel) return 1040;
+    return id === homeId ? 1000 : 950;
+  };
+  const order = [...stays.drawn.keys()].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
+  const spotOf = (id: string) => map.project(stays.drawn.get(id)!.marker.getLatLng());
+  stays.sameSpot = (id) => {
+    const at = spotOf(id);
+    return order.filter((other) => other !== id && spotOf(other).distanceTo(at) < ONE_SPOT);
+  };
+  return () => {
+    const under = new Set<string>();
+    for (const id of order) {
+      const { marker } = stays.drawn.get(id)!;
+      const covered = under.has(id);
+      const below = covered ? [] : stays.sameSpot(id).filter((other) => !under.has(other));
+      for (const other of below) under.add(other);
+      marker.getElement()?.firstElementChild?.classList.toggle("under", covered);
+      showMore(marker, below.length);
+      marker.setZIndexOffset(covered ? 900 : height(id));
+    }
+  };
+}
