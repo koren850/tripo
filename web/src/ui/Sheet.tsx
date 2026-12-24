@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { useApp } from "../data/store";
-import { isWide, useWide } from "../lib/layout";
+import { SNAP, isWide, useWide } from "../lib/layout";
 import { cycle, makeDraggable } from "./sheet/drag";
 import { sheetPosition } from "./sheet/position";
 
@@ -46,11 +46,11 @@ function useOpenForFocus(sheet: RefObject<HTMLElement | null>) {
       const target = e.target as HTMLElement;
       if (
         !isWide() &&
-        useApp.getState().snap === 1 &&
+        useApp.getState().snap === SNAP.half &&
         target.matches(":focus-visible") &&
         target.getBoundingClientRect().bottom > innerHeight
       )
-        useApp.getState().setSnap(2);
+        useApp.getState().setSnap(SNAP.full);
     };
     el.addEventListener("focusin", onFocus);
     return () => el.removeEventListener("focusin", onFocus);
@@ -88,7 +88,15 @@ export default function Sheet({
       position.moveTo(useApp.getState().snap);
     };
     addEventListener("resize", onResize);
-    return () => removeEventListener("resize", onResize);
+    // What stands beside the handle can make its row higher (ui/frame/NotSaved.tsx), and all of that row shows when closed.
+    const row = new ResizeObserver(() => {
+      if (!sheet.current!.classList.contains("dragging")) position.moveTo(useApp.getState().snap);
+    });
+    row.observe(grab.current!);
+    return () => {
+      removeEventListener("resize", onResize);
+      row.disconnect();
+    };
   }, []);
   useOpenForFocus(sheet);
   useScrollMemory(scrollKey, scroller);
@@ -103,20 +111,25 @@ export default function Sheet({
   );
 
   const onHandleKey = (e: ReactKeyboardEvent) => {
-    const to = { ArrowUp: Math.min(2, snap + 1), ArrowDown: Math.max(0, snap - 1), Home: 2, End: 0 }[e.key];
+    const to = {
+      ArrowUp: Math.min(SNAP.full, snap + 1),
+      ArrowDown: Math.max(SNAP.closed, snap - 1),
+      Home: SNAP.full,
+      End: SNAP.closed,
+    }[e.key];
     if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     useApp.getState().setSnap(to);
   };
-  const shut = snap === 0 && !wide; // what is off the screen is out of reach for the keyboard and screen readers too
+  const shut = snap === SNAP.closed && !wide; // what is off the screen is out of reach for the keyboard and screen readers too
   return (
-    <section className="sheet" id="sheet" ref={sheet} aria-label={scrollKey === "list" ? t("Places") : t("Panel")}>
+    <main className="sheet" id="sheet" ref={sheet} aria-label={scrollKey === "list" ? t("Places") : t("Panel")}>
       <div className="grab" id="grab" ref={grab}>
         <button
           type="button"
           className="handle"
           id="handle"
-          aria-expanded={snap > 0}
+          aria-expanded={snap > SNAP.closed}
           onClick={cycle}
           onKeyDown={onHandleKey}
           aria-label={t(HANDLE[snap])}
@@ -131,6 +144,6 @@ export default function Sheet({
       <div className="scroll" id="scroll" ref={scroller} inert={shut}>
         {children}
       </div>
-    </section>
+    </main>
   );
 }

@@ -1,8 +1,9 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
-import { Fragment, useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useApp, prefs, filterCount, NO_FILTERS } from "../../data/store";
 import { QUICK, byAssistant, quickLabel, forWho } from "../../lib/places";
 import { nameOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { focusNext } from "../../lib/focus";
 import { useT } from "../../i18n";
 
 /** The quick filters this trip has places for (an active one always stays, so it can be turned off). */
@@ -16,6 +17,21 @@ export function useQuick() {
     [places, filters, trip],
   );
 }
+
+/** Chips under one name. */
+const Group = ({ name, children }: { name: string; children: ReactNode }) => (
+  <div className="fgroup" role="group" aria-label={name}>
+    <span className="flabel" aria-hidden="true">
+      {name}
+    </span>
+    <div className="fchips">{children}</div>
+  </div>
+);
+/** Close the panel, and go back to its button. */
+const close = () => {
+  useApp.setState({ filtersOpen: false });
+  focusNext("#fOpen");
+};
 
 /** The filter panel at the top of the list. */
 export function FilterPanel() {
@@ -39,15 +55,22 @@ export function FilterPanel() {
   }, [places, me, roster]);
   const set = useApp.getState().setFilters;
   const tog = (k: string, label: string) => (
-    <button className="chip sm" aria-pressed={!!filters[k]} onClick={() => set({ [k]: !filters[k] })}>
+    <button key={k} className="chip sm" aria-pressed={!!filters[k]} onClick={() => set({ [k]: !filters[k] })}>
       {label}
     </button>
   );
   return (
-    <div className="fpanel" id="fpanel">
+    <div
+      className="fpanel"
+      id="fpanel"
+      role="group"
+      aria-label={t("Filters")}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
       {group && people.length > 0 && (
-        <div className="fgroup">
-          <span className="flabel">{t("Good for")}</span>
+        <Group name={t("Good for")}>
           {people.map((id) => (
             <button
               key={id}
@@ -58,25 +81,19 @@ export function FilterPanel() {
               {id === me ? t("Me") : nameOf(id)}
             </button>
           ))}
-        </div>
+        </Group>
       )}
       {quick.length > 0 && (
-        <div className="fgroup">
-          <span className="flabel">{t("Only")}</span>
-          {quick.map((q) => (
-            <Fragment key={q.key}>{tog(q.key, `${q.emoji} ${quickLabel(q)}`)}</Fragment>
-          ))}
-        </div>
+        <Group name={t("Only")}>{quick.map((q) => tog(q.key, `${q.emoji} ${quickLabel(q)}`))}</Group>
       )}
-      <div className="fgroup">
-        <span className="flabel">{t("Hide")}</span>
+      <Group name={t("Hide")}>
         <button
           className="chip sm"
           id="hideDone"
           aria-pressed={hideDone}
           onClick={() => useApp.setState({ hideDone: !hideDone })}
         >
-          ✓ {t("Hide done")}
+          ✓ {t("Done")}
         </button>
         {cat !== "claude" && (picks || (assistant && hideClaude)) && (
           <button
@@ -89,11 +106,17 @@ export function FilterPanel() {
           </button>
         )}
         {filterCount(filters) > 0 && (
-          <button className="linkbtn" onClick={() => useApp.setState({ filters: NO_FILTERS })}>
+          <button
+            className="linkbtn"
+            onClick={() => {
+              useApp.setState({ filters: NO_FILTERS });
+              focusNext("#hideDone");
+            }}
+          >
             {t("Clear filters")}
           </button>
         )}
-      </div>
+      </Group>
     </div>
   );
 }

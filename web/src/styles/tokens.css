@@ -53,6 +53,13 @@
   --r-2: 14px;
   --r-3: 20px;
   --r-pill: 999px;
+  /* the panel that holds the list beside the map, from 744px on (the same numbers: panelEnd in lib/layout.ts) */
+  --panel-gap: max(12px, env(safe-area-inset-left, 0px)); /* between it and the left edge of the screen */
+  --panel-w: clamp(340px, 42vw, 410px); /* how wide it is */
+  --panel-end: calc(var(--panel-gap) + var(--panel-w)); /* its right edge, from the left of the screen */
+  --free-middle: calc(50% + var(--panel-end) / 2); /* the middle of the map that it leaves free */
+  /* the strip at the bottom that a phone without a button keeps for its own swipe up */
+  --home-bar: env(safe-area-inset-bottom, 0px);
   /* two shadows: raised controls, and floating surfaces */
   --shadow-low: 0 1px 8px rgba(11, 40, 44, 0.16);
   --shadow: 0 2px 24px rgba(11, 40, 44, 0.2);

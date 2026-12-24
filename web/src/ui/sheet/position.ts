@@ -1,7 +1,7 @@
 // How high the drawer stands on a phone. "Visible" is how many pixels of it show above the bottom edge; it moves with
 // transform (--ty), and the map and the buttons over it follow the same number (--vis). On a wide screen it stands still.
 import type { RefObject } from "react";
-import { isWide, setSheetVisible, visFor } from "../../lib/layout";
+import { SNAP, isWide, setSheetVisible, visFor } from "../../lib/layout";
 
 /** The page's root, which carries --vis and the classes that say how high the drawer is. */
 export const appElement = () => document.getElementById("app") || document.documentElement;
@@ -53,8 +53,8 @@ export function sheetPosition(
     /** How much of it shows now. */
     visible: () => height() - (parseFloat(sheet.current!.style.getPropertyValue("--ty")) || 0),
     /** How much shows when it is closed, half open and full. */
-    stops: () => [0, 1, 2].map((snap) => visFor(snap, height(), closed)),
-    /** Go to closed (0), half (1) or full (2). */
+    stops: () => Object.values(SNAP).map((snap) => visFor(snap, height(), closed)),
+    /** Go to one of the stops (SNAP). */
     moveTo: (snap: number) => {
       if (isWide()) {
         standStill();
@@ -63,8 +63,8 @@ export function sheetPosition(
       // Closed, only the handle shows, above the strip that a phone keeps for its own swipe up.
       closed =
         Math.max(30, Math.round(grab.current?.offsetHeight || 30)) +
-        (parseFloat(getComputedStyle(sheet.current!).paddingBottom) || 0);
-      if (list.current) list.current.style.touchAction = snap >= 2 ? "pan-y" : "none";
+        (parseFloat(getComputedStyle(sheet.current!).getPropertyValue("--home-bar")) || 0);
+      if (list.current) list.current.style.touchAction = snap >= SNAP.full ? "pan-y" : "none";
       show(visFor(snap, height(), closed));
     },
   };

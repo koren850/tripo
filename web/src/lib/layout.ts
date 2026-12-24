@@ -1,13 +1,20 @@
-// Shared between the drawer and the map: how much of the screen the drawer covers right now.
+// Shared between the drawer and the map: which layout this is, and how much of the map the drawer or the panel covers now.
+// The same numbers in CSS: styles/tokens.css (--panel-…) and the media queries at 744px.
 import { useSyncExternalStore } from "react";
 
-/** From this width on, the list stands beside the map and not over it. */
-export const WIDE = 860;
+/** From this width on, the list stands in a panel beside the map and not over it: an upright tablet, a phone on its side. */
+export const WIDE = 744;
 /** Whether the screen is that wide now. */
 export const isWide = () => innerWidth >= WIDE;
-/** A phone on its side: half a drawer is too little for a place's name and its buttons. (Not an upright one whose
- *  keyboard is open.) */
+/** A small phone on its side: half a drawer is too little for a place's name and its buttons. (Not an upright one whose
+ *  keyboard is open. Larger ones have the panel.) */
 export const isLow = () => !isWide() && innerHeight < 480 && innerWidth > 540;
+
+/* ---------- the drawer ---------- */
+/** Where the drawer stops: only its handle shows, half of the screen, or all of it. The store's `snap` is one of these. */
+export const SNAP = { closed: 0, half: 1, full: 2 } as const;
+/** The least height at which a place shows its name and its buttons. */
+export const leastForPlace = () => (isLow() ? SNAP.full : SNAP.half);
 let visible = 0;
 /** How many pixels at the bottom of the map the drawer covers. */
 export const sheetVisible = () => (isWide() ? 0 : visible);
@@ -17,15 +24,28 @@ export const setSheetVisible = (v: number) => {
 };
 /** The drawer's height when it is half open. */
 const half = () => Math.max(140, Math.round(innerHeight * 0.5));
-/** The drawer's visible height in a position: snap 0 is closed, 1 half open, 2 full. */
+/** The drawer's visible height at a stop (SNAP). */
 export const visFor = (snap: number, sheetH: number, closed: number) => {
-  if (snap >= 2) return sheetH;
-  return snap <= 0 ? closed : Math.min(sheetH, half());
+  if (snap >= SNAP.full) return sheetH;
+  return snap <= SNAP.closed ? closed : Math.min(sheetH, half());
 };
+
+/* ---------- the panel ---------- */
+/** Where the panel ends, in pixels from the left: measured, because its place depends on the phone's rounded corners. Before
+ *  it is in the page: --panel-gap + --panel-w of styles/tokens.css. */
+export function panelEnd() {
+  const panel = typeof document === "undefined" ? null : document.getElementById("sheet");
+  return panel?.getBoundingClientRect().right || 12 + Math.min(410, Math.max(340, innerWidth * 0.42));
+}
+
 /** What lies over the edges of the map, in pixels: the chips, the buttons, and the list (the drawer half open, whatever it
  *  is now, so that moving it never moves the map). The rest is where the trip's area and its pins have to fit. */
-export const edges = () =>
-  isWide() ? { left: 440, top: 120, right: 84, bottom: 40 } : { left: 24, top: 110, right: 70, bottom: half() + 84 };
+export function edges() {
+  if (!isWide()) return { left: 24, top: 110, right: 70, bottom: half() + 84 };
+  return { left: Math.round(panelEnd()) + 18, top: innerHeight <= 480 ? 100 : 120, right: 84, bottom: 40 };
+}
+
+/* ---------- the device ---------- */
 /** Whether the person asked this device for less motion. */
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const onResize = (f: () => void) => {

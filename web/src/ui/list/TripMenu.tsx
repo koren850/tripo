@@ -1,11 +1,20 @@
-// The trip's other screens, behind one button in the list's heading: where I stay, trip info, people, meeting points, and
-// the history or (owners) the settings.
+// The trip's other screens, behind one button in the list's heading: where I stay, trip info, people, meeting points, the
+// history or (owners) the settings, and the way to the other trips.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
-import { isWide } from "../../lib/layout";
 import { useGroup } from "../../lib/roster";
 import { useT } from "../../i18n";
 import { Icon, type IconName } from "../icons";
+
+/** Under its button there is often too little room for the menu, on a small phone with the drawer half open. It then starts
+ *  further up, over the heading and the map: the drawer stays where it is. What is higher than the screen scrolls. */
+function placeMenu(menu: HTMLElement) {
+  const KEEP = 8; // from the edges of the screen
+  menu.style.marginTop = "0px";
+  const { top, bottom } = menu.getBoundingClientRect();
+  const below = bottom + KEEP + (parseFloat(getComputedStyle(menu).getPropertyValue("--home-bar")) || 0) - innerHeight;
+  menu.style.marginTop = `${-Math.max(0, Math.min(below, top - KEEP))}px`;
+}
 
 /** The menu behind the ⋯ button. */
 export function TripMenu() {
@@ -19,10 +28,12 @@ export function TripMenu() {
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
   const owner = role === "owner";
-  // On a low screen the half-open sheet has no room for it: open the sheet. What still doesn't fit scrolls (list.css).
   useLayoutEffect(() => {
-    const m = box.current?.querySelector(".menu");
-    if (open && m && !isWide() && m.scrollHeight > m.clientHeight + 1) useApp.getState().setSnap(2);
+    if (!open) return;
+    const place = () => placeMenu(box.current!.querySelector<HTMLElement>(".menu")!);
+    place();
+    addEventListener("resize", place);
+    return () => removeEventListener("resize", place);
   }, [open]);
   useEffect(() => () => useApp.setState({ menuOpen: false }), []); // another screen: its menu is gone
   useEffect(() => {
@@ -64,7 +75,7 @@ export function TripMenu() {
         const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
         if (!by) return;
         e.preventDefault();
-        const all = [...box.current!.querySelectorAll<HTMLElement>(".menu button")];
+        const all = [...box.current!.querySelectorAll<HTMLElement>(".menu :is(button, a)")];
         all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus();
       }}
       onBlur={(e) => {
@@ -91,7 +102,7 @@ export function TripMenu() {
         })}
         {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
         {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
-        {item("menuPeople", "people", group || !owner ? t("People") : t("Invite people"), () => s().openPeople("list"))}
+        {item("menuPeople", "people", t("People"), () => s().openPeople("list"))}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner &&
           item(
@@ -105,6 +116,11 @@ export function TripMenu() {
             sec,
             sec ? t("Settings: {n} refused sign-ins to check", { n: String(sec) }) : undefined,
           )}
+        <hr />
+        <a href="/#trips">
+          <Icon n="map" size={20} />
+          <span>{t("All your trips")}</span>
+        </a>
       </div>
     </div>
   );

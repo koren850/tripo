@@ -46,8 +46,11 @@ export const Card = memo(function Card({
         <h3>{field(p, "name")}</h3>
         {line && <div className={bookMode && !p.booked ? "short two" : "short"}>{line}</div>}
         <div className="meta what">
-          <CatDot c={p.cat} />
-          {w && <span className="dotted">{w}</span>}
+          {/* the distance first: a long category must not push it out. The sub-category shows when there is room for all of it */}
+          <span className="howfar">
+            {w && <span className="far">{w}</span>}
+            <CatDot c={p.cat} />
+          </span>
           {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
         </div>
         <Facts p={p} short />

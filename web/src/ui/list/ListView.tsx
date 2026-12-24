@@ -1,9 +1,12 @@
-// The list: its heading, meeting points, filters, the order, the cards, and the done places folded at its end.
+// The list: its heading, meeting points, filters, the order, the cards, and the done places folded at its end. While
+// something is searched for, only the heading, the results and their order.
 import { Tripo } from "../Tripo";
-import { Suspense, lazy, useEffect, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useApp, prefs, filterCount, NO_FILTERS, type Sort } from "../../data/store";
 import { pull } from "../../data/sync";
 import { useVisible, type Row } from "../../lib/visible";
+import { focusNext } from "../../lib/focus";
+import { useWide } from "../../lib/layout";
 import { hasStart, origin } from "../../lib/places";
 import { hhmm, liveMeets } from "../../lib/meets";
 import { mayEdit, nameOf, useGroup, useMyId, useRoster } from "../../lib/roster";
@@ -73,8 +76,17 @@ function MeetBanner() {
     <div className="meetbar" role="region" aria-label={t("Where to meet")}>
       {live.map((m) => (
         <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍 <b>{nameOf(m.id)}</b> · {hhmm(m.at)}
-          {m.note ? ` · ${m.note}` : ""}
+          📍{" "}
+          <b>
+            <bdi>{nameOf(m.id)}</bdi>
+          </b>{" "}
+          · {hhmm(m.at)}
+          {m.note && (
+            <>
+              {" · "}
+              <bdi>{m.note}</bdi>
+            </>
+          )}
         </button>
       ))}
     </div>
@@ -132,62 +144,82 @@ function SortLine() {
         </div>
       )}
       <span className="small" id="distFrom">
-        {[q && t("best match first"), distanceText(t, from, choose && sort === "near")].filter(Boolean).join(" · ")}
+        {[q && t("Best match first"), distanceText(t, from, choose && sort === "near")].filter(Boolean).join(" · ")}
       </span>
     </div>
   );
 }
 
-/** Nothing to show: why, and what helps. */
-function Empty() {
+/** Whether something hides places: a filter, or "Hide" in the filter panel. */
+const useIsFiltered = () =>
+  useApp((s) => filterCount(s.filters) > 0 || ((s.hideDone || (s.hideClaude && s.assistant)) && s.places.size > 0));
+/** Nothing to show: why. */
+function useEmptyText() {
   const t = useT();
-  const filters = useApp((s) => s.filters);
+  const filtered = useIsFiltered();
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
-  const places = useApp((s) => s.places.size);
-  const hidden = useApp((s) => s.hideDone || (s.hideClaude && s.assistant));
   const canEdit = useApp((s) => mayEdit(s.role));
-  const filtered = filterCount(filters) > 0 || (hidden && places > 0);
-  const unfiltered = { filters: NO_FILTERS, hideDone: false, hideClaude: false }; // (a search looks only at what the filters let through)
-  const button = (label: string, state: Partial<ReturnType<typeof useApp.getState>>) => (
+  if (q) return t("Nothing matches “{q}”.", { q });
+  if (filtered) return t("Nothing matches these filters.");
+  if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
+  if (cat === "book") return t("Nothing to book.");
+  if (cat !== "all" || sub) return t("Nothing here yet.");
+  return canEdit ? t("No places here yet. Tap + to add one.") : t("No places here yet.");
+}
+/** …and what helps. */
+function Empty() {
+  const t = useT();
+  const why = useEmptyText();
+  const filtered = useIsFiltered();
+  const q = useApp((s) => s.q);
+  const elsewhere = useApp((s) => !["all", "must", "book"].includes(s.cat) || (s.cat === "all" && !!s.sub));
+  const button = (label: string, press: () => void) => (
     <p>
-      <button className="btn" onClick={() => useApp.setState(state)}>
+      <button
+        className="btn"
+        onClick={() => {
+          press();
+          focusNext("#listTitle"); // the button is gone then
+        }}
+      >
         {label}
       </button>
     </p>
   );
-  const why = () => {
-    if (q)
-      return (
-        <>
-          {t("Nothing matches “{q}”.", { q })}
-          {filtered && button(t("Clear filters"), unfiltered)}
-          {button(t("Clear the search"), { q: "", searching: false })}
-        </>
-      );
-    if (filtered)
-      return (
-        <>
-          {t("Nothing matches these filters.")}
-          {button(t("Clear filters"), unfiltered)}
-        </>
-      );
-    if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
-    if (cat === "book") return t("Nothing to book.");
-    if (cat !== "all" || sub)
-      return (
-        <>
-          {t("Nothing here yet.")}
-          {button(t("Show all places"), { cat: "all", sub: "" })}
-        </>
-      );
-    return canEdit ? t("No places here yet. Tap + to add one.") : t("No places here yet.");
-  };
+  // (a search looks only at what the filters let through)
+  const clearFilters = () => useApp.setState({ filters: NO_FILTERS, hideDone: false, hideClaude: false });
   return (
     <div className="empty" id="emptyList">
       <Tripo />
-      {why()}
+      {why}
+      {filtered && button(t("Clear filters"), clearFilters)}
+      {q && button(t("Clear the search"), useApp.getState().closeSearch)}
+      {!q && !filtered && elsewhere && button(t("Show all places"), () => useApp.setState({ cat: "all", sub: "" }))}
+    </div>
+  );
+}
+
+const QUIET_MS = 500;
+/** Tells a screen reader what a search, a filter or a category found, once the person has stopped changing it. */
+function Announce({ count }: { count: number }) {
+  const why = useEmptyText();
+  const asked = useApp((s) => JSON.stringify([s.q, s.filters, s.cat, s.sub, s.hideDone, s.hideClaude]));
+  const [said, say] = useState("");
+  const words = useRef("");
+  words.current = count ? tn(count, "{n} place", "{n} places") : why;
+  const first = useRef(asked);
+  useEffect(() => {
+    if (first.current === asked) return; // (the list as it opens is read by itself)
+    first.current = "";
+    say(""); // so that the same number again is a new message
+    const timer = setTimeout(() => say(words.current), QUIET_MS);
+    return () => clearTimeout(timer);
+  }, [asked]);
+  return (
+    <div className="sr" role="status" id="found">
+      {said}
     </div>
   );
 }
@@ -233,19 +265,42 @@ function Waiting() {
 /** How the app works, until "Got it" is pressed. */
 function Hint() {
   const t = useT();
+  const wide = useWide();
   return (
     <div className="hint" id="hint">
       <b>{t("How it works")}</b>
       <br />
-      {t(
-        "Tap a pin or a place for photos, tips and directions. Drag this panel up or down. The buttons at the top search and filter.",
-      )}
+      {wide
+        ? t("Click a pin or a place for photos, tips and directions. The buttons at the top search and filter.")
+        : t(
+            "Tap a pin or a place for photos, tips and directions. Drag this panel up or down. The buttons at the top search and filter.",
+          )}
       <br />
-      <button className="btn" id="hintx" onClick={prefs.hintOff}>
+      <button
+        className="btn"
+        id="hintx"
+        onClick={() => {
+          prefs.hintOff();
+          focusNext("#listTitle");
+        }}
+      >
         {t("Got it")}
       </button>
     </div>
   );
+}
+
+/** What stands above the cards when nothing is searched for: what is left to do in a new trip, or how the app works. */
+function Welcome({ starting, unfinished }: { starting: boolean; unfinished: boolean }) {
+  const hintOff = useApp((s) => s.hintOff);
+  if (unfinished)
+    return (
+      <Suspense fallback={null}>
+        <Unfinished />
+      </Suspense>
+    );
+  if (starting) return <Checklist />;
+  return hintOff ? null : <Hint />;
 }
 
 /** The cards. */
@@ -256,7 +311,7 @@ export function ListBody() {
   const cat = useApp((s) => s.cat);
   const filtersOpen = useApp((s) => s.filtersOpen);
   const doneOpen = useApp((s) => s.doneOpen);
-  const hintOff = useApp((s) => s.hintOff);
+  const wide = useWide();
   const loaded = useApp((s) => s.loaded);
   const anyPlace = useApp((s) => s.places.size > 0);
   const lang = useLangKey();
@@ -287,23 +342,26 @@ export function ListBody() {
   const fold = !q;
   const open = fold ? rows.filter(([, p]) => !p.done) : rows;
   const done = fold ? rows.filter(([, p]) => p.done) : [];
+  // Other words, other results: the best ones are at the top.
+  const lastQ = useRef(q);
+  useEffect(() => {
+    if (lastQ.current === q) return;
+    lastQ.current = q;
+    const list = document.getElementById("scroll");
+    if (list) list.scrollTop = 0;
+  }, [q]);
+  const filterPanel = filtersOpen && (wide || !q); // (on a phone the results of a search need its room)
   return (
     <>
-      <MeetBanner />
-      {filtersOpen && <FilterPanel />}
+      <Announce count={rows.length} />
+      {!q && <MeetBanner />}
+      {filterPanel && <FilterPanel />}
       {!loaded ? (
         <Waiting />
       ) : (
         <>
           {rows.length > 0 && <SortLine />}
-          {unfinished ? (
-            <Suspense fallback={null}>
-              <Unfinished />
-            </Suspense>
-          ) : (
-            starting && <Checklist />
-          )}
-          {!hintOff && !starting && !unfinished && <Hint />}
+          {!q && <Welcome starting={starting} unfinished={unfinished} />}
           {!open.length && done.length > 0 && <p className="status">{t("Everything here is done.")}</p>}
           <div className="list">{open.map(card)}</div>
           {done.length > 0 && (

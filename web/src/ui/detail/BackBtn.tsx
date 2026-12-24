@@ -6,7 +6,7 @@ import { goBack } from "../../lib/nav";
 export function BackBtn({ label, onClick }: { label: string; onClick?: () => void }) {
   return (
     <button className="back" id="back" onClick={onClick || goBack}>
-      <Icon n="back" size={18} /> {label}
+      <Icon n="back" size={18} /> <span>{label}</span>
     </button>
   );
 }

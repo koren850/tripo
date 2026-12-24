@@ -2,7 +2,7 @@
 // while it is not full. When it is full the list scrolls by itself, and pulling down at its top drags the drawer (touch
 // events: only they can take a scroll over). A fast flick goes on to the next stop, a slow end to the nearest one.
 import { useApp } from "../../data/store";
-import { isWide } from "../../lib/layout";
+import { SNAP, isWide } from "../../lib/layout";
 import { appElement, type SheetPosition } from "./position";
 
 /** A finger on the drawer: where it was put down (startY, with so much of the drawer visible), and how fast it goes. */
@@ -24,14 +24,14 @@ const QUIET_MS = 400; // the click that a browser may make after a touch comes w
 /** A tap on the handle or the header: closed → half → full → half. */
 export const cycle = () => {
   const s = useApp.getState();
-  s.setSnap(s.snap === 1 ? 2 : 1);
+  s.setSnap(s.snap === SNAP.half ? SNAP.full : SNAP.half);
 };
 
-/** Which stop (0 closed, 1 half, 2 full) a drawer let go here ends at. */
+/** Which stop (SNAP) a drawer let go here ends at. */
 function stopAfter(visible: number, speed: number, stops: number[]) {
   if (speed < -FLICK) {
     const higher = stops.findIndex((stop) => stop > visible + 8);
-    return higher < 0 ? 2 : higher;
+    return higher < 0 ? SNAP.full : higher;
   }
   if (speed > FLICK) {
     let lower = stops.length - 1;
@@ -101,7 +101,7 @@ export function makeDraggable({ sheet, grab, head, list }: Parts, position: Shee
     const target = e.target as Element;
     if (target.closest("input,select,textarea,.menu")) return;
     const inHead = grab.contains(target) || head.contains(target);
-    if (!inHead && useApp.getState().snap >= 2) return;
+    if (!inHead && useApp.getState().snap >= SNAP.full) return;
     pointer = { ...gestureAt(e.clientY), id: e.pointerId, startX: e.clientX, inHead, target };
   };
   const onPointerMove = (e: PointerEvent) => {
@@ -153,7 +153,7 @@ export function makeDraggable({ sheet, grab, head, list }: Parts, position: Shee
   /* ---------- the list of a full drawer ---------- */
   const onTouchStart = (e: TouchEvent) => {
     touch = null;
-    if (isWide() || useApp.getState().snap < 2 || e.touches.length > 1) return;
+    if (isWide() || useApp.getState().snap < SNAP.full || e.touches.length > 1) return;
     touch = { atTop: list.scrollTop <= 0, ...gestureAt(e.touches[0].clientY), decided: false };
   };
   const onTouchMove = (e: TouchEvent) => {

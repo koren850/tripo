@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type L from "leaflet";
 import { useApp } from "../data/store";
 import { goBack } from "./nav";
-import { unsaved } from "./unsaved";
+import { SNAP } from "./layout";
+import { escapeWouldLoseWork } from "./unsaved";
 import { t } from "../i18n";
 
 /** There, and to be seen. (The buttons on the map fade out under a full drawer: they count as gone at once.) */
@@ -23,7 +24,8 @@ addEventListener(
   },
   true,
 );
-const focusAfter = (el: HTMLElement) => {
+/** Give this the focus after something was pressed, without the ring when that was a tap. */
+export const focusAfter = (el: HTMLElement) => {
   el.toggleAttribute("data-tapped", tapped);
   focus(el);
 };
@@ -44,7 +46,7 @@ function aim() {
   return { lat, lng };
 }
 /** Headings take the focus only from here, not from the Tab key. */
-function focusHeading(el: HTMLElement) {
+export function focusHeading(el: HTMLElement) {
   if (!el.matches("button,a,input")) el.tabIndex = -1;
   if (document.activeElement === el) el.blur(); // the same element with another text: read it again
   focus(el);
@@ -64,12 +66,12 @@ function leftFrom(el: HTMLElement | null): typeof from {
   return el && el !== document.body ? { el } : {};
 }
 
-/** So many frames are waited, for the drawer to open or close and for a screen to load. */
+/** So many frames are waited, for the drawer to open or close and for a screen to load: 10 seconds on most screens. */
 const FRAMES = 600;
 let turn = 0;
-/** Do it as soon as it can be done (the drawer first has to open or close), if nothing else came in between. what: says
- *  whether it is done. */
-function soon(what: () => boolean) {
+/** Try this at every frame until it says that it is done (the drawer first has to open or close), or something else is to
+ *  be done instead. */
+function retryEachFrame(what: () => boolean) {
   const mine = ++turn;
   let tries = 0;
   const go = () => {
@@ -77,14 +79,23 @@ function soon(what: () => boolean) {
   };
   requestAnimationFrame(go);
 }
+/** Nothing on a screen has the focus: it is nowhere, or on the map. So it may be moved. */
+const focusIsFree = (el: Element | null) => !shown(el) || el === document.body || !!el.closest("#map");
+/** What had the focus goes away with the press that is being handled (the search, a filter that is taken off): then the
+ *  first of these that shows gets it, as soon as the screen is drawn again. */
+export const focusNext = (...selectors: string[]) =>
+  requestAnimationFrame(() => {
+    if (!focusIsFree(document.activeElement)) return;
+    const next = selectors.map((selector) => document.querySelector(selector)).find(shown);
+    if (next) focusAfter(next);
+  });
 /** What started choosing a point on the map, and how far the drawer was open then. */
 let chose: { by: HTMLElement | null; snap: number } | null = null;
-const onMap = (el: Element | null) => !shown(el) || el === document.body || !!el.closest("#map");
 useApp.subscribe((s, was) => {
   if (s.picking && !was.picking) {
     chose = { by: document.activeElement as HTMLElement | null, snap: was.snap };
     // (The arrow keys move the map, Enter takes its middle: below.)
-    soon(() => {
+    retryEachFrame(() => {
       const map = document.getElementById("map");
       if (map && !map.contains(document.activeElement)) focusAfter(map);
       return true;
@@ -93,8 +104,8 @@ useApp.subscribe((s, was) => {
     const { by } = chose;
     chose = null;
     if (s.view !== was.view) return; // that screen is gone, and the next one takes the focus
-    soon(() => {
-      if (!onMap(document.activeElement)) return true;
+    retryEachFrame(() => {
+      if (!focusIsFree(document.activeElement)) return true;
       if (!shown(by) || by === document.body) return !by?.isConnected;
       focusAfter(by);
       return true;
@@ -183,7 +194,7 @@ function useKeys(sheet: RefObject<HTMLElement | null>) {
       if (picking) {
         // only the choosing ends
         e.preventDefault();
-        useApp.setState({ picking: null, snap: chose?.snap ?? 2 });
+        useApp.setState({ picking: null, snap: chose?.snap ?? SNAP.full });
         return;
       }
       if (view === "list") return;
@@ -195,7 +206,7 @@ function useKeys(sheet: RefObject<HTMLElement | null>) {
         return;
       }
       e.preventDefault();
-      if (unsaved()) toast(t("Not saved yet. Save it, or leave with the button at the top."));
+      if (escapeWouldLoseWork()) toast(t("Not saved yet. Save it, or leave with the button at the top."));
       else goBack();
     };
     addEventListener("keydown", before, true);

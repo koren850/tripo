@@ -125,7 +125,6 @@ async function deletedBy(op: Op): Promise<number | "back" | "never" | null> {
 async function nothingToRestore(op: Op, why: "back" | "never") {
   if (why === "never") {
     await refuse(op, { status: 404, error: "never_saved" });
-    useApp.getState().toast(t("A change couldn’t be saved."));
     return;
   }
   await pull();
@@ -233,8 +232,9 @@ async function finishRefused(op: Op, status: number, answer: Answer): Promise<Ou
     message: typeof message === "string" ? message : undefined,
     ...(error === "conflict" && current ? { theirs: theirText(op, current.data ?? null), now: current.version } : {}),
   });
-  if (kept || status === 404)
-    useApp.getState().toast(t(Object.hasOwn(WHY, error) ? WHY[error] : tk("A change couldn’t be saved.")));
+  // A message only when it says more than the button "… not saved", which comes at the same moment (ui/frame/NotSaved.tsx).
+  if ((kept || status === 404) && Object.hasOwn(WHY, error)) useApp.getState().toast(t(WHY[error]));
+  else if (!kept && status === 404) useApp.getState().toast(t("A change couldn’t be saved."));
   return "done";
 }
 

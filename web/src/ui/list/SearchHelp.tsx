@@ -5,6 +5,7 @@ import { useApp } from "../../data/store";
 import { SUBS, TRIP_IDEAS, catName, categoryColor } from "../../lib/places";
 import { parseQuery, score } from "../../lib/search";
 import { tk, useLangKey, useT } from "../../i18n";
+import { ChipRow } from "./ChipRow";
 
 /** The ideas for a trip that has none of its own: an emoji, and what is searched for. */
 const IDEAS: [string, string][] = [
@@ -60,7 +61,7 @@ export function SearchHelp({ q }: { q: string }) {
   if (!typed) {
     if (!ideas.length) return null;
     return (
-      <div className="chips row2" id="ideas" aria-label={t("Search ideas")}>
+      <ChipRow id="ideas" label={t("Search ideas")} second>
         {ideas.map(([emoji, words]) => (
           <button
             key={words}
@@ -72,13 +73,13 @@ export function SearchHelp({ q }: { q: string }) {
             {emoji} {t(words)}
           </button>
         ))}
-      </div>
+      </ChipRow>
     );
   }
   const hits = categoriesNamed(typed, t);
   if (!hits.length) return null;
   return (
-    <div className="chips row2" id="jump" aria-label={t("Open a category")}>
+    <ChipRow id="jump" label={t("Open a category")} second>
       {hits.slice(0, 6).map(([cat, sub, label]) => (
         <button
           key={cat + sub}
@@ -90,6 +91,6 @@ export function SearchHelp({ q }: { q: string }) {
           {label} →
         </button>
       ))}
-    </div>
+    </ChipRow>
   );
 }

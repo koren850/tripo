@@ -8,7 +8,7 @@ import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
 import { EN, t, tk, tn, type LangInfo } from "../i18n";
 import type { Rejected } from "./outbox";
 import { local } from "./here";
-import { isLow } from "../lib/layout";
+import { SNAP, isWide, leastForPlace } from "../lib/layout";
 
 /** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
 export type Filters = { who: string; [quick: string]: string | boolean };
@@ -81,7 +81,8 @@ type State = {
   sel: string | null; // selected place
   formId: string | null; // place being edited (null = new)
   formCat: string; // the category a new place starts with ("": that of the open list)
-  formSnap: number; // how high the drawer was before the form
+  formSnap: number; // how high the drawer was before the form…
+  searchSnap: number; // …and before the search
   cat: string;
   sub: string; // sub-category within cat ("" = all)
   filters: Filters; // quick filters across categories
@@ -95,7 +96,7 @@ type State = {
   hintOff: boolean;
   doneOpen: boolean; // the list shows the done places at its end
   startOff: boolean; // the first steps of a new trip were closed (ui/home/Checklist.tsx)
-  snap: number; // drawer: 0 closed, 1 half, 2 full
+  snap: number; // where the drawer stands: SNAP in lib/layout.ts
   picking: ((ll: { lat: number; lng: number }) => void) | null;
   fitTick: number; // bump to make the map fit the visible places
   actDoc: string | null; // activity view filtered to one place
@@ -124,7 +125,9 @@ type State = {
   setSub: (s: string) => void;
   openCat: (c: string, sub: string) => void;
   setFilters: (f: Record<string, string | boolean>) => void;
+  openSearch: () => void;
   setQ: (q: string) => void;
+  closeSearch: () => void;
   setSnap: (n: number) => void;
   expand: (n: number) => void;
   /** Someone changed a document just now: say so. */
@@ -141,6 +144,8 @@ const CHANGED: Record<string, string> = {
 const FULL: View[] = ["trip", "activity", "people", "admin", "meet"];
 
 let toastTimer: number | undefined;
+/** How long a message stays: long enough to read it, at least 4 and at most 10 seconds. */
+export const toastTime = (text: string) => Math.min(10_000, Math.max(4000, 1500 + 70 * text.length));
 // Many changes by one author in a row (an assistant filling the map) become one counting toast, not a flood.
 const BURST_MS = 8000;
 let burst = { by: "", n: 0, at: 0 };
@@ -151,6 +156,56 @@ export const useApp = create<State>((set, get) => {
     if (get().unsaved) set({ leaving: go });
     else go();
   };
+  /** Go to the list to see what it holds now; the map shows the same places. change: what is different. */
+  const showResults = (change: (s: State) => Partial<State>) =>
+    leave(() => set((s) => ({ ...change(s), view: "list", sel: null, fitTick: s.fitTick + 1 })));
+  /** How high the drawer has to stand to show a place. */
+  const placeSnap = (s: State) => {
+    // On a phone the results of a search fill the screen. A place that is opened from them leaves room for its pin.
+    const fromResults = s.view === "list" && s.searching && !!s.q && !isWide();
+    return Math.max(fromResults ? SNAP.half : s.snap, leastForPlace());
+  };
+  /* The search on a phone. While the field is empty the drawer is half open: the ideas under the field show above it. As
+     soon as something is typed it is full, because the keyboard covers its lower half. Closing the search puts it back.
+     (Beside the panel of a wide screen nothing of this is needed.) */
+  const typingSnap = (s: State, q: string) => {
+    if (isWide()) return Math.max(s.snap, SNAP.half);
+    return q.trim() ? SNAP.full : SNAP.half;
+  };
+  const afterSearch = (s: State) => (s.view === "list" && !isWide() ? s.searchSnap : s.snap);
+
+  /* Where Back leads. Each of these closes one thing. */
+  /** In the list: what lies on top of it, one after the other (see inside). */
+  const backInList = () => {
+    const { menuOpen, searching, closeSearch } = get();
+    if (menuOpen) set({ menuOpen: false });
+    else if (searching) closeSearch();
+    else set({ filtersOpen: false });
+  };
+  /** From the form: to the place it changes, or from a new place to the list. */
+  const backFromForm = () => {
+    const { formId, formSnap, closeForm } = get();
+    if (formId) closeForm(formId);
+    else set({ view: "list", sel: null, picking: null, snap: formSnap });
+  };
+  /** From the history of one thing: to that thing. From all of it, or when the place is gone: to the list. */
+  const backFromHistory = () => {
+    const { actDoc, places } = get();
+    if (actDoc === "brief") set({ view: "trip", actDoc: null });
+    else if (actDoc && places.has(actDoc)) set({ view: "detail", sel: actDoc, actDoc: null });
+    else backToList();
+  };
+  /** From People and from a screen of the settings: to where it was opened from. */
+  const backToOpener = () => {
+    const { cameBy, view } = get();
+    leave(() => {
+      if (cameBy === "list") set({ view: "list", actDoc: null });
+      else if (cameBy === "trip" || view === "people") set({ view: "trip", actDoc: null });
+      else set({ adminTab: "menu", actDoc: null });
+    });
+  };
+  const backToList = () => leave(() => set({ view: "list", sel: null, picking: null }));
+
   return {
     places: new Map(),
     brief: null,
@@ -187,7 +242,8 @@ export const useApp = create<State>((set, get) => {
     sel: null,
     formId: null,
     formCat: "",
-    formSnap: 1,
+    formSnap: SNAP.half,
+    searchSnap: SNAP.half,
     menuOpen: false,
     cameBy: "menu",
     cat: "all",
@@ -202,7 +258,7 @@ export const useApp = create<State>((set, get) => {
     hintOff: false,
     startOff: false,
     doneOpen: false,
-    snap: 1,
+    snap: SNAP.half,
     picking: null,
     fitTick: 0,
     actDoc: null,
@@ -218,9 +274,9 @@ export const useApp = create<State>((set, get) => {
     toast: (t) => {
       clearTimeout(toastTimer);
       set({ toastMsg: t });
-      toastTimer = window.setTimeout(() => set({ toastMsg: null }), 2600);
+      toastTimer = window.setTimeout(() => set({ toastMsg: null }), toastTime(t));
     },
-    openDetail: (id) => leave(() => set({ sel: id, view: "detail", snap: Math.max(get().snap, isLow() ? 2 : 1) })),
+    openDetail: (id) => leave(() => set((s) => ({ sel: id, view: "detail", snap: placeSnap(s) }))),
     openForm: (id, cat = "") =>
       leave(() =>
         set((s) => ({
@@ -229,14 +285,14 @@ export const useApp = create<State>((set, get) => {
           formCat: cat,
           formSnap: s.view === "form" ? s.formSnap : s.snap,
           sel: id,
-          snap: 2,
+          snap: SNAP.full,
         })),
       ),
     closeForm: (id) =>
-      set((s) => ({ view: "detail", sel: id, picking: null, snap: Math.max(s.formSnap, isLow() ? 2 : 1) })),
-    openHistory: (id) => leave(() => set({ view: "activity", actDoc: id, snap: 2 })),
+      set((s) => ({ view: "detail", sel: id, picking: null, snap: Math.max(s.formSnap, leastForPlace()) })),
+    openHistory: (id) => leave(() => set({ view: "activity", actDoc: id, snap: SNAP.full })),
     openAdmin: (tab, cameBy = "menu") =>
-      leave(() => set({ view: "admin", adminTab: tab || "menu", cameBy, actDoc: null, sel: null, snap: 2 })),
+      leave(() => set({ view: "admin", adminTab: tab || "menu", cameBy, actDoc: null, sel: null, snap: SNAP.full })),
     openPeople: (cameBy) => {
       if (get().role === "owner") get().openAdmin("people", cameBy);
       else {
@@ -244,7 +300,7 @@ export const useApp = create<State>((set, get) => {
         get().setView("people");
       }
     },
-    openMeet: (id, snap = 2) =>
+    openMeet: (id, snap = SNAP.full) =>
       leave(() => set((s) => ({ view: "meet", meetSel: id, sel: null, snap: Math.max(s.snap, snap) }))),
     setView: (view) =>
       leave(() =>
@@ -252,59 +308,47 @@ export const useApp = create<State>((set, get) => {
           view,
           actDoc: null,
           ...(view === "list" ? { sel: null } : {}),
-          ...(FULL.includes(view) ? { snap: 2, sel: null } : {}),
+          ...(FULL.includes(view) ? { snap: SNAP.full, sel: null } : {}),
         }),
       ),
     back: () => {
-      const { view, formId, formSnap, adminTab, cameBy, actDoc, places, leaving, menuOpen, searching } = get();
+      const { view, adminTab, leaving } = get();
       if (leaving)
         set({ leaving: null }); // the question is on top: Back is "Stay here"
-      // In the list: what lies on top of it, one after the other (see inside).
-      else if (view === "list" && menuOpen) set({ menuOpen: false });
-      else if (view === "list" && searching) set({ q: "", searching: false });
-      else if (view === "list") set({ filtersOpen: false });
-      else if (view === "form" && formId) get().closeForm(formId);
-      else if (view === "form") set({ view: "list", sel: null, picking: null, snap: formSnap });
-      else if (view === "activity" && actDoc === "brief") set({ view: "trip", actDoc: null });
-      else if (view === "activity" && actDoc && places.has(actDoc)) set({ view: "detail", sel: actDoc, actDoc: null });
-      // People, and a screen of the settings: to where it was opened from.
-      else if (view === "people" || (view === "admin" && adminTab !== "menu"))
-        leave(() => {
-          if (cameBy === "list") set({ view: "list", actDoc: null });
-          else if (cameBy === "trip" || view === "people") set({ view: "trip", actDoc: null });
-          else set({ adminTab: "menu", actDoc: null });
-        });
-      else leave(() => set({ view: "list", sel: null, picking: null }));
+      else if (view === "list") backInList();
+      else if (view === "form") backFromForm();
+      else if (view === "activity") backFromHistory();
+      else if (view === "people" || (view === "admin" && adminTab !== "menu")) backToOpener();
+      else backToList();
     },
-    setCat: (c) =>
-      leave(() =>
-        set((s) => ({
-          cat: s.cat === c && c !== "all" ? "all" : c,
-          sub: "",
-          view: "list",
-          sel: null,
-          fitTick: s.fitTick + 1,
-        })),
-      ),
-    setSub: (sub) =>
-      leave(() => set((s) => ({ sub: s.sub === sub ? "" : sub, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
+    setCat: (c) => showResults((s) => ({ cat: s.cat === c && c !== "all" ? "all" : c, sub: "" })),
+    setSub: (sub) => showResults((s) => ({ sub: s.sub === sub ? "" : sub })),
     openCat: (cat, sub) =>
-      leave(() => set((s) => ({ cat, sub, q: "", searching: false, view: "list", sel: null, fitTick: s.fitTick + 1 }))), // found by the search
-    setFilters: (f) =>
-      leave(() => set((s) => ({ filters: { ...s.filters, ...f }, view: "list", sel: null, fitTick: s.fitTick + 1 }))),
-    setQ: (q) =>
-      leave(() => set((s) => ({ q, view: "list", sel: s.view === "list" ? s.sel : null, snap: Math.max(s.snap, 1) }))),
+      showResults((s) => ({ cat, sub, q: "", searching: false, snap: isWide() ? s.snap : SNAP.half })), // found by the search
+    setFilters: (f) => showResults((s) => ({ filters: { ...s.filters, ...f } })),
     toggleFilters: () =>
       leave(() =>
         set((s) => ({
           filtersOpen: !s.filtersOpen || s.view !== "list",
           view: "list",
           sel: null,
-          snap: Math.max(s.snap, 1),
+          snap: Math.max(s.snap, SNAP.half),
         })),
       ),
+    openSearch: () =>
+      set((s) => ({ searching: true, searchSnap: s.searching ? s.searchSnap : s.snap, snap: SNAP.half })),
+    setQ: (q) =>
+      leave(() =>
+        set((s) => ({
+          q,
+          view: "list",
+          sel: s.view === "list" ? s.sel : null,
+          snap: typingSnap(s, q),
+        })),
+      ),
+    closeSearch: () => set((s) => ({ q: "", searching: false, snap: afterSearch(s), searchSnap: SNAP.half })),
     setSnap: (snap) => set({ snap }),
-    expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, 2)) })),
+    expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, SNAP.full)) })),
     onRemote: (m) => {
       const mine = m.byId ? m.byId === get().meId : m.by === get().me;
       if (m.by && !mine && m.col === "meet" && m.action !== "delete") {

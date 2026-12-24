@@ -1,8 +1,10 @@
 // The top bar over the map: the search, the filter button, a chip for each category, and under them the sub-categories of
 // the open one and the filters that are on. While searching, SearchHelp takes the place of that second row.
-import { useMemo, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { TRIP, tripCity } from "../../lib/trip";
 import { useApp, filterCount, type Filters } from "../../data/store";
+import { focusNext } from "../../lib/focus";
+import { SNAP, isWide, still } from "../../lib/layout";
 import { passesFilters } from "../../lib/visible";
 import { nameOf, useMyId, useRoster } from "../../lib/roster";
 import {
@@ -19,27 +21,59 @@ import {
 } from "../../lib/places";
 import { useT, useLangKey } from "../../i18n";
 import { Icon } from "../icons";
+import { ChipRow } from "./ChipRow";
 import { chipColors } from "./colors";
 import { SearchHelp } from "./SearchHelp";
 
-/** A chip that opens a category. color and ink: its own, and that of the text on it. dot: with a dot of its colour. */
-type CategoryChip = { key: string; label: string; count: number; color: string; ink?: string; dot?: boolean };
+/** A chip that opens a category. any: it holds places; count: how many of them the filters let through. color and ink: its
+ *  own, and that of the text on it. dot: with a dot of its colour. */
+type CategoryChip = {
+  key: string;
+  label: string;
+  any: boolean;
+  count: number;
+  color: string;
+  ink?: string;
+  dot?: boolean;
+};
 
-/** The chips of the first row, with how many places each holds: the special ones, then the trip's categories. */
-function useCategoryChips() {
-  const t = useT();
+/** The places, and those of them that the filters let through. The numbers on the chips are of these, like the one in the
+ *  list's heading. */
+function useFiltered() {
   const places = useApp((s) => s.places);
+  const filters = useApp((s) => s.filters);
+  const hideDone = useApp((s) => s.hideDone);
+  const hideClaude = useApp((s) => s.hideClaude && s.assistant);
+  return useMemo(() => {
+    const all = [...places.values()].filter((p) => !isStay(p));
+    const some = all.filter((p) => passesFilters(p, filters) && !(hideDone && p.done));
+    return { all, some, withoutHidden: hideClaude ? some.filter((p) => !byAssistant(p)) : some };
+  }, [places, filters, hideDone, hideClaude]);
+}
+type Filtered = ReturnType<typeof useFiltered>;
+
+/** The chips of the first row: the special ones, then the trip's categories. Those with no place at all are left out. */
+function useCategoryChips({ all, some, withoutHidden }: Filtered) {
+  const t = useT();
   const lang = useLangKey();
   const trip = useApp((s) => s.trip);
   const assistant = useApp((s) => s.assistant);
   return useMemo(() => {
-    const all = [...places.values()].filter((p) => !isStay(p));
-    const count = (fits: (p: Place) => boolean) => all.filter(fits).length;
+    const count = (fits: (p: Place) => boolean) => withoutHidden.filter(fits).length;
+    const isTodo = (p: Place) => !!p.book && !p.booked;
     const special: CategoryChip[] = [
-      { key: "all", label: t("All"), count: all.length, color: "var(--accent)", ink: "var(--accent-ink)" },
+      {
+        key: "all",
+        label: t("All"),
+        any: true,
+        count: withoutHidden.length,
+        color: "var(--accent)",
+        ink: "var(--accent-ink)",
+      },
       {
         key: "must",
         label: "★ " + t("Wishlist"),
+        any: all.some((p) => p.must),
         count: count((p) => !!p.must),
         color: "var(--star)",
         ink: "var(--bg)",
@@ -47,14 +81,16 @@ function useCategoryChips() {
       {
         key: "book",
         label: "📅 " + t("Book ahead"),
-        count: count((p) => !!p.book && !p.booked),
+        any: all.some(isTodo),
+        count: count(isTodo),
         color: "var(--book)",
         ink: "var(--bg)",
       },
       {
         key: "claude",
         label: "✨ " + t("Assistant’s picks"),
-        count: assistant ? count(byAssistant) : 0,
+        any: assistant && all.some(byAssistant),
+        count: some.filter(byAssistant).length, // (this chip shows them also when they are hidden elsewhere)
         color: "var(--claude)",
         ink: "var(--bg)",
       },
@@ -62,28 +98,30 @@ function useCategoryChips() {
     const categories = Object.keys(CATS)
       .filter((key) => key !== "stay")
       .map((key): CategoryChip => {
-        const inIt = count((p) => catOf(p.cat) === key);
-        return { key, label: catName(key), count: inIt, color: categoryColor(key), dot: true };
+        const isIn = (p: Place) => catOf(p.cat) === key;
+        return {
+          key,
+          label: catName(key),
+          any: all.some(isIn),
+          count: count(isIn),
+          color: categoryColor(key),
+          dot: true,
+        };
       })
-      .filter((chip) => chip.count);
+      .filter((chip) => chip.any);
     return { special, categories };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, lang, trip, assistant]);
+  }, [all, some, withoutHidden, lang, trip, assistant]);
 }
 
-/** The sub-categories of the open category that have places, counted with the quick filters on. null: it has none. */
-function useSubChips() {
+/** The sub-categories of the open category that have places, counted with the filters on. null: it has none. */
+function useSubChips({ withoutHidden }: Filtered) {
   const t = useT();
-  const places = useApp((s) => s.places);
   const cat = useApp((s) => s.cat);
-  const filters = useApp((s) => s.filters);
-  const hideDone = useApp((s) => s.hideDone);
   const lang = useLangKey();
   return useMemo(() => {
     if (!SUBS[cat]) return null;
-    const inCat = [...places.values()].filter(
-      (p) => catOf(p.cat) === cat && passesFilters(p, filters) && !(hideDone && p.done),
-    );
+    const inCat = withoutHidden.filter((p) => catOf(p.cat) === cat);
     return {
       all: inCat.length,
       list: SUBS[cat]
@@ -91,35 +129,52 @@ function useSubChips() {
         .filter((sub) => sub.count),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, cat, filters, hideDone, lang]);
+  }, [withoutHidden, cat, lang]);
 }
 
 /** Open a category, and bring its chip to the middle of the row. */
 function chooseCategory(e: MouseEvent<HTMLElement>, key: string) {
-  useApp.getState().setCat(key);
+  const { searching, openCat, setCat } = useApp.getState();
+  if (searching)
+    openCat(key, ""); // beside the search on a wide screen: a search looks in all categories, so it ends
+  else setCat(key);
   e.currentTarget.scrollIntoView({
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    behavior: still() ? "auto" : "smooth",
     inline: "center",
     block: "nearest",
   });
 }
 
 function openSearch() {
-  useApp.setState({ searching: true });
-  useApp.getState().setSnap(1);
+  useApp.getState().openSearch();
   setTimeout(() => document.getElementById("tq")?.focus(), 0);
 }
-const closeSearch = () => useApp.setState({ q: "", searching: false });
+const closeSearch = () => useApp.getState().closeSearch();
+/** The search closes in many ways (Cancel, Escape, the phone's Back, a category): the focus then goes to its button. */
+function useFocusAfterSearch(searching: boolean) {
+  const was = useRef(searching);
+  useEffect(() => {
+    if (was.current && !searching) focusNext("#sOpen");
+    was.current = searching;
+  }, [searching]);
+}
+/** Enter closes the keyboard, and on a phone the map shows again above the results. */
+function finishTyping(field: HTMLInputElement) {
+  field.blur();
+  const { q, setSnap } = useApp.getState();
+  if (q.trim() && !isWide()) setSnap(SNAP.half);
+}
 
-/** Open or close the filters. They are above the cards, so the list goes to its top. */
-function toggleFilters() {
+/** Open or close the filters. They are above the cards, so the list goes to its top. By keyboard the focus goes along. */
+function toggleFilters(byKeyboard: boolean) {
   useApp.getState().toggleFilters();
   const s = useApp.getState();
-  if (s.filtersOpen && s.view === "list")
-    setTimeout(() => {
-      const list = document.getElementById("scroll");
-      if (list) list.scrollTop = 0;
-    });
+  if (!s.filtersOpen || s.view !== "list") return;
+  setTimeout(() => {
+    const list = document.getElementById("scroll");
+    if (list) list.scrollTop = 0;
+    if (byKeyboard) document.querySelector<HTMLElement>("#fpanel button")?.focus();
+  });
 }
 
 /** The search and the categories over the map. */
@@ -131,7 +186,9 @@ export function TopBar() {
   const filters = useApp((s) => s.filters);
   const filtersOpen = useApp((s) => s.filtersOpen && s.view === "list");
   const hiding = useApp((s) => +s.hideDone + +(s.hideClaude && s.assistant));
-  const chips = useCategoryChips();
+  const filtered = useFiltered();
+  const chips = useCategoryChips(filtered);
+  useFocusAfterSearch(searching);
   const filtersOn = filterCount(filters) + hiding;
   const chip = ({ key, label, count, color, ink, dot }: CategoryChip) => (
     <button
@@ -147,7 +204,11 @@ export function TopBar() {
     </button>
   );
   return (
-    <div className={`top${searching ? " searching" : ""}`}>
+    <div
+      className={`top${searching ? " searching" : ""}`}
+      role="region"
+      aria-label={t("Search, categories and filters")}
+    >
       <div className="bar">
         <button className="sbtn" id="sOpen" aria-label={t("Search places")} onClick={openSearch}>
           <Icon n="search" sw={2.2} />
@@ -157,16 +218,15 @@ export function TopBar() {
           id="fOpen"
           aria-expanded={filtersOpen}
           aria-label={filtersOn ? t("Filters ({n} on)", { n: String(filtersOn) }) : t("Filters")}
-          onClick={toggleFilters}
+          aria-controls={filtersOpen ? "fpanel" : undefined}
+          onClick={(e) => toggleFilters(e.detail === 0)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && filtersOpen) useApp.setState({ filtersOpen: false });
+          }}
         >
           <Icon n="filter" sw={2.2} />
           {filtersOn > 0 && <b className="fn">{filtersOn}</b>}
         </button>
-        <div className="chips" id="chips" role="toolbar" aria-label={t("Filter places")}>
-          {chips.special.filter(({ key, count }) => key === "all" || count > 0 || cat === key).map(chip)}
-          <span className="chipsep" aria-hidden="true" />
-          {chips.categories.map(chip)}
-        </div>
         <label className="sbox">
           <Icon n="search" sw={2.2} />
           <input
@@ -178,7 +238,7 @@ export function TopBar() {
             value={q}
             onChange={(e) => useApp.getState().setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) finishTyping(e.currentTarget);
               if (e.key === "Escape") closeSearch();
             }}
           />
@@ -186,14 +246,19 @@ export function TopBar() {
             {t("Cancel")}
           </button>
         </label>
+        <ChipRow id="chips" label={t("Filter places")}>
+          {chips.special.filter(({ key, any }) => any || cat === key).map(chip)}
+          <span className="chipsep" aria-hidden="true" />
+          {chips.categories.map(chip)}
+        </ChipRow>
       </div>
-      {searching ? <SearchHelp q={q} /> : <NarrowDown />}
+      {searching ? <SearchHelp q={q} /> : <NarrowDown filtered={filtered} />}
     </div>
   );
 }
 
 /** The second row: the open category's sub-categories, and the filters that are on, each with a press to remove it. */
-function NarrowDown() {
+function NarrowDown({ filtered }: { filtered: Filtered }) {
   const t = useT();
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
@@ -201,11 +266,11 @@ function NarrowDown() {
   const me = useMyId();
   useApp((s) => s.trip); // the quick filters are part of the trip's settings
   useRoster(); // and one of them holds a person's name
-  const subs = useSubChips();
+  const subs = useSubChips(filtered);
   const pills = activePills(t, filters, me);
   if (!subs && !pills.length) return null;
   return (
-    <div className="chips row2" id="subchips" role="toolbar" aria-label={t("Narrow down")}>
+    <ChipRow id="subchips" label={t("Narrow down")} second>
       {subs && (
         <button
           className="chip sm"
@@ -229,17 +294,22 @@ function NarrowDown() {
         </button>
       ))}
       {subs && pills.length > 0 && <span className="chipsep" aria-hidden="true" />}
-      {pills.map(({ key, label, off }) => (
+      {pills.map(({ key, label, off }, i) => (
         <button
           key={key}
           className="chip sm pill"
+          data-filter={key}
           aria-label={t("Remove filter: {f}", { f: label })}
-          onClick={() => useApp.getState().setFilters(off)}
+          onClick={() => {
+            useApp.getState().setFilters(off);
+            const next = pills[i + 1] ?? pills[i - 1];
+            focusNext(`.pill[data-filter="${CSS.escape(next?.key ?? "")}"]`, "#fOpen");
+          }}
         >
           {label} ✕
         </button>
       ))}
-    </div>
+    </ChipRow>
   );
 }
 
