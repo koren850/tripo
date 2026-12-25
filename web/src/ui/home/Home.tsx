@@ -70,9 +70,9 @@ function useKeysScroll(screen: string) {
 export default function Home() {
   const t = useT();
   const host = useHost();
-  const isHost = !host.loading && !host.failed && host.need === null;
+  const isHost = !host.loading && host.need === null;
   const trips = useTrips(host, isHost);
-  const { answer, here, lists } = trips;
+  const { answer, settled, lists } = trips;
   const hash = useHash();
   useKeysScroll(hash);
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
@@ -113,8 +113,7 @@ export default function Home() {
 
   // One trip, and nothing to manage: that trip. Offline without waiting for an answer.
   const only = answer?.trips.length === 1 && !answer.trips[0].visiting ? answer.trips[0] : null;
-  const settled = !!answer && (!answer.online || !host.loading);
-  const leave = first.current && settled && !!only?.slug && (host.need === "signin" || !answer.online);
+  const leave = first.current && settled && !!only?.slug && host.need === "signin";
   useEffect(() => {
     if (leave) location.replace(`/${only!.slug}/`);
   }, [leave]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,26 +146,27 @@ export default function Home() {
       screen === "host" && isHost ? "wide" : undefined,
     );
 
-  /** For someone in no trip. Always the same marks, whatever is known yet: made anew, the toy would start over. */
-  const welcome = (ready: boolean) =>
-    page(
+  // Who this is isn't known yet, or they are on their way to their trip: a quiet page, never one that is for someone else.
+  if (leave || !trips.sure)
+    return page(
+      <div className="tgrid homewait" role="status" aria-label={t("Loading…")}>
+        <div className="tcard ghost" />
+      </div>,
+      "wide",
+    );
+  const nobody = !lists.mine.length && !lists.archived.length && !(isHost && trips.siteKnown);
+  if (nobody && answer && !answer.online) return page(<NoConnection onAgain={trips.startOver} />);
+  if (nobody && !isHost)
+    return page(
       <>
-        {ready && needsKey(host) && <HostSignIn host={host} />}
-        <Intro>{ready && <GetIn reason="home" below />}</Intro>
-        {ready && <Foot />}
+        {needsKey(host) && <HostSignIn host={host} />}
+        <Intro>
+          <GetIn reason="home" below />
+        </Intro>
+        <Foot />
       </>,
       "welcome",
     );
-  if (!settled && !here.length && !leave) return welcome(false); // most likely a first visit
-  if (leave)
-    return page(
-      <div className="tgrid" aria-busy="true" aria-label={t("Loading…")}>
-        <div className="tcard ghost" />
-      </div>,
-    );
-  const nobody = !lists.mine.length && !lists.archived.length && !isHost;
-  if (nobody && answer && !answer.online) return page(<NoConnection onAgain={trips.startOver} />);
-  if (nobody) return welcome(true);
   return page(
     <>
       <YourTrips host={host} isHost={isHost} trips={trips} act={act} {...ways} />
@@ -312,7 +312,11 @@ function NamedScreen({
   // The others are for the host alone: a trip they aren't in, or a new one.
   const aboutOne = screen === "open" || screen === "join";
   if (isHost && aboutOne && trips.siteFailed) return <SiteProblem trips={trips} />;
-  if (host.loading || (isHost && aboutOne && !(trips.hasSite && trips.answer)) || (screen === "copy" && !trips.answer))
+  if (
+    host.loading ||
+    (isHost && aboutOne && !(trips.siteKnown && trips.answer)) ||
+    (screen === "copy" && !trips.answer)
+  )
     return <p className="status">{t("Loading…")}</p>;
   if (!isHost)
     return (
@@ -435,7 +439,7 @@ function YourTrips({
   onMore: (id: string) => void;
 }) {
   const t = useT();
-  const { answer, lists, siteFailed, hasSite, load } = trips;
+  const { answer, lists, siteFailed, siteKnown, load } = trips;
   const { mine, others, archived, deleted } = lists;
   const more = (trip: HomeItem) => (isHost || trip.role === "owner" ? () => onMore(trip.id) : undefined);
   return (
@@ -495,7 +499,7 @@ function YourTrips({
           </ul>
         </section>
       )}
-      {isHost && !mine.length && !others.length && (hasSite || siteFailed) && <FirstTrip />}
+      {isHost && !mine.length && !others.length && (siteKnown || siteFailed) && <FirstTrip />}
       <div className="homeacts">
         <a className="btn" href="/#join">
           {t("Join with a code")}

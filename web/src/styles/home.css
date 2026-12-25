@@ -736,6 +736,15 @@
   padding-top: var(--s-4);
   border-top: 1px solid var(--line);
 }
+/* nothing at first: an answer that comes quickly finds only the logo on the page */
+.homewait {
+  animation: homewait 0.2s 0.3s both;
+}
+@keyframes homewait {
+  from {
+    opacity: 0;
+  }
+}
 .tcard.ghost {
   aspect-ratio: 1.5;
   border-radius: var(--r-3);

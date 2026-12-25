@@ -3,6 +3,7 @@
 // page that does the first steps even if the app doesn't load.
 import { useCallback, useEffect, useState } from "react";
 import { t as tt, tk, useT } from "../../i18n";
+import { recall, whenHostLeaves } from "../home/remembered";
 import { Problem, call, hostKeys, why, type NewLink } from "./api";
 import { passkeySignIn } from "./GetIn";
 import { Passkeys, makeKey } from "./Passkeys";
@@ -19,9 +20,13 @@ export type Host = {
   reload: () => Promise<void>;
 };
 
-/** Whether this device is the host's. Ask only where the host's things are shown: it costs a request. */
+/** Whether this device is the host's. Ask only where the host's things are shown: it costs a request. A device that was the
+ *  host's last time starts as that, and an answer that doesn't come changes nothing. */
 export function useHost(): Host {
-  const [h, set] = useState<Omit<Host, "reload">>({ loading: true, failed: null, need: "signin", log: [] });
+  const [h, set] = useState<Omit<Host, "reload">>(() => {
+    const wasHost = !!recall()?.host;
+    return { loading: !wasHost, failed: null, need: wasHost ? null : "signin", log: [] };
+  });
   const reload = useCallback(
     () =>
       call<{ passkey?: "create" | "confirm"; log?: LogRow[] }>("GET", "/api/host").then(
@@ -37,6 +42,7 @@ export function useHost(): Host {
   );
   useEffect(() => {
     reload();
+    return whenHostLeaves(reload);
   }, [reload]);
   return { ...h, reload };
 }

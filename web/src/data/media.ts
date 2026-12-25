@@ -213,7 +213,7 @@ function sayLater(text: string) {
   else useApp.getState().toast(text);
 }
 
-/** Keep the photos up to date while the app is open: after the start, when places change, back online or on Wi-Fi, and
+/** Keep the photos up to date while the app is open: after the start (later.ts says when that is over), when places change, back online or on Wi-Fi, and
  *  after a break again, first a minute later and then less and less often. */
 export function keepPhotos() {
   if (!("caches" in window)) return;

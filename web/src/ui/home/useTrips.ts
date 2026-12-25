@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { why } from "../people/api";
 import type { Host } from "../people";
 import { loadTrips, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
+import { isStranger, recall } from "./remembered";
 import { byDate } from "./when";
 
 /** A trip on the home screen. elsewhere: the host isn't one of its people on this device, though perhaps looking at it. */
@@ -36,13 +37,15 @@ function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
   };
 }
 
-/** answer: this phone's trips as the server says (or, offline, as saved), null until then. here: what is known without
- *  asking. siteFailed: why the host's list of all trips can't be shown. refresh: ask for everything again. */
+/** answer: this phone's trips as the server says (or, offline, as saved), null until then. lists: before that, what this
+ *  phone remembers. sure: enough is known to say which screen this is; a list that hasn't come is not an empty one.
+ *  siteKnown: the host's list of all trips is there; siteFailed: why it can't be brought up to date. refresh: ask for
+ *  everything again. */
 export function useTrips(host: Host, isHost: boolean) {
   const [answer, setAnswer] = useState<{ online: boolean; trips: HomeTrip[] } | null>(null);
-  const [onSite, setOnSite] = useState<SiteTrip[] | null>(null);
+  const [[here, remembered]] = useState(() => [isStranger() ? [] : tripsHere(), recall()] as const);
+  const [onSite, setOnSite] = useState<SiteTrip[] | null>(remembered?.trips ?? null);
   const [siteFailed, setSiteFailed] = useState<string | null>(null);
-  const [here] = useState(tripsHere);
   const load = useCallback(async () => setAnswer(await loadTrips()), []);
   const loadSite = useCallback(
     () =>
@@ -70,13 +73,18 @@ export function useTrips(host: Host, isHost: boolean) {
     if (isHost) loadSite();
   }, [isHost, loadSite]);
   const lists = useMemo(() => listsOf(answer?.trips ?? here, isHost ? onSite : null), [answer, here, onSite, isHost]);
+  const settled = !!answer && (!answer.online || !host.loading);
+  const offline = !!answer && !answer.online;
+  const sure = isHost
+    ? (!!onSite || !!siteFailed) && (!!remembered || !!answer)
+    : settled || remembered?.host === false || here.length > 1;
   return {
     answer,
-    here,
+    settled,
+    sure,
     lists,
-    /** Whether the host's list of all trips has come. */
-    hasSite: !!onSite,
-    siteFailed,
+    siteKnown: !!onSite,
+    siteFailed: isHost && !offline ? siteFailed : null,
     load,
     loadSite,
     refresh: () => {

@@ -298,7 +298,7 @@ await P.ctx.close();
 // 6. The service worker takes over a page that came from the server: that page is new already, and isn't loaded again.
 const N = await open(t, "mia", { worker: true });
 await N.until(() => !!navigator.serviceWorker.controller, undefined, 60_000);
-/** Load the page, let the service worker "take over", and see whether the page then loads itself again. */
+/** Load the page, let the service worker "take over", and see when the page then loads itself again. */
 async function takenOver(fromServer) {
   await N.p.evaluate((x) => {
     sessionStorage.fromServer = x ? "1" : "";
@@ -315,19 +315,40 @@ async function takenOver(fromServer) {
       navigator.serviceWorker.dispatchEvent(new Event("controllerchange"));
     })
     .catch(() => {});
-  return N.until(() => !(/** @type {any} */ (window).__same), undefined, 3000);
+  const again = () => N.until(() => !(/** @type {any} */ (window).__same), undefined, 3000);
+  if (await again()) return "in front of the person";
+  await N.p
+    .evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { get: () => "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    })
+    .catch(() => {});
+  return (await again()) ? "in the background" : "never";
 }
 await N.p.addInitScript(() => {
   if (sessionStorage.fromServer)
     Object.defineProperty(ServiceWorkerContainer.prototype, "controller", { get: () => null });
 });
-ok("a page from the server is not loaded a second time when offline use is ready", !(await takenOver(true)));
-ok("a page of the version before is, while nobody has touched it", await takenOver(false));
+const fromServer = await takenOver(true);
+ok("a page from the server is not loaded a second time when offline use is ready", fromServer === "never", fromServer);
+const fromBefore = await takenOver(false);
+ok(
+  "a page of the version before is, but only while nobody looks at it",
+  fromBefore === "in the background",
+  fromBefore,
+);
 await N.ctx.close();
 
 // 7. The first visit over a slow connection: first what the list needs, and only that.
 const F = await open(t, "ben");
 const asked = [];
+const network = await F.ctx.newCDPSession(F.p);
+await network.send("Network.enable");
+/** @type {Record<string, string>} */
+const priority = {}; // what the browser asks for first when not all fits
+network.on("Network.requestWillBeSent", (e) => {
+  priority[new URL(e.request.url).pathname] = e.request.initialPriority;
+});
 F.p.on("request", (r) => {
   asked.push(new URL(r.url()).pathname);
 });
@@ -350,14 +371,23 @@ asked.length = 0;
 await F.p.goto(new URL(page, F.p.url()).href);
 await until(() => !!answer);
 await sleep(2500);
-const map = () => asked.some((x) => /\/assets\/base-[^/]+\.js$/.test(x));
+const nth = (/** @type {RegExp} */ what) => asked.findIndex((x) => what.test(x));
+const MAP = /\/assets\/base-[^/]+\.js$/;
+const DOCS = /\/api\/docs$/;
 ok(
-  "while the places are on their way, the map's code (the largest part) doesn't hold them up",
-  !map() && !(await F.count("#scroll .card[data-id]")),
-  asked.filter((x) => /base-|docs/.test(x)).join(" "),
+  "the map's code (the largest part) is asked for while the places are on their way, but after them and with a low priority",
+  nth(DOCS) >= 0 &&
+    nth(MAP) > nth(DOCS) &&
+    priority[asked[nth(MAP)]] === "Low" &&
+    priority[asked[nth(DOCS)]] === "High" &&
+    !(await F.count("#scroll .card[data-id]")),
+  [DOCS, MAP].map((x) => `${asked[nth(x)]} ${priority[asked[nth(x)]]}`).join(", "),
 );
 answer();
-ok("the map's code comes right after the places", (await F.loaded()) && (await until(map)));
+ok(
+  "the places come, and then the map",
+  (await F.loaded()) && (await F.until(() => !!(/** @type {any} */ (window).__map))),
+);
 ok(
   "a phone in English fetches no Greek or Cyrillic letters",
   asked.some((x) => /inter-latin-400/.test(x)) && !asked.some((x) => /-(greek|cyrillic)-/.test(x)),

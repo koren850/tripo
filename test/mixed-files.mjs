@@ -143,8 +143,21 @@ for (const [what, old] of /** @type {[string, (p: string) => boolean][]} */ ([
   const part = readdirSync(join(OLD, "assets")).find((f) => /^PlaceForm-.*\.js$/.test(f));
   deploying = false;
   const b = await a.context().newPage();
+  await b.addInitScript(() => {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      /** @type {any} */ (window).changed = true;
+    });
+  });
   await starts(b);
-  ok("a second tab brings the new version", await until(async () => (await code(b)) !== old)); // (this tab was just opened, so it changes over by itself. Loading it again and again would only put off the browser's look for a new version)
+  // (Loading it again and again would only put off the browser's look for a new version.)
+  ok("a second tab brings the new version", await until(() => b.evaluate(() => /** @type {any} */ (window).changed)));
+  await b.waitForTimeout(1000);
+  ok(
+    "but never loads itself again in front of the person, not even when it was just opened",
+    (await b.evaluate(() => /** @type {any} */ (window).changed === true)) && (await code(b)) === old,
+  );
+  await starts(b);
+  ok("opened the next time, it is the new version", (await code(b)) !== old);
   await a.context().setOffline(true);
   ok(
     "the first one is not loaded again, and gets its own files, also without a connection",

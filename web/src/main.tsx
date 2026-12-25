@@ -1,19 +1,24 @@
-// The app's start: styles (with the fonts), which trip this address is, then the first render once the saved language is set, then
-// sync, photos and the service worker. At "/": the home screen (ui/home/), which loads only there.
+// The app's start: styles (with the fonts), which trip this address is, then the first render once the saved language is set
+// and the saved copy of the trip is read, then sync, and when the map stands the photos and the service worker. At "/": the
+// home screen (ui/home/), which loads only there; for someone in one trip only, that trip.
 import "./lib/old-browsers"; // first: the rest counts on it
 import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import App from "./App";
 import { dropOldEdits } from "./data/deleted-trips";
-import { api, findTrip, HERE, local } from "./data/here";
+import { api, findTrip, HERE, known, local } from "./data/here";
+import { later, laterIsNow } from "./data/later";
 import { keepPhotos } from "./data/media";
 import { loadPrefs } from "./data/store";
 import { start } from "./data/sync";
 import { setPhotoBase } from "./lib/places";
+import { setNameHere, tripTitle } from "./lib/trip";
 import { setMapTrip } from "./map/offline";
+import { useSavedMap } from "./map/savedMapState";
 import { registerSW } from "./sw-register";
 import { Tripo } from "./ui/Tripo";
+import { onlyTrip } from "./ui/home/remembered";
 import { GetIn } from "./ui/people/GetIn";
 import { bootLang, setLang, t } from "./i18n";
 
@@ -70,8 +75,56 @@ function linkManifest() {
   link.crossOrigin = "use-credentials";
   link.href = `/t/${HERE.id}/manifest.webmanifest`;
 }
+/** The drawn map's code, early: it is what the person waits for longest. It is only fetched here, behind everything that is
+ *  more urgent; drawnMap.ts runs it. (The links: scripts/build/map-link.ts.) */
+function fetchMapCode() {
+  for (const { href } of document.querySelectorAll<HTMLLinkElement>('link[rel="tm-map"]')) {
+    const link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.setAttribute("fetchpriority", "low");
+    link.href = href;
+    document.head.append(link);
+  }
+}
+/** So long the map may take to stand before the rest is fetched all the same (it may never come). */
+const MAP_MS = 15_000;
+/** What can wait (data/later.ts) waits for the map, or until the person puts the app away. */
+function laterAfterMap() {
+  useSavedMap.subscribe((s) => s.drawn && laterIsNow());
+  setTimeout(laterIsNow, MAP_MS);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && laterIsNow());
+}
+/** So long the first picture waits for the copy on this phone. It is nearly always there sooner, and then the trip shows
+ *  once and not twice, first empty and then full. Longer where there is one (this trip was open here before), for the sake
+ *  of slow phones. */
+const COPY_MS = { opened: 600, first: 150 };
+/** The trip: its copy is read, then the first render. */
+async function showTrip() {
+  setNameHere(known()[HERE.id]?.name);
+  document.title = tripTitle();
+  await new Promise<void>((show) => {
+    start(show);
+    setTimeout(show, local.get("session") ? COPY_MS.opened : COPY_MS.first);
+  });
+  root.render(
+    <LastBoundary>
+      <App />
+    </LastBoundary>,
+  );
+  fetchMapCode();
+  laterAfterMap();
+  later(keepPhotos);
+  // A phone that has the app already looks for a new version as always.
+  if (navigator.serviceWorker?.controller) registerSW();
+  else later(registerSW);
+}
 /** Find the trip of this address and show it, or say why not. */
 async function open() {
+  // Before anything is drawn, so that nobody sees the home page on the way to their only trip.
+  const only = onlyTrip();
+  if (only) history.replaceState(history.state, "", `/${only}/${location.search}`);
+  const home = location.pathname === "/" ? import("./ui/home/Home") : null; // (asked for at once, awaited below)
+  home?.catch(() => {});
   // An address that is new here waits for the server, on a bad connection for up to 20 seconds: say so meanwhile.
   let waiting = true;
   setTimeout(async () => {
@@ -95,15 +148,10 @@ async function open() {
   // Use the saved dictionary before the first render, so the app never flashes in the wrong language.
   await setLang((HERE.id && local.get("lang")) || bootLang(), true).catch(() => {});
   if (found === "open") {
-    root.render(
-      <LastBoundary>
-        <App />
-      </LastBoundary>,
-    );
-    start();
-    keepPhotos();
-  } else if (found === "home") {
-    const { default: Home } = await import("./ui/home/Home");
+    await showTrip();
+    if (only) later(() => import("./ui/home/api").then((home) => home.checkOnlyTrip()).catch(() => {}));
+  } else if (home) {
+    const { default: Home } = await home;
     root.render(
       <LastBoundary>
         <Home />
@@ -120,6 +168,7 @@ async function open() {
       />,
     );
   dispatchEvent(new Event("tm:started"));
+  if (found !== "open") registerSW();
 }
 // Pictures and the links around them can't be dragged out of the page. (Text can, and files can be dropped in.)
 addEventListener("dragstart", (e) => {
@@ -130,7 +179,7 @@ if (!window.tmTooOld) {
   dropOldEdits().catch(() => {});
   open().catch((e) => {
     console.warn("start", e);
+    registerSW();
     dispatchEvent(new Event("tm:failed")); // static/start.js loads the page again
   });
-  registerSW();
 }

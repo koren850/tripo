@@ -113,6 +113,10 @@ a {
 .sheet.dragging {
   transition: none;
 }
+/* the page has just opened: the drawer, and what rides on it, are where they are (ui/Sheet.tsx) */
+#app:not(.placed) :is(.sheet, .fab, .mapfoot, .zoompair) {
+  transition: none;
+}
 .grab {
   position: relative;
   flex: 0 0 auto;

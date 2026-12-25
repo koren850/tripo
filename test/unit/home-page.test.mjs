@@ -8,8 +8,8 @@ import { homePage } from "../../worker/home-page.js";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const PAGE = read("web/index.html").replaceAll("%BRAND%", "Tripopotamus");
-const ask = (path, PUBLIC_HOME) =>
-  homePage(new Request(`https://trips.example${path}`), {
+const ask = (path, PUBLIC_HOME, headers = {}) =>
+  homePage(new Request(`https://trips.example${path}`, { headers }), {
     PUBLIC_HOME,
     ASSETS: { fetch: async () => new Response(PAGE) },
   });
@@ -26,6 +26,21 @@ test("nothing is listed until the host says so; the words are there either way",
     assert.equal(await ask("/llms.txt", value), null);
     assert.doesNotMatch(await textOf("/robots.txt", value ?? ""), /Sitemap/);
   }
+});
+test("a browser that is signed in here gets the page without the words, and no cache may keep it for others", async () => {
+  const open = await ask("/", "yes");
+  assert.equal(open.headers.get("Cache-Control"), "public, max-age=0, must-revalidate");
+  assert.match(await open.text(), /id="before-app"/);
+  for (const cookie of ["__Host-tm_host=x", "a=b; __Host-tm_abc123=x.y", "a=b;__Host-tm_abc123="]) {
+    const res = await ask("/", "yes", { Cookie: cookie });
+    assert.equal(res.headers.get("Cache-Control"), "private, no-cache", cookie);
+    const page = await res.text();
+    assert.doesNotMatch(page, /before-app|<h1>/, cookie);
+    assert.match(page, /<div id="root"><\/div>/, cookie);
+    assert.ok(page.includes('<link rel="canonical"') && page.includes("application/ld+json"), "the head is the same");
+  }
+  for (const other of ["a=b", "x__Host-tm_host=x", "theme=__Host-tm_"])
+    assert.match(await (await ask("/", "yes", { Cookie: other })).text(), /before-app/, other);
 });
 test("with PUBLIC_HOME: one title, description, address and heading, and all the words", async () => {
   const res = await ask("/", "yes");

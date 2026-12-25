@@ -13,7 +13,7 @@ import { firstLook } from "./firstlook";
 import type { MapParts } from "./parts";
 import { forgetPalette } from "./sprites";
 import { staysNear } from "./stays";
-import { STREETS, centreFor, freeMiddle, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
+import { STREETS, centreFor, freeMiddle, go, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
 
 /** Centres the open place above the drawer; again, as close as it is, when the screen is turned, and when the list goes
  *  beside the map or back under it. */
@@ -49,8 +49,8 @@ export function useCentreOnOpened(parts: MapParts) {
   }, [layout]);
 }
 
-/** Shows where most of the trip happens (firstlook.ts). stay: the viewer's own. */
-function lookAround(map: L.Map, rows: Row[], stay: Place | null | undefined) {
+/** Shows where most of the trip happens (firstlook.ts). stay: the viewer's own. atOnce: without flying there. */
+function lookAround(map: L.Map, rows: Row[], stay: Place | null | undefined, atOnce: boolean) {
   const free = edges();
   const size = map.getSize();
   const look = firstLook(rows.map(([, place]) => place).filter(hasPos), hasPos(stay) ? stay : null, {
@@ -59,7 +59,7 @@ function lookAround(map: L.Map, rows: Row[], stay: Place | null | undefined) {
     min: minZoomFor(TRIP),
     max: 15, // with the streets around it
   });
-  if (look) lookAt(map, look, look.zoom, freeMiddle(free));
+  if (look) go(map, centreFor(map, look, look.zoom, freeMiddle(free)), look.zoom, atOnce);
 }
 
 /** Shows all of these places, where distances start, and the stays among them, which show whatever the filters say. */
@@ -82,10 +82,10 @@ export function useShowPlaces(parts: MapParts) {
   const fitTick = useApp((s) => s.fitTick);
   const q = useApp((s) => s.q);
   const stay = homeId ? places.get(homeId) : null;
-  const show = () => {
+  const show = (atOnce = false) => {
     const { cat, sub, filters, q } = useApp.getState();
     const everything = cat === "all" && !sub && !q && !filterCount(filters);
-    if (everything) lookAround(parts.map, rows, stay);
+    if (everything) lookAround(parts.map, rows, stay, atOnce);
     else showAll(parts.map, rows, places, homeId);
   };
 
@@ -110,7 +110,7 @@ export function useShowPlaces(parts: MapParts) {
     if (looked.current || !loaded) return;
     if (!hasPos(stay) && !rows.some(([, place]) => hasPos(place))) return;
     looked.current = true;
-    if (!parts.movedByHand && !useApp.getState().picking) show(); // (nor away from under a pin that is being dropped)
+    if (!parts.movedByHand && !useApp.getState().picking) show(true); // (nor away from under a pin that is being dropped)
   }, [loaded, rows, homeId, places]);
   useEffect(() => {
     if (!q) return;

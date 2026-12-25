@@ -1,5 +1,6 @@
 // The page at "/" as a stranger, a search engine or an assistant gets it before the app starts: the app's page with a
-// description, a preview for chats, and the words of lib/home.js in it. Beside it robots.txt, sitemap.xml and llms.txt.
+// description, a preview for chats, and the words of lib/home.js in it. A browser that is signed in here, to a trip or as
+// the host, gets it without the words: they are not for it, and would flash up before its trips. Beside it robots.txt, sitemap.xml and llms.txt.
 // Search engines may list this one page, and only when the host says so (PUBLIC_HOME, docs/OPERATIONS.md). Trips never:
 // their pages are served without the Worker, with "noindex" (static/_headers).
 import { BRAND } from "../lib/brand.js";
@@ -99,12 +100,15 @@ const words = () => `<div class="homepage wide" id="before-app">
       </main>
     </div>`;
 
-/** The app's page with the words in it. page: dist/index.html. */
-export const fillPage = (page, site, open) =>
+/** The app's page with the words in it, or only with its head. page: dist/index.html. */
+const fillPage = (page, site, open, withWords) =>
   page
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escape(TITLE)}</title>`)
     .replace(/<meta name="robots"[^>]*>/, () => head(site, open))
-    .replace('<div id="root"></div>', () => `<div id="root">${words()}</div>`);
+    .replace('<div id="root"></div>', (root) => (withWords ? `<div id="root">${words()}</div>` : root));
+
+/** Whether the browser carries a sign-in cookie of this site (cookieName and HOST_COOKIE in lib/ids.js), working or not. */
+const hasSignIn = (req) => /(^|;)\s*__Host-tm_/.test(req.headers.get("Cookie") || "");
 
 const robots = (site, open) =>
   [
@@ -157,7 +161,10 @@ export async function homePage(req, env) {
   if (path === "/") {
     const page = await env.ASSETS.fetch(new Request(`${site}/`)); // (without the browser's If-None-Match: the page is needed whole)
     if (!page.ok) return page;
-    return send(fillPage(await page.text(), site, open), "text/html");
+    const known = hasSignIn(req);
+    const answer = send(fillPage(await page.text(), site, open, !known), "text/html");
+    if (known) answer.headers.set("Cache-Control", "private, no-cache");
+    return answer;
   }
   if (path === "/robots.txt") return send(robots(site, open), "text/plain");
   if (path === "/sitemap.xml" && open) return send(sitemap(site), "application/xml");

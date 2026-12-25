@@ -93,14 +93,14 @@ export function lookAtAll(map: L.Map, things: Thing[]) {
 }
 
 let waiting: (() => void) | null = null;
-/** Move the map: at once for people who asked their phone for less motion. */
-export function go(map: L.Map, to: L.LatLngExpression, zoom: number) {
+/** Move the map. atOnce: without a movement, as always for people who asked their phone for less motion. */
+export function go(map: L.Map, to: L.LatLngExpression, zoom: number, atOnce = still()) {
   if (!(map as any)._animatingZoom) {
-    map.setView(to, zoom, still() ? { animate: false } : undefined);
+    map.setView(to, zoom, atOnce || still() ? { animate: false } : undefined);
     return;
   }
   // While the map zooms, Leaflet forgets any other move: after it, then, and only the last one that was asked for.
-  const mine = () => go(map, to, zoom);
+  const mine = () => go(map, to, zoom, atOnce);
   waiting = mine;
   map.once("zoomend", () => {
     if (waiting !== mine) return;

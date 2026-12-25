@@ -6,6 +6,7 @@ import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { BRAND } from "./lib/brand.js";
 import { i18nKeys } from "./scripts/build/i18n-keys.ts";
+import { mapLink } from "./scripts/build/map-link.ts";
 import { offlineManifest } from "./scripts/build/offline-manifest.ts";
 import { readyTranslations } from "./scripts/build/translations.ts";
 
@@ -30,7 +31,7 @@ const chunkOf = (id: string) => {
 export default defineConfig({
   root: "web",
   publicDir: "../static",
-  plugins: [react(), brand, readyTranslations(ROOT), offlineManifest(ROOT), i18nKeys(ROOT), licences],
+  plugins: [react(), brand, mapLink, readyTranslations(ROOT), offlineManifest(ROOT), i18nKeys(ROOT), licences],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

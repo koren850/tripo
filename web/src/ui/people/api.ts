@@ -4,6 +4,7 @@ import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";
 import { isVisitor } from "../../lib/roster";
 import { t } from "../../i18n";
+import { heardOfHost } from "../home/remembered";
 import type { CreateOptions, GetOptions } from "./webauthn";
 
 /** The roles, as in lib/schema.d.ts. */
@@ -76,6 +77,7 @@ export async function call<T = { ok: true }>(
     throw new Problem("offline");
   }
   const j = await r.json().catch(() => null);
+  if (j) heardOfHost(method, path, r.ok, j);
   if (r.ok && j) return j as T;
   throw new Problem(j?.error || "unavailable", j?.message);
 }

@@ -55,7 +55,11 @@ function checkAlive(s: WebSocket) {
 /** Open the live connection, unless there is one. */
 export function connect() {
   clearTimeout(timers.reconnect);
-  if (memory.over || !navigator.onLine) return;
+  if (memory.over) return;
+  if (!navigator.onLine) {
+    if (!socket) useApp.setState({ lost: true });
+    return;
+  }
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   const people = showsPeople(useApp.getState().view) ? "?people=1" : "";
@@ -79,7 +83,7 @@ function onOpen(s: WebSocket) {
   opened = true;
   clearTimeout(timers.connect);
   reconnectWait = FIRST_WAIT;
-  useApp.setState({ live: true });
+  useApp.setState({ live: true, lost: false });
   // Fill any gap while we were disconnected: the server's "hello" says whether there is one.
   clearTimeout(timers.hello);
   timers.hello = window.setTimeout(refresh, HELLO_WITHIN);
@@ -96,7 +100,7 @@ function onClose(s: WebSocket) {
   clearInterval(timers.ping);
   clearTimeout(timers.pong);
   clearTimeout(timers.connect);
-  useApp.setState({ live: false, online: [], onlineDevices: [] });
+  useApp.setState({ live: false, lost: true, online: [], onlineDevices: [] });
   if (memory.over) return;
   // Refused at the first try: signed out, perhaps. The browser doesn't tell why, a request does.
   if (!opened && reconnectWait === FIRST_WAIT) refresh();
