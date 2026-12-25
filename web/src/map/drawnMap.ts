@@ -36,8 +36,9 @@ const whenIdle = (work: () => void) => {
   if ("requestIdleCallback" in window) requestIdleCallback(work, { timeout: 1500 });
   else setTimeout(work, 300);
 };
-/** The places are there, or none can be had now, so there is nothing to wait for. */
-const placesSettled = (s = useApp.getState()) => s.loaded || !!s.error;
+/** The trip is here. Until then nobody knows where to look, also when it can't be had now: the ground's plain colour is
+ *  better than a map of the whole world. */
+const isHere = (s = useApp.getState()) => s.loaded;
 const currentLook = (): Look => ({ dark: isDark(), topo: useApp.getState().trip.mapStyle === "topo", lang: lang() });
 /** So often it is loaded again after the connection came back. */
 const RETRIES = 3;
@@ -78,10 +79,10 @@ export function startDrawnMap(map: L.Map, onMissing: (missing: boolean) => void)
   // Not before the places are there: on a phone's first visit both come over the same slow connection, and the map is the
   // larger one by far.
   let stopWaiting: (() => void) | null = null;
-  if (placesSettled()) begin();
+  if (isHere()) begin();
   else
     stopWaiting = useApp.subscribe((s) => {
-      if (!placesSettled(s)) return;
+      if (!isHere(s)) return;
       stopWaiting!();
       begin();
     });

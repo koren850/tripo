@@ -330,8 +330,9 @@ async function firstPull() {
     });
   }
 }
-/** Once, after here.ts has found the trip of this page. */
-export async function start() {
+/** Once, after here.ts has found the trip of this page. onRead: the copy on this phone was looked for, and what there is of
+ *  it is in the store. */
+export async function start(onRead = () => {}) {
   idb = storeOf(copyDb(), "kv");
   openCopy(idb);
   openOutbox();
@@ -342,6 +343,7 @@ export async function start() {
   await inTime(loadCopy().then(takeCopy)); // (it fails in private mode etc.: run from the network only)
   memory.copyRead = true;
   showLoaded();
+  onRead();
 
   if (memory.docs.size && !needFull && memory.seq > 0) {
     // A saved copy is on screen already: open the live connection, whose "hello" says whether anything changed

@@ -53,7 +53,7 @@ type State = {
   assistant: boolean; // an assistant is connected to the trip
   me: string | null; // the name of the person signed in here
   meId: string | null; // …and their id
-  role: string; // owner | editor | member | viewer
+  role: string; // owner | editor | member | viewer; "": not known yet
   passkey: "create" | "confirm" | null; // what an owner has to do before they can act as one
   status: "active" | "archived";
   importing: boolean; // a file or copy is being brought in, or that stopped half-way: the server refuses edits
@@ -74,6 +74,7 @@ type State = {
   pending: number; // edits waiting to be sent
   rejected: Rejected[]; // edits the server refused ("Not saved"), until retried or discarded
   live: boolean;
+  lost: boolean; // it is not live because a connection failed or ended; false while the first one is being made
   online: string[]; // person ids
   lastSync: number;
   // ui
@@ -215,7 +216,7 @@ export const useApp = create<State>((set, get) => {
     assistant: false,
     me: null,
     meId: null,
-    role: "editor",
+    role: "",
     passkey: null,
     status: "active",
     importing: false,
@@ -236,6 +237,7 @@ export const useApp = create<State>((set, get) => {
     pending: 0,
     rejected: [],
     live: false,
+    lost: false,
     online: [],
     lastSync: 0,
     view: "list",

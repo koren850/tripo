@@ -1,6 +1,7 @@
 // What this phone has saved of the trip's map, and saving, stopping and removing it. The panel (OfflinePanel.tsx) and the
 // button on the map (MapFoot.tsx) show it; the files themselves are offline.ts. Saving starts only when the person asks.
 import { create } from "zustand";
+import { laterIsNow } from "../data/later";
 import { useApp } from "../data/store";
 import { lang, t, tk } from "../i18n";
 import { holdDraft } from "../lib/editing";
@@ -45,7 +46,8 @@ const WORKER_WAIT_MS = 500;
 async function appOpensOffline() {
   const workers = navigator.serviceWorker;
   if (!workers) return false;
-  await pageLoaded(); // (it is registered then: sw-register.ts)
+  await pageLoaded();
+  laterIsNow(); // it is registered then (main.tsx), if that was still ahead
   for (let i = 0; i < WORKER_TRIES; i++) {
     if (workers.controller || (await workers.getRegistration().catch(() => undefined))) return true;
     await new Promise((go) => setTimeout(go, WORKER_WAIT_MS));

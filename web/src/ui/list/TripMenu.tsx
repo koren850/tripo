@@ -61,6 +61,10 @@ export function TripMenu() {
     </button>
   );
   const s = () => useApp.getState();
+  // While the trip is on its way there is nothing behind it. (When it can't be had, the way to the other trips is.) Its room
+  // is kept, so that the heading stays as it is.
+  const waiting = useApp((s) => !s.loaded && !s.error);
+  if (waiting) return <div className="tripmenu menubtn" style={{ visibility: "hidden" }} />;
   return (
     <div
       className="tripmenu"

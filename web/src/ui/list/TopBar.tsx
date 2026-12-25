@@ -196,6 +196,7 @@ export function TopBar() {
   const chips = useCategoryChips(filtered);
   useFocusAfterSearch(searching);
   const filtersOn = filterCount(filters) + hiding;
+  const loaded = useApp((s) => s.loaded); // before that there is nothing to count or to choose
   const chip = ({ key, label, count, color, ink, dot }: CategoryChip) => (
     <button
       key={key}
@@ -254,9 +255,13 @@ export function TopBar() {
           </button>
         </label>
         <ChipRow id="chips" label={t("Filter places")}>
-          {chips.special.filter(({ key, any }) => any || cat === key).map(chip)}
-          <span className="chipsep" aria-hidden="true" />
-          {chips.categories.map(chip)}
+          {loaded && (
+            <>
+              {chips.special.filter(({ key, any }) => any || cat === key).map(chip)}
+              <span className="chipsep" aria-hidden="true" />
+              {chips.categories.map(chip)}
+            </>
+          )}
         </ChipRow>
       </div>
       {searching ? <SearchHelp q={q} /> : <NarrowDown filtered={filtered} />}
