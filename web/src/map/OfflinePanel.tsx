@@ -38,7 +38,8 @@ function useKeepFocus() {
   }, []);
   useLayoutEffect(() => {
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (inside.current && lost) panel.current?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+    if (inside.current && lost)
+      panel.current?.querySelector<HTMLElement>(`#${PANEL_TITLE}`)?.focus({ preventScroll: true });
   });
   return panel;
 }
@@ -126,8 +127,9 @@ function Choices({ area }: { area: Area }) {
   );
 }
 
-/** The state in words, and what can be done about it. Also usable on its own, on another screen. */
-export function OfflinePanel({ area }: { area: Area }) {
+/** The state in words, and what can be done about it. Also usable on its own, on another screen: there its title is a
+ *  heading below that of the screen. */
+export function OfflinePanel({ area, title: Title = "h3" }: { area: Area; title?: "h2" | "h3" }) {
   const t = useT();
   const progress = useSavedMap((s) => s.progress);
   const panel = useKeepFocus();
@@ -136,9 +138,9 @@ export function OfflinePanel({ area }: { area: Area }) {
   }, []);
   return (
     <div className="offpanel" id="offPanel" ref={panel} role="group" aria-labelledby={PANEL_TITLE}>
-      <h3 id={PANEL_TITLE} tabIndex={-1}>
+      <Title id={PANEL_TITLE} tabIndex={-1}>
         {t("Offline map")}
-      </h3>
+      </Title>
       {progress ? <Saving progress={progress} /> : <Choices area={area} />}
     </div>
   );

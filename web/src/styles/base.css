@@ -215,6 +215,7 @@ a {
 /* beside the Back button: at the other end */
 .back + h2 {
   text-align: end;
+  -webkit-line-clamp: 4; /* with large letters there is little room: a screen’s title is still shown whole */
 }
 .back:has(+ h2) {
   max-width: 50%;

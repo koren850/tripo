@@ -112,10 +112,10 @@ export default function MapFoot() {
       {can && (
         <>
           <OfflineButton area={area} open={open} toggle={toggle} ref={button} />
-          {open && <OfflinePanel area={area} />}
+          {open && <OfflinePanel area={area} title="h2" />}
         </>
       )}
-      <div className="mapcredits" dir="ltr">
+      <footer className="mapcredits" dir="ltr">
         {CREDITS.map((c) => (
           <span key={c.name}>
             {c.before}
@@ -124,7 +124,7 @@ export default function MapFoot() {
             </a>
           </span>
         ))}
-      </div>
+      </footer>
     </div>
   );
 }

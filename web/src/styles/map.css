@@ -192,7 +192,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   box-shadow: var(--shadow);
   font-size: var(--t-14);
 }
-.offpanel h3 {
+.offpanel :is(h2, h3) {
   margin: 0;
   font-size: inherit;
 }
@@ -665,8 +665,11 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   bottom: 84px;
 }
 /* a message stands above them, never on them (#app twice: before the rule for forms with a Save bar in forms.css) */
-#app#app:has(.pickbar) .toast {
+#app#app:has(.pickbar) :is(.toast, .undobar) {
   bottom: calc(var(--vis, 30px) + 84px);
+}
+#app#app:has(.pickbar) #messages:has(~ .undobar) .toast {
+  bottom: calc(var(--vis, 30px) + 148px);
 }
 @media (min-width: 744px) {
   .crosshair,
@@ -680,8 +683,11 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   #app:has(.pickbar) :is(.mapfoot, .fab) {
     bottom: 96px;
   }
-  #app#app:has(.pickbar) .toast {
+  #app#app:has(.pickbar) :is(.toast, .undobar) {
     bottom: 96px;
+  }
+  #app#app:has(.pickbar) #messages:has(~ .undobar) .toast {
+    bottom: 160px;
   }
 }
 /* a low screen: the hint at the very top, clear of the crosshair */

@@ -29,7 +29,7 @@ export function LangPicker() {
   if (langs.length < 2) return null; // an English-only trip
   return (
     <>
-      <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
+      <h3 className="langhead">{t("Language")}</h3>
       <nav className="langsel" aria-label="Language">
         {langs.map((l) => (
           <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>

@@ -106,7 +106,7 @@ function SharedNow({ meets }: { meets: Meet[] }) {
   const t = useT();
   return (
     <>
-      <h4>{t("Shared now")}</h4>
+      <h3>{t("Shared now")}</h3>
       {meets.map((m) => (
         <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
           📍{" "}

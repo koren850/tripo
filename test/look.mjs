@@ -241,8 +241,8 @@ await Z.click("#tripBtn2");
 await Z.has("#peopleBtn");
 ok(
   "a trip in one language has no heading “Language”",
-  !(await Z.texts("#scroll h4")).includes("Language"),
-  (await Z.texts("#scroll h4")).join(),
+  !(await Z.texts("#scroll h3")).includes("Language"),
+  (await Z.texts("#scroll h3")).join(),
 );
 await Z.ctx.close();
 

@@ -424,8 +424,11 @@
     position: static;
   }
 }
-/* a message must not cover Save */
+/* a message must not cover Save, nor must "Undo" after a place was deleted */
 @media (max-width: 743px) {
+  #app.sheet-high:has(.formbar) .undobar {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  }
   .toast:is(#app:not(.sheet-high):has(.formbar) *) {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
   }
