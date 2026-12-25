@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SITE, install } from "./two-objects.mjs";
+import { memoryStorage } from "./workers-stub.mjs";
+const { Registry } = await import("../../worker/registry.js");
 const { TRASH_DAYS } = await import("../../worker/trip/object.js");
 const { getMeta, setMeta } = await import("../../worker/trip/db.js");
 const { hasTables } = await import("../../worker/trip/migrations.js");
