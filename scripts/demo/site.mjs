@@ -37,9 +37,11 @@ export function checkTools() {
   if (r.status !== 0 || !there())
     sayAndStop("Not everything could be fetched (see above). Are you online? Then try again, or run:  npm ci");
 }
+/** What a computer without IPv6 says to ::1: it has no such address, or (switched off in the system) no such kind. */
+const NO_SUCH_ADDRESS = ["EADDRNOTAVAIL", "EAFNOSUPPORT"];
 const canListen = (port, host) =>
   new Promise((yes) => {
-    const s = createServer().once("error", (/** @type {any} */ e) => yes(e.code === "EADDRNOTAVAIL")); // (a computer without IPv6)
+    const s = createServer().once("error", (/** @type {any} */ e) => yes(NO_SUCH_ADDRESS.includes(e.code)));
     s.listen(port, host, () => s.close(() => yes(true)));
   });
 /** Asked for each address of this computer: on a Mac "all addresses" is free even while wrangler has one of them. */
