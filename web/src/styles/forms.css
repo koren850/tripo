@@ -45,7 +45,7 @@
 .form select,
 .form textarea {
   border: 1px solid var(--control);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2); /* that of the buttons beside them */
   background: var(--soft);
   padding: var(--s-2) var(--s-3);
   color: var(--ink);
@@ -112,6 +112,9 @@
   background: var(--soft);
 }
 .galthumb button {
+  display: grid;
+  place-items: center;
+  padding: 0;
   position: absolute;
   top: -6px;
   inset-inline-end: -6px;
@@ -354,8 +357,12 @@
   height: 28px;
   border-radius: 50%;
   background: var(--c);
-  color: var(--panel);
+  color: #fff;
   flex: 0 0 auto;
+}
+/* (the colour of a stay is the other way round in the dark) */
+.catpick [value="stay"] ~ .ci {
+  color: var(--panel);
 }
 .catpick .ci svg {
   width: 16px;

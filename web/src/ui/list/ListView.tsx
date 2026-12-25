@@ -316,6 +316,7 @@ function Hint() {
 function Welcome({ starting, unfinished }: { starting: boolean; unfinished: boolean }) {
   const t = useT();
   const hintOff = useApp((s) => s.hintOff);
+  const anyPlace = useApp((s) => s.places.size > 0); // (it tells of pins)
   const visiting = useVisiting();
   const archived = useApp((s) => s.status === "archived");
   if (visiting || archived)
@@ -329,7 +330,6 @@ function Welcome({ starting, unfinished }: { starting: boolean; unfinished: bool
         )}
       </>
     );
-  const anyPlace = useApp((s) => s.places.size > 0); // (it tells of pins)
   if (unfinished)
     return (
       <Suspense fallback={null}>
@@ -370,6 +370,7 @@ export function ListBody() {
         bookMode={cat === "book"}
         wants={who?.length || 0}
         mine={!!me && !!who?.includes(me)}
+        wide={wide}
         lang={lang}
         from={atKey}
       />
@@ -409,7 +410,7 @@ export function ListBody() {
                 aria-expanded={doneOpen}
                 onClick={() => useApp.setState({ doneOpen: !doneOpen })}
               >
-                <span aria-hidden="true">{doneOpen ? "▾" : "▸"}</span> {t("Done ({n})", { n: done.length })}
+                {t("Done ({n})", { n: done.length })}
               </button>
               {doneOpen && (
                 <div className="list" id="doneList">

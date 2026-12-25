@@ -247,6 +247,16 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 .pin.sel {
   transform: rotate(-45deg) scale(1.3);
 }
+/* pointed at, here or by its card in the list (map/pointer.ts) */
+.pin.lift {
+  transform: translateY(-3px) rotate(-45deg) scale(1.25);
+  animation: lift var(--state) var(--ease);
+}
+@keyframes lift {
+  from {
+    transform: translateY(0) rotate(-45deg);
+  }
+}
 .pinmore {
   position: absolute;
   left: 28px;
@@ -506,11 +516,17 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   align-items: center;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
-.meetpin i {
-  font-style: normal;
-  font-size: 30px;
-  line-height: 36px;
-  animation: meetbob 1.6s ease-in-out infinite;
+.meetpin svg {
+  width: 40px;
+  height: 40px;
+  fill: var(--pc);
+  stroke: #0d0d0d;
+  stroke-width: 1.6;
+  animation: meetbob 1.6s ease-in-out 3; /* (a few times: who looks for it sees it, and then the map is still) */
+}
+.meetpin circle {
+  fill: #0d0d0d;
+  stroke: none;
 }
 .meetpin span {
   position: absolute;
@@ -547,7 +563,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
     position: absolute;
     z-index: 640;
     right: max(14px, env(safe-area-inset-right, 0px));
-    bottom: 64px;
+    bottom: 56px;
     transform: translateY(calc(-1 * var(--vis, 40vh)));
     display: flex;
     flex-direction: column;
@@ -556,7 +572,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
     border: 1px solid var(--line);
     border-radius: var(--r-2);
     background: var(--panel);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow-low);
     transition:
       transform var(--slide) var(--ease),
       opacity var(--state),
@@ -564,7 +580,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   }
   /* above both buttons, for who may add places */
   #app:has(.fab .add) .zoompair {
-    bottom: 112px;
+    bottom: 104px;
   }
   .sheet-dragging .zoompair {
     transition: none;
@@ -572,11 +588,11 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 }
 @media (min-width: 744px) {
   .zoompair {
-    bottom: 80px;
+    bottom: 76px;
     transform: none;
   }
   #app:has(.fab .add) .zoompair {
-    bottom: 132px;
+    bottom: 128px;
   }
 }
 /* the drawer, or what a search suggests, covers the map */
@@ -590,7 +606,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 .zoompair button {
   display: grid;
   place-items: center;
-  height: 36px;
+  height: 44px;
   padding: 0;
   border: 0;
   background: none;

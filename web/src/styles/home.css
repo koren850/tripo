@@ -382,10 +382,10 @@
   margin: 0 6px 4px;
   border: solid var(--accent);
   border-width: 0 2px 2px 0;
-  rotate: 45deg;
+  transform: rotate(45deg);
 }
 .questions [open] summary::after {
-  rotate: 225deg;
+  transform: rotate(225deg);
   margin-bottom: -4px;
 }
 .questions details p {

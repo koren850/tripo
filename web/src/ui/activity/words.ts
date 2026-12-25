@@ -29,8 +29,8 @@ export const VERB: Record<string, string> = {
 export const LABEL: Record<string, string> = {
   device: tk("device"),
   role: tk("access"),
-  must: tk("★ wishlist"),
-  done: tk("✓ done"),
+  must: tk("wishlist"),
+  done: tk("done"),
   fav: tk("♥ favourite"),
   booked: tk("booked"),
   img: tk("photo"),
@@ -84,7 +84,7 @@ export const ACCESS: Record<string, string> = {
 /** The kinds of entries to choose from, as the server knows them, and what they are called. */
 export const KINDS: [string, string][] = [
   ["", tk("All")],
-  ["access", tk("🔒 Access")],
+  ["access", tk("Access")],
   ["places", tk("Places")],
   ["deleted", tk("Deleted")],
   ["settings", tk("Settings")],

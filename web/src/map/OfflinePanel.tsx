@@ -90,8 +90,8 @@ function Choices({ area }: { area: Area }) {
       {!saved && maySave && (
         <p>
           {size === null
-            ? t("Save the map of the trip’s area on this phone, so that it works with no connection.")
-            : t("Save the map of the trip’s area on this phone, so that it works with no connection. About {size}.", {
+            ? t("Save the map of the trip’s area on this device, so that it works with no connection.")
+            : t("Save the map of the trip’s area on this device, so that it works with no connection. About {size}.", {
                 size: mb(size),
               })}
         </p>
@@ -105,7 +105,7 @@ function Choices({ area }: { area: Area }) {
       )}
       {whole && (
         <p>
-          {t("Saved on this phone")} · {mb(saved.bytes)}
+          {t("Saved on this device")} · {mb(saved.bytes)}
         </p>
       )}
       {whole && !saved.full && (

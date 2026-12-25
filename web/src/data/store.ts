@@ -414,7 +414,7 @@ export const useApp = create<State>((set, get) => {
     onRemote: (m) => {
       const mine = m.byId ? m.byId === get().meId : m.by === get().me;
       if (m.by && !mine && m.col === "meet" && m.action !== "delete") {
-        get().toast(t("📍 {who} shared where to meet", { who: m.by }));
+        get().toast(t("{who} shared where to meet", { who: m.by }));
         return;
       }
       if (!m.by || mine || m.col !== "places") return;

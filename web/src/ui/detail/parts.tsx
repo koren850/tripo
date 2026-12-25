@@ -5,7 +5,7 @@ import { useApp } from "../../data/store";
 import { byAssistant, type Place } from "../../lib/places";
 import { isVisitor, nameOf, useGroup } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
-import { Icon } from "../icons";
+import { Icon, named } from "../icons";
 import { removePlace } from "./remove";
 
 /** A text under a heading, and what else belongs to it. */
@@ -29,7 +29,7 @@ export function Address({ p }: { p: Place }) {
         <button
           className="btn"
           id="cpAddr"
-          aria-label={t("Copy address")}
+          {...named(t("Copy address"))}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(p.address!);

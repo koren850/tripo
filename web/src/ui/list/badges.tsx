@@ -12,6 +12,7 @@ import {
 } from "../../lib/places";
 import { useApp } from "../../data/store";
 import { useT, useLangKey } from "../../i18n";
+import { Icon } from "../icons";
 
 /** A short number: 1200 → 1.2k. */
 export function fmtN(n: number) {
@@ -19,11 +20,11 @@ export function fmtN(n: number) {
   if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
   return String(n);
 }
-/** ★ 4.6 on cards. */
+/** A star and 4.6, on cards. */
 export const Stars = ({ p }: { p: Place }) =>
   typeof p.rating === "number" ? (
     <span className="stars" title={p.ratingSrc || undefined}>
-      ★ {p.rating.toFixed(1)}
+      <Icon n="star" size={12} solid /> {p.rating.toFixed(1)}
     </span>
   ) : null;
 /** The trip's own fields of a place (distance, ascent, difficulty…). short, for a card: the day it is planned for and the
@@ -69,13 +70,26 @@ export function Facts({ p, short }: { p: Place; short?: boolean }) {
 export const AssistantBadge = ({ p }: { p: Place }) => {
   const t = useT();
   const on = useApp((s) => s.assistant);
-  return on && byAssistant(p) ? <span className="badge b-claude">✨ {t("Assistant’s pick")}</span> : null;
+  return on && byAssistant(p) ? (
+    <span className="badge b-claude">
+      <Icon n="spark" size={14} /> {t("Assistant’s pick")}
+    </span>
+  ) : null;
 };
 /** "Vegetarian", or for food and drinks "Veg options". */
 export const VegBadge = ({ p }: { p: Place }) => {
   const t = useT();
-  if (p.veg === "great") return <span className="badge b-veg">🌱 {t("Vegetarian")}</span>;
+  if (p.veg === "great")
+    return (
+      <span className="badge b-veg">
+        <Icon n="leaf" size={14} /> {t("Vegetarian")}
+      </span>
+    );
   if (p.veg === "ok" && ["food", "drinks"].includes(p.cat))
-    return <span className="badge b-veg">🌱 {t("Veg options")}</span>;
+    return (
+      <span className="badge b-veg">
+        <Icon n="leaf" size={14} /> {t("Veg options")}
+      </span>
+    );
   return null;
 };

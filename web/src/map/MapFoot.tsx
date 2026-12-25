@@ -5,7 +5,7 @@ import { useApp } from "../data/store";
 import { t, useT } from "../i18n";
 import { isWide, useWide } from "../lib/layout";
 import { useBackStep } from "../lib/nav";
-import { Icon } from "../ui/icons";
+import { Icon, named } from "../ui/icons";
 import { covers, planAreas, type Area, type Progress, type Saved } from "./offline";
 import { OfflinePanel, PANEL_TITLE } from "./OfflinePanel";
 import { CREDITS, OFFLINE_RULES } from "./provider";
@@ -78,7 +78,7 @@ function OfflineButton({
       className={`offbtn${fine && !progress ? " ok" : ""}`}
       id="offBtn"
       aria-expanded={open}
-      aria-label={label ? undefined : t("Offline map: saved")}
+      {...(label ? {} : named(t("Offline map: saved")))}
       onClick={toggle}
     >
       <Icon n="map" size={18} />

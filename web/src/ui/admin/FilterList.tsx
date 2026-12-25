@@ -3,12 +3,13 @@ import { BUILT_IN_QUICK } from "../../../../lib/shared.js";
 import { tk, useT } from "../../i18n";
 import { MOST, addTo, newFilter, removeAt, type SectionProps } from "./categoryDraft";
 import { FilterRow } from "./FilterRow";
+import { Icon, type IconName } from "../icons";
 
-const QUICK_NAMES: Record<string, string> = {
-  veg: tk("🌱 Vegetarian"),
-  indoor: tk("☔ Indoor"),
-  free: tk("🆓 Free"),
-  calm: tk("🤫 Not crowded"),
+const QUICK_NAMES: Record<string, [icon: IconName, name: string]> = {
+  veg: ["leaf", tk("Vegetarian")],
+  indoor: ["umbrella", tk("Indoor")],
+  free: ["tag", tk("Free")],
+  calm: ["quiet", tk("Not crowded")],
 };
 
 export function FilterList({ draft, change }: SectionProps) {
@@ -27,7 +28,8 @@ export function FilterList({ draft, change }: SectionProps) {
         {BUILT_IN_QUICK.map((key) => (
           <label key={key} className="check">
             <input type="checkbox" checked={draft.quick.includes(key)} onChange={(e) => turn(key, e.target.checked)} />
-            {t(QUICK_NAMES[key])}
+            <Icon n={QUICK_NAMES[key][0]} size={18} />
+            {t(QUICK_NAMES[key][1])}
           </label>
         ))}
       </div>

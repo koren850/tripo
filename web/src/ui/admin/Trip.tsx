@@ -177,7 +177,7 @@ export function Basics() {
             autoCorrect="off"
             spellCheck={false}
           />
-          <span className="small">{t("For the times in the history. Empty: that of each phone.")}</span>
+          <span className="small">{t("For the times in the history. Empty: that of each device.")}</span>
         </label>
         <datalist id="zones">
           {ZONES.map((zone) => (

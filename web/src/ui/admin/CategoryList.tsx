@@ -1,6 +1,7 @@
 // The categories in the category editor: a row for each, and the button that adds one.
 import { useState } from "react";
 import { useT } from "../../i18n";
+import { useWide } from "../../lib/layout";
 import { MOST, addTo, moveAt, newCategory, newSub, removeAt, type SectionProps, type UsedKeys } from "./categoryDraft";
 import { CategoryRow } from "./CategoryRow";
 
@@ -12,6 +13,7 @@ export function CategoryList({
   used,
 }: SectionProps & { places: Record<string, number>; used: UsedKeys }) {
   const t = useT();
+  const wide = useWide();
   const [open, setOpen] = useState<string | null>(null); // the category that is open
   const { cats } = draft;
   const add = () => {
@@ -23,7 +25,9 @@ export function CategoryList({
     <section>
       <h3>{t("Categories")}</h3>
       <p className="small">
-        {t("Tap one to change its name, icon, colour and sub-categories. The order here is the order on the map.")}
+        {wide
+          ? t("Click one to change its name, icon, colour and sub-categories. The order here is the order on the map.")
+          : t("Tap one to change its name, icon, colour and sub-categories. The order here is the order on the map.")}
       </p>
       {cats.map((category, i) => (
         <CategoryRow

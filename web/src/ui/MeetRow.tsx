@@ -4,6 +4,7 @@ import { useApp, type Meet } from "../data/store";
 import { sharedText } from "../lib/meets";
 import { nameOf } from "../lib/roster";
 import { useT } from "../i18n";
+import { Icon } from "./icons";
 
 /** Whoever shows it draws it again every minute and when the people change. */
 export function MeetRow({ m }: { m: Meet }) {
@@ -11,7 +12,7 @@ export function MeetRow({ m }: { m: Meet }) {
   return (
     <button className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
       <span>
-        📍{" "}
+        <Icon n="pin" size={16} />{" "}
         <b>
           <bdi>{nameOf(m.id)}</bdi>
         </b>{" "}

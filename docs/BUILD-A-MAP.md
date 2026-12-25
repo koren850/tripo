@@ -55,7 +55,7 @@ Rules that make the map easy to use:
   be shown, but more than ~10 chips crowds the phone.
 - **Sub-categories** split one category by what people choose between (easy walks / day hikes / summits; beginner /
   difficult slopes). Up to 20 per category; they show as a second row of chips once they have places.
-- Each sub can say `"in"` or `"out"` (the third value), so the ☔ Indoor filter works on a rainy day.
+- Each sub can say `"in"` or `"out"` (the third value), so the filter “Indoor” works on a rainy day.
 - **Colours:** clearly different hues, readable with a white icon on top. There are 34 icon drawings, or use **any
   emoji** as the icon (🏄, 🦌, ⛺, 🍷).
 - **Keys** (`trail`, `day`) are stored in places: never rename a key in use. Change the `name` instead. Removing a

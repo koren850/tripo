@@ -321,13 +321,22 @@ export type TripFilter = {
   field?: FieldRule;
   tr?: Record<string, string>;
 };
+/** The drawings of the app's own quick filters (ui/icons.tsx). The trip's own have the emoji that somebody chose. */
+type QuickIcon = "leaf" | "umbrella" | "tag" | "quiet";
 /** A quick filter: a chip that shows only the places that pass its test. own: the trip's own one. */
-export type Quick = { key: string; emoji: string; label: string; test: (p: Place) => boolean; own?: TripFilter };
+export type Quick = {
+  key: string;
+  emoji: string;
+  icon?: QuickIcon;
+  label: string;
+  test: (p: Place) => boolean;
+  own?: TripFilter;
+};
 const BUILT_IN: Quick[] = [
-  { key: "veg", emoji: "🌱", label: tk("Vegetarian"), test: vegOk },
-  { key: "indoor", emoji: "☔", label: tk("Indoor"), test: isIndoor },
-  { key: "free", emoji: "🆓", label: tk("Free"), test: isFree },
-  { key: "calm", emoji: "🤫", label: tk("Not crowded"), test: notCrowded },
+  { key: "veg", emoji: "", icon: "leaf", label: tk("Vegetarian"), test: vegOk },
+  { key: "indoor", emoji: "", icon: "umbrella", label: tk("Indoor"), test: isIndoor },
+  { key: "free", emoji: "", icon: "tag", label: tk("Free"), test: isFree },
+  { key: "calm", emoji: "", icon: "quiet", label: tk("Not crowded"), test: notCrowded },
 ];
 const ownFilter = (filter: TripFilter): Quick => {
   const { key, emoji, label, field } = filter;

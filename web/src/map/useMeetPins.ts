@@ -10,11 +10,14 @@ import { nameOf, useRoster } from "../lib/roster";
 import { labelWidth, opens, type Drawn } from "./markers";
 import type { Fixed, MapParts } from "./parts";
 
+/** The pin of ui/icons.tsx, filled: it stands on the map, and its tip is on the spot. */
+const PIN =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s-7.5-6.5-7.5-12.3a7.5 7.5 0 0 1 15 0C19.5 15.5 12 22 12 22z"/><circle cx="12" cy="9.7" r="2.8"/></svg>';
 /** The look of such a pin. named: with room for a name above it. */
 export const meetIcon = (color: string, named = false) =>
   L.divIcon({
     className: "",
-    html: `<div class="meetpin" style="--pc:${color}"><i>📍</i>${named ? "<span></span>" : ""}</div>`,
+    html: `<div class="meetpin" style="--pc:${color}">${PIN}${named ? "<span></span>" : ""}</div>`,
     iconSize: [36, 44],
     iconAnchor: [18, 40],
   });

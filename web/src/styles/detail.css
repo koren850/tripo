@@ -49,6 +49,9 @@
   background: var(--ok-bg);
 }
 .bookbox h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
   font-size: var(--t-16);
   margin: 0 0 var(--s-1);
 }
@@ -499,6 +502,8 @@ a.btn.primary {
 
 /* what there is for vegetarians */
 .vegline {
+  display: flex;
+  gap: var(--s-2);
   margin: var(--s-2) 0 0;
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-1);
@@ -540,21 +545,25 @@ a.btn.primary {
 }
 .starsbig {
   display: inline-flex;
-  font-size: var(--t-20);
-  letter-spacing: 1px;
-  color: color-mix(in srgb, var(--ink) 22%, transparent);
+  gap: 2px;
+  color: color-mix(in srgb, var(--ink) 22%, var(--soft)); /* (not see-through: line and filling of a star overlap) */
 }
 .starsbig .on {
   color: #f59f00;
 }
-html[dir="rtl"] .starsbig .half {
-  transform: scaleX(-1);
+.starsbig span {
+  position: relative;
+  display: grid;
 }
-.starsbig .half {
-  background: linear-gradient(90deg, #f59f00 50%, color-mix(in srgb, var(--ink) 22%, transparent) 50%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* a second star over it, cut in half */
+.starsbig svg + svg {
+  position: absolute;
+  inset: 0;
+  color: #f59f00;
+  clip-path: inset(0 50% 0 0);
+}
+html[dir="rtl"] .starsbig svg + svg {
+  clip-path: inset(0 0 0 50%);
 }
 .crowdlvl {
   display: inline-flex;
@@ -998,9 +1007,6 @@ html[dir="rtl"] .gnav.before svg {
   }
   .starsbig {
     color: var(--line);
-  }
-  .starsbig .half {
-    background-image: linear-gradient(90deg, #f59f00 50%, var(--line) 50%);
   }
   .crowdlvl i:not(.on) {
     background: var(--line);

@@ -89,7 +89,7 @@ built-in city categories (`CATEGORIES` in `lib/categories.js`) and changes some 
 - On a default category: `name`, `about` (a hint for Claude), `icon`, `color`, `indoor`, `subs` (added, or replacing one
   with the same key), `hideSubs`, `hidden`. A new key is a new category (it needs `name`). Icons: `ICON_NAMES` in
   `lib/categories.js`.
-- A sub's third value says whether its places are indoors (`"in"`) or outdoors (`"out"`), for the ☔ Indoor filter.
+- A sub's third value says whether its places are indoors (`"in"`) or outdoors (`"out"`), for the filter “Indoor”.
 - Names in other languages: `tr`, or translate the English name with `set_ui_strings` like any interface text.
 - `filters` (up to 12) add quick filters after the built-in ones (`quick` chooses which of vegetarian, indoor, free, not
   crowded show). A place matches if it has ANY of the filter's `tags`, OR any of its `subs`, OR passes its `field` rule

@@ -143,7 +143,7 @@ export function AreaSettings() {
               </option>
             ))}
           </select>
-          <span className="small">{t("Each phone saves it only when its owner presses the button.")}</span>
+          <span className="small">{t("Each device saves it only when its owner presses the button.")}</span>
         </label>
       )}
       <Trouble
