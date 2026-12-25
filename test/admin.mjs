@@ -422,10 +422,10 @@ ok(
 );
 await tab("langs");
 await A.clickText(".langs button", /Add language/);
-await A.p.locator(".langs input").nth(0).fill("de");
-await A.p.locator(".langs input").nth(1).fill("Deutsch");
+await A.p.locator(".langs input").nth(0).fill("it");
+await A.p.locator(".langs input").nth(1).fill("Italiano");
 await A.click(".langs button.primary");
-ok("the owner adds a language", await until(async () => (await get(t, "i18n", "de"))?.data.name === "Deutsch"));
+ok("the owner adds a language", await until(async () => (await get(t, "i18n", "it"))?.data.name === "Italiano"));
 ok(
   "after adding a language the owner gets the list of texts to translate",
   await A.until(() => document.querySelectorAll(".langs .srow").length > 10),
@@ -443,15 +443,15 @@ await A.p
   .locator(".langs .srow")
   .filter({ has: A.p.locator(".en", { hasText: /^Places$/ }) })
   .locator("input")
-  .fill("Orte");
+  .fill("Luoghi");
 await A.click("#langSave");
 ok(
   "a translated text is saved",
-  await until(async () => (await t.api(t.owner, "GET", "admin/strings?lang=de")).body.strings.Places === "Orte"),
+  await until(async () => (await t.api(t.owner, "GET", "admin/strings?lang=it")).body.strings.Places === "Luoghi"),
 );
 ok(
   "editors can't change translations",
-  (await B.api("POST", "admin/strings", { lang: "de", strings: { Places: "x" } })).status === 403,
+  (await B.api("POST", "admin/strings", { lang: "it", strings: { Places: "x" } })).status === 403,
 );
 
 // a connector does only what the owner allows

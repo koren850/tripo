@@ -1,7 +1,7 @@
 // Places: their shape, categories (names shared with the server in lib/shared.js, icons here), the trip's own fields, the
 // quick filters, colours and keywords. Stays, distances, and links with photos have files of their own (stays.ts,
 // distance.ts, links.ts); this one passes them on, so that a screen needs only one import.
-import { t, tk, lang } from "../i18n";
+import { t, tk, lang, locale } from "../i18n";
 import {
   BUILT_IN_QUICK,
   isEmoji,
@@ -279,7 +279,7 @@ export const optionLabel = (f: TripField, key: string) => {
 export const fieldText = (f: TripField, value: unknown) => {
   if (value == null || value === "") return "";
   if (f.type === "number" && typeof value === "number")
-    return `${Number(value.toFixed(2)).toLocaleString(lang())}${f.unit ? " " + f.unit : ""}`;
+    return `${Number(value.toFixed(2)).toLocaleString(locale())}${f.unit ? " " + f.unit : ""}`;
   if (f.type === "yesno") return value ? t("Yes") : t("No");
   if (f.type === "choice") return optionLabel(f, String(value));
   return String(value);

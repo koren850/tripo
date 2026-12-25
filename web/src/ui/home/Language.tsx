@@ -1,24 +1,15 @@
 // The language of the pages without a trip: chosen at the foot of the home page, also by someone who can't read the one
 // it came up in. (In a trip it is chosen in Trip info.)
 import { useApp } from "../../data/store";
-import { EN, setLang, useT } from "../../i18n";
+import { EN, ownName, setLang, useT } from "../../i18n";
 import { READY_MADE } from "../../i18n/packs";
 
-/** A language's name in itself: "Slovenčina". */
-function ownName(code: string) {
-  try {
-    const name = new Intl.DisplayNames([code], { type: "language" }).of(code) || code;
-    return name[0].toLocaleUpperCase(code) + name.slice(1);
-  } catch {
-    return code;
-  }
-}
-
-/** English and the ready-made languages, each by its own name. */
+/** English and the ready-made languages, each by its own name: English first, the others in the order of their names. */
 export function Language() {
   const t = useT();
   const current = useApp((s) => s.lang);
-  const codes = [EN.code, ...READY_MADE];
+  const codes = [...READY_MADE].sort((a, b) => ownName(a).localeCompare(ownName(b), "en"));
+  codes.unshift(EN.code);
   if (!codes.includes(current)) codes.push(current); // that of a trip on this phone
   return (
     <label className="footlang">

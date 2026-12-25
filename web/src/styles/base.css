@@ -592,6 +592,12 @@ html[dir="rtl"] .back svg {
   font-size: var(--t-24);
   line-height: 1.2;
 }
+/* Scripts whose letters are joined, or have signs above and below them: spacing would tear the words apart, and the tight
+   lines of a Latin heading would run into each other. Wins over what each heading says of its own. */
+html:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(mr), :lang(ne)) :is(h1, h2, h3, h4) {
+  letter-spacing: 0 !important;
+  line-height: 1.4 !important;
+}
 /* iOS zooms the page into any field with text under 16px */
 input:not(.emojiin),
 select,

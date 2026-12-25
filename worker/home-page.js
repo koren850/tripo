@@ -43,7 +43,7 @@ function structured(site) {
     applicationCategory: "TravelApplication",
     operatingSystem: "Any",
     browserRequirements: "Requires JavaScript",
-    inLanguage: ["en", "he", "ru", "sk", "uk"],
+    inLanguage: ["en", "ar", "bn", "de", "es", "fr", "he", "hi", "id", "pt", "ru", "sk", "uk", "ur", "zh"],
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
     license: LICENCE,

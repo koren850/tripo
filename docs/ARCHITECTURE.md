@@ -59,7 +59,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `web/src/styles/`, `web/src/i18n/` | Styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
 | `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots` (every picture in the guides; its parts are in `shots/`), `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). `toy/` makes the 3D Tripo of the home page. For the build: `build/` |
-| `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
+| `translations/` | The languages that come with the app, one file for each |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
 ### The shared files in lib

@@ -37,8 +37,17 @@ export function markPage() {
   html.dataset.script =
     current !== "en" && /[^\u0000-\u024F\u1E00-\u1EFF\s\p{P}]/u.test(langName(current)) ? "other" : "latin";
 }
-/** A language's name in itself ("Русский"), from the trip's languages; the code until they are known. */
-const langName = (code: string) => useApp.getState().langs.find((x) => x.code === code)?.name || code;
+/** A language's name in itself as the browser knows it: "Slovenčina". */
+export function ownName(code: string) {
+  try {
+    const name = new Intl.DisplayNames([code], { type: "language" }).of(code) || code;
+    return name[0].toLocaleUpperCase(code) + name.slice(1);
+  } catch {
+    return code;
+  }
+}
+/** The name the trip gives a language ("Русский"); the browser's until the trip's languages are known, or without a trip. */
+const langName = (code: string) => useApp.getState().langs.find((x) => x.code === code)?.name || ownName(code);
 let source: (lang: string) => Record<string, string> | null = () => null;
 /** publish.ts tells us where the trip's dictionaries are (its local copy of the database). */
 export const dictSource = (f: typeof source) => {
@@ -72,8 +81,9 @@ export function tn(n: number, one: string, other: string, v?: Record<string, str
 }
 /** The language now. In a component use useT or useLangKey as well, so that it is drawn again when it changes. */
 export const lang = () => current;
-/** The same, for dates and numbers (Intl). */
-export const locale = () => (current === "en" ? "en-GB" : current);
+/** The same, for dates and numbers (Intl). Always with the digits 0-9: the texts, opening hours and typed numbers have those,
+ *  and Bengali or Arabic would otherwise mix two kinds on one screen. */
+export const locale = () => (current === "en" ? "en-GB" : `${current}-u-nu-latn`);
 
 /* ---------- switching ---------- */
 /** Goes up with each switch, so that an answer for an earlier one is left aside. */

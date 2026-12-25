@@ -46,6 +46,7 @@ const SECONDS = {
   pinch: 30,
   admin: 9,
   e2e: 9,
+  languages: 45,
   "stays-lang": 9,
   categories: 7,
   "offline-map": 7,

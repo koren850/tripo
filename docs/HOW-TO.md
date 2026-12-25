@@ -129,15 +129,16 @@ translations; `append` keeps them (the added line comes in English where `tr` do
 
 ## Languages
 **In the app:** **Settings** → **Languages**, type its **Code** (like `de`) and the **Name of the language**, press **Add
-language**. Hebrew, Russian, Slovak and Ukrainian come with the app: for those that is enough. For any other, translate the texts
-there, or let Claude do it. Each person then chooses theirs under **Trip info**.
+language**. Fourteen come with the app: Arabic, Bengali, Chinese (Simplified), French, German, Hebrew, Hindi, Indonesian,
+Portuguese (Brazil), Russian, Slovak, Spanish, Ukrainian and Urdu. For those that is enough. For any other, translate the
+texts there, or let Claude do it. Each person then chooses theirs under **Trip info**.
 
 **By connector:**
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (over a
   thousand the first time, so in several calls); translate them (Claude does it) →
   `set_ui_strings {lang: "he", name: "עברית", strings: {…}}` (the name in that language). It appears in every phone's
-  language picker at once; no deploy. Hebrew, Russian, Slovak and Ukrainian come with the app and fill whatever the trip
-  hasn't translated: there it is enough to add the language ([translations/](../translations/README.md)).
+  language picker at once; no deploy. The languages that come with the app fill whatever the trip hasn't translated: there it is
+  enough to add the language ([translations/](../translations/README.md)).
 - **The trip's name in it:** `update_trip_config {local: {…, he: {title, city}}}`.
 - **Places:** `list_places {untranslated: "he"}` lists what's missing; then
   `update_place {id, fields: {tr: {he: {name, about, tips, …}}}}` (the translatable fields are `TR_FIELDS` in

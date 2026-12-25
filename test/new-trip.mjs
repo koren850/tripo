@@ -51,7 +51,7 @@ ok(
   !/Lisbon|Sample trip|Exemplo/.test(intro) && /Dana/.test(intro),
 );
 
-// 2. The owner allows it, and the connector sets the trip up: Lisbon, Portuguese, one place
+// 2. The owner allows it, and the connector sets the trip up: Lisbon, Italian, one place
 ok(
   "settings are the owner's until they allow them",
   /owner_only|assistant/.test(await refused("update_trip_config", { city: "Lisbon" })),
@@ -74,23 +74,23 @@ await mcp("update_trip_config", {
       [38.72, -9.12],
     ],
   },
-  local: { pt: { title: "Viagem a Lisboa", city: "Lisboa" } },
+  local: { it: { title: "Viaggio a Lisbona", city: "Lisbona" } },
 });
-const { missing } = await mcp("get_ui_strings", { lang: "pt", missing: true });
+const { missing } = await mcp("get_ui_strings", { lang: "it", missing: true });
 ok("it gets the full list of texts to translate", missing.length > 300, `${missing.length}`);
 await mcp("set_ui_strings", {
-  lang: "pt",
-  name: "Português",
+  lang: "it",
+  name: "Italiano",
   strings: {
-    Places: "Lugares",
-    "Search {city} places…": "Pesquisar lugares · {city}…",
-    All: "Tudo",
-    "Join the trip": "Entrar na viagem",
+    Places: "Luoghi",
+    "Search {city} places…": "Cerca luoghi · {city}…",
+    All: "Tutto",
+    "Join the trip": "Entra nel viaggio",
   },
 });
 ok(
-  "the trip now has Portuguese",
-  (await mcp("list_languages")).languages.some((l) => l.code === "pt" && l.name === "Português" && l.translated === 4),
+  "the trip now has Italian",
+  (await mcp("list_languages")).languages.some((l) => l.code === "it" && l.name === "Italiano" && l.translated === 4),
 );
 await mcp("create_place", {
   id: "time-out-market",
@@ -102,7 +102,7 @@ await mcp("create_place", {
     lng: -9.1459,
     address: "Av. 24 de Julho 49, 1200-479 Lisboa",
     about: "Food hall.",
-    tr: { pt: { about: "Mercado de comida." } },
+    tr: { it: { about: "Mercato del cibo." } },
   },
 });
 
@@ -128,18 +128,18 @@ ok(
 );
 await D.click("#tripBtn2");
 await D.has(".langsel");
-ok("Trip info offers the trip's languages", (await D.texts(".langsel button")).join() === "English,Português");
+ok("Trip info offers the trip's languages", (await D.texts(".langsel button")).join() === "English,Italiano");
 
-// 4. Portuguese
-await D.clickText(".langsel button", /Português/);
+// 4. Italian
+await D.clickText(".langsel button", /Italiano/);
 await D.toList();
 ok(
-  "the app is in Portuguese, from the trip's own data",
+  "the app is in Italian, from the trip's own data",
   await D.until(
     () =>
-      document.documentElement.lang === "pt" &&
-      /** @type {any} */ (document.querySelector("#tq"))?.placeholder === "Pesquisar lugares · Lisboa…" &&
-      document.title === "Viagem a Lisboa",
+      document.documentElement.lang === "it" &&
+      /** @type {any} */ (document.querySelector("#tq"))?.placeholder === "Cerca luoghi · Lisbona…" &&
+      document.title === "Viaggio a Lisbona",
   ),
   await D.p.title(),
 );
@@ -148,9 +148,9 @@ ok(
   await D.until(() => document.querySelector("#sortBtn")?.textContent === "Top rated"),
 );
 const { person } = must(await t.api(t.owner, "POST", "people", { name: "Rui", role: "editor" }));
-const P = await device({ locale: "pt-PT" });
+const P = await device({ locale: "it-IT" });
 await P.p.goto(await invite(t, person.id));
-ok("the invitation speaks Portuguese to a Portuguese phone", (await P.text("form button")) === "Entrar na viagem");
+ok("the invitation speaks Italian to an Italian phone", (await P.text("form button")) === "Entra nel viaggio");
 await t.api(t.owner, "POST", "me", { lang: "en" });
 await D.p.reload();
 await D.until(() => document.documentElement.lang === "en");

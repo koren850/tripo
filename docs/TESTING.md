@@ -80,6 +80,7 @@ one is at the top of its file.
 | `tablet` | The panel beside the map from 744 px on: upright tablets, phones on their side, a low wide window; and small phones that are turned with a place open. |
 | `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
+| `languages` | Every language that comes with the app, on a small phone: each main screen fits, right-to-left turns around, only that language is fetched, and it is there offline. `SHOTS=<folder>` keeps the pictures, `ONLY=ar,hi` takes just these. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
 | `screens`, `walk` | What closes what: the phone's Back over questions, lists and steps inside a screen, text that is not saved, answers that come after their screen was left. `walk` goes through the app at random (`SEED`, `STEPS`). |

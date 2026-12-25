@@ -128,3 +128,9 @@
 html[data-script="other"] {
   --f-display: Inter, ui-sans-serif, system-ui, sans-serif;
 }
+/* Urdu: phones would take a slanting Nastaliq font, twice as high as every line and button here. Its plain hand (Naskh) has
+   the height of the other scripts: named for Apple, Android and Windows. */
+html:lang(ur) {
+  --f-body: Inter, "Geeza Pro", "Noto Naskh Arabic UI", "Noto Naskh Arabic", "Segoe UI", ui-sans-serif, sans-serif;
+  --f-display: var(--f-body);
+}

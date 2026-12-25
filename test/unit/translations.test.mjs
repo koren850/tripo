@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { HOME } from "../../lib/home.js";
 import { checkWrite, checkDoc } from "../../lib/schema.js";
 
 const dir = new URL("../../translations/", import.meta.url);
@@ -28,6 +29,26 @@ for (const lang of langs)
     }
     assert.ok(about.includes(`\`${lang}.json\``), "translations/README.md says who made it");
   });
+
+test("every file has the same texts", () => {
+  const texts = Object.fromEntries(
+    langs.map((lang) => [lang, Object.keys(JSON.parse(readFileSync(new URL(`${lang}.json`, dir), "utf8")).strings)]),
+  );
+  const all = [...new Set(Object.values(texts).flat())];
+  const missing = langs.flatMap((lang) => {
+    const has = new Set(texts[lang]);
+    return all.filter((en) => !has.has(en)).map((en) => `${lang}: ${en}`);
+  });
+  assert.deepEqual(missing, []);
+});
+
+test("the home page names as many languages as there are, for people and for search engines", () => {
+  const page = readFileSync(new URL("../../worker/home-page.js", import.meta.url), "utf8");
+  const listed = JSON.parse(/inLanguage: (\[[^\]]*\])/.exec(page)[1].replace(/,\s*\]/, "]"));
+  assert.deepEqual([...listed].sort(), ["en", ...langs].sort());
+  const [, answer] = HOME.questions.find(([question]) => question === "Which languages are there?");
+  assert.ok(answer.includes(` ${listed.length} languages`), answer);
+});
 
 // A prefix is written together with its word: with a hyphen before a Latin one ("ה־Airbnb"), without before a Hebrew one. What
 // comes in for a placeholder can be either, so no prefix stands before one. Nor does a label end in a prefix without its word.
