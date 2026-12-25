@@ -64,7 +64,16 @@ function followScreenSize(map: L.Map) {
     });
   };
   addEventListener("resize", onResize);
-  return () => removeEventListener("resize", onResize);
+  return () => {
+    cancelAnimationFrame(frame);
+    removeEventListener("resize", onResize);
+  };
+}
+
+/** Takes the map away, also in the middle of a zoom: Leaflet would finish that a moment later, on a map that is gone. */
+function removeMap(map: L.Map) {
+  (map as any)._animatingZoom = false;
+  map.remove();
 }
 
 /** What others reach the map by. window.__map: the map, for choosing a point on it (lib/focus.ts, ui/add/DropPin.tsx) and
@@ -111,7 +120,7 @@ export function useLeafletMap(parts: MapParts) {
       stopTooFar();
       stopTheme();
       stopSize();
-      map.remove();
+      removeMap(map);
     };
   }, []);
   return { box, noMap, tooFar };

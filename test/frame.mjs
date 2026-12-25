@@ -1,5 +1,5 @@
 // The frame around the screens: the list "Not saved", the page that covers a trip, the row of categories with a mouse.   test/local.sh frame
-import { done, ok, open, sampleTrip } from "./helpers.mjs";
+import { done, ok, open, sampleTrip, sleep } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const d = await open(t, "anna", { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -40,7 +40,14 @@ await d.p.keyboard.press("Escape");
 ok("Escape closes only the list", (await d.gone("#notSavedList")) && (await d.count("#tDone")) === 1);
 ok("and the focus is on its button again", await focused("#notSaved"));
 
-// Signed out
+// Signed out, while the map zooms: Leaflet has nothing left to finish on a map that is gone (done() looks for errors)
+await d.p.evaluate(() => {
+  const map = /** @type {any} */ (window).__map;
+  const zooming = setInterval(() => {
+    if (map._mapPane) map.setZoom(map.getZoom() > 15 ? 14 : 17, { animate: true });
+    else clearInterval(zooming);
+  }, 10);
+});
 await answer(401, "unauthorized", true);
 await d.click("#tMust");
 ok("signed out: a page says so", await d.has(".getinpage"));
@@ -49,4 +56,5 @@ ok("and names the tab", (await d.p.title()) === (await d.text("h1")));
 ok("nothing of the trip is behind it", (await d.count("#map, #sheet")) === 0);
 await d.p.keyboard.press("Tab");
 ok("the next stop is the field for the code", await focused("#incode"));
+await sleep(400); // (a zoom takes a quarter of a second)
 await done();

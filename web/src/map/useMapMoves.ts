@@ -25,10 +25,11 @@ export function useCentreOnOpened(parts: MapParts) {
     if (!hasPos(place)) return;
     const { map } = parts;
     letGo();
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       const zoom = Math.max(map.getZoom(), STREETS);
       lookAt(map, place, zoom);
     });
+    return () => cancelAnimationFrame(frame);
   }, [sel, view]);
 }
 
