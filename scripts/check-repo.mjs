@@ -66,6 +66,7 @@ const IMAGES = new Set([
   "static/icon-maskable-512.png 954070361df81a9e97e9505970c3d78a05c66a3c",
   "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
   // earlier ones, still in the history
+  "docs/shots/host-menu-phone.webp aac948648af7192673082859785a1f5b82aca3e5",
   "docs/shots/claude-still.webp b98019bfe1eff21c22ef8e0172b70c5210ed1ffa",
   "docs/shots/claude.webp 4d74c07d1b5ea5b453302f61a45ba42ba646cefd",
   "docs/shots/code-phone.webp 7fec4e0443333476a3041e3707a94e58dec72d96",
