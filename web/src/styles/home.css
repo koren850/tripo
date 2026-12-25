@@ -1079,8 +1079,8 @@
   bottom: calc(-1 * var(--below));
   margin: var(--s-5) 0 calc(-1 * var(--below));
   padding: var(--s-3) 0 calc(env(safe-area-inset-bottom, 0px) + var(--s-3));
-  background: var(--panel);
-  border-image: linear-gradient(var(--line) 1px, var(--panel) 1px) fill 0 / 0 / 0 100vmax 100vmax;
+  background: var(--bg);
+  border-image: linear-gradient(var(--line) 1px, var(--bg) 1px) fill 0 / 0 / 0 100vmax 100vmax;
 }
 .stickygo .btn.big {
   margin-top: 0;
