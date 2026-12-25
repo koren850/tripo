@@ -42,7 +42,8 @@ async function undo({ col, doc_id }: Entry, name: string, version: number, goBac
 export async function bringBack(entry: Entry, name: string, rows: Entry[]) {
   const { toast } = useApp.getState();
   const byKey = byKeyboard();
-  const wasMissing = isMissing(docOf(entry.col, entry.doc_id));
+  const before = docOf(entry.col, entry.doc_id);
+  const wasMissing = isMissing(before);
   try {
     const goBack = await wayBack(entry, rows);
     const { action, version } = await restoreEntry(entry.id);
@@ -51,7 +52,9 @@ export async function bringBack(entry: Entry, name: string, rows: Entry[]) {
       return;
     }
     const text = wasMissing ? t("Brought back {name}", { name }) : t("Restored {name} to that version", { name });
-    if (goBack) useApp.setState({ undo: { text, byKey, run: () => undo(entry, name, version, goBack) } });
+    // More than one version further: someone else's change, not here yet, came first. Undo would take that back too.
+    const isNext = !before || version === before.version + 1;
+    if (goBack && isNext) useApp.setState({ undo: { text, byKey, run: () => undo(entry, name, version, goBack) } });
     else toast(text);
   } catch {
     toast(t("Couldn’t restore"));

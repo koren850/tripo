@@ -31,7 +31,7 @@ function placeId({ col, doc_id }: Entry) {
   return col === "places" ? doc_id : "";
 }
 
-/** Whether this person may bring that version back (the rule is writeRefusal in lib/schema.js). */
+/** Whether this person may bring that version back (the rule is writeRefusal in lib/permissions.js). */
 function mayRestore(entry: Entry, role: string) {
   const { col, action } = entry;
   if (!entry.restorable || action === "upload") return false;

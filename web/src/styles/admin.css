@@ -494,6 +494,9 @@ select.small-btn {
 .catbody > .lbl {
   margin-top: var(--s-2);
 }
+.catbody > .row .btn {
+  padding-block: var(--s-2); /* (its text may take two lines) */
+}
 .icongrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
@@ -529,6 +532,7 @@ select.small-btn {
   width: 100%;
   min-width: 0;
   padding-inline: 0;
+  font-size: min(var(--t-20), 26px); /* the field doesn't grow with large text */
 }
 /* a sub-category: its name over the whole width, and where it is on the line below */
 .subs {
