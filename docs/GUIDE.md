@@ -323,7 +323,7 @@ one called *Admin* (*Host*, if you made it before that name changed); the others
 
 ### Make a trip with Claude
 Claude can make a whole trip from one sentence: the map, the days and the places.
-1. **Admin** → **Connect Claude**, then **Copy**. You do this once for the site.
+1. **Admin** → **Access** → **Connect Claude**, then **Copy**. You do this once for the site.
 2. In Claude: [*Customize* → *Connectors*](https://claude.ai/customize/connectors) → *Add custom connector*, and paste it. If
    it asks how to sign in, choose *No sign-in*.
 3. In a new chat with that connector on, say where, when, who and what you like:

@@ -39,7 +39,7 @@ How to connect one: [GUIDE.md](GUIDE.md#connect-claude). Its address is `https:/
 - It can read the trip and add and change places and the trip info. An owner can also allow it to delete places, and to
   change settings and translations. It never manages people, invitations or passkeys.
 - It works on one trip. Its changes are in the history under its name, and can be undone.
-- One for the whole site makes trips too. The host connects it: **Admin** → **Connect Claude**. By itself it sees only the
+- One for the whole site makes trips too. The host connects it: **Admin** → **Access** → **Connect Claude**. By itself it sees only the
   trips it made; **Also the trips it didn’t make** lets it work on all of them. In each trip it is one of the assistants
   under **People**, where the owner can remove it. Setting a new setup secret ends all of these.
 - **People** shows when its address was last used. Leaked? **New address…**: the old one stops working at once.
