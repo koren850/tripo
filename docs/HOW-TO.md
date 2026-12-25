@@ -128,10 +128,10 @@ In the app: **⋯** → **Trip info** → **Edit**. By connector: `get_trip_brie
 translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
-**In the app:** **Settings** → **Languages**, type its **Code** (like `de`) and the **Name of the language**, press **Add
-language**. Fourteen come with the app: Arabic, Bengali, Chinese (Simplified), French, German, Hebrew, Hindi, Indonesian,
-Portuguese (Brazil), Russian, Slovak, Spanish, Ukrainian and Urdu. For those that is enough. For any other, translate the
-texts there, or let Claude do it. Each person then chooses theirs under **Trip info**.
+**In the app:** **Settings** → **Languages**. Fourteen come with the app and are in the list
+(Arabic, Bengali, Chinese, French, German, Hebrew, Hindi, Indonesian, Portuguese, Russian, Slovak, Spanish, Ukrainian and
+Urdu): press **Add**, and that is enough. For any other, press **Other language…**, type its **Code** (like `de`) and the **Name of the language**, press **Add language**, and
+translate the texts there, or let Claude do it. Each person then chooses theirs under **Trip info**.
 
 **By connector:**
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (over a

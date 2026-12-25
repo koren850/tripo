@@ -328,7 +328,7 @@ async function firstPull() {
     useApp.setState({
       error: navigator.onLine
         ? t("Can’t reach the map right now. Retrying…")
-        : t("You’re offline and this phone has no saved copy yet."),
+        : t("You’re offline and this device has no saved copy yet."),
     });
   }
 }

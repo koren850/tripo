@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { SNAP, isWide } from "../../lib/layout";
 import { hasStart } from "../../lib/places";
-import { useGroup, useMayNote, useVisiting } from "../../lib/roster";
+import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
 import { useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
 
@@ -27,6 +27,7 @@ export function TripMenu() {
   const button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role);
   const canNote = useMayNote();
+  const canEdit = useMayEdit();
   const homeId = useApp((s) => s.homeId);
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
@@ -106,6 +107,8 @@ export function TripMenu() {
       <div className="menu" id="tripMenu" hidden={!open}>
         {item("homeBtn", "home", t("Where I stay"), () => {
           if (homeId && s().places.has(homeId)) s().openDetail(homeId);
+          else if (canEdit)
+            s().openForm(null, "stay"); // none yet: add it
           else {
             // the drawer may cover the map that this moves
             if (!isWide()) s().setSnap(SNAP.closed);

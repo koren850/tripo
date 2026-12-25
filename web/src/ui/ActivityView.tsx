@@ -205,7 +205,9 @@ export default function ActivityBody() {
       )}
       {!doc && <PersonFilter who={who} people={filterBy} onChoose={setWho} />}
       {error && <div className="status">{error}</div>}
-      {rows && !rows.length && <div className="empty">{t("No changes yet.")}</div>}
+      {rows && !rows.length && (
+        <div className="empty">{q ? t("Nothing matches “{q}”.", { q }) : t("No changes yet.")}</div>
+      )}
       {rows?.map((entry) => (
         <EntryRow
           key={entry.id}

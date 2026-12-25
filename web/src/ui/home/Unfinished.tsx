@@ -39,7 +39,7 @@ export default function Unfinished({ settings }: { settings?: boolean }) {
           copyOf(await openArchive(await exportTrip(from!.id, setPhotos)), from!),
         ).catch((e) => {
           throw GONE.includes(e.code)
-            ? new Problem("said", tt("The trip it is a copy of can’t be opened on this phone any more."))
+            ? new Problem("said", tt("The trip it is a copy of can’t be opened on this device any more."))
             : e;
         });
         const send = () => importTrip(HERE.id, copy, setPhotos);

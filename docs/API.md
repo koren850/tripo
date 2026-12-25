@@ -158,7 +158,7 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 | Route | Who | File | What |
 |---|---|---|---|
 | `PUT slug` | owner | `slug` | `{slug}` → `{slug}`: the trip's [page address](CONTRACTS.md#page-address) |
-| `GET stats` | owner | `admin` | Counts for *Numbers and storage*, with `bytes` and `limit`. [The answer](#answers) |
+| `GET stats` | owner | `admin` | Counts for *Stats and storage*, with `bytes` and `limit`. [The answer](#answers) |
 | `GET admin/strings?lang` | owner | `admin` | `{lang, name, strings}`: a language of the trip. All English texts are in the file `/i18n-keys.json` |
 | `POST admin/strings` | owner | `admin` | `{lang, name?, strings}`: adds a language, or changes texts of one. `""` removes a text |
 | `POST admin/lockdown` | owner, fresh | `admin` | `{assistants?}` → `{ok, signedOut}`: signs out every other device and ends all invitations; with `assistants` also their addresses |

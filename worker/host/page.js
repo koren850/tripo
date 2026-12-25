@@ -92,7 +92,7 @@ const closed = (why) => `
 <p>Whoever runs this site sets it in the Cloudflare dashboard: Workers &amp; Pages, this site, Settings, Variables and Secrets, <code>SETUP_SECRET</code> (type: Secret). Or on a computer, in the folder of the code: <code>npx wrangler secret put SETUP_SECRET</code>. Then open this page again.</p>`;
 
 /** What a chat shows for this address: nothing of the site's trips. */
-const PREVIEW = { title: `${BRAND.name}: for the host`, text: "For whoever runs this site." };
+const PREVIEW = { title: `${BRAND.name}: for the admin`, text: "For whoever runs this site." };
 const POLICY =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** @param {Request} req @param {string} secret the install's setup secret, or "" @param {boolean} used whether it has made its passkey */

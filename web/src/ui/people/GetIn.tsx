@@ -193,7 +193,7 @@ export function GetIn({
       {!below && <Tripo big />}
       <Title className="gettitle">{t(TITLE[reason])}</Title>
       {!below && <p className="lead">{t(LEAD[reason])}</p>}
-      {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
+      {unsent > 0 && <p>{t("Changes not sent yet stay on this device and are sent after you sign in again.")}</p>}
       {reason === "removed" ? (
         <details className="waycard">
           <summary>{t("Other ways in")}</summary>

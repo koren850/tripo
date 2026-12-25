@@ -215,7 +215,7 @@ export function Build({
             <p>
               {filling
                 ? t("The trip is there, but not everything has arrived. You can also go on later, from its page.")
-                : t("The trip is made, but this phone isn’t signed in to it yet.")}
+                : t("The trip is made, but this device isn’t signed in to it yet.")}
             </p>
           )}
           <div className="row">

@@ -71,7 +71,7 @@ test("the Worker's pages have the app's fonts, under a name that stays", () => {
 test("/setup: a preview for chats, its own policy lets the fonts in, and nobody may list it", async () => {
   const res = setupPage(new Request("https://site.example/setup"), "x".repeat(20), false);
   const html = await res.text();
-  assert.match(html, /<meta property="og:title" content="[^"]+: for the host">/);
+  assert.match(html, /<meta property="og:title" content="[^"]+: for the admin">/);
   assert.match(html, /<meta property="og:image" content="https:\/\/site\.example\/social\.png">/);
   assert.match(html, /content="noindex,nofollow"/);
   assert.match(res.headers.get("Content-Security-Policy"), /style-src 'self' 'unsafe-inline'; font-src 'self'/);

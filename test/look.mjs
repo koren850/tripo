@@ -416,8 +416,7 @@ ok(
 await W.toList();
 await L.click("#adminBtn");
 await L.click("#at-langs");
-await L.has(".langs select");
-await L.p.selectOption(".langs select", "ru");
+await L.click("#lang-ru");
 ok(
   "the owner sees that nothing is missing",
   await L.says(".langs", "Everything is translated."),

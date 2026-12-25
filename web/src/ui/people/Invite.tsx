@@ -1,5 +1,6 @@
 // Letting people in, for owners: one person with an invitation of their own, or a group with one link and its QR code.
 import { useCallback, useEffect, useState } from "react";
+import { local } from "../../data/here";
 import { useApp } from "../../data/store";
 import { tripTitle } from "../../lib/trip";
 import { t as tt, tn, useT } from "../../i18n";
@@ -174,6 +175,7 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
     const r = await run(() => sure(tripKeys(tripId), () => api.groupLink({ role, days: validFor, max_uses: cap })));
     if (r) {
       setShown({ ...r, asked: asked() });
+      local.set("invited", "1"); // ticks a new trip's first step (home/Checklist.tsx)
       setMaking(false);
     }
     load();

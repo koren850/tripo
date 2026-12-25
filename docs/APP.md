@@ -71,7 +71,7 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `langOwed` | Who chose which language here, until the server has it |
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
-| `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
+| `hint1`, `secSeen`, `invited`, `nowhere`, `start` | What was shown or done already: the first hint, the newest sign-in seen, a group link made, a trip made without a destination, the first steps of a new trip |
 | `assistant` | Whether an assistant is connected |
 | `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
@@ -136,7 +136,7 @@ both.
 
 | Event | Sent by | The map |
 |---|---|---|
-| `map:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open | goes to where distances start |
+| `map:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open and this person can't add one | goes to where distances start |
 | `map:fly` with `{lat, lng}` | "Show on map" in `web/src/ui/MeetView.tsx` | goes there |
 
 ## The page address

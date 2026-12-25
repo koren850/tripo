@@ -252,7 +252,7 @@ export function SettingsAsText() {
       <textarea
         id="cfgJson"
         dir="ltr"
-        aria-label={t("All settings as text")}
+        aria-label={t("Advanced: edit as JSON")}
         value={json}
         onChange={(e) => setJson(e.target.value)}
         spellCheck={false}

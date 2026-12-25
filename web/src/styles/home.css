@@ -983,6 +983,16 @@
   border-radius: var(--r-2);
   background: var(--panel);
 }
+/* as one field of a form (Settings → Name and dates) it looks like the others */
+.form .dest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.form .dest .destq {
+  min-height: 0;
+  padding: var(--s-2) var(--s-3);
+}
 .destbar .btn {
   min-width: 52px;
   justify-content: center;

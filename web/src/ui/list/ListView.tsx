@@ -2,14 +2,16 @@
 // something is searched for, only the heading, the results and their order.
 import { Tripo } from "../Tripo";
 import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { HERE } from "../../data/here";
 import { useApp, prefs, filterCount, NO_FILTERS, type Sort } from "../../data/store";
-import { pull } from "../../data/sync";
+import { pull, refresh } from "../../data/sync";
 import { useRated, useSort, useVisible, type Row } from "../../lib/visible";
 import { focusNext } from "../../lib/focus";
 import { useWide } from "../../lib/layout";
 import { hasStart, origin } from "../../lib/places";
 import { liveMeets } from "../../lib/meets";
 import { useGroup, useMayEdit, useMyId, useRoster, useVisiting } from "../../lib/roster";
+import { PasskeyCard } from "../people/Passkeys";
 import { Visiting } from "../people/Visiting";
 import { tripTitle } from "../../lib/trip";
 import { tn, useT, useLangKey } from "../../i18n";
@@ -317,6 +319,8 @@ function Welcome({ starting, unfinished }: { starting: boolean; unfinished: bool
   const t = useT();
   const hintOff = useApp((s) => s.hintOff);
   const anyPlace = useApp((s) => s.places.size > 0); // (it tells of pins)
+  const passkey = useApp((s) => s.passkey);
+  const viewer = useApp((s) => s.role === "viewer");
   const visiting = useVisiting();
   const archived = useApp((s) => s.status === "archived");
   if (visiting || archived)
@@ -330,6 +334,8 @@ function Welcome({ starting, unfinished }: { starting: boolean; unfinished: bool
         )}
       </>
     );
+  // An owner who said "Not now" may only look until the passkey is made: say so here, where they miss the +.
+  if (passkey && viewer) return <PasskeyCard need={passkey} tripId={HERE.id} onDone={refresh} />;
   if (unfinished)
     return (
       <Suspense fallback={null}>

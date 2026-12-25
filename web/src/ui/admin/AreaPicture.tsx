@@ -66,7 +66,7 @@ export function AreaPicture({
   );
   const area = boxOf(bounds);
   const areaName = t("Trip area: {size}", { size: widthAndHeight(sizeOf(bounds), inMiles) });
-  const offlineName = offline && t("Saved offline: {size}", { size: widthAndHeight(sizeOf(offline), inMiles) });
+  const offlineName = offline && t("Offline area: {size}", { size: widthAndHeight(sizeOf(offline), inMiles) });
   return (
     <figure className="areafig">
       <div className="areapic">

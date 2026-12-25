@@ -183,7 +183,7 @@ function mayDownload() {
   if (said) return said === "1";
   const ok = confirm(
     t(
-      "Save all the trip’s photos on this phone for offline use? It’s a large download on mobile data. (It happens by itself on Wi-Fi.)",
+      "Save all the trip’s photos on this device for offline use? It’s a large download on mobile data. (It happens by itself on Wi-Fi.)",
     ),
   );
   local.set("cellularOk", ok ? "1" : "0");

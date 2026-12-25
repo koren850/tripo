@@ -62,7 +62,7 @@ class LastBoundary extends Component<{ children: ReactNode }, { failed: boolean 
     return (
       <Door
         title={t("Something went wrong.")}
-        text={t("Load the page again. Changes that weren’t sent yet are safe on this phone.")}
+        text={t("Load the page again. Changes that weren’t sent yet are safe on this device.")}
         again={t("Reload")}
       />
     );
@@ -163,7 +163,7 @@ async function open() {
     root.render(
       <Door
         title={t("Can’t reach the map right now")}
-        text={t("This trip isn’t saved on this phone yet, so opening it needs a connection.")}
+        text={t("This trip isn’t saved on this device yet, so opening it needs a connection.")}
         again={t("Try again")}
       />,
     );

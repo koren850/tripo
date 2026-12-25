@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Bounds, LatLng } from "../../../../lib/geo.js";
 import { useApp } from "../../data/store";
+import type { Found } from "../../lib/geocode";
 import type { Place } from "../../lib/places";
 import { OfflinePanel } from "../../map/OfflinePanel";
 import { planAreas } from "../../map/offline";
@@ -13,6 +14,7 @@ import { AreaPicture } from "./AreaPicture";
 import type { Data } from "./merge";
 import { distance, download } from "./numbers";
 import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
+import { SaveBar } from "./SaveBar";
 
 /** What is set here. offline: the part that "Save map offline" saves, or null for around the places. */
 type Area = { center: LatLng; bounds: Bounds | null; offline: Bounds | null; city?: string };
@@ -61,7 +63,7 @@ export function AreaSettings() {
     const box = around(some);
     if (box) setArea((old) => ({ ...old, bounds: old.bounds ? union(old.bounds, box) : box }));
   };
-  const save = async () => {
+  const save = async (area: Area) => {
     sent();
     const data = await saving.save({
       center: area.center,
@@ -70,21 +72,24 @@ export function AreaSettings() {
       ...(area.city && !saving.data.city ? { city: area.city } : {}),
     });
     if (data) answered(read(data));
+    return !!data;
+  };
+  /** Another town or region. The first one of a trip is only a choice, so it is saved at once, unless it would leave places
+   *  out: the bar with Save then waits, as after any other change. */
+  const moveTo = async (found: Found) => {
+    const { center, bounds, offline } = areaOf(found, trip.travel === "drive");
+    const next = { center, bounds, offline: offline?.bounds || null, city: found.name.slice(0, 60) };
+    const isFirst = !saving.data.bounds && !outside(places, bounds).length;
+    if (!isFirst || !(await save(next))) setArea(next);
+    setPicking(false);
   };
   return (
-    <div className="form" id="areaForm">
+    <div className="form fill" id="areaForm">
       {area.bounds && <AreaPicture bounds={area.bounds} offline={area.offline} places={places} inMiles={inMiles} />}
       {!area.bounds && <p>{t("The map has no area yet, so it shows the whole world.")}</p>}
       {picking ? (
         <>
-          <Destination
-            label={t("Where to?")}
-            onPick={(found) => {
-              const { center, bounds, offline } = areaOf(found, trip.travel === "drive");
-              setArea({ center, bounds, offline: offline?.bounds || null, city: found.name.slice(0, 60) });
-              setPicking(false);
-            }}
-          />
+          <Destination label={t("Where to?")} start={area.bounds ? "" : trip.city} onPick={moveTo} />
           {!!area.bounds && (
             <button type="button" className="btn small-btn" onClick={() => setPicking(false)}>
               {t("Cancel")}
@@ -98,7 +103,7 @@ export function AreaSettings() {
           </button>
           {places.some((p) => p.lat != null) && (
             <button type="button" className="btn" onClick={() => include(places)}>
-              {t("Hold all places")}
+              {t("Fit all places")}
             </button>
           )}
         </div>
@@ -150,16 +155,10 @@ export function AreaSettings() {
         saving={saving}
         onData={(data, over) => answered({ ...read(data), ...(over ? {} : { city: area.city }) })}
       />
-      <button
-        type="button"
-        className="btn primary"
-        id="areaSave"
-        disabled={saving.busy || !dirty || !area.bounds}
-        onClick={save}
-      >
-        {t("Save the area")}
-      </button>
       {!dirty && saved && "caches" in window && <OfflinePanel area={saved} />}
+      {dirty && area.bounds && (
+        <SaveBar id="areaSave" label={t("Save the area")} busy={saving.busy} onSave={() => save(area)} />
+      )}
     </div>
   );
 }

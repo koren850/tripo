@@ -1,11 +1,12 @@
-// Settings → Numbers and storage.
-import { Icon, type IconName } from "../icons";
+// Settings → Stats and storage.
 import { useCallback, useEffect, useState } from "react";
 import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";
 import { people, type Stats } from "../../data/sync";
 import { catName } from "../../lib/places";
 import { locale, tn, useT } from "../../i18n";
+import { useOnline } from "../bits";
+import { Icon, type IconName } from "../icons";
 import { tripKeys } from "../people/api";
 import { sure } from "../people/sure";
 import { Wrong, useWork } from "../people/ui";
@@ -180,6 +181,7 @@ export function StatsBody() {
   useEffect(() => {
     load();
   }, [load, tick, lastSync]);
+  useOnline(load);
   /** Remove what is only kept to be brought back. */
   const makeRoom = () =>
     run(async () => {
@@ -191,7 +193,10 @@ export function StatsBody() {
   if (failed)
     return (
       <div className="status">
-        {navigator.onLine ? t("That didn’t work. Try again.") : t("This needs a connection.")}
+        {navigator.onLine ? t("That didn’t work.") : t("This needs a connection.")}{" "}
+        <button type="button" className="linkish" onClick={load}>
+          {t("Try again")}
+        </button>
       </div>
     );
   if (!stats) return <div className="status">{t("Loading…")}</div>;

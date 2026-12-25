@@ -36,7 +36,7 @@ export function Pic(props: { p: Place; a: string; alt: string; eager: boolean; w
     return (
       <span className="nopic" style={fill(p.cat)} role="img" aria-label={alt}>
         <CatIcon c={p.cat} />
-        <span>{navigator.onLine ? t("This photo can’t be shown.") : t("This photo isn’t on this phone yet.")}</span>
+        <span>{navigator.onLine ? t("This photo can’t be shown.") : t("This photo isn’t on this device yet.")}</span>
       </span>
     );
   const picture = (

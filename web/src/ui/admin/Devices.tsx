@@ -5,6 +5,7 @@ import { people, type Person } from "../../data/sync";
 import { personColor } from "../../lib/places";
 import { t as tt, tn, useT } from "../../i18n";
 import { deviceName } from "../activity/words";
+import { useOnline } from "../bits";
 import { ago } from "../people";
 import { Trouble, useFields, useSave } from "./save";
 
@@ -30,10 +31,16 @@ export function Devices() {
   useEffect(() => {
     load();
   }, [load, tick]);
+  useOnline(load);
   const [leaving, setLeaving] = useState<string | null>(null); // the device that is being signed out
   if (failed)
     return (
-      <div className="status">{navigator.onLine ? tt("Couldn’t load people.") : tt("People needs a connection.")}</div>
+      <div className="status">
+        {navigator.onLine ? tt("Couldn’t load people.") : tt("People needs a connection.")}{" "}
+        <button type="button" className="linkish" onClick={load}>
+          {t("Try again")}
+        </button>
+      </div>
     );
   if (!list) return <div className="status">{t("Loading…")}</div>;
   const devices = list
