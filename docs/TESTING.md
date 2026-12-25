@@ -67,6 +67,7 @@ one is at the top of its file.
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
 | `days` | The plan, day by day: the row of days, one day in the list and on the map, together with categories, filters and the search, Back, a day that loses its last plan, midnight at the trip; by keyboard and right to left. |
 | `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |
+| `motion` | How things move: the map glides as a whole, stops under a finger and jumps on a slow phone or with less motion; a search leaves the map as it was; a photo grows out of its small one; what closes fades and leaves the focus right; a trip's page is never white; the arrow keys in the list beside the map. |
 | `gallery` | A place's photos: buttons, keys, swipes and dots, over the whole screen, right to left, turning the phone, many photos, no connection. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
 | `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved or a trip is brought in, a screen that isn't on the phone yet, a language chosen offline. |

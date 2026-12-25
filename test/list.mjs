@@ -45,6 +45,7 @@ const SECONDS = {
   days: 25,
   edit: 11,
   pinch: 30,
+  motion: 30,
   admin: 9,
   e2e: 9,
   languages: 45,
