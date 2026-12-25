@@ -54,16 +54,10 @@ export function useMyLocation(parts: MapParts) {
     drawn.current.dot.getElement()?.firstElementChild?.classList.toggle("old", !!pos.old);
   }, [pos]);
 
-  // (One function for good: Leaflet calls the same one only once after a zoom, however often it was asked to.)
   const centreOnMe = useRef(() => {
     const { pos: here, centred } = useLoc.getState();
     const { map } = parts;
     if (!here || !centred) return;
-    // While the map zooms, Leaflet forgets any other move: after it, then.
-    if ((map as any)._animatingZoom) {
-      map.once("zoomend", centreOnMe);
-      return;
-    }
     const zoom = Math.max(map.getZoom(), zoomForAccuracy(here));
     map.setView(centreFor(map, here, zoom), zoom, {
       ...(still() && { animate: false }),

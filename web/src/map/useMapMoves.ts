@@ -5,13 +5,14 @@ import { useEffect, useRef } from "react";
 import type L from "leaflet";
 import { filterCount, useApp } from "../data/store";
 import { stayOn } from "../lib/days";
-import { edges, still, useOnItsSide, useWide } from "../lib/layout";
+import { edges, useOnItsSide, useWide } from "../lib/layout";
 import { letGo, useLoc } from "../lib/locate";
 import { linkedPlace } from "../lib/placelink";
 import { HOME, hasPos, hasStart, type Place } from "../lib/places";
 import { TRIP } from "../lib/trip";
 import { useVisible, type Row } from "../lib/visible";
 import { firstLook } from "./firstlook";
+import { headedFor } from "./glide";
 import type { MapParts } from "./parts";
 import { forgetPalette } from "./sprites";
 import { staysNear } from "./stays";
@@ -89,7 +90,8 @@ const MOVING_KEY = /^(Arrow|[-+=_]$)/;
 type Left = { center: L.LatLng; zoom: number; moves: number; places: Map<string, Place> };
 /** Someone who comes back and opens the next place so soon meets the map still on its way: it is as good as there. */
 const ON_ITS_WAY_MS = 800;
-/** Back on the list, the map is where it was before a place (or anything else) was opened, unless the person has moved it
+/** Back on the list, the map is where it was before a place (or anything else) was opened, and after a search where it was
+ *  before that, unless the person has moved it
  *  since, or the list shows other places now. firstLook: the look at the places that a place opened by a link came before;
  *  it answers whether it was still to come. */
 function useLookAgain(parts: MapParts, firstLook: () => boolean) {
@@ -97,12 +99,14 @@ function useLookAgain(parts: MapParts, firstLook: () => boolean) {
   later.current = firstLook;
   useEffect(() => {
     let left: Left | null = null;
+    /** The map before the search was opened, while it is. fitTick: the category and the filters then. */
+    let beforeSearch: (Left & { fitTick: number }) | null = null;
     let backAt = -Infinity;
     let frame = 0;
     const leave = (places: Map<string, Place>) => {
       const { map, moves } = parts;
       const same = left?.moves === moves && performance.now() - backAt < ON_ITS_WAY_MS;
-      left = same ? { ...left!, places } : { center: map.getCenter(), zoom: map.getZoom(), moves, places };
+      left = same ? { ...left!, places } : { ...headedFor(map), moves, places };
     };
     const comeBack = (sel: string | null) => {
       if (later.current() || !left || left.moves !== parts.moves) return;
@@ -119,7 +123,23 @@ function useLookAgain(parts: MapParts, firstLook: () => boolean) {
         if (!asked) go(map, center, zoom);
       });
     };
+    /** What the search showed is over: back to where the map was, or a place that is still open leads back there later. */
+    const searchOver = (s: ReturnType<typeof useApp.getState>) => {
+      const was = beforeSearch;
+      beforeSearch = null;
+      if (!was || was.moves !== parts.moves || was.fitTick !== s.fitTick || useLoc.getState().centred) return;
+      if (s.view !== "list") left = was;
+      else {
+        const now = headedFor(parts.map);
+        if (!was.center.equals(now.center) || was.zoom !== now.zoom) go(parts.map, was.center, was.zoom);
+      }
+    };
     const stop = useApp.subscribe((s, was) => {
+      if (s.searching && !was.searching && s.loaded) {
+        const { map, moves } = parts;
+        const now = { ...headedFor(map), moves, places: s.places };
+        beforeSearch = { ...((s.view !== "list" && left) || now), fitTick: s.fitTick };
+      } else if (!s.searching && was.searching) searchOver(s);
       if (s.view === was.view || (s.view !== "list" && was.view !== "list")) return;
       cancelAnimationFrame(frame);
       if (was.view === "list") leave(was.places);
@@ -229,8 +249,7 @@ export function useFlyTo(parts: MapParts) {
       useApp.setState({ snap: 1 });
       const { map } = parts;
       const zoom = Math.max(map.getZoom(), STREETS);
-      if (still()) lookAt(map, spot, zoom);
-      else map.flyTo(centreFor(map, spot, zoom), zoom);
+      lookAt(map, spot, zoom);
     };
     addEventListener("map:fly", fly);
     return () => removeEventListener("map:fly", fly);
