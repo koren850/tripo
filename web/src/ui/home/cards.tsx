@@ -60,9 +60,13 @@ function MoreButton({ name, onClick }: { name: string; onClick: () => void }) {
   );
 }
 
+/** Without a connection: whether a trip can't be opened, because this device has no copy of it. */
+export const isAway = (trip: HomeItem) => !!trip.elsewhere || !trip.offline?.copy;
+
 /** What of the trip works without a connection, or that it can't be opened. */
-function Reach({ trip }: { trip: HomeItem }) {
+function Reach({ trip, offline }: { trip: HomeItem; offline?: boolean }) {
   const t = useT();
+  if (offline && isAway(trip)) return t("Needs a connection");
   if (trip.status === "unavailable") return t("Can’t be reached right now");
   if (!trip.offline?.copy) return null;
   return (
@@ -88,16 +92,18 @@ function linkTo(trip: HomeItem, onOpen?: () => void) {
   };
 }
 
-/** A trip as a card. first: the large one on top. onOpen: for one that the host isn't in. busy: it is being opened. */
+/** A trip as a card. first: the large one on top. offline: there is no connection now. onOpen: for one that the host isn't in. busy: it is being opened. */
 export function TripCard({
   trip,
   first,
+  offline,
   busy,
   onOpen,
   onMore,
 }: {
   trip: HomeItem;
   first?: boolean;
+  offline?: boolean;
   busy?: boolean;
   onOpen?: () => void;
   onMore?: () => void;
@@ -107,7 +113,11 @@ export function TripCard({
   const name = nameOf(trip);
   const facts = factsOf(trip);
   return (
-    <li className={`tcard${first ? " first" : ""}`} data-trip={trip.id} aria-busy={busy}>
+    <li
+      className={`tcard${first ? " first" : ""}${offline && isAway(trip) ? " away" : ""}`}
+      data-trip={trip.id}
+      aria-busy={busy}
+    >
       <a {...linkTo(trip, onOpen)}>
         <Scene kind={trip.preset} color={colorOf(trip)} />
         <span className="tbody">
@@ -119,10 +129,10 @@ export function TripCard({
           <span className="tmeta">
             {busy ? (
               t("Opening…")
-            ) : trip.elsewhere ? (
+            ) : trip.elsewhere && !offline ? (
               t("You’re not in it. Open it as the admin")
             ) : (
-              <Reach trip={trip} />
+              <Reach trip={trip} offline={offline} />
             )}
           </span>
         </span>
@@ -132,11 +142,14 @@ export function TripCard({
   );
 }
 
-/** A trip in one line. It opens the trip, unless it is deleted. onOpen: for one that the host isn't in. busy: it is being
+/** A trip in one line. It opens the trip, unless it is deleted. note: under its name. end: a word at the end of the line.
+ *  away: it can't be opened now. onOpen: for one that the host isn't in. busy: it is being
  *  opened. */
 export function TripLine({
   trip,
   note,
+  end,
+  away,
   busy,
   onOpen,
   onMore,
@@ -144,6 +157,8 @@ export function TripLine({
 }: {
   trip: HomeItem;
   note?: ReactNode;
+  end?: string;
+  away?: boolean;
   busy?: boolean;
   onOpen?: () => void;
   onMore?: () => void;
@@ -158,14 +173,44 @@ export function TripLine({
         </b>
         {(busy || note) && <small>{busy ? tt("Opening…") : note}</small>}
       </span>
+      {end && <span className="tend">{end}</span>}
     </>
   );
   const link = linkTo(trip, onOpen);
   return (
-    <li className="tline" data-trip={trip.id} aria-busy={busy}>
+    <li className={`tline${away ? " away" : ""}`} data-trip={trip.id} aria-busy={busy}>
       {link ? <a {...link}>{inner}</a> : <div>{inner}</div>}
       {children}
       {onMore && <MoreButton name={nameOf(trip)} onClick={onMore} />}
     </li>
   );
 }
+
+/** A trip in the lists "Coming up" and "Past trips": where and when, what stands in the way of opening it, and at the end how long it
+ *  is until then, or that it is archived. offline: there is no connection now. */
+export function DatedLine({ trip, offline, ...rest }: { trip: HomeItem; offline?: boolean } & LineWays) {
+  const away = !!offline && isAway(trip);
+  const time = whenText(trip);
+  const facts = factsOf(trip);
+  const reach = away || trip.status === "unavailable";
+  return (
+    <TripLine
+      trip={trip}
+      away={away}
+      note={
+        reach ? (
+          <>
+            {facts}
+            {facts && " · "}
+            <Reach trip={trip} offline={offline} />
+          </>
+        ) : (
+          facts
+        )
+      }
+      end={trip.status === "archived" ? tt("Archived") : when(trip).kind === "past" ? undefined : time?.text}
+      {...rest}
+    />
+  );
+}
+type LineWays = { busy?: boolean; onOpen?: () => void; onMore?: () => void };

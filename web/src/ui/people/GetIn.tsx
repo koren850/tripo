@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPlaceLink } from "../../lib/placelink";
 import { tk, useT } from "../../i18n";
+import { hasTrips } from "../home/remembered";
 import { Problem, call } from "./api";
 import { Tripo } from "../Tripo";
 import { Wrong, useWork } from "./ui";
@@ -72,16 +73,18 @@ function useOtherTab(active: boolean) {
 /**
  * reason: "signed-out" (this trip was open here, and the person left), "removed" (it was open, and the sign-in was ended
  * from elsewhere), "trip" (an address this device can't open) or "home". All but the last cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the
- * trip's page is opened. below: it stands under a page's own title, so its headings are one level lower.
+ * trip's page is opened. name: what the trip was called. below: it stands under a page's own title, so its headings are one level lower.
  */
 export function GetIn({
   reason = "trip",
   unsent = 0,
+  name = "",
   onIn = open,
   below = false,
 }: {
   reason?: keyof typeof TITLE;
   unsent?: number;
+  name?: string;
   onIn?: (to: In) => void;
   below?: boolean;
 }) {
@@ -188,15 +191,25 @@ export function GetIn({
   );
   // /#join is where "Enter a code" leads (worker/join-page.js): there the code comes first.
   const isForCode = reason === "home" && !below;
+  // Someone with other trips here most likely wants one of those: the ways back in are folded then.
+  const [others] = useState(() => reason !== "home" && hasTrips());
   const page = (
     <div className="getin ways">
       {!below && <Tripo big />}
-      <Title className="gettitle">{t(TITLE[reason])}</Title>
+      <Title className="gettitle">
+        {reason === "removed" && name ? t("You’re no longer in “{title}”", { title: name }) : t(TITLE[reason])}
+      </Title>
       {!below && <p className="lead">{t(LEAD[reason])}</p>}
       {unsent > 0 && <p>{t("Changes not sent yet stay on this device and are sent after you sign in again.")}</p>}
-      {reason === "removed" ? (
+      {others && (
+        <a className="btn primary" href="/#trips">
+          {t("Your trips")}
+        </a>
+      )}
+      {others || reason === "removed" ? (
         <details className="waycard">
           <summary>{t("Other ways in")}</summary>
+          {reason !== "removed" && invitationWay}
           {codeWay}
           {keyWay}
         </details>
@@ -208,7 +221,7 @@ export function GetIn({
           {isForCode && invitationWay}
         </div>
       )}
-      {reason === "trip" && (
+      {reason === "trip" && !others && (
         <p>
           <a href="/">{t("Go to the home page")}</a>
         </p>

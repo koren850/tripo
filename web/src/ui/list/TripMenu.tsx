@@ -135,7 +135,7 @@ export function TripMenu() {
         <hr />
         <a href="/#trips">
           <Icon n="map" size={20} />
-          <span>{t("All your trips")}</span>
+          <span>{t("Your trips")}</span>
         </a>
       </div>
     </div>

@@ -1,11 +1,11 @@
-// The page at "/": the trips of this phone, and for the host all trips of the site. Someone who is in one trip only goes
-// straight there; someone who is in none sees how to get in, the same for everybody. The screens behind it are named in
+// The page at "/": the trips of this phone, and for the host all trips of the site. With one trip under way, or only one
+// that isn't over, someone goes straight there (tripToOpen in when.ts); someone who is in none sees how to get in, the same for everybody. The screens behind it are named in
 // the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host, about, trips, and
 // for the host open/<id> and join/<id>, about a trip they aren't in (Visit.tsx).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { known } from "../../data/here";
+import { known, takeLeftTrip } from "../../data/here";
 import { useApp } from "../../data/store";
-import { tk, tn, useT } from "../../i18n";
+import { t, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Logo } from "../Tripo";
 import { HostSignIn, useHost, type Host } from "../people";
@@ -16,7 +16,7 @@ import { ago } from "../people/ui";
 import { About } from "./About";
 import { Admin } from "./Admin";
 import { TRASH_DAYS, site } from "./api";
-import { TripCard, TripLine, factsOf, nameOf } from "./cards";
+import { DatedLine, TripCard, TripLine, isAway, nameOf } from "./cards";
 import { Intro } from "./Intro";
 import { BringIn } from "./BringIn";
 import { CopyTrip } from "./CopyTrip";
@@ -28,7 +28,7 @@ import { useTabTitle } from "./tabTitle";
 import { TripActions, type Act } from "./TripActions";
 import { useTrips, type HomeItem } from "./useTrips";
 import { JoinTrip, OpenTrip, visit } from "./Visit";
-import { dayAfter, daysBetween, today } from "./when";
+import { dayAfter, daysBetween, inParts, today, tripToOpen } from "./when";
 
 const hashNow = () => {
   try {
@@ -71,12 +71,13 @@ export default function Home() {
   const t = useT();
   const host = useHost();
   const isHost = !host.loading && host.need === null;
-  const trips = useTrips(host, isHost);
-  const { answer, settled, lists } = trips;
   const hash = useHash();
+  const first = useRef(hash === ""); // just arrived, and not by a link to a screen of this page: a trip may open by itself
+  const trips = useTrips(host, isHost, !first.current);
+  const { answer, settled, lists } = trips;
   useKeysScroll(hash);
+  useEffect(sayWhatWasLeft, []);
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
-  const first = useRef(hash === ""); // just arrived, and not by a link to a screen of this page
   const act: Act = async (work, done) => {
     try {
       await work();
@@ -111,12 +112,17 @@ export default function Home() {
     return () => removeEventListener("pageshow", shown);
   }, []);
 
-  // One trip, and nothing to manage: that trip. Offline without waiting for an answer.
-  const only = answer?.trips.length === 1 && !answer.trips[0].visiting ? answer.trips[0] : null;
+  // The one trip that matters now, and nothing to manage: that trip. Offline without waiting for an answer.
+  const only = answer && tripToOpen(answer.trips.filter((trip) => !trip.visiting));
   const leave = first.current && settled && !!only?.slug && host.need === "signin";
   useEffect(() => {
     if (leave) location.replace(`/${only!.slug}/`);
   }, [leave]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Once the list is on the screen it stays, whatever a later answer says.
+  const listShows = trips.sure && !leave && lists.mine.length > 0;
+  useEffect(() => {
+    if (listShows) first.current = false;
+  }, [listShows]);
 
   const [screen, detail = ""] = hash.split("/");
   const page = (body: ReactNode, look?: "wide" | "welcome") => (
@@ -311,13 +317,24 @@ function NamedScreen({
 
   // The others are for the host alone: a trip they aren't in, or a new one.
   const aboutOne = screen === "open" || screen === "join";
+  const isGuest = !isHost && trips.lists.mine.length > 0; // someone on a trip, who can't make one
   if (isHost && aboutOne && trips.siteFailed) return <SiteProblem trips={trips} />;
   if (
     host.loading ||
     (isHost && aboutOne && !(trips.siteKnown && trips.answer)) ||
-    (screen === "copy" && !trips.answer)
+    ((screen === "copy" || (!isHost && !aboutOne && !isGuest)) && !trips.answer)
   )
     return <p className="status">{t("Loading…")}</p>;
+  if (isGuest && !aboutOne)
+    return (
+      <Step
+        title={t("Only the admin makes trips")}
+        lead={t("Want a trip of your own? Ask whoever runs this site.")}
+        onBack={toTrips}
+      >
+        {null}
+      </Step>
+    );
   if (!isHost)
     return (
       <Step
@@ -384,6 +401,12 @@ function NoConnection({ onAgain }: { onAgain: () => void }) {
 
 /* ---------- the trips ---------- */
 
+/** Someone signed out of a trip and came here from it (data/end.ts): say so once. */
+function sayWhatWasLeft() {
+  const name = takeLeftTrip();
+  if (name) useApp.getState().toast(t("Signed out of “{title}”", { title: name }));
+}
+
 /** Something didn't load, with a way to try again. role: "alert" for what went wrong, "status" for what is only good to
  *  know. */
 function LoadProblem({
@@ -419,8 +442,8 @@ function SiteProblem({ trips: { siteFailed, loadSite } }: { trips: Trips }) {
   );
 }
 
-/** The trips of this phone, then for the host the others of the site, the archived and the deleted ones. opening: the one
- *  that is being opened. */
+/** The trips of this phone: those under way as cards, the coming ones as lines, the past ones folded away with the archived
+ *  ones. For the host also the others of the site, and the deleted ones. opening: the one that is being opened. */
 function YourTrips({
   host,
   isHost,
@@ -441,6 +464,9 @@ function YourTrips({
   const t = useT();
   const { answer, lists, siteFailed, siteKnown, load } = trips;
   const { mine, others, archived, deleted } = lists;
+  const { big, coming, over } = inParts([...mine, ...archived]);
+  const offline = !!answer && !answer.online;
+  const someAway = offline && [...mine, ...others, ...archived].some(isAway);
   const more = (trip: HomeItem) => (isHost || trip.role === "owner" ? () => onMore(trip.id) : undefined);
   return (
     <>
@@ -453,9 +479,9 @@ function YourTrips({
           </a>
         )}
       </div>
-      {answer && !answer.online && (
+      {offline && (
         <LoadProblem cls="offnote" role="status" onAgain={load}>
-          {t("No connection. These trips are saved on this device.")}
+          {someAway ? t("No connection.") : t("No connection. These trips are saved on this device.")}
         </LoadProblem>
       )}
       {host.failed && answer?.online && (
@@ -468,12 +494,28 @@ function YourTrips({
           <HostSignIn host={host} />
         </div>
       )}
-      {mine.length > 0 && (
+      {big.length > 0 && (
         <ul className="tgrid">
-          {mine.map((trip, i) => (
-            <TripCard key={trip.id} trip={trip} first={i === 0 && mine.length !== 2} onMore={more(trip)} />
+          {big.map((trip, i) => (
+            <TripCard
+              key={trip.id}
+              trip={trip}
+              first={i === 0 && big.length !== 2}
+              offline={offline}
+              onMore={more(trip)}
+            />
           ))}
         </ul>
+      )}
+      {coming.length > 0 && (
+        <section className="coming">
+          <h2>{t("Coming up")}</h2>
+          <ul className="tlines">
+            {coming.map((trip) => (
+              <DatedLine key={trip.id} trip={trip} offline={offline} onMore={more(trip)} />
+            ))}
+          </ul>
+        </section>
       )}
       {others.length > 0 && (
         <section className="others">
@@ -491,6 +533,7 @@ function YourTrips({
                 key={trip.id}
                 trip={trip}
                 first={!mine.length && others.length === 1}
+                offline={offline}
                 busy={opening === trip.id}
                 onOpen={() => onOpen(trip)}
                 onMore={() => onMore(trip.id)}
@@ -500,6 +543,25 @@ function YourTrips({
         </section>
       )}
       {isHost && !mine.length && !others.length && (siteKnown || siteFailed) && <FirstTrip />}
+      {over.length > 0 && (
+        <details className="tfold" id="past" open={!big.length && !others.length}>
+          <summary>
+            <h2>{t("Past trips")}</h2> <span className="small">{over.length}</span>
+          </summary>
+          <ul className="tlines">
+            {over.map((trip) => (
+              <DatedLine
+                key={trip.id}
+                trip={trip}
+                offline={offline}
+                busy={opening === trip.id}
+                onOpen={() => onOpen(trip)}
+                onMore={more(trip)}
+              />
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="homeacts">
         <a className="btn" href="/#join">
           {t("Join with a code")}
@@ -512,25 +574,6 @@ function YourTrips({
         )}
       </div>
       <SiteProblem trips={trips} />
-      {archived.length > 0 && (
-        <details className="tfold">
-          <summary>
-            <h2>{t("Archived")}</h2> <span className="small">{archived.length}</span>
-          </summary>
-          <ul className="tlines">
-            {archived.map((trip) => (
-              <TripLine
-                key={trip.id}
-                trip={trip}
-                note={factsOf(trip)}
-                busy={opening === trip.id}
-                onOpen={() => onOpen(trip)}
-                onMore={more(trip)}
-              />
-            ))}
-          </ul>
-        </details>
-      )}
       {deleted.length > 0 && (
         <details className="tfold" id="trash">
           <summary>

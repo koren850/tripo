@@ -4,7 +4,9 @@ import { t } from "../i18n";
 import { isVisitor } from "../lib/roster";
 import { clearCopy } from "./copy";
 import { wipeDeleted } from "./deleted-trips";
-import { forget, HERE, leftHere, local } from "./here";
+import { DEFAULT_CFG, tripTitle } from "../lib/trip";
+import { hasTrips } from "../ui/home/remembered";
+import { forget, HERE, leftHere, local, noteLeftTrip } from "./here";
 import { disconnect } from "./live";
 import { memory } from "./memory";
 import { stopSending } from "./send";
@@ -12,7 +14,7 @@ import { useApp } from "./store";
 import { stopCatchingUp, stopSaving } from "./sync";
 
 /** Nothing of the trip is shown, fetched, sent or saved any more. */
-function stop(state: { signedOut?: boolean; removed?: boolean; deleted?: boolean; error: string }) {
+function stop(state: { signedOut?: boolean; gone?: string; removed?: boolean; deleted?: boolean; error: string }) {
   const pending = memory.waiting.length;
   memory.over = true;
   stopCatchingUp();
@@ -41,12 +43,16 @@ function stop(state: { signedOut?: boolean; removed?: boolean; deleted?: boolean
     picking: null,
   });
 }
-/** The server said so, or the person signed out here (ui/people/ThisDevice.tsx). */
-export async function signedOut() {
+/** What the trip is called, before it goes; "" when nothing of it has arrived yet. */
+const nameHere = () => (tripTitle() === DEFAULT_CFG.title ? "" : tripTitle());
+let ending: Promise<void> | undefined;
+/** The server said so: in an answer, or on the socket, which may be sooner than the answer to signing out here. */
+export const signedOut = () => (ending ??= endHere());
+async function endHere() {
   if (memory.over) return;
   // Nobody was removed who signed out here or in another tab, or was only visiting as the site's admin.
   const byThemselves = memory.leaving || leftHere(useApp.getState().mySession) || isVisitor(useApp.getState().meId);
-  stop({ signedOut: true, removed: !byThemselves, error: t("You’re signed out") });
+  stop({ signedOut: true, gone: nameHere(), removed: !byThemselves, error: t("You’re signed out") });
   // A tab that slept in the background hears of it late. If someone has signed in here since, in another tab, what is stored is
   // theirs by now.
   const mine = useApp.getState().mySession;
@@ -59,6 +65,14 @@ export async function signedOut() {
   // out after the same person signs in again.
   await clearCopy().catch(() => {});
   await forget(); // its name, address and settings too
+}
+/** The person signed out here (ui/people/ThisDevice.tsx), and the server has answered. Who has other trips on this device goes
+ *  on to those; the page that stays for anyone else is Cover.tsx. */
+export async function leftTrip() {
+  await (ending ??= endHere());
+  if (!hasTrips()) return;
+  noteLeftTrip(useApp.getState().gone);
+  location.replace("/#trips");
 }
 /** The trip was deleted, or the server knows no such trip any more. The copy goes; unsent edits stay for as long as the trip
  *  may be brought back (deleted-trips.ts). Other trips on this phone are not touched. */

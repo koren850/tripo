@@ -2,8 +2,9 @@
 // two answers of the server: whether the site's host is signed in here, and the list of the site's trips they saw. (The
 // trips of the device itself are in tm.trips and their cards: data/here.ts, tripsHere in api.ts.) It is only a hint for
 // what to draw first. What anyone may see or do, the server decides, and its answer replaces this.
-import { copyDb, forget, known } from "../../data/here";
+import { copyDb, forget, HERE, known } from "../../data/here";
 import type { SiteTrip } from "./api";
+import { tripToOpen } from "./when";
 
 const KEY = "tm.home";
 /** trips: the host's list of all trips, once it has come. */
@@ -82,17 +83,30 @@ export function whenHostLeaves(left: () => void) {
   return () => removeEventListener("storage", heard);
 }
 
-/** The host only looked at this trip here: it is not one of their own (noteVisit in api.ts). */
-const isVisit = (id: string) => {
+/** What this device noted of a trip at the last visit to the home page (CARD in api.ts). null: nothing yet. */
+function cardOf(id: string): { visiting?: boolean; start?: string; end?: string; status?: string } | null {
   try {
-    return !!JSON.parse(localStorage.getItem(`tm.${id}.card`) || "{}").visiting;
+    const card = JSON.parse(localStorage.getItem(`tm.${id}.card`) || "null");
+    return card && typeof card === "object" ? card : null;
   } catch {
-    return false;
+    return null;
   }
-};
-/** For someone who is in one trip and isn't the host, "/" is that trip: its address, or null. "/#trips" is the list. */
+}
+/** The host only looked at this trip here: it is not one of their own (noteVisit in api.ts). */
+const isVisit = (id: string) => !!cardOf(id)?.visiting;
+/** The person's own trips on this device, with their days as they were noted. */
+const mine = () =>
+  Object.entries(known())
+    .filter(([id, trip]) => trip.slug && !trip.out && !isVisit(id))
+    .map(([id, trip]) => ({ id, slug: trip.slug, card: cardOf(id) }));
+/** Whether the list on the home page has something to show on this device besides the trip that is open. */
+export const hasTrips = () => mine().some((trip) => trip.id !== HERE.id) || !!recall()?.host;
+/** Whether the days of all these trips are known: else the home page asks before it chooses or sorts. */
+export const knowsDays = () => mine().every((trip) => trip.card);
+/** For someone who isn't the host, "/" may be a trip itself (tripToOpen in when.ts): its address, or null.
+ *  "/#trips" is always the list. */
 export function onlyTrip(): string | null {
-  if (location.pathname !== "/" || location.hash || isStranger() || recall()?.host !== false) return null;
-  const mine = Object.entries(known()).filter(([id, trip]) => trip.slug && !trip.out && !isVisit(id));
-  return mine.length === 1 ? mine[0][1].slug : null;
+  if (location.pathname !== "/" || location.hash || isStranger() || recall()?.host !== false || !knowsDays())
+    return null;
+  return tripToOpen(mine().map(({ slug, card }) => ({ ...card, slug })))?.slug ?? null;
 }

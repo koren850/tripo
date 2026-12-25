@@ -38,7 +38,7 @@ import { followThePhone } from "./wake";
 // What the screens use of the engine, they import from here.
 export * from "./calls";
 export { closedNow, db, rawTripConfig, rawTripDoc } from "./edits";
-export { endsTrip, signedOut, tripDeleted } from "./end";
+export { endsTrip, leftTrip, signedOut, tripDeleted } from "./end";
 export { chooseLang } from "./language";
 export { uploadPhoto } from "./media";
 

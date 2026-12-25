@@ -192,7 +192,7 @@ function Rows() {
       {group(t("Advanced"), ["stats", "raw", "import"])}
       <p>
         <a className="btn" href="/#trips">
-          {t("All your trips")}
+          {t("Your trips")}
         </a>
       </p>
     </>

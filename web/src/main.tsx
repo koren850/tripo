@@ -1,6 +1,6 @@
 // The app's start: styles (with the fonts), which trip this address is, then the first render once the saved language is set
 // and the saved copy of the trip is read, then sync, and when the map stands the photos and the service worker. At "/": the
-// home screen (ui/home/), which loads only there; for someone in one trip only, that trip.
+// home screen (ui/home/), which loads only there; for someone with one trip under way, or only one to come, that trip.
 import "./lib/old-browsers"; // first: the rest counts on it
 import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -68,12 +68,13 @@ class LastBoundary extends Component<{ children: ReactNode }, { failed: boolean 
     );
   }
 }
-/** The installed app is this trip's: its name and address. The answer needs the trip's cookie. */
-function linkManifest() {
+/** What is installed from here: the trip, with its name and address (the answer needs its cookie), or from the home page the
+ *  whole app. */
+function linkManifest(href: string) {
   const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
   if (!link) return;
   link.crossOrigin = "use-credentials";
-  link.href = `/t/${HERE.id}/manifest.webmanifest`;
+  link.href = href;
 }
 /** The drawn map's code, early: it is what the person waits for longest. It is only fetched here, behind everything that is
  *  more urgent; drawnMap.ts runs it. (The links: scripts/build/map-link.ts.) */
@@ -120,7 +121,7 @@ async function showTrip() {
 }
 /** Find the trip of this address and show it, or say why not. */
 async function open() {
-  // Before anything is drawn, so that nobody sees the home page on the way to their only trip.
+  // Before anything is drawn, so that nobody sees the home page on the way to the trip that opens by itself.
   const only = onlyTrip();
   if (only) history.replaceState(history.state, "", `/${only}/${location.search}`);
   const home = location.pathname === "/" ? import("./ui/home/Home") : null; // (asked for at once, awaited below)
@@ -128,7 +129,7 @@ async function open() {
   // An address that is new here waits for the server, on a bad connection for up to 20 seconds: say so meanwhile.
   let waiting = true;
   setTimeout(async () => {
-    if (waiting) await setLang(bootLang(), true).catch(() => {});
+    if (waiting) await setLang(bootLang()).catch(() => {});
     if (waiting)
       root.render(
         <main className="signedout">
@@ -143,11 +144,11 @@ async function open() {
   if (found === "open") {
     setPhotoBase(api("blob/"));
     setMapTrip(HERE.id);
-    linkManifest();
+    linkManifest(`/t/${HERE.id}/manifest.webmanifest`);
     loadPrefs();
-  }
+  } else if (Home) linkManifest("/app.webmanifest");
   // Use the saved dictionary before the first render, so the app never flashes in the wrong language.
-  await setLang((HERE.id && local.get("lang")) || bootLang(), true).catch(() => {});
+  await setLang((HERE.id && local.get("lang")) || bootLang()).catch(() => {});
   if (found === "open") {
     await showTrip();
     if (only) later(() => import("./ui/home/api").then((home) => home.checkOnlyTrip()).catch(() => {}));
