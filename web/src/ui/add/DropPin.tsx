@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import L from "leaflet";
 import { useApp } from "../../data/store";
 import { catSvg, categoryColor, personColor } from "../../lib/places";
-import { isWide } from "../../lib/layout";
+import { isWide, visFor } from "../../lib/layout";
 import { useBackStep } from "../../lib/nav";
 import { meetIcon } from "../../map/useMeetPins";
 import { STREETS, centreFor, lookAt, lookAtAll, middleAbove, pinAt, setCrosshair } from "../../map/view";
@@ -46,12 +46,13 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
     const map = theMap();
     const { view, formSnap } = useApp.getState();
     // The middle of the free part, before the form came up over it. (A form can be opened from a closed drawer.)
-    const free = middleAbove(view === "form" && formSnap === 0 ? 0 : undefined);
-    const looked = map?.containerPointToLatLng(free);
+    const wasClosed = view === "form" && formSnap === 0;
+    const free = () => middleAbove(wasClosed ? 0 : visFor(1, innerHeight, 0));
+    const looked = map?.containerPointToLatLng(free());
     useApp.setState({ snap: 0, picking: (p) => done.current.onDone({ lat: p.lat, lng: p.lng }) });
-    let aimed = free;
+    let aimed = free();
     const aim = () => {
-      aimed = crosshair() ?? free;
+      aimed = crosshair() ?? free();
       setCrosshair(aimed);
     };
     aim();
@@ -83,7 +84,7 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
       // What was under the crosshair goes to the free part, which is higher up when the drawer comes back.
       if (map) {
         const under = map.containerPointToLatLng(aimed);
-        map.setView(centreFor(map, under, map.getZoom(), free), map.getZoom(), { animate: false });
+        map.setView(centreFor(map, under, map.getZoom(), free()), map.getZoom(), { animate: false });
       }
       document.removeEventListener("keydown", keys);
       useApp.setState({ picking: null });

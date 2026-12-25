@@ -1,6 +1,7 @@
 // The photos on a place's page: the main one, then the others, swiped sideways, or with the buttons and the arrow keys. A
 // press opens the one that shows over the whole screen (PhotoViewer.tsx).
-import { useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { creditOf, galleryOf, type Place } from "../../lib/places";
 import { CatIcon } from "../icons";
@@ -47,13 +48,21 @@ function Photos({ p, name, all }: { p: Place; name: string; all: string[] }) {
     e.preventDefault();
     focusOn(go(to));
   };
-  /** Back on the page, at the photo that was looked at last. */
+  /** The viewer closes: the photo that was looked at last, and how far the drawer is open. */
+  const left = useRef<{ last: number; snap: number } | null>(null);
   const onClose = (last: number) => {
+    left.current = { last, snap: useApp.getState().snap };
     setOpen(false);
-    go(last, true);
-    // (After the dialog has closed: it gives the focus back to the photo that opened it.)
-    requestAnimationFrame(() => strip.current && focusOn(last));
   };
+  // Back on the page, at that photo. (The dialog is gone by now: closing, it gave the focus to the photo that opened it.)
+  useLayoutEffect(() => {
+    if (open || !left.current) return;
+    const { last, snap } = left.current;
+    left.current = null;
+    focusOn(go(last, true));
+    // Safari takes this for the Tab key, for which the drawer opens fully (ui/Sheet.tsx): it stays as it was.
+    useApp.getState().setSnap(snap);
+  }, [open]);
   return (
     <figure className="photos">
       <div className="gallery" role="group" aria-label={t("Photos")}>
@@ -65,7 +74,10 @@ function Photos({ p, name, all }: { p: Place; name: string; all: string[] }) {
               className="gpic"
               aria-haspopup="dialog"
               tabIndex={i === shown ? 0 : -1}
-              onClick={() => setOpen(true)}
+              onClick={(e) => {
+                e.currentTarget.parentElement!.toggleAttribute("data-tapped", e.detail > 0); // (0: a key)
+                setOpen(true);
+              }}
             >
               <Pic p={p} a={a} eager={i <= at + 1} alt={count > 1 ? `${name}. ${position(i)}` : name} />
             </button>

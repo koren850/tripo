@@ -260,6 +260,24 @@ ok(
   metres([before.lat, before.lng], [after.lat, after.lng]) < 5,
   JSON.stringify([before, after]),
 );
+await C.click("#f-pick");
+await C.has(".crosshair");
+ok(
+  "a message leaves the bar's buttons free",
+  await C.p.evaluate(async () => {
+    const app = document.querySelector("#app");
+    const message = app.appendChild(document.createElement("div"));
+    message.className = "toast";
+    message.textContent = "Photos saved for offline";
+    const free =
+      message.getBoundingClientRect().bottom <= document.querySelector(".pickbar").getBoundingClientRect().top;
+    message.remove();
+    return free;
+  }),
+);
+await C.click("#pinCancel");
+await C.gone(".crosshair");
+await rest(C);
 // A spot at the very edge of the trip's area can come under the crosshair too.
 await C.click("#f-pick");
 await C.has(".crosshair");
@@ -274,6 +292,37 @@ const edge = await underCross();
 ok("the area's edge can come under the crosshair", Math.abs(edge[0] - north) < 0.001, `${edge[0]} of ${north}`);
 await C.click("#pinCancel");
 await C.ctx.close();
+
+/* ---------- plus and minus, with a mouse ---------- */
+const Z = await open(t, "anna", { model: "Desktop Chrome", viewport: { width: 1280, height: 800 } });
+await rest(Z);
+/** The spot in the middle of what the list leaves free, and the zoom. */
+const free = () =>
+  Z.p.evaluate(() => {
+    const map = /** @type {any} */ (window).__map;
+    const { lat, lng } = map.containerPointToLatLng([(440 + innerWidth) / 2, (120 + innerHeight - 40) / 2]);
+    return { at: [lat, lng], zoom: map.getZoom() };
+  });
+const start = await free();
+await Z.click("#zoomIn");
+await rest(Z);
+const near = await free();
+ok("plus zooms in", near.zoom === start.zoom + 1, `${start.zoom} to ${near.zoom}`);
+ok(
+  "what is in the middle beside the list stays there",
+  metres(start.at, near.at) < 5,
+  `${metres(start.at, near.at)} m`,
+);
+await Z.p.evaluate(() => {
+  const map = /** @type {any} */ (window).__map;
+  map.setZoom(map.getMinZoom(), { animate: false });
+});
+const far = await view(Z);
+await Z.click("#zoomOut");
+await rest(Z);
+const still = await view(Z);
+ok("minus does nothing when it is as far out as it goes", far.zoom === still.zoom && far.lng === still.lng);
+await Z.ctx.close();
 
 /* ---------- a trip without an area, or without positions ---------- */
 const bare = await emptyTrip({ name: "No area", owner: "Olga" });

@@ -167,6 +167,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 /* in the page it comes after its button, on the screen it stands above it */
 .offpanel {
   order: -1;
+  max-height: calc(100vh - var(--vis, 0px) - 112px); /* Safari before 15.4 */
   max-height: calc(100dvh - var(--vis, 0px) - 112px);
   overflow-y: auto;
   width: min(300px, 100%);
@@ -586,7 +587,14 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 #app:has(.pickbar) :is(.mapfoot, .fab) {
   bottom: 84px;
 }
+/* a message stands above them, never on them (#app twice: before the rule for forms with a Save bar in forms.css) */
+#app#app:has(.pickbar) .toast {
+  bottom: calc(var(--vis, 30px) + 84px);
+}
 @media (min-width: 744px) {
+  #app#app:has(.pickbar) .toast {
+    bottom: 96px;
+  }
   #app :is(.crosshair, .pickbar, .crosshint) {
     left: var(--free-middle, calc(50% + 211px));
   }

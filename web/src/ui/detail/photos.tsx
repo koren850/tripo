@@ -13,8 +13,8 @@ export const fill = (c: string) => ({
   color: catOf(c) === "stay" ? "var(--panel)" : "#fff",
 });
 
-/** One photo. whole: all of it shows, with nothing beside it. Without the full one (no connection) its small version stays; without that, a plain card that says so, until
- *  the phone is online again. */
+/** One photo. whole: all of it shows, with nothing beside it. Without the full one (no connection) its small version stays;
+ *  without that, a plain card that says so, until the phone is online again. */
 export function Pic(props: { p: Place; a: string; alt: string; eager: boolean; whole?: boolean }) {
   const { p, a, alt, eager, whole } = props;
   const t = useT();
@@ -41,7 +41,7 @@ export function Pic(props: { p: Place; a: string; alt: string; eager: boolean; w
   );
 }
 
-/** A row of `count` pictures, each as wide as the row. at: the one that shows. go: to another one. onKey: the arrow keys. */
+/** A row of `count` pictures, each as wide as the row. start: the one it opens with. at: the one that shows. go: to another one. onKey: the arrow keys. */
 export function useStrip(count: number, start = 0) {
   const [at, setAt] = useState(start);
   const strip = useRef<HTMLDivElement>(null);
@@ -70,6 +70,20 @@ export function useStrip(count: number, start = 0) {
     lookSoon();
     return next;
   };
+  // The row got another width: it opened, or the phone was turned. The same picture stays.
+  const latest = useRef({ at, go });
+  latest.current = { at, go };
+  useEffect(() => {
+    let width = 0;
+    const watch = new ResizeObserver(() => {
+      const now = strip.current?.clientWidth;
+      if (!now || now === width) return;
+      width = now;
+      latest.current.go(latest.current.at, true);
+    });
+    watch.observe(strip.current!);
+    return () => watch.disconnect();
+  }, []);
   /** The picture that this key leads to, if it is one of ours. */
   const keyTo = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return undefined;

@@ -1,6 +1,6 @@
 // A place's photos over the whole screen, each one whole. Swipe, the buttons or the arrow keys go to the next; Escape, the
 // phone's Back and the button at the top close it.
-import { useEffect, type KeyboardEvent } from "react";
+import { type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
 import type { Place } from "../../lib/places";
@@ -22,20 +22,6 @@ export function PhotoViewer(props: {
   const { at, strip, onScroll, go, keyTo } = useStrip(count, start);
   const shown = Math.min(at, count - 1);
   const position = (i: number) => t("Photo {n} of {total}", { n: String(i + 1), total: String(count) });
-  useEffect(() => {
-    go(start, true); // (now that the dialog is open and has a width)
-    // A phone that is turned: the same photo, at its new width.
-    const row = strip.current!;
-    let width = row.clientWidth;
-    const turned = new ResizeObserver(() => {
-      if (row.clientWidth === width) return;
-      const was = Math.round(Math.abs(row.scrollLeft) / (width || 1));
-      width = row.clientWidth;
-      go(was, true);
-    });
-    turned.observe(row);
-    return () => turned.disconnect();
-  }, []);
   const onKey = (e: KeyboardEvent) => {
     const to = keyTo(e);
     if (to === undefined) return;

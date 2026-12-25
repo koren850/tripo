@@ -161,6 +161,15 @@ ok("finger: the drawer under it stays", Math.abs((await top()) - was) < 2);
 await F.p.setViewportSize({ width: 844, height: 390 });
 await sleep(500);
 ok("turned on its side: still the same photo", await shows(F, FULL, 3), String(await showing(F, FULL)));
+await F.click(".viewer .gnav.before"); // (one in the middle: the last one can't be passed by mistake)
+await shows(F, FULL, 2);
+await sleep(400);
+await F.p.setViewportSize({ width: 390, height: 844 });
+await sleep(500);
+ok("upright again: still the same photo", await shows(F, FULL, 2), String(await showing(F, FULL)));
+await F.p.setViewportSize({ width: 844, height: 390 });
+await sleep(500);
+ok("on its side with the second photo: that one stays", await shows(F, FULL, 2), String(await showing(F, FULL)));
 await F.p.setViewportSize({ width: 390, height: 844 });
 await F.p.evaluate(() => history.back());
 ok("the phone's Back closes only the photo", (await isClosed(F)) && (await F.count(".dtitle")) === 1);

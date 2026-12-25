@@ -600,12 +600,15 @@ html[dir="rtl"] .starsbig .half {
   scroll-snap-stop: always;
   cursor: zoom-in;
 }
-/* (inside: the row cuts off what sticks out) */
+/* (inside: the row cuts off what sticks out. data-tapped: opened by a finger, Gallery.tsx) */
 .gpic:focus-visible {
+  outline: 0;
+}
+.gstrip:not([data-tapped]) .gpic:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
 }
-.gpic:focus-visible > * {
+.gstrip:not([data-tapped]) .gpic:focus-visible > * {
   box-shadow: inset 0 0 0 5px var(--panel);
 }
 .gpic img {

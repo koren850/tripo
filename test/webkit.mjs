@@ -18,6 +18,7 @@ import {
   saveMap,
   savedMapFiles,
   savedPhotos,
+  sleep,
   until,
 } from "./helpers.mjs";
 
@@ -63,6 +64,16 @@ ok(
   await K.until(() => /On wishlist/.test(document.querySelector("#tMust")?.textContent || "")),
   await K.text("#tMust"),
 );
+// A photo over the whole screen, opened and closed with a finger.
+const drawerTop = () => B.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
+const wasAt = await drawerTop();
+const photo = await B.p.locator(".gpic").first().boundingBox();
+await B.p.touchscreen.tap(photo.x + photo.width / 2, photo.y + 20);
+ok("a tap opens the photo", await B.has("dialog[open] .viewer"));
+await B.p.locator("#photoClose").tap();
+await B.gone("dialog");
+await sleep(800);
+ok("closed: the drawer is where it was", (await drawerTop()) === wasAt, `${wasAt} to ${await drawerTop()}`);
 await K.toList();
 await K.click("#sOpen");
 await K.p.fill("#tq", "Tasca");

@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { letGo } from "../lib/locate";
 import { Icon } from "../ui/icons";
 import type { MapParts } from "./parts";
+import { middleAbove } from "./view";
 
 /** The two buttons. */
 export function ZoomButtons({ parts }: { parts: MapParts }) {
@@ -11,7 +12,9 @@ export function ZoomButtons({ parts }: { parts: MapParts }) {
   const zoom = (by: 1 | -1) => {
     letGo(); // like the wheel: from now on the person moves the map
     parts.movedByHand = true;
-    parts.map.zoomIn(by); // (zoomOut() is the same with a minus)
+    const { map } = parts;
+    const next = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() + by));
+    map.setZoomAround(middleAbove(), next); // (what one sees in the middle stays there)
   };
   return (
     <div className="zoompair" role="group" aria-label={t("Zoom")}>
