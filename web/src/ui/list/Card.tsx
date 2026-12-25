@@ -48,7 +48,11 @@ export const Card = memo(function Card({
         <div className="meta what">
           {/* the distance first: a long category must not push it out. The sub-category shows when there is room for all of it */}
           <span className="howfar">
-            {w && <span className="far">{w}</span>}
+            {w && (
+              <span className="far">
+                <bdi>{w}</bdi>
+              </span>
+            )}
             <CatDot c={p.cat} />
           </span>
           {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}

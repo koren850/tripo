@@ -101,10 +101,12 @@ a {
   transform: translateY(var(--ty, 55%));
   transition: transform var(--slide) var(--ease);
   will-change: transform;
-}
-/* a bar with buttons at its bottom stays above the phone's own strip; anything else scrolls through it */
-.sheet:has(.formbar) {
   padding-bottom: var(--home-bar);
+}
+/* a bar with buttons at its bottom stays above the phone's own strip; anything else scrolls through it (without :has,
+   before Safari 15.4 and Firefox 121, everything stays above it) */
+.sheet:not(:has(.formbar)) {
+  padding-bottom: 0;
 }
 .sheet.dragging {
   transition: none;
@@ -576,8 +578,16 @@ html[dir="rtl"] .back svg {
   background: var(--tint);
   display: grid;
   place-content: center;
+  place-content: safe center; /* what is higher than the screen starts at its top and scrolls */
+  overflow-y: auto;
   text-align: center;
   padding: var(--s-5);
+}
+.signedout h1 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: var(--t-24);
+  line-height: 1.2;
 }
 /* iOS zooms the page into any field with text under 16px */
 input:not(.emojiin),

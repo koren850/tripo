@@ -147,9 +147,6 @@
 .chipmore.after {
   inset-inline-end: 8px;
 }
-.row2 .chipmore {
-  top: 8px;
-}
 @media (hover: hover) {
   .chipmore:hover {
     background: var(--tint);
@@ -455,6 +452,7 @@ html[dir="rtl"] .chips {
 }
 .card .howfar .cat {
   display: inline;
+  unicode-bidi: isolate; /* a name in Latin letters doesn't mix with the distance in a Hebrew line */
 }
 .card .howfar .cat i {
   display: inline-block;
@@ -646,10 +644,6 @@ html[dir="rtl"] .chips {
   display: grid;
   place-items: center;
   line-height: 1;
-}
-.chips.row2 {
-  margin-top: -4px;
-  padding-top: var(--s-2);
 }
 .chip.sm {
   min-height: 32px;

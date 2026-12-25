@@ -118,6 +118,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
 function useSubChips({ withoutHidden }: Filtered) {
   const t = useT();
   const cat = useApp((s) => s.cat);
+  const open = useApp((s) => s.sub);
   const lang = useLangKey();
   return useMemo(() => {
     if (!SUBS[cat]) return null;
@@ -126,10 +127,10 @@ function useSubChips({ withoutHidden }: Filtered) {
       all: inCat.length,
       list: SUBS[cat]
         .map(([key, name]) => ({ key, label: t(name), count: inCat.filter((p) => p.sub === key).length }))
-        .filter((sub) => sub.count),
+        .filter(({ key, count }) => count || key === open), // (the open one stays, so that it can be left)
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [withoutHidden, cat, lang]);
+  }, [withoutHidden, cat, open, lang]);
 }
 
 /** Open a category, and bring its chip to the middle of the row. */
@@ -157,6 +158,11 @@ function useFocusAfterSearch(searching: boolean) {
     if (was.current && !searching) focusNext("#sOpen");
     was.current = searching;
   }, [searching]);
+}
+/** The keyboard opens again over a search that has a text: its results come up above it, as they do while typing. */
+function typeAgain() {
+  const { q, setQ } = useApp.getState();
+  if (q.trim() && !isWide()) setQ(q);
 }
 /** Enter closes the keyboard, and on a phone the map shows again above the results. */
 function finishTyping(field: HTMLInputElement) {
@@ -236,6 +242,7 @@ export function TopBar() {
             autoComplete="off"
             aria-label={t("Search all places")}
             value={q}
+            onFocus={typeAgain}
             onChange={(e) => useApp.getState().setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) finishTyping(e.currentTarget);

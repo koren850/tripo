@@ -62,6 +62,11 @@ for (const [width, height] of [
       before,
     ),
   );
+  await d.p.tap("#tq");
+  ok(
+    `${size}: the field pressed again: the results come up above the keyboard`,
+    await d.until((end) => document.querySelector("#scroll .card").getBoundingClientRect().bottom <= end, room),
+  );
   await d.p.fill("#tq", "at");
   await d.p.press("#tq", "Escape");
   ok(
