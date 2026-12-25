@@ -2,7 +2,8 @@
 import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
-import { type Place } from "../../lib/places";
+import { byAssistant, type Place } from "../../lib/places";
+import { nameOf, useGroup } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
 import { Icon } from "../icons";
 import { removePlace } from "./remove";
@@ -48,6 +49,8 @@ export function Address({ p }: { p: Place }) {
 export function EditRow({ id, p }: { id: string; p: Place }) {
   const t = useT();
   const owner = useApp((s) => s.role === "owner");
+  const group = useGroup();
+  const addedBy = group && !byAssistant(p) ? nameOf(p.by) : ""; // (someone who is on the trip still)
   const name = field(p, "name");
   const [sure, setSure] = useState(false);
   return (
@@ -72,6 +75,11 @@ export function EditRow({ id, p }: { id: string; p: Place }) {
             </button>
           ))}
       </div>
+      {addedBy && (
+        <p className="small" id="addedBy">
+          {t("Added by {name}", { name: addedBy })}
+        </p>
+      )}
       {p.updatedAt && <LastEdit at={p.updatedAt} by={p.updatedBy} />}
     </>
   );

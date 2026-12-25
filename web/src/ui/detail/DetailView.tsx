@@ -25,6 +25,7 @@ import { Icon } from "../icons";
 import { CatDot } from "../bits";
 import { AssistantBadge, Facts, VegBadge } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
+import { needsCheck } from "../list/status";
 import { listTitle } from "../list/title";
 import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
@@ -126,7 +127,7 @@ export function DetailBody() {
       )}
       <Actions id={id} p={p} name={name} />
       <WhoWants id={id} />
-      {(p.status === "check" || p.status === "closed") && (
+      {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
           <b>{p.status === "closed" ? t("Closed") : t("Check before you go")}:</b>{" "}
           {field(p, "note") || t("Not everything about this place is confirmed.")}
@@ -271,7 +272,7 @@ function Sources({ p }: { p: Place }) {
   return (
     <details className="srcs">
       <summary>{t("Where this info comes from")}</summary>
-      {p.verified && p.status !== "check" && p.status !== "closed" && (
+      {p.verified && !needsCheck(p) && p.status !== "closed" && (
         <p className="okline">
           ✓ {t("Address and hours checked {date}", { date: niceDate(p.verified) })}
           {p.note ? ` · ${field(p, "note")}` : ""}

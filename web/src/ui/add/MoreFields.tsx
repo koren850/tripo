@@ -232,7 +232,7 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
           </select>
         </label>
       )}
-      {fieldsFor(form.cat).map((field) => (
+      {(form.cat ? fieldsFor(form.cat) : []).map((field) => (
         <OwnField
           key={field.key}
           field={field}

@@ -31,7 +31,7 @@ export const Progress = ({ id, text, failed }: { id: string; text: string; faile
 export function NameField({ form: { values, onField, problem } }: { form: PlaceForm }) {
   const t = useT();
   const form = values.f;
-  const missing = problem?.why === "missing" && !form.name.trim(); // (it is also filled in by a search result)
+  const missing = problem?.field === "name" && !form.name.trim(); // (it is also filled in by a search result)
   return (
     <label>
       {form.cat === "stay" ? t("Name of the stay") : t("Name of the place")}

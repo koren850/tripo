@@ -66,7 +66,11 @@ export function NewPlaceForm({ form, startOver }: { form: PlaceForm; startOver: 
         <Twin twin={form.twin} />
       </Where>
       <NameField form={form} />
-      <CatPick value={catOf(values.f.cat)} onChange={filledIn.setCategory} />
+      <CatPick
+        value={values.f.cat && catOf(values.f.cat)}
+        onChange={filledIn.setCategory}
+        missing={problem?.field === "cat" && !values.f.cat}
+      />
       {values.f.cat === "stay" && <StayFields form={form} />}
       <details className="more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
         <summary>
