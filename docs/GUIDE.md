@@ -79,6 +79,9 @@ It then opens like an app.
 - **A kind:** the row at the top: **Food**, **Sights**, **Wishlist**, **Book ahead**.
 - **A filter:** the funnel. **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
   **Clear filters** shows everything again.
+- **A day:** as soon as a place has one ([how](#the-day-a-booking-photos)), the days stand above the list. Press one, and the
+  list and the map show only what is planned for it, by time, after the place where you sleep that night. **All** shows
+  everything again.
 
 <p align="center">
   <img src="shots/filters-phone.webp" width="240" alt="The filter panel is open and Indoor is on: the list and the map show 16 of 28 places">
@@ -198,7 +201,7 @@ invitation, or as an owner your passkey.
 
 ### The day, a booking, photos
 Open the place and press **Edit**. For a new place they are under **More details**.
-- **Day** and **Time** show on its card.
+- **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
 - **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone.
 

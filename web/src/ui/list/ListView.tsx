@@ -1,4 +1,4 @@
-// The list: its heading, meeting points, filters, the order, the cards, and the done places folded at its end. While
+// The list: its heading, meeting points, filters, the days of the plan, the order, the cards, and the done places folded at its end. While
 // something is searched for, only the heading, the results and their order.
 import { Tripo } from "../Tripo";
 import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -8,7 +8,7 @@ import { pull, refresh } from "../../data/sync";
 import { useRated, useSort, useVisible, type Row } from "../../lib/visible";
 import { focusNext } from "../../lib/focus";
 import { useWide } from "../../lib/layout";
-import { hasStart, origin } from "../../lib/places";
+import { hasStart, origin, plannedFor } from "../../lib/places";
 import { liveMeets } from "../../lib/meets";
 import { useGroup, useMayEdit, useMyId, useRoster, useVisiting } from "../../lib/roster";
 import { PasskeyCard } from "../people/Passkeys";
@@ -19,6 +19,7 @@ import { when, type When } from "../home/when";
 import { Checklist, useStarting, useUnfinished } from "../home/Checklist";
 import { MeetRow } from "../MeetRow";
 import { Card } from "./Card";
+import { DayRow, DayStay } from "./DayRow";
 import { FilterPanel } from "./FilterPanel";
 import { useFrom } from "./from";
 import { listTitle } from "./title";
@@ -45,8 +46,11 @@ export function ListHead() {
   const trip = useApp((s) => s.trip);
   const loaded = useApp((s) => s.loaded);
   const today = useApp((s) => s.today);
+  const chosen = useApp((s) => s.filters.day);
   const whole = cat === "all" && !q;
-  const day = whole && today ? dayText(t, when(trip, today)) : "";
+  // Under the trip's name: where today is in it. Under an open day: where that one is. Under a category: which day is open.
+  const at = chosen || today;
+  const whichDay = whole && at ? dayText(t, when(trip, at)) : chosen && plannedFor({ day: chosen });
   // On a phone the open filters take all the room below: that they hide everything has to be said up here.
   const wide = useWide();
   const filtered = useIsFiltered();
@@ -54,16 +58,16 @@ export function ListHead() {
   const nothing = loaded && !rows.length && filtered && panelOpen && !q && !wide;
   const count =
     cat === "book" && !query.words.length
-      ? `${tn(rows.filter(([, p]) => !p.booked).length, "{n} to book", "{n} to book")} · ${t("most urgent first")}`
+      ? `${tn(rows.filter(([, p]) => !p.booked).length, "{n} to book", "{n} to book")}${chosen ? "" : ` · ${t("most urgent first")}`}`
       : tn(rows.length, "{n} place", "{n} places");
   return (
     <>
       <div className="headtext">
         <h2 id="listTitle" tabIndex={-1}>
-          {whole ? tripTitle() : listTitle(t, q, cat, sub)}
+          {whole && !chosen ? tripTitle() : listTitle(t, q, cat, sub, chosen)}
         </h2>
         <span className="small">
-          {nothing ? t("Nothing matches these filters.") : [day, loaded && count].filter(Boolean).join(" · ")}
+          {nothing ? t("Nothing matches these filters.") : [whichDay, loaded && count].filter(Boolean).join(" · ")}
         </span>
       </div>
       {nothing && (
@@ -120,13 +124,14 @@ function SortLine() {
   const rated = useRated();
   const cat = useApp((s) => s.cat);
   const q = useApp((s) => s.q);
+  const day = useApp((s) => s.filters.day);
   const sort = useSort();
   const orders: [Sort, string, string][] = [
     ["near", "sortNear", t("Nearest")],
     ...(rated ? [["rating", "sortBtn", t("Top rated")] as [Sort, string, string]] : []),
     ...(group ? [["want", "sortWant", t("Most wanted")] as [Sort, string, string]] : []),
   ];
-  const choose = orders.length > 1 && !q && cat !== "book"; // a search and "Book ahead" have an order of their own
+  const choose = orders.length > 1 && !q && !day && cat !== "book"; // a search, a day and "Book ahead" have an order of their own
   const arrows = (e: KeyboardEvent<HTMLElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
@@ -155,7 +160,7 @@ function SortLine() {
         </div>
       )}
       <span className="small" id="distFrom">
-        {[q && t("Best match first"), distanceText(t, from, !q && cat !== "book" && sort === "near")]
+        {[q && t("Best match first"), distanceText(t, from, !q && !day && cat !== "book" && sort === "near")]
           .filter(Boolean)
           .join(" · ")}
       </span>
@@ -166,6 +171,17 @@ function SortLine() {
 /** Whether something hides places: a filter, or "Hide" in the filter panel. */
 const useIsFiltered = () =>
   useApp((s) => filterCount(s.filters) > 0 || ((s.hideDone || (s.hideClaude && s.assistant)) && s.places.size > 0));
+/** Whether an open day is all that hides places. */
+const useOnlyDay = () =>
+  useApp(
+    (s) =>
+      !!s.filters.day &&
+      filterCount(s.filters) === 1 &&
+      s.cat === "all" &&
+      !s.q &&
+      !s.hideDone &&
+      !(s.hideClaude && s.assistant),
+  );
 /** Nothing to show: why. */
 function useEmptyText() {
   const t = useT();
@@ -173,7 +189,9 @@ function useEmptyText() {
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
+  const onlyDay = useOnlyDay();
   if (q) return t("Nothing matches “{q}”.", { q });
+  if (onlyDay) return t("Nothing planned for this day.");
   if (filtered) return t("Nothing matches these filters.");
   if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
   if (cat === "book") return t("Nothing to book.");
@@ -187,6 +205,7 @@ function Empty() {
   const t = useT();
   const why = useEmptyText();
   const filtered = useIsFiltered();
+  const onlyDay = useOnlyDay();
   const q = useApp((s) => s.q);
   const elsewhere = useApp((s) => !["all", "must", "book"].includes(s.cat) || (s.cat === "all" && !!s.sub));
   const cat = useApp((s) => s.cat);
@@ -216,7 +235,7 @@ function Empty() {
     <div className="empty" id="emptyList">
       <Tripo />
       {why}
-      {filtered && button(t("Clear filters"), clearFilters)}
+      {filtered && button(onlyDay ? t("Show all places") : t("Clear filters"), clearFilters)}
       {q && button(t("Clear the search"), useApp.getState().closeSearch)}
       {name && mayAdd && add("addSought", t("Add “{name}” as a new place", { name }), name)}
       {!q && !filtered && cat === "all" && !elsewhere && mayAdd && add("addFirst", t("Add the first place"), "")}
@@ -352,6 +371,7 @@ export function ListBody() {
   const { rows, query } = useVisible();
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
+  const day = useApp((s) => s.filters.day);
   const filtersOpen = useApp((s) => s.filtersOpen);
   const doneOpen = useApp((s) => s.doneOpen);
   const wide = useWide();
@@ -379,11 +399,12 @@ export function ListBody() {
         wide={wide}
         lang={lang}
         from={atKey}
+        inDay={!!day}
       />
     );
   };
-  // Done places wait at the end, folded; a search shows what it found, done or not.
-  const fold = !q;
+  // Done places wait at the end, folded; a search shows what it found and a day all of it, done or not.
+  const fold = !q && !day;
   const open = fold ? rows.filter(([, p]) => !p.done) : rows;
   const done = fold ? rows.filter(([, p]) => p.done) : [];
   // Other words, other results: the best ones are at the top.
@@ -404,9 +425,11 @@ export function ListBody() {
         <Waiting />
       ) : (
         <>
+          {!q && <DayRow />}
           {rows.length > 0 && <SortLine />}
           {!q && <Welcome starting={starting} unfinished={unfinished} />}
           {!open.length && done.length > 0 && <p className="status">{t("Everything here is done.")}</p>}
+          {day && !q && cat === "all" && <DayStay day={day} />}
           <div className="list">{open.map(card)}</div>
           {done.length > 0 && (
             <section className="donefold">

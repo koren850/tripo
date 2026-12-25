@@ -45,7 +45,7 @@ export const stayDates = (p: Place) => {
   return DAY.test(p.to || "") ? `${niceDate(p.from)} – ${niceDate(p.to)}` : niceDate(p.from);
 };
 /** When a place is planned, short: "Mon, 12 April, 20:30". "": it isn't. */
-export const plannedFor = (p: Place) => {
+export const plannedFor = (p: Pick<Place, "day" | "time">) => {
   const format = { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" } as const;
   const day = DAY.test(p.day || "")
     ? new Intl.DateTimeFormat(locale(), format).format(new Date(`${p.day}T00:00:00Z`))

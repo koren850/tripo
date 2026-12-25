@@ -29,8 +29,8 @@ export const Stars = ({ p }: { p: Place }) =>
   ) : null;
 /** The trip's own fields of a place (distance, ascent, difficulty…). short, for a card: the day it is planned for and the
  *  first values, three in all. On its page: all of them. Each value stands by itself (<bdi>): in Hebrew "3.1 km · 60 m"
- *  would else have its numbers and units mixed up. */
-export function Facts({ p, short }: { p: Place; short?: boolean }) {
+ *  would else have its numbers and units mixed up. inDay: the card is in the list of that day, which needn't be said. */
+export function Facts({ p, short, inDay }: { p: Place; short?: boolean; inDay?: boolean }) {
   const t = useT();
   useLangKey();
   const facts = fieldsFor(p.cat)
@@ -38,7 +38,7 @@ export function Facts({ p, short }: { p: Place; short?: boolean }) {
     .filter(([, , v]) => v);
   const dates = isStay(p) ? stayDates(p) : "";
   if (dates) facts.unshift(["_dates", t("Dates"), dates]);
-  const plan = short && !isStay(p) ? plannedFor(p) : "";
+  const plan = short && !inDay && !isStay(p) ? plannedFor(p) : "";
   if (plan) facts.unshift(["_plan", t("Day"), plan]);
   if (!facts.length) return null;
   if (short)

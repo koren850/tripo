@@ -277,6 +277,22 @@ a.btn.primary {
 .planned {
   color: var(--ink);
 }
+/* to that day in the list */
+button.planned {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+button.planned span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .week {
   margin: var(--s-1) 0 0;
   font-size: var(--t-14);
