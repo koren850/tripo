@@ -9,7 +9,7 @@ import { presetConfig } from "../../../lib/presets.js";
 import { useApp } from "../data/store";
 import { useT } from "../i18n";
 import type { Place } from "../lib/places";
-import { fromConfig, toConfig, usedKeys, type Draft, type Edit } from "./admin/categoryDraft";
+import { changedConfig, fromConfig, usedKeys, type Draft, type Edit } from "./admin/categoryDraft";
 import { CategoryList } from "./admin/CategoryList";
 import { FilterList } from "./admin/FilterList";
 import { IdeaList } from "./admin/IdeaList";
@@ -65,7 +65,7 @@ export default function CategoryEditor() {
   const save = async () => {
     setTriedTemplate(false);
     sent();
-    const saved = await saving.save(toConfig(draft, saving.data));
+    const saved = await saving.save(changedConfig(draft, saving.data));
     if (saved) stored(saved);
   };
   const applyTemplate = async (name: string) => {

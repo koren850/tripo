@@ -70,7 +70,7 @@ function shortValue(value: unknown) {
   if (value === null || value === undefined || value === "") return <i>{tt("empty")}</i>;
   if (value === true) return tt("yes");
   if (value === false) return tt("no");
-  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const text = String(value);
   return text.length > 140 ? text.slice(0, 140) + "…" : text;
 }
 
@@ -89,10 +89,29 @@ const FromTo = ({ before, after }: { before: ReactNode; after: ReactNode }) => (
   </>
 );
 
+const isText = (x: unknown) => typeof x === "string" || typeof x === "number";
+/** A value in the way it can be read: a short list of words as these words. */
+const readable = (value: unknown) => (Array.isArray(value) && value.every(isText) ? value.join(", ") : value);
+/** A list or an object, also as the server writes down a long one: the start of its text as JSON (shorten in
+ *  worker/trip/store.js). */
+const isMany = (value: unknown) =>
+  typeof value === "string" ? /^(\{"|\[["[{\d]).*…$/s.test(value) : typeof value === "object" && value !== null;
+/** How many there are now, of settings that are lists. */
+const COUNTED = ["categories", "filters", "ideas", "fields"];
+/** That something with many parts changed. Its parts are for programs, not for reading. */
+function updated(key: string, value: unknown) {
+  if (!COUNTED.includes(key) || !value || typeof value !== "object") return tt("updated");
+  const n = Object.keys(value).filter((part) => part !== "stay").length; // (stays aren't counted as a category)
+  return tt("updated, {n} now", { n });
+}
+
 /** One field of a change: what it was, and what it became. */
-function changeOf(key: string, before: unknown, after: unknown, nameNow: Authors["nameNow"]) {
+function changeOf(key: string, was: unknown, is: unknown, nameNow: Authors["nameNow"]) {
   if (key === "tr" || key === "credits") return tt("updated"); // too long to show
-  if (key === "img" || key === "imgs") return photosSaid(before, after);
+  if (key === "img" || key === "imgs") return photosSaid(was, is);
+  const holdsPeople = key === "for" || key === "guests"; // (their ids become names in valueOf)
+  const [before, after] = holdsPeople ? [was, is] : [readable(was), readable(is)];
+  if (!holdsPeople && (isMany(before) || isMany(after))) return updated(key, after);
   return <FromTo before={valueOf(key, before, nameNow)} after={valueOf(key, after, nameNow)} />;
 }
 
@@ -136,14 +155,21 @@ function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"]
   if ((entry.action !== "update" && entry.action !== "restore") || entry.col === "marks") return null;
   const changes = Object.entries(entry.changes || {}).filter(([, change]) => Array.isArray(change)); // [before, after]
   if (!changes.length) return null;
+  const keys = changes.map(([key]) => key);
+  /** Said once: by another setting with the same name (the categories, the quick filters), which comes with it. */
+  const isSaid = (key: string) =>
+    isSettings(entry) &&
+    ((key === "base" && keys.includes("categories")) || (key === "quick" && keys.includes("filters")));
   return (
     <ul>
       {changes
-        .filter(([key]) => key !== "restoredFrom" && key !== "undeleted") // said in Notes
+        .filter(([key]) => key !== "restoredFrom" && key !== "undeleted" && !isSaid(key)) // said in Notes
         .map(([key, [before, after]]) => (
           <li key={key}>
             <b>{isSettings(entry) ? settingName(key) : t(own(LABEL, key) || key)}</b>:{" "}
-            {changeOf(key, before, after, nameNow)}
+            {isSettings(entry) && (key === "base" || key === "quick")
+              ? tt("updated") // its values are words of the app's own
+              : changeOf(key, before, after, nameNow)}
           </li>
         ))}
     </ul>

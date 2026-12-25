@@ -19,7 +19,7 @@ const { blankPlace, buildNewPlace, buildPatch, formValues, hasTyped, linkOf, num
   await import("../../web/src/ui/add/formValues.ts");
 const { firstProblem, inputOf, slipIn } = await import("../../web/src/ui/add/check.ts");
 const { fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
-const { fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
+const { changedConfig, fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
   await import("../../web/src/ui/admin/categoryDraft.ts");
 
 const FIELDS = [
@@ -234,6 +234,30 @@ test("a template goes through the editor unchanged, and the category of stays is
   assert.equal(checkTripConfig(saved), null);
   assert.deepEqual(saved.categories.stay, stay);
   assert.deepEqual(fromConfig(saved), fromConfig(settings));
+});
+
+test("the category editor saves only what was changed", () => {
+  const edited = (raw, edit) => {
+    const draft = structuredClone(fromConfig(raw));
+    edit(draft);
+    return changedConfig(draft, raw);
+  };
+  assert.deepEqual(
+    edited({}, () => {}),
+    {},
+  );
+  assert.deepEqual(Object.keys(edited({}, (d) => d.ideas.pop())), ["ideas"]);
+  // the app's own categories, one with another name, or one more: they are still the app's own
+  assert.deepEqual(Object.keys(edited({}, (d) => (d.cats[0].name = "Eating"))), ["categories"]);
+  // one less, or another order: all there are, and the filters and ideas that were shown stay
+  for (const edit of [(d) => d.cats.pop(), (d) => d.cats.reverse()]) {
+    const saved = edited({}, edit);
+    assert.deepEqual(Object.keys(saved), ["categories", "base", "quick", "ideas"]);
+    const { quick, ideas } = fromConfig({});
+    assert.deepEqual([fromConfig(saved).quick, fromConfig(saved).ideas], [quick, ideas]);
+  }
+  const own = { base: "none", categories: { a1: { name: "A", icon: "star" }, b1: { name: "B", icon: "star" } } };
+  assert.deepEqual(Object.keys(edited(own, (d) => d.cats.pop())), ["categories"]);
 });
 
 test("a trip with the app's own categories shows its filters and ideas; one with only its own shows none", () => {
