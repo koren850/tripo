@@ -98,6 +98,7 @@ export async function saySaved(text = t("Saved")) {
   await storing;
   await sentSoon();
   const { pending, unkept, rejected, toast } = useApp.getState();
+  if (unkept) useApp.setState({ toastMsg: null }); // (nor may the "Saved" of an edit before it stand there now)
   if (memory.over || unkept || rejected.some((r) => !refused.has(r.key))) return;
   toast(pending ? t("Saved on this device") : text);
 }

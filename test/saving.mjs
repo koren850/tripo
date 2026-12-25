@@ -141,18 +141,14 @@ ok(
 ok("and opens it", (await B.says(".dtitle", "Tasca do Fado")) && (await B.gone("#f")));
 
 // …seen by a member, who can't add places
-const { body: carl } = await t.api(t.owner, "GET", "people");
-const member = carl?.people?.find?.((x) => x.role === "member")?.id;
-if (member) {
-  const M = await open(t, member);
-  await edit(M, "sample-8");
-  must(await t.api(t.owner, "DELETE", "doc/places/sample-8"));
-  ok(
-    "a member sees the note, and no button to add it",
-    (await M.has("#f-gone")) && (await M.gone('#f button[type="submit"]')),
-  );
-  await M.ctx.close();
-}
+const M = await open(t, "mia");
+await edit(M, "sample-8");
+must(await t.api(t.owner, "DELETE", "doc/places/sample-8"));
+ok(
+  "a member sees the note, and no button to add it",
+  (await M.has("#f-gone")) && (await M.gone('#f button[type="submit"]')),
+);
+await M.ctx.close();
 
 // --- a link that leads to no map ---
 await B.toList();

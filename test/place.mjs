@@ -398,7 +398,7 @@ await A.has("#undoBtn");
 await A.click("#addBtn");
 await A.has(".formbar");
 ok("Undo doesn't cover Save", await until(async () => !(await overlap("#undo", ".formbar")), 3000));
-await A.clickText("button", /Drop pin/);
+await A.clickText("button", /Pick on the map/);
 await A.has(".pickbar");
 ok("nor the buttons for a pin", await until(async () => !(await overlap("#undo", ".pickbar")), 3000));
 await A.click("#pinCancel");
