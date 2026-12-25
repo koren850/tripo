@@ -52,6 +52,7 @@ const SECONDS = {
   "new-trip": 6,
   look: 45,
   "mixed-files": 35,
+  start: 45,
   ratings: 6,
   templates: 5,
   meet: 4,
