@@ -153,6 +153,15 @@ test("a cookie of trip A gets 401 on every route of trip B", async () => {
   assert.equal(ok(await B.api(B.owner, "GET", "docs")).me.name, "Ben");
 });
 
+test("an assistant that looks for a sign-in page is told there is none", async () => {
+  for (const path of [
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/mcp/some~token",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/openid-configuration",
+  ])
+    says(await phone().get(path, { "Sec-Fetch-Mode": "navigate" }), 404, "not_found");
+});
 test("a connector token works on /mcp of its trip and nowhere else", async () => {
   const bot = await addPerson(A, "Helper", "assistant");
   const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
