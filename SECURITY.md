@@ -1,7 +1,8 @@
 # Reporting a security problem
 
 **Please don't open a public issue for it.** On GitHub, open the **Security** tab of this repository and choose **Report
-a vulnerability**. Only the maintainer sees it.
+a vulnerability**. Only the maintainer sees it. Is that button missing? Then open an issue that says nothing about the problem
+and only asks for a private contact.
 
 Useful to include: what someone could do with it, the steps, and the version (`version` in `package.json`). Please try
 it on your own copy (`npm run demo`) and with invented data, never on someone else's site or trip.

@@ -36,13 +36,15 @@ tables](#database-tables) · [Read but no longer written](#read-but-no-longer-wr
 | brief | The trip info: a long text with flights, bookings and to-dos |
 | stay | A place where people sleep (`cat: "stay"`). Each person's distances start at their own stay |
 | mark | One person's "I want to go here" on one place |
-| pin | "Meet here": where someone wants to meet, for some hours. The points of places on the map are also called pins |
+| `must` | A place's field: it is on the wishlist of the trip |
+| pin, `meet` | "Meet here": where someone wants to meet, for some hours. The points of places on the map are also called pins |
 | patch | A change that holds only the fields that were touched |
 | version | Counts the changes of one document |
 | `seq` | Counts the changes of all documents of a trip. A phone asks for everything after the number it has |
 | `epoch` | A random id of the trip's data as a whole. When it changes, a phone's copy is worthless and is fetched again |
 | slug | The readable part of a trip's address: `lisbon-2027` |
 | fresh | The passkey was checked in the last five minutes |
+| enroll | A session or invitation that may make a passkey which replaces the older ones: an owner's invitation, or the setup secret |
 
 ## Page address
 A trip's page is `/<slug>/`, for example `/lisbon-2027/`. Everything else goes by the trip's id: the API

@@ -27,7 +27,7 @@ import * as restore from "../routes/restore.js";
 import * as slug from "../routes/slug.js";
 import { tokenInPath } from "../tokens.js";
 import { HOST, purgeAccess } from "./access-log.js";
-import { doDb, getMeta, setMeta } from "./db.js";
+import { doDb, getMeta, lockedBecause, setMeta } from "./db.js";
 import { LiveSockets } from "./live-sockets.js";
 import { createTrip, openTrip } from "./migrations.js";
 import { firstOwner, ownerInvite } from "./invites.js";
@@ -175,9 +175,8 @@ export class Trip extends DurableObject {
     if (req.method === "GET" || route === "POST pack") return null;
     if (this.rates.isOver("device", who, now)) return fail("rate_limited");
     const isImporting = !!getMeta(db, "importing");
-    const isLocked = status !== "active" || isImporting;
     const continuesImport = status === "active" && (route === "POST import" || route === "POST import/token");
-    if (!isLocked || WORKS_WHEN_LOCKED.has(route) || continuesImport) return null;
+    if (!lockedBecause(db) || WORKS_WHEN_LOCKED.has(route) || continuesImport) return null;
     return fail("read_only", isImporting ? "an import into this trip has not finished" : "this trip is archived");
   }
 

@@ -1,16 +1,18 @@
 # From nothing to a shared map
 
 Step by step, for someone who has never used Cloudflare. It takes about a quarter of an hour, and costs nothing.
-Only want to look first? `npm run demo` ([README](../README.md#try-it-on-your-computer-no-account)).
+Only want to look first? `npm run demo` ([README](../README.md#try-it-on-your-computer-no-account)). The trip is there and you
+want to know how to use it? [GUIDE.md](GUIDE.md).
 
 **Three words.** The *host* runs the site and makes its trips. The *owner* of a trip manages that trip. The first owner
 is usually the host, but doesn't have to be. A *passkey* is your fingerprint, face or PIN used instead of a password.
 
 ## 1. Put the site online (once)
-Choose one of the two ways.
+**Settle the address first.** The name you choose becomes part of it. Passkeys, sign-ins and apps on home screens belong to
+one address, so changing it later means signing everyone in again. Then choose one of two ways.
 
-**A. The button** in the [README](../README.md#with-the-button). You need a Cloudflare and a GitHub account, and no
-command line.
+**A. The button,** in the [README](../README.md#1-put-it-online-with-the-button-or-from-your-computer). You need a Cloudflare
+and a GitHub account, and no command line.
 - *Name:* part of your address for good.
 - *SETUP_SECRET:* a password of 20 characters or more from your password manager. Keep it there.
 - Your copy of the code lands in your GitHub account. Cloudflare builds the site from it, now and after every change to
@@ -22,11 +24,14 @@ git clone https://github.com/koren850/tripopotamus.git
 cd tripopotamus
 npm run setup
 ```
-`npm run setup` fetches what it needs (some minutes, the first time), signs you in to Cloudflare in the browser, builds
-the app, makes the setup secret and sends everything. It ends with your address and the secret, shown once. If you
-belong to several Cloudflare accounts, it asks which one. On a new account it also asks to register a *workers.dev
-subdomain*: answer yes and choose any name, it is the middle part of your address. It also asks what the
-site is to be called: the first part of the address.
+(Terminal? On a Mac the app *Terminal*, on Windows *Command Prompt*.) What it does, one after another:
+1. It fetches what it needs: some minutes, the first time.
+2. It asks what the site is to be called.
+3. Your browser opens for you to sign in to Cloudflare. If you belong to several accounts, it asks which one.
+4. It builds the app, makes the setup secret and sends everything. On a new account it asks to register a *workers.dev
+   subdomain*: answer yes and choose any name, it is the middle part of your address.
+5. **You should see:** "Your site is ready", your address and the setup secret. That is shown once: save it in your password
+   manager.
 
 <p align="center">
   <picture>
@@ -36,13 +41,16 @@ site is to be called: the first part of the address.
 </p>
 <p align="center"><sub>What <code>npm run setup</code> prints. For this recording a stand-in took the place of Cloudflare, and the address is invented</sub></p>
 
-**Settle the address now.** Passkeys, sign-ins and apps on home screens belong to one address. To use a domain of your
-own that is on Cloudflare: dashboard → Workers & Pages → your site → Settings → Domains & Routes → Add. Do it before
-anyone joins.
+**A domain of your own?** It has to be on Cloudflare: dashboard → *Workers & Pages* → your site → *Settings* → *Domains &
+Routes* → *Add*. Do it now, before the first passkey.
 
 ## 2. Your passkey (once)
-Open `https://<your address>/setup`, paste the setup secret, press **Continue**, then **Create your passkey**.
-**You should see** a button, **Make your first trip**. From now on your passkey opens this page.
+1. Open `https://<your address>/setup`. (A new address can need a few minutes.)
+2. Paste the setup secret, press **Continue**.
+3. Press **Create your passkey**.
+
+**You should see:** a button, **Make your first trip**. From now on your passkey opens this page, and no page for visitors links
+to it: bookmark it.
 
 <p align="center">
   <picture>
@@ -52,9 +60,8 @@ Open `https://<your address>/setup`, paste the setup secret, press **Continue**,
 </p>
 <p align="center"><sub>From the setup secret to your first trip</sub></p>
 
-Add a second passkey on another device under **Passkeys and log of this site**, on the page with all your trips. The setup
-secret has done its work: it opens nothing any more. If you lose all your passkeys, set
-[a new one](OPERATIONS.md#the-host).
+**Make a second passkey,** on another device, so that a lost phone doesn't lock you out: on the page with all your trips, at
+the end, **Passkeys and log of this site** → **Add a passkey…**. The setup secret has done its work: it opens nothing any more.
 
 ## 3. Make the trip
 <p align="center">
@@ -72,132 +79,72 @@ Press **Make your first trip** on `/setup`, or **New trip** on your address.
    distances. You can change all of it later.
 4. **A name, and yours.** Someone else will own the trip? Tick that, and you get an invitation to send them.
 
-Then you create a passkey once more: each trip has its own. **You should see** the map, and a list of first steps.
+Then you create a passkey once more: each trip has its own. **You should see:** the map, and a list of first steps.
 
-Everything can be changed later under **⋯ → Settings**:
+**On a computer until now?** Open the trip on your phone too: **⋯** → **People** → **Show a code**, open your address on the
+phone, and type it under **I have a code**.
 
-<p align="center">
-  <img src="shots/settings-phone.webp" width="240" alt="The settings of a trip: name and dates, colour and address, map area, map style, categories and filters, languages, people, devices, history">
-</p>
-<p align="center"><sub>The settings of a trip, for its owners</sub></p>
+## 4. Fill it, invite the others, go
+The list of first steps in the app leads you through it. Each is a section with a picture in the guide:
+1. [Add where you stay](GUIDE.md#where-you-sleep), and [some places](GUIDE.md#add-a-place), also
+   [from a file](GUIDE.md#many-places-from-a-file) or [with Claude](GUIDE.md#connect-claude).
+2. [Invite one person](GUIDE.md#invite-one-person) or [a group](GUIDE.md#invite-a-group). Then set under **People** who
+   **Stays at** which place, so that everyone's distances start at their own door.
+3. On each phone: [the home screen](GUIDE.md#put-it-on-your-home-screen) and [the offline map](GUIDE.md#take-the-trip-with-you).
+4. [Fit the settings](GUIDE.md#make-it-fit) to your trip. [BUILD-A-MAP.md](BUILD-A-MAP.md) says what makes a map good.
 
-## 4. Fill it
-- **Where you stay:** **+**, category *Stay*, with who sleeps there. If you move during the trip, add each stay with its
-  dates.
-- **Places:** **+**, then search, **Here**, **Drop pin**, or paste a Google Maps link.
-- **From a file:** **+ → Import places from a file** takes GeoJSON, KML, KMZ, GPX waypoints or a spreadsheet saved as
-  CSV. From Google My Maps: the map's menu, *Export to KML/KMZ*. You see the list before anything is added.
-- **Trip info** (the **⋯** button at the top of the list): flights, bookings, to-dos.
-- **With Claude:** [below](#7-let-claude-help).
-
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="shots/add-place-still.webp">
-    <img src="shots/add-place.webp" width="300" alt="On a phone: the plus button, a search for a castle, the first result chosen, the category Sights, Save. The place is open, with its pin on the map">
-  </picture>
-</p>
-<p align="center"><sub>Adding a place</sub></p>
-
-<p align="center">
-  <img src="shots/import-phone.webp" width="240" alt="A file with six places: one is on the map already and isn’t ticked. Each group of the file gets a category, and the button says Add 5 places">
-</p>
-<p align="center"><sub>Places from a file: you see the list before anything is added</sub></p>
-
-## 5. Invite the others
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="shots/invite-still.webp">
-    <img src="shots/invite.webp" width="300" alt="On the owner’s phone: the menu, People, Invite someone, a name, Make their invitation. It can be sent with WhatsApp, SMS or Share, or scanned. On the friend’s phone: Join the trip, and the map opens">
-  </picture>
-</p>
-<p align="center"><sub>Inviting one person, and what they do with it</sub></p>
-
-The **⋯** button at the top of the list → **People**.
-- **One person:** *Invite someone* at the top, their name, what they may do, then **Share** or let them scan the code. It works
-  once, for 7 days (you can choose 1 to 30). Looking at the link doesn't use it up; pressing **Join the trip** does.
-- **A group:** *Make a group link*, with what they may do, an end, and a largest number of people. Turn it off when all
-  are in.
-
-What your friends see when they open the link:
-
-<p align="center">
-  <img src="shots/join-phone.webp" width="240" alt="A page that says: You’re invited, Leo. Lisbon with friends. This signs in this device, the link works once. Below it the button Join the trip">
-</p>
-<p align="center"><sub>No account and no password</sub></p>
-
-Then set who sleeps where, so that everyone's distances start at their own door.
-
-## 6. On each phone, before you leave
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="shots/offline-still.webp">
-    <img src="shots/offline.webp" width="300" alt="On a phone: Save map offline, then Save, and the button gets a tick. Without a connection the map and the places are still there, and a place is marked as done. The badge says Offline: will sync, and back online it says Live">
-  </picture>
-</p>
-<p align="center"><sub>Saving the map, and a change made without a connection</sub></p>
-
-- Add the app to the home screen. iPhone: Share → Add to Home Screen. It then asks once for a code: get it in the
-  browser under **⋯ → People → Add a phone**. Android: ⋮ → Install app.
-- On Wi-Fi, photos are saved by themselves. Press **Save map offline** for the map, and wait for the tick.
-- Turn on airplane mode and open the app. **You should see** the list, the pins and the map.
-
-The same person on another phone or computer:
-
-<p align="center">
-  <img src="shots/code-phone.webp" width="760" alt="Left a computer: People, Add a phone, with a code of eight letters and digits. Right a phone, where that code is typed under I have a code">
-</p>
-<p align="center"><sub>A code signs in one more device. It works once, for 10 minutes</sub></p>
-
-## 7. Let Claude help
-1. **People → Add an assistant…**, name it, copy its address. Keep the address private: whoever has it can read and
-   change the places.
-2. In Claude: **Settings → Connectors → Add custom connector**, name it after the trip, paste the address.
-3. In a new chat with that connector on, say who you are, when you go and what you like. For example:
-
-> Read our trip first. We are Anna, Ben and Noor, in Lisbon from 10 to 15 April. Noor is vegetarian. We like small places and
-> viewpoints. Suggest a map area and fill in the trip info. Then add 20 places with a photo from Wikimedia Commons, each checked:
-> open on our dates, the pin in the right spot. Say honestly how sure you are.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="shots/claude-still.webp">
-    <img src="shots/claude.webp" width="300" alt="On the owner’s phone: People, Add an assistant, the name Claude, Make its address, Copy. The address is a key and is covered here. Then three new places appear in the list, one of them opened: it is marked as the assistant’s pick">
-  </picture>
-</p>
-<p align="center"><sub>Connecting Claude. (Its own screens are not shown; here a script sent the places the same way)</sub></p>
-
-To let it change settings (dates, map area, categories, languages) or delete places, allow that under **People → What
-assistants may also do**. Tips for a good map, for you and for Claude: [BUILD-A-MAP.md](BUILD-A-MAP.md).
-
-## 8. After the trip
-- **Keep it:** Settings → Export saves the whole trip as one file, photos included. It can be brought into any
-  Tripopotamus site.
-- **Archive it:** everyone can still look, nobody can change anything.
-- **Delete it:** for 30 days the host can bring it back, then it is erased.
-
-Archiving and deleting are the host’s, on the page with all trips:
-
-<p align="center">
-  <img src="shots/host-menu-phone.webp" width="240" alt="The menu of a trip on the page with all trips: Settings, Copy as a new trip, Export as a file, Archive, The owner can’t get in, Delete">
-</p>
-<p align="center"><sub>The ⋯ button beside a trip, as the host sees it</sub></p>
+## 5. After the trip
+- **Keep it:** [Export](GUIDE.md#keep-a-copy) saves the whole trip as one file, photos included.
+- **Archive it, or delete it:** only the host can, [on the page with all trips](GUIDE.md#archive-delete-help-an-owner). An
+  archived trip can still be looked at. A deleted one can be brought back for 30 days.
 
 ## When something goes wrong
+
+### On your computer
 | What you see | What to do |
 |---|---|
-| "Setup is closed" on `/setup` | The page says why: no setup secret, or one shorter than 20 characters. In the Cloudflare dashboard: Workers & Pages → your site → Settings → Variables and Secrets. Or on a computer: `npx wrangler secret put SETUP_SECRET` |
-| `/setup` works, but the app itself doesn't open | On `/setup`, under *If the app itself does not open*, you can make a trip with only a name |
+| `npm: command not found`, or "This needs Node.js 22.19 or newer" | Install Node.js from [nodejs.org](https://nodejs.org), then open a new terminal |
+| Windows: "running scripts is disabled on this system" | That is PowerShell. Use *Command Prompt* |
+| `git: command not found` | Install [git](https://git-scm.com), or use *Code* → *Download ZIP* for a first look. To update later you need git |
+| `npm ci` warns about "install scripts" | Nothing is wrong. Go on |
+| "Not everything could be fetched" | Are you online? Then run the same command again |
+| In the demo: "This link doesn’t work any more" | Each link works once. Stop the demo with Ctrl+C and start it again |
+| In the demo, Safari doesn't stay signed in | It doesn't keep the sign-in on a local address: use Chrome, Edge or Firefox |
 | `npm run setup` stopped halfway | Do what it says at the end. If it shows a setup secret, save it, then `npm run deploy` finishes the job |
 | `npm run setup` says the site is there already, but you never saw its secret | Choose a new one of 20 characters or more with `npx wrangler secret put SETUP_SECRET`, then `npm run deploy` |
+
+### Getting in
+| What you see | What to do |
+|---|---|
 | The new address doesn't open, or shows a certificate error | A new address needs a few minutes |
-| "This link doesn't work any more" | It was used or is too old. On a device that is signed in: **Add a phone**. Otherwise the owner makes a new invitation |
-| "You're signed in on as many devices as allowed" | Sign out an old one under People, or ask the owner to allow one more |
-| An owner lost every passkey | Another owner makes them a new invitation. No other owner? The host does: on the page with all trips, the trip's menu → *The owner can't get in* |
-| The host lost every passkey | Set a new setup secret with `npx wrangler secret put SETUP_SECRET` (the old one worked once), then open `/setup` with it |
+| "Setup is closed" on `/setup` | The page says why: no setup secret, or one shorter than 20 characters. [Set one](#a-new-setup-secret) |
+| It asks for a passkey a second time | That is right: one is for the site, and each trip has its own |
+| `/setup` works, but the app itself doesn't open | On `/setup`, under **If the app itself does not open**, you can make a trip with only a name |
+| `/setup`: "This browser is too old for passkeys" | It needs a [newer one](../README.md#phones-and-browsers) than the trips do. Any of your devices will do |
+| "This browser is too old for this page" | Update it, or open the link on another device ([what is needed](../README.md#phones-and-browsers)) |
+| "This link doesn’t work any more" | It was used or is too old. On a device that is signed in: **⋯** → **People** → **Show a code**. Otherwise the owner makes a new invitation |
+| "This browser doesn’t keep the sign-in" | Allow cookies for the site, or open the link in another browser. It still works |
+| The icon on an iPhone asks for a code | In the browser: **⋯** → **People** → **Show a code** |
+| "You’re signed in on as many devices as allowed" | Sign out an old one under **People**, or ask the owner to allow one more |
+| An owner lost every passkey | Another owner makes them a new invitation. No other owner? The host does: [the trip's menu](GUIDE.md#archive-delete-help-an-owner), **The owner can’t get in** |
+| The host lost every passkey | [Set a new setup secret](#a-new-setup-secret), then use it on `/setup`. The new passkey replaces all older ones |
+
+### In a trip
+| What you see | What to do |
+|---|---|
 | The map is grey, but the list works | OpenFreeMap can't be reached. A map you saved keeps working |
-| "This trip isn't complete yet" | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses *Start with an empty trip* ([more](OPERATIONS.md#backups)) |
-| "This trip has no space left" | An owner makes room: Settings → *Numbers and storage* → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
-| "Someone else changed this while you were editing" | Two owners changed the same setting. Nothing was overwritten: choose *Save mine* or *Take theirs* |
-| "Not saved" | Someone changed the same text, or you may no longer edit. Your version is kept there: copy it, or use it instead |
-| Everything stops with an error until the next day | The free plan's daily limit was reached ([limits](OPERATIONS.md#free-plan-limits)). It starts again at 00:00 UTC |
-| Parts of the app are in English | Those texts are not translated yet: [HOW-TO → Languages](HOW-TO.md#languages) |
+| "1 change not saved" | Someone changed the same text, or you may no longer edit. Press it. Your version is kept there: copy it, or press **Use mine instead** |
+| "Someone else changed this while you were editing" | Two owners changed the same setting. Nothing was overwritten: choose **Save mine** or **Take theirs** |
+| **This trip isn’t complete yet** | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses **Start with an empty trip** ([more](OPERATIONS.md#backups)) |
+| "This trip has no space left" | An owner makes room: **Settings** → **Numbers and storage** → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
+| Everything stops with an error until the next day | The free plan's daily limit was reached ([limits](OPERATIONS.md#free-plan-limits)). It starts again at 00:00 UTC. Phones go on with their own copy |
+| Parts of the app are in English | Those texts are not translated yet: [Languages](HOW-TO.md#languages) |
+
+### A new setup secret
+It has to have 20 characters or more; let your password manager make it. It works once, for one passkey.
+- **In the browser:** the [Cloudflare dashboard](https://dash.cloudflare.com) → *Workers & Pages* → your site → *Settings* →
+  *Variables and Secrets* → `SETUP_SECRET` (type: *Secret*).
+- **Or on a computer,** in the folder of your copy: `npx wrangler secret put SETUP_SECRET`
+
+Then open `/setup`, paste it and create a passkey. It replaces the host's older passkeys and signs out the host's other
+devices. The trips and their owners are not touched.

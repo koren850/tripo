@@ -30,14 +30,14 @@ export function FormHead() {
     return (
       <>
         <BackBtn label={t("New place")} onClick={() => turnTo(false)} />
-        <h2 style={{ textAlign: "end" }}>{t("Import places")}</h2>
+        <h2>{t("Import places")}</h2>
       </>
     );
   const newTitle = stay ? t("Where you stay") : t("New place");
   return (
     <>
       <BackBtn label={t("Back")} />
-      <h2 style={{ textAlign: "end" }}>{id ? t("Edit place") : newTitle}</h2>
+      <h2>{id ? t("Edit place") : newTitle}</h2>
     </>
   );
 }

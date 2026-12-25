@@ -76,7 +76,7 @@ export function AdminHead() {
   return (
     <>
       <BackBtn label={before()} />
-      <h2 id="adminTitle" tabIndex={-1} style={{ textAlign: "end" }}>
+      <h2 id="adminTitle" tabIndex={-1}>
         {tab === "menu" ? t("Settings") : t(TITLES[tab])}
       </h2>
     </>

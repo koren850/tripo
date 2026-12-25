@@ -7,14 +7,14 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **Nobody without a session of that trip.** Each trip has its own cookie (`__Host-`, `HttpOnly`, `Secure`,
   `SameSite=Lax`) and checks it itself. A cookie of one trip opens nothing in another.
 - **An address is not a key.** `/lisbon-2027/` answers a stranger the same way whether or not that trip exists.
-- **Invitations** work once and expire (7 days, or 1 to 30). Opening or previewing one uses nothing; the Join button
+- **Invitations:** they work once and expire (7 days, or 1 to 30). Opening or previewing one uses nothing; the Join button
   does. The group link is off until an owner makes one, has an end and a cap, and never makes an owner.
-- **Owners and the host need a passkey** (WebAuthn, with fingerprint, face or PIN). Until it exists, an owner can only
+- **Owners and the host need a passkey:** WebAuthn, with fingerprint, face or PIN. Until it exists, an owner can only
   look. It is asked for again, at most five minutes old, before: deleting a trip, an export, making or removing an
   owner, a new invitation for an owner, removing a person, giving someone more rights, making an assistant's address,
   making an import key, adding or removing a passkey, signing everyone out, making room.
 - **Devices:** 3 per person (1 to 5). The owner sees them and can sign any of them out, which takes effect at once.
-- **Assistants** have an address of their own that only works for the connector. They can never manage people, passkeys
+- **Assistants:** they have an address of their own that only works for the connector. They can never manage people, passkeys
   or invitations, or delete a trip. Deleting places and changing settings are off until the owner allows them.
 
 | May | Owner | Can edit | Can join in | Can only view | Assistant |
@@ -45,26 +45,27 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
   `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex` (except the home page, if the
   host [allows it](OPERATIONS.md#letting-search-engines-find-your-site)). Files are served without running the Worker, so the
   list is in two places, and a test checks that both are equal.
-- **Untrusted text** is shown as text, never as HTML. Links are used only if they are `http` or `https`.
+- **Untrusted text:** it is shown as text, never as HTML. Links are used only if they are `http` or `https`.
 - **Photos** are checked by their first bytes (JPEG, PNG, WebP) and come only from the site itself.
 - **The server fetches almost nothing:** short Google Maps links, only from Google's own hosts and only for where they
   lead, and photos for the assistant from a short list of hosts.
-- **Running the site:** no page for visitors leads to it. The setup secret works once, so afterwards only the host's
+- **Running the site:** no page for visitors leads to it. The setup secret works once, for one passkey, so afterwards only the host's
   passkey, or someone who can change the Worker on Cloudflare, gets in as the host.
 - **Guessing:** wrong setup secrets, codes and passkeys are limited per internet address. Without a setup secret of 20
   characters, setup stays closed.
-- **Sizes** of documents, requests, photos and trips are limited.
+- **Sizes:** those of documents, requests, photos and trips are limited.
 - **History:** nobody can change it from the app, and an assistant can't erase any of it. An owner who makes room erases
   old versions, after the passkey; who changed what, and when, stays.
 - **A shared address:** all trips of a site are on one address. A flaw in the app that let foreign code run would reach
   all trips open on that phone. The strict policy above is the protection, and tests check that trips stay apart.
 
 ## If a link or a phone is lost
-- **A phone:** People → the person → sign that device out. The trip is removed from it when it next connects. **What it
-  saved stays readable until then**, for someone who can unlock it.
-- **An invitation:** People → cancel it. An assistant's address: People → New address.
-- **Not sure what leaked:** People → **Sign everyone out…**, if you like with the assistants' addresses. Owners come
+- **A phone:** **People** → the person → **Sign out** beside that device. The trip is removed from it when it next connects. **What it
+  saved stays readable until then,** for someone who can unlock it.
+- **An invitation:** **People** → the person → **Cancel the invitation**; the group link: **Turn it off**. An assistant's address:
+  **People** → **New address…**
+- **Not sure what leaked:** **People** → **Sign everyone out…**, if you like with the assistants' addresses. Owners come
   back with their passkey, the others with a new invitation.
 - **The setup secret:** it makes one passkey and is worth nothing after that. If it leaked before you used it, or a host
-  passkey is in wrong hands: `npx wrangler secret put SETUP_SECRET` with a new one, and use it on `/setup`. The new
+  passkey is in wrong hands: [set a new one](NEW-TRIP.md#a-new-setup-secret), and use it on `/setup`. The new
   passkey ends all older host passkeys and sessions.

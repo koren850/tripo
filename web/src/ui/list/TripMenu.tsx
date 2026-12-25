@@ -98,7 +98,7 @@ export function TripMenu() {
       <div className="menu" id="tripMenu" hidden={!open}>
         {item("homeBtn", "home", t("Where I stay"), () => {
           if (homeId && s().places.has(homeId)) s().openDetail(homeId);
-          else dispatchEvent(new Event("pt:home"));
+          else dispatchEvent(new Event("map:home"));
         })}
         {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
         {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}

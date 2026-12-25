@@ -1,43 +1,31 @@
-# How to do one particular thing
+# Recipes for Claude and the terminal
 
-For a trip that exists already ([starting one](NEW-TRIP.md)). Three ways to change anything, all in the history and all
+For a trip that exists already ([starting one](NEW-TRIP.md)). How to do things by hand, with pictures: [GUIDE.md](GUIDE.md).
+Three ways to change anything, all in the history and all
 undoable:
 
 | Way | For | How |
 |---|---|---|
-| **The app** | everyday changes | open the trip |
+| **The app** | everyday changes | [GUIDE.md](GUIDE.md) |
 | **Claude**, or another assistant | research, many places, translations | a chat with the trip's connector ([how](OPERATIONS.md#an-assistant-claude)) |
 | **A terminal** | bulk changes | `node scripts/mcp.mjs <site> <token file> <tool> '<json>'`: the same tools |
 
-An assistant may change settings and languages, or delete places, only if an owner allowed that under People → *What
-assistants may also do*.
+An assistant may change settings and languages, or delete places, only if an owner allowed that under **People** → **What
+assistants may also do**.
 
 ## Places
 | Task | In the app | Connector tool |
 |---|---|---|
 | Add one | **+**: search, **Here**, **Drop pin**, or paste a map link; name, category, Save | `create_place {id, place: {name, cat, lat, lng, …}}` |
-| Add many | **+ → Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
+| Add many | **+** → **Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
 | Plan a day | Edit → **Day**, **Time** and **Booking reference** (under *More details* for a new place). The card shows the day | `update_place {id, fields: {day: "2027-04-13", time: "20:30", bookRef: "…"}}` |
 | Photo | Edit → **Upload photo**, or **Replace** when it has one (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
 | Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
 | Delete | open it → **Delete** (owners); **Undo** shows for a moment | `delete_place {id}` |
-| Undo anything | Settings → **History** (owners) or ⋯ → **Activity**, or the place's own **History** → Restore | `get_history {id}`, then `restore_version {entry}` |
+| Undo anything | the place's **History** → **Restore this version**; a deleted one: **Settings** → **History** (owners) → **Bring it back** | `get_history {id}`, then `restore_version {entry}` |
 | Find | search | `search_places {query}`, `list_places` |
-
-<p align="center">
-  <img src="shots/filters-phone.webp" width="240" alt="The filter panel is open and Indoor is on: the list and the map show 16 of 28 places">
-</p>
-<p align="center"><sub>Finding places: the funnel at the top. Here only what is indoors</sub></p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="shots/restore-still.webp">
-    <img src="shots/restore.webp" width="300" alt="On a phone: the text of a place was typed over. History at the end of its page lists every version. Restore this version, and the old text is back">
-  </picture>
-</p>
-<p align="center"><sub>Bringing back an earlier version of a place</sub></p>
 
 ### Photos by address
 `url` is a file of Wikimedia Commons, by its page (`https://commons.wikimedia.org/wiki/File:…`) or its own address, at
@@ -55,19 +43,10 @@ button follow each person's own stay; with dates, it moves on the check-in day. 
 notes:** leave out door codes.
 
 ## People
-Inviting, roles, devices, a lost phone: [OPERATIONS.md](OPERATIONS.md#people-invitations-and-devices). An assistant
-can't do any of it, on purpose. Everyone chooses their own language under **Trip info**; it follows them to all their
-devices.
-
-**⋯ → Meet here** puts a pin on everyone’s map for some hours. It goes away by itself:
-
-<p align="center">
-  <img src="shots/meet-phone.webp" width="240" alt="The form to share where to meet: Where I am now, Pick on the map, a note, how long to show it, Share with everyone. Below it what is shared now">
-</p>
-<p align="center"><sub>Saying where to meet</sub></p>
+Inviting, roles, devices: [GUIDE.md](GUIDE.md#for-owners). An assistant can't do any of it, on purpose.
 
 ## Trip settings
-In the app: the **⋯** button at the top of the list → **Settings**. By connector: `get_trip_config`, then
+In the app: **⋯** → **Settings**. By connector: `get_trip_config`, then
 `update_trip_config` with only what changes (`null` removes one):
 ```json
 { "title": "Lisbon trip", "city": "Lisbon", "start": "2027-04-10", "end": "2027-04-15", "tz": "Europe/Lisbon",
@@ -84,7 +63,7 @@ In the app: the **⋯** button at the top of the list → **Settings**. By conne
 | `travel`, `units` | `"walk"` (times), `"drive"` (times) or `"hike"` (only the distance); `"km"` or `"mi"` |
 | `mapStyle` | `"streets"` or `"topo"` (paths and peaks stand out) |
 | `color` | the trip's colour on the page with all trips |
-| `idleDays` | in the app under Settings → *Devices*: sign out devices unused for this many days (0: never) |
+| `idleDays` | in the app under **Settings** → **Devices**: sign out devices unused for this many days (0: never) |
 | `base`, `categories`, `filters`, `quick`, `ideas`, `fields`, `preset` | the trip's shape (below) |
 | `assistant` | `{delete, settings}`: what assistants may also do. In the app under **People**, not Settings; only an owner can change it |
 
@@ -92,7 +71,7 @@ Every value is checked; an error says what is allowed. All values and limits: [C
 `local`, `categories`, `filters`, `quick`, `ideas` and `fields` are replaced as a whole, so send all of each.
 
 ### Categories and quick filters, per trip
-In the app: **Settings → Categories and filters** (start from a template, then edit names, order, icons, colours,
+In the app: **Settings** → **Categories and filters** (start from a template, then edit names, order, icons, colours,
 sub-categories, place fields, quick filters and search ideas). It saves `base: "none"` plus the whole list, so the trip
 uses only its own categories, in that order. Templates: `lib/presets.js` (city, nature, road, beach, ski; Claude:
 `apply_template {name}`, which replaces categories, filters, quick, ideas and fields and sets the map style and
@@ -124,8 +103,8 @@ built-in city categories (`CATEGORIES` in `lib/categories.js`) and changes some 
 `{key, label, type: "number"|"text"|"choice"|"yesno", unit, options: [[key, label]], cats: [category keys], tr: {<lang>: {label, options: {<key>: label}}}}`.
 Places keep values in `extra` (`update_place {id, fields: {extra: {km: 9.5, level: "moderate"}}}`; only the keys you
 send change, and `null` removes one; the server refuses unknown keys and wrong types). They show on cards and place
-pages, can be edited in the place form, and filters can use them. In the app: Settings → Categories and filters → Place
-fields.
+pages, can be edited in the place form, and filters can use them. In the app: **Settings** → **Categories and filters** → **Place
+fields**.
 
 ### The trip's own names in other languages
 Categories: `tr: {<code>: {name, subs: {<key>: name}}}`. Fields: `tr: {<code>: {label, options}}`. Filters:
@@ -143,12 +122,17 @@ them).
 - **Outdoors** shows paths and peaks more clearly. There are no contour lines and no marked routes.
 
 ## Trip info (flights, bookings, to-dos)
-In the app: the **⋯** button at the top of the list → **Trip info** → **Edit**. By connector: `get_trip_brief`, then
+In the app: **⋯** → **Trip info** → **Edit**. By connector: `get_trip_brief`, then
 `update_trip_brief {append}` for one more line, or `{text}` with the whole new text (`**bold**`, `## heading`, `- list`,
 `[link](https://…)`). Translations: `{tr: {pt: {text}}}`. Replacing the English text without `tr` drops its old
 translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
+**In the app:** **Settings** → **Languages**, type its **Code** (like `de`) and the **Name of the language**, press **Add
+language**. Hebrew, Russian, Slovak and Ukrainian come with the app: for those that is enough. For any other, translate the texts
+there, or let Claude do it. Each person then chooses theirs under **Trip info**.
+
+**By connector:**
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (over a
   thousand the first time, so in several calls); translate them (Claude does it) →
   `set_ui_strings {lang: "he", name: "עברית", strings: {…}}` (the name in that language). It appears in every phone's
@@ -169,8 +153,12 @@ translations; `append` keeps them (the added line comes in English where `tr` do
 | A text in the app | `t("…")`, or `tk("…")` when shown later through a variable | `npm run build && node scripts/translations.mjs` says what `translations/` misses |
 | The built-in (city) categories, or a template | `CATEGORIES` in `lib/categories.js`; `PRESETS` in `lib/presets.js`; drawings in `web/src/lib/places.ts`, their names in `ICON_NAMES` | don't rename a key places use |
 | A new setting | `checkTripConfig` in `lib/trip-config.js` and the comment above it, `readCfg` in `web/src/lib/trip.ts`, `update_trip_config` in `worker/mcp/`, the table above and the one in [CONTRACTS.md](CONTRACTS.md#settings) | the app ignores settings `readCfg` doesn't know |
-| A new field of a place | `PLACE_FIELDS` in `lib/place-fields.js` (+ `.d.ts`), the form, the assistant's instructions | [CONTRACTS.md](CONTRACTS.md#fields-of-a-place) |
+| A new field of a place | `PLACE_FIELDS` in `lib/place-fields.js` (+ `.d.ts`), the form (`web/src/ui/add/`), the assistant's instructions (`worker/mcp/instructions.js`) | [CONTRACTS.md](CONTRACTS.md#fields-of-a-place) |
 | A route | a file in `worker/routes/` | [API.md](API.md#adding-a-route), and a test in `test/api/` |
+| Who may change what | `writeRefusal` in `lib/permissions.js` | `test/api/roles.mjs`, and the tables in [CONTRACTS.md](CONTRACTS.md#roles) and [SECURITY.md](SECURITY.md#who-can-get-in) |
+| What the host can do | `worker/host/` | [API.md](API.md#routes-of-the-site) |
+| The words of the page for strangers | `lib/home.js` | the same marks in `web/src/ui/home/Intro.tsx` and `worker/home-page.js` (`test/unit/home-page.test.mjs` compares them) |
+| The name of a button | where it stands | the guides: `test/unit/docs.test.mjs` finds names that are gone. Is it in a picture? Take that one again |
 | A tool of the connector | a file in `worker/mcp/tools/` | [CONNECTOR.md](CONNECTOR.md#adding-a-tool) |
 | A limit | `LIMITS` in `lib/limits.js`, or where [the list](CONTRACTS.md#limits) says | the list |
 | A table or column | a new entry in `worker/trip/migrations.js` or the Registry's | never change an old one |

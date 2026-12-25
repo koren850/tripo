@@ -16,7 +16,7 @@ export const TripHead = () => {
   return (
     <>
       <BackBtn label={t("Places")} />
-      <h2 style={{ textAlign: "end" }}>{t("Trip info")}</h2>
+      <h2>{t("Trip info")}</h2>
     </>
   );
 };

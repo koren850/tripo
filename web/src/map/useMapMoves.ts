@@ -107,7 +107,7 @@ export function useShowPlaces(parts: MapParts) {
   }, [q]);
 }
 
-/** "Where I stay" (the event pt:home). */
+/** "Where I stay" (the event map:home). */
 export function useGoHome(parts: MapParts) {
   useEffect(() => {
     const { map } = parts;
@@ -115,7 +115,7 @@ export function useGoHome(parts: MapParts) {
       if (hasStart()) lookAt(map, HOME, STREETS);
       else useApp.setState((s) => ({ fitTick: s.fitTick + 1 })); // no stay, no area: to the places
     };
-    addEventListener("pt:home", goHome);
+    addEventListener("map:home", goHome);
     // For the tests: where the map is.
     const tellCentre = () => {
       const { lat, lng } = map.getCenter();
@@ -123,11 +123,11 @@ export function useGoHome(parts: MapParts) {
     };
     map.on("moveend", tellCentre);
     tellCentre();
-    return () => removeEventListener("pt:home", goHome);
+    return () => removeEventListener("map:home", goHome);
   }, []);
 }
 
-/** "Show on map" of a meeting point (the event pt:fly, with where). */
+/** "Show on map" of a meeting point (the event map:fly, with where). */
 export function useFlyTo(parts: MapParts) {
   useEffect(() => {
     const fly = (e: Event) => {
@@ -139,8 +139,8 @@ export function useFlyTo(parts: MapParts) {
       if (still()) lookAt(map, spot, zoom);
       else map.flyTo(centreFor(map, spot, zoom), zoom);
     };
-    addEventListener("pt:fly", fly);
-    return () => removeEventListener("pt:fly", fly);
+    addEventListener("map:fly", fly);
+    return () => removeEventListener("map:fly", fly);
   }, []);
 }
 

@@ -16,7 +16,7 @@ export const PeopleHead = () => {
   return (
     <>
       <BackBtn label={list ? t("Places") : t("Trip info")} />
-      <h2 style={{ textAlign: "end" }}>{t("People")}</h2>
+      <h2>{t("People")}</h2>
     </>
   );
 };

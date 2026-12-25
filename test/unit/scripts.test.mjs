@@ -436,4 +436,12 @@ test("check-repo refuses a picture nobody listed, and pictures in docs/ that are
   put(dir, { "docs/b.webp": webp(4.5e6) });
   git(dir, "add", "-A");
   assert.match(look().stderr, /pictures in docs\/ are 9\.5 MB together/);
+  // a video is found by its name, and by its first bytes under any name
+  put(dir, {
+    "clip.mov": "x",
+    "one.bin": Buffer.from("\0\0\0\x18ftypisom0000"),
+    "two.bin": Buffer.from("1a45dfa3", "hex"),
+  });
+  git(dir, "add", "-A");
+  for (const name of ["clip.mov", "one.bin", "two.bin"]) assert.match(look().stderr, new RegExp(`list: "${name} `));
 });

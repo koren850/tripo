@@ -1,0 +1,314 @@
+# Using a trip
+
+For everyone on a trip. Starting a site, or the first trip on it: [NEW-TRIP.md](NEW-TRIP.md). Button names are bold,
+as they are in the English app. **⋯** is the round button at the top of the list.
+
+| | |
+|---|---|
+| **Join:** | [Open your invitation](#open-your-invitation) · [Put it on your home screen](#put-it-on-your-home-screen) |
+| **Look around:** | [The map and the list](#the-map-and-the-list) · [Find something](#find-something) · [Read a place](#read-a-place) · [Your language](#your-language) |
+| **Choose together:** | [Want to go](#say-what-you-want-to-see) · [Done](#tick-it-off) · [Notes](#leave-a-note) · [Meet](#say-where-to-meet) |
+| **Offline:** | [Take the trip with you](#take-the-trip-with-you) |
+| **Your devices:** | [Another phone or computer](#another-phone-or-computer) · [Sign out](#sign-out) |
+| **If you can edit:** | [A place](#add-a-place) · [Day, booking, photos](#the-day-a-booking-photos) · [Where you sleep](#where-you-sleep) · [Many places from a file](#many-places-from-a-file) · [Trip info](#flights-bookings-to-dos) |
+| **For owners:** | [Invite one person](#invite-one-person) · [Invite a group](#invite-a-group) · [Who may do what](#who-may-do-what) · [Bring something back](#bring-something-back) · [Connect Claude](#connect-claude) · [Settings](#make-it-fit) · [Keep a copy](#keep-a-copy) |
+| **For the host:** | [Sign in](#sign-in-as-the-host) · [Make a trip](#make-a-trip) · [Archive, delete, help an owner](#archive-delete-help-an-owner) |
+
+Something is wrong? [What you see, and what to do](NEW-TRIP.md#when-something-goes-wrong).
+
+## Join
+
+### Open your invitation
+No account and no password.
+1. Open the link **on the phone you will take with you.** Looking at it uses nothing up.
+2. Press **Join the trip**. With a link for the whole group, type your name first.
+
+A link for one person works once. Is it used up or too old? Ask the owner of the trip for a new one. If the page says that
+this browser doesn't keep the sign-in, allow cookies or open the link in another browser: it still works.
+
+<p align="center">
+  <img src="shots/join-phone.webp" width="240" alt="A page that says: You’re invited, Leo. Lisbon with friends. This signs in this device, the link works once. Below it the button Join the trip">
+</p>
+<p align="center"><sub>What a friend sees when the link opens</sub></p>
+
+### Put it on your home screen
+It then opens like an app.
+- **Android:** the browser's menu ⋮ → *Install app*, or *Add to Home screen*.
+- **iPhone:** *Share* → *Add to Home Screen*. The new icon asks for a code, once. Get it in the browser, where you are signed in:
+  **⋯** → **People** → **Show a code**. Type it in the new app under **I have a code**.
+
+## Look around
+
+### The map and the list
+- Tap a pin or a card to open a place. A dot is a place too: zoom in and it becomes a pin.
+- **On a phone,** the list is a panel at the bottom. Drag it up for more list, down for more map. On a tablet or computer
+  it stands beside the map.
+- **Nearest**, **Top rated** and **Most wanted** change the order. Distances start where you stay.
+- The round button above **+** shows where you are now, and distances then start there. Only your phone knows that. Press
+  it again to turn it off.
+
+<p align="center">
+  <img src="shots/map-phone.webp" width="240" alt="A phone with the map of a trip on top and the nearest places below it">
+</p>
+<p align="center"><sub>The map, and below it the nearest places</sub></p>
+
+### Find something
+- **A word:** the magnifying glass, then for example *coffee* or *view*.
+- **A kind:** the row at the top: **Food**, **Sights**, **Wishlist**, **Book ahead**.
+- **A filter:** the funnel. **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
+  **Clear filters** shows everything again.
+
+<p align="center">
+  <img src="shots/filters-phone.webp" width="240" alt="The filter panel is open and Indoor is on: the list and the map show 16 of 28 places">
+</p>
+<p align="center"><sub>The filters. Here only what is indoors</sub></p>
+
+### Read a place
+- **Directions** opens your maps app.
+- **Share** sends a link to this place. It opens only for people on the trip.
+- Tap the photo to see it large, and swipe for more.
+
+<p align="center">
+  <img src="shots/place-phone.webp" width="240" alt="One place: how far it is to walk, who wants to go, its picture, opening hours and a tip">
+</p>
+<p align="center"><sub>One place</sub></p>
+
+### Your language
+**⋯** → **Trip info**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
+it missing? An owner can add it ([how](HOW-TO.md#languages)).
+
+## Choose together
+You see only **Directions** and **Share** on a place? Then you can only view this trip. Ask an owner for more.
+
+### Say what you want to see
+Open a place and press **Want to go**. Everyone sees who wants to go. **Most wanted** above the list puts the favourites
+first. (You are alone on the trip? Then the button is **Wishlist**.)
+
+### Tick it off
+Press **Mark done** on the place. Everyone sees it at once, and it moves to the end of the list, under **Done**. Press the
+button again to undo it.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/live-still.webp">
+    <img src="shots/live.webp" width="560" alt="Two phones with the same place open. Ben presses Mark done on his, and the button on Mia’s phone changes to Done too">
+  </picture>
+</p>
+<p align="center"><sub>Ben marks a place as done. Mia’s phone shows it without a touch</sub></p>
+
+### Leave a note
+1. Open the place, press **Edit**.
+2. Write under **Our notes**, press **Save**.
+
+Everyone on the trip can read it.
+
+### Say where to meet
+1. **⋯** → **Meet here**.
+2. **Where I am now**, or **Pick on the map**.
+3. A note if you like, and how long to show it. **Share with everyone**.
+
+The others see it on the map and at the top of the list. It goes away by itself, or press it and **Remove**. This needs a
+connection.
+
+<p align="center">
+  <img src="shots/meet-phone.webp" width="240" alt="The form to share where to meet: Where I am now, Pick on the map, a note, how long to show it, Share with everyone. Below it what is shared now">
+</p>
+<p align="center"><sub>Saying where to meet</sub></p>
+
+## Offline
+
+### Take the trip with you
+Places and photos are kept on the phone by themselves. The map is not:
+1. **On Wi-Fi, before you leave,** press **Save map offline** on the map. (On an iPhone do it in the app from the home screen:
+   that one keeps its own copy.)
+2. Press **Save**, and keep the app open until the button shows a tick.
+3. Try it: turn on airplane mode, and open the app.
+
+What you change without a connection is sent when you are back. **Offline: will sync** means it is waiting. *1 change not saved* means the
+trip refused a change: press it, your text is kept there.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/offline-still.webp">
+    <img src="shots/offline.webp" width="300" alt="On a phone: Save map offline, then Save, and the button gets a tick. Without a connection the map and the places are still there, and a place is marked as done. The badge says Offline: will sync, and back online it says Live">
+  </picture>
+</p>
+<p align="center"><sub>Saving the map, and a change made without a connection</sub></p>
+
+## Your devices
+
+### Another phone or computer
+1. On the device you have: **⋯** → **People** → **Show a code**.
+2. On the new one, open the address of the site and type the code under **I have a code**. Press **Sign in with the code**.
+
+It works once, for 10 minutes. Owners can also use **Sign in with my passkey** there, if their phone keeps passkeys in
+sync. Is the old device gone? Ask an owner for a new invitation.
+
+<p align="center">
+  <img src="shots/code-phone.webp" width="760" alt="Left a computer: People, Add a phone, with a code of eight letters and digits. Right a phone, where that code is typed under I have a code">
+</p>
+<p align="center"><sub>The computer shows the code, the phone asks for it</sub></p>
+
+### Sign out
+**⋯** → **People** → **Sign out…**. The trip is removed from this device. To come back you need a code, a new
+invitation, or as an owner your passkey.
+
+## If you can edit
+
+### Add a place
+1. Press **+** on the map.
+2. Say where it is: type its name and press **Search**, or paste a Google Maps link into the same field. Or press **Here** if
+   you stand there, or **Drop pin** to choose the spot.
+3. Choose a category, press **Save**.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/add-place-still.webp">
+    <img src="shots/add-place.webp" width="300" alt="On a phone: the plus button, a search for a castle, the first result chosen, the category Sights, Save. The place is open, with its pin on the map">
+  </picture>
+</p>
+<p align="center"><sub>Adding a place</sub></p>
+
+### The day, a booking, photos
+Open the place and press **Edit**. For a new place they are under **More details**.
+- **Day** and **Time** show on its card.
+- **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
+- **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone.
+
+### Where you sleep
+1. **+**, then the category **Stay**.
+2. Say where it is, and tick **Who stays here**.
+3. You move on during the trip? Add each stay with **Check-in** and **Check-out**.
+
+Each person's distances start at their own door. Leave out door codes: everyone on the trip can read this.
+
+### Many places from a file
+1. **+** → **Import places from a file** → **Choose a file**. It takes GeoJSON, KML, KMZ, GPX waypoints, or a spreadsheet saved
+   as CSV. From Google My Maps: the map's menu, *Export to KML/KMZ*.
+2. Look through the list, choose categories, and take out what you don't want. Nothing is added before you press the button
+   at the end.
+
+An owner can take the whole import back: **Undo the import**, or later on the same page under **Earlier imports**.
+
+<p align="center">
+  <img src="shots/import-phone.webp" width="240" alt="A file with six places: one is on the map already and isn’t ticked. Each group of the file gets a category, and the button says Add 5 places">
+</p>
+<p align="center"><sub>You see the list before anything is added</sub></p>
+
+### Flights, bookings, to-dos
+**⋯** → **Trip info** → **Edit**. One text for the whole group. Leave out passport numbers and door codes.
+
+## For owners
+
+### Invite one person
+1. **⋯** → **People** → **Invite someone**.
+2. Their name, and **What they can do**. Press **Make their invitation**.
+3. Send it: **WhatsApp**, **SMS** (on a phone), **Share…** or **Copy**. Or let them scan the code.
+
+It works once, for 7 days unless you choose otherwise, and is shown only now. Lost it? Open the person's row and press **New
+invitation…**.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/invite-still.webp">
+    <img src="shots/invite.webp" width="300" alt="On the owner’s phone: the menu, People, Invite someone, a name, Make their invitation. It can be sent with WhatsApp, SMS or Share, or scanned. On the friend’s phone: Join the trip, and the map opens">
+  </picture>
+</p>
+<p align="center"><sub>Inviting one person, and what they do with it</sub></p>
+
+### Invite a group
+**⋯** → **People** → **Make a group link…**. Choose what they can do, how long it works and for how many people, then **Make the
+link**. Everyone who has the link can join, so press **Turn it off** when all are in.
+
+### Who may do what
+
+| They | can |
+|---|---|
+| **Can only view** | see everything, change nothing |
+| **Can join in** | also say where they want to go, tick off what is done, write notes, share where to meet |
+| **Can edit** | also add and change places and the trip info |
+| **Owner** | also invite people, change the settings and delete places. Needs a passkey |
+
+**⋯** → **People** → press someone's row to change it. There you also find **Stays at**, **Sign out** for each of their devices,
+**Rename…** and **Remove…**. What a removed person added stays.
+
+### Bring something back
+- **A place that was changed:** open it, **History** at the end of its page, **Restore this version**. People who can edit
+  can do this too.
+- **A place that was deleted:** **⋯** → **Settings** → **History**, then **Bring it back**.
+
+Nothing is lost by it: restoring is a change of its own.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/restore-still.webp">
+    <img src="shots/restore.webp" width="300" alt="On a phone: the text of a place was typed over. History at the end of its page lists every version. Restore this version, and the old text is back">
+  </picture>
+</p>
+<p align="center"><sub>Bringing back an earlier version of a place</sub></p>
+
+### Connect Claude
+Claude can look up places, write about them and put them on the map.
+1. **⋯** → **People** → **Add an assistant…**, name it, **Make its address**, **Copy**.
+2. In Claude: *Settings* → *Connectors* → *Add custom connector*, and paste it. (What Claude offers depends on your plan. Other
+   apps call this an MCP server.)
+3. In a new chat with that connector on, say who you are, when you go and what you like. For example:
+
+> Read our trip first. We are Anna, Ben and Noor, in Lisbon from 10 to 15 April. Noor is vegetarian. We like small places and
+> viewpoints. Add 15 places near our flat, each checked: open on our dates, the pin in the right spot. Say honestly how
+> sure you are.
+
+**The address is a key.** Whoever has it can read and change the trip's places. **People** shows when it was last used, and
+**New address…** ends the old one at once. Deleting places and changing settings are off until you allow them under **What
+assistants may also do**. Check opening hours yourself: an assistant can be wrong.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/claude-still.webp">
+    <img src="shots/claude.webp" width="300" alt="On the owner’s phone: People, Add an assistant, the name Claude, Make its address, Copy. The address is a key and is covered here. Then three new places appear in the list, one of them opened: it is marked as the assistant’s pick">
+  </picture>
+</p>
+<p align="center"><sub>Connecting Claude. Its own screens are not shown; here a script sent the places the same way</sub></p>
+
+### Make it fit
+**⋯** → **Settings**: name and dates, the map area, categories and filters, languages. How to make a really good map:
+[BUILD-A-MAP.md](BUILD-A-MAP.md).
+
+<p align="center">
+  <img src="shots/settings-phone.webp" width="240" alt="The settings of a trip: name and dates, colour and address, map area, map style, categories and filters, languages, people, devices, history">
+</p>
+<p align="center"><sub>The settings of a trip, for its owners</sub></p>
+
+### Keep a copy
+**⋯** → **Settings** → **Export** → **Export the whole trip** saves one file with places, photos, names and history. It can be
+brought into any Tripopotamus site. Keep it as private as the trip.
+
+## For the host
+The host runs the site and makes its trips. More: [OPERATIONS.md](OPERATIONS.md#the-host).
+
+### Sign in as the host
+Open your address with `/setup` at the end and press **Sign in with your passkey**. If your device offers several, take the
+one called *Host*; the others open a trip. Bookmark the page: none for visitors links to it, on purpose.
+
+### Make a trip
+**New trip** on the page with all your trips. It asks where, when, what kind of trip, and your name. Then you create a passkey
+for this trip. Someone else goes, not you? Tick **Someone else will own this trip**, and you get an invitation to send them.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/first-trip-still.webp">
+    <img src="shots/first-trip.webp" width="300" alt="On a phone: Where to? Porto. When? Six days in April. What kind of trip? City trip. A name for the trip and yours, a passkey, and the map of Porto opens with a list of first steps">
+  </picture>
+</p>
+<p align="center"><sub>Making a trip: four questions, a passkey, and the map is there</sub></p>
+
+### Archive, delete, help an owner
+The ⋯ button beside a trip on the page with all trips.
+- **Archive: keep it, change nothing:** everyone can still look. **Make it active again** ends that.
+- **Delete…** For 30 days you can **Bring back** the trip, at the end of the same page. Then it is erased for good.
+- **The owner can’t get in** makes an invitation for an owner who lost their passkey.
+
+<p align="center">
+  <img src="shots/host-menu-phone.webp" width="240" alt="The menu of a trip on the page with all trips: Settings, Copy as a new trip, Export as a file, Archive, The owner can’t get in, Delete">
+</p>
+<p align="center"><sub>The ⋯ button beside a trip, as the host sees it</sub></p>

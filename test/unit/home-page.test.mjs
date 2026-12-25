@@ -68,3 +68,27 @@ test("the page that phones keep comes from an address no trip can have", () => {
   const [, path] = /const PAGE = "\/(\w+)"/.exec(read("web/sw.template.js"));
   assert.ok(RESERVED_SLUGS.includes(path));
 });
+test("the page has the same tags and classes as the app that takes over, so nothing jumps", async () => {
+  /** Every tag with its classes, each once, in the order in which they first come. */
+  const marks = (text) => [
+    ...new Set(
+      [...text.matchAll(/<([a-z]\w*)\b((?:[^>"{]|"[^"]*"|\{[^}]*\})*)>/g)].map(
+        ([, tag, rest]) => tag + (/class(?:Name)?="([^"]*)"/.exec(rest)?.[1] ?? "").replace(/^(?=.)/, "."),
+      ),
+    ),
+  ];
+  const code = (file) => read(`web/src/ui/${file}`).replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, "");
+  const page = await textOf("/");
+  const toy = code("home/Toy.tsx")
+    .split("return (")
+    .pop()
+    .replace(/className=\{[^}]*\}/, 'className="toy"');
+  const intro = code("home/Intro.tsx").split("return (").pop().replace("<Toy />", toy);
+  const onlyInTheApp = ["canvas"]; // drawn when the toy is there
+  assert.deepEqual(
+    marks(page.split('<main class="welcome">')[1].split("</main>")[0]),
+    marks(intro).filter((m) => !onlyInTheApp.includes(m)),
+  );
+  const logo = (text) => /<svg className="logo"[\s\S]*?<\/svg>/.exec(text.replace("svg class=", "svg className="))[0];
+  assert.deepEqual(marks(logo(page)), marks(logo(code("Tripo.tsx"))));
+});

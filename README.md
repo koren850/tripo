@@ -14,12 +14,12 @@ and what is done, live on every phone, also with no signal. It works for one per
 hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudflare.
 
 <p align="center">
+  <a href="docs/GUIDE.md"><b>How to use it, with pictures</b></a> ·
   <a href="#try-it-on-your-computer-no-account">Try it</a> ·
   <a href="#put-it-on-your-own-free-cloudflare-account">Put it online</a> ·
   <a href="#you-were-invited">I was invited</a> ·
-  <a href="#when-you-get-stuck">When you get stuck</a> ·
-  <a href="#more">Guides</a> ·
-  <a href="CONTRIBUTING.md">Work on the code</a>
+  <a href="#when-you-get-stuck">Help</a> ·
+  <a href="#all-guides">All guides</a>
 </p>
 
 <p align="center">
@@ -41,10 +41,10 @@ hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudfla
   <img src="docs/shots/map-laptop.webp" width="98%" alt="The same trip on a laptop, with the open place beside the map">
 </p>
 <p align="center"><sub>The same trip on a laptop. All pictures here are of the real app with invented trips: the people, the places and
-their drawn photos are made up. The map is OpenStreetMap's.</sub></p>
+their drawn photos are made up. The map is OpenStreetMap’s.</sub></p>
 
 - **Everyone sees the same map.** Someone adds a place or ticks it off, and the others see it at once.
-- **Works with no signal.** Places and photos are kept on the phone, and one button saves the map too. What you change
+- **Works with no signal.** Places and photos are kept on the phone, and you can save the map too. What you change
   offline is sent when you are back.
 - **Nothing to install, no account for friends.** They open a link and press Join.
 - **Nothing gets lost.** Every change is in the history, and any version can be brought back.
@@ -54,84 +54,93 @@ their drawn photos are made up. The map is OpenStreetMap's.</sub></p>
 
 ## Try it on your computer (no account)
 You need [Node.js](https://nodejs.org) 22.19 or newer, [git](https://git-scm.com), and Chrome, Edge or Firefox.
-Type this in a terminal:
-```sh
-git clone https://github.com/koren850/tripopotamus.git
-cd tripopotamus
-npm run demo
-```
-The first time it also fetches what it needs, which takes some minutes. No git? On GitHub press **Code → Download ZIP**,
-unpack it, and type only the last line, in that folder.
+1. **Open a terminal.** Mac: the app *Terminal*. Windows: *Command Prompt* (PowerShell may refuse `npm`). Linux: any terminal.
+2. **Type these lines,** each followed by Enter:
+   ```sh
+   git clone https://github.com/koren850/tripopotamus.git
+   cd tripopotamus
+   npm run demo
+   ```
+   The first time it also fetches what it needs, which takes some minutes.
+3. **You should see:** a link. Your browser opens it, or you copy it. Press **Join the trip**, and you are Ben, on day 2 of an
+   invented trip to Lisbon.
+4. **See it live.** A second link opens the same trip as Mia. Put it in a private window beside the first, mark a place in
+   one, and watch the other.
 
-**You should see** three short steps, then a link. Your browser opens it, or you copy it. Press **Join the trip**, and
-you are Ben, on day 2 of an invented trip to Lisbon. A second link opens the same trip as Mia: put it in a private
-window beside the first, change something in one, and watch the other. Ctrl+C stops it and removes its data. Your
-browser may keep its own copy of the demo until you clear the site data for `localhost`.
+Ctrl+C stops it and removes its data. Your browser may keep its own copy until you clear the site data for `localhost`.
+
+No git? On GitHub press *Code* → *Download ZIP* and unpack it. In the terminal type `cd` and a space, drag the folder in,
+press Enter, and then `npm run demo`. That is good for a look, but such a copy can't be updated.
 
 ## Put it on your own free Cloudflare account
 Cloudflare is the company whose computers will run your copy. Its free plan is enough, and it asks for no card. You need
 a free [Cloudflare account](https://dash.cloudflare.com/sign-up), and a phone or computer with a fingerprint, face or
-PIN.
+PIN. It takes about a quarter of an hour. Every step in detail: [NEW-TRIP.md](docs/NEW-TRIP.md).
 
-### With the button
-You also need a free [GitHub](https://github.com/signup) account, where your copy of the code will live. You type no
-commands for this. (To [update](#keep-it-up-to-date) it later you do.)
+**Choose the name well.** It becomes part of your address, and passkeys, sign-ins and installed apps belong to that address.
+Changing it later means signing everyone in again.
+
+### 1. Put it online: with the button, or from your computer
+**With the button.** You also need a free [GitHub](https://github.com/signup) account, where your copy of the code will live.
+You type no commands.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koren850/tripopotamus)
 
-1. **Press the button** and sign in. Cloudflare asks for a name and for `SETUP_SECRET`.
-   - *Name:* it becomes part of your address, so choose one you will keep.
-   - *Setup secret:* let your password manager make a password of 20 characters or more, and keep it there until
-     step 3. It works once.
-2. **Press Create and deploy.** After some minutes you see your address, like `https://<name>.<you>.workers.dev`.
-3. **Open that address with `/setup` at the end**, paste the setup secret, press **Continue**, then **Create your
-   passkey**. Your phone or computer asks for your fingerprint, face or PIN. That is your key from now on; there is no
-   password.
-4. **Press Make your first trip.**
+Press it and sign in. Cloudflare asks for a name, and for `SETUP_SECRET`: let your password manager make a password of 20
+characters or more, and keep it there. Press *Create and deploy*. After some minutes you see your address, like
+`https://<name>.<you>.workers.dev`.
+
+**Or from your computer,** in the `tripopotamus` folder from above:
+```sh
+npm run setup
+```
+It asks for the name, opens your browser so that you sign in to Cloudflare, and ends with "Your site is ready", your address
+and a setup secret. That is shown only once: save it in your password manager.
+
+### 2. Make your passkey, and your first trip
+1. Open your address **with `/setup` at the end.** Paste the setup secret, press **Continue**.
+2. Press **Create your passkey**. Your phone or computer asks for your fingerprint, face or PIN. That is your key from now
+   on; there is no password.
+3. Press **Make your first trip**. It asks where, when, what kind of trip, and your name. Then you create a passkey once
+   more: the first one is for the site, and each trip has its own.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/shots/setup-still.webp">
     <img src="docs/shots/setup.webp" width="300" alt="On a phone: the address with /setup at the end is open, the setup secret is pasted and Continue pressed, then Create your passkey, then Make your first trip. The app asks where the trip goes">
   </picture>
-</p>
-<p align="center"><sub>From the setup secret to your first trip</sub></p>
-
-### Or from your computer
-In the `tripopotamus` folder from above:
-```sh
-npm run setup
-```
-Your browser opens for you to sign in to Cloudflare. If you belong to several accounts, it asks which one; on a new
-account it asks to register a *workers.dev subdomain*: answer yes and choose any name, it becomes part of your address.
-**You should see** "Your site is ready", with your address and a setup secret, which is shown only once: save it in your
-password manager. Then do steps 3 and 4 above.
-
-**Settle the address first.** Passkeys, sign-ins and installed apps belong to one address, so changing the name later
-means signing everyone in again. `npm run setup` asks for the name at its start.
-
-## Your first trip
-<p align="center">
+  &nbsp;
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/shots/first-trip-still.webp">
     <img src="docs/shots/first-trip.webp" width="300" alt="On a phone: Where to? Porto. When? Six days in April. What kind of trip? City trip. A name for the trip and yours, a passkey, and the map of Porto opens with a list of first steps">
   </picture>
 </p>
-<p align="center"><sub>Making a trip: four questions, a passkey, and the map is there</sub></p>
+<p align="center"><sub>From the setup secret to the first question · making a trip</sub></p>
 
-1. Press **Make your first trip** on `/setup`, or **New trip** on your address. It asks where, when, what kind of trip,
-   and your name. Then you **create a passkey once more**: the first one is for the site, and each trip has its own.
-   **You should see** the map of that place, and a short list of first steps.
-2. **Add where you stay.** Distances are then measured from there.
-3. **Add a few places** with **+**: search for a name, stand there and press **Here**, drop a pin, or paste a link from
-   Google Maps. You can also bring in a whole list from a file (Google My Maps, GPX, GeoJSON or a spreadsheet).
-4. **Invite the others** ([below](#invite-friends)), and press **Save map offline** on your phone.
+**You should see:** the map of that place, and a short list of first steps.
 
-Your address shows all your trips.
+### 3. Open it on your phone
+Did you do all this on a computer? There: **⋯** → **People** → **Show a code**. On the phone, open your address and type the
+code under **I have a code**. (**⋯** is the round button at the top of the list.)
+
+### 4. Fill it, and invite friends
+1. **Add where you stay.** Distances then start there.
+2. **Add a few places.** Press **+**, then search, press **Here**, drop a pin, paste a Google Maps link, or
+   [bring in a file](docs/GUIDE.md#many-places-from-a-file).
+3. **Invite the others:** **⋯** → **People** → **Invite someone**, and send it with **WhatsApp**, **SMS** or **Share…**. For a
+   whole group make one link. [Who may do what](docs/GUIDE.md#who-may-do-what) is your choice.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/shots/invite-still.webp">
+    <img src="docs/shots/invite.webp" width="300" alt="On the owner’s phone: the menu, People, Invite someone, a name, Make their invitation. It can be sent with WhatsApp, SMS or Share, or scanned. On the friend’s phone: Join the trip, and the map opens">
+  </picture>
+</p>
+<p align="center"><sub>Inviting one person, and what they do with it</sub></p>
 
 ## Four examples
 **A city weekend, two people.** Template *City trip*. Add your hotel and ten places. On the day, the list shows the
-nearest first, and ☔ **Indoor** keeps only what works in the rain. Tick places off as you go: they turn grey.
+nearest first, and **Indoor** in the filters keeps only what works in the rain. Tick places off as you go: they turn grey.
 
 **Five days of hiking, hut to hut.** Template *Nature & hiking*. Each trail is a pin at its start, with distance, ascent
 and difficulty, and a filter for "Under 10 km". Add each hut as a stay with its nights, and everyone's home on the map
@@ -154,51 +163,41 @@ joins, as someone who can tick places off, write notes and say where to meet. Gi
 who sleeps in which house, and each person's distances start at their own door. **Meet here** puts a pin on everyone's
 map for a few hours.
 
-## Invite friends
-Press the **⋯** button at the top of the list, then **People** (while you are alone on the trip it is called **Invite
-people**).
-- **One person:** type their name, choose what they may do, and send them the link or show the QR code. It works once,
-  for 7 days.
-- **A whole group:** make a group link. Anyone who has it can join until it ends or you turn it off.
-
-| They may | |
-|---|---|
-| **Look** | see everything, change nothing |
-| **Join in** | also tick off what is done, write notes, share where to meet |
-| **Edit** | also add and change places |
-| **Own the trip** | also invite people, change the settings and delete. Needs a passkey |
-
-Friends need no account and no password: their phone stays signed in.
-
 ## You were invited?
-1. **Open the link** and press **Join the trip**. A link for one person works once, so open it on the phone you will
-   take with you.
-2. **Add it to your home screen.** iPhone: Share → Add to Home Screen. Android: ⋮ → Install app. On an iPhone the new
-   icon asks once for a code. Get it in the browser: the **⋯** button at the top of the list → **People → Add a phone**.
-3. **Press Save map offline** on the map before you leave, on Wi-Fi.
+1. **Open the link,** on the phone you will take with you, and press **Join the trip**. No account, no password.
+2. **Add it to your home screen.** Android: ⋮ → *Install app*. iPhone: *Share* → *Add to Home Screen*; the new icon asks once
+   for a code, which you get in the browser under **⋯** → **People** → **Show a code**.
+3. **On Wi-Fi, before you leave,** press **Save map offline** and then **Save**, and wait for the tick.
 
-A new phone? On the old one: **⋯ → People → Add a phone**, and type the code on the new one. The old one is gone? Ask
-the owner of the trip for a new invitation.
+Everything else, with pictures: [Using a trip](docs/GUIDE.md).
 
 ## With Claude
-You can do everything by hand. But Claude is good at finding places, writing the short descriptions and translating
-them.
-1. In the trip: **⋯ → People → Add an assistant…**, and copy the address it gets.
-2. In Claude: **Settings → Connectors → Add custom connector**, and paste it. (What this offers depends on your Claude
-   plan. Other apps call it an MCP server.)
-3. Ask, for example:
+You can do everything by hand. But Claude is good at finding places, writing short descriptions and translating them. Press
+**⋯** → **People** → **Add an assistant…**, and paste the address it gets into Claude as a custom connector
+([step by step](docs/GUIDE.md#connect-claude)). Then ask, for example:
 
 > We are five friends in Lisbon from 10 to 15 April. We like small places, viewpoints at sunset and good coffee, and Noor is
 > vegetarian. Look at our trip, then add fifteen places near our flat that are open on those days. Check each one, and say where you
 > are not sure.
 
-What it adds is marked, and you can undo it from the history. It can add and change places and the trip info. It can
-delete places or change the settings only if you allow it, and it can never manage people. Do check opening hours
-yourself: an assistant can be wrong. What Claude reads of your trip goes to Anthropic, under the terms of your Claude
-account.
+What it adds is marked, and you can undo it from the history. It can never manage people. What Claude reads of your trip
+goes to Anthropic, under the terms of your Claude account.
+
+## Phones and browsers
+Phones, tablets and computers, upright or on their side. On a phone the list is a panel over the map; from 744 pixels of
+width on it stands beside it.
+
+| For | You need, or newer |
+|---|---|
+| Using a trip | Safari or iOS 15.4, Chrome or Edge 98, Firefox 98 |
+| The drawn map | Safari or iOS 16.4. Without it the list and the pins still work |
+| `/setup`, for the host | Safari or iOS 18.4, Chrome or Edge 129, Firefox 119 |
+
+An older browser is told so. The tests run in Chromium and in WebKit, the engine of Safari. These minimums come from what the
+code uses, not from trying every old phone.
 
 ## Privacy and security
-- Your trips are on **your** Cloudflare account, and the makers of this app never see them. No ads, no tracking, no
+- Your trips are on your own Cloudflare account, and the makers of this app never see them. No ads, no tracking, no
   statistics.
 - Only people you invited can open a trip. A stranger who guesses its address gets the same page as for a trip that
   doesn't exist.
@@ -211,7 +210,7 @@ account.
 
 ## What it costs, and the limits
 Nothing, on Cloudflare's free plan (as of December 2026). When you reach a limit of that plan, the site stops answering
-until the next day (00:00 UTC). It does not start to cost money.
+until the next day (00:00 UTC); phones go on with their own copy. It does not start to cost money.
 
 | Limit | What it means |
 |---|---|
@@ -229,51 +228,54 @@ working without them, and so do the list and the pins.
 - **Not a booking or budget app.** It can note that something is booked, but it does not read your mail or split the
   bill.
 - **Not a public website for others.** There is no sign-up: the person who runs it makes the trips.
-- **Not a backup.** Now and then, use **Settings → Export** and keep the file.
+- **Not a backup.** Now and then, use **Settings** → **Export** and keep the file.
 
 ## Keep it up to date
-Your copy does not update itself. This needs git and Node.js on a computer, also if you used the button. In the folder
-of your copy:
+Your copy does not update itself. This needs git and Node.js on a computer. It keeps your own changes.
+
+**You used `npm run setup`:** in the folder of your copy,
 ```sh
-npm run update      # brings in the newest release and keeps your own changes
+npm run update
 npm ci
-npm run deploy      # sends it to Cloudflare. If you used the button: git push instead
+npm run deploy
 ```
-Used the button? First get your copy: `git clone` with the address of the repository in your GitHub account. Once a
-month GitHub may offer you newer libraries there, as a *pull request* by Dependabot. You can close it: every release
-brings its own. To stop them, delete the file `.github/dependabot.yml` in your copy.
+**You used the button:** the first time, get your copy with the address of the repository in *your* GitHub account:
+```sh
+git clone https://github.com/<you>/<name>.git
+cd <name>
+```
+Then, each time, in that folder:
+```sh
+npm run update
+npm ci
+git push
+```
+Cloudflare then builds the new version by itself. GitHub may offer you newer libraries once a month, as a *pull request* by
+Dependabot. You can close it: every release brings its own. To stop them, delete `.github/dependabot.yml` in your copy.
 
 ## When you get stuck
-| What you see | What to do |
-|---|---|
-| `npm: command not found`, or "This needs Node.js 22.19 or newer" | Install Node.js from [nodejs.org](https://nodejs.org), then open a new terminal |
-| `git: command not found` | Install [git](https://git-scm.com), or use **Code → Download ZIP** for a first look. To update later you need git |
-| `npm ci` warns about "install scripts" | Nothing is wrong. Go on |
-| "Not everything could be fetched" | Are you online? Then run the same command again |
-| In the demo: "This link doesn't work any more" | Each link works once. Stop the demo with Ctrl+C and start it again. In Safari the sign-in is not kept: use Chrome, Edge or Firefox |
-| The new address doesn't open, or shows a certificate error | A new address needs a few minutes |
-| "Setup is closed" on `/setup` | The page says why: there is no setup secret, or it has fewer than 20 characters. In the Cloudflare dashboard: Workers & Pages → your site → Settings → Variables and Secrets, set `SETUP_SECRET` |
-| It asks for a passkey a second time | That is right: one is for the site, and each trip has its own |
-| The icon on an iPhone asks for a code | In the browser: **⋯ → People → Add a phone** |
-| "This browser is too old for this page" | It needs Safari or iOS 15.4, Chrome 98, Firefox 98, or newer. The drawn map needs Safari or iOS 16.4; without it the list and the pins still work |
+Every message and what to do is in [one table](docs/NEW-TRIP.md#when-something-goes-wrong). The three most common:
+- **The demo's link doesn't work any more.** Each link works once. Stop the demo with Ctrl+C and start it again.
+- **The new address doesn't open.** It needs a few minutes the first time.
+- **It asks for a passkey a second time.** That is right: one is for the site, and each trip has its own.
 
-More, also for a site that has been running for a while: [docs/NEW-TRIP.md](docs/NEW-TRIP.md#when-something-goes-wrong).
+Not there? [Open an issue](https://github.com/koren850/tripopotamus/issues), without names, links or pictures of a real
+trip.
 
-## More
+## All guides
 | | |
 |---|---|
-| [docs/NEW-TRIP.md](docs/NEW-TRIP.md) | From nothing to a shared map, step by step, with what to do when something goes wrong |
-| [docs/HOW-TO.md](docs/HOW-TO.md) | How to do one particular thing |
-| [docs/BUILD-A-MAP.md](docs/BUILD-A-MAP.md) | How to make a really good map: categories, fields, filters, languages |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running the site: people, assistants, backups, limits |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works inside, and where to look when you want to change something |
-| [docs/CONTRACTS.md](docs/CONTRACTS.md) | What a trip, a place and a role are exactly: fields, limits, rules |
-| [docs/API.md](docs/API.md) | Every address of the server, for your own program |
-| [docs/CONNECTOR.md](docs/CONNECTOR.md) | What an assistant can do with a trip, tool by tool |
-| [docs/APP.md](docs/APP.md) | How the app keeps working without a connection, and what it stores on a phone |
-| [docs/MIGRATE.md](docs/MIGRATE.md) | Moving a trip from the first version, which had one site per trip |
-| [docs/TESTING.md](docs/TESTING.md) | The tests: how to run them, and what each one checks |
-| [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) | Working on the code, for people and for AI assistants |
+| [GUIDE](docs/GUIDE.md) | **How to use it, with pictures:** for friends, owners and hosts |
+| [NEW-TRIP](docs/NEW-TRIP.md) | From nothing to a shared map, step by step, and what to do when something goes wrong |
+| [BUILD-A-MAP](docs/BUILD-A-MAP.md) | Making a really good map: categories, fields, filters, languages |
+| [HOW-TO](docs/HOW-TO.md) | Recipes for Claude and for the terminal |
+| [OPERATIONS](docs/OPERATIONS.md) | Running the site: the host, backups, updates, limits |
+| [PRIVACY](PRIVACY.md), [SECURITY](docs/SECURITY.md) | Who sees what, and how it is protected |
+| [MIGRATE](docs/MIGRATE.md) | Moving a trip from the first version, which had one site per trip |
+
+**For the code:** [CONTRIBUTING](CONTRIBUTING.md), [ARCHITECTURE](docs/ARCHITECTURE.md) (start here),
+[CONTRACTS](docs/CONTRACTS.md) (the data and its rules), [API](docs/API.md), [CONNECTOR](docs/CONNECTOR.md),
+[APP](docs/APP.md), [TESTING](docs/TESTING.md), and [AGENTS](AGENTS.md) for AI assistants.
 
 ## Licence
 [AGPL-3.0](LICENSE). You may use, change and share it. If you run a changed version for others, you must offer them its

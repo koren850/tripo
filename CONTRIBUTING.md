@@ -22,7 +22,7 @@ To work on the app with your changes showing at once: copy `.dev.vars.example` t
 of 20 characters or more, run `npm run dev:worker` in one terminal and `npm run dev` in another. Open
 http://localhost:8787/setup for the passkey and a first trip.
 
-[AGENTS.md](AGENTS.md) has the rules for the code (for people too), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) where
+New to a word like *slug* or *epoch*? [Words](docs/CONTRACTS.md#words). [AGENTS.md](AGENTS.md) has the rules for the code (for people too), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) where
 things are, and [docs/CONTRACTS.md](docs/CONTRACTS.md) what the parts agree on. More on one part: [the
 API](docs/API.md), [the connector](docs/CONNECTOR.md), [the app](docs/APP.md).
 
@@ -44,9 +44,21 @@ What each test checks, and how to run only some: [docs/TESTING.md](docs/TESTING.
 - Commit with GitHub's private address (GitHub → Settings → Emails → *Keep my email addresses private*). The check
   refuses others, because addresses in commits stay public for ever.
 - New texts in the app are plain English and go through `t("…")`.
+- Changed a screen that is in a picture? Take that picture again: `npm run screenshots -- --only=<name>`. Renamed a button?
+  `npm test` says which guide still has the old name.
+- Comments say why, in plain words: a sentence on its own line, and each `@param` on a line below it.
 - Did an assistant write it? Fine. Read it, run it, and say so.
 
 By sending a change you agree that it is published under the [AGPL-3.0](LICENSE).
+
+## Settings of the repository (for the maintainer)
+Set by hand on GitHub, once:
+- *Settings → Advanced Security:* private vulnerability reporting (SECURITY.md sends people there), secret scanning with push
+  protection, Dependabot alerts.
+- *Settings → Rules:* `main` can't be deleted or force-pushed, and a pull request needs the checks of `ci.yml`.
+- *Settings → Actions → General:* the workflow token only reads, and workflows of outside contributors need approval.
+- *Settings → General:* the social preview is `static/social.png`.
+- Your own account: two-factor sign-in, and *Keep my email addresses private*.
 
 ## Releasing (for the maintainer)
 1. `npm version <new version> --no-git-tag-version`, and commit it. The version and the tag must match: `npm run update`

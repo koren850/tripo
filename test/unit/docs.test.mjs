@@ -1,10 +1,13 @@
 // The tables in the docs that repeat what is in the code. Compared, in both directions: the fields of a place with their
 // types; the names of the settings; the limits, with their values; the database tables and the keys in meta; the routes, and
 // what the host's routes need; the error codes; the names of the tools; the variables of the Worker.
+// In all guides: every link, also to a heading; every picture, with its alt text; and every name of a button in the guides
+// for people.
 // Not compared: the values a setting may have, who may call a route of a trip, what a tool needs, and any explaining text.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import "./workers-stub.mjs"; // first: the Worker's files import "cloudflare:workers"
 import {
   CODE,
@@ -17,6 +20,7 @@ import {
   TABLES_SQL,
 } from "../../lib/schema.js";
 import { CONFIG_KEYS } from "../../lib/shared.js";
+import { textsOf } from "../../scripts/build/i18n-keys.ts";
 
 const { TRIP_ROUTES, HOST_ROUTES, TOOLS, RATES, TRASH_DAYS, MAX_PASSKEYS } = await (async () => ({
   TRIP_ROUTES: (await import("../../worker/trip/object.js")).ROUTES,
@@ -278,21 +282,85 @@ test("OPERATIONS: every variable of the Worker", () => {
   );
 });
 
-test("every link and picture in the guides that points into the project leads to a file", () => {
-  const root = new URL("../../", import.meta.url);
-  const guides = ["", "docs/", "translations/"].flatMap((dir) =>
-    readdirSync(new URL(dir, root))
-      .filter((f) => f.endsWith(".md"))
-      .map((f) => dir + f),
+const root = new URL("../../", import.meta.url);
+const guides = ["", "docs/", "translations/"].flatMap((dir) =>
+  readdirSync(new URL(dir, root))
+    .filter((f) => f.endsWith(".md") && f !== "THIRD-PARTY-NOTICES.md")
+    .map((f) => dir + f),
+);
+const guide = (path) => readFileSync(new URL(path, root), "utf8");
+/** A guide without its blocks of code. */
+const prose = (path) => guide(path).replace(/^ *```[\s\S]*?^ *```$/gm, "");
+
+/** The ids GitHub gives to the headings of a guide. */
+function headingsOf(path) {
+  const seen = new Map();
+  return new Set(
+    [...prose(path).matchAll(/^#{1,6} (.+)$/gm)].map(([, title]) => {
+      const id = title
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}_ -]/gu, "")
+        .replaceAll(" ", "-");
+      const before = seen.get(id) || 0;
+      seen.set(id, before + 1);
+      return before ? `${id}-${before}` : id;
+    }),
   );
+}
+
+test("every link and picture in the guides that points into the project leads to a file, and to a heading that is there", () => {
   const broken = [];
+  for (const g of guides)
+    for (const [, a, b] of prose(g).matchAll(/\]\(([^)\s]+)\)|(?:src|href|srcset)="([^"]+)"/g)) {
+      const [to, id] = (a || b).split("#");
+      if (/^[a-z]+:/.test(to)) continue;
+      const file = to ? new URL(to, new URL(g, root)) : new URL(g, root);
+      if (!existsSync(file)) broken.push(`${g}: ${to}`);
+      else if (id && file.href.endsWith(".md") && !headingsOf(file.href.slice(root.href.length)).has(id))
+        broken.push(`${g}: ${to}#${id}`);
+    }
+  assert.ok(guides.includes("README.md") && guides.includes("docs/GUIDE.md"));
+  assert.deepEqual(broken, []);
+});
+
+test("every picture says what it shows, and one that moves has a still one for people who asked for less motion", () => {
+  const wrong = [];
   for (const g of guides) {
-    const text = readFileSync(new URL(g, root), "utf8");
-    for (const [, a, b] of text.matchAll(/\]\(([^)\s]+)\)|(?:src|href|srcset)="([^"]+)"/g)) {
-      const to = (a || b).split("#")[0];
-      if (to && !/^[a-z]+:/.test(to) && !existsSync(new URL(to, new URL(g, root)))) broken.push(`${g}: ${to}`);
+    const text = prose(g);
+    for (const [img] of text.matchAll(/<img\b[^>]*>/g))
+      if (!/\balt="[^"]{15,}"/.test(img)) wrong.push(`${g}: no alt text: ${img.slice(0, 80)}`);
+    for (const [, name] of text.matchAll(/<img\b[^>]*src="[^"]*shots\/([\w-]+)\.webp"/g)) {
+      const still = `shots/${name}-still.webp`;
+      if (existsSync(new URL(`docs/${still}`, root)) && !new RegExp(`reduce\\)" srcset="(docs/)?${still}"`).test(text))
+        wrong.push(`${g}: ${name} without its still picture`);
     }
   }
-  assert.ok(guides.includes("README.md"));
-  assert.deepEqual(broken, []);
+  assert.deepEqual(wrong, []);
+});
+
+/* In the guides for people, bold text is the name of a button, a heading or a choice in the app, unless it ends with a
+   mark like . or : (then it starts or stresses a sentence). Names in other programs are in italics. */
+const FOR_PEOPLE = ["README.md", "docs/GUIDE.md", "docs/NEW-TRIP.md", "docs/OPERATIONS.md", "docs/SECURITY.md"];
+/** Names that are not among the app's texts: signs, and what only WhatsApp and the phone's own app are called. */
+const SIGNS = ["⋯", "+", "WhatsApp", "SMS"];
+
+test("every button that the guides for people name is in the app", () => {
+  const app = new Set([...textsOf(fileURLToPath(root)).flatMap((text) => text.split("|")), ...SIGNS]);
+  // /setup is English only, and its texts stand in the page and its program
+  const setup = guide("worker/host/page.js") + guide("static/setup.js");
+  const isThere = (name) => app.has(name) || setup.includes(`>${name}<`) || setup.includes(`"${name}"`);
+  const gone = [];
+  let found = 0;
+  for (const g of FOR_PEOPLE)
+    for (const [, bold] of prose(g).matchAll(/\*\*([^*]+)\*\*/g)) {
+      const text = bold.replace(/\s+/g, " ");
+      if (/[.:!?,]$/.test(text)) continue;
+      for (const name of text.split(" → ")) {
+        found++;
+        if (!isThere(name)) gone.push(`${g}: ${name}`);
+      }
+    }
+  assert.ok(found > 100, `only ${found} names were found`);
+  assert.deepEqual(gone, []);
 });

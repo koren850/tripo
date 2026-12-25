@@ -7,7 +7,7 @@ code: places, photos, people, languages, settings, and its **shape** (categories
 map style).
 
 ## Read first
-1. `README.md`: what it is, for the people who use it.
+1. `README.md`: what it is; `docs/GUIDE.md`: what people do with it, button by button.
 2. `docs/ARCHITECTURE.md`: where things are, and why, with a table "I want to change… where do I look?".
 3. `docs/CONTRACTS.md`: the data and its rules: documents, roles, writing, sign-in, limits, tables. Beside it
    `docs/API.md` (routes), `docs/CONNECTOR.md` (tools) and `docs/APP.md` (inside the app). **Where they and the code

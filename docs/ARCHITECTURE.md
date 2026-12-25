@@ -5,7 +5,8 @@ to look for what](#i-want-to-change-where-do-i-look).
 
 | In detail | |
 |---|---|
-| [CONTRACTS.md](CONTRACTS.md) | The data and its rules: documents, roles, writing, signing in, import, limits, tables |
+| [GUIDE.md](GUIDE.md) | What people do with it, with pictures: read it first if you have never used the app |
+| [CONTRACTS.md](CONTRACTS.md) | [Words](CONTRACTS.md#words) you meet in the code (brief, mark, must, seq, epoch, slug…), the data and its rules: documents, roles, writing, signing in, import, limits, tables |
 | [API.md](API.md) | Every route, and the live connection |
 | [CONNECTOR.md](CONNECTOR.md) | The connector for assistants |
 | [APP.md](APP.md) | Inside the app: edits, what a phone keeps, names you meet in the code |
@@ -46,6 +47,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `worker/auth.js`, `passkeys.js`, `tokens.js` | Who is asking; passkeys; cookies and secrets |
 | `worker/join.js`, `join-page.js` | An invitation that is opened (`/join`), and its page |
 | `worker/my-trips.js` | The trips of whoever opens the home page |
+| `worker/home-page.js` | The page at `/` for strangers and search engines, robots.txt, sitemap.xml, llms.txt |
 | `worker/registry.js` | The list of trips, page addresses, the host, codes and limits on guessing |
 | `worker/headers.js`, `look.js` | Security headers; how the pages made by the Worker look (`/join`, `/setup`) |
 | `worker/packs.js` | Reads the ready-made translations, for `/join` and the connector |
@@ -56,7 +58,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `web/src/ui/` | The screens, with a folder for the parts of the big ones: `frame/` (what stands around every screen: "Not saved", the connection, "signed out"), `list/`, `detail/` (a place's page, its photos), `add/` (the place form; `add/import/`: import from a file), `activity/` (the history), `people/`, `admin/` (the settings), `home/`, `sheet/` (the drawer) |
 | `web/src/styles/`, `web/src/i18n/` | Styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
-| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). `toy/` makes the 3D Tripo of the home page. For the build: `build/` |
+| `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots` (every picture in the guides; its parts are in `shots/`), `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). `toy/` makes the 3D Tripo of the home page. For the build: `build/` |
 | `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
@@ -72,6 +74,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 - `geo.js`: map services and maths
 - `maplink.js`: pins in pasted links
 - `brand.js`: the name
+- `home.js`: the words of the page for strangers
 - `util.js`: small helpers
 
 ## I want to change… where do I look?

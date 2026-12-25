@@ -16,7 +16,7 @@ make themselves a way into any trip on it (the trip's history shows that).
 ## Your location
 "Where am I" is worked out on the phone and stays there. Two buttons share a place because you ask them to: **Here**,
 when you add a place, saves that spot, and **Meet here** shows a pin to everyone on the trip for the hours you choose.
-The pin is then deleted, and is never kept in the history.
+Then it is no longer shown; within a day it is wiped, and it is never kept in the history.
 
 ## Outside services
 | Service | When | What it sees |
@@ -27,19 +27,25 @@ The pin is then deleted, and is never kept in the history.
 | Google | you press **Directions** or **Google Maps**, or paste a short Google Maps link | the place. A pasted short link is looked up by the site, so Google sees Cloudflare and not your phone |
 | [Wikimedia Commons](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) | an assistant adds a photo | which picture; the site asks, not your phone |
 | An assistant, such as [Claude](https://www.anthropic.com/legal/privacy) | an owner connected one | everything in the trip it reads, under the terms of that person's account there. It does not see devices or sign-ins |
+| WhatsApp, SMS or another app | you press its button to send an invitation | the trip's name and a link that works. If it opens the link to make a preview, also the invited person's name |
 
 Nothing else is asked: fonts and code come from the site itself. There are no ads, no trackers, and no cookies except
 the ones that keep you signed in, and one that the page of an invitation sets for a day, to see that your browser keeps
 cookies.
 
+The home page starts in your browser's language. Every browser tells the sites it opens which one that is; no other service is
+asked for it.
+
 ## On your phone
 The app keeps a copy of the trip, its photos and the map you saved, so that it works offline. Signing out removes them;
-changes that were not sent yet stay until you sign in again. A trip the owner deletes disappears from your phone the
+changes that were not sent yet stay until you sign in again. A trip the host deletes disappears from your phone the
 next time it connects.
 
 ## Having something removed
 Ask an owner of the trip. When a person is removed, their access and devices go at once. What they added stays, with
 their name. An owner can delete places, but the history keeps older versions: only deleting the whole trip erases
-everything, 30 days later.
+everything, 30 days later. Only the host can do that. By its own documentation, Cloudflare can restore such a database to any
+moment of [the past 30 days](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), so what was removed can
+exist there for that long.
 
 If you run a site for others outside your family and friends, privacy laws may ask more of you than this page.

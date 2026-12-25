@@ -130,8 +130,8 @@ both.
 
 | Event | Sent by | The map |
 |---|---|---|
-| `pt:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open | goes to where distances start |
-| `pt:fly` with `{lat, lng}` | "Show on map" in `web/src/ui/MeetView.tsx` | goes there |
+| `map:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open | goes to where distances start |
+| `map:fly` with `{lat, lng}` | "Show on map" in `web/src/ui/MeetView.tsx` | goes there |
 
 ## The page address
 | Address | Opens |

@@ -1,7 +1,7 @@
 // What must never reach the public repo, checked over the whole history and the index (CI runs it; so can you):
 //   node scripts/check-repo.mjs [folder]
-// 1. Images: only the exact files listed below (path + git blob id), so a photo can't slip in, not even one added and
-//    removed again. Found by file name and by content. To add one: check it holds no real person, place or metadata,
+// 1. Images and videos: only the exact files listed below (path + git blob id), so a photo can't slip in, not even one
+//    added and removed again. Found by file name and by content. To add one: check it holds no real person, place or metadata,
 //    then add the line this script prints.
 // 2. The pictures in docs/ together stay below 9 MB: the guides have recordings of how to use the app, of a few hundred KB
 //    each, and still have to open quickly on a phone.
@@ -99,7 +99,7 @@ const IMAGES = new Set([
   "static/icon-maskable-512.png 53aca01ba8c7f28b01f140062b8c18cf0e1990f4",
 ]);
 const MAX_DOCS_MB = 9;
-const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?|ico|svg)$/i;
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?|ico|svg|mp4|m4v|mov|webm)$/i;
 const NOREPLY = /^([^@]+@users\.noreply\.github\.com|noreply@github\.com|noreply@anthropic\.com)$/i;
 
 const cwd = process.argv[2] || new URL("..", import.meta.url);
@@ -138,7 +138,7 @@ function readVersions() {
   return { versions, staged };
 }
 
-/** Is it a picture, by its first bytes? */
+/** Is it a picture or a video, by its first bytes? */
 function looksLikeImage(bytes) {
   const hex = bytes.subarray(0, 4).toString("hex");
   const text = (from, to) => bytes.subarray(from, to).toString("latin1");
@@ -147,9 +147,10 @@ function looksLikeImage(bytes) {
     hex.startsWith("ffd8ff") || // JPEG
     hex === "49492a00" || // TIFF, in its two byte orders
     hex === "4d4d002a" ||
+    hex === "1a45dfa3" || // WebM
     text(0, 4) === "GIF8" ||
     (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") ||
-    (text(4, 8) === "ftyp" && /^(heic|heix|mif1|msf1|avif)/.test(text(8, 12)))
+    text(4, 8) === "ftyp" // MP4 and MOV, HEIC, AVIF
   );
 }
 

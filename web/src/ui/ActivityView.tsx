@@ -25,7 +25,7 @@ export function ActivityHead() {
   return (
     <>
       <BackBtn label={back()} />
-      <h2 style={{ textAlign: "end" }}>{doc ? t("History") : t("Activity")}</h2>
+      <h2>{doc ? t("History") : t("Activity")}</h2>
     </>
   );
 }

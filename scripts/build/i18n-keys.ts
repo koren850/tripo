@@ -52,13 +52,16 @@ function keysInServer(root: string) {
   return lists.flat();
 }
 
+/** Every text, sorted. root: the folder of the repo. */
+export const textsOf = (root: string) => [...new Set([...keysInServer(root), ...keysInApp(root)])].sort();
+
 /** root: the folder of the repo. */
 export function i18nKeys(root: string): Plugin {
   return {
     name: "i18n-keys",
     apply: "build",
     closeBundle() {
-      const keys = [...new Set([...keysInServer(root), ...keysInApp(root)])].sort();
+      const keys = textsOf(root);
       writeFileSync(join(root, "dist/i18n-keys.json"), JSON.stringify(keys));
       console.log(`i18n keys: ${keys.length}`);
     },

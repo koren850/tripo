@@ -13,7 +13,7 @@ import { useT } from "../i18n";
 import { DropPin, useMeetOnMap, type At } from "./add/DropPin";
 import { Icon } from "./icons";
 import { fromText, useFrom } from "./list/from";
-import { BackBtn } from "./views";
+import { BackBtn } from "./detail/BackBtn";
 
 /** Re-render every minute (pins expire, "5 min ago" moves on). */
 function useMinute() {
@@ -33,7 +33,7 @@ export function MeetHead() {
   return (
     <>
       <BackBtn label={t("Places")} />
-      <h2 style={{ textAlign: "end" }}>{sel ? t("Meet here") : t("Share where to meet")}</h2>
+      <h2>{sel ? t("Meet here") : t("Share where to meet")}</h2>
     </>
   );
 }
@@ -87,7 +87,7 @@ function OpenMeet(props: { m: Meet; onRemoving: (yes: boolean) => void; leaveLat
         </a>
         <button
           className="btn"
-          onClick={() => dispatchEvent(new CustomEvent("pt:fly", { detail: { lat: m.lat, lng: m.lng } }))}
+          onClick={() => dispatchEvent(new CustomEvent("map:fly", { detail: { lat: m.lat, lng: m.lng } }))}
         >
           {t("Show on map")}
         </button>
