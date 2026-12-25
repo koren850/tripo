@@ -67,9 +67,9 @@ function useKeysScroll(screen: string) {
 export default function Home() {
   const t = useT();
   const host = useHost();
-  const isHost = !host.loading && !host.failed && host.need === null;
+  const isHost = !host.loading && host.need === null;
   const trips = useTrips(host, isHost);
-  const { answer, here, lists } = trips;
+  const { answer, settled, lists } = trips;
   const hash = useHash();
   useKeysScroll(hash);
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
@@ -89,8 +89,7 @@ export default function Home() {
 
   // One trip, and nothing to manage: that trip. Offline without waiting for an answer.
   const only = answer?.trips.length === 1 ? answer.trips[0] : null;
-  const settled = !!answer && (!answer.online || !host.loading);
-  const leave = first.current && settled && !!only?.slug && (host.need === "signin" || !answer.online);
+  const leave = first.current && settled && !!only?.slug && host.need === "signin";
   useEffect(() => {
     if (leave) location.replace(`/${only!.slug}/`);
   }, [leave]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -111,26 +110,27 @@ export default function Home() {
   if (SCREENS.includes(screen) && !isForHost)
     return page(<NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} />);
 
-  /** For someone in no trip. Always the same marks, whatever is known yet: made anew, the toy would start over. */
-  const welcome = (ready: boolean) =>
-    page(
+  // Who this is isn't known yet, or they are on their way to their trip: a quiet page, never one that is for someone else.
+  if (leave || !trips.sure)
+    return page(
+      <div className="tgrid homewait" role="status" aria-label={t("Loading…")}>
+        <div className="tcard ghost" />
+      </div>,
+      "wide",
+    );
+  const nobody = !lists.mine.length && !lists.archived.length && !(isHost && trips.siteKnown);
+  if (nobody && answer && !answer.online) return page(<NoConnection onAgain={trips.startOver} />);
+  if (nobody && !isHost)
+    return page(
       <>
-        {ready && needsKey(host) && <HostSignIn host={host} />}
-        <Intro>{ready && <GetIn reason="home" below />}</Intro>
-        {ready && <Foot isHost={isHost} />}
+        {needsKey(host) && <HostSignIn host={host} />}
+        <Intro>
+          <GetIn reason="home" below />
+        </Intro>
+        <Foot isHost={false} />
       </>,
       "welcome",
     );
-  if (!settled && !here.length && !leave) return welcome(false); // most likely a first visit
-  if (leave)
-    return page(
-      <div className="tgrid" aria-busy="true" aria-label={t("Loading…")}>
-        <div className="tcard ghost" />
-      </div>,
-    );
-  const nobody = !lists.mine.length && !lists.archived.length && !isHost;
-  if (nobody && answer && !answer.online) return page(<NoConnection onAgain={trips.startOver} />);
-  if (nobody) return welcome(true);
   const chosen = menu ? lists.byId.get(menu) : undefined;
   return page(
     <>
@@ -312,7 +312,7 @@ function LoadProblem({
 function YourTrips({
   host,
   isHost,
-  trips: { answer, lists, siteFailed, load, loadSite },
+  trips: { answer, lists, siteKnown, siteFailed, load, loadSite },
   act,
   onMore,
 }: {
@@ -358,7 +358,7 @@ function YourTrips({
           ))}
         </ul>
       )}
-      {!mine.length && isHost && <FirstTrip othersThere={others.length > 0} />}
+      {!mine.length && isHost && siteKnown && <FirstTrip othersThere={others.length > 0} />}
       <div className="homeacts">
         {isHost && (
           <a className="btn" href="/#import">

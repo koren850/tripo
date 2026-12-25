@@ -1,6 +1,7 @@
 // The server's routes for people, devices and passkeys, as these screens call them (docs/API.md).
 // The trip is always named by its id, so nothing here depends on which trip the rest of the app has open.
 import { t } from "../../i18n";
+import { heardOfHost } from "../home/remembered";
 import type { CreateOptions, GetOptions } from "./webauthn";
 
 /** The roles, as in lib/schema.d.ts. */
@@ -73,6 +74,7 @@ export async function call<T = { ok: true }>(
     throw new Problem("offline");
   }
   const j = await r.json().catch(() => null);
+  if (j) heardOfHost(method, path, r.ok, j);
   if (r.ok && j) return j as T;
   throw new Problem(j?.error || "unavailable", j?.message);
 }

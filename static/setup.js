@@ -124,8 +124,17 @@ async function askWhoIAm() {
     return null;
   }
 }
+/** What the app's home page remembers of who is the host here (web/src/ui/home/remembered.ts) may be over: it asks anew. */
+function forgetHome() {
+  try {
+    localStorage.removeItem("tm.home");
+  } catch {
+    /* no storage */
+  }
+}
 /** Show the section that fits, with the trips when the host is in. */
 async function show() {
+  forgetHome();
   const me = await askWhoIAm();
   const isIn = !!me && !me.passkey;
   // Before anything is shown, because the main button says "first trip" or not. Without the list the rest still works.
@@ -181,6 +190,7 @@ when(byId("new"), "submit", async () => {
 });
 when(byId("out"), "click", async () => {
   await api("DELETE", "/api/host");
+  forgetHome();
   location.reload(); // the page may be from before the setup secret was used up: then it would still ask for it first
 });
 show().catch((error) => showMessage(error.message));

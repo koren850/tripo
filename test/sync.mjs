@@ -645,7 +645,7 @@ await A.p.evaluate((id) => {
 }, t.id);
 await goneNotes(A, { [t.id]: Date.now() - 38 * 86_400_000, other12: Date.now() });
 await A.p.route(/\/api\//, (r) => r.abort());
-await A.p.goto(`${BASE}/`);
+await A.p.goto(`${BASE}/#trips`); // (the list: at "/" their only trip would open, and with it a new, empty database)
 ok(
   "after 37 days the waiting edits of a deleted trip go, not those of another",
   await until(

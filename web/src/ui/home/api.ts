@@ -1,6 +1,6 @@
 // What the home screen asks the server, and what this phone remembers of its trips for a start without a connection.
 import { wipeDeleted } from "../../data/deleted-trips";
-import { copyDb, known, myTrips, remember, type MyTrip } from "../../data/here";
+import { copyDb, known, markOut, myTrips, remember, type MyTrip } from "../../data/here";
 import { hasDb } from "../../data/idb";
 import { savedMap } from "../../map/offline";
 import { t } from "../../i18n";
@@ -13,7 +13,6 @@ export type SiteTrip = {
   slug: string;
   name: string;
   status: string;
-  created_at: number;
   deleted_at: number | null;
 };
 /** The answer to making a trip. join: its owner's invitation. */
@@ -89,7 +88,7 @@ const saved = (id: string): Partial<MyTrip> => {
 /** What is known here without asking anyone. */
 export const tripsHere = (): HomeTrip[] =>
   Object.entries(known()).flatMap(([id, k]) =>
-    k.slug ? [{ status: "active", ...saved(id), id, slug: k.slug, name: k.name || k.slug }] : [],
+    k.slug && !k.out ? [{ status: "active", ...saved(id), id, slug: k.slug, name: k.name || k.slug }] : [],
   );
 
 async function offlineOf(list: MyTrip[]): Promise<HomeTrip[]> {
@@ -121,16 +120,26 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
     }
     if (!x.slug) continue;
     remember(x.id, x.slug, x.name);
-    try {
-      const { city, start, end, color, preset, local, role, person, status } = x;
-      localStorage.setItem(
-        CARD(x.id),
-        JSON.stringify({ city, start, end, color, preset, local, role, person, status }),
-      );
-    } catch {}
     out.push(x);
   }
-  return { online: true, trips: await offlineOf(out) };
+  markOut(mine.map((x) => x.id));
+  const trips = await offlineOf(out);
+  for (const x of trips)
+    if (x.status !== "unavailable" && known()[x.id])
+      try {
+        const { city, start, end, color, preset, local, role, person, status, offline } = x;
+        localStorage.setItem(
+          CARD(x.id),
+          JSON.stringify({ city, start, end, color, preset, local, role, person, status, offline }),
+        );
+      } catch {}
+  return { online: true, trips };
+}
+/** Someone went straight from "/" to their only trip, as this device remembers it: whether that still holds, for the next
+ *  time. Nothing on the screen changes. */
+export async function checkOnlyTrip() {
+  await loadTrips();
+  await call("GET", "/api/host").catch(() => {}); // (its answer is remembered: remembered.ts)
 }
 /** Which trip a new one is a copy of, until all of it has arrived: a copy that stopped can then be finished
  *  (Unfinished.tsx). */

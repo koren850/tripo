@@ -40,7 +40,8 @@ export const local = {
 
 /* ---------- the trips this phone knows: their addresses, for a start without a connection ---------- */
 // old: earlier addresses. They keep leading to the trip, also offline, until another trip takes them.
-type Known = Record<string, { slug: string; name?: string; old?: string[] }>;
+// out: the server doesn't list it for this device any more, so the home page doesn't show it before it has asked.
+type Known = Record<string, { slug: string; name?: string; old?: string[]; out?: boolean }>;
 const KNOWN = "tm.trips";
 /** The trips this phone knows, by id. */
 export function known(): Known {
@@ -60,7 +61,7 @@ const saveKnown = (trips: Known) => {
 export function remember(id: string, slug: string, name?: string) {
   const trips = known();
   const was = trips[id];
-  if (was?.slug === slug && (!name || was.name === name)) return;
+  if (was?.slug === slug && !was.out && (!name || was.name === name)) return;
   const others = (slugs: string[]) => slugs.filter((x) => x && x !== slug);
   for (const [other, trip] of Object.entries(trips))
     if (other !== id)
@@ -70,6 +71,14 @@ export function remember(id: string, slug: string, name?: string) {
     name: name || was?.name,
     old: others([...new Set([...(was?.old || []), was?.slug || ""])]).slice(-5),
   };
+  saveKnown(trips);
+}
+/** These are the trips the server lists for this device: the others that it knows are marked. */
+export function markOut(listed: string[]) {
+  const trips = known();
+  const others = Object.keys(trips).filter((id) => !trips[id].out && !listed.includes(id));
+  if (!others.length) return;
+  for (const id of others) trips[id].out = true;
   saveKnown(trips);
 }
 

@@ -275,6 +275,18 @@ test("pages are the same for every address, with the security headers; the Worke
   assert.equal((await phone().get(`/t/${A.id}/`, nav)).status, 302);
 });
 
+test("the home page: words for strangers, and none of them for a browser that is signed in", async () => {
+  const stranger = await phone().get("/");
+  assert.match(stranger.text, /id="before-app"/);
+  assert.match(stranger.headers.get("cache-control"), /^public/);
+  for (const signedIn of [A.owner, host]) {
+    const page = await signedIn.get("/");
+    assert.match(page.text, /<div id="root"><\/div>/);
+    assert.equal(page.headers.get("cache-control"), "private, no-cache");
+    assert.equal(page.headers.get("x-robots-tag"), stranger.headers.get("x-robots-tag"));
+  }
+});
+
 /* ---------- getting in without a link ---------- */
 test('an "add this phone" code works once; an owner signs in with the passkey alone', async () => {
   const { code } = ok(await A.api(A.owner, "POST", "me/code", {}));
