@@ -92,7 +92,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | the database tables | `TABLES_SQL` in `lib/tables.js` says what is there; a change is a new entry in `worker/trip/migrations.js`; [the tables](CONTRACTS.md#database-tables) |
 | what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/live-sockets.js`, `connect` in `web/src/data/live.ts` |
 | edits without a connection | `web/src/data/outbox.ts` and `web/src/data/outbox/`, `web/src/data/send.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
-| the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts` |
+| the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts`; the days of the plan: `web/src/lib/days.ts` |
 | the pins | `web/src/map/usePins.ts` (which and in what order), `web/src/map/pinLayer.ts` (drawing them), `web/src/map/declutter.ts` (close together; places that were searched for keep their full pin), `web/src/map/sprites.ts` (their looks) |
 | the look of the map, or its service | `web/src/map/source.ts`, `web/src/map/provider.ts`, `lib/geo.js` |
 | colours, spacing, fonts | `web/src/styles/` |

@@ -42,6 +42,7 @@ const SECONDS = {
   locate: 15,
   address: 14,
   passkeys: 14,
+  days: 25,
   edit: 11,
   pinch: 30,
   admin: 9,
