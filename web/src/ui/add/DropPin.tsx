@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import L from "leaflet";
 import { useApp } from "../../data/store";
 import { catSvg, categoryColor, personColor } from "../../lib/places";
-import { isWide, visFor } from "../../lib/layout";
+import { isWide, useWide, visFor } from "../../lib/layout";
 import { useBackStep } from "../../lib/nav";
 import { meetIcon } from "../../map/useMeetPins";
 import { STREETS, centreFor, lookAt, lookAtAll, middleAbove, pinAt, setCrosshair } from "../../map/view";
@@ -25,6 +25,7 @@ export function showAll(points: At[]) {
  *  at. The sheet closes meanwhile; pulling it up again and the phone's back button are the same as Cancel. */
 export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: At) => void; onCancel: () => void }) {
   const t = useT();
+  const wide = useWide();
   const cross = useRef<HTMLDivElement>(null);
   const done = useRef({ onDone, onCancel });
   done.current = { onDone, onCancel };
@@ -93,7 +94,9 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
   return createPortal(
     <>
       <p className="crosshint" role="status">
-        {t("Move the map under the crosshair, or tap the spot")}
+        {wide
+          ? t("Move the map under the crosshair, or click the spot")
+          : t("Move the map under the crosshair, or tap the spot")}
       </p>
       <div className="crosshair" ref={cross} aria-hidden="true" />
       <div className="pickbar" role="group" aria-label={t("Drop pin")}>

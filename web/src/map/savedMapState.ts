@@ -77,7 +77,7 @@ export const inIosBrowser = () => {
 const WHY: Record<SaveError["code"], string> = {
   too_big: tk("This trip’s area is too big to save. The owner can choose a smaller one in the settings."),
   busy: tk("Another tab is saving a map. Wait until it is done."),
-  no_space: tk("This phone has no room left for the map."),
+  no_space: tk("This device has no room left for the map."),
   offline: tk("The connection broke. What was saved so far is kept: try again to go on."),
   refused: tk("The map service didn’t send the whole map. What was saved so far is kept: try again later to go on."),
   unsupported: tk("This browser can’t save the map."),
@@ -100,7 +100,7 @@ export function startSaving(area: Area) {
   const show = (progress: Progress) => {
     if (!stop.signal.aborted) useSavedMap.setState({ progress });
   };
-  const saved = () => useApp.getState().toast(t("The map is saved on this phone"));
+  const saved = () => useApp.getState().toast(t("The map is saved on this device"));
   const failed = (e: unknown) => {
     const why = e instanceof SaveError ? e.code : null;
     if (stop.signal.aborted || why === "removed") return;

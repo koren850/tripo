@@ -123,7 +123,7 @@ export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: st
 
   /** Where the phone is now. */
   const here = () => {
-    if (!("geolocation" in navigator)) return fail(t("This phone can’t share its location."));
+    if (!("geolocation" in navigator)) return fail(t("This device can’t share its location."));
     const counts = questions.ask();
     setBusy("here");
     setResults(null);
@@ -134,7 +134,7 @@ export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: st
       choose(
         { lat: coords.latitude, lng: coords.longitude, label: t("Where you are now") },
         coords.accuracy > 60
-          ? t("Your phone is only sure to about {n} m. Move the pin if it’s off.", { n: metres })
+          ? t("Your device is only sure to about {n} m. Move the pin if it’s off.", { n: metres })
           : undefined,
       );
     };
@@ -143,7 +143,7 @@ export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: st
       setBusy("");
       fail(
         e.code === e.PERMISSION_DENIED
-          ? t("Location is blocked. Allow it for this site in your phone’s settings, or use “Drop pin”.")
+          ? t("Location is blocked. Allow it for this site in your device’s settings, or use “Drop pin”.")
           : t("Couldn’t find your location. Try again outside, or use “Drop pin”."),
       );
     };

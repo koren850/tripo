@@ -23,7 +23,7 @@ export function Added({ batch, n, owner, onMore }: { batch: string; n: number; o
         <p>
           {navigator.onLine
             ? t("Everyone on the trip sees them now or in a moment.")
-            : t("They are on this phone. Everyone else gets them when you’re back online.")}
+            : t("They are on this device. Everyone else gets them when you’re back online.")}
         </p>
       )}
       <div className="row">

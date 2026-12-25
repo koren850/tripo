@@ -81,7 +81,7 @@ function Choices({ area }: { area: Area }) {
       {useless && <p>{t("This browser can’t open the trip without a connection. Open it in Safari or Chrome.")}</p>}
       {!saved && maySave && (
         <p>
-          {t("Save the map of the trip’s area on this phone, so that it works with no connection. About {size}.", {
+          {t("Save the map of the trip’s area on this device, so that it works with no connection. About {size}.", {
             size: mb(area.estBytes),
           })}
         </p>
@@ -95,7 +95,7 @@ function Choices({ area }: { area: Area }) {
       )}
       {whole && (
         <p>
-          {t("Saved on this phone")} · {mb(saved.bytes)}
+          {t("Saved on this device")} · {mb(saved.bytes)}
         </p>
       )}
       {whole && !saved.full && (
