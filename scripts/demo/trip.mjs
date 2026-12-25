@@ -14,6 +14,7 @@ export const PEOPLE = [
   ["leo", "Leo", "viewer"],
 ];
 const DAY = 86_400_000;
+/** The date (YYYY-MM-DD) n days after `now` (ms). */
 export const day = (now, n) => new Date(now + n * DAY).toISOString().slice(0, 10);
 
 /** The trip's settings. now: the time (ms) that is day 2 of the trip. */

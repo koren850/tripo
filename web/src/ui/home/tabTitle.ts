@@ -1,3 +1,4 @@
+// The title of the browser's tab, for the pages without a trip.
 import { useEffect } from "react";
 import { BRAND } from "../../../../lib/brand.js";
 

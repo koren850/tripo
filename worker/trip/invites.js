@@ -57,6 +57,7 @@ export const listInvites = (db, now) =>
       now,
     )
   );
+/** End every invitation of a person that still works. */
 export const endInvites = (db, personId, now) =>
   db.run("UPDATE invites SET revoked_at = ? WHERE person_id = ? AND revoked_at IS NULL", now, personId);
 

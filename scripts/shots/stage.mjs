@@ -5,9 +5,11 @@ import { frame, writeMoving } from "./frames.mjs";
 
 /** How long one thing may take to appear, and a map to be complete. */
 const LIMIT = 90_000;
+/** The phone in most pictures. */
 export const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 /** A phone in a recording: lower, like the page between the bars of a browser. */
 export const LOW_PHONE = { ...PHONE, viewport: { width: 390, height: 700 } };
+/** Wide enough for the list to stand beside the map. */
 export const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 };
 
 /** The address the pictures show. This computer's own ("localhost:4797") would only puzzle people. */

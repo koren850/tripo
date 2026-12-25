@@ -28,6 +28,7 @@ const SLOWS = 2.6;
 /** The longest step of the maths, in seconds: a spring needs small ones. */
 const STEP = 1 / 120;
 
+/** At rest, facing the front. */
 export const still = (): Pose => ({ yaw: 0, pitch: 0, x: 0, y: 0, speed: { yaw: 0, pitch: 0, x: 0, y: 0 } });
 
 const within = (value: number, most: number) => Math.max(-most, Math.min(most, value));

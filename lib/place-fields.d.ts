@@ -37,11 +37,16 @@ export function placeJsonSchema(cats?: string[]): {
 };
 
 /* ---------- for lib/check-doc.js, which checks the other documents with the same rules ---------- */
+/** The two halves of a position, in degrees. Out of range is refused on a restore too: it would break the map. */
 export const LAT: FieldSpec;
 export const LNG: FieldSpec;
+/** The longest trip info, in characters. */
 export const BRIEF_MAX: number;
+/** A rule: text of at most max characters. */
 export function text(max: number, about?: string): FieldSpec;
+/** A rule: a whole number from min to max. */
 export function integer(min: number, max: number, about?: string): FieldSpec;
+/** Whether it is text. strict: also not longer than max. */
 export function isText(value: unknown, max: number, strict: boolean): boolean;
 /** A value against its rule: what it should be, or null when it is right. strict: also lengths and ranges. */
 export function checkValue(rule: FieldSpec, value: unknown, strict: boolean): string | null;

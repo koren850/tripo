@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import sharp from "sharp";
 import { frame, writeStill } from "./frames.mjs";
-import { LAPTOP, LOW_PHONE, PHONE, openPlace, press, scrollTo, still } from "./stage.mjs";
+import { LAPTOP, LOW_PHONE, PHONE, openPlace, press, scrollTo, still, tripIsOpen } from "./stage.mjs";
 
 /** A list of places as people keep one, for the picture of an import. */
 const FILE = {
@@ -19,6 +19,13 @@ Nuvem de Canela,Eating,38.7109,-9.1396,The tarts
 };
 
 /** @typedef {Awaited<ReturnType<typeof import("./stage.mjs").openStage>>} Stage */
+
+/** Open one screen of the settings, as an owner. */
+async function toSettings(p, screen) {
+  await press(p, "#menuBtn");
+  await press(p, "#adminBtn");
+  await p.locator(`#at-${screen}`).click();
+}
 
 /** Each gets the stage and gives the page to take the picture of, or a finished PNG.
  *  @type {Record<string, (stage: Stage) => Promise<any>>} */
@@ -110,6 +117,49 @@ export const STILLS = {
     await p.locator(`[data-trip="${lisbon.trip.id}"] .tmore`).click();
     await p.waitForSelector(".tmenu");
     return p;
+  },
+  "shape-phone": async ({ hike, device, openTrip }) => {
+    const size = LOW_PHONE.viewport;
+    const p = await openTrip(await device(LOW_PHONE), hike, "anna");
+    await toSettings(p, "cats");
+    await p.waitForSelector(".cated .cattop");
+    /** The part of the page under this heading, as a screen of its own. */
+    const part = async (title, name) => {
+      await p.locator(".cated h3", { hasText: title }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      return { png: await still(p), ...size, name };
+    };
+    return frame({
+      screens: [
+        await part(/^Categories$/, "What kinds of places"),
+        await part("Place fields", "What a place can hold"),
+        await part("Quick filters", "What people filter by"),
+      ],
+    });
+  },
+  "language-phone": async ({ ownTrip, device, openTrip }) => {
+    const trip = await ownTrip();
+    const size = LOW_PHONE.viewport;
+    const a = await openTrip(await device(LOW_PHONE), trip, "anna");
+    await toSettings(a, "langs");
+    await a.locator(".langs input").first().fill("he");
+    await a.locator(".langs input").nth(1).fill("עברית");
+    const before = await still(a);
+    await a.locator(".langs .btn.primary").click();
+    await a.locator(".langs select").waitFor(); // it is there: anyone can choose it now
+    const b = await openTrip(await device(LOW_PHONE), trip, "ben");
+    await press(b, "#menuBtn");
+    await press(b, "#tripBtn2");
+    await b.locator('button[lang="he"]').click();
+    const chosen = await still(b);
+    await press(b, "#back");
+    await tripIsOpen(b);
+    return frame({
+      screens: [
+        { png: before, ...size, name: "The owner adds a language" },
+        { png: chosen, ...size, name: "Each person chooses theirs" },
+        { png: await still(b), ...size, name: "The app follows, also right to left" },
+      ],
+    });
   },
   "hike-phone": async ({ hike, device, openTrip }) => openTrip(await device(), hike, "ben"),
   "hike-place": async ({ hike, device, openTrip }) => {

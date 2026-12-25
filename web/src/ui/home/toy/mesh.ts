@@ -16,6 +16,7 @@ export const STEPS = 2000;
 export const FINE = 511;
 const MAGIC = [0x54, 0x4f, 0x59, 0x31]; // "TOY1"
 
+/** The shape, as the graphics chip takes it. */
 export type Mesh = {
   /** Four numbers for each point: x, y and z in STEPS, and how open it is, 0 to 255. */
   points: Int16Array;

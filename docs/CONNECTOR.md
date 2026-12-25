@@ -9,6 +9,8 @@ accept), `instructions.js` (what the assistant is told about places and research
 - It speaks MCP over HTTP ("Streamable HTTP"), without sessions, and answers with JSON. Only `POST`; anything else is 405.
 - The address is `<site>/mcp` with `Authorization: Bearer <token>`, or `<site>/mcp/<token>` for clients that can't send
   a header. A cookie never works here.
+- There is no sign-in page (OAuth): the token is the key. With a token that doesn't work the answer is 401, and the
+  addresses where a client then looks for a sign-in (`/.well-known/oauth-*`) answer 404.
 - One token opens one trip, as the assistant it was made for. A connector of the *host*, for all trips and for making
   new ones, is **planned, not built**.
 - The versions of the protocol are `VERSIONS` in `worker/mcp/server.js`. A client that asks for another one gets the

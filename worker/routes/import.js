@@ -144,6 +144,7 @@ function beginStep({ db, broadcast, now }, actor, body, hasToken) {
   if (!wasImporting && getMeta(db, "importing")) broadcast({ type: "status", status: "active", importing: true }); // other phones stop offering edits
   return answer(result);
 }
+/** The last step of an import: the trip opens for changes, and the phones that have it open fetch it again. */
 function finishStep({ db, broadcast, now }, actor, body) {
   const finished = finish(db, actor, body, now);
   if (!("result" in finished)) return answer(finished);

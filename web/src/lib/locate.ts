@@ -46,6 +46,7 @@ let watch: number | null = null;
 let centreNext = false;
 let inside = false; // it was in the trip's area since it was switched on
 
+/** Turn the position off, and measure distances from the stay again. msg: why, when it wasn't the person's wish. */
 function stop(msg?: string) {
   if (watch != null) navigator.geolocation.clearWatch(watch);
   watch = null;

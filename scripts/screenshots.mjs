@@ -8,6 +8,8 @@
 //
 // scripts/shots/stills.mjs      the single pictures, one entry each
 // scripts/shots/recordings.mjs  the moving ones, step by step; each also gives <name>-still.webp, for less motion
+// scripts/shots/tour.mjs        the tour, a film (tour.mp4, needs ffmpeg); video.mjs draws and writes it
+// scripts/shots/assistant.mjs   what Claude does in them
 // scripts/shots/stage.mjs       phones that are signed in, and waiting until a page has stopped changing
 // scripts/shots/frames.mjs      drawing: the words above a screen, the dot of a finger
 // scripts/shots/terminal.mjs    the recording of npm run setup
@@ -70,7 +72,7 @@ const made = (folder, fits) =>
     .sort()
     .map((f) => join(folder, f));
 if (!process.exitCode) {
-  const files = [...new Set([...made(dir, /\.(webp|gif)$/), ...made(homeDir, /^shot-\w+\.webp$/)])];
+  const files = [...new Set([...made(dir, /\.(webp|gif|mp4)$/), ...made(homeDir, /^shot-\w+\.webp$/)])];
   const size = files.reduce((sum, f) => sum + statSync(f).size, 0) / 1e6;
   console.log(
     `\n${files.length} files, ${size.toFixed(2)} MB. Look at every one. Then these lines go into the list in scripts/check-repo.mjs:\n`,

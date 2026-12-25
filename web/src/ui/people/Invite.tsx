@@ -73,6 +73,7 @@ export function AddPerson(props: AddProps) {
     </button>
   );
 }
+/** The form of "Invite someone": adds the person and hands their link to onLink. */
 function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () => void }) {
   const t = useT();
   useFocusBack("invitePerson");

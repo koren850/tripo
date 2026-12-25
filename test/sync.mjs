@@ -466,11 +466,11 @@ await signOut(A);
 await signInAs(A, "anna");
 await A.loaded();
 await A.live();
-block = true;
+await A.ctx.setOffline(true); // (a blocked route lets a request through that starts while the page is being left)
 await wish(A, "tasca");
 await until(async () => (await queue(A)).length === 1);
 await A.p.goto("about:blank");
-block = false;
+await A.ctx.setOffline(false);
 at = (await get(t, "places", "tasca")).version;
 await signInAs(A, "ben");
 await A.loaded();

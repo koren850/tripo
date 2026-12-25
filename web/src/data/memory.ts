@@ -3,6 +3,7 @@
 import type { Doc } from "./copy";
 import type { Op } from "./outbox";
 
+/** The open trip as the data files share it. The screens never read this: they get what publish.ts makes of it. */
 export const memory = {
   /** Every document of the trip by its path (pathOf), as the server last told it. */
   docs: new Map<string, Doc>(),

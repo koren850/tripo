@@ -31,6 +31,11 @@ forty, for a city weekend, a hike, a road trip, a beach or ski week. You run you
 <p align="center"><sub>Ben marks a place as done. Mia's phone shows it without a touch.</sub></p>
 
 <p align="center">
+  <a href="docs/shots/tour.mp4"><img src="docs/shots/tour-still.webp" width="760" alt="The first picture of the film: a phone with the map of an invented trip to Lisbon, and beside it the words The whole trip on one map"></a>
+</p>
+<p align="center"><b><a href="docs/shots/tour.mp4">▶ Watch the tour</a></b>, one minute, without sound · <a href="docs/GUIDE.md#the-tour">the same in words</a></p>
+
+<p align="center">
   <img src="docs/shots/map-phone.webp" width="24%" alt="A phone with the map of a trip on top and the nearest places below it">
   <img src="docs/shots/list-phone.webp" width="24%" alt="The list of places with pictures, how far each one is, and what is booked">
   <img src="docs/shots/place-phone.webp" width="24%" alt="One place: how far it is to walk, who wants to go, its picture, opening hours and a tip">
