@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { focusHeading } from "../../lib/focus";
+import { FadesAway } from "../../lib/motion";
 import { useBackStep } from "../../lib/nav";
 import { Problem, type KeyApi } from "./api";
 import { focusLost } from "./focus";
@@ -53,6 +54,7 @@ export function Dialog({
         onClose();
       }}
     >
+      <FadesAway of={ref} />
       <h2>{title}</h2>
       {children}
     </dialog>

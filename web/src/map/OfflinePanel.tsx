@@ -1,7 +1,11 @@
 // "Offline map": what is saved, how big it would be, how far a save is, and the buttons for it. It opens over the button on
 // the map (MapFoot.tsx), and stands on the owner's screen for the trip's area.
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { local } from "../data/here";
+import { useApp } from "../data/store";
 import { useT } from "../i18n";
+import { FadesAway } from "../lib/motion";
+import { useIsOnline } from "../ui/bits";
 import { covers, type Area, type Progress } from "./offline";
 import { OFFLINE_RULES } from "./provider";
 import {
@@ -15,6 +19,7 @@ import {
   stopSaving,
   tooBig,
   useSavedMap,
+  useSize,
 } from "./savedMapState";
 
 /** The panel's title, which gets the focus when it opens. */
@@ -65,6 +70,9 @@ function Saving({ progress }: { progress: Progress }) {
 function Choices({ area }: { area: Area }) {
   const t = useT();
   const { saved, error, opens } = useSavedMap();
+  const size = useSize(area);
+  const online = useIsOnline();
+  const photos = useApp(() => local.get("offline") === "1"); // (data/media.ts)
   const big = tooBig(area);
   const whole = saved?.state === "saved";
   const partial = saved?.state === "partial";
@@ -72,7 +80,7 @@ function Choices({ area }: { area: Area }) {
   const useless = opens === false; // the map would be there, but not the app
   const maySave = !big && !useless;
   const save = (label: string) => (
-    <button className="btn primary" id="mapSave" onClick={() => startSaving(area)}>
+    <button className="btn primary" id="mapSave" disabled={!online} onClick={() => startSaving(area)}>
       {label}
     </button>
   );
@@ -81,9 +89,11 @@ function Choices({ area }: { area: Area }) {
       {useless && <p>{t("This browser can’t open the trip without a connection. Open it in Safari or Chrome.")}</p>}
       {!saved && maySave && (
         <p>
-          {t("Save the map of the trip’s area on this phone, so that it works with no connection. About {size}.", {
-            size: mb(area.estBytes),
-          })}
+          {size === null
+            ? t("Save the map of the trip’s area on this phone, so that it works with no connection.")
+            : t("Save the map of the trip’s area on this phone, so that it works with no connection. About {size}.", {
+                size: mb(size),
+              })}
         </p>
       )}
       {!whole && maySave && inIosBrowser() && (
@@ -113,6 +123,7 @@ function Choices({ area }: { area: Area }) {
           {t(error)}
         </p>
       )}
+      {!online && maySave && (!whole || moved) && <p>{t("Connect to the internet to save the map.")}</p>}
       <div className="row">
         {!saved && maySave && save(t("Save"))}
         {partial && maySave && save(t("Continue"))}
@@ -123,6 +134,7 @@ function Choices({ area }: { area: Area }) {
           </button>
         )}
       </div>
+      {photos && <p className="small">{t("Photos saved for offline ✓")}</p>}
     </>
   );
 }
@@ -138,6 +150,7 @@ export function OfflinePanel({ area, title: Title = "h3" }: { area: Area; title?
   }, []);
   return (
     <div className="offpanel" id="offPanel" ref={panel} role="group" aria-labelledby={PANEL_TITLE}>
+      <FadesAway of={panel} />
       <Title id={PANEL_TITLE} tabIndex={-1}>
         {t("Offline map")}
       </Title>

@@ -9,7 +9,7 @@ import { Icon } from "../ui/icons";
 import { covers, planAreas, type Area, type Progress, type Saved } from "./offline";
 import { OfflinePanel, PANEL_TITLE } from "./OfflinePanel";
 import { CREDITS, OFFLINE_RULES } from "./provider";
-import { lookAgain, mb, percent, tooBig, useSavedMap } from "./savedMapState";
+import { lookAgain, mb, percent, tooBig, useSavedMap, useSize } from "./savedMapState";
 
 /** What the button says. "": the map is saved and up to date, which a tick shows. */
 function buttonLabel(progress: Progress | null, saved: Saved | null, fine: boolean) {
@@ -70,6 +70,7 @@ function OfflineButton({
 }) {
   const { saved, progress } = useSavedMap();
   const fine = saved?.state === "saved" && covers(saved, area);
+  const size = useSize(area);
   const label = buttonLabel(progress, saved, fine);
   return (
     <button
@@ -83,9 +84,9 @@ function OfflineButton({
       <Icon n="map" size={18} />
       {fine && !progress && <Icon n="check" size={16} sw={3} />}
       {label && <span>{label}</span>}
-      {!saved && !progress && !tooBig(area) && (
+      {!saved && !progress && size !== null && !tooBig(area) && (
         <small>
-          <bdi>{mb(area.estBytes)}</bdi>
+          <bdi>{mb(size)}</bdi>
         </small>
       )}
     </button>
@@ -105,7 +106,7 @@ export default function MapFoot() {
   const wide = useWide();
   const seen = useApp((s) => s.view === "list" && (wide || s.snap < 2)); // (else a screen lies over it, and that closes first)
   const { open, toggle, foot, button } = usePanel(seen);
-  const area = useMemo(() => planAreas(places.values(), trip)[0], [places, trip, drawn, open]);
+  const area = useMemo(() => planAreas(places.values(), trip)[0], [places, trip, drawn]);
   const can = loaded && area && OFFLINE_RULES.allowed && "caches" in window;
   return (
     <div className="mapfoot" ref={foot}>

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
+import { FadesAway } from "../../lib/motion";
 import { Icon } from "../icons";
 import { toHeading } from "./remove";
 
@@ -11,6 +12,7 @@ export function UndoBar() {
   const t = useT();
   const undo = useApp((s) => s.undo);
   const [held, setHeld] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   // The button that was pressed is gone. With the keyboard, Undo is too far away to be found in time, so it has the focus.
   useEffect(() => {
@@ -26,6 +28,7 @@ export function UndoBar() {
   return (
     // the live region is always there, so that its new text is read out
     <div
+      ref={bar}
       className={undo ? "undobar" : ""}
       id="undo"
       role="status"
@@ -42,6 +45,7 @@ export function UndoBar() {
     >
       {undo && (
         <>
+          <FadesAway of={bar} />
           <span>{undo.text}</span>
           <button type="button" ref={button} id="undoBtn" onClick={undo.run}>
             <Icon n="undo" size={18} /> {t("Undo")}

@@ -58,12 +58,13 @@ one is at the top of its file.
 | Test | Checks |
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
-| `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
+| `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over the chips or a Save bar. |
 | `start` | The first moments after opening or loading again, every frame of them, with slow answers of the server: the host never sees the page for strangers or "first trip", someone in one trip only goes straight there, a trip that was open before shows once and whole; what is left after the host signs out. |
 | `home` | The home screen for a stranger (with the 3D toy), a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `access` | Access that changes under open screens: a role given or taken away, a second press on *Join*, one of two tabs signed out, waiting edits of someone who was removed and came back. |
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
+| `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |
 | `gallery` | A place's photos: buttons, keys, swipes and dots, over the whole screen, right to left, turning the phone, many photos, no connection. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
 | `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved or a trip is brought in, a screen that isn't on the phone yet, a language chosen offline. |

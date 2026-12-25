@@ -7,7 +7,7 @@ import { registerHooks } from "node:module";
 const stub = `export const kept = new Map(), state = { places: new Map(), loaded: true, lastSync: 1, importing: false, signedOut: false, deleted: false, toastMsg: null, toast: (x) => said.push(x) }, said = [], subs = [];
 export const t = (x) => x, tk = t, lang = () => "en", locale = () => "en-GB", tn = (n, one, more) => (n === 1 ? one : more).replace("{n}", n);
 export const api = (p) => "/t/abc/api/" + p, photoCache = () => "tm-media-abc", local = { get: (k) => kept.get(k) ?? null, set: (k, v) => kept.set(k, v) };
-export const useApp = { getState: () => state, subscribe: (f) => subs.push(f) };
+export const useApp = { getState: () => state, setState: () => {}, subscribe: (f) => subs.push(f) };
 export const snapshot = async () => ({ ops: [], rejected: [] });`;
 const url = "data:text/javascript," + encodeURIComponent(stub);
 registerHooks({
@@ -133,13 +133,12 @@ test("mobile data: a trip that had no photos yet, or only one sent from this pho
   show(301);
   await rest();
   assert.deepEqual(packs, [200, 200, 200]);
-  assert.deepEqual(said, ["Photos saved for offline ✓"]);
+  assert.equal(kept.get("offline"), "1");
 });
-test("photos that come later just come: only the first time is said", async () => {
+test("photos come without a message: the panel of the offline map says it", async () => {
   start("wifi");
   show(3);
   await rest();
-  said.length = 0;
   show(5);
   await rest();
   assert.equal(stores.get("tm-media-abc").size, 10);
@@ -151,12 +150,12 @@ test("after a break: again a minute later, in packs as big as before (small ones
   fail = () => new TypeError("offline");
   await tick();
   assert.deepEqual(packs, [200, 200]);
-  assert.deepEqual(said, []);
+  assert.ok(!kept.has("offline"));
   packs.length = 0;
   fail = () => null;
   assert.equal(await tick(), 60_000);
   assert.deepEqual(packs, [200, 200, 200]);
-  assert.deepEqual(said, ["Photos saved for offline ✓"]);
+  assert.equal(kept.get("offline"), "1");
   assert.equal(timers.size, 0);
 });
 test("too slow for a pack: a quarter of it the next time, so that something comes", async () => {
@@ -168,7 +167,7 @@ test("too slow for a pack: a quarter of it the next time, so that something come
   fail = () => null;
   await tick();
   assert.equal(packs[0], 50);
-  assert.deepEqual(said, ["Photos saved for offline ✓"]);
+  assert.equal(kept.get("offline"), "1");
 });
 test("a photo that was just sent is kept; one whose answer comes after signing out brings nothing back onto the phone", async () => {
   start("wifi");
