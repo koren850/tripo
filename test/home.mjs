@@ -329,8 +329,8 @@ ok(
 await H.click("#menuBtn");
 await H.click("#homeBtn");
 ok(
-  "Where I stay, in a trip without a stay, says that there is none",
-  await until(async () => (await H.toasts()).some((text) => text.includes("Nobody has added where you stay"))),
+  "Where I stay, in a trip without a stay, opens the form to add one",
+  await H.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "stay"),
 );
 // a trip that is archived
 const Z = await emptyTrip({ name: "Long over", owner: "Olga" });

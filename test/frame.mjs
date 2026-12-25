@@ -70,9 +70,16 @@ await d.p.setViewportSize({ width: 1280, height: 800 });
 await d.p.mouse.move(700, 790);
 await sleep(300);
 const lifted = () => d.p.evaluate(() => document.querySelector(".pin.lift")?.getAttribute("data-pin") ?? "");
-const first = await d.p.evaluate(
-  () => /** @type {any} */ (document.querySelector("#scroll .card[data-id]")).dataset.id,
-);
+// (the first card whose pin stands free: the nearest place may lie under the mark of the stay)
+const first = await d.p.evaluate(() => {
+  const pins = /** @type {any} */ (window).__pinPts();
+  const ids = [...document.querySelectorAll("#scroll .card[data-id]")].map((el) => /** @type {any} */ (el).dataset.id);
+  return ids.find((id) => {
+    const pin = pins.find((p) => p.id === id);
+    if (!pin || document.elementFromPoint(pin.x, pin.y)?.closest(".leaflet-marker-icon")) return false;
+    return pins.every((p) => p === pin || Math.hypot(p.x - pin.x, p.y - pin.y) > 30);
+  });
+});
 const card = `#scroll .card[data-id="${first}"]`;
 const view = () => d.p.evaluate(() => JSON.stringify(/** @type {any} */ (window).__map.getCenter()));
 const before = await view();

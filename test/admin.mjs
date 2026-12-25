@@ -262,7 +262,7 @@ await A.click("#back");
 await A.has("#at-trip");
 ok(
   "no row “Archive or delete” for an owner who isn't the host",
-  (await A.says("#askHost", "whoever runs this site")) && !(await A.count(".rows #at-danger")),
+  (await A.says("#askHost", "this site’s admin")) && !(await A.count(".rows #at-danger")),
 );
 
 // two people change the same setting at once: nothing is overwritten unseen
