@@ -77,6 +77,11 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `POST /api/trips/:id/owner-link` | host, fresh | `{person?}` → `{join, person: {id, name}, expires_at}`: an invitation for an owner who can't get in |
 | `POST /api/trips/:id/visit` | host | Opens a trip without joining it → `{id, slug, as}` and the session. `as` is `host`, or `person` when this device is in the trip already: then nothing changes. [The rules](CONTRACTS.md#the-host-in-a-trip) |
 | `POST /api/trips/:id/join-link` | host, fresh | `{name, lang?}` → `{join, person: {id, name}, expires_at}`: the host joins the trip as one more owner, with this invitation. 409 `exists` for a name that is taken; 403 `read_only` in an archived trip |
+| `GET /api/assistants` | host | The [assistants of the site](CONNECTOR.md#the-connector-of-the-site) → `{assistants: [{id, name, created_at, last_used, all_trips, trips}]}`. `trips`: how many it made |
+| `POST /api/assistants` | host, fresh | `{name?, all_trips?}` → `{id, name, token}`, shown once. At most 5 (400 `invalid_argument`), each with a name of its own (409 `exists`) |
+| `PATCH /api/assistants/:id` | host, fresh | `{all_trips}`: may it work on every trip, or only on those it made |
+| `POST /api/assistants/:id/token` | host, fresh | A new address → `{id, name, token}`. The old one stops working |
+| `DELETE /api/assistants/:id` | host | Its address stops working. The trips it made stay |
 | `POST /mcp` | an assistant's token | [CONNECTOR.md](CONNECTOR.md). Also `/mcp/<token>`, for clients that can't send a header |
 
 ### Making a trip twice

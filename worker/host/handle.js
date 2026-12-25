@@ -5,11 +5,13 @@
 //   passkeys.js   what this session may do, and the host's passkeys
 //   trips.js      the list of trips, making one, archiving and deleting, an owner's new invitation
 //   visits.js     opening a trip as the host, and joining one
+//   assistants.js assistants of the whole site and their addresses
 //   sessions.js   which device is signed in as the host
 // What each takes and answers: docs/API.md, "Routes of the site". The rules: docs/CONTRACTS.md, "Signing in".
 import { isFresh } from "../../lib/schema.js";
 import { readJson, refuse } from "../http.js";
 import { match, table } from "../router.js";
+import * as assistants from "./assistants.js";
 import { page } from "./page.js";
 import * as passkeys from "./passkeys.js";
 import { renewCookie, sessionReader, touch } from "./sessions.js";
@@ -31,8 +33,13 @@ const needing = (need, routes) => Object.fromEntries(Object.entries(routes).map(
 export const ROUTES = table(
   needing(NEEDS.nothing, signIn.routes),
   needing(NEEDS.session, passkeys.sessionRoutes),
-  needing(NEEDS.passkey, { ...passkeys.routes, ...trips.routes, ...visits.routes }),
-  needing(NEEDS.freshPasskey, { ...passkeys.freshRoutes, ...trips.freshRoutes, ...visits.freshRoutes }),
+  needing(NEEDS.passkey, { ...passkeys.routes, ...trips.routes, ...visits.routes, ...assistants.routes }),
+  needing(NEEDS.freshPasskey, {
+    ...passkeys.freshRoutes,
+    ...trips.freshRoutes,
+    ...visits.freshRoutes,
+    ...assistants.freshRoutes,
+  }),
 );
 const MAX_BODY = 20_000; // bytes
 

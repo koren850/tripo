@@ -225,6 +225,13 @@
 #assistants .dname {
   flex-basis: 9em;
 }
+#siteAssistant .dname,
+#siteAssistant .pcheck {
+  flex: 1 0 100%;
+}
+#siteAssistant .linkish {
+  display: block;
+}
 .devbtns {
   display: flex;
   flex-wrap: wrap;
@@ -445,7 +452,8 @@
   font-size: var(--t-14);
   font-weight: 600;
 }
-#assistants .small-btn {
+#assistants .small-btn,
+#siteAssistant .small-btn {
   min-height: 44px;
 }
 .pcheck {

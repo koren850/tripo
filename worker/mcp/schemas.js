@@ -39,6 +39,7 @@ function valueSchema(field) {
 }
 /** The schema of place.extra on this trip. */
 function extraSchema(config) {
+  if (!config) return { type: "object", description: "the trip's own fields (get_instructions names them)" };
   const fields = tripFields(config);
   return {
     type: "object",
@@ -55,12 +56,14 @@ const orNull = (schema) => ({
 
 /**
  * A place's fields. patch: null removes a field. Without additionalProperties: the server refuses unknown fields itself,
- * and says which. @param {any} config @param {{patch?: boolean, id?: boolean}} [o] id: an item of upsert_places, which names its place itself
+ * and says which. @param {any} config the trip's settings; null: of any trip, so without its category keys and fields
+ * @param {{patch?: boolean, id?: boolean}} [o] id: an item of upsert_places, which names its place itself
  */
 export function placeSchema(config, { patch = false, id = false } = {}) {
   const { properties } = placeJsonSchema(Object.keys(tripCategories(config)));
   const all = {
     ...properties,
+    ...(config ? {} : { cat: { type: "string", description: "one of the trip's category keys (get_instructions)" } }),
     extra: extraSchema(config),
     tr: {
       type: "object",

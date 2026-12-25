@@ -2,6 +2,8 @@
 export const LANG_RE: RegExp;
 /** Whether it looks like a language code (not whether there is such a language). */
 export function isLangCode(l: unknown): l is string;
+/** A language's name in itself: "Slovenčina". The code when nobody knows it. */
+export function ownName(code: string): string;
 /** Languages written right to left (the app turns its layout around for them). */
 export const RTL: Set<string>;
 /** Whether a language is written right to left. */

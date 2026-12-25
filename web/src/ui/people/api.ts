@@ -34,6 +34,7 @@ export type Person = {
   owner_until?: number | null;
   passkeys?: number;
   connected?: boolean;
+  site?: true; // an assistant of the whole site: its address is not this trip's
   last_used?: number | null; // when an assistant's address was last used; null: never
   invite?: Invite | null;
   devices?: Device[];

@@ -8,7 +8,8 @@ import { DAY_MS } from "../../lib/util.js";
 import { authenticate, deviceSession, renewCookie, signInWithCode, signInWithPasskey } from "../auth.js";
 import { answer, refuse } from "../http.js";
 import { join } from "../join.js";
-import { mcp } from "../mcp/server.js";
+import { GONE, errorAnswer } from "../mcp/common.js";
+import { callTool, mcp } from "../mcp/server.js";
 import { match, registryObject, table } from "../router.js";
 import * as activity from "../routes/activity.js";
 import * as admin from "../routes/admin.js";
@@ -33,6 +34,7 @@ import { createTrip, openTrip } from "./migrations.js";
 import { addOwner, ownerInvite } from "./invites.js";
 import { isHost } from "./people.js";
 import { RATES, Rates } from "./rates.js";
+import { fillNewTrip, siteAssistant } from "./site-assistant.js";
 import { deviceName, endOldHostVisits, endSessions, openHostVisit } from "./sessions.js";
 import { purgeOps, read, write } from "./store.js";
 
@@ -256,11 +258,12 @@ export class Trip extends DurableObject {
     };
   }
   /**
-   * A new trip with its settings and an invitation for its first owner: all of it or nothing.
-   * @param {{config: object, owner: unknown, lang?: unknown, tokenHash: string}} o
+   * A new trip with its settings and an invitation for its first owner: all of it or nothing. start: what an assistant
+   * of the site puts into it besides.
+   * @param {{config: object, owner: unknown, lang?: unknown, tokenHash: string, start?: import("./site-assistant.js").Start}} o
    * @returns {Promise<{ok: true, expires_at: number} | Failure>}
    */
-  async create({ config, owner, lang, tokenHash }) {
+  async create({ config, owner, lang, tokenHash, start }) {
     const { db } = this;
     const now = Date.now();
     if (this.open()) return fail("exists");
@@ -276,7 +279,9 @@ export class Trip extends DurableObject {
       invite = db.tx(() => {
         createTrip(db);
         orUndo(write(db, { actor: host, col: "trip", id: "config", mode: "create", body }));
-        return orUndo(addOwner(db, { now, name: owner, lang, tokenHash }));
+        const made = orUndo(addOwner(db, { now, name: owner, lang, tokenHash }));
+        if (start) orUndo(fillNewTrip(db, start, now) || {});
+        return made;
       });
     } catch (e) {
       if (e.failure) return e.failure;
@@ -342,6 +347,24 @@ export class Trip extends DurableObject {
     if ("error" in invite) return invite;
     this.broadcast({ type: "people" });
     return { person: { id: invite.person?.id, name: invite.person?.name }, expires_at: invite.expires_at };
+  }
+  /**
+   * One tool call of an assistant of the whole site: worker/mcp/site.js, which has checked its token. The first one makes
+   * it a person of this trip, whom everybody sees and an owner can remove.
+   * @param {{assistant: import("./site-assistant.js").Connector, tool: string, args: unknown, url: string}} o
+   * @returns {Promise<import("../mcp/common.js").Answer | null>} null: there is no such tool
+   */
+  async assistantCall({ assistant, tool, args, url }) {
+    const { db } = this;
+    const now = Date.now();
+    if (!this.open() || getMeta(db, "status") === "deleted") return errorAnswer("trip_deleted: this trip was deleted");
+    const here = siteAssistant(db, assistant, now);
+    if ("error" in here) return errorAnswer(here.error === "unauthorized" ? GONE : `${here.error}: ${here.message}`);
+    if (here.isNew) this.broadcast({ type: "people" });
+    const actor = /** @type {import("../mcp/common.js").Assistant} */ ({ ...here.actor, tokenHash: here.actor.id });
+    const countAndCheck = () => this.rates.isOver("assistant", actor.id, now);
+    const ctx = { ...this.contextFor(actor, now), countAndCheck, url };
+    return callTool(tool, args, ctx, true);
   }
   /**
    * Archive, delete, or bring back. The Registry calls this first and then keeps a copy; repeating it changes nothing.

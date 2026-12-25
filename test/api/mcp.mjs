@@ -614,6 +614,7 @@ test("the protocol", only, async () => {
     "apply_template",
     "create_place",
     "delete_place",
+    "find_on_map",
     "get_activity",
     "get_history",
     "get_instructions",
@@ -648,6 +649,7 @@ test("the protocol", only, async () => {
       .map((t) => t.name)
       .sort();
   assert.deepEqual(hint("readOnlyHint"), [
+    "find_on_map",
     "get_activity",
     "get_history",
     "get_instructions",
@@ -659,7 +661,7 @@ test("the protocol", only, async () => {
     "list_places",
     "search_places",
   ]);
-  assert.deepEqual(hint("openWorldHint"), ["set_place_photo"]);
+  assert.deepEqual(hint("openWorldHint"), ["find_on_map", "set_place_photo"]);
   assert.ok(!hint("destructiveHint").includes("create_place") && hint("destructiveHint").includes("delete_place"));
   // some clients refuse a tool with other characters in the names of its arguments
   const names = (s) =>

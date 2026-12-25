@@ -25,9 +25,10 @@ Then it is no longer shown; within a day it is wiped, and it is never kept in th
 | [Cloudflare](https://www.cloudflare.com/privacypolicy/) | always | It runs the site and stores the trips, so all of it passes through its computers |
 | [OpenFreeMap](https://openfreemap.org/privacy/) | you look at the map, or save it | your phone's internet address, the address of the site (not of the trip), and which parts of the map. By its own account it does not log internet addresses, except with errors or attacks |
 | [Photon](https://photon.komoot.io), run by komoot | you search for a place and press search | your phone's internet address, the address of the site, the words, and about where the map is |
+| Photon | an assistant looks places up | the names; the site asks, not your phone |
 | Google | you press **Directions** or **Google Maps**, or paste a short Google Maps link | the place. A pasted short link is looked up by the site, so Google sees Cloudflare and not your phone |
 | [Wikimedia Commons](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) | an assistant adds a photo | which picture; the site asks, not your phone |
-| An assistant, such as [Claude](https://www.anthropic.com/legal/privacy) | an owner connected one | everything in the trip it reads, under the terms of that person's account there. It does not see devices or sign-ins |
+| An assistant, such as [Claude](https://www.anthropic.com/legal/privacy) | an owner connected one, or whoever runs the site did | everything in the trip it reads, under the terms of that person's account there. It does not see devices or sign-ins |
 | WhatsApp, SMS or another app | you press its button to send an invitation | the trip's name and a link that works. If it opens the link to make a preview, it gets the page: also the city, the dates, and the names of who is invited and who invites. The preview shows none of these |
 
 Nothing else is asked: fonts and code come from the site itself. There are no ads, no trackers, and no cookies except

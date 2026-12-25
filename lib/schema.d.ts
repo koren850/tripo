@@ -139,7 +139,7 @@ export type Ctx = {
   /** Tell the open apps. "people" goes only to those that show people, unless a filter says otherwise. */
   broadcast(msg: Message, filter?: (client: Client) => boolean): void;
   /** The Worker's files and variables: the app's texts, more sites for photos. */
-  env: { ASSETS?: { fetch(req: Request): Promise<Response> }; PHOTO_HOSTS?: string };
+  env: { ASSETS?: { fetch(req: Request): Promise<Response> }; PHOTO_HOSTS?: string; PHOTON_URL?: string };
   /** The object that keeps the page addresses. */
   registry: { setSlug(tripId: string, slug: string): Promise<{ slug: string } | Failure> };
   /** Answer with the live socket. watches: this app shows people. */
