@@ -35,7 +35,7 @@ export const routes = {
   },
   "POST api/passkey": async (req, ctx) => {
     const { registry, db, now } = ctx;
-    const { response } = ctx.body;
+    const { response, host: onlyHost } = ctx.body;
     const tries = await triesKey(req, "passkey");
     if (!registry.mayTry(tries, now, TRIES.passkey)) return refuse("rate_limited");
     const challenge = takeChallenge(db, response, { purpose: "signin", now });
@@ -47,6 +47,7 @@ export const routes = {
       registry.log(now, "host signed in");
       return answerWithCookie({ host: true }, await openSession(ctx, { passkeyAt: now }));
     }
+    if (onlyHost === true) return refuse("forbidden", "this passkey is for a trip"); // before the device is anyone else there
     const signedIn = await tripObject(registry.vars, home).passkeySignIn(signInRequest(req), response, challenge);
     if ("error" in signedIn) return refuse("unauthorized");
     registry.wasRight(tries);
@@ -112,7 +113,7 @@ async function triesKey(req, what) {
 }
 
 /** Only what a sign-in in a trip's object looks at: the body has been read here, and can't be sent on. */
-const signInRequest = (req) =>
+export const signInRequest = (req) =>
   new Request(req.url, {
     headers: { Cookie: req.headers.get("Cookie") || "", "User-Agent": req.headers.get("User-Agent") || "" },
   });

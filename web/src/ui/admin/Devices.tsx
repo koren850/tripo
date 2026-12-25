@@ -30,6 +30,7 @@ export function Devices() {
   useEffect(() => {
     load();
   }, [load, tick]);
+  const [leaving, setLeaving] = useState<string | null>(null); // the device that is being signed out
   if (failed)
     return (
       <div className="status">{navigator.onLine ? tt("Couldn’t load people.") : tt("People needs a connection.")}</div>
@@ -43,13 +44,15 @@ export function Devices() {
     .sort((a, b) => +b.isOnline - +a.isOnline || (b.device.last_seen || 0) - (a.device.last_seen || 0));
   const onlineNow = devices.filter((d) => d.isOnline).length;
   const signOut = async (person: Person, id: string, name: string) => {
+    setLeaving(id);
     try {
       await people.signOutDevice(person.id, id);
       useApp.getState().toast(t("Signed out {device}", { device: name }));
-      load();
+      await load();
     } catch {
       useApp.getState().toast(t("That didn’t work. Try again."));
     }
+    setLeaving(null);
   };
   return (
     <>
@@ -90,6 +93,7 @@ export function Devices() {
                   person: person.name,
                   device: deviceName(device.device),
                 })}
+                disabled={leaving === device.id}
                 onClick={() => signOut(person, device.id, deviceName(device.device))}
               >
                 {t("Sign out")}

@@ -18,7 +18,7 @@ import {
 } from "../../lib/places";
 import { useWide } from "../../lib/layout";
 import { dayName } from "../../lib/open";
-import { mayEdit, mayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
 import { field, locale, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -60,7 +60,7 @@ export function DetailHead() {
   const id = useApp((s) => s.sel);
   const place = useApp((s) => s.places.get(s.sel || ""));
   const there = !!place;
-  const canNote = useApp((s) => mayNote(s.role));
+  const canNote = useMayNote();
   const me = useMyId();
   const titleGone = useTitleGone(there ? id : null);
   const wide = useWide();
@@ -86,9 +86,8 @@ export function DetailBody() {
   const t = useT();
   const id = useApp((s) => s.sel)!;
   const p = useApp((s) => s.places.get(s.sel || ""));
-  const role = useApp((s) => s.role);
   const assistant = useApp((s) => s.assistant);
-  const canEdit = mayEdit(role);
+  const canEdit = useMayEdit();
   const group = useGroup();
   useRoster();
   // The distance line names where it starts ("5 min walk from our Airbnb", or "from you").

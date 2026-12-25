@@ -1,4 +1,4 @@
-// Making a trip, from the last button of "New trip", "Copy" or "Bring in a trip" to its open map: the trip is made, this
+// Making a trip, from the last button of "New trip", "Copy" or "Import a trip" to its open map: the trip is made, this
 // device joins it with its owner's invitation, the owner makes their passkey, and a file or a copy is filled in. Each step
 // can be tried again without starting over, also when its answer got lost: the server knows the request (makingId), and
 // this phone may be in the trip already.

@@ -62,6 +62,10 @@ export class LiveSockets {
       if (sids?.includes(ws.deserializeAttachment()?.sessionId)) sayAndClose(ws, 4001, "signedout");
     this.presence();
   }
+  /** The same, when there are any. @param {string[]} sids */
+  kickEnded(sids) {
+    if (sids.length) this.kick(sids);
+  }
   /**
    * Close all of them.
    * @param {number} code @param {string} type of the last message, which says why
@@ -91,7 +95,7 @@ export class LiveSockets {
     const message = {
       type: "presence",
       online: unique(clients.map((client) => people[client?.sessionId]?.personId)),
-      devices: unique(clients.map((client) => client?.sessionId)),
+      devices: unique(clients.map((client) => client?.sessionId)).filter((id) => people[id]), // (not the host's)
     };
     const text = JSON.stringify(message);
     sockets.forEach((ws, i) => {

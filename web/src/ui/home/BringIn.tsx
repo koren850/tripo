@@ -1,4 +1,4 @@
-// "Bring in a trip": a new trip from an exported file. Choosing the file and saying what is in it are also used in the
+// "Import a trip": a new trip from an exported file. Choosing the file and saying what is in it are also used in the
 // settings of an empty trip (ui/admin/Files.tsx).
 import { useRef, useState } from "react";
 import type { Archive } from "../../../../lib/archive.js";
@@ -117,7 +117,7 @@ export function BringIn({ onHome }: { onHome: () => void }) {
   const owner = file?.people.find((p) => p.role === "owner" && !p.removed)?.name;
   return (
     <Step
-      title={t("Bring in a trip")}
+      title={t("Import a trip")}
       lead={t("From a file that was exported here or on another site. It becomes a new trip.")}
       onBack={onHome}
     >

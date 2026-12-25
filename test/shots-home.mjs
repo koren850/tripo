@@ -131,7 +131,7 @@ async function shots(tag, options) {
   await signInAs(H, "anna");
   await towns(H.ctx);
   await H.p.goto(`${BASE}/`);
-  await H.has(".tline");
+  await H.has(".others .tcard");
   await H.p.evaluate(() => {
     for (const x of document.querySelectorAll(".tfold")) /** @type {any} */ (x).open = true;
   });

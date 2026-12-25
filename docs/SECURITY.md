@@ -9,6 +9,10 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **An address is not a key.** `/lisbon-2027/` answers a stranger the same way whether or not that trip exists.
 - **Invitations:** they work once and expire (7 days, or 1 to 30). Opening or previewing one uses nothing; the Join button
   does. The group link is off until an owner makes one, has an end and a cap, and never makes an owner.
+- **The host can open every trip:** they see and manage each trip of the site, with an owner's rights, without being one of its people. The
+  people of the trip don't see that; what the host changes stands in the history. Such a visit needs the host's passkey,
+  ends 12 hours after it was last opened, and ends at once when the host signs out or removes a passkey. The page of an invitation, **People**
+  and [PRIVACY.md](../PRIVACY.md) say so. The host can also join a trip, as an owner whom everybody sees.
 - **Owners and the host need a passkey:** WebAuthn, with fingerprint, face or PIN. Until it exists, an owner can only
   look. It is asked for again, at most five minutes old, before: deleting a trip, an export, making or removing an
   owner, a new invitation for an owner, removing a person, giving someone more rights, making an assistant's address,

@@ -280,7 +280,7 @@ async function walk(seed, steps) {
     },
   };
   try {
-    log.push(await link((tokenHash) => P.firstOwner(db, { now, name: "Olga", tokenHash })));
+    log.push(await link((tokenHash) => P.addOwner(db, { now, name: "Olga", tokenHash })));
     const [first] = phones;
     took(
       first,

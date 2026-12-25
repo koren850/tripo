@@ -170,11 +170,11 @@ export function endInvite(db, { by, now, id }) {
 
 /* ---------- for the host ---------- */
 /**
- * The first person of a new trip: a viewer who becomes its owner by creating a passkey, with an invitation. Called by
- * POST /api/trips.
+ * An owner whom the host adds: a viewer who becomes an owner by creating a passkey, with an invitation. The first person
+ * of a new trip (POST /api/trips), or the host, who joins one (POST /api/trips/:id/join-link).
  * @param {DB} db @param {{now: number, name: unknown, lang?: unknown, tokenHash: string}} o
  */
-export function firstOwner(db, { now, name, lang, tokenHash }) {
+export function addOwner(db, { now, name, lang, tokenHash }) {
   return db.tx(() => {
     const person = addPerson(db, { by: HOST, now, name, role: "owner", lang });
     if ("error" in person) return person;

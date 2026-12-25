@@ -133,7 +133,7 @@ function site() {
   s.owner = async (key = softPasskey()) => {
     const { token, hash } = await newToken(TRIP);
     const device = s.device();
-    assert.ok(!("error" in P.firstOwner(db, { now: s.now, name: "Olga", tokenHash: hash })));
+    assert.ok(!("error" in P.addOwner(db, { now: s.now, name: "Olga", tokenHash: hash })));
     assert.equal((await device.join(`${SITE}/join/${token}`)).status, 303);
     assert.equal((await device.create(key)).status, 200);
     return device;
@@ -154,7 +154,7 @@ test("a new trip's first owner: a viewer until the passkey is made", async () =>
   const { token, hash } = await newToken(TRIP);
   const d = s.device();
   const key = softPasskey();
-  P.firstOwner(s.db, { now: s.now, name: "Olga", tokenHash: hash });
+  P.addOwner(s.db, { now: s.now, name: "Olga", tokenHash: hash });
   await d.join(`${SITE}/join/${token}`);
   assert.equal((await d.actor()).role, "viewer");
   assert.equal(P.passkeyNeed(s.db, await d.actor(), s.now), "create");

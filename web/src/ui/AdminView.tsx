@@ -37,7 +37,7 @@ const TITLES: Record<Screen, string> = {
   history: tk("History"),
   stats: tk("Numbers and storage"),
   export: tk("Export"),
-  import: tk("Bring in a trip"),
+  import: tk("Import a trip"),
   raw: tk("All settings as text"),
   danger: tk("Archive or delete"),
   about: tk("About and licences"),
@@ -117,6 +117,7 @@ function useNow(): Partial<Record<Screen, string>> {
     langs: langs.map((l) => apart(l.name)).join(", "),
     people: tn(roster.length, "{n} person", "{n} people"),
     export: tt("The whole trip, or its places for another app"),
+    danger: tt("Only this site’s admin can do this"),
     import: places.size ? tt("Fills a trip that has no places") : tt("Fill this trip from an exported file"),
   };
 }
@@ -169,7 +170,7 @@ function Rows() {
     <>
       {archived && (
         <p className="note" role="status">
-          {t("This trip is archived, so nothing can be changed. Make it active again under “Archive or delete”.")}
+          {t("This trip is archived, so nothing can be changed. This site’s admin can make it active again.")}
         </p>
       )}
       {group(t("The trip"), ["trip", "cover", "area", "look", "cats", "langs"])}

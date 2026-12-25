@@ -22,13 +22,14 @@ import {
 import { CONFIG_KEYS } from "../../lib/shared.js";
 import { textsOf } from "../../scripts/build/i18n-keys.ts";
 
-const { TRIP_ROUTES, HOST_ROUTES, TOOLS, RATES, TRASH_DAYS, MAX_PASSKEYS } = await (async () => ({
+const { TRIP_ROUTES, HOST_ROUTES, TOOLS, RATES, TRASH_DAYS, MAX_PASSKEYS, HOST_VISIT_MS } = await (async () => ({
   TRIP_ROUTES: (await import("../../worker/trip/object.js")).ROUTES,
   HOST_ROUTES: (await import("../../worker/host/handle.js")).ROUTES,
   TOOLS: (await import("../../worker/mcp/server.js")).TOOLS,
   RATES: (await import("../../worker/trip/object.js")).RATES,
   TRASH_DAYS: (await import("../../worker/trip/object.js")).TRASH_DAYS,
   MAX_PASSKEYS: (await import("../../worker/passkeys.js")).MAX_PASSKEYS,
+  HOST_VISIT_MS: (await import("../../worker/trip/sessions.js")).HOST_VISIT_MS,
 }))();
 
 const doc = (name) => readFileSync(new URL(`../../docs/${name}.md`, import.meta.url), "utf8");
@@ -147,6 +148,7 @@ test("CONTRACTS: the limits, with their values", () => {
     "LIMITS.note": `${LIMITS.note} characters`,
     "LIMITS.number": n(LIMITS.number),
     CODE: `${CODE.length} characters, ${minutes(CODE.ttlMs)}`,
+    HOST_VISIT_MS: `${HOST_VISIT_MS / 3_600_000} hours`,
     MAX_PASSKEYS: String(MAX_PASSKEYS),
     TRASH_DAYS: `${TRASH_DAYS} days`,
     HOURS: range(HOURS),
@@ -196,7 +198,7 @@ test("CONTRACTS: every single value in a trip's meta", () => {
     .map(code)
     .join("\n");
   // The key is a text, or a constant that holds one ("was:" and "used:" are the start of many keys).
-  const uses = [...all.matchAll(/\b(?:setMeta|getMeta|getJson)\(\s*[\w.]+,\s*(?:"(\w+)"|(?:`\$\{)?([A-Z]+)\b)/g)];
+  const uses = [...all.matchAll(/\b(?:setMeta|getMeta|getJson)\(\s*[\w.]+,\s*(?:"(\w+)"|(?:`\$\{)?([A-Z_]+)\b)/g)];
   const used = new Set(
     uses.map(([, text, name]) => text ?? new RegExp(`\\bconst ${name} = "([^"]+)"`).exec(all)?.[1] ?? name),
   );

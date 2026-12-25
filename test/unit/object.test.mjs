@@ -5,9 +5,11 @@ import { memoryStorage } from "./workers-stub.mjs";
 
 const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.js");
 const { setMeta, getMeta } = await import("../../worker/trip/db.js");
+const { HOST_VISIT_MS, signOutEveryone } = await import("../../worker/trip/sessions.js");
 const DAY = 86_400_000;
 
-async function trip() {
+/** sockets: the open live connections. */
+async function trip(sockets = []) {
   const did = [];
   const storage = memoryStorage(did);
   const registry = {
@@ -19,13 +21,13 @@ async function trip() {
     down: false,
   };
   const o = new Trip(
-    { storage, id: { name: "sampletrip" }, getWebSockets: () => [], setWebSocketAutoResponse() {} },
+    { storage, id: { name: "sampletrip" }, getWebSockets: () => sockets, setWebSocketAutoResponse() {} },
     { REGISTRY: { idFromName: () => 1, get: () => registry } },
   );
   return { o, db: o.db, storage, registry, did };
 }
-const made = async () => {
-  const t = await trip();
+const made = async (sockets) => {
+  const t = await trip(sockets);
   assert.ok((await t.o.create({ config: { title: "Sample" }, owner: "Anna", tokenHash: "h" })).ok);
   return t;
 };
@@ -166,4 +168,34 @@ test("what one device or connector may do in a minute and in a day", async () =>
     assert.equal(done, day);
     assert.equal(until(kind, "a", DAY + M), minute, "the next day");
   }
+});
+
+test("the host's visit ends after its hours, also for an app that stays open and asks nothing", async () => {
+  const heard = [];
+  const socket = (sessionId) => ({
+    deserializeAttachment: () => ({ sessionId, personId: "host", role: "owner" }),
+    send: (text) => heard.push(JSON.parse(text).type),
+    close: () => sockets.splice(0),
+  });
+  const sockets = [];
+  const { o, db } = await made(sockets);
+  const req = (cookie = "") => new Request("https://trips.example/", { headers: { Cookie: cookie } });
+  assert.deepEqual(await o.hostVisit(req(), { tokenHash: "v", passkeyAt: Date.now() }), { as: "host", isNew: true });
+  sockets.push(socket(db.all("SELECT id FROM sessions WHERE person_id = 'host'")[0].id));
+  const change = () => o.broadcast({ type: "doc", col: "places", id: "p", doc: {} });
+  change();
+  assert.deepEqual(heard, ["doc"]);
+  db.run("UPDATE sessions SET created_at = created_at - ?", HOST_VISIT_MS + 1);
+  change();
+  assert.deepEqual([heard, sockets.length], [["doc", "signedout"], 0]);
+  assert.equal(db.all("SELECT 1 FROM sessions WHERE person_id = 'host' AND revoked_at IS NULL").length, 0);
+});
+
+test("signing everyone out ends the host's visit too, and tells nobody that there was one", async () => {
+  const { o, db } = await made();
+  await o.hostVisit(new Request("https://trips.example/"), { tokenHash: "v", passkeyAt: Date.now() });
+  const result = signOutEveryone(db, { by: { id: "anna", name: "Anna" }, now: Date.now() });
+  assert.deepEqual([result.sids.length, result.signedOut], [1, 0]);
+  const [row] = db.all("SELECT changes FROM activity WHERE action = 'lockdown'");
+  assert.deepEqual(JSON.parse(row.changes).devices, [null, 0]);
 });

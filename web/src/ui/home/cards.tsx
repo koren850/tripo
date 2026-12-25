@@ -1,5 +1,5 @@
 // A trip on the home screen: as a card with its picture, or as a line in the lists further down.
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { lang, locale, t as tt, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Scene, colorOf } from "./Scene";
@@ -73,15 +73,42 @@ function Reach({ trip }: { trip: HomeItem }) {
   );
 }
 
-/** A trip of this phone. first: the large one on top. */
-export function TripCard({ trip, first, onMore }: { trip: HomeItem; first?: boolean; onMore?: () => void }) {
+/** Where a press on a trip leads. The host opens one they aren't in with a request (onOpen); its address does the same, for
+ *  a new tab. Null: it can't be opened. */
+function linkTo(trip: HomeItem, onOpen?: () => void) {
+  if (!trip.slug || trip.status === "deleted") return null;
+  if (!trip.elsewhere) return { href: `/${trip.slug}/` };
+  return {
+    href: `/#open/${trip.id}`,
+    onClick: (e: MouseEvent) => {
+      if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      onOpen();
+    },
+  };
+}
+
+/** A trip as a card. first: the large one on top. onOpen: for one that the host isn't in. busy: it is being opened. */
+export function TripCard({
+  trip,
+  first,
+  busy,
+  onOpen,
+  onMore,
+}: {
+  trip: HomeItem;
+  first?: boolean;
+  busy?: boolean;
+  onOpen?: () => void;
+  onMore?: () => void;
+}) {
   const t = useT();
   const time = whenText(trip);
   const name = nameOf(trip);
   const facts = factsOf(trip);
   return (
-    <li className={`tcard${first ? " first" : ""}`} data-trip={trip.id}>
-      <a href={trip.slug ? `/${trip.slug}/` : undefined}>
+    <li className={`tcard${first ? " first" : ""}`} data-trip={trip.id} aria-busy={busy}>
+      <a {...linkTo(trip, onOpen)}>
         <Scene kind={trip.preset} color={colorOf(trip)} />
         <span className="tbody">
           {time && <span className={`tbadge${time.now ? " now" : ""}`}>{time.text}</span>}
@@ -90,7 +117,13 @@ export function TripCard({ trip, first, onMore }: { trip: HomeItem; first?: bool
           </b>
           {facts && <span className="tfacts">{facts}</span>}
           <span className="tmeta">
-            <Reach trip={trip} />
+            {busy ? (
+              t("Opening…")
+            ) : trip.elsewhere ? (
+              t("You’re not in it. Open it as the admin")
+            ) : (
+              <Reach trip={trip} />
+            )}
           </span>
         </span>
       </a>
@@ -99,15 +132,20 @@ export function TripCard({ trip, first, onMore }: { trip: HomeItem; first?: bool
   );
 }
 
-/** A trip in one line. It opens the trip, if this device is in it and it is still there. */
+/** A trip in one line. It opens the trip, unless it is deleted. onOpen: for one that the host isn't in. busy: it is being
+ *  opened. */
 export function TripLine({
   trip,
   note,
+  busy,
+  onOpen,
   onMore,
   children,
 }: {
   trip: HomeItem;
   note?: ReactNode;
+  busy?: boolean;
+  onOpen?: () => void;
   onMore?: () => void;
   children?: ReactNode;
 }) {
@@ -118,14 +156,14 @@ export function TripLine({
         <b>
           <bdi>{nameOf(trip)}</bdi>
         </b>
-        {note && <small>{note}</small>}
+        {(busy || note) && <small>{busy ? tt("Opening…") : note}</small>}
       </span>
     </>
   );
-  const opens = trip.slug && !trip.elsewhere && trip.status !== "deleted";
+  const link = linkTo(trip, onOpen);
   return (
-    <li className="tline" data-trip={trip.id}>
-      {opens ? <a href={`/${trip.slug}/`}>{inner}</a> : <div>{inner}</div>}
+    <li className="tline" data-trip={trip.id} aria-busy={busy}>
+      {link ? <a {...link}>{inner}</a> : <div>{inner}</div>}
       {children}
       {onMore && <MoreButton name={nameOf(trip)} onClick={onMore} />}
     </li>

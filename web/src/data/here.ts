@@ -116,7 +116,16 @@ export type MyTrip = {
   local?: Record<string, { title?: string; city?: string }>;
   role?: string;
   person?: string;
+  visiting?: boolean; // the host looks at it, and isn't one of its people
 };
+/** Whether the host only looks at the trip on screen, as this device noted it (noteVisit in ui/home/api.ts). */
+export function isVisitHere(): boolean {
+  try {
+    return !!JSON.parse(local.get("card") || "{}").visiting;
+  } catch {
+    return false;
+  }
+}
 /** The trips this device is signed in to; null without a connection. */
 export async function myTrips(): Promise<MyTrip[] | null> {
   try {

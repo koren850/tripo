@@ -113,7 +113,7 @@ const SCENES: Record<string, ReactNode> = {
 const MAP = (
   <>
     <path className="s2" d="M40 40l80-18v112l-80 18zM200 40l80-18v112l-80 18z" />
-    <path className="s1" d="M120 22l80 18v112l-80-18z" />
+    <path className="s3" d="M120 22l80 18v112l-80-18z" />
     <path
       className="s0"
       d="M40 100c30-18 50 6 80-6v14c-30 12-50-12-80 6zM200 62c24 14 50-10 80-2v14c-30-8-56 16-80 2z"

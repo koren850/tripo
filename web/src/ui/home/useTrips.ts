@@ -5,7 +5,7 @@ import type { Host } from "../people";
 import { loadTrips, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
 import { byDate } from "./when";
 
-/** A trip on the home screen. elsewhere: the host isn't in it on this device. */
+/** A trip on the home screen. elsewhere: the host isn't one of its people on this device, though perhaps looking at it. */
 export type HomeItem = HomeTrip & { deleted_at?: number | null; elsewhere?: boolean };
 
 /** A trip that is on this phone and also in the site's list: what this phone knows, and the rest from the site. */
@@ -18,10 +18,12 @@ const withSite = (mine: HomeItem, onSite: SiteTrip): HomeItem => ({
 
 /** The lists of the screen. onSite: the host's, null for anyone else. */
 function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
-  const byId = new Map<string, HomeItem>(onPhone.map((trip) => [trip.id, trip]));
+  const visits = new Map(onPhone.filter((trip) => trip.visiting).map((trip) => [trip.id, trip]));
+  const byId = new Map<string, HomeItem>(onPhone.filter((trip) => !trip.visiting).map((trip) => [trip.id, trip]));
   for (const trip of onSite || []) {
     const mine = byId.get(trip.id);
-    byId.set(trip.id, mine && trip.status !== "deleted" ? withSite(mine, trip) : { ...trip, elsewhere: true });
+    const elsewhere = { ...visits.get(trip.id), ...trip, elsewhere: true }; // (of a visit more is known than its name)
+    byId.set(trip.id, mine && trip.status !== "deleted" ? withSite(mine, trip) : elsewhere);
   }
   const all = [...byId.values()];
   const open = all.filter((trip) => trip.status === "active" || trip.status === "unavailable");
@@ -72,6 +74,8 @@ export function useTrips(host: Host, isHost: boolean) {
     answer,
     here,
     lists,
+    /** Whether the host's list of all trips has come. */
+    hasSite: !!onSite,
     siteFailed,
     load,
     loadSite,

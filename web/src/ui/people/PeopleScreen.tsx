@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
+import { isVisitor } from "../../lib/roster";
+import { Visiting } from "./Visiting";
 import { t as tt, tn, useT } from "../../i18n";
 import { peopleApi, tripKeys, type Allow, type Me, type Person } from "./api";
 import { Assistants } from "./Assistants";
@@ -32,6 +34,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
   const t = useT();
   const tick = useApp((s) => s.peopleTick);
   const owner = me.role === "owner";
+  const visiting = isVisitor(me.id);
   const keys = useMemo(() => tripKeys(tripId), [tripId]);
   const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));
   const onFocus = useFocusAfterRow(list, "invitePerson");
@@ -63,6 +66,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
           <PasskeyCard need={me.passkey} tripId={tripId} onDone={changed} />
         </section>
       )}
+      {visiting && <Visiting />}
       {failed && (
         <div className="row pfailed">
           <Wrong text={failed} />
@@ -105,11 +109,12 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
         ),
       )}
       {list && !owner && <p className="small">{t("Only owners can invite people and change what they can do.")}</p>}
+      {list && !visiting && <p className="small">{t("Whoever runs this site can open this trip too.")}</p>}
       {owner && list && <GroupLink tripId={tripId} tick={got} changed={changed} />}
-      <ThisDevice tripId={tripId} me={me} onLeft={onLeft} />
+      {!visiting && <ThisDevice tripId={tripId} me={me} onLeft={onLeft} />}
       {owner && list && (
         <>
-          <Passkeys keys={keys} />
+          {!visiting && <Passkeys keys={keys} />}
           <Assistants
             tripId={tripId}
             list={here.filter((p) => p.role === "assistant")}

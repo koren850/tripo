@@ -139,7 +139,7 @@ both.
 | `/<slug>/` | The trip |
 | `/<slug>/#place/<id>` | One place (`web/src/lib/placelink.ts`) |
 | `/<slug>/#settings` | The settings (`web/src/App.tsx`) |
-| `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
+| `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#join/<id>`, `#open/<id>`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
 
 **The back button.** While a screen other than the list is open, or the menu, the search or the filters over the list
 (`inside` in `web/src/data/store.ts`), there is one more entry in the browser's history, with `history.state.pt = 1`.

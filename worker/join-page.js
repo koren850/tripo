@@ -24,6 +24,7 @@ export const SERVER_KEYS = [
   "You’re signed in on as many devices as allowed",
   "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works.",
   "This browser doesn’t keep the sign-in. Allow cookies for this site, or open the link in another browser. The link still works.",
+  "Whoever runs this site can open this trip too.",
 ];
 const [
   JOIN,
@@ -40,6 +41,7 @@ const [
   FULL,
   FULL_HOW,
   COOKIES_BLOCKED,
+  HOST_SEES,
 ] = SERVER_KEYS;
 /** What can be wrong with the name that was typed. */
 export const NAME_PROBLEMS = { taken: TAKEN, bad: BAD_NAME };
@@ -114,6 +116,7 @@ function inviteBody(db, lang, t, { invite, problem, typed }) {
     `<input type="hidden" name="${TEST_FIELD}" value="1">`,
     person ? "" : nameField,
     `<button>${t(JOIN)}</button></form>`,
+    `<p style="margin:16px 0 0;font-size:14px;text-align:center">${t(HOST_SEES)}</p>`,
   ].join("");
 }
 

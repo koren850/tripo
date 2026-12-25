@@ -4,9 +4,9 @@
 import { fail } from "../../lib/schema.js";
 import { DAY_MS } from "../../lib/util.js";
 import { randomText } from "../tokens.js";
-import { ACCESS_DAYS, logAccess } from "./access-log.js";
+import { ACCESS_DAYS, HOST, logAccess } from "./access-log.js";
 import { setMeta } from "./db.js";
-import { IMPORT, personOf } from "./people.js";
+import { HOST_PERSON, IMPORT, personOf } from "./people.js";
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
  * @typedef {import("../../lib/schema.js").Failure} Failure
@@ -23,7 +23,7 @@ import { IMPORT, personOf } from "./people.js";
  */
 export function sessionOf(db, id) {
   const session = /** @type {any} */ (db.all("SELECT * FROM sessions WHERE id = ? AND revoked_at IS NULL", id)[0]);
-  const person = session && personOf(db, session.person_id);
+  const person = session && (session.person_id === HOST.id ? HOST_PERSON : personOf(db, session.person_id));
   return person ? { session, person } : null;
 }
 
@@ -63,6 +63,12 @@ export function deviceName(userAgent) {
  * @returns {string[]} the sessions that ended
  */
 export function openSession(db, { person, hash, device, here, now, passkeyAt = null, enroll = 0 }) {
+  insertSession(db, { person, hash, device, now, passkeyAt, enroll });
+  logAccess(db, { now, by: person, action: "signin", person, changes: { device: [device, null] } });
+  return here ? endSessions(db, here.person.id, now, { sessionId: here.session.id }) : [];
+}
+/** Write a new session down. */
+function insertSession(db, { person, hash, device, now, passkeyAt = null, enroll = 0 }) {
   db.run(
     `INSERT INTO sessions (id, token_hash, person_id, device, created_at, last_seen, passkey_at, enroll)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -75,9 +81,48 @@ export function openSession(db, { person, hash, device, here, now, passkeyAt = n
     passkeyAt,
     enroll,
   );
-  logAccess(db, { now, by: person, action: "signin", person, changes: { device: [device, null] } });
-  return here ? endSessions(db, here.person.id, now, { sessionId: here.session.id }) : [];
 }
+
+/* ---------- the host, without being in the trip ---------- */
+/** How long the host can look at a trip before the site asks again whether they still are its host. */
+export const HOST_VISIT_MS = DAY_MS / 2;
+/**
+ * The host opens this trip on this device, without joining it: with an owner's rights, for HOST_VISIT_MS. Opened again,
+ * the time starts again and the last passkey check is the newer one; the device keeps its session. Not in the trip's
+ * history, because it changes nothing; the host's own log has it. What the host changes here stands in the history.
+ * @param {DB} db @param {{here: SignedIn | null, hash: string, device: string, now: number, passkeyAt: number}} o
+ * @returns {{as: "person" | "host", isNew: boolean}} "person": this device is in the trip already, and stays that
+ */
+export function openHostVisit(db, { here, hash, device, now, passkeyAt }) {
+  if (here && here.person.id !== HOST.id) return { as: "person", isNew: false };
+  if (here) {
+    db.run(
+      "UPDATE sessions SET passkey_at = ?, created_at = ?, last_seen = ? WHERE id = ?",
+      passkeyAt,
+      now,
+      now,
+      here.session.id,
+    );
+    return { as: "host", isNew: false };
+  }
+  insertSession(db, { person: HOST_PERSON, hash, device, now, passkeyAt });
+  return { as: "host", isNew: true };
+}
+
+/**
+ * End the host's visits that are over (HOST_VISIT_MS). Returns their ids.
+ * @param {DB} db @param {number} now @returns {string[]}
+ */
+export const endOldHostVisits = (db, now) =>
+  db
+    .all(
+      `UPDATE sessions SET revoked_at = ?1 WHERE person_id = ?2 AND revoked_at IS NULL AND created_at < ?3
+       RETURNING id`,
+      now,
+      HOST.id,
+      now - HOST_VISIT_MS,
+    )
+    .map((session) => /** @type {string} */ (session.id));
 
 /**
  * Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks and sign-ins in the
@@ -174,11 +219,12 @@ function nameOfDevice(db, personId, sessionId) {
 export function signOutEveryone(db, { by, now, except = "", assistants = false }) {
   return db.tx(() => {
     const ended = db.all(
-      "UPDATE sessions SET revoked_at = ?, enroll = 0 WHERE revoked_at IS NULL AND id != ? RETURNING id",
+      "UPDATE sessions SET revoked_at = ?, enroll = 0 WHERE revoked_at IS NULL AND id != ? RETURNING id, person_id",
       now,
       except,
     );
     const sids = ended.map((session) => /** @type {string} */ (session.id));
+    const signedOut = ended.filter((session) => session.person_id !== HOST.id).length; // nobody is told of the host's visit
     db.run("UPDATE invites SET revoked_at = ? WHERE revoked_at IS NULL", now);
     if (assistants) db.run("UPDATE people SET token_hash = NULL WHERE role = 'assistant'");
     setMeta(db, IMPORT, null);
@@ -187,9 +233,9 @@ export function signOutEveryone(db, { by, now, except = "", assistants = false }
       by,
       action: "lockdown",
       person: { id: "all", name: "everyone" },
-      changes: { devices: [null, sids.length] },
+      changes: { devices: [null, signedOut] },
     });
-    return { ok: true, sids };
+    return { ok: true, sids, signedOut };
   });
 }
 

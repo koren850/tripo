@@ -54,10 +54,12 @@ function OpenMeet(props: { m: Meet; onRemoving: (yes: boolean) => void; leaveLat
       visit.current = false;
     };
   }, []);
+  const [busy, setBusy] = useState(false);
   const remove = async () => {
     const { toast } = useApp.getState();
     const leave = leaveLater();
     onRemoving(true);
+    setBusy(true);
     try {
       await meet.remove(m.id);
       toast(t("Removed"));
@@ -65,6 +67,7 @@ function OpenMeet(props: { m: Meet; onRemoving: (yes: boolean) => void; leaveLat
     } catch {
       toast(t("That didn’t work. Try again."));
       if (visit.current) onRemoving(false);
+      setBusy(false);
     }
   };
   return (
@@ -92,7 +95,7 @@ function OpenMeet(props: { m: Meet; onRemoving: (yes: boolean) => void; leaveLat
           {t("Show on map")}
         </button>
         {(mine || owner) && (
-          <button className="btn danger" onClick={remove}>
+          <button className="btn danger" disabled={busy} onClick={remove}>
             {t("Remove")}
           </button>
         )}

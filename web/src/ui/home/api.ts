@@ -86,11 +86,18 @@ const saved = (id: string): Partial<MyTrip> => {
     return {};
   }
 };
+/** Note whether the host only looks at this trip here: it is not one of their own then (tripsHere). */
+export const noteVisit = (id: string, visiting: boolean) => {
+  try {
+    localStorage.setItem(CARD(id), JSON.stringify({ ...saved(id), visiting }));
+  } catch {}
+};
 /** What is known here without asking anyone. */
 export const tripsHere = (): HomeTrip[] =>
-  Object.entries(known()).flatMap(([id, k]) =>
-    k.slug ? [{ status: "active", ...saved(id), id, slug: k.slug, name: k.name || k.slug }] : [],
-  );
+  Object.entries(known()).flatMap(([id, k]) => {
+    const card = saved(id);
+    return k.slug && !card.visiting ? [{ status: "active", ...card, id, slug: k.slug, name: k.name || k.slug }] : [];
+  });
 
 async function offlineOf(list: MyTrip[]): Promise<HomeTrip[]> {
   return Promise.all(
@@ -122,10 +129,10 @@ export async function loadTrips(): Promise<{ online: boolean; trips: HomeTrip[] 
     if (!x.slug) continue;
     remember(x.id, x.slug, x.name);
     try {
-      const { city, start, end, color, preset, local, role, person, status } = x;
+      const { city, start, end, color, preset, local, role, person, status, visiting } = x;
       localStorage.setItem(
         CARD(x.id),
-        JSON.stringify({ city, start, end, color, preset, local, role, person, status }),
+        JSON.stringify({ city, start, end, color, preset, local, role, person, status, visiting }),
       );
     } catch {}
     out.push(x);

@@ -188,7 +188,7 @@ export function Passkeys({ keys, host }: { keys: KeyApi; host?: boolean }) {
                   "This passkey will stop working here. Delete it from that device’s passwords too, so that it isn’t offered any more.",
                 )}{" "}
                 {host
-                  ? t("Your other devices are signed out as host.")
+                  ? t("Your other devices are signed out as admin.")
                   : t("Your devices stay signed in. To sign one out, open your own name in the list of people.")}
               </ConfirmBox>
             )}

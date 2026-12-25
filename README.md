@@ -199,7 +199,7 @@ code uses, not from trying every old phone.
 ## Privacy and security
 - Your trips are on your own Cloudflare account, and the makers of this app never see them. No ads, no tracking, no
   statistics.
-- Only people you invited can open a trip. A stranger who guesses its address gets the same page as for a trip that
+- Only people you invited, and whoever runs the site, can open a trip. A stranger who guesses its address gets the same page as for a trip that
   doesn't exist.
 - Invitations work once and expire. Owners sign in with a passkey, and are asked for it again before anything serious.
 - Two outside services are asked by each phone: OpenFreeMap for the map you look at, and Photon for places you search.

@@ -5,7 +5,7 @@
 import { isLangCode } from "../../lib/shared.js";
 import { answer } from "../http.js";
 import { getMeta } from "../trip/db.js";
-import { passkeyNeed } from "../trip/people.js";
+import { langOf, passkeyNeed } from "../trip/people.js";
 import { read } from "../trip/store.js";
 
 const wholeNumber = (text) => (/^\d{1,15}$/.test(text || "") ? Number(text) : 0);
@@ -29,11 +29,11 @@ function docs(req, { db, actor, now }) {
   const rows = /** @type {any[]} */ (
     db.all("SELECT col, id, data, version, seq, deleted FROM docs WHERE seq > ? ORDER BY seq", since)
   );
-  const saved = /** @type {any} */ (db.all("SELECT lang FROM people WHERE id = ?", actor.id)[0])?.lang;
+  const saved = langOf(db, actor.id);
   const roster = db.all(
     "SELECT id, name FROM people WHERE revoked_at IS NULL AND role != 'assistant' ORDER BY created_at, id",
   );
-  const ownLang = saved && read(db, "i18n", saved) ? saved : "en"; // a language the trip no longer has → English
+  const ownLang = read(db, "i18n", saved) ? saved : "en"; // a language the trip no longer has → English
   const passkey = passkeyNeed(db, actor, now);
   // the app speaks of assistants only when one can read along
   const hasAssistant =

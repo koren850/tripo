@@ -312,6 +312,105 @@ test("the host lets an owner back in", async () => {
   says(await host.post("/api/trips/nosuchtrip/owner-link"), 404, "not_found");
 });
 
+test("the host opens a trip without being in it, and nobody there sees them", async () => {
+  const t = await newTrip(host, { name: "Seen from outside" });
+  const mia = await addPerson(t, "Mia", "viewer");
+  const visit = await host.post(`/api/trips/${t.id}/visit`);
+  assert.deepEqual(ok(visit), { id: t.id, slug: t.slug, as: "host" });
+  assert.match(visit.headers.getSetCookie().join(), new RegExp(`^__Host-tm_${t.id}=.*Secure; HttpOnly; SameSite=Lax`));
+  assert.equal(ok(await host.post(`/api/trips/${t.id}/visit`)).as, "host", "opened again: the same session goes on");
+  assert.equal((await host.post(`/api/trips/${t.id}/visit`)).headers.getSetCookie().length, 0);
+
+  // with an owner's rights, also the ones that ask for the passkey again
+  assert.deepEqual(ok(await t.api(host, "GET", "docs")).me, { id: "host", name: "host", role: "owner" });
+  ok(await t.api(host, "PUT", "doc/places/by-host", { name: "Kiosk", cat: "food", lat: 38.7, lng: -9.1 }));
+  const added = ok(await t.api(host, "POST", "people", { name: "Zoe", role: "owner" }));
+  ok(await t.api(host, "DELETE", `people/${added.person.id}`));
+  const listed = ok(await host.get("/api/me/trips")).trips.find((x) => x.id === t.id);
+  assert.equal(listed.visiting, true, "the home screen can tell a visit from a trip of theirs");
+
+  // nobody sees that they look; what they change stands in the history
+  for (const who of [t.owner, mia]) {
+    const docs = ok(await t.api(who, "GET", "docs"));
+    assert.deepEqual(docs.roster.map((p) => p.name).sort(), ["Anna", "Mia"]);
+    assert.ok(!JSON.stringify(ok(await t.api(who, "GET", "people"))).includes('"host"'));
+  }
+  const entries = ok(await t.api(t.owner, "GET", "activity"));
+  assert.ok(entries.some((e) => e.who_id === "host" && e.doc_id === "by-host"));
+  assert.ok(!entries.some((e) => e.who_id === "host" && e.action === "signin"));
+
+  // what belongs to one of its people isn't theirs: no way in that outlasts the visit
+  says(await t.api(host, "POST", "me/code"), 403, "forbidden");
+  for (const purpose of ["create", "confirm"])
+    says(await t.api(host, "POST", "passkeys/options", { purpose }), 403, "forbidden");
+  says(await t.api(host, "PUT", "doc/marks/by-host.host", { want: true }), 403, "read_only");
+  says(
+    await t.api(host, "POST", "import", { step: "begin", key: "a".repeat(64), last: 0, bytes: 0 }),
+    403,
+    "forbidden",
+  );
+  says(await t.api(host, "POST", "import/token"), 403, "forbidden");
+  for (const [method, path] of [
+    ["DELETE", "people/host"],
+    ["PATCH", "people/host"],
+    ["POST", "people/host/signout"],
+  ])
+    says(await t.api(t.owner, method, path, {}), 404, "not_found");
+
+  // a device that is in the trip already stays who it is
+  const both = phone();
+  ok(await signIn(both, host.key));
+  await join(both, ok(await t.api(t.owner, "POST", "invites", { role: "editor", max_uses: 2 })).join, "Bo");
+  assert.equal(ok(await both.post(`/api/trips/${t.id}/visit`)).as, "person");
+  assert.equal(ok(await t.api(both, "GET", "docs")).me.name, "Bo");
+  ok(await t.api(t.owner, "POST", "people/" + ok(await t.api(both, "GET", "docs")).me.id + "/signout"));
+
+  says(await host.post("/api/trips/nosuchtrip/visit"), 404, "not_found");
+  // on a page of the trip only the host's own passkey counts, and another one changes nothing on the device
+  const { challenge } = ok(await mia.post("/api/passkey/options", {}));
+  const response = t.owner.key.get({ challenge }, { userHandle: t.owner.key.handle });
+  says(await mia.post("/api/passkey", { response, host: true }), 403, "forbidden");
+  assert.equal(ok(await t.api(mia, "GET", "docs")).me.name, "Mia");
+  // a deleted trip can be brought back, so the visits end there too
+  const gone = await newTrip(host, { name: "In the trash" });
+  ok(await host.post(`/api/trips/${gone.id}/visit`));
+  ok(await host.call("DELETE", `/api/trips/${gone.id}`));
+  ok(await both.call("DELETE", "/api/host")); // signing out as the host ends the visits, on every device
+  let answered;
+  for (let i = 0; i < 50 && answered !== 401; i++) answered = (await t.api(host, "GET", "docs")).status;
+  assert.equal(answered, 401);
+  await signIn(both, host.key);
+  ok(await both.call("PATCH", `/api/trips/${gone.id}`, { status: "active" }));
+  says(await gone.api(host, "GET", "docs"), 401, "unauthorized");
+});
+
+test("the host joins a trip as one of its owners, and nobody loses anything", async () => {
+  const t = await newTrip(host, { name: "Joined" });
+  ok(await host.post(`/api/trips/${t.id}/visit`));
+  says(await host.post(`/api/trips/${t.id}/join-link`, { name: "Anna" }), 409, "exists");
+  says(await host.post(`/api/trips/${t.id}/join-link`, { name: "" }), 400, "invalid_field");
+  const r = ok(await host.post(`/api/trips/${t.id}/join-link`, { name: "Hana" }));
+  await join(host, r.join); // from the visit into the trip, on the same device
+  assert.deepEqual(ok(await t.api(host, "GET", "docs")).me, {
+    id: r.person.id,
+    name: "Hana",
+    role: "viewer",
+    passkey: "create",
+  });
+  await createPasskey(host, `/t/${t.id}/api`);
+  assert.equal(ok(await t.api(host, "GET", "docs")).me.role, "owner");
+  assert.equal(ok(await t.api(t.owner, "GET", "docs")).me.role, "owner", "the owner is still in, with their passkey");
+  const people = ok(await t.api(t.owner, "GET", "people"));
+  assert.deepEqual(people.map((p) => [p.name, p.role]).sort(), [
+    ["Anna", "owner"],
+    ["Hana", "owner"],
+  ]);
+  const entries = ok(await t.api(t.owner, "GET", "activity"));
+  assert.ok(entries.some((e) => e.who_id === "host" && e.action === "invite" && e.name === "Hana"));
+  ok(await host.call("PATCH", `/api/trips/${t.id}`, { status: "archived" }));
+  says(await host.post(`/api/trips/${t.id}/join-link`, { name: "Hana 2" }), 403, "read_only");
+});
+
 test("an invitation works once, a group link until it is full, and neither when opened, ended or on another trip", async () => {
   const t = await newTrip(host, { name: "Invitations" });
   const { join: link } = ok(await t.api(t.owner, "POST", "people", { name: "Cleo", role: "editor" }));

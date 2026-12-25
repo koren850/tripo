@@ -2,7 +2,9 @@
 // history or (owners) the settings, and the way to the other trips.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
-import { useGroup } from "../../lib/roster";
+import { SNAP, isWide } from "../../lib/layout";
+import { hasStart } from "../../lib/places";
+import { useGroup, useMayNote, useVisiting } from "../../lib/roster";
 import { useT } from "../../i18n";
 import { Icon, type IconName } from "../icons";
 
@@ -24,9 +26,11 @@ export function TripMenu() {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role);
+  const canNote = useMayNote();
   const homeId = useApp((s) => s.homeId);
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
+  const visiting = useVisiting();
   const owner = role === "owner";
   useLayoutEffect(() => {
     if (!open) return;
@@ -98,10 +102,15 @@ export function TripMenu() {
       <div className="menu" id="tripMenu" hidden={!open}>
         {item("homeBtn", "home", t("Where I stay"), () => {
           if (homeId && s().places.has(homeId)) s().openDetail(homeId);
-          else dispatchEvent(new Event("map:home"));
+          else {
+            // the drawer may cover the map that this moves
+            if (!isWide()) s().setSnap(SNAP.closed);
+            dispatchEvent(new Event("map:home"));
+            if (!hasStart()) s().toast(t("Nobody has added where you stay yet."));
+          }
         })}
         {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
-        {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
+        {group && !visiting && canNote && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
         {item("menuPeople", "people", t("People"), () => s().openPeople("list"))}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner &&

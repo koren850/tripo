@@ -288,7 +288,7 @@ The host runs the site and makes its trips. More: [OPERATIONS.md](OPERATIONS.md#
 
 ### Sign in as the host
 Open your address with `/setup` at the end and press **Sign in with your passkey**. If your device offers several, take the
-one called *Host*; the others open a trip. Bookmark the page: none for visitors links to it, on purpose.
+one called *Admin* (*Host*, if you made it before that name changed); the others open a trip. Bookmark the page: none for visitors links to it, on purpose.
 
 ### Make a trip
 **New trip** on the page with all your trips. It asks where, when, what kind of trip, and your name. Then you create a passkey
@@ -302,13 +302,22 @@ for this trip. Someone else goes, not you? Tick **Someone else will own this tri
 </p>
 <p align="center"><sub>Making a trip: four questions, a passkey, and the map is there</sub></p>
 
+### Open any trip, or join it
+Press a trip on the page with all trips. You need not be in it: you can look around and manage it like an owner, and its
+people don't see you there. What you change stands in its history, as *The site's admin*.
+
+**Going along?** Press **Join the trip** on top of its list, type your name, and create a passkey for this
+trip. Then you are one of its owners. Everybody sees you among the people, and you can say where you want to go. Nobody loses anything.
+
+**Admin**, at the top of the page with all trips, is your own page: every trip, your passkeys, and what happened lately.
+
 ### Archive, delete, help an owner
 The ⋯ button beside a trip on the page with all trips.
 - **Archive: keep it, change nothing:** everyone can still look. **Make it active again** ends that.
 - **Delete…** For 30 days you can **Bring back** the trip, at the end of the same page. Then it is erased for good.
-- **The owner can’t get in** makes an invitation for an owner who lost their passkey.
+- **Let the owner back in** makes an invitation for an owner who lost their passkey.
 
 <p align="center">
-  <img src="shots/host-menu-phone.webp" width="240" alt="The menu of a trip on the page with all trips: Settings, Copy as a new trip, Export as a file, Archive, The owner can’t get in, Delete">
+  <img src="shots/host-menu-phone.webp" width="240" alt="The menu of a trip on the page with all trips: Settings, Copy as a new trip, Export as a file, Archive, Let the owner back in, Delete">
 </p>
 <p align="center"><sub>The ⋯ button beside a trip, as the host sees it</sub></p>
