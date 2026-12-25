@@ -50,6 +50,11 @@ Mixed trips (a city plus a few hikes, a road trip with beaches): start from the 
 missing under Settings → Categories and filters, or with `update_trip_config`.
 
 ## 2. Shape the categories
+<p align="center">
+  <img src="shots/shape-phone.webp" width="760" alt="Settings, Categories and filters, in three parts: the categories of a hiking trip with their icons and colours, the place field Difficulty with its options Easy, Moderate and Hard, and the quick filters, of which Easy is the first">
+</p>
+<p align="center"><sub>A hiking trip under <b>Settings</b> → <b>Categories and filters</b>: its categories (this section), its <a href="#3-place-fields-the-facts-people-compare">place fields</a> and its <a href="#4-filters">filters</a></sub></p>
+
 Rules that make the map easy to use:
 - **5–8 categories**, each a different *decision* ("where do we eat", "which hike"), not a different noun. Up to 24 can
   be shown, but more than ~10 chips crowds the phone.

@@ -5,6 +5,7 @@ as they are in the English app. **⋯** is the round button at the top of the li
 
 | | |
 |---|---|
+| **First:** | [Watch the tour](#the-tour) |
 | **Join:** | [Open your invitation](#open-your-invitation) · [Put it on your home screen](#put-it-on-your-home-screen) |
 | **Look around:** | [The map and the list](#the-map-and-the-list) · [Find something](#find-something) · [Read a place](#read-a-place) · [Your language](#your-language) |
 | **Choose together:** | [Want to go](#say-what-you-want-to-see) · [Done](#tick-it-off) · [Notes](#leave-a-note) · [Meet](#say-where-to-meet) |
@@ -15,6 +16,27 @@ as they are in the English app. **⋯** is the round button at the top of the li
 | **For the host:** | [Sign in](#sign-in-as-the-host) · [Make a trip](#make-a-trip) · [Archive, delete, help an owner](#archive-delete-help-an-owner) |
 
 Something is wrong? [What you see, and what to do](NEW-TRIP.md#when-something-goes-wrong).
+
+## The tour
+<p align="center">
+  <a href="shots/tour.mp4"><img src="shots/tour-still.webp" width="640" alt="The first picture of the film: a phone with the map of an invented trip to Lisbon, and beside it the words The whole trip on one map"></a>
+</p>
+<p align="center"><b><a href="shots/tour.mp4">▶ Watch it</a></b>, one minute, without sound</p>
+
+<details>
+<summary>The same in words</summary>
+
+1. **Joining.** A friend opens the link and presses **Join the trip**. The map of the whole trip is there. No app store, no
+   account.
+2. **A place.** How far it is, when it opens, who wants to go, and a tip.
+3. **It rains?** The filter **Indoor** leaves only what is indoors, in the list and on the map.
+4. **Adding a place.** **+**, a link from Google Maps, a category, **Save**. It is on everyone's map.
+5. **Always the same.** Ben marks a place as done, and Mia's phone shows it without a touch.
+6. **No signal.** The map was saved on Wi-Fi. Without a connection it is still there, and what is changed waits on the
+   phone. Back online it is sent by itself.
+7. **An assistant.** Claude has added a vegetarian lunch. What it adds is marked, and can be undone.
+8. **At home.** The same trip on a laptop, with the list beside the map.
+</details>
 
 ## Join
 
@@ -76,6 +98,11 @@ It then opens like an app.
 ### Your language
 **⋯** → **Trip info**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
 it missing? An owner can add it ([how](HOW-TO.md#languages)).
+
+<p align="center">
+  <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner types he and the name of Hebrew, and presses Add language. A friend chooses Hebrew under Trip info. Then the list of places is in Hebrew and runs from right to left">
+</p>
+<p align="center"><sub>Adding a language, choosing it, and the app in Hebrew. Names and notes stay as they were written until someone translates them</sub></p>
 
 ## Choose together
 You see only **Directions** and **Share** on a place? Then you can only view this trip. Ask an owner for more.
