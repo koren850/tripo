@@ -136,7 +136,7 @@ The list of first steps in the app leads you through it. Each is a section with 
 | "1 change not saved" | Someone changed the same text, or you may no longer edit. Press it. Your version is kept there: copy it, or press **Use mine instead** |
 | "Someone else changed this while you were editing" | Two owners changed the same setting. Nothing was overwritten: choose **Save mine** or **Take theirs** |
 | **This trip isn’t complete yet** | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses **Start with an empty trip** ([more](OPERATIONS.md#backups)) |
-| "This trip has no space left" | An owner makes room: **Settings** → **Numbers and storage** → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
+| "This trip has no space left" | An owner makes room: **Settings** → **Stats and storage** → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
 | Everything stops with an error until the next day | The free plan's daily limit was reached ([limits](OPERATIONS.md#free-plan-limits)). It starts again at 00:00 UTC. Phones go on with their own copy |
 | Parts of the app are in English | Those texts are not translated yet: [Languages](HOW-TO.md#languages) |
 

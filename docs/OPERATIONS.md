@@ -85,7 +85,7 @@ Cloudflare keeps the data safe, but not from mistakes, or from an account that g
   `node scripts/import-trip.mjs <site> --cancel <token file>`.
 
 ## A trip that is full
-**Settings** → **Numbers and storage** shows how much of its 250 MB a trip uses. A full trip first drops the oldest versions
+**Settings** → **Stats and storage** shows how much of its 250 MB a trip uses. A full trip first drops the oldest versions
 in its history by itself. When that is not enough, nothing can be added until an owner presses **Make room…** there,
 which asks for the passkey. It removes for good: deleted places, all older versions, and the photos only they show. What
 is on the map stays, and so does the list of who changed what. Export the trip first if you may want something back.
@@ -110,7 +110,7 @@ Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)):
 | 100,000 Worker requests, 100,000 object requests | Opening a trip: a few. A new phone also fetches the photos, many in one request. Pages and code files cost nothing |
 | 13,000 GB-s of object time | An object counts while it works, and sleeps while phones are only connected |
 | 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: not several of them in one day |
-| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under **Settings** → **Numbers and storage**. More: [a full trip](#a-trip-that-is-full) |
+| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under **Settings** → **Stats and storage**. More: [a full trip](#a-trip-that-is-full) |
 
 So that one phone or assistant can't use up a day for everyone, each may only do so much in a minute and in a day
 (`RATES`): [all limits of the app](CONTRACTS.md#limits).

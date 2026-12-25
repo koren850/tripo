@@ -269,7 +269,7 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
         />
       </label>
       <label>
-        {isStay ? t("About this place") : t("What is it")}
+        {isStay ? t("About this place") : t("Description")}
         <textarea
           id="f-about"
           dir={textDir(form.about)}

@@ -68,9 +68,9 @@ await A.has("#tripSettings");
 await B.has("#tripSettings");
 await B.p.locator("#tripSettings input").nth(1).fill("Porto");
 await A.p.fill("#tripSettings input", "Named by A");
-await A.click("#tripSettings button.primary");
+await A.click("#tripSave");
 await until(async () => (await config()).title === "Named by A");
-await B.click("#tripSettings button.primary");
+await B.click("#tripSave");
 ok(
   "two fields of the form by two owners: both are saved",
   (await until(async () => (await config()).city === "Porto")) && (await config()).title === "Named by A",

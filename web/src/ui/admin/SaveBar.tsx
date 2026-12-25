@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Wrong } from "../people/ui";
 
-/** problem: why it wasn't saved, said beside the button, where one looks. children: more buttons. */
+/** problem: why it wasn't saved, said beside the button, where one looks. onSave: left out in a <form>, which the button then
+ *  sends (so does Enter). children: more buttons. */
 export const SaveBar = ({
   id,
   label,
@@ -16,12 +17,12 @@ export const SaveBar = ({
   label: string;
   problem?: string | null;
   busy: boolean;
-  onSave: () => void;
+  onSave?: () => void;
   children?: ReactNode;
 }) => (
   <div className="formbar savebar">
     <Wrong text={problem || null} />
-    <button type="button" className="btn primary" id={id} disabled={busy} onClick={onSave}>
+    <button type={onSave ? "button" : "submit"} className="btn primary" id={id} disabled={busy} onClick={onSave}>
       {label}
     </button>
     {children}

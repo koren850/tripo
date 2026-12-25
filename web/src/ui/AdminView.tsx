@@ -16,7 +16,7 @@ import CategoryEditor from "./CategoryEditor";
 import { About } from "./home/About";
 import { dates } from "./home/when";
 import { AreaSettings } from "./admin/Area";
-import { Danger } from "./admin/Danger";
+import { Danger, useIsHost } from "./admin/Danger";
 import { Devices } from "./admin/Devices";
 import { ExportScreen, ImportTrip, SettingsAsText } from "./admin/Files";
 import { Languages } from "./admin/Languages";
@@ -35,10 +35,10 @@ const TITLES: Record<Screen, string> = {
   people: tk("People"),
   online: tk("Devices"),
   history: tk("History"),
-  stats: tk("Numbers and storage"),
+  stats: tk("Stats and storage"),
   export: tk("Export"),
   import: tk("Bring in a trip"),
-  raw: tk("All settings as text"),
+  raw: tk("Advanced: edit as JSON"),
   danger: tk("Archive or delete"),
   about: tk("About and licences"),
 };
@@ -125,7 +125,9 @@ function Rows() {
   const t = useT();
   const now = useNow();
   const archived = useApp((s) => s.status === "archived");
+  const isHost = useIsHost();
   const unseen = useApp((s) => s.secUnseen); // refused sign-ins, in the history
+  const open = (screen: Screen) => useApp.setState({ adminTab: screen, cameBy: "menu" });
   const group = (title: string, rows: Screen[]) => (
     <section className="rows">
       <h3>{title}</h3>
@@ -136,7 +138,7 @@ function Rows() {
               type="button"
               id={`at-${screen}`}
               className={screen === "danger" ? "bad" : undefined}
-              onClick={() => useApp.setState({ adminTab: screen, cameBy: "menu" })}
+              onClick={() => open(screen)}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -169,13 +171,24 @@ function Rows() {
     <>
       {archived && (
         <p className="note" role="status">
-          {t("This trip is archived, so nothing can be changed. Make it active again under “Archive or delete”.")}
+          {isHost
+            ? t("This trip is archived, so nothing can be changed. Make it active again under “Archive or delete”.")
+            : t("This trip is archived, so nothing can be changed. Whoever runs this site can make it active again.")}
         </p>
       )}
       {group(t("The trip"), ["trip", "cover", "area", "look", "cats", "langs"])}
       {group(t("Who is on it"), ["people", "online"])}
-      {group(t("What it holds"), ["history", "stats", "export", "import", "raw"])}
-      {group(t("More"), ["danger", "about"])}
+      {group(t("What it holds"), ["history", "export"])}
+      {group(t("More"), isHost ? ["danger", "about"] : ["about"])}
+      {!isHost && (
+        <p className="small" id="askHost">
+          {t("Archive or delete this trip? Only whoever runs this site can: ask them.")}{" "}
+          <button type="button" className="linkbtn" id="at-danger" onClick={() => open("danger")}>
+            {t("That’s me")}
+          </button>
+        </p>
+      )}
+      {group(t("Advanced"), ["stats", "raw", "import"])}
       <p>
         <a className="btn" href="/#trips">
           {t("All your trips")}

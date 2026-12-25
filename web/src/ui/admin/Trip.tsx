@@ -7,14 +7,18 @@ import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { isStay, stayLabel } from "../../lib/places";
 import { localWithout } from "../../lib/trip";
-import { locale, t as tt, tn, useT } from "../../i18n";
+import { field, locale, t as tt, tn, useT } from "../../i18n";
 import { Problem, call } from "../people/api";
 import { Wrong, copy, useWork } from "../people/ui";
+import type { Found } from "../../lib/geocode";
+import { areaOf, outside } from "../home/area";
+import { Destination } from "../home/Destination";
 import { COLORS, Scene, colorOf } from "../home/Scene";
 import { DateFields } from "../home/NewTrip";
 import { dates, dayAfter, daysBetween } from "../home/when";
 import type { Data } from "./merge";
-import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
+import { Trouble, useAskBeforeLeaving, useChoices, useFields, useSave } from "./save";
+import { SaveBar } from "./SaveBar";
 
 /** A setting that is a text ("" when it isn't set). */
 const str = (value: unknown) => (typeof value === "string" ? value : "");
@@ -91,6 +95,52 @@ function ShiftStays({ by, onDone }: { by: number; onDone: () => void }) {
     </div>
   );
 }
+/** The map's area for a place that was found. */
+type NewArea = ReturnType<typeof areaOf>;
+/** A place was chosen for the trip: whether the map goes there too. Places that it would leave out are named. */
+function MoveMap({ area, on, onChange }: { area: NewArea; on: boolean; onChange: (on: boolean) => void }) {
+  const t = useT();
+  const places = useApp((s) => s.places);
+  const left = outside(places.values(), area.bounds);
+  return (
+    <div className="rollbox" id="moveMap">
+      <label className="check">
+        <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />{" "}
+        {t("Move the map there too")}
+      </label>
+      {left.length > 0 && (
+        <p className="small" role="status">
+          {tn(
+            left.length,
+            "{n} place lies outside this area, where the map doesn’t go:",
+            "{n} places lie outside this area, where the map doesn’t go:",
+          )}{" "}
+          {left
+            .slice(0, 3)
+            .map((p) => field(p, "name"))
+            .join(", ")}
+          {left.length > 3 ? "…" : ""}
+        </p>
+      )}
+    </div>
+  );
+}
+/** The place was typed, not chosen, so the map knows nothing of it. none: it has no area at all yet. */
+function MapStays({ none }: { none: boolean }) {
+  const t = useT();
+  return (
+    <div className="rollbox" role="status" id="mapStays">
+      <p>
+        {none ? t("The map has no area yet, so it shows the whole world.") : t("The map still shows the old place.")}
+      </p>
+      <div className="row">
+        <button type="button" className="btn small-btn" onClick={() => useApp.getState().openAdmin("area")}>
+          {none ? t("Choose where you’re going") : t("Move it to another place…")}
+        </button>
+      </div>
+    </div>
+  );
+}
 /** The name, city, dates and time zone of the trip. */
 export function Basics() {
   const t = useT();
@@ -101,13 +151,17 @@ export function Basics() {
     start: str(data.start),
     end: str(data.end),
     tz: str(data.tz),
+    area: null as NewArea | null, // of the place that was chosen, until it is saved
+    move: false, // the map goes there
   });
   const { form, setForm, sent, answered } = useFields(() => read(saving.data));
+  const [stays, setStays] = useState(false); // another place was saved, and the map didn't go there
   const [shift, setShift] = useState(0); // days that the trip's start has moved, and its stays not yet
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm({ ...form, [key]: e.target.value });
   const endsTooEarly = !!form.start && !!form.end && form.end < form.start;
-  useAskBeforeLeaving(differ(form, read(saving.data)));
+  const dirty = differ(form, read(saving.data));
+  useAskBeforeLeaving(dirty);
   // Names in other languages come before these two, so the old ones would stay for whoever reads the map in one of them.
   const gone = {
     title: orNull(form.title) !== orNull(str(saving.data.title)),
@@ -133,64 +187,77 @@ export function Basics() {
         start: orNull(form.start),
         end: orNull(form.end),
         tz: orNull(form.tz),
+        ...(form.area && form.move
+          ? { center: form.area.center, bounds: form.area.bounds, offline: form.area.offline || null }
+          : {}),
       },
       old ? { follows: (now) => ({ local: localWithout((now.local || {}) as LocalNames, gone) }) } : {},
     );
-    if (data) saved(data, was);
+    if (data) {
+      setStays(!!data.city && data.city !== was.city && !(form.area && form.move));
+      saved(data, was);
+    }
   };
+  const choosePlace = (found: Found) => {
+    const area = areaOf(found, saving.data.travel === "drive");
+    // Without an area the map shows the whole world: anything is better. Else not away from the trip's places by itself.
+    const move = !saving.data.bounds || !outside(useApp.getState().places.values(), area.bounds).length;
+    setForm({ ...form, city: found.name.slice(0, 60), area, move });
+  };
+  /** The settings that count after two people changed them at once, with the area that was chosen here, unless theirs won. */
+  const merged = (data: Data) => ({
+    ...read(data),
+    ...(form.move && !differ(data.bounds || {}, form.area!.bounds) ? { area: form.area, move: true } : {}),
+  });
   return (
-    <>
-      <form
-        className="form"
-        id="tripSettings"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!endsTooEarly) save();
-        }}
-      >
-        <label>
-          {t("Trip name")}
-          <input dir="auto" value={form.title} onChange={set("title")} maxLength={60} required />
-        </label>
-        <label>
-          {t("Place")}
-          <input
-            dir="auto"
-            value={form.city}
-            onChange={set("city")}
-            maxLength={60}
-            placeholder={t("A town, region or country")}
-          />
-        </label>
-        {old && <p className="small">{t("Its names in other languages go too: {names}.", { names: old })}</p>}
-        <DateFields start={form.start} end={form.end} onChange={(days) => setForm({ ...form, ...days })} />
-        <Wrong text={endsTooEarly ? t("The last day is before the first.") : null} />
-        <label>
-          {t("Time zone")}
-          <input
-            dir="ltr"
-            value={form.tz}
-            onChange={set("tz")}
-            list="zones"
-            placeholder="Europe/Lisbon"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-          <span className="small">{t("For the times in the history. Empty: that of each phone.")}</span>
-        </label>
-        <datalist id="zones">
-          {ZONES.map((zone) => (
-            <option key={zone} value={zone} />
-          ))}
-        </datalist>
-        <Trouble saving={saving} onData={(data, over) => (over ? saved(data, over) : answered(read(data)))} />
-        <button className="btn primary" disabled={saving.busy || endsTooEarly || !form.title.trim()}>
-          {t("Save")}
-        </button>
-      </form>
+    <form
+      className="form fill"
+      id="tripSettings"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!endsTooEarly) save();
+      }}
+    >
+      <label>
+        {t("Trip name")}
+        <input dir="auto" value={form.title} onChange={set("title")} maxLength={60} required />
+      </label>
+      <Destination
+        label={t("Place")}
+        start={form.city}
+        onType={(city) => setForm({ ...form, city, area: null, move: false })}
+        onPick={choosePlace}
+      />
+      {form.area && <MoveMap area={form.area} on={form.move} onChange={(move) => setForm({ ...form, move })} />}
+      {!form.area && !!saving.data.city && form.city === saving.data.city && (stays || !saving.data.bounds) && (
+        <MapStays none={!saving.data.bounds} />
+      )}
+      {old && <p className="small">{t("Its names in other languages go too: {names}.", { names: old })}</p>}
+      <DateFields start={form.start} end={form.end} onChange={(days) => setForm({ ...form, ...days })} />
+      <Wrong text={endsTooEarly ? t("The last day is before the first.") : null} />
+      <label>
+        {t("Time zone")}
+        <input
+          dir="ltr"
+          value={form.tz}
+          onChange={set("tz")}
+          list="zones"
+          placeholder="Europe/Lisbon"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        <span className="small">{t("For the times in the history. Empty: that of each phone.")}</span>
+      </label>
+      <datalist id="zones">
+        {ZONES.map((zone) => (
+          <option key={zone} value={zone} />
+        ))}
+      </datalist>
+      <Trouble saving={saving} onData={(data, over) => (over ? saved(data, over) : answered(merged(data)))} />
       {shift !== 0 && <ShiftStays by={shift} onDone={() => setShift(0)} />}
-    </>
+      {dirty && <SaveBar id="tripSave" label={t("Save")} busy={saving.busy || endsTooEarly || !form.title.trim()} />}
+    </form>
   );
 }
 
@@ -212,13 +279,21 @@ export function Cover() {
   const t = useT();
   const saving = useSave();
   const trip = useApp((s) => s.trip);
-  const [color, setColor] = useState(() => str(saving.data.color));
+  const {
+    form: color,
+    choose,
+    answered,
+  } = useChoices(
+    saving,
+    (data) => str(data.color),
+    (color) => ({ color }),
+  );
   const { busy, problem, run } = useWork();
   const [slug, setSlug] = useState(HERE.slug);
   const [savedSlug, setSavedSlug] = useState(HERE.slug);
   const good = okSlug(slug);
   const shown = colorOf({ id: HERE.id, color });
-  useAskBeforeLeaving((!!color && color !== str(saving.data.color)) || slug !== savedSlug);
+  useAskBeforeLeaving(slug !== savedSlug || !!saving.conflict);
   const idea = suggestSlug(trip.city || trip.title, trip.start);
   const saveSlug = async () => {
     const saved = await run(() => putSlug(slug), t("Saved"));
@@ -230,7 +305,14 @@ export function Cover() {
     }
   };
   return (
-    <>
+    <form
+      className="form fill"
+      id="coverForm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (good && slug !== savedSlug) saveSlug();
+      }}
+    >
       <div className="preview">
         <Scene kind={str(saving.data.preset)} color={shown} />
         <div>
@@ -247,72 +329,55 @@ export function Cover() {
               name="cover"
               className="vh"
               checked={shown === c}
-              onChange={() => setColor(c)}
+              onChange={() => choose(c)}
               aria-label={t("Colour {n} of {total}", { n: i + 1, total: COLORS.length })}
             />
           </label>
         ))}
       </fieldset>
-      <Trouble saving={saving} onData={(data) => setColor(str(data.color))} />
-      <button
-        type="button"
-        className="btn primary"
-        disabled={saving.busy || !color || color === saving.data.color}
-        onClick={() => saving.save({ color })}
-      >
-        {t("Save the colour")}
-      </button>
-      <form
-        className="form gapped"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (good && slug !== savedSlug) saveSlug();
-        }}
-      >
-        <h3>{t("Page address")}</h3>
-        <p className="small">
-          {t(
-            "Where the trip opens. It isn’t a key: only people who are signed in see the trip. The old address keeps leading here until another trip takes it.",
-          )}
-        </p>
-        <label>
-          <bdi dir="ltr">{location.host}/</bdi>
-          <input
-            id="slug"
-            dir="ltr"
-            value={slug}
-            maxLength={40}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-invalid={!good}
-            aria-describedby="slughint"
-            onChange={(e) => setSlug(asSlug(e.target.value))}
-          />
-        </label>
-        <div id="slughint">
-          {good ? (
-            <p className="small">{t("Small letters, numbers and hyphens.")}</p>
-          ) : (
-            <Wrong text={t("Use 3 to 40 small letters, numbers and hyphens, and no word the app needs itself.")} />
-          )}
-          {idea !== savedSlug && idea !== slug && (
-            <button type="button" className="linkbtn" dir="ltr" onClick={() => setSlug(idea)}>
-              {idea}
-            </button>
-          )}
-        </div>
-        <Wrong text={problem} />
-        <div className="row">
-          <button className="btn primary" disabled={busy || !good || slug === savedSlug}>
-            {t("Save the address")}
+      <Trouble saving={saving} onData={(data) => answered(str(data.color))} />
+      <h3>{t("Page address")}</h3>
+      <p className="small">
+        {t(
+          "Where the trip opens. It isn’t a key: only people who are signed in see the trip. The old address keeps leading here until another trip takes it.",
+        )}
+      </p>
+      <label>
+        <bdi dir="ltr">{location.host}/</bdi>
+        <input
+          id="slug"
+          dir="ltr"
+          value={slug}
+          maxLength={40}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-invalid={!good}
+          aria-describedby="slughint"
+          onChange={(e) => setSlug(asSlug(e.target.value))}
+        />
+      </label>
+      <div id="slughint">
+        {good ? (
+          <p className="small">{t("Small letters, numbers and hyphens.")}</p>
+        ) : (
+          <Wrong text={t("Use 3 to 40 small letters, numbers and hyphens, and no word the app needs itself.")} />
+        )}
+        {idea !== savedSlug && idea !== slug && (
+          <button type="button" className="linkbtn" dir="ltr" onClick={() => setSlug(idea)}>
+            {idea}
           </button>
-          <button type="button" className="btn" onClick={() => copy(`${location.origin}/${savedSlug}/`)}>
-            {t("Copy the address")}
-          </button>
-        </div>
-      </form>
-    </>
+        )}
+      </div>
+      <div className="row">
+        <button type="button" className="btn" onClick={() => copy(`${location.origin}/${savedSlug}/`)}>
+          {t("Copy the address")}
+        </button>
+      </div>
+      {slug !== savedSlug && (
+        <SaveBar id="slugSave" label={t("Save the address")} problem={problem} busy={busy || !good} />
+      )}
+    </form>
   );
 }
 
@@ -326,8 +391,12 @@ export function MapStyle() {
     units: data.units === "mi" ? "mi" : "km",
     mapStyle: data.mapStyle === "topo" ? "topo" : "streets",
   });
-  const { form, setForm, sent, answered } = useFields(() => read(saving.data));
-  useAskBeforeLeaving(differ(form, read(saving.data)));
+  const { form, choose, answered } = useChoices(saving, read, ({ travel, units, mapStyle }) => ({
+    travel: travel === "walk" ? null : travel,
+    units: units === "mi" ? "mi" : null,
+    mapStyle: mapStyle === "topo" ? "topo" : null,
+  }));
+  useAskBeforeLeaving(!!saving.conflict);
   /** One setting as radio buttons. options: [value, name, more about it]. */
   const choice = (key: keyof typeof form, title: string, options: [string, string, string?][]) => (
     <fieldset className="choices">
@@ -339,7 +408,7 @@ export function MapStyle() {
             name={key}
             value={value}
             checked={form[key] === value}
-            onChange={() => setForm({ ...form, [key]: value })}
+            onChange={() => choose({ ...form, [key]: value })}
           />
           <span>
             <b>{text}</b>
@@ -350,20 +419,7 @@ export function MapStyle() {
     </fieldset>
   );
   return (
-    <form
-      className="form"
-      id="lookForm"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        sent();
-        const data = await saving.save({
-          travel: form.travel === "walk" ? null : form.travel,
-          units: form.units === "mi" ? "mi" : null,
-          mapStyle: form.mapStyle === "topo" ? "topo" : null,
-        });
-        if (data) answered(read(data));
-      }}
-    >
+    <div className="form" id="lookForm">
       {choice("mapStyle", t("Map"), [
         ["streets", t("Streets")],
         ["topo", t("Outdoors"), t("Paths and peaks stand out. No contour lines.")],
@@ -378,9 +434,6 @@ export function MapStyle() {
         ["mi", t("Miles")],
       ])}
       <Trouble saving={saving} onData={(data) => answered(read(data))} />
-      <button className="btn primary" disabled={saving.busy}>
-        {t("Save")}
-      </button>
-    </form>
+    </div>
   );
 }

@@ -57,7 +57,7 @@ function whyNot(edit: Rejected) {
   if (edit.error === "conflict") return t("Someone else changed the same text after you started.");
   if (edit.error === "never_saved") return t("This place was never saved, so there is nothing to change.");
   if (edit.error === "quota")
-    return t("This trip has no space left. An owner can make room: Settings → Numbers and storage.");
+    return t("This trip has no space left. An owner can make room: Settings → Stats and storage.");
   if (edit.status === 404) return t("That place was deleted on another phone.");
   if (edit.error === "owner_only") return t("Only the trip’s owner can do this.");
   if (edit.error === "archived") return t("This trip is archived, so nothing can be changed.");

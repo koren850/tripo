@@ -1,4 +1,4 @@
-// Settings → Numbers and storage.
+// Settings → Stats and storage.
 import { useCallback, useEffect, useState } from "react";
 import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";

@@ -13,7 +13,7 @@ trip hasn't translated itself, the app takes from here. Each phone fetches only 
 If you speak one of them, reading it through and sending corrections is a real help
 ([CONTRIBUTING.md](../CONTRIBUTING.md)). Say in the pull request what you read, and change the state above.
 
-**Use one.** Add the language to the trip (Settings → Languages, with its code): that is all. What you translate there goes before
+**Use one.** Add the language to the trip (Settings → Languages → Add): that is all. What you translate there goes before
 these texts. A trip can also have its own copy of them, to be independent of later changes here. That needs an assistant that may change settings and translations
 ([docs/OPERATIONS.md](../docs/OPERATIONS.md#an-assistant-claude)), whose address you save in a file outside this folder:
 ```sh

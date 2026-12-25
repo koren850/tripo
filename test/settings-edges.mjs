@@ -118,7 +118,10 @@ await B.click('#subchips [data-sub="landmarks"]');
 await B.says("#listTitle", "Landmarks");
 const cats = (await config()).categories;
 const r = must(
-  await t.api(t.owner, "PATCH", "doc/trip/config", { categories: { ...cats, sight: { ...cats.sight, subs: [] } } }),
+  await t.api(t.owner, "PATCH", "doc/trip/config", {
+    base: "none", // (else the app's own sub-categories stay)
+    categories: { ...cats, sight: { ...cats.sight, subs: [] } },
+  }),
 );
 await B.heard("trip", "config", r.version);
 must(
@@ -137,6 +140,7 @@ ok(
 
 // --- languages ---
 await tab("langs");
+await A.click("#langsHere button");
 await A.has(".langs select");
 await p.locator(".langs input[type=checkbox]").uncheck();
 await A.has(".srow input");
@@ -156,10 +160,12 @@ ok(
   (await A.gone(".pdialog")) && (await val(".langs select")) === from && (await val(first)) === "My translation",
   `${await val(".langs select")} ${await val(first)}`,
 );
-await A.clickText(".langs button", /Add language/);
-ok("Add language asks before what was typed is lost", await A.has(".pdialog", 4000));
+await A.clickText(".langs button", /All languages/);
+ok("the way back to the languages asks before what was typed is lost", await A.has(".pdialog", 4000));
 await A.click("#leaveUnsaved");
-ok("Add language then opens", await A.says(".langs", "Add a language"));
+ok("the list of languages then opens", await A.has("#langsHere"));
+await A.click("#langOther");
+ok("a language that isn't ready-made can be added", await A.says(".langs", "Add a language"));
 
 // --- the history: older rows while something new comes in ---
 await A.toList();
@@ -265,7 +271,7 @@ must(
 await tab("trip");
 await A.has("#tripSettings");
 await p.locator("#tripSettings input[type=date]").first().fill("2027-04-11");
-await A.click("#tripSettings button.primary");
+await A.click("#tripSave");
 await A.has("#shiftStays");
 const host = await freshHost();
 must(await host.call("PATCH", `/api/trips/${t.id}`, { status: "archived" }));
