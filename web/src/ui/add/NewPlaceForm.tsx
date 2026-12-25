@@ -74,7 +74,7 @@ export function NewPlaceForm({ form, startOver }: { form: PlaceForm; startOver: 
       {values.f.cat === "stay" && <StayFields form={form} />}
       <details className="more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
         <summary>
-          {t("More details")} <span className="small">{t("address, notes, photos, booking…")}</span>
+          {t("More details")} <span className="small">{t("day, address, notes, photos, booking…")}</span>
         </summary>
         {/* (in a box of its own: browsers put what is in <details> into one of theirs, where a gap between the fields can't be set) */}
         {moreOpen && (

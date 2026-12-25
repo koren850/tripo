@@ -789,6 +789,78 @@ img.came {
   color: var(--star);
 }
 
+/* the days of the plan, above the order: tiles as in a calendar, on to the edge of the panel. The row cuts off what sticks
+   out, so there is room in it for the ring of the keyboard */
+.dayrow {
+  margin: -6px 0 var(--s-2);
+}
+.dayrow .chiprow {
+  margin-inline: -4px -16px;
+}
+.dayrow .chips {
+  padding-inline-start: 4px;
+}
+.dayrow .chip {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  min-width: 48px;
+  min-height: 48px;
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-2);
+  background: var(--soft);
+  box-shadow: none;
+  line-height: 1.3;
+}
+.dayrow small {
+  font-size: var(--t-12);
+  font-weight: 500;
+  color: var(--muted);
+}
+.dayrow .chip[aria-current] small {
+  color: var(--accent);
+  font-weight: 700;
+}
+.dayrow .chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.dayrow .chip[aria-pressed="true"] small {
+  color: inherit;
+}
+/* where one sleeps that night, at the top of an open day; and the times of its places */
+.daystay {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: var(--r-2);
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-14);
+  text-align: start;
+  cursor: pointer;
+}
+.daystay svg {
+  flex: none;
+}
+.daystay span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card time {
+  margin-inline-end: 2px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
 /* the order of the list, and where its distances start */
 .sortline {
   display: flex;
@@ -933,6 +1005,7 @@ img.came {
     border: 1px solid CanvasText;
   }
   .chip[aria-pressed="true"],
+  .chip[aria-pressed="true"] small,
   .chip.pill,
   .sbtn.on,
   .sortrow button[aria-checked="true"] {
