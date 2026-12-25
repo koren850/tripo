@@ -219,17 +219,19 @@ const link2 = await invite(two, "mia");
 await press(M, link2);
 await M.loaded();
 await M.p.goto(`${BASE}/`);
+ok("with one trip to come and one that is over, the one to come opens", await until(() => path(M) === `/${one.slug}/`));
+await M.p.goto(`${BASE}/#trips`);
 ok(
-  "with two trips, both are there, the coming one first",
-  (await M.until(() => document.querySelectorAll(".tcard").length === 2)) &&
-    (await M.texts(".tname"))[0] === "First trip",
+  "in the list the coming one is a card, and the other among the past ones",
+  (await M.has(`.tcard${card(one.id)}`)) && (await M.has(`#past ${card(two.id)}`)) && (await M.count(".tcard")) === 1,
   (await M.texts(".tname")).join(" | "),
 );
+await M.click("#past summary");
 ok(
   "the trips on the home screen have their dates, and how long it is until then",
   /April 2027/.test(await M.text(".tcard .tfacts")) &&
     /In \d+ days/.test(await M.text(".tbadge")) &&
-    (await M.until(() => document.querySelectorAll(".tbadge")[1]?.textContent === "Over")),
+    /April 2020/.test(await M.text("#past .tline small")),
   `${await M.text(".tcard .tfacts")} · ${await M.texts(".tbadge")}`,
 );
 const small = await M.p.evaluate(() =>
@@ -260,11 +262,14 @@ await M.ctx.route("**/api/me/trips", (r) => r.abort());
 await M.p.reload();
 ok(
   "without a connection: the trips this phone has kept, and it says so",
-  (await M.has(".offnote")) && (await M.count(".tcard")) === 2,
+  (await M.has(".offnote")) && (await M.count("[data-trip]")) === 2,
 );
 await M.ctx.unroute("**/api/me/trips");
 await M.clickText(".offnote button", /Try again/);
-ok("without a connection at first: trying again helps", (await M.gone(".offnote")) && (await M.count(".tcard")) === 2);
+ok(
+  "without a connection at first: trying again helps",
+  (await M.gone(".offnote")) && (await M.count("[data-trip]")) === 2,
+);
 await M.ctx.close();
 
 /* ---------- the host makes a trip on a phone ---------- */
@@ -592,7 +597,7 @@ await newTripUpTo(H, "Lost join");
 await H.has(".pwrong");
 ok(
   "the answer to joining got lost: it says that the trip is made, with a way home",
-  (await H.says(".step", "The trip is made")) && (await H.texts(".step button")).includes("All your trips"),
+  (await H.says(".step", "The trip is made")) && (await H.texts(".step button")).includes("Your trips"),
   await H.text(".step"),
 );
 await H.clickText(".step button", /Try again/);
@@ -749,7 +754,7 @@ await H.p.evaluate(() => {
 });
 await more(copyAt.id);
 await H.clickText(".tmenu button", /active again/);
-ok("an archived trip moves back to the others", await H.has(`.tcard${card(copyAt.id)}`));
+ok("an archived trip moves back to the others", await H.has(`.coming ${card(copyAt.id)}`));
 await more(copyAt.id);
 await H.clickText(".tmenu button", /^Delete/);
 await H.has("#delname");
@@ -776,7 +781,7 @@ await H.p.evaluate(() => {
 await H.clickText("#trash button", /Bring back/);
 ok(
   "bringing it back brings everything back",
-  (await H.has(`.tcard${card(copyAt.id)}`)) &&
+  (await H.has(`.coming ${card(copyAt.id)}`)) &&
     (await docsOf(H, copyAt.id)).docs.filter((x) => x.col === "places").length === 3,
 );
 // Too late: the 30 days are over (the server's answer then).
@@ -1076,7 +1081,7 @@ await H.p.goto(`${BASE}/`);
 await H.has(".tcard .tmore");
 ok(
   "it is gone from this phone's trips",
-  (await H.has(`#trash ${card(emptyAt.id)}`)) && (await H.gone(`.tcard${card(emptyAt.id)}`)),
+  (await H.has(`#trash ${card(emptyAt.id)}`)) && (await H.gone(`:is(.tcard, .coming .tline)${card(emptyAt.id)}`)),
 );
 await H.p.focus(".tcard .tmore");
 await H.p.keyboard.press("Enter");

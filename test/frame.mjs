@@ -263,7 +263,7 @@ await d.click("#tMust");
 ok("signed out from elsewhere: a page says so", await d.has(".getinpage"));
 ok(
   "and what to do",
-  /no longer have access.*Ask the trip’s owner for a new invitation/s.test(await d.text(".getinpage")),
+  /You’re no longer in “.+”.*Ask the trip’s owner for a new invitation/s.test(await d.text(".getinpage")),
 );
 ok("its heading has the focus", await focused("h1"));
 ok("and names the tab", (await d.p.title()) === (await d.text("h1")));

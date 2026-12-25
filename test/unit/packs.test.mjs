@@ -102,16 +102,18 @@ test("a page without a trip starts in the browser's language, if there are texts
   assert.equal(first("en-GB", "he-IL"), "en", "English listed first means English");
   assert.equal(first("de-DE"), "en");
   assert.equal(first(), "en");
-  await setLang(first("he-IL"), true);
+  await setLang(first("he-IL"));
   assert.deepEqual([lang(), shelf.get("pt.lang")], ["he", undefined], "a guess is not kept");
   HERE.id = "sample";
   assert.equal(first("he-IL"), "en", "inside a trip the person's language arrives with its data");
+  await setLang("en");
+  assert.equal(shelf.get("pt.lang"), undefined, "nor one that a trip came with");
   HERE.id = "";
 });
 test("a language that was chosen on such a page is kept, and wins", async () => {
   shelf.clear();
   speaks("he-IL");
-  await setLang("en");
+  await setLang("en", true);
   assert.equal(shelf.get("pt.lang"), "en");
   assert.equal(bootLang(), "en");
 });

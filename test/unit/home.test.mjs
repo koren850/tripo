@@ -21,7 +21,8 @@ registerHooks({
       : next(s, c),
 });
 await import("../../web/src/data/store.ts"); // first: the app's modules import each other in a ring
-const { byDate, dates, dayAfter, daysBetween, when } = await import("../../web/src/ui/home/when.ts");
+const { byDate, dates, dayAfter, daysBetween, inParts, tripToOpen, when } =
+  await import("../../web/src/ui/home/when.ts");
 const { areaOf, around, boxAround, common, offlineSize, outside } = await import("../../web/src/ui/home/area.ts");
 const { geoJson, kml } = await import("../../web/src/data/geofiles.ts");
 const { copyOf, whyArchive } = await import("../../web/src/data/archive.ts");
@@ -80,6 +81,35 @@ test("trips in order: under way, next, without dates, over (latest first)", () =
     ).map((x) => x.name),
     ["now", "next", "later", "none", "last year", "old"],
   );
+});
+
+test("which trip opens by itself, and how the list is divided", () => {
+  const t = (name, start, end, status = "active") => ({ name, start, end, status });
+  const now = "2027-04-10";
+  const here = t("here", "2027-04-01", "2027-04-10");
+  const here2 = t("here too", "2027-04-10", "2027-04-12");
+  const next = t("next", "2027-04-11", "2027-05-02");
+  const later = t("later", "2027-09-01", "2027-09-02");
+  const someday = t("someday");
+  const over = t("over", "2027-04-01", "2027-04-09");
+  const archived = t("archived", "2027-04-01", "2027-04-20", "archived");
+  const opens = (...trips) => tripToOpen(trips, now)?.name ?? null;
+  assert.equal(opens(here, next, later, over), "here", "the only one under way, on its last day");
+  assert.equal(opens(here, here2, next), null, "two under way");
+  assert.equal(opens(next, over, archived), "next", "the only one that isn't over");
+  assert.equal(opens(someday), "someday");
+  assert.equal(opens(next, someday), null);
+  assert.equal(opens(over), null);
+  assert.equal(opens(archived), null);
+  assert.equal(opens(), null);
+  const parts = (...trips) =>
+    Object.values(inParts(byDate(trips, now), now)).map((part) => part.map((trip) => trip.name).join());
+  assert.deepEqual(parts(later, over, here2, someday, here, next), ["here,here too", "next,later,someday", "over"]);
+  assert.deepEqual(parts(someday, later, next), ["next", "later,someday", ""]);
+  assert.deepEqual(parts(someday, over), ["someday", "", "over"]);
+  assert.deepEqual(parts(over, archived), ["", "", "archived,over"]);
+  assert.deepEqual(parts(over), ["over", "", ""], "a single trip looks as always");
+  assert.deepEqual(parts(archived), ["", "", "archived"]);
 });
 
 test("a destination gives a map area the server takes, with an offline part that may be saved", () => {

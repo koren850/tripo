@@ -189,8 +189,8 @@ test("two trips open at once, both without a connection: each edit reaches its o
   assert.equal((await B.place("b2")).done, true);
   const home = await ctx.newPage();
   await home.goto(`${BASE}/`);
-  await home.locator(".tcard").nth(1).waitFor();
-  assert.deepEqual((await home.locator(".tcard .tname").allInnerTexts()).sort(), ["Alpha", "Beta"]);
+  await home.locator("[data-trip]").nth(1).waitFor();
+  assert.deepEqual((await home.locator("[data-trip] b").allInnerTexts()).sort(), ["Alpha", "Beta"]);
   for (const t of [A, B]) {
     const other = t === A ? "b" : "a";
     assert.ok(!ok(await t.api(t.owner, "GET", "docs")).docs.some((d) => d.col === "places" && d.id.startsWith(other)));
