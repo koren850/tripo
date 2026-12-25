@@ -1090,4 +1090,24 @@ ok(
   "Escape closes the menu, and the focus goes back",
   (await H.gone(".pdialog")) && (await H.until(() => document.activeElement?.className === "tmore")),
 );
+/* ---------- the host signs out ---------- */
+// What they only looked at goes from this device: its copy, and what it noted.
+const visits = () =>
+  H.p.evaluate(async () => {
+    const cards = Object.keys(localStorage).filter((key) => /^tm\..+\.card$/.test(key));
+    const ids = cards.filter((key) => JSON.parse(localStorage[key]).visiting).map((key) => key.split(".")[1]);
+    return ids.concat((await indexedDB.databases()).map((db) => db.name || ""));
+  });
+const visited = (await visits()).filter((name) => !name.startsWith("tm-"));
+await H.p.goto(`${BASE}/#host`);
+await H.clickText(".btn", /Sign out as admin/);
+ok(
+  "signing out as admin takes the trips they only looked at off this device",
+  visited.length > 0 &&
+    (await until(async () => {
+      const left = await visits();
+      return visited.every((id) => !left.includes(id) && !left.includes(`tm-${id}`));
+    })),
+  JSON.stringify([visited, await visits()]),
+);
 await done();
