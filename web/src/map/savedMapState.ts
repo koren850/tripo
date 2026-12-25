@@ -127,6 +127,18 @@ export async function removeSaved() {
   await lookAgain();
 }
 
+/* ---------- how big it will be ---------- */
+const sizes = new Map<string, number>(); // by area, as it was first said
+/** The size of an area. null until the map has been drawn: before that it is a guess that is often far off. Once said, it
+ *  stays the same. */
+export function useSize(area: Area | undefined) {
+  const drawn = useSavedMap((s) => s.drawn);
+  if (!area || !drawn) return null;
+  const key = JSON.stringify(area.bounds);
+  if (!sizes.has(key)) sizes.set(key, area.estBytes);
+  return sizes.get(key)!;
+}
+
 /* ---------- in words ---------- */
 /** A size: "12 MB". */
 export const mb = (bytes: number) => t("{n} MB", { n: Math.max(1, Math.round(bytes / 1e6)) });

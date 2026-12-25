@@ -7,7 +7,7 @@ import { rawTripConfig } from "../data/sync";
 import { CATS } from "../lib/places";
 import type { TripCfg } from "../lib/trip";
 import { planAreas } from "../map/offline";
-import { useSavedMap } from "../map/savedMapState";
+import { useSize } from "../map/savedMapState";
 import { locale, t as tt, tk, tn, useT } from "../i18n";
 import { BackBtn } from "./detail/BackBtn";
 import PeopleBody from "./PeopleView";
@@ -101,13 +101,13 @@ function useNow(): Partial<Record<Screen, string>> {
   const roster = useApp((s) => s.roster);
   const places = useApp((s) => s.places);
   const raw = rawTripConfig();
-  useSavedMap((s) => s.drawn); // the size below is known better once the map was on the screen
   const [area] = planAreas(places.values(), trip);
+  const size = useSize(area);
   const cats = Object.keys(CATS).filter((c) => c !== "stay").length;
   return {
     trip: [trip.title, dates(trip, locale())].filter(Boolean).map(apart).join(" · "),
     cover: apart(`/${HERE.slug}/`),
-    area: areaText(!!raw.bounds, area?.estBytes),
+    area: areaText(!!raw.bounds, size ?? undefined),
     look: [
       trip.mapStyle === "topo" ? tt("Outdoors") : tt("Streets"),
       travelText(trip.travel),

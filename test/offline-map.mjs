@@ -5,6 +5,15 @@ import { done, mapDrawn, ok, open, sampleTrip, saveMap, savedMapFiles, sleep, un
 
 const t = await sampleTrip();
 const K = await open(t, "anna", { worker: true });
+// Every text of the button, from the start on.
+await K.p.addInitScript(() => {
+  const all = /** @type {any} */ (window.__sizes = /** @type {string[]} */ ([]));
+  new MutationObserver(() => {
+    const now = /\d+ MB/.exec(document.querySelector("#offBtn")?.textContent || "")?.[0];
+    if (now && !all.includes(now)) all.push(now);
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+});
+await K.p.reload();
 const kept = () => savedMapFiles(K);
 const zooms = () => new Set(K.outside.tiles.map((p) => Number(/\/(\d+)\/\d+\/\d+\.\w+$/.exec(p)?.[1])));
 
@@ -26,7 +35,30 @@ const before = K.outside.tiles.length;
 await K.click("#offBtn");
 await K.has("#offPanel");
 ok("the panel's title has the focus", await K.until(() => document.activeElement?.id === "offTitle"));
+ok(
+  "the button and the panel name the same size, and it doesn't change any more",
+  await K.until(() => {
+    const [a, b] = ["#offBtn", "#offPanel"].map(
+      (s) => /\d+ MB/.exec(document.querySelector(s)?.textContent || "")?.[0],
+    );
+    return !!a && a === b;
+  }),
+);
+await K.ctx.setOffline(true);
+ok(
+  "without a connection there is nothing to press, and the panel says why",
+  (await K.says("#offPanel", "Connect to the internet to save the map")) &&
+    (await K.until(() => /** @type {any} */ (document.querySelector("#mapSave")).disabled)),
+);
+await K.ctx.setOffline(false);
+ok(
+  "back online it can be saved",
+  await K.until(() => !(/** @type {any} */ (document.querySelector("#mapSave")).disabled)),
+);
+await K.p.focus("#offTitle");
 ok("the panel says how much it is", /\d+ MB/.test(await K.text("#offPanel")), await K.text("#offPanel"));
+const said = await K.p.evaluate(() => /** @type {any} */ (window).__sizes);
+ok("no other size was named before it", said.length === 1, said.join(", "));
 let busy = 0;
 let most = 0;
 K.ctx.on("request", (r) => {

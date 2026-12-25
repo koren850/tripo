@@ -221,7 +221,7 @@ ok(
 );
 await L.ctx.close();
 
-// 4. Two messages at the same moment.
+// 4. The photos come while a message is being read: they say nothing over it.
 const M = await open(t, "mia");
 const waiting = [];
 let hold = true;
@@ -251,9 +251,11 @@ hold = false;
 for (const go of waiting) go();
 const shown = () => M.p.evaluate(() => /** @type {any} */ (window).__shown);
 ok(
-  "where to meet can be read in peace, and then comes the news about the photos",
-  (await until(async () => (await shown()).some((x) => /Photos saved/.test(x.text)))) &&
-    (await shown()).find((x) => /where to meet/.test(x.text))?.ms > 2300,
+  "where to meet can be read in peace, and the photos that come meanwhile say nothing",
+  (await until(async () => (await shown()).length > 0)) &&
+    (await sleep(1000), await shown()).length === 1 &&
+    (await shown())[0].ms > 2300 &&
+    /where to meet/.test((await shown())[0].text),
   JSON.stringify(await shown()),
 );
 await M.ctx.close();

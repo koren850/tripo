@@ -1,6 +1,6 @@
 // Small pieces used on several screens: the category's dot, and a place's photo with a placeholder for a missing one. (All
 // photos of a place, to swipe and to open: detail/Gallery.tsx.)
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { catName, categoryColor, imgSrc, type Place } from "../lib/places";
 import { useT } from "../i18n";
 import { CatIcon } from "./icons";
@@ -24,8 +24,38 @@ export function useOnline(again: () => void) {
   }, []);
 }
 
-/** Photo with a coloured category placeholder; falls back to the placeholder if the image fails, until the phone is online
- *  again. */
+const followOnline = (changed: () => void) => {
+  addEventListener("online", changed);
+  addEventListener("offline", changed);
+  return () => {
+    removeEventListener("online", changed);
+    removeEventListener("offline", changed);
+  };
+};
+/** Whether the phone says that it is online. */
+export const useIsOnline = () => useSyncExternalStore(followOnline, () => navigator.onLine);
+
+/* ---------- photos ---------- */
+/** The pictures that have been on the screen since the app was opened: they are there at once. */
+const seen = new Set<string>();
+/** One that comes sooner than this was on the phone already: it just shows. Another one fades in. */
+const AT_ONCE_MS = 120;
+/** How a picture comes: the class for it (styles/list.css), and what to call once it is there. */
+export function useArrival(url: string) {
+  const [, again] = useState(0);
+  const asked = useRef({ url: "", at: 0, how: "" });
+  if (asked.current.url !== url) asked.current = { url, at: performance.now(), how: seen.has(url) ? "" : "coming" };
+  const arrived = () => {
+    seen.add(url);
+    if (asked.current.how !== "coming") return;
+    asked.current.how = performance.now() - asked.current.at < AT_ONCE_MS ? "" : "came";
+    again((n) => n + 1);
+  };
+  return { how: asked.current.how, known: seen.has(url), arrived };
+}
+
+/** A place's photo, over a quiet card with the icon of its category. That card stays when there is none, or when it can't be
+ *  shown, until the phone is online again. */
 export function Photo(props: { p: Place; cls: string; small?: boolean }) {
   // keyed by the image, so a new photo starts fresh (no leftover "failed" state)
   return <PhotoInner key={props.p.img || "none"} {...props} />;
@@ -38,25 +68,28 @@ function PhotoInner({ p, cls, small }: { p: Place; cls: string; small?: boolean 
     setBad(null);
     setFallback(false);
   });
-  if (!src || bad === src)
-    return (
-      <div className={`${cls} ph`} style={{ background: categoryColor(p.cat) }}>
-        <CatIcon c={p.cat} />
-      </div>
-    );
   // A small version may not exist yet (e.g. older uploads): try the full one before giving up.
-  const url = fallback ? imgSrc(p, false) : src;
+  const url = (fallback ? imgSrc(p, false) : src) || "";
+  const { how, known, arrived } = useArrival(url);
+  const none = !src || bad === src;
   return (
-    <img
-      className={cls}
-      src={url}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      draggable={false}
-      referrerPolicy="no-referrer"
-      style={{ background: categoryColor(p.cat) }}
-      onError={() => (small && !fallback ? setFallback(true) : setBad(src))}
-    />
+    <>
+      <span className={`${cls} ph`} style={{ color: categoryColor(p.cat) }}>
+        <CatIcon c={p.cat} />
+      </span>
+      {!none && (
+        <img
+          className={`${cls} ${how}`}
+          src={url}
+          alt=""
+          loading="lazy"
+          decoding={known ? "sync" : "async"}
+          draggable={false}
+          referrerPolicy="no-referrer"
+          onLoad={arrived}
+          onError={() => (small && !fallback ? setFallback(true) : setBad(src))}
+        />
+      )}
+    </>
   );
 }
