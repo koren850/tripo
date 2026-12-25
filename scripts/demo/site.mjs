@@ -37,11 +37,16 @@ export function checkTools() {
   if (r.status !== 0 || !there())
     sayAndStop("Not everything could be fetched (see above). Are you online? Then try again, or run:  npm ci");
 }
-const free = (port) =>
+const canListen = (port, host) =>
   new Promise((yes) => {
-    const s = createServer().once("error", () => yes(false));
-    s.listen(port, () => s.close(() => yes(true)));
+    const s = createServer().once("error", (/** @type {any} */ e) => yes(e.code === "EADDRNOTAVAIL")); // (a computer without IPv6)
+    s.listen(port, host, () => s.close(() => yes(true)));
   });
+/** Asked for each address of this computer: on a Mac "all addresses" is free even while wrangler has one of them. */
+async function free(port) {
+  for (const host of [undefined, "127.0.0.1", "::1"]) if (!(await canListen(port, host))) return false;
+  return true;
+}
 /** The first port from here on that nothing uses (its neighbour, 1000 higher, is for wrangler). */
 export async function freePort(from) {
   for (let p = from; p < from + 50; p++) if ((await free(p)) && (await free(p + 1000))) return p;
@@ -167,15 +172,12 @@ export async function addHike(site, host) {
   );
   return { trip, invite: async (person) => ok(await trip.api(trip.owner, "POST", "invites", { person })).join };
 }
-/** Put the invented trip into a site that has just started, the way the app does it. Gives an invitation for each person. */
-export async function fillSite(site) {
-  process.env.BASE = site.url;
-  process.env.SETUP_SECRET = site.secret; // read when the helpers are loaded
-  const { join: joinTrip, newHost, ok, phone } = await import("../../test/api/helpers.mjs");
+/** The invented trip in Lisbon. Gives {trip, invite(person)}. */
+export async function addLisbon(site, host) {
+  const { join: joinTrip, ok, phone } = await import("../../test/api/helpers.mjs");
   const { config, demoArchive } = await import("./trip.mjs");
   const now = Date.now();
   const { title, city, start } = config(now);
-  const host = await newHost();
   const trip = await addTrip(
     site,
     host,
@@ -193,5 +195,14 @@ export async function fillSite(site) {
       hours: 3,
     }),
   );
+  return { trip, invite };
+}
+/** Put the invented trip into a site that has just started, the way the app does it. Gives an invitation for each person. */
+export async function fillSite(site) {
+  process.env.BASE = site.url;
+  process.env.SETUP_SECRET = site.secret; // read when the helpers are loaded
+  const { newHost, ok } = await import("../../test/api/helpers.mjs");
+  const host = await newHost();
+  const { trip, invite } = await addLisbon(site, host);
   return { trip, host, invite, ownerLink: async () => ok(await host.post(`/api/trips/${trip.id}/owner-link`)).join };
 }

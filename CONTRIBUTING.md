@@ -55,6 +55,6 @@ By sending a change you agree that it is published under the [AGPL-3.0](LICENSE)
    do.
 3. After a visible change: `npm run screenshots`. Look at every picture, then add the lines it prints to the list in
    `scripts/check-repo.mjs`. Keep the old lines: old pictures stay in the history. All pictures in `docs/` together stay
-   below 5 MB.
+   below 9 MB, and one recording below about 600 KB.
 4. `git tag v<version>`, push it, and write the release notes for people who use the app. Say first if they must do
    something.

@@ -25,7 +25,7 @@ hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudfla
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/shots/live-still.webp">
-    <img src="docs/shots/live.gif" width="760" alt="Two phones with the same place open. Ben presses Mark done on his, and the button on Mia's phone changes to Done too">
+    <img src="docs/shots/live.webp" width="760" alt="Two phones with the same place open. Ben presses Mark done on his, and the button on Mia's phone changes to Done too">
   </picture>
 </p>
 <p align="center"><sub>Ben marks a place as done. Mia's phone shows it without a touch.</sub></p>
@@ -89,6 +89,14 @@ commands for this. (To [update](#keep-it-up-to-date) it later you do.)
    password.
 4. **Press Make your first trip.**
 
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/shots/setup-still.webp">
+    <img src="docs/shots/setup.webp" width="300" alt="On a phone: the address with /setup at the end is open, the setup secret is pasted and Continue pressed, then Create your passkey, then Make your first trip. The app asks where the trip goes">
+  </picture>
+</p>
+<p align="center"><sub>From the setup secret to your first trip</sub></p>
+
 ### Or from your computer
 In the `tripopotamus` folder from above:
 ```sh
@@ -104,8 +112,12 @@ means signing everyone in again. `npm run setup` asks for the name at its start.
 
 ## Your first trip
 <p align="center">
-  <img src="docs/shots/new-trip-kind.webp" width="240" alt="Making a trip, step 3 of 4: What kind of trip? City, nature and hiking, road trip, beach and family, or ski">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/shots/first-trip-still.webp">
+    <img src="docs/shots/first-trip.webp" width="300" alt="On a phone: Where to? Porto. When? Six days in April. What kind of trip? City trip. A name for the trip and yours, a passkey, and the map of Porto opens with a list of first steps">
+  </picture>
 </p>
+<p align="center"><sub>Making a trip: four questions, a passkey, and the map is there</sub></p>
 
 1. Press **Make your first trip** on `/setup`, or **New trip** on your address. It asks where, when, what kind of trip,
    and your name. Then you **create a passkey once more**: the first one is for the site, and each trip has its own.

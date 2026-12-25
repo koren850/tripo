@@ -429,11 +429,11 @@ test("check-repo refuses a picture nobody listed, and pictures in docs/ that are
   commit(dir, "text");
   assert.equal(look().status, 0, look().stderr);
   const webp = (bytes) => Buffer.concat([Buffer.from("RIFF0000WEBP"), Buffer.alloc(bytes, 1)]);
-  put(dir, { "docs/a.webp": webp(3e6) });
+  put(dir, { "docs/a.webp": webp(5e6) });
   git(dir, "add", "-A");
   assert.match(look().stderr, /not on the list: "docs\/a\.webp [0-9a-f]{40}"/);
   assert.doesNotMatch(look().stderr, /MB together/);
-  put(dir, { "docs/b.webp": webp(2.5e6) });
+  put(dir, { "docs/b.webp": webp(4.5e6) });
   git(dir, "add", "-A");
-  assert.match(look().stderr, /pictures in docs\/ are 5\.5 MB together/);
+  assert.match(look().stderr, /pictures in docs\/ are 9\.5 MB together/);
 });

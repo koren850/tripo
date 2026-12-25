@@ -71,10 +71,10 @@ test("the pictures in the docs are the ones npm run screenshots takes, no more a
   const shown = new Set(
     docs.flatMap((f) => [...read(f).matchAll(/="(?:docs\/)?shots\/([\w-]+)\.(?:webp|gif)"/g)].map((m) => m[1])),
   );
-  const list = /const PICTURES = \{([\s\S]*?)\n {2}\};/.exec(read("scripts/screenshots.mjs"))?.[1] || "";
-  const taken = [...list.matchAll(/^ {4}"?([\w-]+)"?: async/gm)].flatMap((m) =>
-    m[1] === "live" ? ["live", "live-still"] : [m[1]],
-  );
+  // Read, not imported: these files need the browser's package.
+  const namesIn = (file) =>
+    [...read(`scripts/shots/${file}.mjs`).matchAll(/^ {2}"?([\w-]+)"?: (?:async )?\(/gm)].map((m) => m[1]);
+  const taken = [...namesIn("stills"), ...namesIn("recordings").flatMap((name) => [name, `${name}-still`])];
   assert.ok(taken.length > 5);
   assert.deepEqual([...shown].sort(), taken.sort());
   assert.deepEqual(

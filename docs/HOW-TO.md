@@ -26,6 +26,19 @@ assistants may also do*.
 | Undo anything | Settings → **History** (owners) or ⋯ → **Activity**, or the place's own **History** → Restore | `get_history {id}`, then `restore_version {entry}` |
 | Find | search | `search_places {query}`, `list_places` |
 
+<p align="center">
+  <img src="shots/filters-phone.webp" width="240" alt="The filter panel is open and Indoor is on: the list and the map show 16 of 28 places">
+</p>
+<p align="center"><sub>Finding places: the funnel at the top. Here only what is indoors</sub></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="shots/restore-still.webp">
+    <img src="shots/restore.webp" width="300" alt="On a phone: the text of a place was typed over. History at the end of its page lists every version. Restore this version, and the old text is back">
+  </picture>
+</p>
+<p align="center"><sub>Bringing back an earlier version of a place</sub></p>
+
 ### Photos by address
 `url` is a file of Wikimedia Commons, by its page (`https://commons.wikimedia.org/wiki/File:…`) or its own address, at
 most 1.8 MB. Its author and licence are kept. Photos from [other sites](OPERATIONS.md#photos-from-other-sites) need a
@@ -45,6 +58,13 @@ notes:** leave out door codes.
 Inviting, roles, devices, a lost phone: [OPERATIONS.md](OPERATIONS.md#people-invitations-and-devices). An assistant
 can't do any of it, on purpose. Everyone chooses their own language under **Trip info**; it follows them to all their
 devices.
+
+**⋯ → Meet here** puts a pin on everyone’s map for some hours. It goes away by itself:
+
+<p align="center">
+  <img src="shots/meet-phone.webp" width="240" alt="The form to share where to meet: Where I am now, Pick on the map, a note, how long to show it, Share with everyone. Below it what is shared now">
+</p>
+<p align="center"><sub>Saying where to meet</sub></p>
 
 ## Trip settings
 In the app: the **⋯** button at the top of the list → **Settings**. By connector: `get_trip_config`, then
