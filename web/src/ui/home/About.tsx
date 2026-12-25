@@ -3,10 +3,6 @@ import { BRAND } from "../../../../lib/brand.js";
 import { GEOCODER, TILE_HOST } from "../../../../lib/geo.js";
 import { useT } from "../../i18n";
 
-/** Where the code of this site is. The licence (AGPL-3.0) asks for it: whoever runs a changed copy puts the address of their
- *  own code here. */
-const SOURCE = "https://github.com/koren850/tripopotamus";
-
 const Out = ({ to, children }: { to: string; children: string }) => (
   <a href={to} target="_blank" rel="noopener noreferrer">
     <bdi>{children}</bdi>
@@ -38,8 +34,8 @@ export function About() {
         })}
       </p>
       <p className="outs">
-        <Out to={`${SOURCE}/blob/main/docs/GUIDE.md`}>{t("How to use it")}</Out>{" "}
-        <Out to={SOURCE}>{t("Source code")}</Out>
+        <Out to={`${BRAND.source}/blob/main/docs/GUIDE.md`}>{t("How to use it")}</Out>{" "}
+        <Out to={BRAND.source}>{t("Source code")}</Out>
       </p>
       <h3>{t("The map")}</h3>
       <p>

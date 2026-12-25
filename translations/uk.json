@@ -1451,6 +1451,8 @@
   "No. It runs in the browser of your phone or computer. You can add it to the home screen, so that it opens like an app.": "Ні. Усе працює в браузері телефону чи комп’ютера. Можна додати значок на головний екран, і мапа відкриватиметься як застосунок.",
   "Who can see our trip?": "Хто бачить нашу поїздку?",
   "The people on it, and nobody else. Search engines can’t find it.": "Її учасники й більше ніхто. Пошукові системи її не знаходять.",
+  "What does it cost?": "Скільки це коштує?",
+  "Nothing. It is free and open source, and anyone can run their own copy on Cloudflare’s free plan.": "Ніскільки. Застосунок безкоштовний, з відкритим кодом, і кожен може запустити власну копію на безкоштовному тарифі Cloudflare.",
   "Which languages are there?": "Які є мови?",
   "English, Hebrew, Russian, Slovak and Ukrainian are ready. A trip can add others, and each person chooses their own.": "Готові англійська, іврит, російська, словацька та українська. До поїздки можна додати інші, і кожен обирає свою.",
   "The map of a trip on a phone, with the nearest places below it": "Мапа поїздки на телефоні, під нею найближчі місця",

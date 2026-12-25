@@ -9,9 +9,9 @@
 
 <p align="center">A friendly shared map for group trips.</p>
 
-Tripopotamus is one private map that everyone on a trip shares: the places you want to see, where each of you sleeps,
-and what is done, live on every phone, also with no signal. It works for one person or forty, for a city weekend, a
-hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudflare.
+Tripopotamus is a free, open-source trip map: one private map that everyone on a trip shares, with the places you want
+to see, where each of you sleeps, and what is done, live on every phone, also with no signal. It works for one person or
+forty, for a city weekend, a hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudflare.
 
 <p align="center">
   <a href="docs/GUIDE.md"><b>How to use it, with pictures</b></a> ·

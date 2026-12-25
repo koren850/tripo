@@ -67,7 +67,8 @@ listed,** whatever you choose here.
 ```sh
 npx wrangler secret put PUBLIC_HOME        # type: yes
 ```
-With it the site also has `/sitemap.xml` and `/llms.txt`. To be listed sooner, add the address in
+With it the site also has `/sitemap.xml` and `/llms.txt`. Without it `/robots.txt` asks the crawlers of AI assistants to
+stay away completely; with it they may read that one page, and never an invitation. To be listed sooner, add the address in
 [Google Search Console](https://search.google.com/search-console) and
 [Bing Webmaster Tools](https://www.bing.com/webmasters). To stop it: `npx wrangler secret delete PUBLIC_HOME`.
 

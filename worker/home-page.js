@@ -12,12 +12,27 @@ const escape = (text) =>
 const TITLE = `${BRAND.name}: ${HOME.title.toLowerCase()}`;
 /** What only crawlers may not ask for: nothing there is a page. */
 const NOT_PAGES = ["/api/", "/t/", "/mcp"];
+const LICENCE = "https://www.gnu.org/licenses/agpl-3.0.html";
+/** The crawlers of AI assistants, by the names their makers give for robots.txt. "noindex" is a word for search engines, so
+ *  these are told in robots.txt instead: nothing while the host keeps the site unlisted, and never an invitation. (Search
+ *  engines have to be able to read those pages, or they would not see the "noindex".) */
+const ASSISTANTS = [
+  ...["GPTBot", "OAI-SearchBot", "ChatGPT-User"],
+  ...["ClaudeBot", "Claude-SearchBot", "Claude-User"],
+  ...["PerplexityBot", "Perplexity-User"],
+  ...["Google-Extended", "Google-CloudVertexBot", "Applebot-Extended", "DuckAssistBot", "YouBot"],
+  ...["meta-externalagent", "meta-externalfetcher", "meta-webindexer"],
+  ...["Amazonbot", "Amzn-SearchBot", "Amzn-User"],
+  ...["MistralAI-User", "MistralAI-Index", "MistralAI-Training"],
+  ...["Bytespider", "CCBot", "AI2Bot"],
+];
 
 /** Whether the host wants the page at "/" to be found. @param {{PUBLIC_HOME?: string}} env */
 const isPublic = (env) => /^(yes|true|1)$/i.test((env.PUBLIC_HOME || "").trim());
 
 /** What the page is about, in the words of schema.org. @param {string} site */
 function structured(site) {
+  const website = { "@type": "WebSite", "@id": `${site}/#site`, name: BRAND.name, url: `${site}/` };
   const app = {
     "@type": "WebApplication",
     "@id": `${site}/#app`,
@@ -30,6 +45,9 @@ function structured(site) {
     browserRequirements: "Requires JavaScript",
     inLanguage: ["en", "he", "ru", "sk", "uk"],
     isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+    license: LICENCE,
+    sameAs: BRAND.source,
     featureList: HOME.features.map(([what, how]) => `${what}: ${say(how)}`),
   };
   const questions = {
@@ -42,7 +60,10 @@ function structured(site) {
     })),
   };
   // "<" is written as \u003c, so that no text can end the script element
-  return JSON.stringify({ "@context": "https://schema.org", "@graph": [app, questions] }).replaceAll("<", "\\u003c");
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": [website, app, questions] }).replaceAll(
+    "<",
+    "\\u003c",
+  );
 }
 
 /** What goes into the page's head. @param {string} site its address, without a slash at the end @param {boolean} open */
@@ -87,6 +108,9 @@ export const fillPage = (page, site, open) =>
 
 const robots = (site, open) =>
   [
+    ...ASSISTANTS.map((name) => `User-agent: ${name}`),
+    ...(open ? ["Allow: /", ...[...NOT_PAGES, "/join/"].map((path) => `Disallow: ${path}`)] : ["Disallow: /"]),
+    "",
     "User-agent: *",
     "Allow: /",
     ...NOT_PAGES.map((path) => `Disallow: ${path}`),
@@ -116,6 +140,7 @@ ${HOME.questions.map(([question, answer]) => `### ${say(question)}\n\n${say(answ
 ## Pages
 
 - [${BRAND.name}](${site}/): open a trip, or read what the app does
+- [Source code](${BRAND.source}): the code and the guides, also for running your own copy (AGPL-3.0)
 `;
 
 /** The answer for an address of this file, or null when it is none.

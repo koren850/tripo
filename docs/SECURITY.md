@@ -42,7 +42,7 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
   (`Origin`, `Sec-Fetch-Site`), besides `SameSite` cookies.
 - **Headers:** a strict Content-Security-Policy (scripts only from the site, no framing; only the map and search hosts
   may be asked). Inline styles are allowed, inline scripts are not. Also HSTS,
-  `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex` (except the home page, if the
+  `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex` (except the pictures of the app, and the home page if the
   host [allows it](OPERATIONS.md#letting-search-engines-find-your-site)). Files are served without running the Worker, so the
   list is in two places, and a test checks that both are equal.
 - **Untrusted text:** it is shown as text, never as HTML. Links are used only if they are `http` or `https`.

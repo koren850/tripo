@@ -49,8 +49,10 @@ test("with PUBLIC_HOME: one title, description, address and heading, and all the
 });
 test("what it says for machines can be read, and says what the page says", async () => {
   const [, json] = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(await textOf("/"));
-  const [app, questions] = JSON.parse(json)["@graph"];
+  const [website, app, questions] = JSON.parse(json)["@graph"];
+  assert.deepEqual([website.name, website.url], ["Tripopotamus", "https://trips.example/"]);
   assert.equal(app.url, "https://trips.example/");
+  assert.equal(app.offers.price, 0);
   assert.deepEqual(
     questions.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]),
     HOME.questions,
@@ -58,6 +60,29 @@ test("what it says for machines can be read, and says what the page says", async
   assert.match(await textOf("/robots.txt"), /Sitemap: https:\/\/trips\.example\/sitemap\.xml/);
   assert.match(await textOf("/sitemap.xml"), /<loc>https:\/\/trips\.example\/<\/loc>/);
   assert.match(await textOf("/llms.txt"), /^# Tripopotamus\n/);
+});
+test("robots.txt: assistants never read an invitation, and nothing at all until the host says so", async () => {
+  /** The rules for a crawler: those of the group that names it, or else of the group for all. */
+  const rules = (text, name) => {
+    const groups = text.split("\n\n").map((group) => group.split("\n"));
+    const group = [name, "*"].map((n) => groups.find((lines) => lines.includes(`User-agent: ${n}`))).find(Boolean);
+    return group.filter((line) => !line.startsWith("User-agent"));
+  };
+  const [open, closed] = [await textOf("/robots.txt"), await textOf("/robots.txt", "")];
+  for (const name of ["GPTBot", "ClaudeBot", "PerplexityBot"]) {
+    assert.ok(rules(open, name).includes("Allow: /"));
+    assert.ok(rules(open, name).includes("Disallow: /join/"));
+    assert.deepEqual(rules(closed, name), ["Disallow: /"]);
+  }
+  for (const text of [open, closed]) {
+    assert.ok(rules(text, "Googlebot").includes("Allow: /"), "it has to see the noindex");
+    assert.ok(!rules(text, "Googlebot").includes("Disallow: /join/"), "it has to see the noindex");
+  }
+});
+test("the pictures of the home page may be shown with it, everything else that is served without the Worker may not", () => {
+  const blocks = read("static/_headers").split(/\n(?=\/)/);
+  const free = blocks.filter((block) => block.includes("! X-Robots-Tag")).map((block) => block.split("\n")[0]);
+  assert.deepEqual(free, ["/social.png", "/shot-*"]);
 });
 test("no other address is answered here, and trip pages stay hidden", async () => {
   for (const path of ["/lisbon-2027/", "/home", "/setup"]) assert.equal(await ask(path, "yes"), null);
