@@ -1,8 +1,9 @@
 // Small pieces that the admin's pages share: a trip as a line, a line of the log, a search field, and a notice that
 // something didn't load.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t as tt, tn, useT } from "../../../i18n";
 import { count } from "../../admin/numbers";
+import { focusBack, focusLost } from "../../people/focus";
 import { ago, until } from "../../people/ui";
 import { TripLine } from "../cards";
 import type { HomeItem } from "../useTrips";
@@ -62,16 +63,42 @@ export function TripLines({
   );
 }
 
-/** Lines of the site's log. nameOf: what a trip is called now, for a link to its page; undefined for one that is gone. */
-export function LogLines({ rows, nameOf }: { rows: LogRow[]; nameOf?: (trip: string) => string | undefined }) {
+/** The button at the end of a list that shows only its first lines. of: the id of that list, which gets the focus. */
+export function ShowAll({ n, of, onShow }: { n: number; of: string; onShow: () => void }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="linkish"
+      onClick={() => {
+        onShow();
+        requestAnimationFrame(() => focusBack(of));
+      }}
+    >
+      {t("Show all {n}", { n: count(n) })}
+    </button>
+  );
+}
+
+/** Lines of the site's log. nameOf: what a trip is called now, for a link to its page; undefined for one that is gone.
+ *  about: the name of the trip that all of them are about, which needn't be said again. */
+export function LogLines({
+  rows,
+  nameOf,
+  about,
+}: {
+  rows: LogRow[];
+  nameOf?: (trip: string) => string | undefined;
+  about?: string;
+}) {
   const t = useT();
   return (
     <ul className="devs loglines">
       {rows.map((row) => {
         const isThere = !!row.trip_id && !!nameOf?.(row.trip_id);
-        const detail = /^replaced \d+$/.test(row.detail || "") ? null : row.detail; // how many passkeys: for programs
+        const detail = /^replaced \d+$/.test(row.detail || "") || row.detail === about ? null : row.detail; // how many passkeys: for programs
         return (
-          <li key={row.id}>
+          <li key={row.id} id={`log-${row.id}`} tabIndex={-1}>
             <span className="dname">
               {t(wordsOf(row.action))}
               {detail && (
@@ -100,10 +127,28 @@ export function LogLines({ rows, nameOf }: { rows: LogRow[]; nameOf?: (trip: str
 /** What went wrong, with a way to try again. */
 export function Failed({ text, onAgain }: { text: string; onAgain: () => void }) {
   const t = useT();
+  const pressed = useRef(false);
+  useEffect(
+    () => () => {
+      // It worked, and the button is gone: the focus goes to the top of the page's content.
+      if (pressed.current)
+        requestAnimationFrame(() => {
+          if (focusLost()) document.querySelector<HTMLElement>(".homepage h1")?.focus({ preventScroll: true });
+        });
+    },
+    [],
+  );
   return (
     <p className="pwrong" role="alert">
       {text}{" "}
-      <button type="button" className="linkish" onClick={onAgain}>
+      <button
+        type="button"
+        className="linkish"
+        onClick={() => {
+          pressed.current = true;
+          onAgain();
+        }}
+      >
         {t("Try again")}
       </button>
     </p>

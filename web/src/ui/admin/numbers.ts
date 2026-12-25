@@ -13,13 +13,14 @@ const withUnit = (n: number, unit: string, digits: number) =>
     n,
   );
 /** "4.5 MB". Only the unit's name is asked for: Hebrew has it before the number for 0.6 or 1, and after it otherwise. */
-function inMegabytes(n: number, digits: number) {
-  const parts = new Intl.NumberFormat(locale(), { style: "unit", unit: "megabyte" }).formatToParts(250);
+function inMegabytes(n: number, digits: number, unit: "megabyte" | "gigabyte" = "megabyte") {
+  const parts = new Intl.NumberFormat(locale(), { style: "unit", unit }).formatToParts(250);
   const name = parts.find((part) => part.type === "unit")?.value || "MB";
   return apart(`${new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(n)} ${name}`);
 }
-/** Storage: "4.5 MB". */
-export const megabytes = (bytes: number) => inMegabytes(bytes / 1048576, 1);
+/** Storage: "4.5 MB", and from a thousand of them on "1.2 GB". */
+export const megabytes = (bytes: number) =>
+  bytes < 1000 * 1048576 ? inMegabytes(bytes / 1048576, 1) : inMegabytes(bytes / 1073741824, 1, "gigabyte");
 /** A size to download, as the rest of the app counts it: a megabyte is a million bytes there. */
 export const download = (bytes: number) => inMegabytes(Math.max(0.1, bytes / 1e6), bytes < 1e7 ? 1 : 0);
 

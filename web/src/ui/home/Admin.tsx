@@ -1,6 +1,7 @@
 // The host's own pages, #host, called "Admin" on screen. Four parts, each with an address of its own: the overview, the
 // trips (and a page for each: #host/trip/<id>), the log, and who has access. They are in admin/; this file is their frame.
 // The button to it stands at the top of the home page (Page in Home.tsx).
+import { useEffect, useRef } from "react";
 import { tk, useT } from "../../i18n";
 import type { Host } from "../people";
 import { AccessPart } from "./admin/Access";
@@ -20,12 +21,11 @@ const PARTS: Record<string, string> = {
   access: tk("Access"),
 };
 
-/** part, trip: what the address says after "host/". listed: whether the list of trips is there. */
+/** part, trip: what the address says after "host/". */
 export function Admin({
   part,
   trip: id,
   host,
-  listed,
   go,
   onBack,
   ...props
@@ -33,12 +33,11 @@ export function Admin({
   part: string;
   trip: string;
   host: Host;
-  listed: boolean;
   go: (hash: string) => void;
   onBack: () => void;
 }) {
   const t = useT();
-  const { trips } = props;
+  const { trips, listed } = props;
   // Asked again when a trip was made, archived, deleted or brought back.
   const overview = useOverview(trips.map((trip) => `${trip.id} ${trip.status}`).join());
   const numbersOf = (trip: string) => overview.answer?.trips[trip];
@@ -48,11 +47,22 @@ export function Admin({
     return trip.elsewhere ? { city, start, end, color, preset, local, ...trip } : trip;
   });
   const each = { ...props, trips: all, overview, numbersOf };
+  const cameFrom = useRef(false); // from another of these pages to a trip's: Back goes there
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (part !== "trip") cameFrom.current = true;
+    nav.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [part]);
   if (part === "trip") {
     const trip = all.find((one) => one.id === id);
-    const toList = () => go("host/trips");
+    const toList = () => (cameFrom.current ? history.back() : go("host/trips"));
     if (trip) return <TripPart key={id} {...each} trip={trip} go={go} onBack={toList} />;
-    if (!listed) return props.problem || <p className="status">{t("Loading…")}</p>;
+    if (!listed)
+      return (
+        <Step title={t("Admin")} onBack={toList}>
+          {props.problem || <p className="allwell">{t("Loading…")}</p>}
+        </Step>
+      );
     return (
       <Step title={t("There is no such trip")} onBack={toList}>
         <p>{t("It may have been erased.")}</p>
@@ -62,7 +72,7 @@ export function Admin({
   const at = part in PARTS ? part : "";
   return (
     <Step title={t("Admin")} onBack={onBack}>
-      <nav className="adminnav" aria-label={t("Admin")}>
+      <nav ref={nav} className="adminnav" aria-label={t("Admin")}>
         {Object.entries(PARTS).map(([name, title]) => (
           <a key={name} href={name ? `/#host/${name}` : "/#host"} aria-current={name === at ? "page" : undefined}>
             {t(title)}

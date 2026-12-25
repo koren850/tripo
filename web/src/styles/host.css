@@ -26,6 +26,18 @@
   text-decoration: none;
   transition: background var(--state);
 }
+/* what the Tab key brings in shows below it */
+.homepage:has(.adminnav) {
+  scroll-padding-top: 64px;
+}
+@media (max-width: 24rem) {
+  .adminnav a {
+    padding: 0 var(--s-2);
+  }
+  .adminseg button {
+    padding-inline: var(--s-2);
+  }
+}
 .adminnav a[aria-current] {
   background: var(--tint);
   color: var(--ink);
@@ -107,6 +119,9 @@
   border-radius: var(--r-3);
   background: var(--panel);
 }
+.tlines.panel .tline {
+  padding-block: var(--s-2);
+}
 .tmenu.panel {
   padding: var(--s-1);
 }
@@ -174,16 +189,28 @@
   border-radius: var(--r-2);
   background: var(--panel);
 }
-.matters li:is(.importing, .full, .refused, .onePasskey, .erased) {
+.matters li:is(.m-importing, .m-full, .m-refused, .m-onePasskey, .m-erased) {
   border-inline-start-color: var(--gold);
 }
-.matters li:is(.unreachable, .noOwner) {
+.matters li:is(.m-unreachable, .m-noOwner) {
   border-inline-start-color: var(--danger);
 }
 .matters li > span {
   flex: 1 1 14rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.matters small {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--muted);
+  font-size: var(--t-14);
+}
+:is(.matters, .whodid, .loglines li):focus {
+  outline: none; /* (it only has the focus so that the keyboard goes on from here) */
+}
+.meter.full i {
+  background: var(--gold);
 }
 .matters .btn {
   flex: none;
@@ -236,6 +263,18 @@
   height: auto;
   aspect-ratio: 1.6;
   border-radius: var(--r-3);
+}
+@media (max-width: 34rem) {
+  .triphead {
+    align-items: start;
+    flex-wrap: nowrap;
+  }
+  .triphead .scene {
+    flex: none;
+    width: 5.5rem;
+    border-radius: var(--r-2);
+    aspect-ratio: 1.2;
+  }
 }
 .triphead > div {
   flex: 1 1 15rem;

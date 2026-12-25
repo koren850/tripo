@@ -2,7 +2,9 @@
 // do inside a trip is in that trip's history.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tk, useT } from "../../../i18n";
+import { useOnline } from "../../bits";
 import { why } from "../../people/api";
+import { focusBack } from "../../people/focus";
 import { nameOf } from "../cards";
 import { adminApi, type LogKind, type LogRow } from "./api";
 import { Failed, LogLines, useRested } from "./parts";
@@ -19,10 +21,12 @@ export function LogPart({ trips }: AdminProps) {
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const last = useRef<LogRow[]>([]); // what the last question was to continue
   const asked = useRef(0); // the number of the last question: an older answer that comes late is not used
   const load = useCallback(
     async (after: LogRow[] = []) => {
       const mine = ++asked.current;
+      last.current = after;
       setBusy(true);
       try {
         const got = await adminApi.log({ kind, q, before: after[after.length - 1]?.id });
@@ -30,8 +34,12 @@ export function LogPart({ trips }: AdminProps) {
         setRows([...after, ...got.log]);
         setMore(got.more);
         setFailed(null);
+        const first = got.log[0];
+        if (after.length && first) requestAnimationFrame(() => focusBack(`log-${first.id}`));
       } catch (e) {
-        if (mine === asked.current) setFailed(why(e));
+        if (mine !== asked.current) return;
+        setFailed(why(e));
+        if (!after.length) setRows(null); // they were for another question
       } finally {
         if (mine === asked.current) setBusy(false);
       }
@@ -41,6 +49,9 @@ export function LogPart({ trips }: AdminProps) {
   useEffect(() => {
     load();
   }, [load]);
+  useOnline(() => {
+    if (failed) load(last.current);
+  });
   const byId = new Map(trips.map((trip) => [trip.id, nameOf(trip) || trip.slug || ""]));
   return (
     <section className="adminpart">
@@ -65,7 +76,7 @@ export function LogPart({ trips }: AdminProps) {
           </button>
         ))}
       </div>
-      {failed && <Failed text={failed} onAgain={() => load(rows ?? [])} />}
+      {failed && <Failed text={failed} onAgain={() => load(last.current)} />}
       {!rows && !failed && <p className="allwell">{t("Loading…")}</p>}
       {rows?.length === 0 && (
         <p className="allwell" role="status">

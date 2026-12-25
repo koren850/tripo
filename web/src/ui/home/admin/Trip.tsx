@@ -1,10 +1,12 @@
 // The admin's page about one trip: how it is, who is in it, what can be done with it, and what the admin did with it. What
 // belongs into the trip itself (people, settings, history) is done there: the buttons open it at the right screen.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { t as tt, tn, useT } from "../../../i18n";
 import { count, megabytes } from "../../admin/numbers";
 import { Icon, type IconName } from "../../icons";
+import { useOnline } from "../../bits";
 import { why } from "../../people/api";
+import { focusLost } from "../../people/focus";
 import { ROLE, ago, until } from "../../people/ui";
 import { TRASH_DAYS, site } from "../api";
 import { factsOf, nameOf } from "../cards";
@@ -14,15 +16,17 @@ import { TripActions } from "../TripActions";
 import type { HomeItem } from "../useTrips";
 import { adminApi, type LogRow, type TripDetails, type TripPerson } from "./api";
 import { isKnown, type Numbers } from "./numbers";
-import { Failed, Figure, LogLines } from "./parts";
+import { FULL, mattersOf } from "./attention";
+import { MatterLine } from "./Matters";
+import { Failed, Figure, LogLines, ShowAll } from "./parts";
 import type { AdminProps } from "./props";
 
 const FEW = 8; // people, before "Show all"
 
 /** What an owner is told about one of the people, in one line. */
-function aboutPerson({ role, devices, active_at, passkey }: TripPerson) {
+function aboutPerson({ role, devices, active_at, passkey, will_own }: TripPerson) {
   return [
-    tt(ROLE[role]),
+    will_own ? tt("Owner, once they’ve made their passkey") : tt(ROLE[role]),
     role === "owner" && !passkey && tt("no passkey yet"),
     role !== "assistant" && devices > 0 && tn(devices, "{n} device", "{n} devices", { n: count(devices) }),
     role !== "assistant" && (active_at ? tt("active {when}", { when: ago(active_at) }) : tt("not signed in")),
@@ -32,11 +36,10 @@ function aboutPerson({ role, devices, active_at, passkey }: TripPerson) {
 }
 
 function People({ people }: { people: TripPerson[] }) {
-  const t = useT();
   const [all, setAll] = useState(false);
   return (
     <>
-      <ul className="whodid">
+      <ul className="whodid" id="tripPeople" tabIndex={-1}>
         {(all ? people : people.slice(0, FEW)).map((person) => (
           <li key={person.id}>
             <b>
@@ -46,11 +49,7 @@ function People({ people }: { people: TripPerson[] }) {
           </li>
         ))}
       </ul>
-      {!all && people.length > FEW && (
-        <button type="button" className="linkish" onClick={() => setAll(true)}>
-          {t("Show all {n}", { n: count(people.length) })}
-        </button>
-      )}
+      {!all && people.length > FEW && <ShowAll n={people.length} of="tripPeople" onShow={() => setAll(true)} />}
     </>
   );
 }
@@ -70,7 +69,7 @@ function InNumbers({ numbers }: { numbers: Numbers }) {
         {t("This trip uses {used} of the {max} it may.", { used: megabytes(bytes), max: megabytes(limit) })}{" "}
         {changed_at ? t("Last change: {when}", { when: ago(changed_at) }) : ""}
       </p>
-      <div className="meter" aria-hidden="true">
+      <div className={`meter${bytes > FULL * limit ? " full" : ""}`} aria-hidden="true">
         <i style={{ width: `${Math.min(100, (bytes / limit) * 100)}%` }} />
       </div>
     </>
@@ -138,6 +137,19 @@ export function TripPart({
     };
   }, [id, isDeleted]);
   useEffect(load, [load, status]);
+  useOnline(load);
+  // Deleted or brought back: the button that did it is gone with its part of the page.
+  const was = useRef(status);
+  useEffect(() => {
+    if (was.current === status) return;
+    was.current = status;
+    if (focusLost()) document.querySelector<HTMLElement>(".homepage h1")?.focus({ preventScroll: true });
+  }, [status]);
+  const now = details?.numbers;
+  // (that it can't be reached, or was deleted, is said below)
+  const matters = mattersOf([trip], () => now ?? numbersOf(id), undefined).filter(
+    ({ kind }) => kind !== "unreachable" && kind !== "erased",
+  );
 
   const numbers = details?.numbers ?? numbersOf(id);
   const unreachable = !!details && !details.people;
@@ -180,6 +192,13 @@ export function TripPart({
           {!isDeleted && door("", opening === id ? t("Opening…") : t("Open the trip"), "btn primary")}
         </div>
       </div>
+      {matters.length > 0 && (
+        <ul className="matters">
+          {matters.map((matter) => (
+            <MatterLine key={matter.kind} matter={matter} act={act} here />
+          ))}
+        </ul>
+      )}
       {isDeleted && <Deleted trip={trip} act={act} />}
       {failed && <Failed text={failed} onAgain={load} />}
       {unreachable && (
@@ -225,7 +244,7 @@ export function TripPart({
         <section className="adminpart">
           <h2>{t("What the admin did with it")}</h2>
           <div className="pblock">
-            <LogLines rows={log} />
+            <LogLines rows={log} about={trip.name} />
           </div>
         </section>
       )}

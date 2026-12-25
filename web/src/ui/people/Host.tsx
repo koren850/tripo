@@ -3,13 +3,13 @@
 // the plain page that does the first steps even if the app doesn't load.
 import { useCallback, useEffect, useState } from "react";
 import { t as tt, useT } from "../../i18n";
-import type { LogRow } from "../home/admin/api";
+import { adminApi, type LogRow } from "../home/admin/api";
 import { recall, whenHostLeaves } from "../home/remembered";
 import { Problem, call, hostKeys, why, type NewLink } from "./api";
 import { passkeySignIn } from "./GetIn";
 import { makeKey } from "./Passkeys";
 import { checkKey, sure } from "./sure";
-import { ConfirmBox, LinkBox, Wrong, until, useWork, withNames } from "./ui";
+import { ConfirmBox, LinkBox, Pick, Wrong, until, useWork, withNames } from "./ui";
 
 /** need: "signin" (nobody is signed in as the host here), then what is left to do; null: the host, with a checked passkey. */
 export type Host = {
@@ -120,13 +120,34 @@ export function HostSignIn({ host, inTrip }: { host: Host; inTrip?: boolean }) {
 }
 
 type OwnerLink = NewLink & { person: { name: string } };
-/** For an owner who lost every passkey: the host makes them an invitation. The trip's history shows it. */
-export function OwnerRecovery({ trip, onClose }: { trip: { id: string; name: string }; onClose: () => void }) {
+type Owner = { id: string; name: string };
+/** For an owner who lost every passkey: the host makes them an invitation. The trip's history shows it. me: what the host
+ *  is called there, when they are in it: they are the last one to need this. */
+export function OwnerRecovery({ trip, me, onClose }: { trip: Owner; me?: string; onClose: () => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();
   const [shown, setShown] = useState<OwnerLink | null>(null);
+  const [owners, setOwners] = useState<Owner[] | null>(null);
+  const [person, setPerson] = useState("");
+  const load = useCallback(
+    () =>
+      run(async () => {
+        const { people } = await adminApi.trip(trip.id);
+        if (!people) throw new Problem("unavailable");
+        const found = people.filter((p) => p.role === "owner" || p.will_own);
+        found.sort((a, b) => Number(a.name === me) - Number(b.name === me) || Number(a.passkey) - Number(b.passkey));
+        setOwners(found);
+        setPerson(found[0]?.id || "");
+      }),
+    [run, trip.id, me],
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
   const make = async () =>
-    setShown(await run(() => sure(hostKeys, () => call<OwnerLink>("POST", `/api/trips/${trip.id}/owner-link`, {}))));
+    setShown(
+      await run(() => sure(hostKeys, () => call<OwnerLink>("POST", `/api/trips/${trip.id}/owner-link`, { person }))),
+    );
   if (shown)
     return (
       <LinkBox
@@ -147,14 +168,42 @@ export function OwnerRecovery({ trip, onClose }: { trip: { id: string; name: str
         </p>
       </LinkBox>
     );
+  if (!owners)
+    return (
+      <>
+        {!problem && <p className="status">{t("Loading…")}</p>}
+        <Wrong text={problem} />
+        {problem && (
+          <button type="button" className="btn" onClick={load}>
+            {t("Try again")}
+          </button>
+        )}
+      </>
+    );
+  if (!owners.length) return <p>{t("This trip has no owner. Join it, and you are one.")}</p>;
   return (
     <>
-      <ConfirmBox yes={t("Make the invitation")} busy={busy} onYes={make} onNo={onClose}>
+      <ConfirmBox
+        yes={t("Make the invitation")}
+        busy={busy}
+        onYes={make}
+        onNo={onClose}
+        more={
+          owners.length > 1 && (
+            <Pick
+              label={t("For which owner?")}
+              value={person}
+              options={owners.map(({ id, name }) => [id, name])}
+              onChange={setPerson}
+            />
+          )
+        }
+      >
         {withNames(
           t(
-            "You get an invitation for the owner of “{title}”. With it they create a new passkey; their old ones stop working and their other devices are signed out. The trip’s history shows that you made it.",
+            "You get an invitation for {name}. With it they create a new passkey; their old ones stop working and their other devices are signed out. The trip’s history shows that you made it.",
           ),
-          { title: trip.name },
+          { name: owners.find(({ id }) => id === person)?.name },
         )}
       </ConfirmBox>
       <Wrong text={problem} />

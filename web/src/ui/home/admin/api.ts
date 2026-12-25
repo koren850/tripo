@@ -1,5 +1,6 @@
 // What the admin's pages ask the server (docs/API.md, "Routes of the site"), and the numbers of all trips, kept up to date.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOnline } from "../../bits";
 import { call, why, type Role } from "../../people/api";
 import type { MaybeNumbers } from "./numbers";
 
@@ -12,6 +13,7 @@ export type TripPerson = {
   devices: number;
   active_at: number | null;
   passkey: boolean;
+  will_own: boolean; // an owner, once they have made their passkey
 };
 export type TripDetails = {
   trip: { id: string; slug: string; name: string; status: string; created_at: number; deleted_at: number | null };
@@ -71,5 +73,6 @@ export function useOverview(tick: unknown): Overview {
       round.current++;
     };
   }, [load, tick]);
+  useOnline(load);
   return { answer, failed, load };
 }

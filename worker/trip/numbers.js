@@ -8,6 +8,7 @@ import { read } from "./store.js";
 /** @typedef {import("../../lib/schema.js").DB} DB */
 
 const WEEK = 7 * DAY_MS;
+const MOST_LANGUAGES = 40; // of a title: a trip can have as many as fit into its settings
 
 /**
  * The trip in numbers. The Registry keeps a copy, so there are no names of people in it.
@@ -30,9 +31,9 @@ export function numbersOf(db, now) {
   const changes = one(
     `SELECT COALESCE(SUM(col != 'people' AND action != 'import'), 0) week,
        COALESCE(SUM(col = 'people' AND action = 'blocked'), 0) refused
-     FROM activity WHERE at > ?`,
+     FROM activity WHERE id > COALESCE((SELECT id FROM activity WHERE at <= ?1 ORDER BY id DESC LIMIT 1), 0) AND at > ?1`,
     now - WEEK,
-  );
+  ); // (from the newest row back to the first older one: "at" has no index, and a long history costs a read for each row)
   const changed = one("SELECT at FROM activity WHERE col != 'people' ORDER BY id DESC LIMIT 1");
   const places = one(
     `SELECT COUNT(*) n FROM docs
@@ -66,7 +67,8 @@ export function numbersOf(db, now) {
 /** The trip's title and city in its other languages, and nothing else of what is translated. */
 function titlesOf(local) {
   if (!local) return undefined;
-  return Object.fromEntries(Object.entries(local).map(([lang, { title, city }]) => [lang, { title, city }]));
+  const languages = Object.entries(local).slice(0, MOST_LANGUAGES);
+  return Object.fromEntries(languages.map(([lang, { title, city }]) => [lang, { title, city }]));
 }
 /** Whether an invitation that makes someone an owner still waits to be used. @param {DB} db @param {number} now */
 const ownerIsInvited = (db, now) =>
@@ -79,16 +81,16 @@ const ownerIsInvited = (db, now) =>
   ).length > 0;
 
 /**
- * The trip's people for the host's page about it.
+ * The trip's people for the host's page about it. will_own: becomes an owner by creating a passkey.
  * @param {DB} db
  */
 export const peopleForHost = (db) =>
   db
     .all(
       `SELECT p.id, p.name, p.role, COUNT(s.id) devices, MAX(COALESCE(s.last_seen, s.created_at)) active_at,
-         EXISTS (SELECT 1 FROM passkeys k WHERE k.person_id = p.id) passkey
+         EXISTS (SELECT 1 FROM passkeys k WHERE k.person_id = p.id) passkey, p.owner_until IS NOT NULL will_own
        FROM people p LEFT JOIN sessions s ON s.person_id = p.id AND s.revoked_at IS NULL
        WHERE p.revoked_at IS NULL
        GROUP BY p.id ORDER BY p.created_at, p.id`,
     )
-    .map((person) => ({ ...person, passkey: !!person.passkey }));
+    .map((person) => ({ ...person, passkey: !!person.passkey, will_own: !!person.will_own }));

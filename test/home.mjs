@@ -348,7 +348,7 @@ await H.p.goto(`${BASE}/#host`);
 ok(
   "Admin opens with the site in numbers, what needs attention, the trips and what happened",
   (await H.says(".figures", "places")) &&
-    (await H.says(".matters .onePasskey", "You have one passkey")) &&
+    (await H.says(".matters .m-onePasskey", "You have one passkey")) &&
     (await H.has(`.adminpart ${card(J.id)}`)) &&
     (await H.says(".loglines", "Joined a trip")),
 );

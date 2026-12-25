@@ -21,14 +21,26 @@ const drop = () => {
   } catch {}
 };
 
+/** Whoever wants to know in this tab that the host is out (whenHostLeaves). */
+const leaving = new Set<() => void>();
 /** The host is out: what they only looked at goes from this device too. (Edits not sent yet have a database of their own.) */
 function hostIsOut() {
+  const was = localHost();
   keep({ host: false });
   for (const id of Object.keys(known()).filter(isVisit)) {
     forget(id).catch(() => {});
     try {
       indexedDB.deleteDatabase(copyDb(id));
     } catch {}
+  }
+  if (was) for (const left of leaving) left(); // (once: asking the server again then says the same)
+}
+/** Whether the host was signed in here, as it is written down. */
+function localHost() {
+  try {
+    return !!JSON.parse(localStorage.getItem(KEY) || "null")?.host;
+  } catch {
+    return false;
   }
 }
 
@@ -73,13 +85,17 @@ export function heardOfHost(method: string, path: string, ok: boolean, answer: a
   } else if (method === "POST" && path === "/api/passkey" && answer.host) drop(); // the host now: ask what there is
 }
 
-/** Calls back when the host signs out in another tab of this browser. Returns how to stop that. */
+/** Calls back when the host is signed out, here or in another tab of this browser. Returns how to stop that. */
 export function whenHostLeaves(left: () => void) {
   const heard = (e: StorageEvent) => {
     if (e.key === KEY && !recall()?.host) left();
   };
   addEventListener("storage", heard);
-  return () => removeEventListener("storage", heard);
+  leaving.add(left);
+  return () => {
+    removeEventListener("storage", heard);
+    leaving.delete(left);
+  };
 }
 
 /** The host only looked at this trip here: it is not one of their own (noteVisit in api.ts). */

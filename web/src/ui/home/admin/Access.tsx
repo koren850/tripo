@@ -2,9 +2,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../../i18n";
 import { deviceName } from "../../activity/words";
+import { useOnline } from "../../bits";
 import { hostKeys, type Host } from "../../people";
 import { call, why } from "../../people/api";
 import { Passkeys } from "../../people/Passkeys";
+import { useFocusAfterRow } from "../../people/focus";
 import { Wrong, ago, useWork } from "../../people/ui";
 import { adminApi, type HostDevice } from "./api";
 import { Failed } from "./parts";
@@ -28,13 +30,17 @@ function Devices() {
   useEffect(() => {
     load();
   }, [load]);
+  useOnline(load);
+  const noteFocus = useFocusAfterRow(devices, "devicesTitle");
   const signOut = async (work: () => Promise<unknown>, done: string) => {
     await run(work, done);
     await load();
   };
   return (
-    <section className="pblock" id="hostDevices">
-      <h3>{t("Where you’re signed in as the admin")}</h3>
+    <section className="pblock" id="hostDevices" onFocus={noteFocus}>
+      <h3 id="devicesTitle" tabIndex={-1}>
+        {t("Where you’re signed in as the admin")}
+      </h3>
       <p className="small">
         {t(
           "Signing a device out also closes the trips you opened as the admin, on every device. You can open them again.",
@@ -106,7 +112,7 @@ export function AccessPart({ host }: { host: Host }) {
         className="btn"
         disabled={busy}
         onClick={async () => {
-          await run(() => call("DELETE", "/api/host"));
+          if (await run(() => call("DELETE", "/api/host"))) location.hash = "trips";
           await host.reload();
         }}
       >

@@ -54,7 +54,7 @@ function lastNumbers(db, id) {
  */
 async function refreshNumbers({ db, vars }, now) {
   const due = db.all(
-    `SELECT id, numbers FROM trips WHERE status != 'deleted' AND COALESCE(numbers_at, 0) < ?
+    `SELECT id, numbers, numbers_at FROM trips WHERE status != 'deleted' AND COALESCE(numbers_at, 0) < ?
      ORDER BY COALESCE(numbers_at, 0), id`,
     now - FRESH_MS,
   );
@@ -64,7 +64,14 @@ async function refreshNumbers({ db, vars }, now) {
       const answered = await soon(tripObject(vars, String(row.id)).numbers());
       const numbers =
         "error" in answered ? { ...JSON.parse(String(row.numbers ?? "{}")), failed: true } : answered.numbers;
-      db.run("UPDATE trips SET numbers = ?, numbers_at = ? WHERE id = ?", JSON.stringify(numbers), now, row.id);
+      // unless another request has asked it meanwhile: its answer may be the newer one
+      db.run(
+        "UPDATE trips SET numbers = ?, numbers_at = ? WHERE id = ? AND numbers_at IS ?",
+        JSON.stringify(numbers),
+        now,
+        row.id,
+        row.numbers_at,
+      );
     }),
   );
   return due.length - asked.length;

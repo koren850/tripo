@@ -427,5 +427,5 @@ test("what went wrong with a file, in words; the passkey question passes through
 test("the app and the server agree how long a deleted trip can come back", () => {
   const days = (f) =>
     /export const TRASH_DAYS = (\d+);/.exec(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8"))?.[1];
-  assert.equal(days("web/src/ui/home/api.ts"), days("worker/trip/object.js"));
+  assert.equal(days("web/src/ui/home/when.ts"), days("worker/trip/object.js"));
 });

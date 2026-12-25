@@ -163,8 +163,17 @@ export class Registry extends DurableObject {
    */
   forget(id, before) {
     const { db } = this;
-    const slug = before && this.trip(id)?.slug;
+    const trip = this.trip(id);
+    const slug = before && trip?.slug;
     db.tx(() => {
+      // Erased means its name too, and those of its people. (Lines from before they had the trip's id: by the name.)
+      if (trip?.status === "deleted")
+        db.run(
+          `UPDATE log SET detail = NULL
+           WHERE trip_id = ?1 OR (trip_id IS NULL AND (detail = ?2 OR instr(detail, ?2 || ': ') = 1))`,
+          id,
+          trip.name,
+        );
       db.run("DELETE FROM slugs WHERE trip_id = ?", id);
       db.run("DELETE FROM trips WHERE id = ?", id);
       db.run("DELETE FROM codes WHERE trip_id = ?", id);

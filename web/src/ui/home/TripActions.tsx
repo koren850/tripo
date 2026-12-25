@@ -6,6 +6,7 @@ import { useT } from "../../i18n";
 import { Icon, type IconName } from "../icons";
 import { OwnerRecovery, hostKeys, sure } from "../people";
 import { Dialog } from "../people/sure";
+import { useWork } from "../people/ui";
 import { TRASH_DAYS, site } from "./api";
 import { nameOf } from "./cards";
 import { DeleteTrip } from "./DeleteTrip";
@@ -49,7 +50,7 @@ export function TripActions({
 }) {
   const t = useT();
   const [open, setOpen] = useState<"export" | "delete" | "owner" | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useWork();
   const [at] = useState(() => besideButton(trip.id));
   const onClose = () => {
     setOpen(null);
@@ -62,36 +63,42 @@ export function TripActions({
       {t("Close")}
     </button>
   );
-  if (open === "delete")
-    return (
-      <Dialog title={t("Delete “{title}”?", { title: name })} step={open} onClose={onClose}>
-        <DeleteTrip
-          trip={{ id: trip.id, slug: trip.slug, name, mayExport: owner }}
-          days={TRASH_DAYS}
-          onCancel={onClose}
-          onDelete={async () => {
-            await sure(hostKeys, () => site.remove(trip.id));
-            await act(async () => {}, t("“{title}” is deleted", { title: name }));
-            onClose();
-          }}
-        />
-      </Dialog>
-    );
-  if (open === "export")
-    return (
-      <Dialog title={t("Export “{title}”", { title: name })} step={open} onClose={onClose}>
-        <ExportTrip trip={trip} />
-        {close}
-      </Dialog>
-    );
-  if (open === "owner")
-    return (
-      <Dialog title={name} step={open} onClose={onClose}>
-        <OwnerRecovery trip={{ id: trip.id, name }} onClose={onClose} />
-      </Dialog>
-    );
-  const row = (icon: IconName, text: string, onClick: () => void, cls = "") => (
-    <li>
+  /** What needs an answer first. */
+  const asking = () => {
+    if (open === "delete")
+      return (
+        <Dialog title={t("Delete “{title}”?", { title: name })} step={open} onClose={onClose}>
+          <DeleteTrip
+            trip={{ id: trip.id, slug: trip.slug, name, mayExport: owner }}
+            days={TRASH_DAYS}
+            onCancel={onClose}
+            onDelete={async () => {
+              await sure(hostKeys, () => site.remove(trip.id));
+              await act(async () => {}, t("“{title}” is deleted", { title: name }));
+              onClose();
+            }}
+          />
+        </Dialog>
+      );
+    if (open === "export")
+      return (
+        <Dialog title={t("Export “{title}”", { title: name })} step={open} onClose={onClose}>
+          <ExportTrip trip={trip} />
+          {close}
+        </Dialog>
+      );
+    if (open === "owner")
+      return (
+        <Dialog title={name} step={open} onClose={onClose}>
+          <OwnerRecovery trip={{ id: trip.id, name }} me={trip.elsewhere ? undefined : trip.person} onClose={onClose} />
+        </Dialog>
+      );
+    return null;
+  };
+  if (open && !inPage) return asking();
+  /** key: for two that take each other's place, so that the focus stays. */
+  const row = (icon: IconName, text: string, onClick: () => void, cls = "", key = icon as string) => (
+    <li key={key}>
       <button type="button" className={cls} disabled={busy} onClick={onClick}>
         <Icon n={icon} size={20} />
         {text}
@@ -99,9 +106,7 @@ export function TripActions({
     </li>
   );
   const setStatus = async (to: "active" | "archived", done: string) => {
-    setBusy(true);
-    const worked = await act(() => site.setStatus(trip.id, to), done);
-    setBusy(false);
+    const worked = await run(() => act(() => site.setStatus(trip.id, to), done));
     if (worked) onClose();
   };
   const archived = trip.status === "archived";
@@ -145,7 +150,13 @@ export function TripActions({
       {isHost && row("trash", t("Delete…"), () => setOpen("delete"), "bad")}
     </ul>
   );
-  if (inPage) return list;
+  if (inPage)
+    return (
+      <>
+        {list}
+        {asking()}
+      </>
+    );
   return (
     <Dialog title={name} step={open} at={at} onClose={onClose}>
       {list}

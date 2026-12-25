@@ -115,8 +115,13 @@ export const routes = {
     return signedOut(ctx, 1, /** @type {string | null} */ (ended.device));
   },
   "DELETE api/host/sessions": (_req, ctx) => {
-    const ended = ctx.db.all("DELETE FROM sessions WHERE id != ? RETURNING id", ctx.currentSession()?.id ?? "");
-    return ended.length ? signedOut(ctx, ended.length, null) : answer({ ok: true, signedOut: 0 });
+    const ended = ctx.db.all(
+      "DELETE FROM sessions WHERE id != ? RETURNING enroll, revoked_at",
+      ctx.currentSession()?.id ?? "",
+    );
+    // (one from the setup secret goes too, and isn't a device that the list showed)
+    const devices = ended.filter((session) => !session.enroll && !session.revoked_at).length;
+    return devices ? signedOut(ctx, devices, null) : answer({ ok: true, signedOut: 0 });
   },
 };
 /**

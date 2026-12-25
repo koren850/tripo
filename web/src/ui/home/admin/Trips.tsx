@@ -1,5 +1,5 @@
 // All trips of the site, for the admin: searching, choosing by state, and the order. A press leads to the trip's page here.
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { tk, useT } from "../../../i18n";
 import { count } from "../../admin/numbers";
 import { Icon } from "../../icons";
@@ -21,14 +21,29 @@ const ORDERS: Record<Order, string> = {
   size: tk("Size"),
 };
 const PAGE = 50; // lines before "Show more"
-const MANY = 6; // from so many trips on one searches instead of looking
+const MANY = 4; // from so many trips on one searches instead of looking
 
-export function TripsPart({ trips, problem, overview, numbersOf, onMore }: AdminProps) {
+/** How the list was left: whoever looks at one trip after the other comes back to the same place in it. scroll: how far
+ *  down, only when they left it for the page of a trip. */
+const left = { query: "", state: "all" as State, order: "active" as Order, shown: PAGE, scroll: 0 };
+const page = () => document.querySelector(".homepage");
+
+export function TripsPart({ trips, listed, problem, overview, numbersOf, onMore }: AdminProps) {
   const t = useT();
-  const [query, setQuery] = useState("");
-  const [state, setState] = useState<State>("all");
-  const [order, setOrder] = useState<Order>("active");
-  const [shown, setShown] = useState(PAGE);
+  const [query, setQuery] = useState(left.query);
+  const [state, setState] = useState(left.state);
+  const [order, setOrder] = useState(left.order);
+  const [shown, setShown] = useState(left.shown);
+  useEffect(() => {
+    Object.assign(left, { query, state, order, shown });
+  }, [query, state, order, shown]);
+  useLayoutEffect(() => {
+    const id = requestAnimationFrame(() => page()?.scrollTo(0, left.scroll)); // (after Step has gone to the top)
+    return () => {
+      cancelAnimationFrame(id);
+      left.scroll = location.hash.startsWith("#host/trip/") ? page()?.scrollTop || 0 : 0;
+    };
+  }, []);
   const found = findTrips(trips, numbersOf, { query, state, order });
   const numberOf = (one: State) =>
     trips.filter((trip) => (one === "all" ? stateOf(trip) !== "deleted" : stateOf(trip) === one)).length;
@@ -44,7 +59,7 @@ export function TripsPart({ trips, problem, overview, numbersOf, onMore }: Admin
       </div>
       {problem}
       {overview.failed && <Failed text={overview.failed} onAgain={overview.load} />}
-      {trips.length >= MANY && (
+      {(trips.length >= MANY || query) && (
         <div className="findrow">
           <input
             type="search"
@@ -88,7 +103,7 @@ export function TripsPart({ trips, problem, overview, numbersOf, onMore }: Admin
           {found.length ? t("Found: {n}", { n: count(found.length) }) : t("No trip fits this search.")}
         </p>
       )}
-      {!trips.length && !problem && <p className="allwell">{t("There is no trip yet.")}</p>}
+      {!trips.length && !problem && <p className="allwell">{listed ? t("There is no trip yet.") : t("Loading…")}</p>}
       {found.length > 0 && <TripLines trips={found.slice(0, shown)} numbersOf={numbersOf} onMore={onMore} />}
       {found.length > shown && (
         <button type="button" className="btn" onClick={() => setShown(shown + PAGE)}>

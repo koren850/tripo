@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { known } from "../../data/here";
 import { useApp } from "../../data/store";
+import { stepBack } from "../../lib/nav";
 import { tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Logo } from "../Tripo";
@@ -55,6 +56,36 @@ const go = (to: string) => {
   location.hash = to;
 };
 
+/** The phone's Back closes what is open over the page (a menu, a question, an invitation that is shown once) instead of
+ *  leaving the screen: while something is open there is one more entry in the browser's history, marked `over`. */
+function useBackCloses() {
+  const open = useApp((s) => s.steps > 0);
+  useEffect(() => {
+    if (open) {
+      if (!history.state?.over) history.pushState({ over: 1 }, "");
+      return;
+    }
+    // Closed by a button: take the entry away. Not when that button leads somewhere: then a newer entry is on its way.
+    const id = window.setTimeout(() => {
+      if (history.state?.over) history.back();
+    });
+    return () => clearTimeout(id);
+  }, [open]);
+  useEffect(() => {
+    const onPop = () => {
+      const isOpen = useApp.getState().steps > 0;
+      if (history.state?.over) {
+        if (!isOpen) history.back(); // left behind by a button that led somewhere
+      } else if (isOpen) {
+        stepBack();
+        if (useApp.getState().steps > 1) history.pushState({ over: 1 }, ""); // one more is open below it
+      }
+    };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, []);
+}
+
 /** The page scrolls inside .homepage, and the keys only scroll what has the focus: so it gets it, when it is loaded and
  *  after each change of the screen, unless something on the screen has taken it. */
 function useKeysScroll(screen: string) {
@@ -75,6 +106,7 @@ export default function Home() {
   const { answer, settled, lists } = trips;
   const hash = useHash();
   useKeysScroll(hash);
+  useBackCloses();
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
   const first = useRef(hash === ""); // just arrived, and not by a link to a screen of this page
   const act: Act = async (work, done) => {
@@ -131,7 +163,10 @@ export default function Home() {
     </Page>
   );
   // (a stranger gets no page for the host: they sign in with their passkey like every owner, or on /setup)
-  const isForHost = screen === "host" && !host.loading && !host.failed && host.need === "signin";
+  // Someone who was the host a moment ago isn't a stranger: they are asked to sign in again, right there.
+  const wasHost = useRef(false);
+  if (isHost) wasHost.current = true;
+  const isForHost = screen === "host" && !host.loading && !host.failed && host.need === "signin" && !wasHost.current;
   const chosen = menu ? lists.byId.get(menu) : undefined;
   const actions = chosen && (
     <TripActions key={chosen.id} trip={chosen} isHost={isHost} onClose={() => setMenu(null)} go={go} act={act} />
@@ -146,6 +181,7 @@ export default function Home() {
           more={more}
           host={host}
           isHost={isHost}
+          wasHost={wasHost.current}
           trips={trips}
           act={act}
           {...ways}
@@ -265,6 +301,7 @@ function NamedScreen({
   more,
   host,
   isHost,
+  wasHost,
   trips,
   act,
   opening,
@@ -276,6 +313,7 @@ function NamedScreen({
   more: string;
   host: Host;
   isHost: boolean;
+  wasHost: boolean;
   trips: Trips;
   act: Act;
   opening: string | null;
@@ -304,7 +342,7 @@ function NamedScreen({
   if (screen === "host") {
     if (!isHost)
       return (
-        <Step title={t("For the admin")} onBack={toTrips}>
+        <Step title={wasHost ? t("You’re signed out as the admin") : t("For the admin")} onBack={toTrips}>
           <HostSignIn host={host} />
         </Step>
       );
@@ -318,7 +356,7 @@ function NamedScreen({
         listed={trips.siteKnown}
         go={go}
         act={act}
-        problem={<SiteProblem trips={trips} />}
+        problem={trips.siteFailed ? <SiteProblem trips={trips} /> : null}
         opening={opening}
         onOpen={onOpen}
         onMore={onMore}

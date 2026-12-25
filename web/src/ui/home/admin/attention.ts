@@ -3,7 +3,8 @@ import type { HomeItem } from "../useTrips";
 import { dayAfter, daysBetween, daysLeft, today } from "../when";
 import { isKnown, type MaybeNumbers } from "./numbers";
 
-const FULL = 0.8; // of the room a trip has
+/** From so much of the room a trip has it is nearly full. */
+export const FULL = 0.8;
 const OVER_DAYS = 30; // after its last day a trip is likely done with
 const ERASED_SOON = 7; // days before a deleted trip is erased
 

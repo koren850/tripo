@@ -320,7 +320,8 @@ export class Trip extends DurableObject {
   /** For the host's page about this trip: the same, and its people. */
   details() {
     if (!this.open()) return fail("not_found");
-    return { numbers: numbersOf(this.db, Date.now()), people: peopleForHost(this.db) };
+    const isDeleted = getMeta(this.db, "status") === "deleted"; // nobody opens it then, so nobody sees its people either
+    return { numbers: numbersOf(this.db, Date.now()), people: isDeleted ? null : peopleForHost(this.db) };
   }
   /**
    * The host opens this trip without joining it: worker/host/visits.js.
