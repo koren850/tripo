@@ -246,7 +246,7 @@
   width: 140%;
   height: 140%;
   opacity: 0;
-  transition: opacity 0.25s;
+  transition: opacity var(--move);
 }
 /* the toy fades in over the picture, which goes once it is covered */
 .toy.live canvas {
@@ -254,7 +254,7 @@
 }
 .toy.live img {
   opacity: 0;
-  transition: opacity 0s 0.25s;
+  transition: opacity 0s var(--move);
 }
 .homepage .intro h1 {
   font-size: clamp(2.25rem, 1.4rem + 3.6vw, 3.75rem);
@@ -742,7 +742,7 @@
 }
 /* nothing at first: an answer that comes quickly finds only the logo on the page */
 .homewait {
-  animation: homewait 0.2s 0.3s both;
+  animation: homewait var(--state) 0.3s both;
 }
 @keyframes homewait {
   from {

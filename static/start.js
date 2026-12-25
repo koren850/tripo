@@ -43,6 +43,9 @@
     return;
   }
 
+  // A trip's address: its page has the colours of the map and the list from the start (web/src/styles/base.css).
+  if (location.pathname !== "/") document.documentElement.classList.add("trip-page");
+
   /* ---------- a page that didn't load completely ---------- */
   /** Counts this failure and answers how many came before it. */
   function countFailure() {

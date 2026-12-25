@@ -122,7 +122,10 @@ async function showTrip() {
 async function open() {
   // Before anything is drawn, so that nobody sees the home page on the way to their only trip.
   const only = onlyTrip();
-  if (only) history.replaceState(history.state, "", `/${only}/${location.search}`);
+  if (only) {
+    history.replaceState(history.state, "", `/${only}/${location.search}`);
+    document.documentElement.classList.add("trip-page"); // (static/start.js)
+  }
   const home = location.pathname === "/" ? import("./ui/home/Home") : null; // (asked for at once, awaited below)
   home?.catch(() => {});
   // An address that is new here waits for the server, on a bad connection for up to 20 seconds: say so meanwhile.

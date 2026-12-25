@@ -5,6 +5,7 @@ import { useApp } from "../../data/store";
 import { SNAP, isWide } from "../../lib/layout";
 import { hasStart } from "../../lib/places";
 import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
+import { fadeAway } from "../../lib/motion";
 import { useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
 
@@ -36,9 +37,16 @@ export function TripMenu() {
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => placeMenu(box.current!.querySelector<HTMLElement>(".menu")!);
+    const menu = box.current!.querySelector<HTMLElement>(".menu")!;
     place();
     addEventListener("resize", place);
-    return () => removeEventListener("resize", place);
+    return () => {
+      removeEventListener("resize", place);
+      const { hidden } = menu;
+      menu.hidden = false; // (closed already, but not drawn yet: its picture is taken now)
+      fadeAway(menu, "tripmenu");
+      menu.hidden = hidden;
+    };
   }, [open]);
   useEffect(() => () => useApp.setState({ menuOpen: false }), []); // another screen: its menu is gone
   useEffect(() => {

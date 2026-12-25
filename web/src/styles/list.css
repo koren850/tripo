@@ -203,7 +203,7 @@ html[dir="rtl"] .chips {
   font-weight: 600;
   white-space: nowrap;
   transition:
-    scale 0.1s,
+    scale var(--press),
     background var(--state),
     color var(--state);
 }
@@ -306,7 +306,7 @@ img.coming {
   opacity: 0;
 }
 img.came {
-  animation: shows 0.14s ease-out;
+  animation: shows var(--state) ease-out;
 }
 .card .ctext {
   min-width: 0;
@@ -616,20 +616,12 @@ img.came {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  animation: shows 0.14s ease-out;
-  transition:
-    opacity 0.1s,
-    display 0.1s;
-  transition-behavior: allow-discrete; /* so that it fades when it closes (older browsers: it is just gone) */
+  animation: shows var(--state) ease-out;
   padding: var(--s-1);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-2);
   box-shadow: var(--shadow);
-}
-.tripmenu .menu[hidden] {
-  opacity: 0;
-  pointer-events: none;
 }
 .tripmenu .menu hr {
   margin: var(--s-1) var(--s-2);

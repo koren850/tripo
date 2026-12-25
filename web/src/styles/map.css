@@ -1,17 +1,8 @@
 /* The map: pins, stays, the phone's dot, meet pins. */
-/* the map's own ground colour (GROUND in map/source.ts) */
 #map {
   position: absolute;
   inset: 0;
-  background: #f8f4f0;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) #map {
-    background: #2c3a52;
-  }
-}
-:root[data-theme="dark"] #map {
-  background: #2c3a52;
+  background: var(--ground);
 }
 
 /* no map could be drawn */
@@ -244,8 +235,33 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   width: 11px;
   height: 11px;
 }
+/* its page is open: half as large again, on the same spot, with its name under it */
 .pin.sel {
-  transform: rotate(-45deg) scale(1.3);
+  transform: translateY(-10px) rotate(-45deg) scale(1.5);
+}
+.pin.sel.fresh {
+  animation: grow var(--move) var(--ease);
+}
+@keyframes grow {
+  from {
+    transform: rotate(-45deg);
+  }
+}
+.pinname {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px var(--s-2);
+  border-radius: var(--r-1);
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 var(--t-12)/1.2 var(--f-body);
+  pointer-events: none;
 }
 /* pointed at, here or by its card in the list (map/pointer.ts) */
 .pin.lift {

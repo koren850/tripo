@@ -43,6 +43,9 @@ function Photos({ p, name, all }: { p: Place; name: string; all: string[] }) {
   const position = (i: number) => t("Photo {n} of {total}", { n: String(i + 1), total: String(count) });
   const focusOn = (i: number) => (strip.current?.children[i] as HTMLElement).focus({ preventScroll: true });
 
+  /** The picture of this one here, out of which the large one grows. */
+  const small = (i: number) => strip.current?.children[i]?.querySelector("img");
+
   const onKey = (e: KeyboardEvent) => {
     const to = keyTo(e);
     if (to === undefined || count < 2) return;
@@ -103,7 +106,7 @@ function Photos({ p, name, all }: { p: Place; name: string; all: string[] }) {
           <CreditText p={p} a={all[shown]} />
         </figcaption>
       )}
-      {open && <PhotoViewer p={p} name={name} all={all} start={shown} onClose={onClose} />}
+      {open && <PhotoViewer p={p} name={name} all={all} start={shown} small={small} onClose={onClose} />}
     </figure>
   );
 }
