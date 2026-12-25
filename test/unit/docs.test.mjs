@@ -169,10 +169,12 @@ test("CONTRACTS: the limits, with their values", () => {
   );
 });
 
+/** The SQL of all migrations, in order. */
+const statements = (list) => list.flatMap((m) => (Array.isArray(m) ? m : m.sql));
 test("CONTRACTS: every table of the databases, with its columns", () => {
   for (const [title, sql] of [
-    ["A trip", TRIP_MIGRATIONS.flat()],
-    ["The Registry", REGISTRY_MIGRATIONS.flat()],
+    ["A trip", statements(TRIP_MIGRATIONS)],
+    ["The Registry", statements(REGISTRY_MIGRATIONS)],
   ]) {
     const table = rows(section("CONTRACTS", title));
     const all = {};

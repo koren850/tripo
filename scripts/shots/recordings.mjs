@@ -1,14 +1,10 @@
 // The moving pictures of the app, by their names: a few screens one after another, each with a line that says what to do,
 // and a dot where to press. Every button that is named here is found on the real page, so a renamed one stops the script.
-import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
-import { ROOT } from "../demo/site.mjs";
+import { sendAsAssistant } from "./assistant.mjs";
 import { frame, writeMoving } from "./frames.mjs";
 import { LOW_PHONE, Recording, openPlace, press, still, touchOn, tripIsOpen } from "./stage.mjs";
 import { terminalFrames } from "./terminal.mjs";
+import { tour } from "./tour.mjs";
 
 /** @typedef {Awaited<ReturnType<typeof import("./stage.mjs").openStage>>} Stage */
 
@@ -21,38 +17,6 @@ async function toPeople(r, p) {
   await r.tap(p, "#menuPeople", "Then People");
   await p.waitForSelector(".prow");
 }
-
-/** What an assistant could have found for the group. Made up, like the rest of the trip. */
-const FROM_CLAUDE = [
-  {
-    name: "Café da Sesta",
-    cat: "sweets",
-    sub: "coffee",
-    lat: 38.7131,
-    lng: -9.1331,
-    short: "Good coffee, late breakfast, no hurry",
-    about: "A corner room with a long bench. Opens at eight, and nobody looks at the clock.",
-    must: true,
-  },
-  {
-    name: "Horta da Avenida",
-    cat: "food",
-    sub: "veggie",
-    lat: 38.7154,
-    lng: -9.1388,
-    short: "Vegetarian lunch in a garden",
-    about: "Three dishes a day, all of them without meat. Noor can eat everything.",
-  },
-  {
-    name: "Miradouro da Última Luz",
-    cat: "sight",
-    sub: "views",
-    lat: 38.7178,
-    lng: -9.1296,
-    short: "The sun goes down behind the bridge",
-    about: "A small wall to sit on. Free, and quiet on weekdays.",
-  },
-];
 
 /** @type {Record<string, (stage: Stage, dir: string, name: string) => Promise<unknown>>} */
 export const RECORDINGS = {
@@ -139,6 +103,8 @@ export const RECORDINGS = {
     await r.save(dir, name);
   },
 
+  tour: (stage, dir, name) => tour(stage, dir, name),
+
   live: async ({ ownTrip, device, openTrip }, dir, name) => {
     const trip = await ownTrip();
     const a = await openTrip(await device(LOW_PHONE), trip, "ben");
@@ -214,17 +180,7 @@ export const RECORDINGS = {
     await tripIsOpen(p);
     await r.show(p, "Ask Claude for coffee, a vegetarian lunch and a view at sunset", { ms: 3000 });
 
-    // What Claude does then, done here by the script that anyone can use for it.
-    const folder = mkdtempSync(join(tmpdir(), "tripopotamus-shots-"));
-    try {
-      const key = join(folder, "key");
-      const jobs = join(folder, "jobs.json");
-      writeFileSync(key, address, { mode: 0o600 });
-      writeFileSync(jobs, JSON.stringify([{ tool: "upsert_places", args: { places: FROM_CLAUDE } }]));
-      await promisify(execFile)(process.execPath, [join(ROOT, "scripts/mcp.mjs"), site.url, key, "--batch", jobs]);
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
+    await sendAsAssistant(site, address);
     await p.locator("#scroll .card", { hasText: "Café da Sesta" }).waitFor();
     await r.show(p, "What it finds comes onto everyone’s map", { ms: 3000 });
     await p.locator("#scroll .card", { hasText: "Horta da Avenida" }).click();

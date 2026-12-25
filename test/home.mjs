@@ -326,6 +326,7 @@ ok(
     !(await H.count("#visiting")) &&
     must(await J.api(J.owner, "GET", "people")).some((p) => p.name === "Hana" && p.role === "owner"),
 );
+await H.has("#addBtn"); // (before that the app doesn't know yet that they may add something)
 await H.click("#menuBtn");
 await H.click("#homeBtn");
 ok(
@@ -1161,6 +1162,12 @@ const visits = () =>
   });
 const visited = (await visits()).filter((name) => !name.startsWith("tm-"));
 await H.p.goto(`${BASE}/#host/access`);
+// (The tests after this one share this host's session: it goes from this device, not from the server.)
+await H.ctx.route(`${BASE}/api/host`, async (r) => {
+  if (r.request().method() !== "DELETE") return r.fallback();
+  await H.ctx.clearCookies();
+  await r.fulfill({ contentType: "application/json", body: '{"ok":true}' });
+});
 await H.clickText(".btn", /Sign out as admin/);
 ok(
   "signing out as admin takes the trips they only looked at off this device",

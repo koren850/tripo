@@ -274,6 +274,10 @@ test("places: create, change, find, delete, restore", async () => {
   );
   assert.equal((await call("list_places", { untranslated: "ru" })).count, 2);
   assert.equal((await call("search_places", { query: "TARTS pastry" })).count, 1);
+  await call("create_place", { id: "azulejo", place: { ...cafe, name: "Miradouro São João" } });
+  for (const query of ["sao joao", "SÃO João", "Sa\u0303o"])
+    assert.equal((await call("search_places", { query })).count, 1, `accents don't matter: ${query}`);
+  await call("delete_place", { id: "azulejo" });
   assert.equal((await call("delete_place", { id: "cafe" })).action, "delete");
   await refused(call("get_place", { id: "cafe" }), /No place/);
   await refused(call("delete_place", { id: "cafe" }), /No place/);

@@ -122,6 +122,29 @@ test("migrations: only the missing ones run, all or none, and newer data is refu
   assert.equal(hasTables(db), true);
 });
 
+test("migrations: older code goes on with newer data only when every newer migration says that it can", () => {
+  const adds = (n, worksFrom) => ({ sql: [`CREATE TABLE extra${n} (x)`], worksFrom });
+  const v = SCHEMA_VERSION;
+  const db = trip();
+  runMigrations(db, [...MIGRATIONS, adds(1, v)]);
+  const rows = () => db.all("SELECT * FROM meta ORDER BY k").map((row) => ({ ...row }));
+  const was = rows();
+  assert.equal(openTrip(db), true);
+  assert.deepEqual(rows(), was, "the older code changes nothing, so the newer code doesn't run a migration twice");
+  runMigrations(db, [...MIGRATIONS, adds(1, v)]);
+  // a second one that is safe too, then one that says nothing: only the code that knows it
+  runMigrations(db, [...MIGRATIONS, adds(1, v), adds(2, v + 1)]);
+  assert.throws(() => openTrip(db), /newer version/, "the strictest counts");
+  runMigrations(db, [...MIGRATIONS, adds(1, v)]);
+  runMigrations(db, [...MIGRATIONS, adds(1, v), adds(2, v + 1), ["CREATE TABLE extra3 (x)"]]);
+  assert.throws(() => runMigrations(db, [...MIGRATIONS, adds(1, v), adds(2, v + 1)]), /newer version/);
+
+  const strict = trip();
+  runMigrations(strict, [...MIGRATIONS, ["CREATE TABLE extra1 (x)"]]);
+  runMigrations(strict, [...MIGRATIONS, ["CREATE TABLE extra1 (x)"], adds(2, v)]);
+  assert.throws(() => openTrip(strict), /newer version/, "a later one can't make an earlier one safe");
+});
+
 test("db: 100 parameters at most, no booleans or undefined, no async transactions, nested ones undo only themselves", () => {
   const db = trip();
   assert.throws(() => db.all(`SELECT ${Array(101).fill("?").join()}`, ...Array(101).fill(1)), /at most 100/);

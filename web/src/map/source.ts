@@ -137,6 +137,7 @@ function changeLayer(layer: Layer, dark: boolean, name: unknown) {
   if (layer.layout?.["text-transform"]) delete layer.layout["text-transform"]; // capitals are harder to read
 }
 
+/** The map's style as MapLibre wants it: a ready-made one, with our addresses, less in it, and names in this language. */
 function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
   const made = structuredClone(dark ? fiord : liberty) as unknown as StyleSpecification;
   const name = nameIn(lang);

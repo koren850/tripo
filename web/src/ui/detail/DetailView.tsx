@@ -226,6 +226,7 @@ function VegLine({ p }: { p: Place }) {
   );
 }
 
+/** The place's links, each opening in a new tab. */
 function Links({ p }: { p: Place }) {
   const t = useT();
   const links = linksOf(p);

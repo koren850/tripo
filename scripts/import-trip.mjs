@@ -53,6 +53,7 @@ function compare(archive, result, isRepeated) {
   return complete;
 }
 
+/** Import the file into the trip and say what arrived. Exit code 2: something in the file is not in the trip. */
 async function sendArchive(request, file) {
   const archive = await openArchive(await openAsBlob(file));
   if (archive.skipped.length) {

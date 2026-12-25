@@ -17,6 +17,7 @@ export {
 export * from "./check-doc.js";
 export * from "./permissions.js";
 
+/** What someone may do on a trip. An assistant is a role of its own: it never manages people. */
 export type Role = "owner" | "editor" | "member" | "viewer" | "assistant";
 /** A kind of document. */
 export type Collection = "trip" | "places" | "marks" | "meet" | "i18n";

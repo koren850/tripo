@@ -8,16 +8,21 @@ import { handle } from "./host/handle.js";
 import { doDb } from "./trip/db.js";
 import { runMigrations } from "./trip/migrations.js";
 
-/** Migration n is MIGRATIONS[n - 1]. Add new ones at the end; never edit an old one. */
+/** Migration n is MIGRATIONS[n - 1]. Add new ones at the end; never edit an old one.
+ *  @type {import("./trip/migrations.js").Migration[]} */
 export const MIGRATIONS = [
   REGISTRY_SQL,
-  // the host's page: which devices are signed in, what each trip last said about itself, and which trip a log line is about
-  [
-    "ALTER TABLE sessions ADD COLUMN device TEXT",
-    "ALTER TABLE trips ADD COLUMN numbers TEXT",
-    "ALTER TABLE trips ADD COLUMN numbers_at INTEGER",
-    "ALTER TABLE log ADD COLUMN trip_id TEXT",
-  ],
+  // The host's page: which devices are signed in, what each trip last said about itself, and which trip a log line is
+  // about. The code of version 1 names the columns that it writes, and leaves these empty.
+  {
+    worksFrom: 1,
+    sql: [
+      "ALTER TABLE sessions ADD COLUMN device TEXT",
+      "ALTER TABLE trips ADD COLUMN numbers TEXT",
+      "ALTER TABLE trips ADD COLUMN numbers_at INTEGER",
+      "ALTER TABLE log ADD COLUMN trip_id TEXT",
+    ],
+  },
 ];
 /** @typedef {{id: string, slug: string, name: string, status: string, created_at: number, deleted_at: number | null}} TripRow */
 /** The start of a query for TripRows. */

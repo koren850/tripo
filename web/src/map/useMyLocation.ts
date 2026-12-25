@@ -14,6 +14,7 @@ const zoomForAccuracy = ({ lat, acc }: Pos) => {
   return Math.min(STREETS, Math.log2((metresPerPixel * 140) / Math.max(1, acc)));
 };
 
+/** Where this phone is: a dot, and a ring as wide as the position is unsure (metres). */
 function addDot(map: L.Map, at: L.LatLng, accuracy: number) {
   const icon = L.divIcon({
     className: "",

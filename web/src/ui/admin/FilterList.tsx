@@ -12,6 +12,7 @@ const QUICK_NAMES: Record<string, [icon: IconName, name: string]> = {
   calm: ["quiet", tk("Not crowded")],
 };
 
+/** Settings → Categories and filters → Quick filters: which built-in ones show, and the trip's own. */
 export function FilterList({ draft, change }: SectionProps) {
   const t = useT();
   const subs = draft.cats.flatMap((category) =>

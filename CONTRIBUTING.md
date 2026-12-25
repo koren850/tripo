@@ -67,6 +67,7 @@ Set by hand on GitHub, once:
    do.
 3. After a visible change: `npm run screenshots`. Look at every picture, then add the lines it prints to the list in
    `scripts/check-repo.mjs`. Keep the old lines: old pictures stay in the history. All pictures in `docs/` together stay
-   below 9 MB, and one recording below about 600 KB.
+   below 9 MB, and one recording below about 600 KB. The tour (`docs/shots/tour.mp4`) also needs
+   [ffmpeg](https://ffmpeg.org), and may be larger. Its words stand in the [guide](docs/GUIDE.md#the-tour) too.
 4. `git tag v<version>`, push it, and write the release notes for people who use the app. Say first if they must do
    something.

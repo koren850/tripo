@@ -171,6 +171,7 @@ const saysNothing = ({ eq, min, max }: FieldRule) =>
 /** Without the parts that are undefined, as the server will store it. */
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
+/** The categories as settings, in their order. raw: the settings now; its "stay" is kept, because the editor doesn't show it. */
 function categoriesToSave(cats: Category[], raw: Data): Data {
   const out: Data = {};
   for (const { key, name, icon, color, indoor, subs, about, tr } of cats)

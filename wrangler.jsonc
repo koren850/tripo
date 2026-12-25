@@ -24,6 +24,9 @@
       "/setup",
       "/mcp",
       "/mcp/*",
+      // where an assistant looks for a sign-in page after a 401: "there is none" (404), never the app page
+      "/.well-known/oauth-*",
+      "/.well-known/openid-configuration*",
     ],
   },
   "durable_objects": {

@@ -3,7 +3,7 @@
 import { PLACE_FIELDS, PLACE_TR_FIELDS, byAssistant } from "../../../lib/schema.js";
 import { distanceM } from "../../../lib/geo.js";
 import { tripCategories } from "../../../lib/shared.js";
-import { isObject } from "../../../lib/util.js";
+import { isObject, plainLetters } from "../../../lib/util.js";
 import { HISTORY_KINDS, activity, list, read } from "../../trip/store.js";
 import {
   MAX_CHARS,
@@ -188,6 +188,7 @@ function wrongLanguage(db, lang, places) {
   if (langs.includes(lang) || places.some((place) => place.srcLang === lang || place.tr?.[lang])) return null;
   return `untranslated: a language of this trip: ${langs.join(", ")}`;
 }
+/** What is wrong with the `near` of a search, or null. */
 function wrongNear(near) {
   if (near === undefined) return null;
   const { lat, lng, km } = near;
@@ -214,10 +215,10 @@ function fitsFilters(place, args, { personId, near }) {
 const hasTag = (place, wanted) =>
   Array.isArray(place.tags) && place.tags.some((tag) => String(tag).toLowerCase() === wanted.toLowerCase());
 
-/** Everything search_places looks in, in lower case. */
+/** Everything search_places looks in, in small letters without accents. */
 function searchText(place) {
   const translations = Object.values(isObject(place.tr) ? place.tr : {}).flatMap((texts) => Object.values(texts || {}));
-  return [
+  const texts = [
     place.id,
     place.name,
     (Array.isArray(place.tags) ? place.tags : []).join(" "),
@@ -228,9 +229,8 @@ function searchText(place) {
     place.note,
     place.notes,
     ...translations,
-  ]
-    .join(" ")
-    .toLowerCase();
+  ];
+  return plainLetters(texts.join(" "));
 }
 
 /** @type {Record<string, import("../common.js").Tool>} */
@@ -302,11 +302,10 @@ export const reading = {
   search_places: {
     kind: { title: "Search places", reads: true },
     description:
-      "Find places whose name, tags, about, tips, address, notes or translations contain all the words in the query. Answers like list_places.",
+      "Find places whose name, tags, about, tips, address, notes or translations contain all the words in the query (accents and capitals don't matter). Answers like list_places.",
     inputSchema: { type: "object", properties: { query: { type: "string" }, ...PAGING }, required: ["query"] },
     run(args, { db }) {
-      const words = String(args.query || "")
-        .toLowerCase()
+      const words = plainLetters(args.query || "")
         .split(/\s+/)
         .filter(Boolean);
       if (!words.length) return errorAnswer("query is required");

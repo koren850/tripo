@@ -1,6 +1,7 @@
 // What the drawings to choose from show, in words: for screen readers. The drawings are ICONS in lib/places.ts.
 import { tk } from "../../i18n";
 
+/** The key of a drawing → what it shows. */
 export const ICON_NAMES: Record<string, string> = {
   food: tk("Fork and knife"),
   sweets: tk("Cup"),

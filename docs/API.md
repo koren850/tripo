@@ -9,8 +9,8 @@ route](#adding-a-route) · [The live connection](#the-live-connection) · [The s
 import](#the-steps-of-an-import)
 
 ## How a request is answered
-- **Which addresses run the Worker:** `/`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp` and `/mcp/*` (`run_worker_first` in
-  `wrangler.jsonc`). Everything else is a static file, or the app page. Static files cost nothing of the daily limit.
+- **Which addresses run the Worker:** `/`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/api/*`, `/t/*`, `/join/*`, `/setup`, `/mcp`, `/mcp/*`,
+  `/.well-known/oauth-*` and `/.well-known/openid-configuration*` (`run_worker_first` in `wrangler.jsonc`). Everything else is a static file, or the app page. Static files cost nothing of the daily limit.
 - **Same site only.** A request that changes something, and the live connection, must come from the site's own pages
   (`Origin`, else `Sec-Fetch-Site`). Otherwise: 403 `bad_origin`. A program that sends neither header passes. `/mcp` is
   not checked, because it takes no cookie, which is what another site could misuse.
