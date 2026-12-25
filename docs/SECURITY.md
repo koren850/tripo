@@ -20,6 +20,10 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **Devices:** 3 per person (1 to 5). The owner sees them and can sign any of them out, which takes effect at once.
 - **Assistants:** they have an address of their own that only works for the connector. They can never manage people, passkeys
   or invitations, or delete a trip. Deleting places and changing settings are off until the owner allows them.
+- **Assistants of the site:** such a one is connected by the host, with a passkey. It can make trips, and works on those it made;
+  on the others only if the host allows it. In a trip it made it may also delete places and change settings, until the owner
+  turns that off. For a new trip it gets the owner's invitation, to hand to the user: treat that chat as private until the
+  link has been used. The owner sees it under **People** and can remove it.
 
 | May | Owner | Can edit | Can join in | Can only view | Assistant |
 |---|---|---|---|---|---|

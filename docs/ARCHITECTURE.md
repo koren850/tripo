@@ -22,7 +22,7 @@ to look for what](#i-want-to-change-where-do-i-look).
  │ service worker: app page   │  socket    │   └──► Registry object, one per site                │
  └──────────┬─────────────────┘            │          trip list, addresses, the host, codes      │
             │                              └───────────────────────────────────────────────────┘
-            └── map: OpenFreeMap · search: Photon (asked by the phone itself)
+            └── map: OpenFreeMap · search: Photon (asked by the phone; for an assistant, by the Worker)
 ```
 
 ## Why it is built like this
@@ -41,8 +41,9 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `worker/trip/` | The trip's object: `object.js` (requests, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, roles, assistants), `sessions.js` (their devices), `invites.js`, `access-log.js` (the history of access), `photos.js`, `live-sockets.js` (who is told of a change), `rates.js` (limits on requests), `space.js` (making room), `migrations.js` (the tables) |
 | `worker/router.js` | Finds the handler for a method and path |
 | `worker/routes/` | The API of a trip, one file per subject |
-| `worker/host/` | The host's part: the page `/setup`, signing in, passkeys, the trips of the site |
-| `worker/mcp/` | The connector for assistants: its tools and instructions |
+| `worker/host/` | The host's part: the page `/setup`, signing in, passkeys, the trips of the site, its assistants (`assistants.js`) |
+| `worker/mcp/` | The connector for assistants: its tools and instructions. `server.js` runs in a trip's object, `site.js` in the Registry |
+| `worker/find.js` | Looks places up for assistants |
 | `worker/http.js` | What the routes share: answers, reading a body, who is asking now, the shape of an owner's change |
 | `worker/auth.js`, `passkeys.js`, `tokens.js` | Who is asking; passkeys; cookies and secrets |
 | `worker/join.js`, `join-page.js` | An invitation that is opened (`/join`), and its page |

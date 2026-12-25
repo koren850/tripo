@@ -2,104 +2,14 @@
 // call between them can be lost on the way there or on the way back. They must not disagree for good.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { memoryStorage } from "./workers-stub.mjs";
-const { Registry } = await import("../../worker/registry.js");
-const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.js");
+import { SITE, install } from "./two-objects.mjs";
+const { TRASH_DAYS } = await import("../../worker/trip/object.js");
 const { getMeta, setMeta } = await import("../../worker/trip/db.js");
 const { hasTables } = await import("../../worker/trip/migrations.js");
 const { write } = await import("../../worker/trip/store.js");
 
-const SECRET = "x".repeat(24);
-const SITE = "https://trips.example";
 const DAY = 86_400_000;
 const OWNER = { id: "o", name: "Anna", role: "owner" };
-/** A site whose host is signed in. site.lose(from, method): "there" (never arrives), "back" (done, but the answer is lost), or nothing. */
-async function install() {
-  const trips = new Map();
-  const storage = memoryStorage();
-  const waiting = [];
-  const site = {
-    trips,
-    lose: (_from, _method) => null,
-    settle: async () => {
-      while (waiting.length) await waiting.pop();
-    },
-  };
-  const wire = (from, get) =>
-    new Proxy(
-      {},
-      {
-        get:
-          (_, method) =>
-          async (...args) => {
-            const lost = site.lose(from, method);
-            if (lost === "there") throw new Error("lost on the way there");
-            const r = await get()[method](...args);
-            if (lost === "back") throw new Error("lost on the way back");
-            return r;
-          },
-      },
-    );
-  const env = {
-    SETUP_SECRET: SECRET,
-    REGISTRY: { idFromName: () => 1, get: () => wire("trip", () => site.reg) },
-    TRIP: { idFromName: (n) => n, get: (n) => wire("registry", () => site.trip(n)) },
-  };
-  site.stores = new Map();
-  site.trip = (name) => {
-    if (!site.stores.has(name)) site.stores.set(name, memoryStorage());
-    if (!trips.has(name))
-      trips.set(
-        name,
-        new Trip(
-          {
-            storage: site.stores.get(name),
-            id: { name },
-            getWebSockets: () => [],
-            setWebSocketAutoResponse() {},
-            waitUntil: (p) => waiting.push(p),
-          },
-          env,
-        ),
-      );
-    return trips.get(name);
-  };
-  /** The objects are asleep: whatever was only in memory is gone. */
-  site.sleep = () => {
-    trips.clear();
-    site.reg = new Registry({ storage }, env);
-  };
-  site.sleep();
-  const ask = async (method, path, body, headers = {}) => {
-    const res = await site.reg.fetch(
-      new Request(SITE + path, {
-        method,
-        headers: { "Content-Type": "application/json", ...headers },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      }),
-    );
-    return { status: res.status, cookie: res.headers.get("Set-Cookie"), ...(await res.json()) };
-  };
-  const Cookie = (await ask("POST", "/setup", { secret: SECRET })).cookie.split(";")[0];
-  site.reg.db.run("UPDATE sessions SET passkey_at = ?, enroll = 0", Date.now());
-  site.host = (method, path, body, op) =>
-    ask(method, path, body, { Cookie, ...(op ? { "x-op-id": op } : {}) }).catch((e) => ({
-      status: 503,
-      error: String(e),
-    }));
-  site.make = (op, body = {}) => site.host("POST", "/api/trips", { name: "Lisbon", owner: "Anna", ...body }, op);
-  site.made = () =>
-    [...site.stores]
-      .filter(([, s]) => s.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'meta'").toArray().length)
-      .map(([id]) => id)
-      .sort();
-  site.listed = () =>
-    site.reg
-      .trips()
-      .map((t) => t.id)
-      .sort();
-  return site;
-}
 /** Loses the next calls of this method, one after another. */
 const next = (site, method, ...how) => {
   site.lose = (_from, m) => (m === method && how.length ? how.shift() : null);

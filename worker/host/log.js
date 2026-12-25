@@ -12,6 +12,11 @@ export const ACCESS_ACTIONS = [
   "host passkey added",
   "host passkey removed",
   "host devices signed out",
+  "assistant connected",
+  "assistant disconnected",
+  "assistant's address renewed",
+  "assistant may use every trip",
+  "assistant may use its own trips",
 ];
 
 /** For the host, with a checked passkey. @type {HostRoutes} */

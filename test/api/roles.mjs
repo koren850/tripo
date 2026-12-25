@@ -454,6 +454,8 @@ const HOST_ROLES = ["visitor", "member", "assistant", "setup", "host"];
 const EVERYONE = HOST_ROLES.join(" ");
 const SESSION = "setup host";
 const extra = () => newTrip(host, { name: `Extra ${++n}` }).then((t) => t.id);
+/** An assistant of the whole site: its id. */
+const helper = async () => ok(await host.post("/api/assistants", { name: `Helper ${++n}` })).id;
 /** As above. Without a host's session: 401; with one that has checked no passkey: 403. */
 const HOST_RULES = {
   "POST setup": [{ what: "a wrong secret", may: NOBODY, no: [401], body: () => ({ secret: "a wrong secret" }) }], // the right one: test/api/isolation.mjs
@@ -482,6 +484,13 @@ const HOST_RULES = {
     },
   ],
   "GET api/host/passkeys": [{ may: "host" }],
+  "GET api/assistants": [{ may: "host" }],
+  "POST api/assistants": [{ may: "host", body: () => ({ name: `Helper ${++n}` }) }],
+  "PATCH api/assistants/:id": [
+    { may: "host", at: (id) => `api/assistants/${id}`, body: () => ({ all_trips: false }), first: helper },
+  ],
+  "POST api/assistants/:id/token": [{ may: "host", at: (id) => `api/assistants/${id}/token`, first: helper }],
+  "DELETE api/assistants/:id": [{ may: "host", at: (id) => `api/assistants/${id}`, first: helper }],
   "DELETE api/host/passkeys/:id": [
     {
       may: "host",
@@ -559,6 +568,7 @@ const TOOL_RULES = {
   create_place: { args: () => ({ place: { ...spot, name: `Bar ${++n}` } }) },
   update_place: { args: () => ({ id: "cove", fields: { about: `Text ${++n}` } }) },
   upsert_places: { args: () => ({ places: [{ ...spot, name: `Bar ${++n}` }] }) },
+  find_on_map: { args: () => ({ queries: ["Cove"] }), other: true }, // nobody answers for the place search in the tests
   set_place_photo: { args: () => ({ id: "cove", url: "https://photos.example/a.jpg" }), other: true }, // refused for its host, before anything is fetched
   delete_place: { needs: "delete", args: async (t) => ({ id: await place(t) }) },
   restore_version: { needs: "delete", args: async (t) => ({ entry: await entry(t, await deleted(t), "delete") }) },

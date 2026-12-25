@@ -5,6 +5,7 @@
 //   passkeys.js   what this session may do, and the host's passkeys
 //   trips.js      the list of trips, making one, archiving and deleting, an owner's new invitation
 //   visits.js     opening a trip as the host, and joining one
+//   assistants.js assistants of the whole site and their addresses
 //   sessions.js   which device is signed in as the host, and signing one out
 //   overview.js   all trips in numbers, and one trip with its people
 //   log.js        what happened: searching the host's log
@@ -12,6 +13,7 @@
 import { isFresh } from "../../lib/schema.js";
 import { readJson, refuse } from "../http.js";
 import { match, table } from "../router.js";
+import * as assistants from "./assistants.js";
 import * as log from "./log.js";
 import * as overview from "./overview.js";
 import { page } from "./page.js";
@@ -42,8 +44,14 @@ export const ROUTES = table(
     ...visits.routes,
     ...overview.routes,
     ...log.routes,
+    ...assistants.routes,
   }),
-  needing(NEEDS.freshPasskey, { ...passkeys.freshRoutes, ...trips.freshRoutes, ...visits.freshRoutes }),
+  needing(NEEDS.freshPasskey, {
+    ...passkeys.freshRoutes,
+    ...trips.freshRoutes,
+    ...visits.freshRoutes,
+    ...assistants.freshRoutes,
+  }),
 );
 const MAX_BODY = 20_000; // bytes
 

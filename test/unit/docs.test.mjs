@@ -19,6 +19,8 @@ const {
   TRIP_MIGRATIONS,
   HOST_ROUTES,
   TOOLS,
+  SITE_TOOLS,
+  MAX_ASSISTANTS,
   RATES,
   TRASH_DAYS,
   MAX_PASSKEYS,
@@ -29,6 +31,8 @@ const {
   TRIP_MIGRATIONS: (await import("../../worker/trip/migrations.js")).MIGRATIONS,
   HOST_ROUTES: (await import("../../worker/host/handle.js")).ROUTES,
   TOOLS: (await import("../../worker/mcp/server.js")).TOOLS,
+  SITE_TOOLS: (await import("../../worker/mcp/tools/create.js")).creating,
+  MAX_ASSISTANTS: (await import("../../worker/host/assistants.js")).MAX_ASSISTANTS,
   RATES: (await import("../../worker/trip/object.js")).RATES,
   TRASH_DAYS: (await import("../../worker/trip/object.js")).TRASH_DAYS,
   MAX_PASSKEYS: (await import("../../worker/passkeys.js")).MAX_PASSKEYS,
@@ -131,6 +135,7 @@ test("CONTRACTS: the limits, with their values", () => {
   );
   const HOURS = constant("routes/meet.js", "HOURS");
   const GROUP_USES = constant("trip/invites.js", "GROUP_USES");
+  const NEW_TRIPS = constant("mcp/tools/create.js", "NEW_TRIPS");
   const TRIES = constant("host/sign-in.js", "TRIES");
   const minutes = (ms) => `${ms / 60_000} minutes`;
   const range = (l) => `${l.min} to ${l.max}, normally ${l.default}`;
@@ -156,6 +161,8 @@ test("CONTRACTS: the limits, with their values", () => {
     TRASH_DAYS: `${TRASH_DAYS} days`,
     HOURS: range(HOURS),
     GROUP_USES: range(GROUP_USES),
+    NEW_TRIPS: `${NEW_TRIPS.max} a day`,
+    MAX_ASSISTANTS: String(MAX_ASSISTANTS),
     ...Object.fromEntries(Object.entries(TRIES).map(([k, t]) => [`TRIES.${k}`, `${t.max} in ${t.minutes} minutes`])),
     ...Object.fromEntries(
       Object.entries(RATES).map(([k, r]) => [`RATES.${k}`, `${n(r.minute)} a minute, ${n(r.day)} a day`]),
@@ -201,7 +208,7 @@ test("CONTRACTS: every table of the databases, with its columns", () => {
 
 test("CONTRACTS: every single value in a trip's meta", () => {
   const all = readdirSync(new URL("../../worker/", import.meta.url), { recursive: true })
-    .filter((f) => f.endsWith(".js") && f !== "registry.js")
+    .filter((f) => f.endsWith(".js") && f !== "registry.js" && !f.startsWith("host")) // those are the Registry's
     .map(code)
     .join("\n");
   // The key is a text, or a constant that holds one ("was:" and "used:" are the start of many keys).
@@ -271,7 +278,11 @@ test("API: what the host's routes need", () => {
 });
 
 test("CONNECTOR: every tool", () => {
-  const table = rows(section("CONNECTOR", "Tools"));
+  same(
+    rows(section("CONNECTOR", "The connector of the site")).map((r) => names(r[0])[0]),
+    Object.keys(SITE_TOOLS),
+  );
+  const table = rows(section("CONNECTOR", "Tools of a trip"));
   same(
     table.map((r) => names(r[0])[0]),
     Object.keys(TOOLS),

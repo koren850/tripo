@@ -11,6 +11,7 @@ import { OverviewPart } from "./admin/Overview";
 import type { AdminProps } from "./admin/props";
 import { TripPart } from "./admin/Trip";
 import { TripsPart } from "./admin/Trips";
+import { SiteAssistant } from "./SiteAssistant";
 import { Step } from "./Step";
 
 /** The parts by their name in the address. */
@@ -83,7 +84,12 @@ export function Admin({
         {at === "" && <OverviewPart {...each} host={host} />}
         {at === "trips" && <TripsPart {...each} />}
         {at === "log" && <LogPart {...each} />}
-        {at === "access" && <AccessPart host={host} />}
+        {at === "access" && (
+          <div className="adminparts">
+            <SiteAssistant changed={host.reload} />
+            <AccessPart host={host} />
+          </div>
+        )}
       </div>
     </Step>
   );

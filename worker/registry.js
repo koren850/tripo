@@ -5,8 +5,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { REGISTRY_SQL, fail, okSlug, suggestSlug } from "../lib/schema.js";
 import { handle } from "./host/handle.js";
-import { doDb } from "./trip/db.js";
+import { siteMcp } from "./mcp/site.js";
+import { doDb, setMeta } from "./trip/db.js";
 import { runMigrations } from "./trip/migrations.js";
+import { Rates } from "./trip/rates.js";
 
 /** Migration n is MIGRATIONS[n - 1]. Add new ones at the end; never edit an old one.
  *  @type {import("./trip/migrations.js").Migration[]} */
@@ -24,9 +26,11 @@ export const MIGRATIONS = [
     ],
   },
 ];
-/** @typedef {{id: string, slug: string, name: string, status: string, created_at: number, deleted_at: number | null}} TripRow */
+/** @typedef {{id: string, slug: string, name: string, status: string, created_at: number, deleted_at: number | null, made_by: string | null}} TripRow made_by: the id of the site's assistant that made it */
+const MADE_BY = "made_by:"; // meta: made_by:<trip id> → the id of the assistant of the site that made it
 /** The start of a query for TripRows. */
-const TRIPS = `SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at
+const TRIPS = `SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at,
+    (SELECT v FROM meta WHERE k = '${MADE_BY}' || t.id) AS made_by
   FROM trips t JOIN slugs s ON s.trip_id = t.id AND s.current = 1`;
 const LOG_ROWS = 5000; // of the host's log are kept
 
@@ -36,11 +40,13 @@ export class Registry extends DurableObject {
     super(ctx, env);
     /** @type {import("./index.js").Env} */ this.vars = env; // (env itself is protected)
     this.db = doDb(ctx.storage);
+    /** How often each of the site's assistants asked. */ this.rates = new Rates();
     runMigrations(this.db, MIGRATIONS);
   }
   /** @param {Request} req */
   fetch(req) {
-    return handle(req, this);
+    const isConnector = /^\/mcp(\/|$)/.test(new URL(req.url).pathname);
+    return isConnector ? siteMcp(req, this) : handle(req, this);
   }
 
   /** Let this finish after the answer. @param {Promise<unknown>} work */
@@ -152,12 +158,14 @@ export class Registry extends DurableObject {
   }
   /**
    * Put a new trip on the list.
-   * @param {{id: string, slug: string, name: string, now: number}} o
+   * @param {{id: string, slug: string, name: string, now: number, madeBy?: string}} o madeBy: the id of the site's
+   *   assistant that makes it
    */
-  add({ id, slug, name, now }) {
+  add({ id, slug, name, now, madeBy }) {
     const { db } = this;
     db.tx(() => {
       db.run("INSERT INTO trips (id, name, status, created_at) VALUES (?, ?, 'active', ?)", id, name, now);
+      setMeta(db, MADE_BY + id, madeBy ?? null);
       this.setSlug(id, slug);
     });
   }
@@ -180,6 +188,7 @@ export class Registry extends DurableObject {
           trip.name,
         );
       db.run("DELETE FROM slugs WHERE trip_id = ?", id);
+      setMeta(db, MADE_BY + id, null);
       db.run("DELETE FROM trips WHERE id = ?", id);
       db.run("DELETE FROM codes WHERE trip_id = ?", id);
       if (slug)

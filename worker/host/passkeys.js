@@ -13,6 +13,7 @@ import {
   takeChallenge,
 } from "../passkeys.js";
 import { clearCookie, sha256 } from "../tokens.js";
+import { endAssistants } from "./assistants.js";
 import { answerWithCookie } from "./sessions.js";
 import { endVisits } from "./visits.js";
 /** @typedef {import("./handle.js").HostCtx} HostCtx @typedef {import("./handle.js").HostRoutes} HostRoutes @typedef {import("./sessions.js").HostSession} HostSession */
@@ -114,6 +115,7 @@ function saveHostPasskey({ registry, db, now, currentSession }, key, label, secr
     db.run("DELETE FROM sessions WHERE id != ?", session.id);
     db.run("INSERT OR REPLACE INTO meta (k, v) VALUES ('setup_used', ?)", secretHash);
     endVisits(registry);
+    endAssistants(registry);
   }
   savePasskey(db, HOST_ACCOUNT.id, key, { label, now });
   db.run("UPDATE sessions SET passkey_at = ?, enroll = 0 WHERE id = ?", now, session.id);

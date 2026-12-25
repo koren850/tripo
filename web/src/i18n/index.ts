@@ -8,7 +8,8 @@ import { useApp } from "../data/store";
 import { HERE, local } from "../data/here";
 import { own } from "../lib/own";
 import { hasPack, newPack, savedPack } from "./packs";
-import { TR_FIELDS, isLangCode, isRtl } from "../../../lib/shared.js";
+import { TR_FIELDS, isLangCode, isRtl, ownName } from "../../../lib/shared.js";
+export { ownName };
 
 /** "en", or a language this trip has: two letters, some with a region ("pt-BR"). */
 export type Lang = string;
@@ -36,15 +37,6 @@ export function markPage() {
   // Headings use a Latin-only display font; other scripts get the body font (see styles/tokens.css).
   html.dataset.script =
     current !== "en" && /[^\u0000-\u024F\u1E00-\u1EFF\s\p{P}]/u.test(langName(current)) ? "other" : "latin";
-}
-/** A language's name in itself as the browser knows it: "Slovenčina". */
-export function ownName(code: string) {
-  try {
-    const name = new Intl.DisplayNames([code], { type: "language" }).of(code) || code;
-    return name[0].toLocaleUpperCase(code) + name.slice(1);
-  } catch {
-    return code;
-  }
 }
 /** The name the trip gives a language ("Русский"); the browser's until the trip's languages are known, or without a trip. */
 const langName = (code: string) => useApp.getState().langs.find((x) => x.code === code)?.name || ownName(code);

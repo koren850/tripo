@@ -177,7 +177,14 @@ map for a few hours.
 Everything else, with pictures: [Using a trip](docs/GUIDE.md).
 
 ## With Claude
-You can do everything by hand. But Claude is good at finding places, writing short descriptions and translating them. Press
+**A whole trip from one sentence.** Do you run the site? Press **Admin** → **Connect Claude** once, and paste the address into
+Claude as a custom connector ([step by step](docs/GUIDE.md#make-a-trip-with-claude)). Then ask:
+
+> Make a trip to Lisbon for four friends, 10 to 15 April. We like good food and viewpoints.
+
+Claude makes the trip, puts the places on the map, spreads them over the days, and gives you a link to open it.
+
+**Help with a trip that is there.** You can do everything by hand. But Claude is good at finding places, writing short descriptions and translating them. Press
 **⋯** → **People** → **Add an assistant…**, and paste the address it gets into Claude as a custom connector
 ([step by step](docs/GUIDE.md#connect-claude)). Then ask, for example:
 
@@ -207,7 +214,7 @@ code uses, not from trying every old phone.
 - Only people you invited, and whoever runs the site, can open a trip. A stranger who guesses its address gets the same page as for a trip that
   doesn't exist.
 - Invitations work once and expire. Owners sign in with a passkey, and are asked for it again before anything serious.
-- Two outside services are asked by each phone: OpenFreeMap for the map you look at, and Photon for places you search.
+- Two outside services are asked by each phone: OpenFreeMap for the map you look at, and Photon for places you search. When Claude looks places up, the site asks Photon.
   They see that, and the phone's internet address, but not your trip. More: [PRIVACY.md](PRIVACY.md).
 - **Everyone on the trip can read everything in it.** Leave out door codes and passport numbers.
 - It is a hobby project. Nobody has paid for a security review. How it is protected:
