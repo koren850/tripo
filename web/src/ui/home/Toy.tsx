@@ -16,6 +16,7 @@ function whenIdle(then: () => void, signal: AbortSignal) {
   else addEventListener("load", soon, { once: true, signal });
 }
 
+/** The flat Tripo, which becomes the 3D one when that has loaded. If anything goes wrong, the flat one stays. */
 export function Toy() {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);

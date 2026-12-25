@@ -15,6 +15,7 @@ import { pointBothWays, openOnTap } from "./pointer";
 import { forgetPalette, forgetSprites, spritesLost } from "./sprites";
 import { SAVED_FROM, minZoomFor, startZoom, wallAroundFreePart } from "./view";
 
+/** The empty Leaflet map, with the trip's limits, looking at home. */
 function newMap(box: HTMLElement, trip: TripCfg) {
   const map = L.map(box, {
     zoomControl: false,
@@ -73,6 +74,7 @@ function followScreenSize(map: L.Map) {
 /** The browser's graphics started again (it was short of memory, or long in the background): every canvas is empty then, also
  *  the kept pictures of the pins. The drawn map under them comes back by itself. */
 const GRAPHICS_LOST = ["contextlost", "contextrestored", "webglcontextlost", "webglcontextrestored"];
+/** Draw the pins again when that happens. Gives the function that stops it. */
 function redrawAfterLoss(box: HTMLElement, pinLayer: PinLayer) {
   const redraw = () => {
     forgetSprites();

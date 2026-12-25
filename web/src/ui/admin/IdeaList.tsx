@@ -42,6 +42,7 @@ function IdeaRow({
   );
 }
 
+/** Settings → Categories and filters → Search ideas. */
 export function IdeaList({ draft, change }: SectionProps) {
   const t = useT();
   return (

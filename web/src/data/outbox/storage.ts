@@ -21,6 +21,7 @@ export function openBox(db: string) {
 export const tabLock = (tab: string) => `${names.db}.tab.${tab}`;
 // Without Web Locks (an insecure address, a very old browser): one at a time within this tab.
 const chains = new Map<string, Promise<unknown>>();
+/** Run fn while nobody else holds the lock of this name. */
 function lock<T>(name: string, fn: () => Promise<T>): Promise<T> {
   if (navigator.locks) return navigator.locks.request(name, fn) as Promise<T>;
   const run = (chains.get(name) || Promise.resolve()).then(fn, fn);

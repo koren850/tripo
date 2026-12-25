@@ -54,6 +54,7 @@ export function noteDown(edits: NewOp[]): string {
 }
 /** Notes that are not needed any more. While something here would not outlive the app without them, they stay a little longer. */
 const crossedOut = new Set<string>();
+/** Remove them now, if everything here is safely stored. */
 function removeCrossedOut() {
   if (!allIsKept) return;
   for (const key of crossedOut)
@@ -73,6 +74,7 @@ export function crossOut(key: string) {
 /* ---------- what other tabs left ---------- */
 /** A note: new edits, or records that the database refused. */
 export type Note = { key: string } & ({ edits: NewOp[] } | { unwritten: Unwritten });
+/** One note as it was left. Unreadable: an empty one. */
 function read(key: string): Note {
   let list = [];
   try {

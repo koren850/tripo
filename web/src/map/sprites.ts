@@ -24,6 +24,7 @@ export type PinLook = { cat: string; small: boolean; must: boolean; color: strin
 export type Sprite = { image: HTMLImageElement | HTMLCanvasElement; size: number; ready: boolean };
 const sprites = new Map<string, Sprite>();
 
+/** A pin as SVG text. size: of the picture in CSS pixels, with room for the shadow. pixels: how large it is drawn. */
 function pinSvg({ cat, small, must, color, gold }: PinLook, size: number, pixels: number) {
   const pin = small ? SMALL : BIG;
   const edge = small ? 1.5 : 2;

@@ -104,6 +104,8 @@ export const addAll = (list: NewOp[]) => {
     crossOut(note);
   });
 };
+/** Put new edits into the queue, each only once. Deleting a place the server never got just drops its edits: there is
+ *  nothing to tell the server. */
 async function insertAll(list: NewOp[]) {
   const { ops, rejected } = await read();
   for (const op of list) {

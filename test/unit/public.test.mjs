@@ -81,7 +81,7 @@ test("files named in the code exist", () => {
 
 test("the pictures in the docs are the ones npm run screenshots takes, no more and no fewer", () => {
   const shown = new Set(
-    docs.flatMap((f) => [...read(f).matchAll(/="(?:docs\/)?shots\/([\w-]+)\.(?:webp|gif)"/g)].map((m) => m[1])),
+    docs.flatMap((f) => [...read(f).matchAll(/="(?:docs\/)?shots\/([\w-]+)\.(?:webp|gif|mp4)"/g)].map((m) => m[1])),
   );
   // Read, not imported: these files need the browser's package.
   const namesIn = (file) =>

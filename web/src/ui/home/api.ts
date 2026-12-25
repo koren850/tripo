@@ -100,6 +100,7 @@ export const tripsHere = (): HomeTrip[] =>
       : [];
   });
 
+/** Add to each trip what this phone has of it: a copy, a saved map. */
 async function offlineOf(list: MyTrip[]): Promise<HomeTrip[]> {
   return Promise.all(
     list.map(async (x) => ({

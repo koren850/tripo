@@ -30,6 +30,7 @@ function label({ marker }: Drawn, text: string) {
   if (above) above.textContent = text; // text, never HTML
   el.setAttribute("aria-label", `${t("Meet here")}: ${text}`);
 }
+/** The pin of someone who shares where to meet; pressing it opens the details. */
 function addMeetPin(map: L.Map, meet: Meet) {
   const icon = meetIcon(personColor(meet.id), true);
   const marker = L.marker([meet.lat, meet.lng], { icon, zIndexOffset: 1200, keyboard: true }).addTo(map);

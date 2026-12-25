@@ -2,6 +2,7 @@
 // beside it say everything.
 import { BRAND } from "../../../lib/brand.js";
 
+/** Tripo, beside a message. */
 export const Tripo = ({ big }: { big?: boolean }) => (
   <img className="tripo" src="/tripo.svg" alt="" width={big ? 120 : 72} height={big ? 120 : 72} draggable={false} />
 );

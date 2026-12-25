@@ -188,6 +188,7 @@ function wrongLanguage(db, lang, places) {
   if (langs.includes(lang) || places.some((place) => place.srcLang === lang || place.tr?.[lang])) return null;
   return `untranslated: a language of this trip: ${langs.join(", ")}`;
 }
+/** What is wrong with the `near` of a search, or null. */
 function wrongNear(near) {
   if (near === undefined) return null;
   const { lat, lng, km } = near;

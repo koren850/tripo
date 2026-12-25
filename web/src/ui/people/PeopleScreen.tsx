@@ -169,6 +169,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
   );
 }
 
+/** Those who were removed, each with a button to bring them back. */
 function Removed({ tripId, list, changed }: { tripId: string; list: Person[]; changed: () => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();
@@ -208,6 +209,7 @@ function Removed({ tripId, list, changed }: { tripId: string; list: Person[]; ch
   );
 }
 
+/** "Sign everyone out", for when a phone or a link is in the wrong hands. */
 function EveryoneOut({ tripId, changed }: { tripId: string; changed: () => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();
