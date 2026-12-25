@@ -1,4 +1,4 @@
-// The form for a place that is on the map: all its fields at once, and Delete for the trip's owner.
+// The form for a place that is on the map: all its fields at once, and Delete for the trip's owner. (Others read who can.)
 import { useApp } from "../../data/store";
 import { field, useT } from "../../i18n";
 import { CATS, catName } from "../../lib/places";
@@ -40,13 +40,17 @@ export function EditPlaceForm({ id, form, startOver }: { id: string; form: Place
       />
       {values.f.cat === "stay" && <StayFields form={form} />}
       <MoreFields form={form} />
-      {isOwner && (
+      {isOwner ? (
         <DeletePlace
           name={name}
           onDelete={() => {
             if (removePlace(id, name)) form.settle();
           }}
         />
+      ) : (
+        <p className="small" id="f-nodel">
+          {t("Only an owner can delete this place.")}
+        </p>
       )}
       <SaveBar form={form} />
     </form>

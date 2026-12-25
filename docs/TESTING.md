@@ -64,10 +64,10 @@ one is at the top of its file.
 | `home` | The home screen for a stranger (with the 3D toy), a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `access` | Access that changes under open screens: a role given or taken away, a second press on *Join*, one of two tabs signed out, waiting edits of someone who was removed and came back. |
-| `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
+| `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours, lines and links in notes, a place without a pin, a member's note; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
 | `days` | The plan, day by day: the row of days, one day in the list and on the map, together with categories, filters and the search, Back, a day that loses its last plan, midnight at the trip; by keyboard and right to left. |
 | `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |
-| `gallery` | A place's photos: buttons, keys, swipes and dots, over the whole screen, right to left, turning the phone, many photos, no connection. |
+| `gallery` | A place's photos: adding one on its page, with Undo; buttons, keys, swipes and dots, over the whole screen, right to left, turning the phone, many photos, no connection. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
 | `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved or a trip is brought in, a screen that isn't on the phone yet, a language chosen offline. |
 | `look` | A trip of real size: the first look, a trip without an area, messages over the form, photos in the history, languages translated in part. |

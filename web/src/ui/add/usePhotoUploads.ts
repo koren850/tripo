@@ -24,7 +24,7 @@ let openNow: { id: string | null; add: (add: Add) => void } | null = null;
 type Said = { text: string; failed?: boolean };
 const NOTHING: Said = { text: "" };
 /** Why a photo didn't arrive, in words. */
-function photoProblem(code?: string): Said {
+export function photoProblem(code?: string): Said {
   if (code === "too_large") return { text: t("That photo is too large"), failed: true };
   if (code === "offline") return { text: t("You’re offline. Add the photo later."), failed: true };
   return { text: t("Upload failed"), failed: true };

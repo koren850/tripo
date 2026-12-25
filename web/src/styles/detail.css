@@ -404,6 +404,73 @@ button.planned span {
 .block p {
   margin: 0;
 }
+.block p.gap {
+  margin-top: var(--s-2);
+}
+/* in what people wrote (ui/detail/Words.tsx): a long address is cut off at the end of its line */
+:is(.weblink, .tel, .reviews) {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.weblink {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.tel {
+  white-space: nowrap;
+}
+.reviews {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--t-14);
+}
+.rcrow .reviews {
+  margin: -8px 0;
+}
+
+/* the notes: a pencil beside their heading, and the field in their place */
+.notehead {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+.notehead h3 {
+  margin: 0;
+}
+.notehead button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.notehead button::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.addnote {
+  margin: var(--s-3) 0;
+}
+.notebox .row > span {
+  flex: 1 0 100%;
+}
+.notebox textarea {
+  scroll-margin: 96px 0 72px; /* (under the row of buttons above it, and with Save) */
+}
 /* a long address or word breaks, or it makes the page wider than the screen */
 :is(.block, .bookbox, .note, .staybox, .vegline, .whowants, .week, .factlist, .meta, .rc, .srcs) {
   overflow-wrap: anywhere;
@@ -658,6 +725,7 @@ html[dir="rtl"] .starsbig svg + svg {
   opacity: 0.35;
 }
 .gpic img {
+  position: relative; /* (or the icon under it, which is see-through, is painted over it) */
   display: block;
   width: 100%;
   aspect-ratio: 16/10;
@@ -773,6 +841,67 @@ html[dir="rtl"] .gnav.before svg {
 .addphoto .ci svg {
   width: 22px;
   height: 22px;
+}
+/* one more: a button on the photos */
+.gadd {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+.gadd:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+.gadd:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+.gadd[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
+}
+/* on its way: the first one stands where it will be, another one waits under the photos */
+.gcoming {
+  max-width: calc(1.6 * min(50vh, 480px));
+  aspect-ratio: 16/10;
+  margin-top: var(--s-3);
+  border-radius: var(--r-2);
+  overflow: hidden;
+  background: var(--soft);
+}
+.gcoming img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.6;
+}
+.addsay {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-14);
+}
+.addsay :is(img, .pwrong, .say) {
+  margin: var(--s-2) 0 0;
+}
+.addsay .say:empty {
+  display: none;
+}
+.addsay img {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-1);
+  object-fit: cover;
 }
 /* which one it is: a dot for each, or the number */
 .gdots,
@@ -1000,6 +1129,7 @@ html[dir="rtl"] .gnav.before svg {
   .gdots,
   .gcount,
   .gnav,
+  .gadd,
   .achip {
     forced-color-adjust: none;
   }
