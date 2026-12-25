@@ -110,6 +110,8 @@ function DayNumbers({ stats }: { stats: Stats }) {
   const days = lastDays(stats.days, Date.now());
   const most = Math.max(...days.map((day) => day.changes));
   const total = sum(days.map((day) => day.changes));
+  const signIns = sum(days.map((day) => day.signins || 0));
+  const refused = sum(days.map((day) => day.blocked || 0));
   const format = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: "UTC" });
   const nameOf = (day: string) => format.format(Date.parse(day));
   const first = nameOf(days[0].day);
@@ -142,11 +144,11 @@ function DayNumbers({ stats }: { stats: Stats }) {
         <bdi>{last}</bdi>
       </p>
       <p className="small">
-        {t("{c} changes · {s} sign-ins · {b} refused devices", {
-          c: count(total),
-          s: count(sum(days.map((day) => day.signins || 0))),
-          b: count(sum(days.map((day) => day.blocked || 0))),
-        })}
+        {[
+          tn(total, "{n} change", "{n} changes", { n: count(total) }),
+          tn(signIns, "{n} sign-in", "{n} sign-ins", { n: count(signIns) }),
+          tn(refused, "{n} refused device", "{n} refused devices", { n: count(refused) }),
+        ].join(" · ")}
       </p>
     </section>
   );

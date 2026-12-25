@@ -182,7 +182,7 @@ function EveryoneOut({ tripId, changed }: { tripId: string; changed: () => void 
   };
   return (
     <section className="danger-zone">
-      <h4>{t("Sign everyone out")}</h4>
+      <h3>{t("Sign everyone out")}</h3>
       <p className="small">
         {t(
           "For when a phone or a link may be in the wrong hands. Every device except this one is signed out, and every invitation and the group link stop working. Owners come back with their passkey; everyone else needs a new invitation from you.",

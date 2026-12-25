@@ -27,7 +27,7 @@ export function Devices({
   if (!devices.length) return null;
   return (
     <>
-      <h4>{t("Devices: {n} of {max}", { n: devices.length, max: p.max_devices ?? LIMITS.devices.default })}</h4>
+      <h3>{t("Devices: {n} of {max}", { n: devices.length, max: p.max_devices ?? LIMITS.devices.default })}</h3>
       <ul className="devs">
         {devices.map((device) => {
           const here = online.includes(device.id);
@@ -92,7 +92,7 @@ export function Invitation({
   };
   return (
     <>
-      <h4>{t("Invitation")}</h4>
+      <h3>{t("Invitation")}</h3>
       <p className="small">{state()}</p>
       {asking ? (
         <InvitationForm p={p} busy={busy} from={from} {...form} />

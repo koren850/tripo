@@ -377,6 +377,30 @@ ok(
   await focus(),
 );
 
+/* ---------- Undo stays off the buttons of what is opened next ---------- */
+/** Whether two things on the page lie over each other. */
+const overlap = (one, other) =>
+  A.p.evaluate(
+    ([x, y]) => {
+      const [a, b] = [x, y].map((s) => /** @type {Element} */ (document.querySelector(s)).getBoundingClientRect());
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    },
+    [one, other],
+  );
+await put("t-gone", { name: "Soon gone", cat: "food", lat: 38.712, lng: -9.131 });
+await A.openPlace("t-gone");
+await A.click("#del");
+await A.click("#delYes");
+await A.has("#undoBtn");
+await A.click("#addBtn");
+await A.has(".formbar");
+ok("Undo doesn't cover Save", await until(async () => !(await overlap("#undo", ".formbar")), 3000));
+await A.clickText("button", /Drop pin/);
+await A.has(".pickbar");
+ok("nor the buttons for a pin", await until(async () => !(await overlap("#undo", ".pickbar")), 3000));
+await A.click("#pinCancel");
+await A.toList();
+
 /* ---------- small and lying phones ---------- */
 await put("t-long", {
   name: "The Museum of Tiles, Ceramics and Everyday Kitchen Life in the Old Convent by the River",

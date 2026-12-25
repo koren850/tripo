@@ -188,7 +188,9 @@ export default function App() {
   return (
     <VisibleContext.Provider value={visible}>
       <div id="app">
-        <h1 className="sr">{tripTitle()}</h1>
+        <header>
+          <h1 className="sr">{tripTitle()}</h1>
+        </header>
         <Boundary>
           <MapView />
         </Boundary>

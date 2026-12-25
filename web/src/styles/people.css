@@ -193,8 +193,9 @@
 .phead[aria-expanded="true"]::after {
   transform: rotate(-135deg) translate(-2px, -2px);
 }
-.pbody h4 {
+.people .pbody h3 {
   margin: var(--s-4) 0 var(--s-1);
+  font-family: inherit;
   font-size: var(--t-14);
 }
 .pbody .small-btn,

@@ -221,7 +221,7 @@ function NamedScreen({
   if (screen === "about")
     return (
       <Step title={t("About this site")} onBack={toTrips}>
-        <About />
+        <About heading="h2" />
       </Step>
     );
   if (screen === "join")
