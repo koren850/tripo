@@ -16,11 +16,11 @@ import {
   tagsOf,
   type Place,
 } from "../../lib/places";
+import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
-import { dayName } from "../../lib/open";
 import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
-import { field, locale, tk, tn, useT } from "../../i18n";
+import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { CatDot } from "../bits";
 import { AssistantBadge, Facts, VegBadge } from "../list/badges";
@@ -58,6 +58,7 @@ export function DetailHead() {
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
+  const day = useApp((s) => s.filters.day);
   const id = useApp((s) => s.sel);
   const place = useApp((s) => s.places.get(s.sel || ""));
   const there = !!place;
@@ -67,7 +68,7 @@ export function DetailHead() {
   const wide = useWide();
   return (
     <>
-      <BackBtn label={listTitle(t, q, cat, sub)} />
+      <BackBtn label={listTitle(t, q, cat, sub, day)} />
       {wide && titleGone && place && (
         <span className="headname" aria-hidden="true">
           <bdi>{isStay(place) ? stayLabel(place, me) : field(place, "name")}</bdi>
@@ -80,6 +81,15 @@ export function DetailHead() {
       )}
     </>
   );
+}
+
+/** From a place to the day it is planned for, from its start. (The list would come back where it was left.) */
+function openDay(day: string) {
+  useApp.getState().openDay(day);
+  setTimeout(() => {
+    const list = document.getElementById("scroll");
+    if (list) list.scrollTop = 0;
+  });
 }
 
 /** Everything about one place. */
@@ -104,8 +114,8 @@ export function DetailBody() {
   const distance = fromText(t, p, from);
   const name = field(p, "name");
   const suits = group ? namesOf(forWho(p)) : [];
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(p.day || "") ? `${dayName(p.day!, locale())}, ${niceDate(p.day)}` : "";
-  const planned = [day, p.time].filter(Boolean).join(", ");
+  const day = isDate(p.day) ? p.day : "";
+  const planned = [day && longDay(day), p.time].filter(Boolean).join(", ");
   return (
     <>
       <h2 className={`dtitle${name.length > 60 ? " long" : ""}`}>{name}</h2>
@@ -116,10 +126,15 @@ export function DetailBody() {
         {distance && <span className="dotted">{distance}</span>}
       </div>
       <OpenNow p={p} />
-      {planned && (
+      {planned && !day && (
         <p className="planned">
           <Icon n="clock" size={16} /> {planned}
         </p>
+      )}
+      {day && (
+        <button className="planned" id="toDay" onClick={() => openDay(day)}>
+          <Icon n="calendar" size={16} /> <span>{planned}</span>
+        </button>
       )}
       {p.bookRef && !(p.book && p.booked) && (
         <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>

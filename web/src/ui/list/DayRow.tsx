@@ -1,0 +1,87 @@
+// The plan, day by day: a row with the days of the trip that have plans, above the order of the list, and where one sleeps
+// at the top of an open day. A trip without any planned day has neither.
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { useApp } from "../../data/store";
+import { dayTile, longDay, planDays, stayOn } from "../../lib/days";
+import { still } from "../../lib/layout";
+import { stayLabel } from "../../lib/places";
+import { useMyId, useRoster } from "../../lib/roster";
+import { field, useT } from "../../i18n";
+import { Icon } from "../icons";
+import { ChipRow } from "./ChipRow";
+
+/** The row of days, if there are any. */
+export function DayRow() {
+  const places = useApp((s) => s.places);
+  const trip = useApp((s) => s.trip);
+  const today = useApp((s) => s.today);
+  const days = useMemo(() => planDays(places.values(), trip, today), [places, trip, today]);
+  return days.length > 0 && <Days days={days} today={today} />;
+}
+
+function Days({ days, today }: { days: string[]; today: string }) {
+  const t = useT();
+  const day = useApp((s) => s.filters.day);
+  // The open day stands in the middle, and as long as there is none, today. Only at first: "All" leaves the row where it is.
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    const row = document.getElementById("days");
+    const tile = row?.querySelector(`[data-day="${day || (first.current ? today : "")}"]`);
+    const behavior = first.current || still() ? "auto" : "smooth";
+    first.current = false;
+    if (!row || !tile) return;
+    const box = row.getBoundingClientRect();
+    const at = tile.getBoundingClientRect();
+    row.scrollBy({ left: at.left + at.width / 2 - (box.left + box.width / 2), behavior });
+  }, [day]);
+  const choose = (chosen: string) => useApp.getState().setFilters({ day: chosen === day ? "" : chosen });
+  return (
+    <div className="dayrow">
+      <ChipRow id="days" label={t("Day by day")}>
+        <button className="chip" data-day="" aria-pressed={!day} onClick={() => choose("")}>
+          {t("All")}
+        </button>
+        {days.map((d) => {
+          const [weekday, date] = dayTile(d);
+          const now = d === today;
+          return (
+            <button
+              key={d}
+              className="chip"
+              data-day={d}
+              aria-pressed={d === day}
+              aria-current={now ? "date" : undefined}
+              aria-label={now ? `${t("Today")}, ${longDay(d)}` : longDay(d)}
+              onClick={() => choose(d)}
+            >
+              <small>{now ? t("Today") : weekday}</small>
+              {date}
+            </button>
+          );
+        })}
+      </ChipRow>
+    </div>
+  );
+}
+
+/** Where one sleeps that night: the start of an open day. */
+export function DayStay({ day }: { day: string }) {
+  const places = useApp((s) => s.places);
+  const me = useMyId();
+  useRoster();
+  useT(); // its label is in the person's language
+  const id = useMemo(() => stayOn(places, me, day), [places, me, day]);
+  const stay = id ? places.get(id) : undefined;
+  if (!id || !stay) return null;
+  const label = stayLabel(stay, me);
+  const name = field(stay, "name");
+  return (
+    <button className="daystay" data-id={id} onClick={() => useApp.getState().openDetail(id)}>
+      <Icon n="home" size={18} />
+      <span>
+        <b>{label}</b>
+        {name !== label && <> · {name}</>}
+      </span>
+    </button>
+  );
+}

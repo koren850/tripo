@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { useLangKey } from "../i18n";
 import { useApp, type Filters, type Sort } from "../data/store";
+import { byTime } from "./days";
 import { useLoc } from "./locate";
 import {
   QUICK,
@@ -18,9 +19,9 @@ import {
 import { useGroup, useRoster } from "./roster";
 import { parseQuery, score } from "./search";
 
-/** Filters (who it suits, by person id, + the quick filters): apply to the list, the map and search alike. */
+/** Filters (who it suits, by person id, the day it is planned for, + the quick filters): apply to the list, the map and search alike. */
 export const passesFilters = (p: Place, f: Filters) =>
-  (!f.who || forWho(p).includes(f.who)) && QUICK.every((q) => !f[q.key] || q.test(p));
+  (!f.who || forWho(p).includes(f.who)) && (!f.day || p.day === f.day) && QUICK.every((q) => !f[q.key] || q.test(p));
 
 /** [id, place] */
 export type Row = [string, Place];
@@ -122,7 +123,11 @@ export function useComputeVisible(): Visible {
     const by: By = { near: ([id]) => distances.get(id)!, wants: (id) => marks?.get(id)?.length || 0 };
     const order = ORDER[cat === "book" && !searching ? "book" : sortBy](by);
     const points = ([id]: Row) => scores.get(id) || 0; // all 0 without a search
-    rows.sort((a, b) => points(b) - points(a) || yesLast(a[1].done, b[1].done) || order(a, b)); // done places sink
+    // Done places sink; those of an open day stay where they were in it.
+    const first = filters.day
+      ? (a: Row, b: Row) => byTime(a[1], b[1])
+      : (a: Row, b: Row) => yesLast(a[1].done, b[1].done);
+    rows.sort((a, b) => points(b) - points(a) || first(a, b) || order(a, b));
     return { rows, query };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, cat, sub, filters, sortBy, marks, query, hideDone, hideClaude, homeId, from, lang, people]);

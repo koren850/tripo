@@ -10,12 +10,13 @@ import type { Rejected } from "./outbox";
 import { local } from "./here";
 import { SNAP, isWide, leastForPlace } from "../lib/layout";
 
-/** Quick filters: who it's for, and each QUICK filter that is on (keys from QUICK: built-in and the trip's own). */
-export type Filters = { who: string; [quick: string]: string | boolean };
+/** The filters: who it's for, the day it is planned for (YYYY-MM-DD; "": any), and each QUICK filter that is on (keys from
+ *  QUICK: built-in and the trip's own). */
+export type Filters = { who: string; day: string; [quick: string]: string | boolean };
 /** No filter is on. */
-export const NO_FILTERS: Filters = { who: "" };
+export const NO_FILTERS: Filters = { who: "", day: "" };
 /** How many filters are on. */
-export const filterCount = (f: Filters) => +!!f.who + QUICK.filter((q) => f[q.key]).length;
+export const filterCount = (f: Filters) => +!!f.who + +!!f.day + QUICK.filter((q) => f[q.key]).length;
 /** The screens in the drawer. */
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
@@ -132,6 +133,7 @@ type State = {
   setSub: (s: string) => void;
   openCat: (c: string, sub: string) => void;
   setFilters: (f: Record<string, string | boolean>) => void;
+  openDay: (day: string) => void;
   openSearch: () => void;
   setQ: (q: string) => void;
   closeSearch: () => void;
@@ -385,6 +387,8 @@ export const useApp = create<State>((set, get) => {
     openCat: (cat, sub) =>
       showResults((s) => ({ cat, sub, q: "", searching: false, snap: isWide() ? s.snap : SNAP.half })), // found by the search
     setFilters: (f) => showResults((s) => ({ filters: { ...s.filters, ...f } })),
+    openDay: (day) =>
+      showResults(() => ({ cat: "all", sub: "", q: "", searching: false, filters: { ...NO_FILTERS, day } })), // all of it
     toggleFilters: () =>
       leave(() =>
         set((s) => ({

@@ -216,6 +216,7 @@ const PLACES = [
       hours: "Daily 8:30–22:00",
       tags: ["indoor"],
       done: true,
+      plan: [0, "08:30"],
     },
   ],
   [
@@ -391,6 +392,7 @@ const PLACES = [
       about: "Roofs, river, bridge. Best in the first hour of light.",
       tags: ["outdoor", "free", "sunset"],
       want: ["ben", "anna", "leo"],
+      plan: [0, "18:30"],
       more: ["streets", "sea"],
     },
   ],
