@@ -9,7 +9,6 @@ import { forgetDevices, logAccess } from "./access-log.js";
 import { getMeta, setMeta } from "./db.js";
 import { endInvites, listInvites } from "./invites.js";
 import { endSessions, sessionOf } from "./sessions.js";
-export { signOutEveryone } from "./sessions.js"; // until the packages are merged
 /**
  * @typedef {import("../../lib/schema.js").DB} DB
  * @typedef {import("../../lib/schema.js").Actor} Actor

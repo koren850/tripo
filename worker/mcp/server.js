@@ -120,10 +120,9 @@ const rpcRefusal = (status, code, message) =>
 
 /** Any request to /mcp or /mcp/<token>, once the object knows who it is. countAndCheck: see McpCtx in common.js.
  *  @param {Request} req
- *  @param {import("../../lib/schema.js").Ctx & {countAndCheck?: () => boolean, tooMany?: () => boolean}} given */
+ *  @param {import("../../lib/schema.js").Ctx & {countAndCheck?: () => boolean}} given */
 export async function mcp(req, given) {
-  const { tooMany, ...rest } = given; // its old name, until the packages are merged
-  const ctx = { countAndCheck: tooMany, ...rest, url: req.url };
+  const ctx = { ...given, url: req.url };
   if (ctx.actor?.role !== "assistant")
     return rpcRefusal(401, -32001, "A connector token is needed (made by the trip's owner in the app)");
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });

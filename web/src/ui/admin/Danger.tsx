@@ -7,7 +7,7 @@ import { useT } from "../../i18n";
 import { HostSignIn, hostKeys, sure, useHost } from "../people";
 import { Wrong, useWork } from "../people/ui";
 import { TRASH_DAYS, site } from "../home/api";
-import { DeleteTrip } from "../home/Move";
+import { DeleteTrip } from "../home/DeleteTrip";
 
 /** Settings → Archive or delete. */
 export function Danger() {

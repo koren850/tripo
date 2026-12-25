@@ -259,7 +259,7 @@ for (const [button, what] of [
     await isAt("map");
     ok(
       "meet here, by keyboard: a cross, and what the keys do",
-      await until(async () => (await hints()) === "visible,block,none"),
+      await until(async () => (await hints()) === "hidden,block,none"),
       await hints(),
     );
     await key("Enter");

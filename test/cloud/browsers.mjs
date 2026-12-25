@@ -158,10 +158,11 @@ try {
   let safari = await webkit.launchPersistentContext(dir, opts);
   let ben = await safari.newPage();
   await ben.goto(invite);
-  assert.deepEqual(await safari.cookies(), [], "opening an invitation sets nothing");
+  const signIns = async () => (await safari.cookies()).filter(({ name }) => name.startsWith("__Host-"));
+  assert.deepEqual(await signIns(), [], "opening an invitation signs nobody in");
   await ben.click("button");
   await ben.waitForURL(`${BASE}/${slug}/`);
-  const [cookie, ...more] = await safari.cookies();
+  const [cookie, ...more] = await signIns();
   assert.equal(more.length, 0);
   assert.deepEqual(
     [cookie.name, cookie.path, cookie.secure, cookie.httpOnly, cookie.sameSite, cookie.domain],
@@ -171,7 +172,7 @@ try {
   assert.equal(await ben.evaluate(() => document.cookie), "");
   assert.equal(good(await api(ben, "GET", `${t}/docs`)).me.name, "Ben");
   step(
-    "WebKit: Join sets one cookie (__Host-, Secure, HttpOnly, Lax, a year), no script can read it, and it signs Ben in",
+    "WebKit: Join sets one cookie to sign in with (__Host-, Secure, HttpOnly, Lax, a year), no script can read it, and it signs Ben in",
   );
   await safari.close();
   safari = await webkit.launchPersistentContext(dir, opts);

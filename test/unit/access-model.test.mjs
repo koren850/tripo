@@ -171,7 +171,9 @@ async function walk(seed, steps) {
     restore: owner(false, (by) => said(P.restorePerson(db, { by, now, id: anyone().id }))),
     out: owner(false, (by) => said(P.signOutPerson(db, { by, now, id: anyone().id, except: by.sessionId }))),
     lockdown: owner(true, (by) =>
-      rnd() < 0.2 ? said(P.signOutEveryone(db, { by, now, except: by.sessionId, assistants: rnd() < 0.5 })) : "not now",
+      rnd() < 0.2
+        ? said(sessionsOf.signOutEveryone(db, { by, now, except: by.sessionId, assistants: rnd() < 0.5 }))
+        : "not now",
     ),
     /** Someone who is signed in gets an invitation for one more phone. */
     more: owner(true, async (by) => {

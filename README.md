@@ -100,8 +100,7 @@ account it asks to register a *workers.dev subdomain*: answer yes and choose any
 password manager. Then do steps 3 and 4 above.
 
 **Settle the address first.** Passkeys, sign-ins and installed apps belong to one address, so changing the name later
-means signing everyone in again. To use another name with `npm run setup`, change `name` in `wrangler.jsonc` before you
-run it.
+means signing everyone in again. `npm run setup` asks for the name at its start.
 
 ## Your first trip
 <p align="center">
@@ -244,6 +243,7 @@ brings its own. To stop them, delete the file `.github/dependabot.yml` in your c
 | "Setup is closed" on `/setup` | The page says why: there is no setup secret, or it has fewer than 20 characters. In the Cloudflare dashboard: Workers & Pages → your site → Settings → Variables and Secrets, set `SETUP_SECRET` |
 | It asks for a passkey a second time | That is right: one is for the site, and each trip has its own |
 | The icon on an iPhone asks for a code | In the browser: **⋯ → People → Add a phone** |
+| "This browser is too old for this page" | It needs Safari or iOS 15.4, Chrome 98, Firefox 98, or newer. The drawn map needs Safari or iOS 16.4; without it the list and the pins still work |
 
 More, also for a site that has been running for a while: [docs/NEW-TRIP.md](docs/NEW-TRIP.md#when-something-goes-wrong).
 

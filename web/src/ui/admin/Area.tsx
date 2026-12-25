@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { Bounds, LatLng } from "../../../../lib/geo.js";
 import { useApp } from "../../data/store";
 import type { Place } from "../../lib/places";
-import { OfflinePanel } from "../../map/OfflineMap";
+import { OfflinePanel } from "../../map/OfflinePanel";
 import { planAreas } from "../../map/offline";
 import { field, t as tt, tn, useT } from "../../i18n";
 import { areaOf, around, boxAround, common, middle, offlineSize, outside, union } from "../home/area";

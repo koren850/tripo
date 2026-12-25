@@ -2,8 +2,7 @@
 // the API, the saved copy, the waiting edits, the photos and this phone's settings. So many trips can share one site, and
 // a new address loses nothing.
 import { SLUG } from "../../../lib/schema.js";
-import { editing } from "../lib/editing";
-export { wipeDeleted } from "./deleted-trips"; // until the packages are merged (ui/home/api.ts imports it from here)
+import { reloadWouldLoseWork } from "../lib/editing";
 
 /** The open trip (set once, before the app starts). */
 export const HERE = { id: "", slug: "" };
@@ -176,5 +175,5 @@ async function checkAddress(open: At, slug: string) {
   if (typeof now === "string") return;
   remember(now.id, now.slug, now.name);
   if (now.id === open.id) show(now.slug);
-  else if (!editing()) location.reload(); // not while something is being typed: next time then
+  else if (!reloadWouldLoseWork()) location.reload(); // not while something is being typed: next time then
 }

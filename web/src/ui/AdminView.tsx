@@ -7,7 +7,7 @@ import { rawTripConfig } from "../data/sync";
 import { CATS } from "../lib/places";
 import type { TripCfg } from "../lib/trip";
 import { planAreas } from "../map/offline";
-import { useSavedMap } from "../map/OfflineMap";
+import { useSavedMap } from "../map/savedMapState";
 import { locale, t as tt, tk, tn, useT } from "../i18n";
 import { BackBtn } from "./detail/BackBtn";
 import PeopleBody from "./PeopleView";

@@ -34,7 +34,7 @@
 /* in the middle of the free part */
 @media (min-width: 744px) {
   .nomap {
-    left: var(--free-middle, calc(50% + 211px));
+    left: var(--free-middle);
   }
 }
 /* the foot of the map: the offline button and who made the map. It rides on the sheet, like the buttons on the right */
@@ -96,7 +96,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 /* clear of the list panel */
 @media (min-width: 744px) {
   .mapfoot {
-    left: calc(var(--panel-end, 422px) + 12px);
+    left: calc(var(--panel-end) + 12px);
     right: 84px;
     bottom: 6px;
     transform: none;
@@ -357,7 +357,7 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 @media (min-width: 744px) {
   .aim,
   .pick-hint {
-    left: var(--free-middle, calc(50% + 211px));
+    left: var(--free-middle);
   }
 }
 /* the viewer's own: a second frame. (Not the main colour, which is the ring of the keyboard's focus.) */
@@ -576,13 +576,75 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   }
 }
 
-/* Choosing a point (ui/add/DropPin.tsx): the crosshair in the middle, the two buttons just above the closed drawer, and
-   above those the location button and who made the map. (#app: these go before the older rules in forms.css.) */
-#app:has(.crosshair) :is(.offbtn, .offpanel, .fab .add, .zoompair) {
-  display: none;
+/* Choosing a point (ui/add/DropPin.tsx): the crosshair is the middle of what the drawer or panel leaves free, the two
+   buttons stand just above the closed drawer, and above those the location button and who made the map. */
+.crosshair {
+  position: absolute;
+  z-index: 645;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  box-shadow:
+    0 0 0 2px var(--panel),
+    inset 0 0 0 2px var(--panel);
 }
-#app .pickbar {
+.crosshair::before,
+.crosshair::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2px;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--panel);
+}
+.crosshair::after {
+  width: 2px;
+  height: 18px;
+}
+.pickbar {
+  position: absolute;
+  z-index: 655;
+  left: 50%;
   bottom: calc(var(--vis, 30px) + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  border-radius: var(--r-3);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+.crosshint {
+  position: absolute;
+  z-index: 645;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 110px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(340px, calc(100% - 32px));
+  margin: 0;
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-3);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--t-14);
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: var(--shadow);
+}
+/* the other hint and mark are for places without a crosshair; by keyboard, what the keys do is shown instead (.bykey) */
+#app:has(.crosshair) :is(#pickHint, .aim, .offbtn, .offpanel, .fab .add, .zoompair),
+#map:focus-visible:not([data-tapped]) ~ .crosshint {
+  display: none;
 }
 #app:has(.pickbar) :is(.mapfoot, .fab) {
   bottom: 84px;
@@ -592,16 +654,18 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   bottom: calc(var(--vis, 30px) + 84px);
 }
 @media (min-width: 744px) {
-  #app#app:has(.pickbar) .toast {
-    bottom: 96px;
+  .crosshair,
+  .pickbar,
+  .crosshint {
+    left: var(--free-middle);
   }
-  #app :is(.crosshair, .pickbar, .crosshint) {
-    left: var(--free-middle, calc(50% + 211px));
-  }
-  #app .pickbar {
+  .pickbar {
     bottom: 24px;
   }
   #app:has(.pickbar) :is(.mapfoot, .fab) {
+    bottom: 96px;
+  }
+  #app#app:has(.pickbar) .toast {
     bottom: 96px;
   }
 }

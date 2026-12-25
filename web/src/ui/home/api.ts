@@ -1,5 +1,6 @@
 // What the home screen asks the server, and what this phone remembers of its trips for a start without a connection.
-import { copyDb, known, myTrips, remember, wipeDeleted, type MyTrip } from "../../data/here";
+import { wipeDeleted } from "../../data/deleted-trips";
+import { copyDb, known, myTrips, remember, type MyTrip } from "../../data/here";
 import { savedMap } from "../../map/offline";
 import { t } from "../../i18n";
 import type { CopyOptions } from "../../data/archive";

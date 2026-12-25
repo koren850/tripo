@@ -9,7 +9,7 @@ import { isLangCode } from "../../lib/shared.js";
 import { DAY_MS, isObject } from "../../lib/util.js";
 import { answer, answerWrite, callerNow, ownerRoute, readJson, readOpId, refuse } from "../http.js";
 import { getMeta, lockedBecause } from "../trip/db.js";
-import { signOutEveryone } from "../trip/people.js";
+import { signOutEveryone } from "../trip/sessions.js";
 import { freeSpace } from "../trip/space.js";
 import { read, write } from "../trip/store.js";
 /** @typedef {import("../../lib/schema.js").Handler} Handler */

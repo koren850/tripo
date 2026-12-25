@@ -108,7 +108,8 @@ ok(
 
 /* ---------- a friend ---------- */
 await people(A);
-const form = A.p.locator("form", { hasText: "Invite someone" });
+await A.click("#invitePerson");
+const form = A.p.locator("#addPerson");
 await form.locator("input").first().fill("Ben");
 await form.locator("select").first().selectOption("editor");
 await form.locator("button.primary").click();

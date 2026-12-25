@@ -145,8 +145,8 @@ export class Trip extends DurableObject {
    * @param {Request} req @param {Ctx} ctx
    */
   async callConnector(req, ctx) {
-    const tooMany = () => this.rates.isOver("assistant", ctx.actor.id, ctx.now);
-    return tooMany() ? refuse("rate_limited") : mcp(req, { ...ctx, tooMany });
+    const countAndCheck = () => this.rates.isOver("assistant", ctx.actor.id, ctx.now);
+    return countAndCheck() ? refuse("rate_limited") : mcp(req, { ...ctx, countAndCheck });
   }
 
   /**

@@ -129,7 +129,7 @@
   position: absolute;
   inset: -11px;
 }
-/* Adding a place (web/src/ui/add/): where it is, its category, the bar with Save, the crosshair. */
+/* Adding a place (web/src/ui/add/): where it is, its category, the bar with Save. */
 .form .say {
   margin: 0;
   font-size: var(--t-14);
@@ -440,89 +440,6 @@
 }
 .briefedit textarea:focus-visible {
   outline-offset: -2px; /* (it begins at the very top of the panel) */
-}
-/* choosing the point: the crosshair is the middle of what the sheet or panel leaves free */
-.crosshair {
-  position: absolute;
-  z-index: 645;
-  left: 50%;
-  top: 50%;
-  width: 44px;
-  height: 44px;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  border-radius: 50%;
-  border: 3px solid var(--accent);
-  box-shadow:
-    0 0 0 2px var(--panel),
-    inset 0 0 0 2px var(--panel);
-}
-.crosshair::before,
-.crosshair::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 18px;
-  height: 2px;
-  transform: translate(-50%, -50%);
-  background: var(--accent);
-  box-shadow: 0 0 0 1px var(--panel);
-}
-.crosshair::after {
-  width: 2px;
-  height: 18px;
-}
-.pickbar {
-  position: absolute;
-  z-index: 655;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
-  display: flex;
-  gap: var(--s-2);
-  padding: var(--s-2);
-  border-radius: var(--r-3);
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  white-space: nowrap;
-}
-@media (min-width: 860px) {
-  .crosshair,
-  .pickbar {
-    left: calc(50% + 217px);
-  }
-  .pickbar {
-    bottom: 32px;
-  }
-}
-.crosshint {
-  position: absolute;
-  z-index: 645;
-  left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 110px);
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: min(340px, calc(100% - 32px));
-  margin: 0;
-  padding: var(--s-2) var(--s-4);
-  border-radius: var(--r-3);
-  background: var(--ink);
-  color: var(--bg);
-  font-size: var(--t-14);
-  text-align: center;
-  text-wrap: balance;
-  box-shadow: var(--shadow);
-}
-/* those are for places without a crosshair; by keyboard, what the keys do is shown instead (.bykey) */
-#app:has(.crosshair) :is(#pickHint, .aim),
-#map:focus-visible:not([data-tapped]) ~ .crosshint {
-  display: none;
-}
-@media (min-width: 860px) {
-  .crosshint {
-    left: calc(50% + 217px);
-  }
 }
 /* the import */
 .import:focus,

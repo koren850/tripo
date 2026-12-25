@@ -16,7 +16,8 @@ import { LinkBox } from "../people";
 import { Bar } from "../home/Build";
 import { copyNote } from "../home/api";
 import Unfinished from "../home/Unfinished";
-import { ChooseFile, ExportTrip, Inside, said } from "../home/Move";
+import { ChooseFile, Inside } from "../home/BringIn";
+import { ExportTrip, inOurWords } from "../home/ExportTrip";
 import type { Data } from "./merge";
 import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
 
@@ -146,7 +147,7 @@ export function ImportTrip() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [token, setToken] = useState<ImportToken | null>(null);
   const bring = async () => {
-    const r = await run(() => importTrip(HERE.id, file!, setPhotos).catch(said));
+    const r = await run(() => importTrip(HERE.id, file!, setPhotos).catch(inOurWords));
     if (r) {
       copyNote.drop(HERE.id);
       setResult(r);

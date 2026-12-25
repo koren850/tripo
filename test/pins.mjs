@@ -153,7 +153,7 @@ const both = await D.until(() => {
     return r && { top: r.top, bottom: r.bottom };
   });
   return toast && [toast, sheet];
-}); // (in one look: it is gone after 2.6 s)
+}); // (in one look: it is gone after a few seconds)
 ok("a message is shown", !!both);
 const [toast, sheet] = both || [];
 ok("the message is not on the drawer", !!toast && toast.bottom <= sheet.top + 1, JSON.stringify([toast, sheet]));

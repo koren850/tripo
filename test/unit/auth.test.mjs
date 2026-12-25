@@ -975,7 +975,8 @@ test("an 'add this phone' code: once, for ten minutes, and only while the device
   assert.equal((await o.confirm(key)).status, 200);
   const by = await o.actor();
   const endings = {
-    "sign everyone out": () => P.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId, assistants: true }),
+    "sign everyone out": () =>
+      sessionsOf.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId, assistants: true }),
     "signed out by an owner": () => o.api("POST", `people/${id}/signout`, {}),
     "signed out by themselves": (d) => d.api("DELETE", "me"),
     "removed and brought back": async () => {
@@ -1312,13 +1313,13 @@ test("sign everyone out: other devices, all invitations, and tokens when asked",
   const by = await o.actor();
   const mcp = () => authenticate(s.db, new Request(`${SITE}/mcp/${bot.token}`), { tripId: TRIP, now: s.now });
   setMeta(s.db, "import_token", JSON.stringify({ hash: "x", person: by.id, until: s.now + LIMITS.importMs }));
-  assert.equal(P.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId }).sids.length, 1);
+  assert.equal(sessionsOf.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId }).sids.length, 1);
   assert.equal(await ann.actor(), null);
   assert.ok(await o.actor());
   assert.ok(await mcp());
   assert.equal(getMeta(s.db, "import_token") ?? null, null);
   assert.equal((await s.device().join(l, { name: "Eve" })).status, 404);
-  P.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId, assistants: true });
+  sessionsOf.signOutEveryone(s.db, { by, now: s.now, except: by.sessionId, assistants: true });
   assert.equal(await mcp(), null);
 });
 

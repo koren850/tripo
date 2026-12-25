@@ -26,7 +26,7 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 | Own "want to go" and meeting place | yes | yes | yes | no | no |
 | People, invitations, sign-in history | yes | no | no | no | no |
 
-`canWrite` in `lib/schema.js` is the whole rule for documents, and the store asks it for every edit. The test
+`writeRefusal` in `lib/permissions.js` is the whole rule for documents, and the store asks it for every edit. The test
 `test/api/roles.mjs` calls every route and every tool as every role.
 
 ## What is stored
@@ -41,7 +41,7 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **Other websites:** everything that changes something, and the live connection, must come from the site's own pages
   (`Origin`, `Sec-Fetch-Site`), besides `SameSite` cookies.
 - **Headers:** a strict Content-Security-Policy (scripts only from the site, no framing; only the map and search hosts
-  may be asked). The page `/setup` has one inline script, allowed by its hash; inline styles are allowed. Also HSTS,
+  may be asked). Inline styles are allowed, inline scripts are not. Also HSTS,
   `nosniff`, `X-Frame-Options`, `Permissions-Policy`, `noindex` (except the home page, if the
   host [allows it](OPERATIONS.md#letting-search-engines-find-your-site)). Files are served without running the Worker, so the
   list is in two places, and a test checks that both are equal.

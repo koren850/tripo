@@ -217,7 +217,8 @@ try {
       await press(p, "#menuPeople");
       await p.waitForSelector(".prow");
       // The link in it leads to this computer's own site, which is gone when the pictures are done.
-      const form = p.locator("form.pblock", { hasText: "Invite someone" });
+      await press(p, "#invitePerson");
+      const form = p.locator("#addPerson");
       await form.locator("input").first().fill("Olga");
       await form.locator("button.primary").click();
       await p.locator("canvas, svg.qr, .qr").first().waitFor();

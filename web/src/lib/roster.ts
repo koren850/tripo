@@ -24,7 +24,7 @@ export const present = (ids: unknown): string[] =>
 export const namesOf = (ids: unknown) => present(ids).map((id) => nameOf(id)!);
 
 /* ---------- what a role may do with places ---------- */
-// (writeRefusal in lib/schema.js is the rule; this only decides which buttons show.)
+// (writeRefusal in lib/permissions.js is the rule; this only decides which buttons show.)
 /** Add, change and delete places. */
 export const mayEdit = (role: string) => role === "owner" || role === "editor";
 /** Also a member: mark a place done, and write its notes. */

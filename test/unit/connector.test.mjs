@@ -105,9 +105,7 @@ test("only the calls after the first of a request are counted here: the object c
     answers.map(({ result }) => !!result.isError),
     [false, false, true],
   );
-  // the object gives it under its old name until the packages are merged
-  const old = await (await send(JSON.stringify([call, call]), { tooMany: () => true })).json();
-  assert.match(old[1].result.content[0].text, /rate_limited/);
+  assert.match(answers[2].result.content[0].text, /rate_limited/);
 });
 
 test("a photo's place, a trip that is archived, importing or deleted: the assistant hears why", async () => {

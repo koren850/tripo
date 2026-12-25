@@ -89,7 +89,7 @@ values that are too long today. They are refused only when the document is over 
 or language lacks a field it can't do without.
 
 ## Fields of a place
-The table is `PLACE_FIELDS` in `lib/schema.js`. The checks and the connector's tool schemas are both made from it. Only
+The table is `PLACE_FIELDS` in `lib/place-fields.js`. The checks and the connector's tool schemas are both made from it. Only
 `name` is required. A number after *text* is the most characters it may have. **Translated** fields may also stand in
 `tr`. A list of people holds their ids, never names, so that renaming someone changes one row.
 
@@ -132,7 +132,7 @@ The table is `PLACE_FIELDS` in `lib/schema.js`. The checks and the connector's t
 | `ratingSrc` | text, 60 | Whose ratings |
 | `crowd` | `quiet`, `moderate`, `busy`, `packed` | How full it gets |
 | `crowdTimes` | text, 300 | **Translated.** When it is full and when not |
-| `stayType` | text, 30 | Of a stay: a word of `STAY_TYPES` in `lib/shared.js`. The app shows another word as it is |
+| `stayType` | text, 30 | Of a stay: a word of `STAY_TYPES` in `lib/categories.js`. The app shows another word as it is |
 | `from` | date | Of a stay: check-in |
 | `to` | date | Of a stay: check-out |
 | `img` | `asset:<photo id>` | The main photo |
@@ -158,7 +158,7 @@ A day that is left out is unknown. An empty list is closed. An end before its st
 allowed as an end.
 
 ## Settings
-The document `trip/config`. `checkTripConfig` in `lib/shared.js` checks every value, and its error says what is allowed.
+The document `trip/config`. `checkTripConfig` in `lib/trip-config.js` checks every value, and its error says what is allowed.
 All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows how to change them,
 [BUILD-A-MAP.md](BUILD-A-MAP.md) how to use them well.
 
@@ -203,7 +203,7 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
 | add photos | yes | yes | no | no | yes |
 | people, invitations, devices, sign-in history, export | yes | no | no | no | no |
 
-- **`canWrite` in `lib/schema.js` is the whole rule for documents**, and the store asks it for every edit. Routes and
+- **`writeRefusal` in `lib/permissions.js` is the whole rule for documents**, and the store asks it for every edit. Routes and
   tools add no rules of their own for documents, so the rule can't differ between two ways in. The test
   `test/api/roles.mjs` calls every route and tool as every role: it is the most exact list of who may do what.
 - Nobody can delete the settings or the brief.
@@ -221,7 +221,7 @@ Three things write documents without it, each for a reason:
 
 | Code | Writes | Why not through `write()` |
 |---|---|---|
-| The import, `worker/routes/archive.js` | whole documents, with their old versions and history | They are not new edits, and must keep who made them and when |
+| The import, `worker/routes/import.js` | whole documents, with their old versions and history | They are not new edits, and must keep who made them and when |
 | `purgeMeet`, `worker/routes/meet.js` | ends expired pins, once a day | Nobody did it, and where someone was must not enter the history |
 | `freeSpace`, `worker/trip/space.js` | removes the data of deleted places | It makes room, so it must not add a history row with a copy of each |
 
@@ -255,7 +255,7 @@ All in one transaction. Whatever refuses does so before anything is changed.
 2. **May the trip be changed?** 410 when it is deleted; 403 `read_only` when it is archived or an import is running (an
    edit would take a history id that belongs to the archive).
 3. **Is the content right?** `checkWrite`.
-4. **May this person do it?** `canWrite`.
+4. **May this person do it?** `writeRefusal`.
 5. **Does it fit what is there?** Creating a document that exists: 409 `exists`. Patching a place that is gone: 404, so
    that a late edit doesn't bring back a deleted place with only one field.
 6. **Did someone else change the same text?** See [below](#two-people-change-the-same-text).
@@ -409,7 +409,7 @@ of code as the write, with no wait between them:
 | routes that write documents or photos, and your own language | `callerNow` (`worker/http.js`) |
 | an owner's routes | `ownerCheck` (`worker/trip/people.js`), mostly through `ownerRoute` (`worker/http.js`) |
 | passkeys | `signedInNow` (`worker/routes/passkeys.js`) |
-| the import | `importer` (`worker/routes/archive.js`) |
+| the import | `importer` (`worker/routes/import.js`) |
 | the connector | `stillHere` (`worker/mcp/common.js`) |
 
 ## Life of a trip
@@ -463,7 +463,7 @@ opens only this trip's import, for one import, for `LIMITS.importMs`. It can fin
 starts a second one.
 
 ## Limits
-In `lib/schema.js` unless another file is named.
+In `lib/limits.js` unless another file is named.
 
 | Name | Value | What it limits |
 |---|---|---|
@@ -539,7 +539,7 @@ All are stored as text.
 | `erasing` | time | Set just before the trip is erased for good. From then on it can't be brought back |
 | `seq` | number | The last change of a document. Uploads and sign-ins don't count |
 | `bytes` | number | What the trip holds, for `LIMITS.tripBytes` |
-| `importing` | JSON: `{key, seq, last, mark, moved, photos, again?, before?}` | From an import's `begin` to its `finish` or `cancel`. `key` is the archive's fingerprint; the rest is what cancelling needs (`Running` in `worker/routes/archive.js`) |
+| `importing` | JSON: `{key, seq, last, mark, moved, photos, again?, before?}` | From an import's `begin` to its `finish` or `cancel`. `key` is the archive's fingerprint; the rest is what cancelling needs (`Running` in `worker/routes/import.js`) |
 | `imported` | JSON: `{key, at, result}` | The last import that finished. Lets the same file be recognised |
 | `was:<col>/<id>` | JSON: a row of `docs` | A document that a running import replaced, such as the settings. Goes with `finish` or `cancel` |
 | `import_token` | JSON: `{hash, person, until, used?}` | The script's token. Goes when an owner cancels the import, or signs everyone out; otherwise in the daily clean-up after `until` |

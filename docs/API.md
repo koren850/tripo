@@ -22,7 +22,7 @@ import](#the-steps-of-an-import)
 ## Errors
 The body is `{error, message?, current?}`. `error` is one of the codes below, and the app shows its own, translated,
 text for it. `message` is plain English for developers and assistants. `current` comes only with `conflict`. The list is
-`ERRORS` in `lib/schema.js`.
+`ERRORS` in `lib/limits.js`.
 
 | Status | Code | When |
 |---|---|---|

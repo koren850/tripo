@@ -263,7 +263,22 @@ const P = await open(t, "anna", { model: "Desktop Chrome" });
 for (const pin of [".home.mine", ".meetpin"]) {
   await P.click("#meetBtn");
   await P.click("#meetPick");
-  await P.has("#pickHint");
+  await P.has(".crosshair");
+  // The map starts near the point chosen last, so the pin may lie under the list: bring it to the middle of the free part.
+  await until(async () => {
+    const at = () => P.p.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().x, pin);
+    const before = await at();
+    await sleep(300);
+    return before !== undefined && before === (await at());
+  });
+  await P.p.evaluate((s) => {
+    const middle = (x) => {
+      const r = document.querySelector(x).getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    };
+    const [pinAt, cross] = [middle(s), middle(".crosshair")];
+    /** @type {any} */ (window).__map.panBy([pinAt[0] - cross[0], pinAt[1] - cross[1]], { animate: false });
+  }, pin);
   await P.until((s) => {
     const e = document.querySelector(s);
     const r = e?.getBoundingClientRect();

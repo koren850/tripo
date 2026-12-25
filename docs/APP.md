@@ -44,7 +44,7 @@ another.
 |---|---|---|
 | `tm-<id>` | The copy of the trip: the records `copy` (documents, `seq`, `epoch`), `doc:…` (single documents that changed since `copy` was written) and `me` (who is signed in) | `web/src/data/copy.ts`, `web/src/data/sync.ts` |
 | `tm-edits-<id>` | Edits: `op:…` wait to be sent, `no:…` were refused | `web/src/data/outbox.ts` |
-| `tm-gone` | Deleted trips with edits that still wait here, and since when | `web/src/data/here.ts` |
+| `tm-gone` | Deleted trips with edits that still wait here, and since when | `web/src/data/deleted-trips.ts` |
 
 A tab lets go of a database that is being deleted, and opens it again when it is needed (`web/src/data/idb.ts`).
 Otherwise one tab with a deleted trip open would block every other page that asks for it.
@@ -60,7 +60,7 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | Name | Holds | Code |
 |---|---|---|
 | `tm-media-<id>` | The trip's photos. Also a lock: one tab at a time fetches them | `web/src/data/media.ts`, `web/sw.template.js` |
-| `tm-map-<id>` | The map saved for offline use, under `/__map/…`, and a note of what it is, `/__map/saved` | `web/src/map/offline.ts` |
+| `tm-map-<id>` | The map saved for offline use, under `/__map/…`, and a note of what it is, `/__map/saved` | `web/src/map/mapFiles.ts` |
 | `tm-shell-<version>` | The app itself | `web/sw.template.js` |
 
 **localStorage, for one trip:** `tm.<id>.<key>`, read and written with `local` in `web/src/data/here.ts`
@@ -79,14 +79,14 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `drafts` | What was typed in the place form and not saved, by person and place. Only the person who wrote it gets it back. At most 8 each, for 30 days |
 | `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
 
-**localStorage, for a moment:** `tm-edits-<id>:<time>-…`, a new edit until it is stored in the database of the same
+**localStorage, for a moment** (`web/src/data/outbox/journal.ts`)**:** `tm-edits-<id>:<time>-…`, a new edit until it is stored in the database of the same
 name. The database needs a moment, and an app closed in that moment would lose the edit. `tm-edits-<id>:0-…` holds what
 the database refuses to write, for as long as it does. What is left is queued at the next start (`recover` in
-`web/src/data/outbox.ts`)
+`web/src/data/outbox/queue.ts`).
 
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose
 copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one
-day), `pt.lang` (the language of pages without a trip). **sessionStorage:** `tm.starts` (how often the page loaded
+day), `pt.lang` (the language used last, for pages without a trip; before there is one they follow the browser). **sessionStorage:** `tm.starts` (how often the page loaded
 itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing
 file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
 
@@ -122,7 +122,8 @@ these values must also use the matching one from the store (for texts: `useT()` 
 
 ## Messages between parts
 `static/start.js`, which the page loads before the app, listens to two events of `web/src/main.tsx`: `tm:started`, and
-`tm:failed` when a part of the app didn't come. It then loads the page again.
+`tm:failed` when a part of the app didn't come. It then loads the page again. In a browser that is too old for the app it
+says so instead, and sets `window.tmTooOld`: then `main.tsx` does not start.
 
 Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/useMapMoves.ts`) listens to
 both.
@@ -155,14 +156,14 @@ can be reached from another screen.
 ## For the tests
 The map puts these on `window`: `__map` (the Leaflet map), `__gl` (the MapLibre one), `__pinPts()` (which pins are
 drawn, and where) and `__mapCenter`. Only tests use them, with one exception: `__map` is also used by
-`web/src/ui/add/DropPin.tsx` and `web/src/lib/focus.ts`, for choosing a point on the map. `__toasts` is made by
+`web/src/ui/add/DropPin.tsx` and `web/src/lib/focus.ts`, for choosing a point on the map (a new place, or where to meet). `__toasts` is made by
 `test/helpers.mjs` and holds the messages that were shown.
 
 ## The map and the search
 | For | Look at |
 |---|---|
 | The map's source, and its styles in light, dark and outdoors | `web/src/map/source.ts`, `web/src/map/provider.ts` |
-| Saving the map: which area, how much, the rules of the host | `web/src/map/offline.ts`. The limits are `OFFLINE` in `lib/geo.js` |
+| Saving the map: which area, how much, the rules of the host | `web/src/map/offlinePlan.ts` (which tiles) and `web/src/map/offlineSave.ts` (fetching them); beside them `tileLetters.ts` (which letters the names of a tile need), `savedMapState.ts` (what is saved now), `OfflinePanel.tsx` and `MapFoot.tsx` (the panel and its button). The limits are `OFFLINE` in `lib/geo.js` |
 | Where a tile comes from: the saved copy or the host (`tm://`) | `web/src/map/base.ts` |
 | Searching a place by name | `web/src/lib/geocode.ts`. It asks only when the person presses search, because the service is free and shared |
 
@@ -176,4 +177,4 @@ installed only when the page and all files are of its own version: in the second
 versions in turns, and a mix that is kept would not start any more. The browser tries again at the next visit.
 
 A page changes over to a new version when it is in the background, and not while something is open or running that would
-be lost: a form, a save of the map, an import (`editing` in `web/src/lib/editing.ts`).
+be lost: a form, a save of the map, an import (`reloadWouldLoseWork` in `web/src/lib/editing.ts`).

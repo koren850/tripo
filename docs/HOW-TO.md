@@ -20,7 +20,7 @@ assistants may also do*.
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
 | Plan a day | Edit → **Day**, **Time** and **Booking reference** (under *More details* for a new place). The card shows the day | `update_place {id, fields: {day: "2027-04-13", time: "20:30", bookRef: "…"}}` |
-| Photo | Edit → **Upload photo** (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
+| Photo | Edit → **Upload photo**, or **Replace** when it has one (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
 | Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
 | Delete | open it → **Delete** (owners); **Undo** shows for a moment | `delete_place {id}` |
 | Undo anything | Settings → **History** (owners) or ⋯ → **Activity**, or the place's own **History** → Restore | `get_history {id}`, then `restore_version {entry}` |
@@ -78,7 +78,7 @@ uses only its own categories, in that order. Templates: `lib/presets.js` (city, 
 `apply_template {name}`, which replaces categories, filters, quick, ideas and fields and sets the map style and
 distances; places stay). With `base: "none"`, send the whole ordered list each time (every entry needs `name`); see
 [BUILD-A-MAP.md](BUILD-A-MAP.md) for examples and design rules. Without it (`base` unset or `"city"`), a trip keeps the
-built-in city categories (`CATEGORIES` in `lib/shared.js`) and changes some of them:
+built-in city categories (`CATEGORIES` in `lib/categories.js`) and changes some of them:
 ```json
 { "categories": {
     "market": { "subs": [["xmas", "Christmas markets", "out"]] },
@@ -89,7 +89,7 @@ built-in city categories (`CATEGORIES` in `lib/shared.js`) and changes some of t
 ```
 - On a default category: `name`, `about` (a hint for Claude), `icon`, `color`, `indoor`, `subs` (added, or replacing one
   with the same key), `hideSubs`, `hidden`. A new key is a new category (it needs `name`). Icons: `ICON_NAMES` in
-  `lib/shared.js`.
+  `lib/categories.js`.
 - A sub's third value says whether its places are indoors (`"in"`) or outdoors (`"out"`), for the ☔ Indoor filter.
 - Names in other languages: `tr`, or translate the English name with `set_ui_strings` like any interface text.
 - `filters` (up to 12) add quick filters after the built-in ones (`quick` chooses which of vegetarian, indoor, free, not
@@ -137,7 +137,7 @@ translations; `append` keeps them (the added line comes in English where `tr` do
 - **The trip's name in it:** `update_trip_config {local: {…, he: {title, city}}}`.
 - **Places:** `list_places {untranslated: "he"}` lists what's missing; then
   `update_place {id, fields: {tr: {he: {name, about, tips, …}}}}` (the translatable fields are `TR_FIELDS` in
-  `lib/shared.js`).
+  `lib/languages.js`).
 - **Brief:** `update_trip_brief {tr: {he: {text}}}`.
 - **Plurals:** a text like `{n} device|{n} devices` takes the language's forms in the order zero|one|two|few|many|other
   (only those the language has, e.g. Hebrew `מכשיר אחד|{n} מכשירים`).
@@ -147,16 +147,16 @@ translations; `append` keeps them (the added line comes in English where `tr` do
 | Change | Where | And |
 |---|---|---|
 | A text in the app | `t("…")`, or `tk("…")` when shown later through a variable | `npm run build && node scripts/translations.mjs` says what `translations/` misses |
-| The built-in (city) categories, or a template | `CATEGORIES` in `lib/shared.js`; `PRESETS` in `lib/presets.js`; drawings in `web/src/lib/places.ts`, their names in `ICON_NAMES` | don't rename a key places use |
-| A new setting | `checkTripConfig` in `lib/shared.js` and the comment above it, `readCfg` in `web/src/lib/trip.ts`, `update_trip_config` in `worker/mcp/`, the table above and the one in [CONTRACTS.md](CONTRACTS.md#settings) | the app ignores settings `readCfg` doesn't know |
-| A new field of a place | `PLACE_FIELDS` in `lib/schema.js` (+ `.d.ts`), the form, the assistant's instructions | [CONTRACTS.md](CONTRACTS.md#fields-of-a-place) |
+| The built-in (city) categories, or a template | `CATEGORIES` in `lib/categories.js`; `PRESETS` in `lib/presets.js`; drawings in `web/src/lib/places.ts`, their names in `ICON_NAMES` | don't rename a key places use |
+| A new setting | `checkTripConfig` in `lib/trip-config.js` and the comment above it, `readCfg` in `web/src/lib/trip.ts`, `update_trip_config` in `worker/mcp/`, the table above and the one in [CONTRACTS.md](CONTRACTS.md#settings) | the app ignores settings `readCfg` doesn't know |
+| A new field of a place | `PLACE_FIELDS` in `lib/place-fields.js` (+ `.d.ts`), the form, the assistant's instructions | [CONTRACTS.md](CONTRACTS.md#fields-of-a-place) |
 | A route | a file in `worker/routes/` | [API.md](API.md#adding-a-route), and a test in `test/api/` |
 | A tool of the connector | a file in `worker/mcp/tools/` | [CONNECTOR.md](CONNECTOR.md#adding-a-tool) |
-| A limit | `LIMITS` in `lib/schema.js`, or where [the list](CONTRACTS.md#limits) says | the list |
+| A limit | `LIMITS` in `lib/limits.js`, or where [the list](CONTRACTS.md#limits) says | the list |
 | A table or column | a new entry in `worker/trip/migrations.js` or the Registry's | never change an old one |
 | Another map or search service | `lib/geo.js`, `web/src/map/provider.ts` and the styles beside it, `static/_headers` | [PRIVACY.md](../PRIVACY.md), and the credit on the map |
 | The name | `lib/brand.js`, `package.json`, `wrangler.jsonc` | its picture `static/word.svg` |
 | The 3D Tripo of the home page | `node scripts/toy/make.mjs <model.glb>` (what it needs is said at its top) | `test/unit/toy.test.mjs` |
-| A page address the app needs itself | `RESERVED_SLUGS` in `lib/schema.js` | |
+| A page address the app needs itself | `RESERVED_SLUGS` in `lib/ids.js` | |
 
 Then the checks in [CONTRIBUTING.md](../CONTRIBUTING.md#before-you-send-it), and `npm run deploy`.

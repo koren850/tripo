@@ -25,8 +25,8 @@ npm run setup
 `npm run setup` fetches what it needs (some minutes, the first time), signs you in to Cloudflare in the browser, builds
 the app, makes the setup secret and sends everything. It ends with your address and the secret, shown once. If you
 belong to several Cloudflare accounts, it asks which one. On a new account it also asks to register a *workers.dev
-subdomain*: answer yes and choose any name, it is the middle part of your address. To give the site another name, change
-`name` in `wrangler.jsonc` first.
+subdomain*: answer yes and choose any name, it is the middle part of your address. It also asks what the
+site is to be called: the first part of the address.
 
 **Settle the address now.** Passkeys, sign-ins and apps on home screens belong to one address. To use a domain of your
 own that is on Cloudflare: dashboard → Workers & Pages → your site → Settings → Domains & Routes → Add. Do it before
@@ -68,8 +68,8 @@ Then you create a passkey once more: each trip has its own. **You should see** t
   <img src="shots/invite-phone.webp" width="240" alt="An invitation for one person, with a QR code to scan and a link to copy">
 </p>
 
-The **⋯** button at the top of the list → **People** (while you are alone: **Invite people**).
-- **One person:** *Invite someone*, their name, what they may do, then **Share** or let them scan the code. It works
+The **⋯** button at the top of the list → **People**.
+- **One person:** *Invite someone* at the top, their name, what they may do, then **Share** or let them scan the code. It works
   once, for 7 days (you can choose 1 to 30). Looking at the link doesn't use it up; pressing **Join the trip** does.
 - **A group:** *Make a group link*, with what they may do, an end, and a largest number of people. Turn it off when all
   are in.

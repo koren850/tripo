@@ -37,20 +37,23 @@ to look for what](#i-want-to-change-where-do-i-look).
 | Path | What |
 |---|---|
 | `worker/index.js` | The front door: routes a request to a trip's object or the Registry |
-| `worker/trip/` | The trip's object: `object.js` (requests, sockets, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, sessions, invitations), `space.js` (making room), `migrations.js` (the tables) |
+| `worker/trip/` | The trip's object: `object.js` (requests, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, roles, assistants), `sessions.js` (their devices), `invites.js`, `access-log.js` (the history of access), `photos.js`, `live-sockets.js` (who is told of a change), `rates.js` (limits on requests), `space.js` (making room), `migrations.js` (the tables) |
 | `worker/router.js` | Finds the handler for a method and path |
-| `worker/routes/` | The API, one file per subject. `setup.js` is the host's |
+| `worker/routes/` | The API of a trip, one file per subject |
+| `worker/host/` | The host's part: the page `/setup`, signing in, passkeys, the trips of the site |
 | `worker/mcp/` | The connector for assistants: its tools and instructions |
 | `worker/http.js` | What the routes share: answers, reading a body, who is asking now, the shape of an owner's change |
-| `worker/auth.js`, `join-page.js`, `passkeys.js`, `tokens.js` | Sessions, invitations and their page (`/join`), passkeys |
+| `worker/auth.js`, `passkeys.js`, `tokens.js` | Who is asking; passkeys; cookies and secrets |
+| `worker/join.js`, `join-page.js` | An invitation that is opened (`/join`), and its page |
+| `worker/my-trips.js` | The trips of whoever opens the home page |
 | `worker/registry.js` | The list of trips, page addresses, the host, codes and limits on guessing |
 | `worker/headers.js`, `look.js` | Security headers; how the pages made by the Worker look (`/join`, `/setup`) |
 | `worker/packs.js` | Reads the ready-made translations, for `/join` and the connector |
 | `lib/` | Rules shared by app, Worker and scripts ([below](#the-shared-files-in-lib)) |
-| `web/src/data/` | The app's data. `sync.ts` tells the life of an edit and brings in what changed; beside it `memory.ts` (the documents of the open trip), `edits.ts` (what a screen can change), `outbox.ts` (unsent edits), `send.ts` (sending them), `publish.ts` (from the documents to the screens), `live.ts` (the live connection), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
+| `web/src/data/` | The app's data. `sync.ts` tells the life of an edit and brings in what changed; beside it `memory.ts` (the documents of the open trip), `edits.ts` (what a screen can change), `outbox.ts` with the folder `outbox/` (unsent edits), `send.ts` (sending them), `publish.ts` (from the documents to the screens), `live.ts` (the live connection), `wake.ts` (the phone wakes up, or has a connection again), `language.ts`, `end.ts` (signed out, or the trip is gone), `deleted-trips.ts` (removing them from the phone), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
 | `web/src/lib/` | What the screens and the map share, without a screen: places, stays, distances, search, which places show, focus |
 | `web/src/map/` | The map: `MapView.tsx` puts its parts together, each a file of its own; its source and "save offline" |
-| `web/src/ui/` | The screens, with a folder for the parts of the big ones: `list/`, `detail/` (a place's page), `add/` (the place form, import from a file), `activity/` (the history), `people/`, `admin/` (the settings), `home/`, `sheet/` (the drawer) |
+| `web/src/ui/` | The screens, with a folder for the parts of the big ones: `frame/` (what stands around every screen: "Not saved", the connection, "signed out"), `list/`, `detail/` (a place's page, its photos), `add/` (the place form; `add/import/`: import from a file), `activity/` (the history), `people/`, `admin/` (the settings), `home/`, `sheet/` (the drawer) |
 | `web/src/styles/`, `web/src/i18n/` | Styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
 | `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots`, `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). `toy/` makes the 3D Tripo of the home page. For the build: `build/` |
@@ -58,9 +61,11 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
 ### The shared files in lib
-- `schema.js`: documents, roles, limits
-- `tables.js`: the database tables, as `schema.js` passes them on
-- `shared.js`: settings and categories
+- `schema.js`: the data of a trip. It passes on `limits.js` (limits, errors), `ids.js` (what ids and addresses look like),
+  `place-fields.js` (what a place can hold), `check-doc.js` (checking a document and a write), `permissions.js` (roles, who
+  may write what) and `tables.js` (the database tables)
+- `shared.js`: a trip's shape. It passes on `languages.js`, `trip-config.js` (settings) and `categories.js` (categories,
+  icons, filters, kinds of stay)
 - `merge.js`: partial edits
 - `archive.js`: export and import
 - `presets.js`: templates
@@ -72,20 +77,20 @@ to look for what](#i-want-to-change-where-do-i-look).
 ## I want to change… where do I look?
 | I want to change… | Look at |
 |---|---|
-| what a place can hold | `PLACE_FIELDS` in `lib/schema.js`; the form `web/src/ui/PlaceForm.tsx`, its longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/` |
-| who may do what | `canWrite` in `lib/schema.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
-| a setting of a trip | `checkTripConfig` in `lib/shared.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
-| categories, templates, icons | `lib/shared.js`, `lib/presets.js`, `web/src/lib/places.ts`; the screen `web/src/ui/CategoryEditor.tsx`; [from the settings to the pin](#from-a-new-category-to-its-pins) |
-| a limit | `LIMITS` in `lib/schema.js`; `RATES` in `worker/trip/object.js`; [the whole list](CONTRACTS.md#limits) |
+| what a place can hold | `PLACE_FIELDS` in `lib/place-fields.js`; the form `web/src/ui/PlaceForm.tsx`, which opens one of three (`NewPlaceForm.tsx`, `EditPlaceForm.tsx`, `NotesOnlyForm.tsx` in `web/src/ui/add/`), what they share `web/src/ui/add/usePlaceForm.ts`, the longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/` |
+| who may do what | `writeRefusal` in `lib/permissions.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
+| a setting of a trip | `checkTripConfig` in `lib/trip-config.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
+| categories, templates, icons | `lib/categories.js`, `lib/presets.js`, `web/src/lib/places.ts`; the screen `web/src/ui/CategoryEditor.tsx`, its sections in `web/src/ui/admin/` (`CategoryList.tsx`, `PlaceFieldList.tsx`, `FilterList.tsx`, `IdeaList.tsx`, `Templates.tsx`); [from the settings to the pin](#from-a-new-category-to-its-pins) |
+| a limit | `LIMITS` in `lib/limits.js`; `RATES` in `worker/trip/rates.js`; [the whole list](CONTRACTS.md#limits) |
 | a route, or add one | `worker/routes/`; [how](API.md#adding-a-route) |
 | a tool of the connector | `worker/mcp/tools/`; [how](CONNECTOR.md#adding-a-tool) |
 | what assistants are told | `worker/mcp/instructions.js` |
-| signing in, invitations | `worker/auth.js`, `worker/trip/people.js`, `worker/passkeys.js`; the screens `web/src/ui/people/`; [from the invitation to the trip](#from-an-invitation-to-the-trip), [the rules](CONTRACTS.md#signing-in) |
+| signing in, invitations | `worker/join.js`, `worker/auth.js`, `worker/trip/people.js`, `worker/trip/sessions.js`, `worker/trip/invites.js`, `worker/passkeys.js`; the screens `web/src/ui/people/`; [from the invitation to the trip](#from-an-invitation-to-the-trip), [the rules](CONTRACTS.md#signing-in) |
 | the database tables | `TABLES_SQL` in `lib/tables.js` says what is there; a change is a new entry in `worker/trip/migrations.js`; [the tables](CONTRACTS.md#database-tables) |
-| what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/object.js`, `connect` in `web/src/data/live.ts` |
-| edits without a connection | `web/src/data/outbox.ts`, `web/src/data/send.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
+| what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/live-sockets.js`, `connect` in `web/src/data/live.ts` |
+| edits without a connection | `web/src/data/outbox.ts` and `web/src/data/outbox/`, `web/src/data/send.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
 | the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts` |
-| the pins | `web/src/map/usePins.ts` (which and in what order), `web/src/map/pinLayer.ts` (drawing them), `web/src/map/declutter.ts` (close together), `web/src/map/sprites.ts` (their looks) |
+| the pins | `web/src/map/usePins.ts` (which and in what order), `web/src/map/pinLayer.ts` (drawing them), `web/src/map/declutter.ts` (close together; places that were searched for keep their full pin), `web/src/map/sprites.ts` (their looks) |
 | the look of the map, or its service | `web/src/map/source.ts`, `web/src/map/provider.ts`, `lib/geo.js` |
 | colours, spacing, fonts | `web/src/styles/` |
 | a text, a language | `t("…")` where it stands; `translations/` |
@@ -93,7 +98,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | what strangers and search engines read at `/` | the words `lib/home.js`; the page `worker/home-page.js`, `web/src/ui/home/Intro.tsx` |
 | the logo at the top of the home page | `Logo` in `web/src/ui/Tripo.tsx`, `static/word.svg`, and the same marks in `worker/home-page.js` |
 | the 3D Tripo of the home page | `web/src/ui/home/Toy.tsx` (when it is loaded, and the flat picture before it), `web/src/ui/home/toy/`: `draw.ts` (WebGL, light and colours), `motion.ts` (turning, pulling, coming back), `mesh.ts` (reads its shape, `toy.bin`), `toy.ts` (puts them together); [how it is made](#the-3d-tripo) |
-| export and import | `lib/archive.js`, `worker/routes/archive.js` |
+| export and import | `lib/archive.js`, `worker/routes/export.js`, `worker/routes/import.js` |
 | what is allowed to load from other sites | `worker/headers.js` and `static/_headers` |
 
 What belongs together when you change something: [HOW-TO.md](HOW-TO.md#changing-the-code).
@@ -117,18 +122,18 @@ server](APP.md#from-an-edit-to-the-server).
 
 ## From an invitation to the trip
 1. The owner makes the link in `web/src/ui/people/Invite.tsx`: `POST invites` (`worker/routes/invites.js`), and
-   `makeInvite` in `worker/trip/people.js` writes it down. The address is `/join/<tripId>~<secret>`.
-2. The friend opens it. `worker/index.js` sends it to the trip's object, and `join` in `worker/auth.js` shows the page
-   made by `worker/join-page.js`. Nothing is used up yet.
+   `makeInvite` in `worker/trip/invites.js` writes it down. The address is `/join/<tripId>~<secret>`.
+2. The friend opens it. `worker/index.js` sends it to the trip's object, and `join` in `worker/join.js` shows the page
+   made by `worker/join-page.js`. Nothing is used up yet. A test cookie tells later whether the browser keeps cookies.
 3. The button sends the page's form to the same address. Now `join` counts the use and makes the session of this device
-   (`useInvite`, `openSession`), sets its cookie, and leads to `/t/<tripId>/`.
+   (`useInvite`; `openSession` in `worker/trip/sessions.js`), sets its cookie, and leads to `/t/<tripId>/`.
 4. `worker/index.js` leads from there to the trip's page, `/<slug>/`. The app starts, and the cookie lets it in.
 
 ## From a new category to its pins
 1. `web/src/ui/CategoryEditor.tsx` holds a draft (`web/src/ui/admin/categoryDraft.ts`). Saving turns it into settings
    (`toConfig`) and sends only those, as an edit of the document `trip/config`. Settings need a connection: they never
    wait in the outbox.
-2. The server checks them with `checkTripConfig` (`lib/shared.js`) and tells the other phones, like any edit.
+2. The server checks them with `checkTripConfig` (`lib/trip-config.js`) and tells the other phones, like any edit.
 3. On every phone `publishSettings` (`web/src/data/publish.ts`) sees that the settings are new, and `setCategories`
    (`web/src/lib/places.ts`) builds the tables `CATS` and `SUBS` from them.
 4. The map draws its pins again (`web/src/map/usePins.ts`), with the new colours and icons (`web/src/map/sprites.ts`).
@@ -185,7 +190,7 @@ next to nothing:
   has the focus. With reduced motion it only follows the hand: no greeting, no spin, no way back by itself.
 
 ## A trip's shape is data
-`tripCategories`, `tripFields` and `tripFilters` in `lib/shared.js` turn a trip's settings into its categories, place
+`tripCategories`, `tripFields` and `tripFilters` (`lib/categories.js`, `lib/trip-config.js`) turn a trip's settings into its categories, place
 fields and filters. The server checks places against them, the app builds its tables from them, and the assistant's
 instructions list them. A template is a set of such settings.
 
@@ -200,7 +205,8 @@ English is in the code, and is the key: `t("Mark done")`. The build collects eve
 Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. What that dictionary lacks
 comes from the app's ready-made one (`translations/`, `web/src/i18n/packs.ts`), of which a phone also keeps only its own
 language's, and then stays English. Texts of places are written in one language, with translations in `tr`; when the
-original changes, its old translations are dropped, so nobody reads something outdated.
+original changes, its old translations are dropped, so nobody reads something outdated. A page without a trip starts in the browser's
+language; at the foot of the home page one can choose another.
 
 ## Speed
 `test/perf.mjs` (`PLACES=1000 test/local.sh perf`: a large trip), `test/pinch.mjs` and `test/drawer.mjs` measure on a

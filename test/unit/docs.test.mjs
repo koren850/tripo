@@ -110,7 +110,7 @@ test("CONTRACTS: every field of a place, with its type and limit", () => {
 test("CONTRACTS: every setting", () => {
   same(
     rows(section("CONTRACTS", "Settings")).flatMap((r) => names(r[0])),
-    CONFIG_KEYS.filter((k) => k !== "name" && k !== "tr"),
+    CONFIG_KEYS,
   );
 });
 

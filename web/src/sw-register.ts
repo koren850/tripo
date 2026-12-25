@@ -1,7 +1,7 @@
 // Registers the service worker (one for the whole site) and switches to a new app version quietly the next time the app is
 // in the background. The photos kept for offline use: data/media.ts.
 import { useApp } from "./data/store";
-import { editing } from "./lib/editing";
+import { reloadWouldLoseWork } from "./lib/editing";
 
 /** So soon after the app was opened, and before the first touch, a new version may take over in front of the person. */
 const OPENING_MS = 15_000;
@@ -14,7 +14,7 @@ function whenHidden(run: () => void) {
 /** Run this once, when the form that is open now has been left. */
 function whenDoneEditing(run: () => void) {
   const stop = useApp.subscribe(() => {
-    if (editing()) return;
+    if (reloadWouldLoseWork()) return;
     stop();
     run();
   });
@@ -44,7 +44,7 @@ function switchVersions(isOpening: () => boolean) {
   // Never in the middle of an edit: what was typed would be lost. Then: when the edit is done.
   const reload = () => {
     if (reloading) return;
-    if (editing()) return whenDoneEditing(() => whenHidden(reload));
+    if (reloadWouldLoseWork()) return whenDoneEditing(() => whenHidden(reload));
     reloading = true;
     location.reload();
   };

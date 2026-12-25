@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { local } from "../../data/here";
 import { useApp } from "../../data/store";
 import { isStay } from "../../lib/places";
-import { useSavedMap } from "../../map/OfflineMap";
+import { useSavedMap } from "../../map/savedMapState";
 import { t as tt, useT } from "../../i18n";
 import { Icon } from "../icons";
 

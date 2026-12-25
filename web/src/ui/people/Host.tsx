@@ -41,7 +41,7 @@ export function useHost(): Host {
   return { ...h, reload };
 }
 
-/** Everything until `host.need` is null. The setup secret is typed only on /setup (worker/routes/setup-page.js), never
+/** Everything until `host.need` is null. The setup secret is typed only on /setup (worker/host/page.js), never
  *  here. onIn: a passkey of a trip, not the host's, was used. */
 export function HostSignIn({
   host,

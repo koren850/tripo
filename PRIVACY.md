@@ -29,7 +29,8 @@ The pin is then deleted, and is never kept in the history.
 | An assistant, such as [Claude](https://www.anthropic.com/legal/privacy) | an owner connected one | everything in the trip it reads, under the terms of that person's account there. It does not see devices or sign-ins |
 
 Nothing else is asked: fonts and code come from the site itself. There are no ads, no trackers, and no cookies except
-the ones that keep you signed in.
+the ones that keep you signed in, and one that the page of an invitation sets for a day, to see that your browser keeps
+cookies.
 
 ## On your phone
 The app keeps a copy of the trip, its photos and the map you saved, so that it works offline. Signing out removes them;
