@@ -4,7 +4,8 @@
 import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
 import { CATS, HOME, homeOf, isGroup, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
-import { readCfg, setTrip, tripTitle, type TripCfg } from "../lib/trip";
+import { planDays } from "../lib/days";
+import { readCfg, setTrip, TRIP, tripTitle, type TripCfg } from "../lib/trip";
 import type { Data } from "./copy";
 import { HERE, remember } from "./here";
 import { docOf, memory, same } from "./memory";
@@ -153,6 +154,13 @@ function leaveGoneCategory() {
   return {};
 }
 
+/** The open day may have lost its last plan, or be no longer today: back to all days, not to an empty list. */
+function leaveGoneDay(places: Map<string, Place>, today: string) {
+  const { filters } = useApp.getState();
+  if (!filters.day || planDays(places.values(), TRIP, today).includes(filters.day)) return {};
+  return { filters: { ...filters, day: "" } };
+}
+
 let homeAt: { lat?: number | null; lng?: number | null } = {}; // where the home was when it was last set
 /** The viewer's stay of today, from which distances are measured. Answers what changes in the store. */
 function publishHome(places: Map<string, Place>, today: string) {
@@ -191,6 +199,7 @@ export function publish() {
     ...home,
     ...(same(shown.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
     ...settings,
+    ...leaveGoneDay(places, today),
     today,
     ...(langsChanged ? { langs } : {}),
     ...(same(shown.meets, meets) ? {} : { meets }),

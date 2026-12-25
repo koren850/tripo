@@ -4,6 +4,7 @@
 import { useEffect, useRef } from "react";
 import type L from "leaflet";
 import { filterCount, useApp } from "../data/store";
+import { stayOn } from "../lib/days";
 import { edges, still, useOnItsSide, useWide } from "../lib/layout";
 import { letGo, useLoc } from "../lib/locate";
 import { linkedPlace } from "../lib/placelink";
@@ -66,11 +67,16 @@ function lookAround(map: L.Map, rows: Row[], stay: Place | null | undefined, atO
   if (look) go(map, centreFor(map, look, look.zoom, freeMiddle(free)), look.zoom, atOnce);
 }
 
-/** Shows all of these places, where distances start, and the stays among them, which show whatever the filters say. */
+/** Shows all of these places, where distances start, and the stays among them, which show whatever the filters say. Of an
+ *  open day: where one sleeps that night, which may be another town than today's. */
 function showAll(map: L.Map, rows: Row[], places: Map<string, Place>, homeId: string | null) {
+  const { filters, meId } = useApp.getState();
   const pins = rows.flatMap(([, place]) => (hasPos(place) ? [pinAt(place)] : []));
   if (!pins.length) return;
-  if (hasStart()) pins.push(pinAt(HOME));
+  if (filters.day) {
+    const night = places.get(stayOn(places, meId, filters.day) || "");
+    if (hasPos(night)) pins.push(pinAt(night));
+  } else if (hasStart()) pins.push(pinAt(HOME));
   lookAtAll(map, [...pins, ...staysNear(pins, places, homeId)]);
 }
 
