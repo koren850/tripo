@@ -134,18 +134,24 @@ await F.click("#handle");
 await F.until(() => document.querySelector("#sheet").getBoundingClientRect().top < 100);
 await sleep(500);
 const cdp = await F.ctx.newCDPSession(F.p);
-/** Swipe over the middle of an element. dx: how far the finger goes to the right. Not faster: a computer that draws few
- *  frames a second (GitHub's) loses part of a short, quick swipe, and the row goes back to where it was. */
+const touch = (type, x, y) =>
+  cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+/** A finger from one point to another, in steps. (Not Input.synthesizeScrollGesture: on Linux that one moves nothing sideways.) */
+const drag = async ([x, y], [toX, toY]) => {
+  const steps = 15;
+  await touch("touchStart", x, y);
+  for (let i = 1; i <= steps; i++) {
+    await touch("touchMove", x + ((toX - x) * i) / steps, y + ((toY - y) * i) / steps);
+    await sleep(16);
+  }
+  await touch("touchEnd");
+};
+/** Swipe over the middle of an element. dx: how far the finger goes to the right. */
 const swipe = async (sel, dx) => {
   const box = await F.p.locator(sel).boundingBox();
-  await cdp.send("Input.synthesizeScrollGesture", {
-    x: Math.round(box.x + box.width / 2 - dx / 2),
-    y: Math.round(box.y + box.height / 2),
-    xDistance: dx,
-    yDistance: 0,
-    speed: 500,
-    gestureSourceType: "touch",
-  });
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await drag([x - dx / 2, y], [x + dx / 2, y]);
 };
 ok("finger: no buttons at the sides of the page's photos", !(await F.p.locator(".gallery .gnav.after").isVisible()));
 await swipe(PAGE, -300);
@@ -157,7 +163,8 @@ await swipe(FULL, -300); // (it starts at the side, where a mouse has the button
 ok("finger: a swipe there brings the next one", await shows(F, FULL, 3), String(await showing(F, FULL)));
 const top = () => F.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
 const was = await top();
-await cdp.send("Input.synthesizeScrollGesture", { x: 195, y: 300, yDistance: 260, gestureSourceType: "touch" });
+await drag([195, 300], [195, 560]);
+await sleep(300);
 ok("finger: the drawer under it stays", Math.abs((await top()) - was) < 2);
 await F.p.setViewportSize({ width: 844, height: 390 });
 await sleep(500);
