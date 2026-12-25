@@ -60,6 +60,7 @@ function meetOf(id: string, data: Data): Meet | null {
   };
 }
 
+/** Sort the trip's documents by what the screens need of them. members: who is on the trip now. */
 function readDocs(members: Set<string>): Found {
   const found: Found = { places: new Map(), brief: null, settings: null, langs: [EN], meets: [], wants: new Set() };
   for (const { col, id, deleted, data } of memory.docs.values()) {
@@ -91,6 +92,7 @@ function applyWaitingEdits(found: Found) {
       found.brief = applyPatch(found.brief || {}, op.body as Patch);
   }
 }
+/** Lay an unsent edit over the places, so that it shows before the server has it. */
 function applyToPlaces(op: Op, places: Map<string, Place>) {
   if (op.kind === "delete") places.delete(op.id);
   else if (op.kind !== "patch") places.set(op.id, op.body as Place);

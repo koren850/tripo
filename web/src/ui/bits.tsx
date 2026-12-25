@@ -30,6 +30,7 @@ export function Photo(props: { p: Place; cls: string; small?: boolean }) {
   // keyed by the image, so a new photo starts fresh (no leftover "failed" state)
   return <PhotoInner key={props.p.img || "none"} {...props} />;
 }
+/** The photo, or the category's icon when there is none or it can't be loaded. Tried again once back online. */
 function PhotoInner({ p, cls, small }: { p: Place; cls: string; small?: boolean }) {
   const src = imgSrc(p, small);
   const [bad, setBad] = useState<string | null>(null);

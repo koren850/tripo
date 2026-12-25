@@ -216,6 +216,7 @@ function VegLine({ p }: { p: Place }) {
   return <div className={`vegline v-${p.veg}`}>🌱 {text()}</div>;
 }
 
+/** The place's links, each opening in a new tab. */
 function Links({ p }: { p: Place }) {
   const t = useT();
   const links = linksOf(p);

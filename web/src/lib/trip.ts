@@ -56,6 +56,7 @@ const isBounds = (b: any): b is Bounds =>
   b.every((corner: any) => Array.isArray(corner) && corner.length === 2 && corner.every(isNumber)) &&
   b[0][0] < b[1][0] &&
   b[0][1] < b[1][1];
+/** Whether this browser knows the time zone: an unknown one would make every date throw. */
 const isTimeZone = (tz: string) => {
   try {
     new Intl.DateTimeFormat("en", { timeZone: tz });

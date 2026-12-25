@@ -87,6 +87,8 @@ const fromLink = () => {
   history.replaceState({ pt: inside(useApp.getState()) ? 1 : 0 }, "");
   return !!location.hash;
 };
+/** The browser's Back closes what is open in the app instead of leaving it. While something is open, the browser's history
+ *  holds one entry of ours (`pt`); Back uses it up, and it is put back when something is still open. */
 function useBackButton() {
   const open = useApp(inside);
   useEffect(() => {

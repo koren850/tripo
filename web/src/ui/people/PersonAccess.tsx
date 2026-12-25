@@ -122,6 +122,7 @@ type FormProps = {
   onKeepRole: () => void; // they are not to be an owner after all
   onCancel: () => void;
 };
+/** Asks how long a new invitation is to work, before it is made. */
 function InvitationForm({ p, busy, from, validFor, onValidFor, onMake, onKeepRole, onCancel }: FormProps) {
   const t = useT();
   const offered = p.role !== "owner" && !!p.owner_until; // also after the time ran out, an invitation makes them an owner

@@ -24,6 +24,8 @@ const known = (id: string, p: Candidate & { tr?: Place["tr"] }): Known => ({
 });
 /** Only a point: no name, or its coordinates for one. */
 const nameless = (k: Known) => !k.words.length || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(k.name.trim());
+/** Whether two are the same place: on one spot when one has no name; otherwise by their names, which must match more
+ *  closely the further apart they are. */
 function same(a: Known, b: Known) {
   const m = a.at && b.at ? distanceM(a.at, b.at) : null;
   if (m !== null && m <= SAME_SPOT_M && (nameless(a) || nameless(b))) return true;

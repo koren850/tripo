@@ -32,6 +32,7 @@ const toSpot = ({ x, y }: Dot): Spot => ({
   lng: (x / 256) * 360 - 180,
 });
 
+/** The smallest box around these, by its middle and size. */
 const box = (dots: Dot[]) => {
   let x0 = Infinity;
   let x1 = -Infinity;

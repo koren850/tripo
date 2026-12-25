@@ -11,6 +11,7 @@ const QUICK_NAMES: Record<string, string> = {
   calm: tk("🤫 Not crowded"),
 };
 
+/** Settings → Categories and filters → Quick filters: which built-in ones show, and the trip's own. */
 export function FilterList({ draft, change }: SectionProps) {
   const t = useT();
   const subs = draft.cats.flatMap((category) =>

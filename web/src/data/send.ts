@@ -143,6 +143,8 @@ async function bodyOf(op: Op): Promise<Data | undefined | Outcome> {
 }
 
 const METHOD = { create: "PUT", set: "PUT", patch: "PATCH", delete: "DELETE", restore: "POST" };
+/** Send one edit. Its id lets the server count it once, however often it is sent; the base version lets it notice that
+ *  someone else changed the same text. */
 function request(op: Op, body: Data | undefined): Promise<Response> {
   return fetch(api(op.kind === "restore" ? "restore" : `doc/${op.col}/${encodeURIComponent(op.id)}`), {
     method: METHOD[op.kind],

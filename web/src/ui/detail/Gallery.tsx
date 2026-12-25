@@ -33,6 +33,7 @@ export function Gallery({ p, name, onAdd }: { p: Place; name: string; onAdd?: ()
   return onAdd ? <AddPhoto p={p} onAdd={onAdd} /> : null;
 }
 
+/** The photos on a place's page, as a strip to swipe; pressing one opens it over the whole screen. */
 function Photos({ p, name, all }: { p: Place; name: string; all: string[] }) {
   const t = useT();
   const count = all.length;

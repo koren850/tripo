@@ -92,6 +92,7 @@ export const tripsHere = (): HomeTrip[] =>
     k.slug ? [{ status: "active", ...saved(id), id, slug: k.slug, name: k.name || k.slug }] : [],
   );
 
+/** Add to each trip what this phone has of it: a copy, a saved map. */
 async function offlineOf(list: MyTrip[]): Promise<HomeTrip[]> {
   return Promise.all(
     list.map(async (x) => ({

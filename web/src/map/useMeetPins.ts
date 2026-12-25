@@ -19,6 +19,7 @@ export const meetIcon = (color: string, named = false) =>
     iconSize: [36, 44],
     iconAnchor: [18, 40],
   });
+/** The pin of someone who shares where to meet; pressing it opens the details. */
 function addMeetPin(map: L.Map, meet: Meet, who: string) {
   const label = `${who} · ${hhmm(meet.at)}`;
   const icon = meetIcon(personColor(meet.id), true);

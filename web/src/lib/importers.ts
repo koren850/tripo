@@ -162,6 +162,7 @@ function pointOf(geometry: any) {
   if (geometry?.type !== "GeometryCollection") return undefined;
   return (geometry.geometries || []).filter((x: any) => x?.type === "Point")[0]?.coordinates;
 }
+/** GeoJSON: each point becomes a place. Lines and areas are only counted. */
 function geojson(text: string): Parsed {
   let json: any;
   try {
@@ -201,6 +202,7 @@ function placemarkValues(mark: Tag): Values {
   for (const data of allBelow(mark, "simpledata")) values[simpleName(data.attributes.name || "")] ||= data.text.trim();
   return values;
 }
+/** KML, as from Google My Maps: each placemark with a point becomes a place, in the group of its folder. */
 function kml(root: Tag): Parsed {
   const out: Parsed = { places: [], lines: 0, more: 0 };
   const addPlacemark = (mark: Tag, folder: string) => {
@@ -225,6 +227,7 @@ function kml(root: Tag): Parsed {
   if (!out.places.length && !out.lines && hasBelow(root, "networklink")) throw new ImportError("linked");
   return out;
 }
+/** GPX: the waypoints become places. Tracks and routes are only counted. */
 function gpx(root: Tag): Parsed {
   const places = [...allBelow(root, "wpt")].flatMap((waypoint) => {
     const values: Values = {};
@@ -285,6 +288,8 @@ export function table(text: string): string[][] {
   endRow();
   return rows;
 }
+/** A spreadsheet: the first row names the columns, by the words in NAMES. It needs a name or an address, and something
+ *  that says where. */
 function csv(text: string): Parsed {
   const [head, ...rows] = table(text);
   const columns = (head || []).map(simpleName);

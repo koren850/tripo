@@ -58,6 +58,7 @@ export const checkKey = async (keys: KeyApi) => {
   await keys.confirm(await askKey(await keys.options("confirm")));
 };
 
+/** The question before an important step. done(true): the passkey was checked. */
 function Ask({ keys, done }: { keys: KeyApi; done: (ok: boolean) => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();

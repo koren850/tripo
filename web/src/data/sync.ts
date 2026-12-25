@@ -223,6 +223,7 @@ export function refreshUnlessLive() {
 }
 
 type Answer = WhoAmI & { docs: Doc[]; seq: number; epoch: string; roster: Member[]; assistant?: boolean };
+/** Ask for what changed since the last time, or for everything, and take it in. Throws when the server can't answer now. */
 async function catchUp(everything: boolean) {
   const since = everything ? 0 : memory.seq;
   const { epoch } = memory;

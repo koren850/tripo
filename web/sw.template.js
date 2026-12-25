@@ -32,6 +32,7 @@ function checkPage(html, files) {
   if (!code.length) throw new Error("not the app's page"); // a hotel's sign-in page: kept, it would be the app from then on
   if (other.length) throw new Error(`the page is of another version: ${other[0]}`);
 }
+/** Save the page and all its code as one version, or nothing. */
 async function saveShell() {
   // In the seconds of a deploy, Cloudflare answers with files of the old and of the new version in turns. A mix must not be
   // kept: an old page under the new version would ask for code that is gone, at every start, until the next release. So
