@@ -237,6 +237,44 @@
   margin: 0;
 }
 
+/* links that were pasted: pages about the place */
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pages li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-start: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-size: var(--t-14);
+}
+.pages bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pages button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin-block: -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
 /* the chosen spot */
 .spot {
   display: flex;
@@ -268,6 +306,14 @@
   color: var(--ink);
   font-size: var(--t-16);
   font-weight: 600;
+}
+
+/* the place was deleted meanwhile (the empty region takes no room) */
+.form .gone {
+  display: contents;
+}
+.form .gone p {
+  margin: 0;
 }
 
 /* the same place is there already; a draft from before */
@@ -394,12 +440,12 @@
   cursor: pointer;
   font-weight: 600;
 }
-.form .toimport,
 .delplace {
   align-self: flex-start;
 }
-.form .toimport {
+.toimport {
   min-height: 44px;
+  margin-top: var(--s-3);
 }
 
 /* The bar with Save: the whole width of the panel, at its bottom while the form is scrolled */

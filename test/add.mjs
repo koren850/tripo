@@ -1,4 +1,4 @@
-// Adding places: the search (asked only on Search), a pasted link, "Here", "Drop pin", all but the search also without a
+// Adding places: the search (asked only on Search), a pasted link, "I'm here", "Pick on the map", all but the search also without a
 // connection; drafts that survive a stray tap and a reload; and importing a file with its preview, duplicates and undo.
 // Invented places only.   test/local.sh add
 import { done, get, docs, ok, open, sampleTrip, sleep, tab, until, waiting } from "./helpers.mjs";
@@ -19,6 +19,11 @@ const save = (d = A) => d.click('#f button[type="submit"]');
 const saved = (name) =>
   until(async () => (await docs(t)).find((d) => d.col === "places" && !d.deleted && d.data.name === name));
 const kept = () => p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem(`tm.${id}.drafts`) || "{}")), t.id);
+
+/** The id of what has the focus (or its tag). */
+const focused = () => p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+/** Until it has the focus. */
+const isAt = (what) => until(async () => (await focused()) === what, 4000);
 
 /** What can be pressed in the form or the import and is lower than a finger needs. */
 const small = () =>
@@ -162,7 +167,11 @@ ok(
 );
 await p.unroute("**/api/resolve-link");
 await p.fill("#f-where", "https://example.com/menu");
-ok("a link without a place says so", await A.says("#f-where-msg", "No pin in that link"));
+ok("a link to a page is kept", await A.says("#f-pages", "example.com"));
+await A.click("#f-pages button");
+ok("and can be taken out again", (await A.gone("#f-pages")) && (await isAt("f-where")), await focused());
+await p.fill("#f-where", "https://www.google.com/maps/@Lisboa");
+ok("a map link without a place says so", await A.says("#f-where-msg", "No pin in that link"));
 
 // --- a stray tap and a reload lose nothing ---
 // Messages go after a moment, and a busy computer can miss one: the page writes them down.
@@ -200,10 +209,6 @@ ok(
   "the draft is back after a reload",
   (await val("#f-name")) === "Half typed" && (await A.count("#f-draft")) === 1 && (await A.says("#f-ll", "38.71660")),
 );
-/** The id of what has the focus (or its tag). */
-const focused = () => p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
-/** Until it has the focus. */
-const isAt = (what) => until(async () => (await focused()) === what, 4000);
 await A.click("#f-over");
 ok("the question of Start over has the focus on Keep", await isAt("f-over-no"), await focused());
 ok(
@@ -289,7 +294,7 @@ ok(
   (await A.says("#f-where-msg", "Search needs a connection")) && A.outside.searches.length === before,
 );
 await A.click("#f-here");
-ok("offline: Here works", await A.says("#f-ll", "38.71310, -9.13720"), await A.text("#f-ll"));
+ok("offline: I’m here works", await A.says("#f-ll", "38.71310, -9.13720"), await A.text("#f-ll"));
 await A.click("#f-pick");
 await A.has(".crosshair");
 await sleep(500);
@@ -300,14 +305,14 @@ const want = await p.evaluate(() => {
   return [q.lat, q.lng];
 });
 ok(
-  "Drop pin starts at the point so far",
+  "Pick on the map starts at the point so far",
   Math.abs(want[0] - 38.7131) < 1e-4 && Math.abs(want[1] + 9.1372) < 1e-4,
   want.join(),
 );
 await p.evaluate(() => /** @type {any} */ (window).__map.panBy([60, 40], { animate: false }));
 await p.locator("#pinHere").click();
 ok(
-  "offline: Drop pin takes the spot under the crosshair",
+  "offline: Pick on the map takes the spot under the crosshair",
   (await A.gone(".crosshair")) && !(await A.text("#f-ll")).includes("38.71310") && (await A.has(".spot.set")),
   await A.text("#f-ll"),
 );
@@ -433,11 +438,19 @@ const GEO = JSON.stringify({
 });
 const give = (d, name, text) =>
   d.p.setInputFiles("#i-file", { name, mimeType: "application/octet-stream", buffer: Buffer.from(text) });
+/** The owner opens it in the settings, an editor at the end of the trip info. */
 const toImport = async (d = A) => {
-  await openAdd(d);
-  await d.click("#f-import");
+  await d.toList();
+  if (d === B) {
+    await d.click("#tripBtn2");
+    await d.click("#importPlaces");
+  } else {
+    await d.click("#adminBtn");
+    await d.click("#at-places");
+  }
   await d.has("#i-choose");
 };
+let B = /** @type {any} */ (null);
 const places = async () => (await docs(t)).filter((d) => d.col === "places" && !d.deleted).length;
 const n0 = await places();
 await toImport();
@@ -447,8 +460,8 @@ ok(
   await focused(),
 );
 await A.back();
-ok("back from the import, the focus is on the button that opened it", await isAt("f-import"), await focused());
-await A.click("#f-import");
+ok("back from the import, the focus is on the row that opened it", await isAt("at-places"), await focused());
+await A.click("#at-places");
 await A.has("#i-choose");
 await give(A, "photo.txt", "just words");
 ok("a file with no places says what is needed", await A.says("#i-wrong", "GeoJSON, KML"));
@@ -475,11 +488,11 @@ ok("nothing is added by looking", (await places()) === n0);
 await p.locator("#i-rows input").nth(4).uncheck();
 await p.locator(".groups select").last().selectOption("shopping/books");
 await p.evaluate(() => history.back());
-ok("back goes from the preview to New place", (await A.has("#f-where")) && (await A.gone("#i-rows")));
-await A.click("#f-import");
+ok("back goes from the preview to the settings", (await A.has("#at-places")) && (await A.gone("#i-rows")));
+await A.click("#at-places");
 await A.has("#i-rows");
 ok(
-  "back at New place, the chosen file is still there, as it was left",
+  "back in the import, the chosen file is still there, as it was left",
   (await p.evaluate(() =>
     [...document.querySelectorAll("#i-rows input")].map((x) => +(/** @type {any} */ (x).checked)).join(""),
   )) === "01100" && (await p.locator(".groups select").last().inputValue()) === "shopping/books",
@@ -538,7 +551,7 @@ for (const [name, text] of [
   });
   ok("Show them on the map shows the imported ones, above the list", zoom >= 15 && y > 0.1 && y < 0.5, `${zoom} ${y}`);
 }
-const B = await open(t, "ben");
+B = await open(t, "ben");
 await toImport(B);
 ok(
   "an editor sees the imports, and that only the owner can take them back",

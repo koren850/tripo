@@ -334,11 +334,9 @@ ok(
   "a place deleted elsewhere leaves its open form alone",
   (await sleep(300).then(() => A.p.inputValue("#f-notes"))) === "Long words about it",
 );
-await A.click('#f button[type="submit"]');
 ok(
-  "saving the form of a place deleted elsewhere says so, with the text still there",
-  (await A.toasted("was deleted on another phone", 5000)) &&
-    (await A.p.inputValue("#f-notes")) === "Long words about it",
+  "the form of a place deleted elsewhere says so, with the text still there",
+  (await A.has("#f-gone", 5000)) && (await A.p.inputValue("#f-notes")) === "Long words about it",
 );
 await A.toList();
 await A.gone("#toast"); // (the same words again would not count as a new message)

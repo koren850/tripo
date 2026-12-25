@@ -1,5 +1,5 @@
 // The form of a member of the trip, who may change only the notes of a place and whether it is done.
-import { DraftNotice, SaveBar, TranslationNotice } from "./FormBar";
+import { DraftNotice, GoneNotice, SaveBar, TranslationNotice } from "./FormBar";
 import { DoneBox, NotesField } from "./parts";
 import type { PlaceForm } from "./usePlaceForm";
 
@@ -8,6 +8,7 @@ export function NotesOnlyForm({ form, startOver }: { form: PlaceForm; startOver:
   const { values, onField, submit } = form;
   return (
     <form className="form fill" id="f" onSubmit={submit}>
+      <GoneNotice form={form} />
       <h3>{values.f.name}</h3>
       <DraftNotice form={form} startOver={startOver} />
       <TranslationNotice form={form} />

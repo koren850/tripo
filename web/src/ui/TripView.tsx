@@ -1,18 +1,32 @@
 // Trip info: the brief (flights, stays, to-dos: simple formatting, never raw HTML), the language picker, and links to
-// People and Activity.
-import { useState, type FormEvent, type ReactNode } from "react";
+// People and Activity. Who may edit but isn't an owner also imports places from here: an owner does it in the settings.
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "../data/store";
-import { db, chooseLang } from "../data/sync";
+import { db, chooseLang, saySaved } from "../data/sync";
 import { BackBtn } from "./detail/BackBtn";
+import { useBackStep } from "../lib/nav";
 import { useMayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
 import { field, lang, textDir, useT } from "../i18n";
+import { closePage, turnTo, usePage } from "./add/page";
 import { useFieldInView } from "./add/useFieldInView";
 import { useFocusBack } from "./add/useFocusBack";
+
+const ImportPlaces = lazy(() => import("./add/Import"));
 
 /** The heading of the trip info. */
 export const TripHead = () => {
   const t = useT();
+  const importing = usePage((s) => s.importing);
+  if (importing)
+    return (
+      <>
+        <BackBtn label={t("Trip info")} onClick={() => turnTo(false)} />
+        <h2 tabIndex={-1} id="importTitle">
+          {t("Import places")}
+        </h2>
+      </>
+    );
   return (
     <>
       <BackBtn label={t("Places")} />
@@ -105,7 +119,8 @@ function BriefEditor({
     const changed = editing.draft !== editing.was;
     if (changed && !db.setBrief(editing.draft, isTranslation ? editing.lang : null, editing.was)) return; // the text stays, to be copied
     setEditing(null);
-    useApp.getState().toast(changed ? t("Saved") : t("No changes"));
+    if (changed) saySaved();
+    else useApp.getState().toast(t("No changes"));
   };
   return (
     <form className="form fill" id="bf" onSubmit={save}>
@@ -138,6 +153,20 @@ function BriefEditor({
   );
 }
 
+/** The import is a page of its own: its heading gets the focus, and on the way back the button that opened it. */
+function useImportPage() {
+  const importing = usePage((s) => s.importing);
+  const was = useRef(importing);
+  useEffect(() => closePage, []);
+  useBackStep(importing, () => turnTo(false));
+  useEffect(() => {
+    if (was.current === importing) return;
+    was.current = importing;
+    document.getElementById(importing ? "importTitle" : "importPlaces")?.focus({ preventScroll: importing });
+  }, [importing]);
+  return importing;
+}
+
 /** The trip info: language, the brief, and what is saved on this phone. */
 export function TripBody() {
   const t = useT();
@@ -145,12 +174,20 @@ export function TripBody() {
   const brief = useApp((s) => s.brief);
   const loaded = useApp((s) => s.loaded);
   const canEdit = useMayEdit();
+  const isOwner = useApp((s) => s.role === "owner");
+  const importing = useImportPage();
   const [editing, setEditing] = useState<Editing | null>(null);
   const editButton = useFocusBack(!!editing);
   const typed = !!editing && editing.draft !== editing.was;
   useUnsaved(typed);
   useAsks(typed);
   if (editing) return <BriefEditor editing={editing} setEditing={setEditing} />;
+  if (importing)
+    return (
+      <Suspense fallback={<div className="status">{t("Loading…")}</div>}>
+        <ImportPlaces />
+      </Suspense>
+    );
   const text = field(brief as Record<string, unknown> | null, "text");
   const nothing = loaded ? t("Nothing here yet.") : t("Loading…");
   return (
@@ -184,6 +221,11 @@ export function TripBody() {
           {t("All your trips")}
         </a>
       </div>
+      {canEdit && !isOwner && (
+        <button type="button" className="linkbtn toimport" id="importPlaces" onClick={() => turnTo(true)}>
+          {t("Import places from a file")}
+        </button>
+      )}
     </>
   );
 }

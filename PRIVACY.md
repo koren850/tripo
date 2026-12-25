@@ -15,7 +15,7 @@ site can open and manage every trip on it.** The people of the trip don't see th
 stands in the trip's history, as *The site's admin*. A host who joins a trip is in its list of people like everybody else.
 
 ## Your location
-"Where am I" is worked out on the phone and stays there. Two buttons share a place because you ask them to: **Here**,
+"Where am I" is worked out on the phone and stays there. Two buttons share a place because you ask them to: **I’m here**,
 when you add a place, saves that spot, and **Meet here** shows a pin to everyone on the trip for the hours you choose.
 Then it is no longer shown; within a day it is wiped, and it is never kept in the history.
 

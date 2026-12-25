@@ -39,7 +39,9 @@ function Unsent({ failing }: { failing: boolean }) {
   const t = useT();
   // (the server takes edits only when an import is over, or when the owner has used the passkey: that is no failure)
   const held = useApp((s) => s.importing || (s.role === "viewer" && !!s.passkey));
+  const unkept = useApp((s) => s.unkept);
   const why = () => {
+    if (unkept) return t("Not sent yet: keep this page open");
     if (!navigator.onLine) return t("Offline: will sync");
     return failing && !held ? t("Can’t reach the server. Saved on this device.") : t("Saving…");
   };

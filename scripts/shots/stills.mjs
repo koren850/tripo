@@ -65,8 +65,8 @@ export const STILLS = {
   },
   "import-phone": async ({ lisbon, device, openTrip }) => {
     const p = await openTrip(await device(), lisbon, "ben");
-    await press(p, "#addBtn");
-    await p.locator("#f-import").click();
+    await press(p, "#tripBtn2");
+    await press(p, "#importPlaces");
     await p.locator("#i-file").setInputFiles(FILE);
     await p.waitForSelector("#i-rows");
     return p;

@@ -1,5 +1,7 @@
-// The longer part of the place form, "More details" of a new place: when to go, who it is for, the trip's own fields, texts,
-// booking and photos. Most of it isn't for a stay.
+// The longer part of the place form: what most places have (when to go, the trip's own fields, texts, photos), and what is
+// rarely used (who it is for, keywords, booking, links). For a new place all of it is under "More details", for one that is
+// on the map only the second part. Most of it isn't for a stay.
+import { useEffect, useState, type ReactNode } from "react";
 import type { TripField } from "../../../../lib/shared.js";
 import { textDir, useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
@@ -8,6 +10,7 @@ import { Icon } from "../icons";
 import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
+import type { Values } from "./formValues";
 import type { PlaceForm } from "./usePlaceForm";
 
 /** The categories where it matters what a vegetarian can eat. */
@@ -118,6 +121,42 @@ function OwnField({
   );
 }
 
+/** A web address. wrong: what was typed isn't one. */
+function LinkField({
+  id,
+  label,
+  value,
+  onChange,
+  wrong,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (typed: string) => void;
+  wrong: boolean;
+}) {
+  const t = useT();
+  return (
+    <label>
+      {label}
+      <input
+        id={id}
+        dir="ltr"
+        maxLength={2000}
+        value={value}
+        aria-invalid={wrong}
+        aria-describedby={wrong ? `${id}-msg` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="https://…"
+        inputMode="url"
+      />
+      {wrong && (
+        <FieldWrong id={`${id}-msg`} text={t("That isn’t a link. A link starts like this: https://example.com")} />
+      )}
+    </label>
+  );
+}
+
 /** How, where and under which reference a place is booked. wrong: what was typed as the link isn't one. */
 function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wrong: boolean; clearWrong: () => void }) {
   const t = useT();
@@ -134,26 +173,16 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
           placeholder={t("Where and when to book")}
         />
       </label>
-      <label>
-        {t("Booking link")}
-        <input
-          id="f-bookurl"
-          dir="ltr"
-          maxLength={2000}
-          value={form.bookUrl}
-          aria-invalid={wrong}
-          aria-describedby={wrong ? "f-bookurl-msg" : undefined}
-          onChange={(e) => {
-            onField("bookUrl")(e);
-            clearWrong();
-          }}
-          placeholder="https://…"
-          inputMode="url"
-        />
-        {wrong && (
-          <FieldWrong id="f-bookurl-msg" text={t("That isn’t a link. A link starts like this: https://example.com")} />
-        )}
-      </label>
+      <LinkField
+        id="f-bookurl"
+        label={t("Booking link")}
+        value={form.bookUrl}
+        wrong={wrong}
+        onChange={(value) => {
+          onField("bookUrl")({ target: { value } });
+          clearWrong();
+        }}
+      />
       <label>
         {t("Booking reference")}
         <input
@@ -190,13 +219,11 @@ function StatusBoxes({ form, onField }: FieldProps) {
   );
 }
 
-/** Everything under "More details". */
-export function MoreFields({ form: whole }: { form: PlaceForm }) {
+/** The part that most places have. */
+export function UsualFields({ form: whole }: { form: PlaceForm }) {
   const t = useT();
-  const { values, change, onField, everyone, photos, problem, clearProblem } = whole;
-  const { f: form, forList, extra, img, imgs } = values;
-  /** What was typed in this field can't be saved. */
-  const isUnreadable = (field: string) => problem?.why === "unreadable" && problem.field === field;
+  const { values, change, onField, photos, problem, clearProblem } = whole;
+  const { f: form, extra, img, imgs } = values;
   const isStay = form.cat === "stay";
   return (
     <>
@@ -214,52 +241,18 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
           </select>
         </label>
       )}
-      {!isStay && everyone.length > 1 && (
-        <PeopleTicks
-          id="f-for"
-          title={t("Good for")}
-          everyone={everyone}
-          chosen={forList}
-          setChosen={(next) => change((now) => ({ forList: next(now.forList) }))}
-        />
-      )}
-      {!isStay && FOOD.includes(form.cat) && (
-        <label>
-          {t("For vegetarians")}
-          <select id="f-veg" value={form.veg} onChange={onField("veg")}>
-            <option value="">—</option>
-            <option value="great">{t("Great (mostly vegetarian)")}</option>
-            <option value="ok">{t("Good options")}</option>
-            <option value="limited">{t("Little choice")}</option>
-            <option value="no">{t("Not really")}</option>
-          </select>
-        </label>
-      )}
       {(form.cat ? fieldsFor(form.cat) : []).map((field) => (
         <OwnField
           key={field.key}
           field={field}
           value={extra[field.key] ?? ""}
-          wrong={isUnreadable(field.key)}
+          wrong={problem?.why === "unreadable" && problem.field === field.key}
           onChange={(typed) => {
             change((now) => ({ extra: { ...now.extra, [field.key]: typed } }));
             clearProblem(field.key);
           }}
         />
       ))}
-      {!isStay && (
-        <label>
-          {t("How crowded")}
-          <select id="f-crowd" value={form.crowd} onChange={onField("crowd")}>
-            <option value="">—</option>
-            {CROWDS.map((key) => (
-              <option key={key} value={key}>
-                {t(capital(key))}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       <label>
         {t("Address")}
         <input
@@ -281,13 +274,6 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
           onChange={onField("about")}
         />
       </label>
-      {!isStay && (
-        <label>
-          {t("Keywords")}{" "}
-          <span className="small">{t("(comma separated, for search: sushi, view, hot chocolate…)")}</span>
-          <input id="f-tags" dir={textDir(form.tags)} value={form.tags} onChange={onField("tags")} />
-        </label>
-      )}
       <label>
         {isStay ? t("Dates and check-in") : t("Hours")}
         <input id="f-hours" dir={textDir(form.hours)} maxLength={500} value={form.hours} onChange={onField("hours")} />
@@ -297,19 +283,131 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
         <textarea id="f-tips" dir={textDir(form.tips)} maxLength={3000} value={form.tips} onChange={onField("tips")} />
       </label>
       <NotesField form={form} onField={onField} />
-      {!isStay && (
-        <BookingFields
-          form={form}
-          onField={onField}
-          wrong={isUnreadable("bookurl")}
-          clearWrong={() => clearProblem("bookurl")}
-        />
-      )}
       <MainPhotoField img={img} photos={photos} />
       {!isStay && (
         <GalleryField imgs={imgs} setImgs={(next) => change((now) => ({ imgs: next(now.imgs) }))} photos={photos} />
       )}
       {!isStay && <StatusBoxes form={form} onField={onField} />}
     </>
+  );
+}
+
+/** How many of the rarely used fields hold something. */
+export const rareFilled = ({ f: form, forList, links }: Values) =>
+  [
+    forList.length > 0,
+    FOOD.includes(form.cat) && form.veg,
+    form.crowd,
+    form.tags.trim(),
+    form.bookHow.trim(),
+    form.bookUrl.trim(),
+    form.bookRef.trim(),
+    links.some(Boolean),
+  ].filter(Boolean).length;
+
+/** The part that is rarely used. Of a stay it is only the links. */
+export function RareFields({ form: whole }: { form: PlaceForm }) {
+  const t = useT();
+  const { values, change, onField, everyone, problem, clearProblem } = whole;
+  const { f: form, forList, links } = values;
+  /** What was typed in this field can't be saved. */
+  const isUnreadable = (field: string) => problem?.why === "unreadable" && problem.field === field;
+  const setLink = (at: number, typed: string) =>
+    change((now) => {
+      const next = now.links.length ? now.links.map((link, i) => (i === at ? typed : link)) : [typed];
+      return { links: next.some(Boolean) ? next : [] };
+    });
+  return (
+    <>
+      {form.cat !== "stay" && (
+        <>
+          {everyone.length > 1 && (
+            <PeopleTicks
+              id="f-for"
+              title={t("Good for")}
+              everyone={everyone}
+              chosen={forList}
+              setChosen={(next) => change((now) => ({ forList: next(now.forList) }))}
+            />
+          )}
+          {FOOD.includes(form.cat) && (
+            <label>
+              {t("For vegetarians")}
+              <select id="f-veg" value={form.veg} onChange={onField("veg")}>
+                <option value="">—</option>
+                <option value="great">{t("Great (mostly vegetarian)")}</option>
+                <option value="ok">{t("Good options")}</option>
+                <option value="limited">{t("Little choice")}</option>
+                <option value="no">{t("Not really")}</option>
+              </select>
+            </label>
+          )}
+          <label>
+            {t("How crowded")}
+            <select id="f-crowd" value={form.crowd} onChange={onField("crowd")}>
+              <option value="">—</option>
+              {CROWDS.map((key) => (
+                <option key={key} value={key}>
+                  {t(capital(key))}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("Keywords")}{" "}
+            <span className="small">{t("(comma separated, for search: sushi, view, hot chocolate…)")}</span>
+            <input id="f-tags" dir={textDir(form.tags)} value={form.tags} onChange={onField("tags")} />
+          </label>
+          <BookingFields
+            form={form}
+            onField={onField}
+            wrong={isUnreadable("bookurl")}
+            clearWrong={() => clearProblem("bookurl")}
+          />
+        </>
+      )}
+      {(links.length ? links : [""]).map((link, i) => (
+        <LinkField
+          key={i}
+          id={`f-link-${i}`}
+          label={links.length > 1 ? `${t("Link")} ${i + 1}` : t("Link")}
+          value={link}
+          wrong={isUnreadable(`link-${i}`)}
+          onChange={(typed) => {
+            setLink(i, typed);
+            clearProblem(`link-${i}`);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/** "More details", folded. hint: what is in there. isOpen: at the start. */
+export function MoreDetails({
+  form: { problem },
+  isOpen,
+  hint,
+  children,
+}: {
+  form: PlaceForm;
+  isOpen: boolean;
+  hint: string;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(isOpen);
+  // What can't be saved as it is typed is in there. (It is looked for right after this: focusOn in usePlaceForm.ts.)
+  useEffect(() => {
+    if (problem?.why === "unreadable") setOpen(true);
+  }, [problem]);
+  return (
+    <details className="more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {t("More details")} <span className="small">{hint}</span>
+      </summary>
+      {/* (in a box of its own: browsers put what is in <details> into one of theirs, where a gap between the fields can't be set) */}
+      {open && <div className="morefields">{children}</div>}
+    </details>
   );
 }

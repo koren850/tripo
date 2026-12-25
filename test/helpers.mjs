@@ -493,6 +493,14 @@ export async function signInAs(d, who) {
   } else await press(d, await invite(d.trip, who));
 }
 /** Whether this phone soon shows that it is signed out. */
+/** Unfold "More details" of the open form. */
+export const more = async (d) => {
+  await d.until(() => {
+    const fold = /** @type {any} */ (document.querySelector("#f details.more"));
+    if (fold && !fold.open) fold.querySelector("summary").click();
+    return !!document.querySelector("#f .morefields");
+  });
+};
 export const isOut = (d, ms) => d.has(".signedout, .getin", ms);
 /** The trip's queue of unsent edits on this phone, as [[key, record]]. They have a database of their own (web/src/data/here.ts). */
 export const waiting = (d) =>

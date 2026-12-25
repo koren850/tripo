@@ -1,4 +1,4 @@
-// Where a place is, in one tap: search for it, paste a map link (or coordinates) into the same box, "Here", or "Drop pin".
+// Where a place is, in one tap: search for it, paste a map link (or coordinates) into the same box, "I'm here", or "Pick on the map".
 // Only a search and a short link need a connection; the outside search is asked when the person presses Search, never
 // while they type. The finding itself is in useFindPlace.ts.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -6,10 +6,11 @@ import { useApp } from "../../data/store";
 import { GEOCODER } from "../../../../lib/geo.js";
 import type { Found } from "../../lib/geocode";
 import { walkingDistance, distanceText, type Place } from "../../lib/places";
+import { siteOf } from "../../lib/links";
 import { inArea } from "../../lib/trip";
 import { t as tt, textDir, tn, useT } from "../../i18n";
 import { fromText, useFrom } from "../list/from";
-import { Icon } from "../icons";
+import { Icon, named } from "../icons";
 import { DropPin, type At } from "./DropPin";
 import { Progress } from "./parts";
 import { useFindPlace, type Chosen } from "./useFindPlace";
@@ -37,8 +38,8 @@ const outside = (p: At) => !inArea(p.lat, p.lng);
 /** The line under the search box when there is nothing else to say: how many results, or that there is no connection. */
 function searchStatus(results: { asked: string; found: Found[] } | null, online: boolean) {
   if (results?.found.length) return tn(results.found.length, "{n} result", "{n} results");
-  if (results) return tt("Nothing found for “{q}”. Try fewer words, or use “Drop pin”.", { q: results.asked });
-  return online ? "" : tt("No connection: search has to wait. “Here” and “Drop pin” work.");
+  if (results) return tt("Nothing found for “{q}”. Try fewer words, or use “Pick on the map”.", { q: results.asked });
+  return online ? "" : tt("No connection: search has to wait. “I’m here” and “Pick on the map” work.");
 }
 
 /** What a search found, to choose from. */
@@ -102,11 +103,34 @@ function Spot({
   );
 }
 
+/** The most links of a place (PLACE_FIELDS in lib/place-fields.js). */
+const MAX_LINKS = 20;
+/** The links that were pasted here, each with a way to take it out again. */
+function Pages({ urls, onRemove }: { urls: string[]; onRemove: (url: string) => void }) {
+  const t = useT();
+  if (!urls.length) return null;
+  return (
+    <ul className="pages" id="f-pages">
+      {urls.map((url) => (
+        <li key={url}>
+          <bdi title={url}>{siteOf(url)}</bdi>
+          <button type="button" {...named(`${t("Remove")}: ${siteOf(url)}`)} onClick={() => onRemove(url)}>
+            <Icon n="close" size={14} sw={2.4} />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Say where a place is: search, a link, here, or a point on the map. */
 export function Where({
   at,
   label,
   address,
+  links,
+  setLinks,
+  hasName,
   onPick,
   onName,
   children,
@@ -114,6 +138,9 @@ export function Where({
   at: At | null;
   label: string;
   address?: string;
+  links: string[]; // the pages about the place: a pasted link that isn't a map's is one of them
+  setLinks: (change: (links: string[]) => string[]) => void;
+  hasName: boolean;
   onPick: (c: Chosen) => void;
   onName: (name: string) => void; // a link that names a place but not its position
   children?: ReactNode; // shown under the chosen point
@@ -123,10 +150,23 @@ export function Where({
   const [dropping, setDropping] = useState(false);
   const chosenEl = useRef<HTMLDivElement>(null);
   const dropEl = useRef<HTMLButtonElement>(null);
-  const find = useFindPlace((chosen) => {
-    onPick(chosen);
-    requestAnimationFrame(() => chosenEl.current?.focus({ preventScroll: true }));
-  }, onName);
+  const box = useRef<HTMLInputElement>(null);
+  const [pasted, setPasted] = useState<string[]>([]);
+  const find = useFindPlace({
+    onPick: (chosen) => {
+      onPick(chosen);
+      requestAnimationFrame(() => chosenEl.current?.focus({ preventScroll: true }));
+    },
+    onName,
+    onPage: (url) => {
+      if (!links.includes(url) && links.length >= MAX_LINKS) return null;
+      setLinks((now) => (now.includes(url) ? now : [...now.filter(Boolean), url]));
+      setPasted((now) => (now.includes(url) ? now : [...now, url]));
+      box.current?.focus();
+      return hasName ? tt("Link saved.") : `${tt("Link saved.")} ${tt("What is the place called?")}`;
+    },
+    isSet: !!at,
+  });
   const { busy, msg, results } = find;
   const hasResults = !!results?.found.length;
 
@@ -145,6 +185,7 @@ export function Where({
       <div className="findrow">
         <input
           id="f-where"
+          ref={box}
           dir={textDir(find.q)}
           type="text"
           enterKeyHint="search"
@@ -169,14 +210,22 @@ export function Where({
       <div className="ways">
         <button type="button" className="btn" id="f-here" aria-busy={busy === "here"} onClick={find.here}>
           <Icon n="locate" size={18} />
-          {t("Here")}
+          {t("I’m here")}
         </button>
         <button type="button" className="btn" id="f-pick" ref={dropEl} onClick={drop}>
           <Icon n="pin" size={18} />
-          {t("Drop pin")}
+          {t("Pick on the map")}
         </button>
       </div>
       <Progress id="f-where-msg" text={msg?.text || searchStatus(results, online)} failed={msg?.failed} />
+      <Pages
+        urls={pasted.filter((url) => links.includes(url))}
+        onRemove={(url) => {
+          setLinks((now) => now.filter((link) => link !== url));
+          find.stop();
+          box.current?.focus();
+        }}
+      />
       {hasResults && (
         <Results found={results.found} onChoose={(result) => find.choose({ ...result, label: result.name })} />
       )}

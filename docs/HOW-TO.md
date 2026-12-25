@@ -16,8 +16,8 @@ assistants may also do**.
 ## Places
 | Task | In the app | Connector tool |
 |---|---|---|
-| Add one | **+**: search, **Here**, **Drop pin**, or paste a map link; name, category, Save | `create_place {id, place: {name, cat, lat, lng, …}}` |
-| Add many | **+** → **Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
+| Add one | **+**: search, **I’m here**, **Pick on the map**, or paste a map link; name, category, Save | `create_place {id, place: {name, cat, lat, lng, …}}` |
+| Add many | Owner: **Settings** → **Import places**; editor: **Trip info** → **Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
 | Plan a day | Edit → **Day**, **Time** and **Booking reference** (under *More details* for a new place). The card shows the day | `update_place {id, fields: {day: "2027-04-13", time: "20:30", bookRef: "…"}}` |

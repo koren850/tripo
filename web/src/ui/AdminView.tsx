@@ -1,6 +1,6 @@
 // Settings (the trip's owner only): a list of rows, each with what is set now, and a screen behind each (ui/admin/). The
 // server checks the owner role on every one of these actions.
-import { useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { useApp, type AdminTab } from "../data/store";
 import { HERE } from "../data/here";
 import { rawTripConfig } from "../data/sync";
@@ -15,6 +15,7 @@ import ActivityBody from "./ActivityView";
 import CategoryEditor from "./CategoryEditor";
 import { About } from "./home/About";
 import { dates } from "./home/when";
+import { closePage } from "./add/page";
 import { AreaSettings } from "./admin/Area";
 import { Danger, useIsHost } from "./admin/Danger";
 import { Devices } from "./admin/Devices";
@@ -23,6 +24,8 @@ import { Languages } from "./admin/Languages";
 import { apart, count, download } from "./admin/numbers";
 import { StatsBody } from "./admin/Stats";
 import { Basics, Cover, MapStyle } from "./admin/Trip";
+
+const ImportPlaces = lazy(() => import("./add/Import"));
 
 type Screen = Exclude<AdminTab, "menu">;
 const TITLES: Record<Screen, string> = {
@@ -37,6 +40,7 @@ const TITLES: Record<Screen, string> = {
   history: tk("History"),
   stats: tk("Stats and storage"),
   export: tk("Export"),
+  places: tk("Import places"),
   import: tk("Import a trip"),
   raw: tk("Advanced: edit as JSON"),
   danger: tk("Archive or delete"),
@@ -57,6 +61,8 @@ const ICONS: Record<Screen, string> = {
   history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   stats: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
   export: '<path d="M12 15V3M8 7l4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
+  places:
+    '<path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><path d="M12 6v6M9.5 9.7L12 12.2l2.5-2.5"/>',
   import: '<path d="M12 3v12M8 11l4 4 4-4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
   raw: '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>',
   danger: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
@@ -117,6 +123,7 @@ function useNow(): Partial<Record<Screen, string>> {
     langs: langs.map((l) => apart(l.name)).join(", "),
     people: tn(roster.length, "{n} person", "{n} people"),
     export: tt("The whole trip, or its places for another app"),
+    places: tt("GeoJSON, KML, KMZ, GPX or CSV"),
     danger: tt("Only this site’s admin can do this"),
     import: places.size ? tt("Fills a trip that has no places") : tt("Fill this trip from an exported file"),
   };
@@ -179,7 +186,7 @@ function Rows() {
       )}
       {group(t("The trip"), ["trip", "cover", "area", "look", "cats", "langs"])}
       {group(t("Who is on it"), ["people", "online"])}
-      {group(t("What it holds"), ["history", "export"])}
+      {group(t("What it holds"), ["history", "places", "export"])}
       {group(t("More"), isHost ? ["danger", "about"] : ["about"])}
       {!isHost && (
         <p className="small" id="askHost">
@@ -211,6 +218,11 @@ const SCREENS: Record<Screen, () => ReactNode> = {
   history: () => <ActivityBody />,
   stats: () => <StatsBody />,
   export: () => <ExportScreen />,
+  places: () => (
+    <Suspense fallback={<div className="status">{tt("Loading…")}</div>}>
+      <ImportPlaces />
+    </Suspense>
+  ),
   import: () => <ImportTrip />,
   raw: () => <SettingsAsText />,
   danger: () => <Danger />,
@@ -224,6 +236,7 @@ export default function AdminBody() {
   const tab = useApp((s) => s.adminTab);
   const loaded = useApp((s) => s.loaded);
   const last = useRef(tab);
+  useEffect(() => closePage, []);
   // What was pressed is gone with its screen: the focus goes to the new one's title, and on the way back to its row.
   useEffect(() => {
     const was = last.current;

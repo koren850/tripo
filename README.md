@@ -130,7 +130,7 @@ code under **I have a code**. (**⋯** is the round button at the top of the lis
 
 ### 4. Fill it, and invite friends
 1. **Add where you stay.** Distances then start there.
-2. **Add a few places.** Press **+**, then search, press **Here**, drop a pin, paste a Google Maps link, or
+2. **Add a few places.** Press **+**, then search, press **I’m here**, pick the spot on the map, paste a Google Maps link, or
    [bring in a file](docs/GUIDE.md#many-places-from-a-file).
 3. **Invite the others:** **⋯** → **People** → **Invite someone**, and send it with **WhatsApp**, **SMS** or **Share…**. For a
    whole group make one link. [Who may do what](docs/GUIDE.md#who-may-do-what) is your choice.

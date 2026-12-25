@@ -94,7 +94,8 @@ one is at the top of its file.
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. The day, time and booking reference of a place. |
-| `add` | Adding a place by search, link, "Here" or "Drop pin", also offline; drafts; stay dates; importing a file and undoing it. |
+| `add` | Adding a place by search, link, "I'm here" or "Pick on the map", also offline; drafts; stay dates; importing a file and undoing it. |
+| `saving` | What Save says and keeps: "Saved" and "Saved on this device", a phone that can't store anything, a place deleted under its open form, links that lead to no map, the folded fields, where an import is opened. |
 | `assistants` | What assistants may do: the owner's switches, and an app that doesn't speak of assistants until one is connected. |
 | `sync` | Failed catch-ups retried, refused edits listed under "Not saved", unsent edits across tabs, sign-out, another person, and a trip that was deleted and brought back. |
 

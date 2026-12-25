@@ -155,7 +155,8 @@ Places and photos are kept on the phone by themselves. The map is not:
 3. Try it: turn on airplane mode, and open the app.
 
 What you change without a connection is sent when you are back. **Offline: will sync** means it is waiting. *1 change not saved* means the
-trip refused a change: press it, your text is kept there.
+trip refused a change: press it, your text is kept there. *Not sent yet: keep this page open* means the device is full or stores
+nothing, so the change is lost if you close the page before you are back online.
 
 <p align="center">
   <picture>
@@ -187,8 +188,8 @@ invitation, or as an owner your passkey.
 
 ### Add a place
 1. Press **+** on the map.
-2. Say where it is: type its name and press **Search**, or paste a Google Maps link into the same field. Or press **Here** if
-   you stand there, or **Drop pin** to choose the spot.
+2. Say where it is: type its name and press **Search**, or paste a Google Maps link into the same field. Or press **I’m
+   here** if you stand there, or **Pick on the map** to choose the spot. A link to a post or a website is kept with the place.
 3. Choose a category, press **Save**.
 
 <p align="center">
@@ -200,7 +201,8 @@ invitation, or as an owner your passkey.
 <p align="center"><sub>Adding a place</sub></p>
 
 ### The day, a booking, photos
-Open the place and press **Edit**. For a new place they are under **More details**.
+Open the place and press **Edit**. For a new place they are under **More details**, where keywords,
+the booking reference and links always are.
 - **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
 - **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone.
@@ -213,8 +215,8 @@ Open the place and press **Edit**. For a new place they are under **More details
 Each person's distances start at their own door. Leave out door codes: everyone on the trip can read this.
 
 ### Many places from a file
-1. **+** → **Import places from a file** → **Choose a file**. It takes GeoJSON, KML, KMZ, GPX waypoints, or a spreadsheet saved
-   as CSV. From Google My Maps: the map's menu, *Export to KML/KMZ*.
+1. **⋯** → **Trip info** → **Import places from a file**, or as an owner **⋯** → **Settings** → **Import places**. Then
+   **Choose a file**. It takes GeoJSON, KML, KMZ, GPX waypoints, or a spreadsheet saved as CSV. From Google My Maps: the map's menu, *Export to KML/KMZ*.
 2. Look through the list, choose categories, and take out what you don't want. Nothing is added before you press the button
    at the end.
 

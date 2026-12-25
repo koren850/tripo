@@ -47,6 +47,7 @@ function noted(edit: Edit, changed: boolean) {
 function queue(edit: Edit, changed = false) {
   return queueAll([edit], changed);
 }
+let storing: Promise<unknown> = Promise.resolve(); // until the last edit is in the queue
 /** Several edits at once (an import): one look at the screen and one at the storage for all of them. false: not allowed
  *  now, and said so. */
 function queueAll(edits: Edit[], changed = false) {
@@ -62,14 +63,43 @@ function queueAll(edits: Edit[], changed = false) {
   memory.adding = [...memory.adding, ...shown];
   memory.waiting = [...memory.waiting, ...shown];
   publish(); // on screen at once; stored right after
-  (ops.length === 1 ? box.add(ops[0]) : box.addAll(ops))
-    .then(() => {
-      memory.adding = memory.adding.filter((op) => !shown.has(op));
-      return boxChanged();
-    })
-    .then(flush)
-    .catch(() => {});
+  const stored = (ops.length === 1 ? box.add(ops[0]) : box.addAll(ops)).then(() => {
+    memory.adding = memory.adding.filter((op) => !shown.has(op));
+    return boxChanged();
+  });
+  storing = stored.catch(() => {});
+  stored.then(flush).catch(() => {});
   return true;
+}
+
+/* ---------- "Saved" ---------- */
+/** So long "Saved" waits for the server; after that the badge says "Saving…" (QUIET_MS in ui/frame/SyncBadge.tsx). */
+const SENT_WITHIN = 1000;
+/** When every edit has been sent, or that time is over. */
+const sentSoon = () =>
+  new Promise<void>((done) => {
+    const look = () => {
+      if (navigator.onLine && useApp.getState().pending) return;
+      stop();
+      clearTimeout(timer);
+      done();
+    };
+    const stop = useApp.subscribe(look);
+    const timer = setTimeout(() => {
+      stop();
+      done();
+    }, SENT_WITHIN);
+    look();
+  });
+/** After an edit: say where it is. text: when the server has it. What this phone could not keep is not saved at all, and
+ *  the badge says so; a refusal has words of its own. */
+export async function saySaved(text = t("Saved")) {
+  const refused = new Set(useApp.getState().rejected.map((r) => r.key));
+  await storing;
+  await sentSoon();
+  const { pending, unkept, rejected, toast } = useApp.getState();
+  if (memory.over || unkept || rejected.some((r) => !refused.has(r.key))) return;
+  toast(pending ? t("Saved on this device") : text);
 }
 
 /* ---------- a place's form ---------- */

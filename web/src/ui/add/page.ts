@@ -1,5 +1,5 @@
-// The import is a second page of "New place". The file being looked at stays while the form is open, so going back to the
-// form and in again finds the ticks and categories as they were.
+// The import is a page of the owner's settings, and for the others who may edit a second page of the trip info. The file being
+// looked at stays while those are open, so going back and in again finds the ticks and categories as they were.
 import { create } from "zustand";
 import type { Parsed } from "../../lib/importers";
 import type { Cat, Row } from "./plan";
@@ -12,7 +12,7 @@ export const usePage = create<{ importing: boolean; open: Open | null; cats: Rec
   open: null,
   cats: {},
 }));
-/** Open or leave the import page of the form. */
+/** Open or leave the import page of the trip info. */
 export const turnTo = (importing: boolean) => {
   usePage.setState({ importing });
   document.getElementById("scroll")?.scrollTo(0, 0);
