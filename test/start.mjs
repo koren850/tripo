@@ -34,7 +34,7 @@ const watchFrames = (d) =>
         welcome: has(".welcome, #before-app"),
         first: text(".firsttrip"),
         waits: has(".homewait"),
-        lines: document.querySelectorAll(".tline").length,
+        lines: document.querySelectorAll(".tcard:not(.ghost), .tline").length,
         cards: document.querySelectorAll(".tcard:not(.ghost)").length,
         title: text("#listTitle"),
         tab: document.title,
@@ -100,7 +100,7 @@ const cookies = (jar) =>
   await slow(H);
   const forStrangers = (f) => f.welcome || /first trip|Where are you going/i.test(f.first);
   await H.p.goto(`${BASE}/`);
-  await H.has(`.tline[data-trip="${two.id}"]`);
+  await H.has(`.tcard[data-trip="${two.id}"]`);
   let seen = await frames(H);
   none("the host's first visit: a quiet page and then the trips, nothing for strangers", seen, forStrangers);
   ok(
@@ -113,7 +113,7 @@ const cookies = (jar) =>
     ["loaded again past the saved app", () => hardReload(H)],
   ])) {
     await again();
-    await H.has(".tline");
+    await H.has(".tcard");
     await sleep(2500); // (the answers come, and change nothing)
     seen = (await frames(H)).filter((f) => f.root);
     none(`${how}: nothing for strangers`, seen, forStrangers);
@@ -126,7 +126,7 @@ const cookies = (jar) =>
   await H.ctx.setOffline(true);
   await H.p.reload();
   await H.has(".offnote");
-  ok("without a connection the trips stay too", (await H.count(".tline")) >= 2 && !(await H.count(".welcome")));
+  ok("without a connection the trips stay too", (await H.count(".tcard")) >= 2 && !(await H.count(".welcome")));
   await H.ctx.setOffline(false);
 
   // Signed out as the host: a device that others use too must not go on showing the site's trips.
@@ -135,20 +135,20 @@ const cookies = (jar) =>
   ok("before the host signs out, the device remembers the list", (await kept()).includes("Another trip"));
   const T = await H.ctx.newPage();
   await T.goto(`${BASE}/`);
-  await T.waitForSelector(".tline");
+  await T.waitForSelector(".tcard");
   // (The other tests share this host's session: it goes from this device, not from the server.)
   await H.ctx.route(`${BASE}/api/host`, async (r) => {
     if (r.request().method() !== "DELETE") return r.fallback();
     await H.ctx.clearCookies();
     await r.fulfill({ contentType: "application/json", body: '{"ok":true}' });
   });
-  await H.clickText(".people .btn", /Sign out as host/);
+  await H.clickText(".people .btn", /Sign out as admin/);
   ok(
     "after it nothing of the list is left on the device",
     await until(async () => !/Another trip|Only trip/.test(await kept())),
     await kept(),
   );
-  ok("nor in another tab", await until(async () => !(await T.locator(".tline").count())));
+  ok("nor in another tab", await until(async () => !(await T.locator(".tcard, .tline").count())));
   await H.p.goto(`${BASE}/`);
   await H.has(".welcome .getin");
   await H.p.reload();
@@ -161,7 +161,7 @@ const cookies = (jar) =>
   await H.ctx.addCookies(cookies((await freshHost()).jar));
   await H.p.evaluate(() => localStorage.removeItem("tm.home")); // (as /setup does after a sign-in)
   await H.p.reload();
-  await H.has(".tline");
+  await H.has(".tcard");
   await until(async () => (await kept()).includes("Another trip"));
   await H.ctx.clearCookies();
   await H.p.reload();

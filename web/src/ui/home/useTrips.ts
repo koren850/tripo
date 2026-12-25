@@ -65,10 +65,11 @@ export function useTrips(host: Host, isHost: boolean) {
     const again = () => {
       load();
       host.reload();
+      if (isHost) loadSite();
     };
     addEventListener("online", again);
     return () => removeEventListener("online", again);
-  }, [load, host.reload]);
+  }, [load, host.reload, isHost, loadSite]);
   useEffect(() => {
     if (isHost) loadSite();
   }, [isHost, loadSite]);

@@ -428,6 +428,10 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* (in the middle of a text: as high for a finger, without pushing the lines apart) */
+.pwrong .linkish {
+  margin-block: -12px;
+}
 .offnote {
   display: flex;
   align-items: center;
