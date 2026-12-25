@@ -530,7 +530,13 @@ versions, and the photos that only they name go for good.
 Each object has its own SQLite database. The statements are `TABLES_SQL` (a trip) and `REGISTRY_SQL` in `lib/tables.js`.
 They are migration 1. A change of the tables is a new entry in `worker/trip/migrations.js`, or in `worker/registry.js`,
 never a change of an old one, because sites that are online have already run it. An object brings itself up to date on
-its first request. An object without tables is a trip that doesn't exist: it answers 404 and writes nothing.
+its first request.
+
+**Rolling back the Worker.** Older code refuses data that a newer migration has changed, so as not to damage it. A
+migration that only adds something can say `{sql, worksFrom: n}`: then the code from version `n` on goes on working
+(`meta.oldest_schema`, `runMigrations`). Say so only when that code names the columns in its INSERTs and ignores the new ones.
+
+An object without tables is a trip that doesn't exist: it answers 404 and writes nothing.
 
 Times are in ms. Secrets are stored only as hashes (`token_hash`, `code_hash`).
 
@@ -555,6 +561,7 @@ All are stored as text.
 | Key | Value | Written by, and until when |
 |---|---|---|
 | `schema_version` | number | How many migrations have run |
+| `oldest_schema` | number | The oldest version of the code that still works with this data. Written with `schema_version` |
 | `epoch` | random id | Made with the trip. New when an import finishes or is cancelled |
 | `host_lang` | language code | The language the host chose in this trip, who has no row in `people` |
 | `status` | `active`, `archived` or `deleted` | The host |
@@ -586,7 +593,7 @@ A search in the history uses `instr`, not `LIKE`: Cloudflare allows only 50 byte
 
 | Table | Columns | What |
 |---|---|---|
-| `meta` | `k`, `v` | `schema_version`, and `setup_used`: the hash of the setup secret that made the host's passkey |
+| `meta` | `k`, `v` | `schema_version` and `oldest_schema` as in a trip, and `setup_used`: the hash of the setup secret that made the host's passkey |
 | `trips` | `id`, `name`, `status`, `created_at`, `deleted_at` | The list of trips. A copy: the trip's object is the truth |
 | `slugs` | `slug`, `trip_id`, `current` | Page addresses. `current` 0: an old one, which leads to the trip until another trip takes it |
 | `codes` | `code_hash`, `trip_id`, `person_id`, `expires_at` | "Add a phone" codes, so that a code can be typed without saying which trip |
