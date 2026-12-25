@@ -1,5 +1,6 @@
 // What everyone can do for themselves: add another phone with a code, and sign this device out.
 import { useEffect, useState } from "react";
+import { memory } from "../../data/memory";
 import { useApp } from "../../data/store";
 import { tn, useT } from "../../i18n";
 import { CODE } from "../../../../lib/schema.js";
@@ -93,7 +94,9 @@ export function ThisDevice({ tripId, me, onLeft }: { tripId: string; me: Me; onL
           busy={leave.busy}
           from="leaveTrip"
           onYes={async () => {
+            memory.leaving = true;
             if (await leave.run(api.leave)) onLeft();
+            else memory.leaving = false;
           }}
           onNo={() => setLeaving(false)}
           more={

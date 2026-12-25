@@ -30,6 +30,22 @@ export function liveInvite(db, hash, now) {
   return invite && (!invite.person_id || personOf(db, invite.person_id)) ? invite : undefined;
 }
 /**
+ * Who made this invitation, if they are still on the trip: the history has it, written in the same moment. Not the host,
+ * who has no name here.
+ * @param {DB} db @param {Invite} invite
+ */
+export function inviterOf(db, invite) {
+  const row = /** @type {any} */ (
+    db.all(
+      `SELECT who_id FROM activity WHERE col = 'people' AND action = 'new-link' AND doc_id = ? AND at = ?
+       ORDER BY id DESC LIMIT 1`,
+      invite.person_id || GROUP.id,
+      invite.created_at,
+    )[0]
+  );
+  return row && row.who_id !== invite.person_id ? personOf(db, row.who_id) : undefined;
+}
+/**
  * The invitations that still work, without their secrets (only a hash is kept).
  * @param {DB} db @param {number} now
  */

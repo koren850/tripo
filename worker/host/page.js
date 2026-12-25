@@ -4,7 +4,7 @@
 // the policy below allows scripts of this site only, and nothing from anywhere else. page(), at the end, puts it together.
 import { BRAND } from "../../lib/brand.js";
 import { SECURITY } from "../headers.js";
-import { HEAD, STYLE as LOOK, TRIPO } from "../look.js";
+import { LOGO, STYLE as LOOK, head } from "../look.js";
 
 /** How long the setup secret must be, in characters. */
 export const MIN_SECRET = 20;
@@ -19,8 +19,6 @@ form p { margin: 8px 0 0; }
 .more p { margin: 0; }
 input::placeholder { color: var(--muted); }
 summary { cursor: pointer; color: var(--muted); }
-.go { display: block; padding: 12px; border-radius: 14px; background: var(--accent); color: var(--on); font-weight: 600; text-align: center; text-decoration: none; }
-.all { display: block; margin-top: 4px; padding: 12px; text-align: center; }
 ul { list-style: none; padding: 0; }
 li { margin: 0 0 20px; overflow-wrap: anywhere; }
 .rescue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -93,15 +91,17 @@ const closed = (why) => `
 <p>${why} It needs at least ${MIN_SECRET} characters: let your password manager make it, and keep it there.</p>
 <p>Whoever runs this site sets it in the Cloudflare dashboard: Workers &amp; Pages, this site, Settings, Variables and Secrets, <code>SETUP_SECRET</code> (type: Secret). Or on a computer, in the folder of the code: <code>npx wrangler secret put SETUP_SECRET</code>. Then open this page again.</p>`;
 
+/** What a chat shows for this address: nothing of the site's trips. */
+const PREVIEW = { title: `${BRAND.name}: for the host`, text: "For whoever runs this site." };
 const POLICY =
-  "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** @param {Request} req @param {string} secret the install's setup secret, or "" @param {boolean} used whether it has made its passkey */
 export function page(req, secret, used) {
   const isOpen = secret.length >= MIN_SECRET;
   const why = secret ? "The setup secret of this site is too short." : "This site has no setup secret yet.";
   const html = `<!doctype html>
-<html lang="en">${HEAD}<title>${isOpen ? titleOf(used) : "Admin"} · ${BRAND.name}</title><style>${STYLE}</style>
-<main>${TRIPO}<div class="card">${isOpen ? body(used) : closed(why)}</div></main>
+<html lang="en">${head(req, { title: `${isOpen ? titleOf(used) : "Admin"} · ${BRAND.name}`, preview: PREVIEW, style: STYLE })}
+<main>${LOGO}<div class="card">${isOpen ? body(used) : closed(why)}</div></main>
 ${isOpen ? `<script src="/setup.js"></script>` : ""}</html>`;
   return new Response(req.method === "HEAD" ? null : html, {
     headers: {

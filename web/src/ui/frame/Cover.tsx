@@ -24,10 +24,11 @@ function Page({ children }: { children: ReactNode }) {
 /** Why the trip can't be shown any more, and what can be done. */
 export function Cover() {
   const deleted = useApp((s) => s.deleted);
+  const removed = useApp((s) => s.removed);
   const unsent = useApp((s) => s.pending);
   return (
     <Page key={String(deleted)}>
-      {deleted ? <TripGone unsent={unsent} /> : <GetIn reason="signed-out" unsent={unsent} />}
+      {deleted ? <TripGone unsent={unsent} /> : <GetIn reason={removed ? "removed" : "signed-out"} unsent={unsent} />}
     </Page>
   );
 }

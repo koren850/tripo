@@ -89,9 +89,9 @@ async function accept(visit) {
  * @param {Visit} visit @param {"invite" | "full" | "dead"} kind
  * @param {{invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} [o] what joinPage() takes
  */
-async function show({ req, db, env }, kind, o = {}) {
+async function show({ req, db, env, tripId }, kind, o = {}) {
   const isTranslated = db && o.known !== false;
-  return joinPage(req, db, kind, o, isTranslated ? await packOf(env, visitorLang(db, req)) : {});
+  return joinPage(req, db, kind, { ...o, tripId }, isTranslated ? await packOf(env, visitorLang(db, req)) : {});
 }
 /**
  * The link doesn't work, or not any more. People open it in their chat again, as if it were the trip's address: on a

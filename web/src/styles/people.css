@@ -408,6 +408,17 @@
 .waycard > * + * {
   border-top: 1px solid var(--line);
 }
+/* a way out below it */
+.getin.ways > .waycard + p {
+  margin-top: var(--s-4);
+}
+/* (folded: the list item keeps the summary's arrow) */
+.waycard > summary {
+  display: list-item;
+  list-style-position: inside;
+  padding: var(--s-3) var(--s-4);
+  font-weight: 600;
+}
 .getin .waycard :is(h2, h3, p) {
   margin: 0;
 }

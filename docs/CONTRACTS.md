@@ -317,6 +317,9 @@ SHA-256 hash of the secret is stored, so a copy of the database lets nobody in. 
 - Neither can make an assistant. The group link can't make an owner.
 - **Looking uses nothing.** GET and HEAD show a page and change nothing, because chat apps open links to make a preview.
   Only the button (POST) uses the invitation. It counts the use and makes the session in one transaction.
+- **What the page tells.** Of a link that works: the trip's title, city, dates, colour and kind, who is invited, and who
+  invites (from the history, while they are on the trip; never the host). Whoever holds the link can press the button and
+  see all of that anyway. The preview tags (`og:`) and the title in the tab are the same for every trip and name nobody.
 - **A browser that keeps no cookies uses nothing up.** The page sets a small cookie (`__Secure-tm_test`, for `/join` only,
   one day), and its form says so in a field, `cookies`. A form that comes with the field but without the cookie comes
   from a browser that would not keep the sign-in either: it gets the page again, with what to do. A form without the

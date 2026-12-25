@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SECURITY, secure } from "../../worker/headers.js";
+import { page as setupPage } from "../../worker/host/page.js";
 import { STYLE } from "../../worker/look.js";
+import { SCENES, colorOf, scene } from "../../worker/scene.js";
+import { PRESETS } from "../../lib/presets.js";
+import { fontRules } from "../../scripts/build/page-fonts.ts";
+import { inShell } from "../../scripts/build/offline-manifest.ts";
 
 test("static/_headers has the Worker's list", () => {
   const lines = readFileSync(new URL("../../static/_headers", import.meta.url), "utf8").split("\n");
@@ -41,4 +46,33 @@ test("the Worker's own pages have the app's colours", () => {
   });
   assert.deepEqual(light, expected(app.light, app.light.tint));
   assert.deepEqual(dark, expected(app.dark, app.dark.bg));
+});
+
+test("the picture on an invitation is the one of the home screen", () => {
+  const app = readFileSync(new URL("../../web/src/ui/home/Scene.tsx", import.meta.url), "utf8");
+  const shapes = (text) => [...text.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
+  const drawn = [...Object.keys(SCENES), "none"].flatMap((kind) => shapes(scene(kind, "#123456")));
+  const missing = shapes(app).filter((d) => !drawn.includes(d));
+  assert.ok(shapes(app).length > 30);
+  assert.deepEqual(missing, [], "Scene.tsx was changed: change worker/scene.js too");
+  for (const preset of Object.keys(PRESETS)) if (app.includes(`  ${preset}: (`)) assert.ok(SCENES[preset], preset);
+  assert.equal(colorOf("trip01", undefined), colorOf("trip01", '"><script>'), "only a colour is taken");
+});
+
+test("the Worker's pages have the app's fonts, under a name that stays", () => {
+  const css = `a{b:c}@font-face{src:url(/assets/x-1.woff2)format("woff2")}@font-face{src:url("./y-2.woff2")}`;
+  assert.deepEqual(fontRules(css), [
+    `@font-face{src:url(/assets/x-1.woff2)format("woff2")}`,
+    `@font-face{src:url("/assets/y-2.woff2")}`,
+  ]);
+  assert.ok(!inShell("/assets/fonts.css") && inShell("/assets/x-1.woff2"));
+});
+
+test("/setup: a preview for chats, its own policy lets the fonts in, and nobody may list it", async () => {
+  const res = setupPage(new Request("https://site.example/setup"), "x".repeat(20), false);
+  const html = await res.text();
+  assert.match(html, /<meta property="og:title" content="[^"]+: for the host">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/site\.example\/social\.png">/);
+  assert.match(html, /content="noindex,nofollow"/);
+  assert.match(res.headers.get("Content-Security-Policy"), /style-src 'self' 'unsafe-inline'; font-src 'self'/);
 });
