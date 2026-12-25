@@ -7,7 +7,7 @@ import { GEOCODER } from "../../../../lib/geo.js";
 import type { Found } from "../../lib/geocode";
 import { walkingDistance, distanceText, type Place } from "../../lib/places";
 import { inArea } from "../../lib/trip";
-import { t as tt, tn, useT } from "../../i18n";
+import { t as tt, textDir, tn, useT } from "../../i18n";
 import { fromText, useFrom } from "../list/from";
 import { Icon } from "../icons";
 import { DropPin, type At } from "./DropPin";
@@ -145,6 +145,7 @@ export function Where({
       <div className="findrow">
         <input
           id="f-where"
+          dir={textDir(find.q)}
           type="text"
           enterKeyHint="search"
           autoComplete="off"

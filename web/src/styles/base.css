@@ -103,9 +103,11 @@ a {
   will-change: transform;
   padding-bottom: var(--home-bar);
 }
-/* a bar with buttons at its bottom stays above the phone's own strip; anything else scrolls through it (without :has,
-   before Safari 15.4 and Firefox 121, everything stays above it) */
+/* A bar with buttons at its bottom stays above the phone's own strip; anything else scrolls through it, and only its end
+   stays above. The strip counts once: under .scroll or inside it. (Without :has, before Safari 15.4 and Firefox 121,
+   everything stays above it.) */
 .sheet:not(:has(.formbar)) {
+  --strip: var(--home-bar);
   padding-bottom: 0;
 }
 .sheet.dragging {
@@ -259,9 +261,9 @@ a {
   overflow-y: auto;
   flex: 1;
   min-height: 0;
-  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(var(--s-5) + var(--home-bar))
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(var(--s-5) + var(--strip, 0px))
     max(16px, env(safe-area-inset-left, 0px));
-  scroll-padding-block: 6px calc(6px + var(--home-bar)); /* what the Tab key brings in shows with its ring, above the strip */
+  scroll-padding-block: 6px calc(6px + var(--strip, 0px)); /* what the Tab key brings in shows with its ring, above the strip */
   overscroll-behavior: contain;
 }
 @media (min-width: 744px) {

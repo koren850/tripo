@@ -1,6 +1,6 @@
 // Small fields that several parts of the place form use (ui/PlaceForm.tsx).
 import type { ReactNode } from "react";
-import { useT } from "../../i18n";
+import { textDir, useT } from "../../i18n";
 import type { Member } from "../../lib/roster";
 import { Wrong } from "../people/ui";
 import type { Form } from "./formValues";
@@ -37,6 +37,7 @@ export function NameField({ form: { values, onField, problem } }: { form: PlaceF
       {form.cat === "stay" ? t("Name of the stay") : t("Name of the place")}
       <input
         id="f-name"
+        dir={textDir(form.name)}
         maxLength={120}
         value={form.name}
         aria-required="true"
@@ -58,6 +59,7 @@ export function NotesField({ form, onField }: FieldProps) {
       {t("Our notes")}
       <textarea
         id="f-notes"
+        dir={textDir(form.notes)}
         maxLength={3000}
         value={form.notes}
         onChange={onField("notes")}

@@ -54,3 +54,19 @@ const onResize = (f: () => void) => {
 };
 /** isWide() for a component, drawn again when it changes. */
 export const useWide = () => useSyncExternalStore(onResize, isWide);
+/** The same for isLow(). */
+export const useLow = () => useSyncExternalStore(onResize, isLow);
+
+let width = 0;
+let onItsSide = false;
+/** Whether the screen is wider than high. Asked again only when its width changes: an open keyboard takes height alone, and
+ *  is no turn. */
+const isOnItsSide = () => {
+  if (innerWidth !== width) {
+    width = innerWidth;
+    onItsSide = innerWidth > innerHeight;
+  }
+  return onItsSide;
+};
+/** For a component, drawn again when the screen was turned. */
+export const useOnItsSide = () => useSyncExternalStore(onResize, isOnItsSide);

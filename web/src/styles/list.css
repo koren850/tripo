@@ -178,6 +178,7 @@ html[dir="rtl"] .chips {
 @media (hover: hover) and (pointer: fine) {
   .chips {
     scroll-snap-type: none;
+    scroll-padding-inline: 44px; /* the room of an arrow: a chip that gets the focus stands before it */
   }
 }
 .chip {

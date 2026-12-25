@@ -6,7 +6,7 @@ import { db, chooseLang } from "../data/sync";
 import { BackBtn } from "./detail/BackBtn";
 import { mayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
-import { field, lang, useT } from "../i18n";
+import { field, lang, textDir, useT } from "../i18n";
 import { useFieldInView } from "./add/useFieldInView";
 import { useFocusBack } from "./add/useFocusBack";
 
@@ -115,7 +115,7 @@ function BriefEditor({
       <div className="lbl briefedit">
         <textarea
           id="bt"
-          dir="auto"
+          dir={textDir(editing.draft)}
           autoFocus
           aria-label={t("Trip info")}
           aria-describedby="bt-how"

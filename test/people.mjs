@@ -257,6 +257,22 @@ ok(
 );
 ok("an owner can't remove themselves", (await t.api(t.owner, "DELETE", "people/anna")).status === 400);
 
+// A device that doesn't say what it is (the owner's here signed in without a browser) has its name in the app's language.
+must(await t.api(t.owner, "PATCH", "people/anna", { lang: "ru" }));
+await A.p.reload();
+await A.loaded();
+await people(A);
+await (await openRow(A, "Anna")).locator(".devs").waitFor();
+const names = await A.texts(".devs .dname bdi");
+ok(
+  "Russian: an unknown device is called Устройство",
+  names.includes("Устройство") && !names.includes("Device"),
+  names.join(", "),
+);
+must(await t.api(t.owner, "PATCH", "people/anna", { lang: "en" }));
+await A.p.reload();
+await A.loaded();
+
 // Leaving by oneself.
 await people(G);
 await G.clickText(".people button", /^Sign out…/);

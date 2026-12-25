@@ -1,7 +1,7 @@
 // The longer part of the place form, "More details" of a new place: when to go, who it is for, the trip's own fields, texts,
 // booking and photos. Most of it isn't for a stay.
 import type { TripField } from "../../../../lib/shared.js";
-import { useT } from "../../i18n";
+import { textDir, useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";
 import { slipIn } from "./check";
@@ -103,6 +103,7 @@ function OwnField({
       ) : (
         <input
           id={id}
+          dir={textDir(value)}
           value={value}
           maxLength={isNumber ? 12 : 200}
           inputMode={isNumber ? "decimal" : undefined}
@@ -125,6 +126,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
         {t("How to book")}
         <input
           id="f-bookhow"
+          dir={textDir(form.bookHow)}
           maxLength={500}
           value={form.bookHow}
           onChange={onField("bookHow")}
@@ -153,7 +155,14 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
       </label>
       <label>
         {t("Booking reference")}
-        <input id="f-bookref" maxLength={100} value={form.bookRef} onChange={onField("bookRef")} autoComplete="off" />
+        <input
+          id="f-bookref"
+          dir={textDir(form.bookRef)}
+          maxLength={100}
+          value={form.bookRef}
+          onChange={onField("bookRef")}
+          autoComplete="off"
+        />
       </label>
     </>
   );
@@ -252,6 +261,7 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
         {t("Address")}
         <input
           id="f-addr"
+          dir={textDir(form.address)}
           maxLength={200}
           value={form.address}
           onChange={onField("address")}
@@ -260,22 +270,28 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
       </label>
       <label>
         {isStay ? t("About this place") : t("What is it")}
-        <textarea id="f-about" maxLength={2000} value={form.about} onChange={onField("about")} />
+        <textarea
+          id="f-about"
+          dir={textDir(form.about)}
+          maxLength={2000}
+          value={form.about}
+          onChange={onField("about")}
+        />
       </label>
       {!isStay && (
         <label>
           {t("Keywords")}{" "}
           <span className="small">{t("(comma separated, for search: sushi, view, hot chocolate…)")}</span>
-          <input id="f-tags" value={form.tags} onChange={onField("tags")} />
+          <input id="f-tags" dir={textDir(form.tags)} value={form.tags} onChange={onField("tags")} />
         </label>
       )}
       <label>
         {isStay ? t("Dates and check-in") : t("Hours")}
-        <input id="f-hours" maxLength={500} value={form.hours} onChange={onField("hours")} />
+        <input id="f-hours" dir={textDir(form.hours)} maxLength={500} value={form.hours} onChange={onField("hours")} />
       </label>
       <label>
         {isStay ? t("Good to know") : t("Tips")}
-        <textarea id="f-tips" maxLength={3000} value={form.tips} onChange={onField("tips")} />
+        <textarea id="f-tips" dir={textDir(form.tips)} maxLength={3000} value={form.tips} onChange={onField("tips")} />
       </label>
       <NotesField form={form} onField={onField} />
       {!isStay && (

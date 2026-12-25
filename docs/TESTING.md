@@ -76,14 +76,14 @@ one is at the top of its file.
 | `crowd` | 1,000 places in one city: which keep a pin and which are dots, what a tap opens, the stay and the open place always in sight, drawing time. |
 | `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, choosing a point, less motion, the rows of the settings, and a wide road trip on a saved map with no connection. |
 | `search-keyboard` | Search on small phones: the first result lies above the keyboard, and Cancel, Enter and an opened place put the drawer where it belongs. |
-| `frame` | The list “Not saved” (what it says, the Tab key, Escape), the page that covers a trip when you are signed out, and the row of categories with a mouse. |
-| `tablet` | The panel beside the map from 744 px on: upright tablets, phones on their side, a low wide window. |
+| `frame` | The list “Not saved” (what it says, the Tab key, Escape), the page that covers a trip when you are signed out, the row of categories with a mouse and with the Tab key, and the wheel in a narrow window. |
+| `tablet` | The panel beside the map from 744 px on: upright tablets, phones on their side, a low wide window; and small phones that are turned with a place open. |
 | `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
 | `screens`, `walk` | What closes what: the phone's Back over questions, lists and steps inside a screen, text that is not saved, answers that come after their screen was left. `walk` goes through the app at random (`SEED`, `STEPS`). |
-| `form-edges`, `settings-edges` | The place form and the settings when something is slow, wrong or changed underneath: numbers and links that can't be saved, photos chosen twice, another language, categories and fields that are gone. |
+| `form-edges`, `settings-edges` | The place form and the settings when something is slow, wrong or changed underneath: numbers and links that can't be saved, photos chosen twice, another language, categories and fields that are gone. The form on a phone that keeps a strip at the bottom, and text that runs the other way than the app. |
 | `map-states`, `late-answers` | The map, the phone's position and "Meet here" in the moments between: midnight, a check-in day, an area set late, a rough position, an answer after the person has gone on. |
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |

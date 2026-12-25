@@ -4,7 +4,7 @@
 import { useEffect, useRef } from "react";
 import type L from "leaflet";
 import { filterCount, useApp } from "../data/store";
-import { edges, still, useWide } from "../lib/layout";
+import { edges, still, useOnItsSide, useWide } from "../lib/layout";
 import { letGo } from "../lib/locate";
 import { HOME, hasPos, hasStart, type Place } from "../lib/places";
 import { TRIP } from "../lib/trip";
@@ -15,8 +15,8 @@ import { forgetPalette } from "./sprites";
 import { staysNear } from "./stays";
 import { STREETS, centreFor, freeMiddle, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
 
-/** Centres the open place above the drawer; again, as close as it is, when a turned screen puts the list beside the map or
- *  back under it. */
+/** Centres the open place above the drawer; again, as close as it is, when the screen is turned, and when the list goes
+ *  beside the map or back under it. */
 export function useCentreOnOpened(parts: MapParts) {
   const sel = useApp((s) => s.sel);
   const view = useApp((s) => s.view);
@@ -32,11 +32,11 @@ export function useCentreOnOpened(parts: MapParts) {
     });
     return () => cancelAnimationFrame(frame);
   }, [sel, view]);
-  const wide = useWide();
-  const was = useRef(wide);
+  const layout = `${useWide()} ${useOnItsSide()}`;
+  const was = useRef(layout);
   useEffect(() => {
-    if (was.current === wide) return;
-    was.current = wide;
+    if (was.current === layout) return;
+    was.current = layout;
     const { sel, view, places } = useApp.getState();
     const place = sel ? places.get(sel) : null;
     if (view !== "detail" || !hasPos(place)) return;
@@ -46,7 +46,7 @@ export function useCentreOnOpened(parts: MapParts) {
       lookAt(map, place, map.getZoom());
     });
     return () => cancelAnimationFrame(frame);
-  }, [wide]);
+  }, [layout]);
 }
 
 /** Shows where most of the trip happens (firstlook.ts). stay: the viewer's own. */

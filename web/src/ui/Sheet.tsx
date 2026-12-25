@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { useApp } from "../data/store";
-import { SNAP, isWide, useWide } from "../lib/layout";
+import { SNAP, isWide, leastForPlace, useLow, useWide } from "../lib/layout";
 import { cycle, makeDraggable } from "./sheet/drag";
 import { sheetPosition } from "./sheet/position";
 
@@ -55,6 +55,40 @@ function useOpenForFocus(sheet: RefObject<HTMLElement | null>) {
     el.addEventListener("focusin", onFocus);
     return () => el.removeEventListener("focusin", onFocus);
   }, []);
+}
+
+/** The wheel of a mouse turns down, and there is more below the edge of the screen: bring the drawer up, or its end is never
+ *  seen. (A finger drags it up.) */
+function useOpenForWheel(scroller: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = scroller.current!;
+    const onWheel = (e: WheelEvent) => {
+      if (isWide() || useApp.getState().snap !== SNAP.half) return;
+      if (e.ctrlKey || e.deltaY <= Math.abs(e.deltaX)) return; // it zooms, or goes up or sideways
+      if ((e.target as Element).closest(".chips")) return; // it turns that row
+      const end = el.getBoundingClientRect().top + el.scrollHeight - el.scrollTop;
+      if (end > innerHeight) useApp.getState().setSnap(SNAP.full);
+    };
+    el.addEventListener("wheel", onWheel, { passive: true });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+}
+
+/** A small phone turned on its side with a place half open: bring the drawer up, so that its buttons show; and down again
+ *  when it is turned back. */
+function useRoomForPlace() {
+  const low = useLow();
+  const raised = useRef(false);
+  useEffect(() => {
+    const { view, snap, setSnap } = useApp.getState();
+    if (low) {
+      raised.current = view === "detail" && snap === SNAP.half;
+      if (raised.current) setSnap(leastForPlace());
+    } else if (raised.current) {
+      raised.current = false;
+      if (view === "detail" && snap === SNAP.full) setSnap(SNAP.half);
+    }
+  }, [low]);
 }
 
 /* Bottom sheet on phones (left panel on wide screens). Moved with transform (GPU). Snaps: closed (thin handle) / half / full.
@@ -99,6 +133,8 @@ export default function Sheet({
     };
   }, []);
   useOpenForFocus(sheet);
+  useOpenForWheel(scroller);
+  useRoomForPlace();
   useScrollMemory(scrollKey, scroller);
   useFocusOnView(scrollKey, sheet);
   useEffect(

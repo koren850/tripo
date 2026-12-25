@@ -9,7 +9,7 @@ import { personColor, type Place } from "../lib/places";
 import { ROUGH_M } from "../lib/locate";
 import { TRIP } from "../lib/trip";
 import { useAsks, useUnsaved } from "../lib/unsaved";
-import { useT } from "../i18n";
+import { textDir, useT } from "../i18n";
 import { DropPin, useMeetOnMap, type At } from "./add/DropPin";
 import { Icon } from "./icons";
 import { fromText, useFrom } from "./list/from";
@@ -239,6 +239,7 @@ function ShareMeet({ leaveLater }: { leaveLater: LeaveLater }) {
         {t("Note (optional)")}
         <input
           id="meetNote"
+          dir={textDir(note)}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={80}

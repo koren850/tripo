@@ -1,5 +1,6 @@
 // The place form where something is slow, wrong or changed under it: numbers and links that can't be saved, a photo chosen twice or
-// replaced while it uploads, an upload that never ends, and another language chosen while something is typed.   test/local.sh form-edges
+// replaced while it uploads, an upload that never ends, another language chosen while something is typed, a strip at the bottom of
+// the phone, and text that runs the other way than the app.   test/local.sh form-edges
 import sharp from "sharp";
 import { done, docs, get, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
 
@@ -444,5 +445,75 @@ ok(
   "a place that waited longer than its category was there can be sent again",
   (await until(async () => await named("Sent too late"), 6000))?.cat === "food" && (await box()).length === 0,
   JSON.stringify((await box()).map((x) => x.message)),
+);
+// --- a phone that keeps a strip at the bottom for its own swipe: the bar with Save stands right above it ---
+const F = await open(t, "ben", { viewport: { width: 393, height: 793 } });
+const phone = await F.ctx.newCDPSession(F.p);
+for (const strip of [34, 0]) {
+  await phone.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: strip } });
+  await F.toList();
+  await F.openPlace("tasca");
+  await F.click("#edit");
+  await F.has("#f .formbar");
+  await sleep(600);
+  const ends = await F.p.evaluate(() => ({
+    bar: Math.round(document.querySelector(".formbar").getBoundingClientRect().bottom),
+    list: Math.round(document.querySelector("#scroll").getBoundingClientRect().bottom),
+  }));
+  ok(
+    `a strip of ${strip}px: nothing of the form shows under the bar with Save`,
+    ends.bar === 793 - strip && ends.list === 793 - strip,
+    JSON.stringify(ends),
+  );
+}
+await phone.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
+await F.toList();
+await F.p.focus("#handle");
+await F.p.keyboard.press("Home");
+await sleep(600);
+const listEnd = await F.p.evaluate(() => {
+  const list = document.querySelector("#scroll");
+  list.scrollTop = list.scrollHeight;
+  return {
+    list: Math.round(list.getBoundingClientRect().bottom),
+    last: Math.round([...document.querySelectorAll("#scroll .card, #doneFold")].at(-1).getBoundingClientRect().bottom),
+  };
+});
+ok(
+  "a list scrolls through the strip, and its end stays above it",
+  listEnd.list === 793 && listEnd.last <= 793 - 34,
+  JSON.stringify(listEnd),
+);
+
+// --- English text in an app that goes from right to left is written from left to right, and an empty field starts at the right ---
+await F.p.evaluate(() => {
+  document.documentElement.dir = "rtl"; // (as Hebrew does)
+});
+await F.openPlace("tasca");
+await F.click("#edit");
+await F.has("#f-about");
+const directions = () =>
+  F.p.evaluate(() =>
+    Object.fromEntries(
+      ["name", "about", "hours", "tips", "notes", "addr", "tags", "bookhow", "bookref"].map((id) => {
+        const field = /** @type {any} */ (document.querySelector(`#f-${id}`));
+        return [id, getComputedStyle(field).direction];
+      }),
+    ),
+  );
+const fields = ["name", "about", "hours", "tips", "notes", "addr", "tags", "bookhow", "bookref"];
+for (const id of fields) await F.p.fill(`#f-${id}`, "Flat enough.");
+const english = await directions();
+ok(
+  "right to left: a field with English text goes from left to right",
+  fields.every((id) => english[id] === "ltr"),
+  JSON.stringify(english),
+);
+for (const id of fields) await F.p.fill(`#f-${id}`, "");
+const empty = await directions();
+ok(
+  "right to left: an empty field starts at the right",
+  fields.every((id) => empty[id] === "rtl"),
+  JSON.stringify(empty),
 );
 await done();

@@ -2,6 +2,7 @@
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
+import { deviceName } from "../activity/words";
 import type { Person } from "./api";
 import { ConfirmBox, DAYS, Pick, ROLE, ago, days, until, withNames } from "./ui";
 
@@ -30,7 +31,7 @@ export function Devices({
       <ul className="devs">
         {devices.map((device) => {
           const here = online.includes(device.id);
-          const label = device.device || t("Device");
+          const label = deviceName(device.device);
           return (
             <li key={device.id}>
               <span className={`dot${here ? " on" : ""}`} />

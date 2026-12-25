@@ -1,6 +1,6 @@
 // A row of chips that is longer than the screen. A finger pushes it sideways. With a mouse the wheel does, and an arrow
 // shows at each end that has more.
-import { useEffect, useRef, useState, type ReactNode, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode, type WheelEvent } from "react";
 import { still } from "../../lib/layout";
 
 const WITH_MOUSE = "(hover: hover) and (pointer: fine)";
@@ -53,6 +53,11 @@ export function ChipRow({
     if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; // it goes sideways already
     push(e.currentTarget as HTMLElement, e.deltaY * (e.deltaMode ? LINE : 1), "auto");
   };
+  // The Tab key came to a chip: browsers leave one near the end half under the arrow. (Not for a press with the mouse: the
+  // chip would move away from under it.)
+  const onFocus = ({ target }: FocusEvent) => {
+    if (target.matches(":focus-visible")) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
   // The arrows are for the mouse alone: the Tab key and a screen reader go through the chips.
   const arrow = (end: "before" | "after", sign: string, pixels: number) =>
     more[end] && (
@@ -68,7 +73,7 @@ export function ChipRow({
     );
   return (
     <div className={`chiprow${second ? " row2" : ""}`}>
-      <div className="chips" id={id} role="toolbar" aria-label={label} ref={row} onWheel={onWheel}>
+      <div className="chips" id={id} role="toolbar" aria-label={label} ref={row} onWheel={onWheel} onFocus={onFocus}>
         {children}
       </div>
       {arrow("before", "‹", -0.7)}

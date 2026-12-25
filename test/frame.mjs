@@ -1,5 +1,6 @@
-// The frame around the screens: the list "Not saved", the page that covers a trip, the row of categories with a mouse.   test/local.sh frame
-import { done, ok, open, sampleTrip, sleep } from "./helpers.mjs";
+// The frame around the screens: the list "Not saved", the page that covers a trip, the row of categories
+// with a mouse and the Tab key, and the wheel in a narrow window.   test/local.sh frame
+import { done, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const d = await open(t, "anna", { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -14,6 +15,87 @@ await d.p.mouse.wheel(0, 150);
 ok("the wheel turns the row sideways", await d.has(".chipmore.before"));
 await d.p.click(".chipmore.before");
 ok("the arrow goes back to its start", (await d.gone(".chipmore.before")) && (await scrolled()) < 5);
+
+// The same row with the Tab key
+/** The chips that the end of the row or an arrow covers more than a hair of, each while it has the focus. */
+const covered = async () => {
+  await d.p.evaluate(() => {
+    document.querySelector("#chips").scrollLeft = 0;
+    /** @type {any} */ (document.querySelector("#handle, #sOpen")).focus();
+    /** @type {any} */ (document.querySelector("#chips .chip")).focus();
+  });
+  const bad = [];
+  const n = await d.count("#chips .chip");
+  for (let i = 0; i < n; i++) {
+    await sleep(250);
+    const hidden = await d.p.evaluate(() => {
+      const chip = document.activeElement;
+      if (!chip?.matches("#chips .chip")) return "the focus left the row";
+      const { left, right } = chip.getBoundingClientRect();
+      const row = document.querySelector("#chips").getBoundingClientRect();
+      const arrows = [...document.querySelectorAll("#chips ~ .chipmore")].map((a) => a.getBoundingClientRect());
+      const free =
+        left >= row.left - 1 &&
+        right <= Math.min(row.right, innerWidth) + 1 &&
+        arrows.every((a) => a.right <= left + 1 || a.left >= right - 1);
+      return free ? "" : chip.textContent;
+    });
+    if (hidden) bad.push(hidden);
+    await d.p.keyboard.press("Tab");
+  }
+  return bad;
+};
+for (const [width, dir] of /** @type {[number, string][]} */ ([
+  [1366, "ltr"],
+  [1280, "ltr"],
+  [1024, "ltr"],
+  [768, "ltr"],
+  [1366, "rtl"],
+  [768, "rtl"],
+])) {
+  await d.p.setViewportSize({ width, height: 800 });
+  await d.p.evaluate((x) => {
+    document.documentElement.dir = x;
+  }, dir);
+  await sleep(200);
+  const bad = await covered();
+  ok(`${width} ${dir}: with the Tab key every category shows whole`, !bad.length, bad.join(", "));
+}
+await d.p.evaluate(() => {
+  document.documentElement.dir = "ltr";
+});
+
+// A narrow window with a mouse has the drawer of a phone: the wheel gets to the end of the list and of a place
+await d.p.setViewportSize({ width: 720, height: 780 });
+for (const [what, last] of [
+  ["the list", "#scroll .card, #doneFold"],
+  ["a place", "#hist"],
+]) {
+  if (last === "#hist") {
+    await d.p.keyboard.press("Escape");
+    await d.click("#scroll .card[data-id]");
+    await d.has(last);
+  }
+  await d.p.focus("#handle");
+  await d.p.keyboard.press("End");
+  await d.p.keyboard.press("ArrowUp"); // half open
+  await sleep(500);
+  await d.p.mouse.move(360, 700);
+  await d.p.mouse.wheel(0, -100);
+  await sleep(500);
+  const top = () => d.p.evaluate(() => document.querySelector("#sheet").getBoundingClientRect().top);
+  ok(`720: the wheel turned up leaves ${what} half open`, (await top()) > 300, await top());
+  const end = await until(async () => {
+    await d.p.mouse.wheel(0, 900);
+    return d.p.evaluate(
+      (s) => [...document.querySelectorAll(s)].at(-1)?.getBoundingClientRect().bottom <= innerHeight,
+      last,
+    );
+  }, 15_000);
+  ok(`720: the wheel gets to the end of ${what}`, end);
+}
+await d.toList();
+await d.p.setViewportSize({ width: 1280, height: 800 });
 
 // An edit that the server refuses
 /** Every change gets this answer from now on; without `all`, what is only read goes on to the server. */

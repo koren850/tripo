@@ -1,5 +1,6 @@
-// From 744px on the list stands beside the map: upright tablets, phones on their side, a low window.   test/local.sh tablet
-import { done, ok, open, sampleTrip } from "./helpers.mjs";
+// From 744px on the list stands beside the map: upright tablets, phones on their side, a low window. And small
+// phones that are turned.   test/local.sh tablet
+import { done, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 for (const [width, height] of [
@@ -48,4 +49,55 @@ for (const [width, height] of [
   );
   await d.p.context().close();
 }
+
+// A small phone that is turned stays below 744 px. The open place shows its buttons, and its pin comes back to the middle.
+const small = await open(t, "anna", { viewport: { width: 375, height: 553 }, reducedMotion: "reduce" });
+await small.openPlace("tasca");
+const { lat, lng } = (await small.api("GET", "docs")).body.docs.find(
+  (x) => x.id === "tasca" && x.col === "places",
+).data;
+/** Where its pin is on the screen, and how high the drawer stands. */
+const now = () =>
+  small.p.evaluate(
+    ([lat, lng]) => {
+      const { x, y } = /** @type {any} */ (window).__map.latLngToContainerPoint([lat, lng]);
+      return {
+        x: Math.round(x),
+        y: Math.round(y),
+        top: Math.round(document.querySelector("#sheet").getBoundingClientRect().top),
+      };
+    },
+    [lat, lng],
+  );
+const settles = async (fits) => {
+  await until(async () => fits(await now()));
+  await sleep(300);
+  return now();
+};
+const inTheMiddle = (p, width) => Math.abs(p.x - width / 2) < 12;
+const upright = await settles((p) => inTheMiddle(p, 375));
+await small.p.setViewportSize({ width: 667, height: 331 });
+const turned = await settles((p) => inTheMiddle(p, 667) && p.top < 100);
+ok(
+  "a small phone turned on its side: the place's pin is in the middle of what a half open drawer leaves",
+  inTheMiddle(turned, 667) && turned.y > 75 && turned.y < 165,
+  JSON.stringify(turned),
+);
+ok(
+  "a small phone turned on its side: the place's buttons are on the screen",
+  await small.p.evaluate(() => document.querySelector("#tDone").getBoundingClientRect().bottom <= innerHeight),
+);
+await small.p.setViewportSize({ width: 375, height: 553 });
+const back = await settles((p) => inTheMiddle(p, 375) && p.top === upright.top);
+ok(
+  "turned back: the pin and the drawer are where they were",
+  back.top === upright.top && inTheMiddle(back, 375) && Math.abs(back.y - upright.y) < 12,
+  `${JSON.stringify(upright)} → ${JSON.stringify(back)}`,
+);
+await small.p.evaluate(() => /** @type {any} */ (window).__map.panBy([80, 0], { animate: false }));
+const moved = await now();
+await small.p.setViewportSize({ width: 375, height: 300 });
+await sleep(500);
+const typing = await now();
+ok("a keyboard that opens is no turn: the map stays", Math.abs(typing.x - moved.x) < 3, `${moved.x} → ${typing.x}`);
 await done();

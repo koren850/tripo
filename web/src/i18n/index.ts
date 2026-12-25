@@ -197,3 +197,6 @@ export const names = (list: string[]) => {
     return list.join(" & ");
   }
 };
+
+/** The direction of a field for free text: that of its text, whatever language the app is in. Empty it is the page's. */
+export const textDir = (text: string) => (text ? "auto" : undefined);
