@@ -19,6 +19,7 @@ import { FilterPanel } from "./FilterPanel";
 import { useFrom } from "./from";
 import { listTitle } from "./title";
 import { TripMenu } from "./TripMenu";
+import { Icon } from "../icons";
 
 const Unfinished = lazy(() => import("../home/Unfinished"));
 
@@ -76,7 +77,7 @@ function MeetBanner() {
     <div className="meetbar" role="region" aria-label={t("Where to meet")}>
       {live.map((m) => (
         <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍{" "}
+          <Icon n="pin" size={16} />{" "}
           <b>
             <bdi>{nameOf(m.id)}</bdi>
           </b>{" "}
@@ -333,6 +334,7 @@ export function ListBody() {
         bookMode={cat === "book"}
         wants={who?.length || 0}
         mine={!!me && !!who?.includes(me)}
+        wide={wide}
         lang={lang}
         from={atKey}
       />
@@ -372,7 +374,7 @@ export function ListBody() {
                 aria-expanded={doneOpen}
                 onClick={() => useApp.setState({ doneOpen: !doneOpen })}
               >
-                <span aria-hidden="true">{doneOpen ? "▾" : "▸"}</span> {t("Done ({n})", { n: done.length })}
+                {t("Done ({n})", { n: done.length })}
               </button>
               {doneOpen && (
                 <div className="list" id="doneList">

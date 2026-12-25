@@ -3,6 +3,7 @@ import { CROWD, type Place } from "../../lib/places";
 import { field, useT } from "../../i18n";
 import { own } from "../../lib/own";
 import { fmtN } from "../list/badges";
+import { Icon } from "../icons";
 
 /** The rating, and how full it gets. */
 export function RatingCrowd({ p }: { p: Place }) {
@@ -21,7 +22,8 @@ export function RatingCrowd({ p }: { p: Place }) {
           <span className="starsbig" role="img" aria-label={t("{r} out of 5 stars", { r: p.rating.toFixed(1) })}>
             {[1, 2, 3, 4, 5].map((i) => (
               <span key={i} className={star(i)}>
-                ★
+                <Icon n="star" size={18} solid />
+                {star(i) === "half" && <Icon n="star" size={18} solid />}
               </span>
             ))}
           </span>

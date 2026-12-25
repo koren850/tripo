@@ -237,7 +237,7 @@ a {
 .seg {
   display: flex;
   background: var(--soft);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   padding: var(--s-1);
 }
 .seg button {
@@ -245,7 +245,7 @@ a {
   border: 0;
   background: transparent;
   padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-1);
+  border-radius: calc(var(--r-2) - var(--s-1));
   font-size: var(--t-14);
   cursor: pointer;
 }
@@ -295,7 +295,7 @@ a {
     bottom: 8px;
   }
   .sheethead {
-    padding-block: 0 var(--s-1);
+    padding-block: var(--s-1);
   }
   .sheethead h2 {
     font-size: var(--t-16);
@@ -391,6 +391,32 @@ html[dir="rtl"] .back svg {
   }
 }
 
+/* What folds (<details>): the app's arrow behind the words, in place of the browser's triangle. (Where one has an arrow of its
+   own, its rules go before these.) */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after,
+#doneFold::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 var(--s-2) 3px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+[open] > summary::after,
+#doneFold[aria-expanded="true"]::after {
+  margin-bottom: -3px;
+  transform: rotate(-135deg);
+}
+
 /* messages in place of a screen's content */
 .status {
   font-size: var(--t-12);
@@ -472,22 +498,42 @@ html[dir="rtl"] .back svg {
 }
 @media (min-width: 744px) {
   .grab {
-    height: 22px;
-    cursor: auto;
-    touch-action: auto;
+    display: none;
   }
-  .livedot,
-  .syncdot,
-  .notsaved {
-    max-width: calc(100% - 28px);
+  /* in the row of the title: before the menu or the button at its end */
+  :is(.livedot, .syncdot, .notsaved) {
+    position: relative;
+    inset-inline-end: auto;
+    top: auto;
+    transform: none;
+    flex: 0 1 auto;
+    order: 1;
+    max-width: 45%;
+    margin-inline-start: auto;
+    padding-inline: var(--s-1);
+  }
+  :is(.syncdot.warn, .notsaved) {
+    padding-inline: var(--s-2);
+  }
+  .sheethead :is(.tripmenu, .editbtn) {
+    order: 2;
+    margin-inline-start: 0;
+  }
+  /* over a screen of its own the title is short of room: a dot before it says that all is well, and in words only what is not */
+  .back ~ h2 {
+    order: 2;
+    flex: 0 1 auto;
+  }
+  .back ~ .livedot.on span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .sheethead:has(.notsaved) :is(.livedot, .syncdot) {
+    position: absolute;
+    clip-path: inset(50%);
   }
   .handle {
     display: none;
-  }
-}
-@media (min-width: 744px) and (max-height: 480px) {
-  .grab {
-    height: 18px;
   }
 }
 
@@ -606,7 +652,7 @@ select:not([multiple]) {
   padding-block: var(--s-2);
   padding-inline: var(--s-3) 32px !important;
   border: 1px solid var(--control);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   background-color: var(--soft);
   background-image:
     linear-gradient(45deg, transparent 50%, currentColor 50%),

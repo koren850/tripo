@@ -1,4 +1,5 @@
 // Settings → Numbers and storage.
+import { Icon, type IconName } from "../icons";
 import { useCallback, useEffect, useState } from "react";
 import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";
@@ -22,10 +23,12 @@ const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 /** How many places there are, by what is said of them and by category. */
 function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
   const t = useT();
-  const card = (n: number, label: string) => (
+  const card = (n: number, label: string, icon?: IconName) => (
     <div>
       <b>{count(n ?? 0)}</b>
-      <span>{label}</span>
+      <span>
+        {icon && <Icon n={icon} size={14} solid={icon === "star"} />} {label}
+      </span>
     </div>
   );
   return (
@@ -33,11 +36,11 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
       <h3>{t("Places")}</h3>
       <div className="cards">
         {card(places.total, t("places"))}
-        {card(places.done, t("✓ done"))}
-        {card(places.must, t("★ wishlist"))}
+        {card(places.done, t("done"), "check")}
+        {card(places.must, t("wishlist"), "star")}
         {card(places.to_book, t("to book"))}
         {card(places.booked, t("booked"))}
-        {places.assistant > 0 && card(places.assistant, t("✨ Assistant’s picks"))}
+        {places.assistant > 0 && card(places.assistant, t("Assistant’s picks"), "spark")}
       </div>
       <div className="tablebox">
         <table>
@@ -48,7 +51,7 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
                 {t("places")}
               </th>
               <th scope="col" className="n">
-                {t("✓ done")}
+                {t("done")}
               </th>
             </tr>
           </thead>

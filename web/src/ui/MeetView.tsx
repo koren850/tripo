@@ -109,7 +109,7 @@ function SharedNow({ meets }: { meets: Meet[] }) {
       <h3>{t("Shared now")}</h3>
       {meets.map((m) => (
         <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍{" "}
+          <Icon n="pin" size={16} />{" "}
           <b>
             <bdi>{nameOf(m.id)}</bdi>
           </b>{" "}
@@ -217,10 +217,10 @@ function ShareMeet({ leaveLater }: { leaveLater: LeaveLater }) {
       </p>
       <div className="row">
         <button className={`btn${how === "gps" ? " primary" : ""}`} id="meetGps" onClick={fromPosition}>
-          📍 {t("Where I am now")}
+          <Icon n="pin" size={18} /> {t("Where I am now")}
         </button>
         <button className={`btn${how === "map" ? " primary" : ""}`} id="meetPick" onClick={fromMap}>
-          🗺️ {t("Pick on the map")}
+          <Icon n="map" size={18} /> {t("Pick on the map")}
         </button>
       </div>
       <p className="meetpoint" role="status">

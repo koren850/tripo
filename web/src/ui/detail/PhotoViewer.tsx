@@ -4,7 +4,7 @@ import { type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
 import type { Place } from "../../lib/places";
-import { Icon } from "../icons";
+import { Icon, named } from "../icons";
 import { Dialog } from "../people/sure";
 import { BeforeAndAfter, CreditText, Pic, useStrip } from "./photos";
 
@@ -32,7 +32,7 @@ export function PhotoViewer(props: {
   return createPortal(
     <Dialog title={name} onClose={() => onClose(shown)}>
       <div className="viewer" onKeyDown={onKey}>
-        <button type="button" className="vclose" id="photoClose" aria-label={t("Close")} onClick={() => onClose(shown)}>
+        <button type="button" className="vclose" id="photoClose" {...named(t("Close"))} onClick={() => onClose(shown)}>
           <Icon n="close" size={22} />
         </button>
         <div className="vstrip" ref={strip} onScroll={onScroll} role="group" aria-label={t("Photos")} tabIndex={-1}>

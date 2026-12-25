@@ -1,10 +1,11 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
 import { useMemo, type ReactNode } from "react";
 import { useApp, prefs, filterCount, NO_FILTERS } from "../../data/store";
-import { QUICK, byAssistant, quickLabel, forWho } from "../../lib/places";
+import { QUICK, byAssistant, quickLabel, forWho, type Quick } from "../../lib/places";
 import { nameOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { focusNext } from "../../lib/focus";
 import { useT } from "../../i18n";
+import { Icon } from "../icons";
 
 /** The quick filters this trip has places for (an active one always stays, so it can be turned off). */
 export function useQuick() {
@@ -54,9 +55,14 @@ export function FilterPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, me, roster]);
   const set = useApp.getState().setFilters;
-  const tog = (k: string, label: string) => (
-    <button key={k} className="chip sm" aria-pressed={!!filters[k]} onClick={() => set({ [k]: !filters[k] })}>
-      {label}
+  const tog = (q: Quick) => (
+    <button
+      key={q.key}
+      className="chip sm"
+      aria-pressed={!!filters[q.key]}
+      onClick={() => set({ [q.key]: !filters[q.key] })}
+    >
+      {q.icon ? <Icon n={q.icon} size={16} /> : q.emoji} {quickLabel(q)}
     </button>
   );
   return (
@@ -83,9 +89,7 @@ export function FilterPanel() {
           ))}
         </Group>
       )}
-      {quick.length > 0 && (
-        <Group name={t("Only")}>{quick.map((q) => tog(q.key, `${q.emoji} ${quickLabel(q)}`))}</Group>
-      )}
+      {quick.length > 0 && <Group name={t("Only")}>{quick.map(tog)}</Group>}
       <Group name={t("Hide")}>
         <button
           className="chip sm"
@@ -93,7 +97,7 @@ export function FilterPanel() {
           aria-pressed={hideDone}
           onClick={() => useApp.setState({ hideDone: !hideDone })}
         >
-          ✓ {t("Done")}
+          <Icon n="check" size={16} /> {t("Done")}
         </button>
         {cat !== "claude" && (picks || (assistant && hideClaude)) && (
           <button
@@ -102,7 +106,7 @@ export function FilterPanel() {
             aria-pressed={hideClaude}
             onClick={() => prefs.hideClaude(!hideClaude)}
           >
-            ✨ {t("Assistant’s picks")}
+            <Icon n="spark" size={16} /> {t("Assistant’s picks")}
           </button>
         )}
         {filterCount(filters) > 0 && (

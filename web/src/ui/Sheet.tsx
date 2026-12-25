@@ -94,6 +94,7 @@ function useRoomForPlace() {
 /* Bottom sheet on phones (left panel on wide screens). Moved with transform (GPU). Snaps: closed (thin handle) / half / full.
    Drag the handle or header any time, or anywhere on the sheet while it is not full; when full the list scrolls natively and
    pulling down at the top drags the sheet. Fast flicks jump a snap. A tap on the header cycles closed → half → full → half. */
+/** badge: the connection, beside the handle, or in the panel, which has none, in the row of the title. */
 export default function Sheet({
   head,
   children,
@@ -172,10 +173,11 @@ export default function Sheet({
         >
           <span />
         </button>
-        {badge}
+        {!wide && badge}
       </div>
       <div className="sheethead" id="sheethead" ref={heading} inert={shut}>
         {head}
+        {wide && badge}
       </div>
       <div className="scroll" id="scroll" ref={scroller} inert={shut}>
         {children}

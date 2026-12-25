@@ -20,11 +20,14 @@
   gap: var(--s-2);
   position: relative;
 }
-.sbtn {
+/* the buttons with only an icon, here and at the other end of the map: one shape, that of the search box and of the buttons
+   in the panel */
+.sbtn,
+.iconbtn {
   flex: 0 0 auto;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--r-2);
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink);
@@ -34,9 +37,10 @@
   cursor: pointer;
   padding: 0;
 }
-.sbtn svg {
-  width: 18px;
-  height: 18px;
+.sbtn svg,
+.iconbtn svg {
+  width: 20px;
+  height: 20px;
 }
 .top .sbox {
   display: none;
@@ -64,7 +68,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-2);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-low);
   color: var(--muted);
   cursor: text;
 }
@@ -99,22 +103,6 @@
   cursor: pointer;
   flex: 0 0 auto;
 }
-.iconbtn {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-2);
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: var(--shadow);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.iconbtn svg {
-  width: 20px;
-  height: 20px;
-}
 
 /* chips: the categories, and what narrows them down. A row goes on to the edge of the screen (ui/list/ChipRow.tsx) */
 .chiprow {
@@ -126,7 +114,8 @@
 }
 .chipmore {
   position: absolute;
-  top: 6px;
+  top: 50%;
+  transform: translateY(-50%);
   display: grid;
   place-items: center;
   width: 32px;
@@ -160,7 +149,7 @@
   gap: var(--s-2);
   overflow-x: auto;
   scroll-snap-type: x proximity;
-  padding-block: var(--s-1) var(--s-2);
+  padding-block: 6px;
   padding-inline: 2px 28px;
   min-height: 48px;
   scrollbar-width: none;
@@ -173,6 +162,13 @@ html[dir="rtl"] .chips {
 }
 .chips::-webkit-scrollbar {
   display: none;
+}
+/* as high as the search and the filter button beside them. (The row cuts off what sticks out, also shadows.) */
+.bar .chips {
+  margin-block: -4px;
+}
+.bar .chip {
+  min-height: 44px;
 }
 /* a small turn of the wheel would snap back */
 @media (hover: hover) and (pointer: fine) {
@@ -211,10 +207,16 @@ html[dir="rtl"] .chips {
   background: color-mix(in srgb, var(--ink) 25%, transparent);
   margin: 0 2px;
 }
+.chip svg {
+  flex: 0 0 auto;
+}
 .chip i {
   width: 9px;
   height: 9px;
   border-radius: 50%;
+}
+:is(.chip, .cat) i {
+  background: linear-gradient(var(--dot-lift), var(--dot-lift)) var(--c);
 }
 .chip[aria-pressed="true"] {
   background: var(--cc, var(--ink));
@@ -253,6 +255,11 @@ html[dir="rtl"] .chips {
   .card:hover {
     border-color: var(--muted);
   }
+}
+/* the mouse is on its pin (map/pointer.ts) */
+.card.pointed {
+  border-color: var(--accent);
+  background: var(--tint);
 }
 .card.done .pic {
   opacity: 0.6;
@@ -366,7 +373,7 @@ html[dir="rtl"] .chips {
   margin: 0 0 var(--s-2);
 }
 
-/* the round buttons on the map */
+/* where am I, and add a place */
 .fab {
   position: absolute;
   right: max(14px, env(safe-area-inset-right, 0px));
@@ -420,8 +427,6 @@ html[dir="rtl"] .chips {
   border-radius: 50%;
   background: var(--yellow);
   color: var(--yellow-ink);
-  font-size: 13px;
-  line-height: 1;
   display: grid;
   place-items: center;
   box-shadow: 0 0 0 2px var(--panel);
@@ -465,6 +470,19 @@ html[dir="rtl"] .chips {
 }
 .card .dotted::before {
   margin-inline: 5px;
+}
+/* beside the map the hearts are at the end of that line, and don't need one of their own */
+.metaline {
+  display: flex;
+  gap: var(--s-2);
+}
+.metaline .meta {
+  flex: 1;
+  min-width: 0;
+}
+.metaline .wants {
+  flex: none;
+  font-size: var(--t-12);
 }
 .wants {
   display: inline-flex;
@@ -514,6 +532,9 @@ html[dir="rtl"] .chips {
   margin-top: var(--s-3);
 }
 #doneFold {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
   width: 100%;
   min-height: 44px;
   border: 0;
@@ -722,11 +743,14 @@ html[dir="rtl"] .chips {
   color: var(--ink);
 }
 .stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--ink);
   font-weight: 700;
   font-size: var(--t-12);
 }
-.stars::first-letter {
+.stars svg {
   color: var(--star);
 }
 
@@ -746,7 +770,7 @@ html[dir="rtl"] .chips {
   flex-wrap: wrap;
   gap: 2px;
   background: var(--soft);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   padding: 2px;
   max-width: 100%;
 }
@@ -759,7 +783,7 @@ html[dir="rtl"] .chips {
   font-size: var(--t-14);
   font-weight: 600;
   padding: var(--s-2) clamp(8px, 3vw, 12px);
-  border-radius: 6px;
+  border-radius: calc(var(--r-2) - 2px);
   white-space: nowrap;
   flex: 0 0 auto;
   cursor: pointer;
@@ -790,6 +814,9 @@ html[dir="rtl"] .chips {
   flex-direction: column;
   gap: var(--s-2);
   margin: 0 0 var(--s-2);
+}
+.meetrow > svg {
+  vertical-align: -3px;
 }
 .meetrow {
   display: block;

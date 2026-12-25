@@ -147,7 +147,11 @@ export function DetailBody() {
             <Names key={id} list={suits} say={(names) => t("Good for {names}", { names })} />
           </span>
         )}
-        {p.must && !canEdit && <span className="badge b-must">★ {t("Wishlist")}</span>}
+        {p.must && !canEdit && (
+          <span className="badge b-must">
+            <Icon n="star" size={12} solid /> {t("Wishlist")}
+          </span>
+        )}
         <AssistantBadge p={p} />
       </div>
       {p.book && <Booking id={id} p={p} canEdit={canEdit} />}
@@ -180,7 +184,9 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
   const bookUrl = safeUrl(p.bookUrl);
   return (
     <div className={`bookbox${p.booked ? " ok" : ""}`}>
-      <h3>{p.booked ? "✓ " + t("Booked") : "📅 " + t("Book before we go")}</h3>
+      <h3>
+        <Icon n={p.booked ? "check" : "calendar"} size={18} /> {p.booked ? t("Booked") : t("Book before we go")}
+      </h3>
       {p.bookHow && <p>{field(p, "bookHow")}</p>}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">
@@ -213,7 +219,11 @@ function VegLine({ p }: { p: Place }) {
     if (p.veg !== "limited") return t("Not for vegetarians (almost all meat)");
     return p.vegDish ? t("Little for vegetarians: {dish}", { dish: field(p, "vegDish") }) : t("Little for vegetarians");
   };
-  return <div className={`vegline v-${p.veg}`}>🌱 {text()}</div>;
+  return (
+    <div className={`vegline v-${p.veg}`}>
+      <Icon n="leaf" size={16} /> <span>{text()}</span>
+    </div>
+  );
 }
 
 function Links({ p }: { p: Place }) {
@@ -273,7 +283,7 @@ function Sources({ p }: { p: Place }) {
       <summary>{t("Where this info comes from")}</summary>
       {p.verified && p.status !== "check" && p.status !== "closed" && (
         <p className="okline">
-          ✓ {t("Address and hours checked {date}", { date: niceDate(p.verified) })}
+          <Icon n="check" size={14} sw={2.6} /> {t("Address and hours checked {date}", { date: niceDate(p.verified) })}
           {p.note ? ` · ${field(p, "note")}` : ""}
         </p>
       )}

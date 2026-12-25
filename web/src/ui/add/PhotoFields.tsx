@@ -1,6 +1,7 @@
 // The photos in the place form: the main one, and the gallery (not for a stay). Uploading them is in usePhotoUploads.ts.
 import { useRef } from "react";
 import { useT } from "../../i18n";
+import { Icon, named } from "../icons";
 import { MAX_GALLERY, blobUrl } from "../../lib/places";
 import { Progress } from "./parts";
 import type { PhotoUploads } from "./usePhotoUploads";
@@ -71,8 +72,8 @@ export function GalleryField({
         {imgs.map((img, i) => (
           <span key={img} className="galthumb">
             <img src={blobUrl(img, true)} alt="" loading="lazy" />
-            <button type="button" aria-label={t("Remove")} onClick={() => remove(i)}>
-              ✕
+            <button type="button" {...named(t("Remove"))} onClick={() => remove(i)}>
+              <Icon n="close" size={12} sw={3} />
             </button>
           </span>
         ))}

@@ -207,7 +207,7 @@ select.small-btn {
   flex: 1;
   min-width: 0;
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   border: 1px solid var(--control);
   background: var(--panel);
   color: var(--ink);
@@ -236,6 +236,9 @@ select.small-btn {
   font-size: var(--t-12);
   color: var(--muted);
   overflow-wrap: break-word;
+}
+.stats .cards svg {
+  vertical-align: -2px;
 }
 .tablebox {
   overflow-x: auto;
@@ -493,11 +496,17 @@ select.small-btn {
 .catmv button {
   border: 0;
   background: var(--soft);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   width: 44px;
   height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   cursor: pointer;
   color: var(--ink);
+}
+.catmv button:first-child svg {
+  transform: scaleY(-1);
 }
 .catmv button:disabled {
   opacity: 0.3;
@@ -519,7 +528,7 @@ select.small-btn {
 }
 .icongrid button {
   height: 44px;
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   border: 1.5px solid var(--line);
   background: var(--panel);
   color: var(--ink);

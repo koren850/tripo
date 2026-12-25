@@ -29,17 +29,24 @@ const P = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   spark: '<path d="M11 4l1.9 5.1L18 11l-5.1 1.9L11 18l-1.9-5.1L4 11l5.1-1.9zM18.5 3v4M16.5 5h4M18.5 16v4M16.5 18h4"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  leaf: '<path d="M5.5 17.5C3 9 9 4 20 4c.5 10-4 16-11 15.5a6 6 0 0 1-3.5-2zM4 21c2-5 5.5-8.5 10-11"/>',
+  umbrella: '<path d="M12 3v1.5M3 13a9 8.5 0 0 1 18 0zM12 13v5.5a2 2 0 0 0 4 0"/>',
+  quiet: '<path d="M5 9.5v5h3.5L13 18.5v-13L8.5 9.5zM17 10l4 4M21 10l-4 4"/>',
+  tag: '<path d="M4 5v6.5L12.5 20l7.5-7.5L11.5 4H5a1 1 0 0 0-1 1z"/><path d="M8 8h.01"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
 };
 /** The icons of the app itself. */
 export type IconName = keyof typeof P;
-/** One of them. It is decoration: the button needs a text of its own. */
-export const Icon = ({ n, size, sw = 2 }: { n: IconName; size?: number; sw?: number }) => (
+/** One of them. It is decoration: the button needs a text of its own. solid: filled, as the star and the heart are when they
+ *  say yes. */
+export const Icon = ({ n, size, sw = 2, solid }: { n: IconName; size?: number; sw?: number; solid?: boolean }) => (
   <svg
     viewBox="0 0 24 24"
     width={size}
     height={size}
-    fill="none"
+    fill={solid ? "currentColor" : "none"}
     stroke="currentColor"
     strokeWidth={sw}
     strokeLinecap="round"
@@ -48,6 +55,8 @@ export const Icon = ({ n, size, sw = 2 }: { n: IconName; size?: number; sw?: num
     dangerouslySetInnerHTML={{ __html: P[n] }}
   />
 );
+/** For a button that shows only an icon: its name, for a screen reader, and beside the mouse. */
+export const named = (name: string) => ({ "aria-label": name, title: name });
 /** The icon of a category. */
 export const CatIcon = ({ c }: { c?: string }) => (
   <span className="ci" aria-hidden="true" dangerouslySetInnerHTML={{ __html: catSvg(c) }} />

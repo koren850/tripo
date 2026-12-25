@@ -75,6 +75,13 @@ ok(
   await B.text(".meetpoint"),
 );
 await B.click("#meetShare");
+ok(
+  "a pin is drawn, and moves only a few times",
+  await B.p.evaluate(() => {
+    const drawn = document.querySelector(".meetpin svg");
+    return !!drawn && Number(getComputedStyle(drawn).animationIterationCount) <= 3;
+  }),
+);
 const pins = (d, n) => d.until((n) => document.querySelectorAll(".meetpin").length === n, n);
 ok("both pins show on the map", await pins(A, 2));
 await A.api("POST", "meet", { lat: 38.712, lng: -9.14, hours: 1 });

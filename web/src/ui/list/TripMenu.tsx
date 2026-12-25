@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { useGroup } from "../../lib/roster";
 import { useT } from "../../i18n";
-import { Icon, type IconName } from "../icons";
+import { Icon, named, type IconName } from "../icons";
 
 /** Under its button there is often too little room for the menu, on a small phone with the drawer half open. It then starts
  *  further up, over the heading and the map: the drawer stays where it is. What is higher than the screen scrolls. */
@@ -90,7 +90,7 @@ export function TripMenu() {
         aria-expanded={open}
         aria-controls="tripMenu"
         onClick={() => setOpen(!open)}
-        aria-label={sec ? t("Menu: {n} refused sign-ins to check", { n: String(sec) }) : t("Menu")}
+        {...named(sec ? t("Menu: {n} refused sign-ins to check", { n: String(sec) }) : t("Menu"))}
       >
         <Icon n="dots" size={22} sw={3.2} />
         {sec > 0 && <b className="secbadge">{sec}</b>}

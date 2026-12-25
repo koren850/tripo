@@ -10,7 +10,7 @@ export const CatDot = ({ c }: { c: string }) => {
   useT();
   return (
     <span className="cat">
-      <i style={{ background: categoryColor(c) }} />
+      <i style={{ ["--c" as string]: categoryColor(c) }} />
       {catName(c)}
     </span>
   );
