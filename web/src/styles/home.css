@@ -277,16 +277,16 @@
 }
 /* the height of the ways to get in, until they are there: what follows must not jump */
 .introwait {
-  min-height: 37.3rem;
+  min-height: 33rem;
 }
 @media (max-width: 27rem) {
   .introwait {
-    min-height: 39.8rem;
+    min-height: 34.3rem;
   }
 }
-@media (max-width: 23rem) {
+@media (max-width: 21rem) {
   .introwait {
-    min-height: 41.2rem;
+    min-height: 35.5rem;
   }
 }
 /* pictures of the app, like three phones side by side; a small screen has room for two */

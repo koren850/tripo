@@ -54,6 +54,39 @@ ok(
   (await S.has(".getin")) || /invitation/i.test(looks[0].text),
   looks[0].text.slice(0, 150),
 );
+ok(
+  "it doesn't claim that there is a trip, and leads home",
+  /doesn’t open anything here/.test(looks[0].text) && (await S.count('.getin a[href="/"]')) === 1,
+);
+
+// The Worker's own pages: the app's fonts, no program needed, and room on the smallest phone with the largest letters
+const plain = await S.p
+  .context()
+  .browser()
+  .newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 640 } });
+const groupLink = must(await t.api(t.owner, "POST", "invites", { role: "viewer" })).join;
+const invited = await plain.newPage();
+for (const [what, address] of [
+  ["an invitation", groupLink],
+  ["a link that doesn't work", `${BASE}/join/nosuchtrip~${"x".repeat(32)}`],
+  ["/setup", `${BASE}/setup`],
+]) {
+  await invited.goto(address, { waitUntil: "networkidle" });
+  const fonts = await invited.evaluate(() =>
+    [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replaceAll('"', "")),
+  );
+  ok(`${what}: has the app's fonts`, fonts.includes("Bricolage Grotesque") && fonts.includes("Inter"), fonts.join());
+  await invited.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  ok(
+    `${what}: fits 320 px with letters twice as large`,
+    await invited.evaluate(() =>
+      [document.documentElement, document.querySelector(".card")].every((x) => x.scrollWidth <= x.clientWidth),
+    ),
+  );
+}
+await plain.close();
 await S.p.goto(`${BASE}/t/${t.id}/`);
 ok("the fixed address gives a stranger nothing either", path(S) === "/", S.p.url());
 await S.ctx.close();

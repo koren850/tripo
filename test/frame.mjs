@@ -132,11 +132,18 @@ await d.p.evaluate(() => {
 });
 await answer(401, "unauthorized", true);
 await d.click("#tMust");
-ok("signed out: a page says so", await d.has(".getinpage"));
+ok("signed out from elsewhere: a page says so", await d.has(".getinpage"));
+ok(
+  "and what to do",
+  /no longer have access.*Ask the trip’s owner for a new invitation/s.test(await d.text(".getinpage")),
+);
 ok("its heading has the focus", await focused("h1"));
 ok("and names the tab", (await d.p.title()) === (await d.text("h1")));
 ok("nothing of the trip is behind it", (await d.count("#map, #sheet")) === 0);
 await d.p.keyboard.press("Tab");
-ok("the next stop is the field for the code", await focused("#incode"));
+ok("the next stop is the other ways in, folded", await focused(".waycard summary"));
+await d.p.keyboard.press("Enter");
+await d.p.keyboard.press("Tab");
+ok("opened, the field for the code", await focused("#incode"));
 await sleep(400); // (a zoom takes a quarter of a second)
 await done();

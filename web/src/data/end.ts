@@ -11,7 +11,7 @@ import { useApp } from "./store";
 import { stopCatchingUp, stopSaving } from "./sync";
 
 /** Nothing of the trip is shown, fetched, sent or saved any more. */
-function stop(state: { signedOut?: boolean; deleted?: boolean; error: string }) {
+function stop(state: { signedOut?: boolean; removed?: boolean; deleted?: boolean; error: string }) {
   const pending = memory.waiting.length;
   memory.over = true;
   stopCatchingUp();
@@ -43,7 +43,7 @@ function stop(state: { signedOut?: boolean; deleted?: boolean; error: string }) 
 /** The server said so, or the person signed out here (ui/people/ThisDevice.tsx). */
 export async function signedOut() {
   if (memory.over) return;
-  stop({ signedOut: true, error: t("You’re signed out") });
+  stop({ signedOut: true, removed: !memory.leaving, error: t("You’re signed out") });
   // A tab that slept in the background hears of it late. If someone has signed in here since, in another tab, what is stored is
   // theirs by now.
   const mine = useApp.getState().mySession;

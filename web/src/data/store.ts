@@ -69,6 +69,7 @@ type State = {
   peopleTick: number; // bumps when people/devices change
   loaded: boolean;
   signedOut: boolean;
+  removed: boolean; // …and not by this person here: an owner did it, or the sign-in ran out
   deleted: boolean; // the trip was deleted: this phone's copy is gone too
   error: string | null;
   pending: number; // edits waiting to be sent
@@ -231,6 +232,7 @@ export const useApp = create<State>((set, get) => {
     peopleTick: 0,
     loaded: false,
     signedOut: false,
+    removed: false,
     deleted: false,
     error: null,
     pending: 0,
