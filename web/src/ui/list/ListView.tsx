@@ -4,16 +4,17 @@ import { Tripo } from "../Tripo";
 import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useApp, prefs, filterCount, NO_FILTERS, type Sort } from "../../data/store";
 import { pull } from "../../data/sync";
-import { useVisible, type Row } from "../../lib/visible";
+import { useRated, useSort, useVisible, type Row } from "../../lib/visible";
 import { focusNext } from "../../lib/focus";
 import { useWide } from "../../lib/layout";
 import { hasStart, origin } from "../../lib/places";
-import { hhmm, liveMeets } from "../../lib/meets";
-import { mayEdit, nameOf, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { liveMeets } from "../../lib/meets";
+import { mayEdit, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { tripTitle } from "../../lib/trip";
 import { tn, useT, useLangKey } from "../../i18n";
 import { when, type When } from "../home/when";
 import { Checklist, useStarting, useUnfinished } from "../home/Checklist";
+import { MeetRow } from "../MeetRow";
 import { Card } from "./Card";
 import { FilterPanel } from "./FilterPanel";
 import { useFrom } from "./from";
@@ -43,6 +44,11 @@ export function ListHead() {
   const today = useApp((s) => s.today);
   const whole = cat === "all" && !q;
   const day = whole && today ? dayText(t, when(trip, today)) : "";
+  // On a phone the open filters take all the room below: that they hide everything has to be said up here.
+  const wide = useWide();
+  const filtered = useIsFiltered();
+  const panelOpen = useApp((s) => s.filtersOpen);
+  const nothing = loaded && !rows.length && filtered && panelOpen && !q && !wide;
   const count =
     cat === "book" && !query.words.length
       ? `${tn(rows.filter(([, p]) => !p.booked).length, "{n} to book", "{n} to book")} · ${t("most urgent first")}`
@@ -53,8 +59,22 @@ export function ListHead() {
         <h2 id="listTitle" tabIndex={-1}>
           {whole ? tripTitle() : listTitle(t, q, cat, sub)}
         </h2>
-        <span className="small">{[day, loaded && count].filter(Boolean).join(" · ")}</span>
+        <span className="small">
+          {nothing ? t("Nothing matches these filters.") : [day, loaded && count].filter(Boolean).join(" · ")}
+        </span>
       </div>
+      {nothing && (
+        <button
+          className="btn"
+          id="clearNow"
+          onClick={() => {
+            clearFilters();
+            focusNext("#listTitle");
+          }}
+        >
+          {t("Clear filters")}
+        </button>
+      )}
       <TripMenu />
     </>
   );
@@ -75,19 +95,7 @@ function MeetBanner() {
   return (
     <div className="meetbar" role="region" aria-label={t("Where to meet")}>
       {live.map((m) => (
-        <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍{" "}
-          <b>
-            <bdi>{nameOf(m.id)}</bdi>
-          </b>{" "}
-          · {hhmm(m.at)}
-          {m.note && (
-            <>
-              {" · "}
-              <bdi>{m.note}</bdi>
-            </>
-          )}
-        </button>
+        <MeetRow key={m.id} m={m} />
       ))}
     </div>
   );
@@ -106,16 +114,16 @@ function SortLine() {
   const t = useT();
   const from = useFrom();
   const group = useGroup();
-  const chosen = useApp((s) => s.sort);
+  const rated = useRated();
   const cat = useApp((s) => s.cat);
   const q = useApp((s) => s.q);
-  const sort = chosen === "want" && !group ? "near" : chosen;
+  const sort = useSort();
   const orders: [Sort, string, string][] = [
     ["near", "sortNear", t("Nearest")],
-    ["rating", "sortBtn", t("Top rated")],
+    ...(rated ? [["rating", "sortBtn", t("Top rated")] as [Sort, string, string]] : []),
     ...(group ? [["want", "sortWant", t("Most wanted")] as [Sort, string, string]] : []),
   ];
-  const choose = !q && cat !== "book"; // a search and "Book ahead" have an order of their own
+  const choose = orders.length > 1 && !q && cat !== "book"; // a search and "Book ahead" have an order of their own
   const arrows = (e: KeyboardEvent<HTMLElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
@@ -144,7 +152,9 @@ function SortLine() {
         </div>
       )}
       <span className="small" id="distFrom">
-        {[q && t("Best match first"), distanceText(t, from, choose && sort === "near")].filter(Boolean).join(" · ")}
+        {[q && t("Best match first"), distanceText(t, from, !q && cat !== "book" && sort === "near")]
+          .filter(Boolean)
+          .join(" · ")}
       </span>
     </div>
   );
@@ -160,14 +170,15 @@ function useEmptyText() {
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
-  const canEdit = useApp((s) => mayEdit(s.role));
   if (q) return t("Nothing matches “{q}”.", { q });
   if (filtered) return t("Nothing matches these filters.");
   if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
   if (cat === "book") return t("Nothing to book.");
   if (cat !== "all" || sub) return t("Nothing here yet.");
-  return canEdit ? t("No places here yet. Tap + to add one.") : t("No places here yet.");
+  return t("No places here yet.");
 }
+/** (A search, too, looks only at what the filters let through.) */
+const clearFilters = () => useApp.setState({ filters: NO_FILTERS, hideDone: false, hideClaude: false });
 /** …and what helps. */
 function Empty() {
   const t = useT();
@@ -175,6 +186,8 @@ function Empty() {
   const filtered = useIsFiltered();
   const q = useApp((s) => s.q);
   const elsewhere = useApp((s) => !["all", "must", "book"].includes(s.cat) || (s.cat === "all" && !!s.sub));
+  const cat = useApp((s) => s.cat);
+  const mayAdd = useApp((s) => mayEdit(s.role) && s.status === "active");
   const button = (label: string, press: () => void) => (
     <p>
       <button
@@ -188,14 +201,22 @@ function Empty() {
       </button>
     </p>
   );
-  // (a search looks only at what the filters let through)
-  const clearFilters = () => useApp.setState({ filters: NO_FILTERS, hideDone: false, hideClaude: false });
+  const add = (id: string, label: string, name: string) => (
+    <p>
+      <button className="btn primary" id={id} onClick={() => useApp.getState().openForm(null, "", name)}>
+        {label}
+      </button>
+    </p>
+  );
+  const name = q.trim();
   return (
     <div className="empty" id="emptyList">
       <Tripo />
       {why}
       {filtered && button(t("Clear filters"), clearFilters)}
       {q && button(t("Clear the search"), useApp.getState().closeSearch)}
+      {name && mayAdd && add("addSought", t("Add “{name}” as a new place", { name }), name)}
+      {!q && !filtered && cat === "all" && !elsewhere && mayAdd && add("addFirst", t("Add the first place"), "")}
       {!q && !filtered && elsewhere && button(t("Show all places"), () => useApp.setState({ cat: "all", sub: "" }))}
     </div>
   );
@@ -293,6 +314,7 @@ function Hint() {
 /** What stands above the cards when nothing is searched for: what is left to do in a new trip, or how the app works. */
 function Welcome({ starting, unfinished }: { starting: boolean; unfinished: boolean }) {
   const hintOff = useApp((s) => s.hintOff);
+  const anyPlace = useApp((s) => s.places.size > 0); // (it tells of pins)
   if (unfinished)
     return (
       <Suspense fallback={null}>
@@ -300,7 +322,7 @@ function Welcome({ starting, unfinished }: { starting: boolean; unfinished: bool
       </Suspense>
     );
   if (starting) return <Checklist />;
-  return hintOff ? null : <Hint />;
+  return hintOff || !anyPlace ? null : <Hint />;
 }
 
 /** The cards. */

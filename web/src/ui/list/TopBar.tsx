@@ -194,6 +194,10 @@ export function TopBar() {
   const hiding = useApp((s) => +s.hideDone + +(s.hideClaude && s.assistant));
   const filtered = useFiltered();
   const chips = useCategoryChips(filtered);
+  // Over a form, the settings or the trip info a press here would lead away from what one is doing. (Hidden, not taken out:
+  // the rows stay where they were pushed to.)
+  const away = useApp((s) => s.view !== "list" && s.view !== "detail");
+  const loaded = useApp((s) => s.loaded);
   useFocusAfterSearch(searching);
   const filtersOn = filterCount(filters) + hiding;
   const chip = ({ key, label, count, color, ink, dot }: CategoryChip) => (
@@ -211,7 +215,7 @@ export function TopBar() {
   );
   return (
     <div
-      className={`top${searching ? " searching" : ""}`}
+      className={`top${searching ? " searching" : ""}${away ? " away" : ""}`}
       role="region"
       aria-label={t("Search, categories and filters")}
     >
@@ -222,6 +226,7 @@ export function TopBar() {
         <button
           className={`sbtn fbtn${filtersOn ? " on" : ""}`}
           id="fOpen"
+          hidden={loaded && !filtered.all.length && !filtersOn && !filtersOpen}
           aria-expanded={filtersOpen}
           aria-label={filtersOn ? t("Filters ({n} on)", { n: String(filtersOn) }) : t("Filters")}
           aria-controls={filtersOpen ? "fpanel" : undefined}

@@ -51,6 +51,20 @@ export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number
       yesFirst(a[1].must, b[1].must) ||
       near(a) - near(b),
 };
+/** Whether any place of the trip has stars: else there is no order by them. */
+export function useRated() {
+  const places = useApp((s) => s.places);
+  return useMemo(() => [...places.values()].some((p) => !isStay(p) && typeof p.rating === "number"), [places]);
+}
+/** The order of the list: the one this phone chose, or the nearest first when this trip can't be sorted by that. */
+export function useSort(): Sort {
+  const chosen = useApp((s) => s.sort);
+  const group = useGroup();
+  const rated = useRated();
+  const can = { near: true, want: group, rating: rated }[chosen];
+  return can ? chosen : "near";
+}
+
 type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery> };
 /** Filled in by App; read it with useVisible. */
 export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery("") });
@@ -72,9 +86,7 @@ const UNKNOWN = 9e9;
 
 /** The places the list and the map show, sorted, plus search scores. Call once (App). */
 export function useComputeVisible(): Visible {
-  const group = useGroup();
-  const chosen = useApp((s) => s.sort);
-  const sortBy = chosen === "want" && !group ? "near" : chosen;
+  const sortBy = useSort();
   const marks = useApp((s) => (sortBy === "want" ? s.marks : null)); // only then does a mark change the order
   const places = useApp((s) => s.places);
   const cat = useApp((s) => s.cat);
