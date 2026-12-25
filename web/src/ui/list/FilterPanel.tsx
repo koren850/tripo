@@ -1,9 +1,10 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useApp, prefs, filterCount, NO_FILTERS } from "../../data/store";
 import { QUICK, byAssistant, quickLabel, forWho } from "../../lib/places";
 import { nameOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { focusNext } from "../../lib/focus";
+import { FadesAway } from "../../lib/motion";
 import { useT } from "../../i18n";
 
 /** The quick filters this trip has places for (an active one always stays, so it can be turned off). */
@@ -36,6 +37,7 @@ const close = () => {
 /** The filter panel at the top of the list. */
 export function FilterPanel() {
   const t = useT();
+  const panel = useRef<HTMLDivElement>(null);
   const filters = useApp((s) => s.filters);
   const places = useApp((s) => s.places);
   const hideDone = useApp((s) => s.hideDone);
@@ -61,6 +63,7 @@ export function FilterPanel() {
   );
   return (
     <div
+      ref={panel}
       className="fpanel"
       id="fpanel"
       role="group"
@@ -69,6 +72,7 @@ export function FilterPanel() {
         if (e.key === "Escape") close();
       }}
     >
+      <FadesAway of={panel} />
       {group && people.length > 0 && (
         <Group name={t("Good for")}>
           {people.map((id) => (

@@ -140,7 +140,7 @@ ok(
 );
 await S.ctx.close();
 
-// A message never covers a form.
+// A message never covers the search and the chips at the top, nor a form's Save bar.
 await D.openPlace("middle");
 await D.click("#edit");
 await D.has("#f-name");
@@ -148,15 +148,19 @@ await D.until(() => document.querySelector("#app")?.classList.contains("sheet-hi
 await sleep(500); // the drawer's way up
 await D.click('#f button[type="submit"]'); // nothing changed: "No changes"
 const both = await D.until(() => {
-  const [toast, sheet] = ["#toast", "#sheet"].map((s) => {
+  const [toast, top] = ["#toast", ".top"].map((s) => {
     const r = document.querySelector(s)?.getBoundingClientRect();
     return r && { top: r.top, bottom: r.bottom };
   });
-  return toast && [toast, sheet];
+  const bar = document.querySelector("#f .formbar")?.getBoundingClientRect().top;
+  return toast && { toast, top, bar };
 }); // (in one look: it is gone after a few seconds)
 ok("a message is shown", !!both);
-const [toast, sheet] = both || [];
-ok("the message is not on the drawer", !!toast && toast.bottom <= sheet.top + 1, JSON.stringify([toast, sheet]));
+ok(
+  "it lies on neither the chips nor Save",
+  !!both && both.toast.top >= both.top.bottom && both.toast.bottom <= (both.bar ?? 10_000),
+  JSON.stringify(both),
+);
 ok(
   "the site's pictures of Tripo are there",
   (await fetch(`${BASE}/tripo.svg`)).headers.get("content-type")?.startsWith("image/svg"),

@@ -66,6 +66,7 @@
   /* motion: state changes and the sheet */
   --state: 0.15s;
   --slide: 0.3s;
+  --pressed: 0.93; /* how much darker a button is under a finger; in the dark, lighter */
   --ease: cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 /* The same dark values twice: the phone's setting, and a forced theme. */
@@ -94,6 +95,7 @@
     --c-stay: #eef5f5;
     --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
     --shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+    --pressed: 1.2;
     color-scheme: dark;
   }
 }
@@ -121,6 +123,7 @@
   --c-stay: #eef5f5;
   --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
   --shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+  --pressed: 1.2;
   color-scheme: dark;
 }
 /* Languages not written in Latin letters: the display font has only Latin, so headings use the body font

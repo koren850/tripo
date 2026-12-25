@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { useApp } from "../data/store";
+import { comeIn } from "../lib/motion";
 import { SNAP, isWide, leastForPlace, useLow, useWide } from "../lib/layout";
 import { cycle, makeDraggable } from "./sheet/drag";
 import { sheetPosition } from "./sheet/position";
@@ -36,6 +37,15 @@ function useScrollMemory(view: string, scroller: RefObject<HTMLElement | null>) 
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
+}
+
+/** Another screen comes softly. (The first one is just there.) */
+function useSoftChange(key: string, ...parts: RefObject<HTMLElement | null>[]) {
+  const last = useRef(key);
+  useLayoutEffect(() => {
+    if (last.current !== key) comeIn(...parts.map((part) => part.current));
+    last.current = key;
+  }, [key]);
 }
 
 /** The Tab key moved to something below the edge of the screen: bring the drawer up. */
@@ -136,6 +146,7 @@ export default function Sheet({
   useOpenForWheel(scroller);
   useRoomForPlace();
   useScrollMemory(scrollKey, scroller);
+  useSoftChange(scrollKey, heading, scroller);
   useFocusOnView(scrollKey, sheet);
   useEffect(
     () =>

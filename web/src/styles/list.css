@@ -199,8 +199,8 @@ html[dir="rtl"] .chips {
   font-size: var(--t-14);
   font-weight: 600;
   white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
   transition:
+    scale 0.1s,
     background var(--state),
     color var(--state);
 }
@@ -273,7 +273,26 @@ html[dir="rtl"] .chips {
 .thumb svg {
   width: 26px;
   height: 26px;
-  color: #fff;
+}
+/* A photo lies on a quiet card with the icon of its category, which shows until it is there, and where there is none */
+.ph {
+  background: var(--soft);
+}
+.ph svg {
+  opacity: 0.6;
+}
+.pic .thumb {
+  position: absolute;
+  inset: 0;
+}
+.pic img.thumb {
+  background: none;
+}
+img.coming {
+  opacity: 0;
+}
+img.came {
+  animation: shows 0.14s ease-out;
 }
 .card .ctext {
   min-width: 0;
@@ -569,11 +588,20 @@ html[dir="rtl"] .chips {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
+  animation: shows 0.14s ease-out;
+  transition:
+    opacity 0.1s,
+    display 0.1s;
+  transition-behavior: allow-discrete; /* so that it fades when it closes (older browsers: it is just gone) */
   padding: var(--s-1);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-2);
   box-shadow: var(--shadow);
+}
+.tripmenu .menu[hidden] {
+  opacity: 0;
+  pointer-events: none;
 }
 .tripmenu .menu hr {
   margin: var(--s-1) var(--s-2);
