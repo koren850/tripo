@@ -6,6 +6,7 @@ import { useApp } from "../../data/store";
 import { people } from "../../data/sync";
 import { ownName, tn, useT } from "../../i18n";
 import { READY_MADE, packTexts } from "../../i18n/packs";
+import { useBackStep } from "../../lib/nav";
 import { own } from "../../lib/own";
 import { focusLost } from "../people/focus";
 import { Wrong } from "../people/ui";
@@ -213,9 +214,16 @@ export function Languages() {
   shown.current = lang;
   /** Another language, or back to the list: what is typed and not saved would be lost, so it asks first (AdminView.tsx). */
   const leave = (go: () => void) => {
-    if (Object.keys(edits).length) useApp.setState({ leaving: go });
+    if (at === "other" ? code || name : Object.keys(edits).length) useApp.setState({ leaving: go });
     else go();
   };
+  useBackStep(at !== "list", () =>
+    leave(() => {
+      setCode("");
+      setName("");
+      setAt("list");
+    }),
+  );
   const save = async () => {
     const sent = edits;
     const of = lang;

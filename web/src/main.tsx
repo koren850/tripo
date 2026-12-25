@@ -138,6 +138,7 @@ async function open() {
       );
   }, 1000);
   const found = await findTrip();
+  const Home = home && (await home).default; // (still "waiting": on a bad connection this takes long too)
   waiting = false;
   if (found === "open") {
     setPhotoBase(api("blob/"));
@@ -150,8 +151,7 @@ async function open() {
   if (found === "open") {
     await showTrip();
     if (only) later(() => import("./ui/home/api").then((home) => home.checkOnlyTrip()).catch(() => {}));
-  } else if (home) {
-    const { default: Home } = await home;
+  } else if (Home) {
     root.render(
       <LastBoundary>
         <Home />

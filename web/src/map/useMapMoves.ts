@@ -158,11 +158,13 @@ export function useShowPlaces(parts: MapParts) {
       for (const event of BY_HAND) box.removeEventListener(event, byHand);
     };
   }, []);
-  useEffect(() => {
-    if (fitTick) show();
-  }, [fitTick]);
   const looked = useRef(false);
   const due = useRef(false); // …and a place was opened before it
+  useEffect(() => {
+    if (!fitTick) return;
+    due.current = false; // this is a look at the places: none is still to come
+    show();
+  }, [fitTick]);
   useLookAgain(parts, () => {
     if (!due.current) return false;
     due.current = false;
@@ -184,7 +186,9 @@ export function useShowPlaces(parts: MapParts) {
     const timer = setTimeout(() => {
       // (not when a place was opened, or a point is being chosen, in the meantime)
       const { view, picking } = useApp.getState();
-      if (view === "list" && !picking) show();
+      if (view !== "list" || picking) return;
+      due.current = false;
+      show();
     }, 450);
     return () => clearTimeout(timer);
   }, [q]);

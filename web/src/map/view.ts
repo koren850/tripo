@@ -96,7 +96,7 @@ let waiting: (() => void) | null = null;
 /** Move the map. atOnce: without an animation, as always for people who asked their phone for less motion. */
 export function go(map: L.Map, to: L.LatLngExpression, zoom: number, atOnce = still()) {
   if (!(map as any)._animatingZoom) {
-    map.setView(to, zoom, atOnce ? { animate: false } : undefined);
+    map.setView(to, zoom, atOnce || still() ? { animate: false } : undefined);
     return;
   }
   // While the map zooms, Leaflet forgets any other move: after it, then, and only the last one that was asked for.

@@ -1,9 +1,10 @@
 // The end of the trip on this device: the person signed out or was signed out, or the trip was deleted. Its copy goes;
 // edits that were not sent yet stay, because they are nowhere else.
 import { t } from "../i18n";
+import { isVisitor } from "../lib/roster";
 import { clearCopy } from "./copy";
 import { wipeDeleted } from "./deleted-trips";
-import { forget, HERE, local } from "./here";
+import { forget, HERE, leftHere, local } from "./here";
 import { disconnect } from "./live";
 import { memory } from "./memory";
 import { stopSending } from "./send";
@@ -43,7 +44,9 @@ function stop(state: { signedOut?: boolean; removed?: boolean; deleted?: boolean
 /** The server said so, or the person signed out here (ui/people/ThisDevice.tsx). */
 export async function signedOut() {
   if (memory.over) return;
-  stop({ signedOut: true, removed: !memory.leaving, error: t("You’re signed out") });
+  // Nobody was removed who signed out here or in another tab, or was only visiting as the site's admin.
+  const byThemselves = memory.leaving || leftHere(useApp.getState().mySession) || isVisitor(useApp.getState().meId);
+  stop({ signedOut: true, removed: !byThemselves, error: t("You’re signed out") });
   // A tab that slept in the background hears of it late. If someone has signed in here since, in another tab, what is stored is
   // theirs by now.
   const mine = useApp.getState().mySession;

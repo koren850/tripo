@@ -1,9 +1,11 @@
 // What everyone can do for themselves: add another phone with a code, and sign this device out.
 import { useEffect, useState } from "react";
+import { noteLeaving } from "../../data/here";
 import { memory } from "../../data/memory";
 import { useApp } from "../../data/store";
 import { tn, useT } from "../../i18n";
 import { CODE } from "../../../../lib/schema.js";
+import { holdDraft } from "../../lib/editing";
 import { peopleApi, type Me } from "./api";
 import { useFocusBack } from "./focus";
 import { ConfirmBox, OnceTitle, Wrong, until, useWork, withNames } from "./ui";
@@ -13,6 +15,7 @@ type Code = { code: string; expires_at: number };
 function CodeBox({ code, name, owner, onClose }: { code: Code; name: string; owner: boolean; onClose: () => void }) {
   const t = useT();
   useFocusBack("showCode");
+  useEffect(() => holdDraft(), []); // a new version of the app must not load the page again under it
   return (
     <section className="linkbox" aria-labelledby="codeTitle">
       <OnceTitle level="h4" shows={code.code} id="codeTitle">
@@ -95,8 +98,12 @@ export function ThisDevice({ tripId, me, onLeft }: { tripId: string; me: Me; onL
           from="leaveTrip"
           onYes={async () => {
             memory.leaving = true;
+            noteLeaving(useApp.getState().mySession);
             if (await leave.run(api.leave)) onLeft();
-            else memory.leaving = false;
+            else {
+              memory.leaving = false;
+              noteLeaving(null);
+            }
           }}
           onNo={() => setLeaving(false)}
           more={

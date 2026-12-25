@@ -1,7 +1,7 @@
 // How things come and go. They come by styles (the animations in styles/base.css); what React takes out of the page fades
 // here, as a copy that nobody can press or hear. Only opacity and position are moved, and nothing waits for it. For who
 // asked the device for less motion, nothing moves.
-import { useLayoutEffect, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { still } from "./layout";
 
 const GOES_MS = 100;
@@ -30,12 +30,17 @@ function fadeAway(el: HTMLElement) {
 }
 /** The first child of something that fades when it is taken away. (First: the others are still there then.) */
 export function FadesAway({ of }: { of: RefObject<HTMLElement | null> }) {
-  useLayoutEffect(() => {
-    const el = of.current;
-    return () => {
-      if (el?.isConnected) fadeAway(el);
-    };
+  // React sets the parent's ref after a child's layout effects, and takes it away before their end: so it is noted between.
+  const el = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    el.current = of.current;
   }, []);
+  useLayoutEffect(
+    () => () => {
+      if (el.current?.isConnected) fadeAway(el.current);
+    },
+    [],
+  );
   return null;
 }
 

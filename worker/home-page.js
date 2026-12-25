@@ -164,6 +164,7 @@ export async function homePage(req, env) {
     const known = hasSignIn(req);
     const answer = send(fillPage(await page.text(), site, open, !known), "text/html");
     if (known) answer.headers.set("Cache-Control", "private, no-cache");
+    answer.headers.set("Vary", "Cookie"); // two versions: nobody gets the other one from a cache
     return answer;
   }
   if (path === "/robots.txt") return send(robots(site, open), "text/plain");

@@ -38,6 +38,23 @@ export const local = {
   },
 };
 
+/* The last sign-in that was ended here by the person: the trip's other tabs then don't say that somebody removed them. (Not
+   one of the trip's settings, which go at once.) */
+const LEFT = "tm.left";
+export const noteLeaving = (session: string | null) => {
+  try {
+    if (session) localStorage.setItem(LEFT, session);
+    else localStorage.removeItem(LEFT);
+  } catch {}
+};
+export const leftHere = (session: string | null) => {
+  try {
+    return !!session && localStorage.getItem(LEFT) === session;
+  } catch {
+    return false;
+  }
+};
+
 /* ---------- the trips this phone knows: their addresses, for a start without a connection ---------- */
 // old: earlier addresses. They keep leading to the trip, also offline, until another trip takes them.
 // out: the server doesn't list it for this device any more, so the home page doesn't show it before it has asked.

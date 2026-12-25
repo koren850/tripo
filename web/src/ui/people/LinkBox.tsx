@@ -2,6 +2,7 @@
 // the link itself and its QR code.
 import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
 import { useApp } from "../../data/store";
+import { holdDraft } from "../../lib/editing";
 import { t as tt, useT } from "../../i18n";
 import { useFocusBack } from "./focus";
 import { qr } from "./qr";
@@ -84,6 +85,7 @@ export function LinkBox({
   const titleId = useId();
   const text = message ? `${message}\n${link}` : link;
   useFocusBack(from);
+  useEffect(() => holdDraft(), []); // a new version of the app must not load the page again under it
   return (
     <section className="linkbox" aria-labelledby={titleId}>
       <OnceTitle level={level} shows={link} id={titleId}>

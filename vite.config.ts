@@ -32,7 +32,16 @@ const chunkOf = (id: string) => {
 export default defineConfig({
   root: "web",
   publicDir: "../static",
-  plugins: [react(), brand, mapLink, readyTranslations(ROOT), pageFonts(ROOT), offlineManifest(ROOT), i18nKeys(ROOT), licences],
+  plugins: [
+    react(),
+    brand,
+    mapLink,
+    readyTranslations(ROOT),
+    pageFonts(ROOT),
+    offlineManifest(ROOT),
+    i18nKeys(ROOT),
+    licences,
+  ],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

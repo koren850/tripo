@@ -2,6 +2,7 @@
 // single element instead of ~180. Which places get a full pin where many lie close together is worked out in declutter.ts,
 // how a pin looks in sprites.ts.
 import L from "leaflet";
+import { still } from "../lib/layout";
 import { catOf } from "../lib/places";
 import { arrange, hit, nearer, type Mark, type Spot, type Taken } from "./declutter";
 import { FAR_BELOW } from "./markers";
@@ -136,7 +137,7 @@ export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
       const to = made.spots.map(({ x, y }) => L.point(x * grown, y * grown).subtract(origin));
       const start = performance.now();
       const step = () => {
-        const done = wayDone((performance.now() - start) / ZOOM_MS);
+        const done = still() ? 1 : wayDone((performance.now() - start) / ZOOM_MS);
         moving = { made, at: (i) => from[i].add(to[i].subtract(from[i]).multiplyBy(done)) };
         this.paint();
         this._zoomFrame = requestAnimationFrame(step);

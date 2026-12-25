@@ -162,7 +162,9 @@ function useSlash() {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented || !isWide()) return;
       const at = e.target as HTMLElement;
       if (at.isContentEditable || at.matches("input, select, textarea")) return;
-      if (useApp.getState().picking || document.querySelector("dialog[open]")) return;
+      const { view, picking } = useApp.getState();
+      if (view !== "list" && view !== "detail") return; // the search is hidden there
+      if (picking || document.querySelector("dialog[open]")) return;
       e.preventDefault(); // (or the field gets the "/")
       openSearch();
     };

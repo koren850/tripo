@@ -525,6 +525,16 @@ summary::after,
   :is(.syncdot.warn, .notsaved) {
     padding-inline: var(--s-2);
   }
+  /* (the button stands in a live region, which is the part of the row) */
+  .sheethead > .notsavedbox {
+    order: 1;
+    flex: 0 1 auto;
+    max-width: 45%;
+    margin-inline-start: auto;
+  }
+  .notsavedbox > .notsaved {
+    max-width: 100%;
+  }
   .sheethead :is(.tripmenu, .editbtn) {
     order: 2;
     margin-inline-start: 0;

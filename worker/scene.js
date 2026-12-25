@@ -24,7 +24,7 @@ export const SCENES = {
   ski: `<path class="s2" d="M-10 130L66 44l40 40 58-64 70 82 30-26 66 54v40H-10z"/><path class="s0" d="M164 20l27 32-13-4-10 11-12-10-14 3zM66 44l17 17-9-1-7 7-8-6-7 1z"/><path class="s1" d="M-10 136c60-34 120-20 170-32s110-16 170 10v50H-10z"/><path class="s0" d="M-10 150c80-26 150-10 210-18s90-6 130 4v28H-10z"/><path class="sl soft" d="M70 160c30-18 100-6 118-26M88 160c30-14 100-4 118-26"/><path class="sl thin" d="M0 58L320 22"/> ${gondola(52, 52)} ${gondola(214, 34)} ${gondola(296, 25)} ${tree(248, 142)} ${tree(272, 148, 1.3)} ${tree(24, 142, 0.9)} ${tree(42, 148, 1.1)}`,
 };
 /** A trip whose style nobody chose: a folded map. */
-const MAP = `<path class="s2" d="M40 40l80-18v112l-80 18zM200 40l80-18v112l-80 18z"/><path class="s1" d="M120 22l80 18v112l-80-18z"/><path class="s0" d="M40 100c30-18 50 6 80-6v14c-30 12-50-12-80 6zM200 62c24 14 50-10 80-2v14c-30-8-56 16-80 2z"/><path class="sl dash" d="M66 124c20-26 60 0 82-28s36-22 74-24"/><path class="s5" d="M232 74c-13-13-17-20-17-28a17 17 0 0 1 34 0c0 8-4 15-17 28z"/><circle class="s0" cx="232" cy="46" r="6"/>`;
+const MAP = `<path class="s2" d="M40 40l80-18v112l-80 18zM200 40l80-18v112l-80 18z"/><path class="s3" d="M120 22l80 18v112l-80-18z"/><path class="s0" d="M40 100c30-18 50 6 80-6 34-14 46-36 80-32 24 14 50-10 80-2v14c-30-8-56 16-80 2-34-4-46 32-80 32-30 12-50-12-80 6z"/><path class="sl post dash" d="M62 74c26-22 52 4 78 22s52 26 92-18"/><path class="s5" d="M232 74c-13-13-17-20-17-28a17 17 0 0 1 34 0c0 8-4 15-17 28z"/><circle class="s0" cx="232" cy="46" r="6"/>`;
 
 /** Decoration: the words below it say everything. @param {unknown} kind @param {string} color from colorOf() */
 export const scene = (kind, color) =>

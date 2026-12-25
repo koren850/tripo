@@ -43,7 +43,7 @@ export function NotSaved() {
   return (
     <>
       {/* always there, so that the button is read out when it comes */}
-      <div role="status">
+      <div role="status" className={list.length ? "notsavedbox" : undefined}>
         {list.length > 0 && (
           <button type="button" id="notSaved" className="notsaved" aria-haspopup="dialog" onClick={() => setOpen(true)}>
             <span>{tn(list.length, "{n} change not saved", "{n} changes not saved")}</span>
