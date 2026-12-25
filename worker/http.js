@@ -1,5 +1,6 @@
 // What the routes share: answers, reading a request's body, who is asking now, and the shape of an owner's change.
-// Used by the front door, a trip's routes and the host's. (worker/routes/archive.js has an answer() of its own.)
+// Used by the front door, a trip's routes and the host's. (The export and the import have an answer() of their own, in
+// worker/routes/archive-answers.js.)
 import { LIMITS, OP_ID, actingRole, docMessage, fail } from "../lib/schema.js";
 import { isObject } from "../lib/util.js";
 import { newToken } from "./tokens.js";

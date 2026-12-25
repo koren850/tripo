@@ -234,5 +234,18 @@ if (gone.status === 200) {
     ms < 15_000 && (await databases()).length > 0,
     `${ms} ms, ${(await databases()).join()}`,
   );
+  // Firefox before 126 can't list its databases. The app then opens the one it asks for, and must not make it by that.
+  const names = () =>
+    K.p.evaluate(async () =>
+      (await indexedDB.databases())
+        .map((d) => d.name)
+        .sort()
+        .join(),
+    );
+  const before = await names();
+  await Q.p.addInitScript(() => delete (/** @type {any} */ (IDBFactory.prototype).databases));
+  ms = await homeIn();
+  ok("home says what works offline in a browser that can't list its databases", ms < 15_000, `${ms} ms`);
+  ok("and asking makes no database", (await names()) === before, `${before} → ${await names()}`);
 } else ok("the host deletes a trip", false, `${gone.status} ${gone.text}`);
 await done();

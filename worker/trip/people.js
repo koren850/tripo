@@ -370,7 +370,7 @@ export function passkeyCreated(db, { person, session, why, now }) {
 }
 
 /* ---------- import ---------- */
-export const IMPORT = "import_token"; // {hash, person, until}; made, ended and purged by worker/routes/archive.js
+export const IMPORT = "import_token"; // {hash, person, until}; made and ended by worker/routes/import.js, purged by archive.js beside it
 /**
  * The owner an import token stands for, or null.
  * @param {DB} db @param {string} hash @param {number} now

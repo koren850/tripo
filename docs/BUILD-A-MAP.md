@@ -180,7 +180,7 @@ Bulk work from a script: `node scripts/mcp.mjs <site> <token-file> --batch jobs.
 - [ ] Every language: `get_ui_strings {missing:true}` is empty, `list_places {untranslated}` is empty.
 - [ ] The brief has flights, stays, bookings, to-dos and the group's taste.
 - [ ] The smoke test passes:
-      `BASE=<site> CODE_FILE=<file with a code from People → Add a phone> node test/trip-config.mjs`.
+      `BASE=<site> CODE_FILE=<file with a code from People → Show a code> node test/trip-config.mjs`.
 
 ## Worked example: 5 days hiking in the Dolomites, 4 people, English + Italian
 Anna makes the trip in the app (*New trip*, *Nature & hiking*: outdoor map, plain distances, hiking fields and filters),

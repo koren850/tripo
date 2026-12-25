@@ -249,7 +249,7 @@ export function TopBar() {
               if (e.key === "Escape") closeSearch();
             }}
           />
-          <button type="button" id="tqx" className="sx" aria-label={t("Close search")} onClick={closeSearch}>
+          <button type="button" id="tqx" className="sx" onClick={closeSearch}>
             {t("Cancel")}
           </button>
         </label>

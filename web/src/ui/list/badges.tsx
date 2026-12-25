@@ -1,4 +1,5 @@
 // Small pieces shown both on a list card and on a place's page: rating, vegetarian, the trip's own fields.
+import { Fragment } from "react";
 import {
   byAssistant,
   fieldsFor,
@@ -26,7 +27,8 @@ export const Stars = ({ p }: { p: Place }) =>
     </span>
   ) : null;
 /** The trip's own fields of a place (distance, ascent, difficulty…). short, for a card: the day it is planned for and the
- *  first values, three in all. On its page: all of them. */
+ *  first values, three in all. On its page: all of them. Each value stands by itself (<bdi>): in Hebrew "3.1 km · 60 m"
+ *  would else have its numbers and units mixed up. */
 export function Facts({ p, short }: { p: Place; short?: boolean }) {
   const t = useT();
   useLangKey();
@@ -41,10 +43,12 @@ export function Facts({ p, short }: { p: Place; short?: boolean }) {
   if (short)
     return (
       <div className="facts small">
-        {facts
-          .slice(0, 3)
-          .map(([, , value]) => value)
-          .join(" · ")}
+        {facts.slice(0, 3).map(([key, , value], i) => (
+          <Fragment key={key}>
+            {i > 0 && " · "}
+            <bdi>{value}</bdi>
+          </Fragment>
+        ))}
       </div>
     );
   return (
@@ -52,7 +56,9 @@ export function Facts({ p, short }: { p: Place; short?: boolean }) {
       {facts.map(([key, label, value]) => (
         <div key={key}>
           <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dd>
+            <bdi>{value}</bdi>
+          </dd>
         </div>
       ))}
     </dl>

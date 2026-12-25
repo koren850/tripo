@@ -3,13 +3,13 @@
 // database of its own.
 import { del, entries, get, set, type UseStore } from "idb-keyval";
 import { copyDb, editsDb, forget, known } from "./here";
-import { storeOf } from "./idb";
+import { hasDb, storeOf } from "./idb";
 
 const KEEP_EDITS = 37 * 86_400_000;
 let store: UseStore | undefined;
 const goneTrips = () => (store ??= storeOf("tm-gone", "trips"));
 /** Whether this phone has such notes: most never do, and asking must not make the database. */
-const anyGone = async () => (await indexedDB.databases()).some((d) => d.name === "tm-gone");
+const anyGone = () => hasDb("tm-gone");
 /** Whether anything waits in this trip's edits database (which is not made by asking). When that can't be read, also not
  *  within 5 seconds (a tab with an older version of the app may hold on to it while it is being deleted): yes. */
 const editsWait = (id: string) =>

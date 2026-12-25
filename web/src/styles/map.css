@@ -123,6 +123,15 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
 .mapcredits a {
   color: inherit;
 }
+/* on two lines there, because there is no room for one: each high enough for a finger */
+@media (max-width: 369px) {
+  .mapcredits {
+    line-height: 24px;
+  }
+  .mapcredits a {
+    display: inline-block;
+  }
+}
 
 /* the offline button and its panel */
 .offbtn {
@@ -162,6 +171,12 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* lower still, over the half open list there is no room for it below the search: it is there when the list is closed */
+@media (max-width: 743px) and (max-height: 319px) {
+  #app:not(.sheet-low) :is(.offbtn, .offpanel) {
+    display: none;
   }
 }
 /* in the page it comes after its button, on the screen it stands above it */

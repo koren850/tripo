@@ -1,6 +1,7 @@
 // What the home screen asks the server, and what this phone remembers of its trips for a start without a connection.
 import { wipeDeleted } from "../../data/deleted-trips";
 import { copyDb, known, myTrips, remember, type MyTrip } from "../../data/here";
+import { hasDb } from "../../data/idb";
 import { savedMap } from "../../map/offline";
 import { t } from "../../i18n";
 import type { CopyOptions } from "../../data/archive";
@@ -92,16 +93,13 @@ export const tripsHere = (): HomeTrip[] =>
   );
 
 async function offlineOf(list: MyTrip[]): Promise<HomeTrip[]> {
-  let names: Set<string> | null = null;
-  try {
-    names = new Set((await indexedDB.databases()).map((d) => d.name || ""));
-  } catch {
-    /* an older browser: not shown */
-  }
   return Promise.all(
     list.map(async (x) => ({
       ...x,
-      offline: { copy: !!names?.has(copyDb(x.id)), map: (await savedMap(x.id).catch(() => null))?.state === "saved" },
+      offline: {
+        copy: await hasDb(copyDb(x.id)).catch(() => false),
+        map: (await savedMap(x.id).catch(() => null))?.state === "saved",
+      },
     })),
   );
 }

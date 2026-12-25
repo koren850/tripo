@@ -39,7 +39,7 @@ export function TripActions({
   );
   if (open === "delete")
     return (
-      <Dialog title={t("Delete “{title}”?", { title: name })} onClose={onClose}>
+      <Dialog title={t("Delete “{title}”?", { title: name })} step={open} onClose={onClose}>
         <DeleteTrip
           trip={{ id: trip.id, slug: trip.slug, name, mayExport: owner }}
           days={TRASH_DAYS}
@@ -54,15 +54,15 @@ export function TripActions({
     );
   if (open === "export")
     return (
-      <Dialog title={t("Export “{title}”", { title: name })} onClose={onClose}>
+      <Dialog title={t("Export “{title}”", { title: name })} step={open} onClose={onClose}>
         <ExportTrip trip={trip} />
         {close}
       </Dialog>
     );
   if (open === "owner")
     return (
-      <Dialog title={name} onClose={onClose}>
-        <OwnerRecovery trip={{ id: trip.id, name }}>{close}</OwnerRecovery>
+      <Dialog title={name} step={open} onClose={onClose}>
+        <OwnerRecovery trip={{ id: trip.id, name }} onClose={onClose} />
       </Dialog>
     );
   const row = (icon: IconName, text: string, onClick: () => void, cls = "") => (
@@ -78,7 +78,7 @@ export function TripActions({
   };
   const archived = trip.status === "archived";
   return (
-    <Dialog title={name} onClose={onClose}>
+    <Dialog title={name} step={open} onClose={onClose}>
       <ul className="tmenu">
         {owner && trip.slug && (
           <li>

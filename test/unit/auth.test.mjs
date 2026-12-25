@@ -536,8 +536,8 @@ test("a used, expired, revoked or unknown link, and a trip that doesn't exist, g
   const [first, ...others] = await Promise.all(
     pages.map(async (p) => `${p.status} ${JSON.stringify([...p.headers])} ${await p.text()}`),
   );
-  assert.match(first, /^404 .*doesn’t work any more.*Add a phone/s);
-  assert.match(first, /⋯ → People → Add a phone/);
+  assert.match(first, /^404 .*doesn’t work any more.*Show a code/s);
+  assert.match(first, /⋯ → People → Show a code/);
   assert.match(first, /<a href="\/">Your trips<\/a>/); // the way on for a phone that is in a trip already
   for (const x of others) assert.equal(x, first);
 });

@@ -141,9 +141,7 @@ export function GetIn({
         >
           <Way>{t("I have a code")}</Way>
           <label htmlFor="incode">
-            {t(
-              "On a device where the trip already opens, go to Trip info → People → “Add a phone”. Type the code it shows.",
-            )}
+            {t("On a device where the trip already opens, press ⋯ → People → Show a code. Type the code here.")}
           </label>
           <input
             id="incode"

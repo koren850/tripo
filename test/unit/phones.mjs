@@ -63,7 +63,7 @@ const bundled = await build({
         id === ENTRY
           ? `export { useApp } from "${web}data/store.ts"; export { lang, setLang } from "${web}i18n/index.ts"; export * from "${web}data/sync.ts"; export { HERE } from "${web}data/here.ts";`
           : id === IDB
-            ? `export const storeOf = (db) => Object.assign((mode, fn) => __idb.transaction(db, fn), { db }); export const promisifyRequest = () => {}; ${["get", "set", "del", "entries", "clear"].map((f) => `export const ${f} = (...a) => __idb.${f}(...a);`).join(" ")}`
+            ? `export const storeOf = (db) => Object.assign((mode, fn) => __idb.transaction(db, fn), { db }); export const hasDb = async () => false; export const promisifyRequest = () => {}; ${["get", "set", "del", "entries", "clear"].map((f) => `export const ${f} = (...a) => __idb.${f}(...a);`).join(" ")}`
             : undefined,
     },
   ],
@@ -400,7 +400,6 @@ export class Tab {
       localStorage: shelf,
       sessionStorage: { getItem: () => null, setItem() {} },
       indexedDB: {
-        databases: async () => [],
         deleteDatabase: (n) => {
           const q = /** @type {any} */ ({});
           this.later(1, () => {

@@ -158,21 +158,29 @@ html[dir="rtl"] :is(.card :is(h3, .short), .dtitle, .dshort, .block p, .brief :i
   position: sticky;
   top: 0;
   z-index: 3;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
   margin: var(--s-2) -16px 0;
   padding: var(--s-2) 16px;
   background: var(--panel);
 }
+/* All as wide as each other. One with a long word gets the room it needs, and where that isn't there, a second row. */
 .actbar .act {
+  flex: 1 1 20%;
+  min-width: min-content;
+  max-width: 100%;
   flex-direction: column;
   gap: 3px;
   min-height: 58px;
   padding: var(--s-2) 2px;
   font-size: var(--t-12);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+@media (max-width: 359px) {
+  .actbar {
+    gap: var(--s-1); /* (so that also long words fit in one row) */
+  }
 }
 .act[aria-pressed="true"] svg {
   fill: currentColor;

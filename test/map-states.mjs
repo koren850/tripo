@@ -1,7 +1,20 @@
 // The map, the phone's position and the trip's days in the moments between two states: a second wish while the map still
 // moves, an answer that comes too late, midnight, a phone in another time zone, a drawing context that is lost.
 //   test/local.sh map-states
-import { done, emptyTrip, fakeGps, gps, mapDrawn, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import {
+  browser,
+  done,
+  emptyTrip,
+  fakeGps,
+  gps,
+  mapDrawn,
+  must,
+  ok,
+  open,
+  sampleTrip,
+  sleep,
+  until,
+} from "./helpers.mjs";
 
 const PHONE = { viewport: { width: 390, height: 844 } };
 const LISBON = {
@@ -501,5 +514,44 @@ ok(
   "a map that lost its context is drawn the way the phone looks by now",
   await until(async () => (await ground()) === "#2c3a52", 5000),
   String(await ground()),
+);
+await W.ctx.close();
+
+/* ---------- the browser starts its graphics again, as it does when memory is short: every canvas is empty then ---------- */
+const Gpu = await open(t, "anna", { ...PHONE });
+/** How many pixels of the pins' canvas are painted. */
+const painted = () =>
+  Gpu.p.evaluate(() => {
+    const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector(".leaflet-pins-pane canvas"));
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    let n = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) n++;
+    return n;
+  });
+await mapDrawn(Gpu, 60_000);
+/** Until it no longer changes. */
+const settled = async () => {
+  let last = -1;
+  await until(async () => {
+    const now = await painted();
+    const same = now > 0 && now === last;
+    last = now;
+    await sleep(300);
+    return same;
+  }, 15_000);
+  return last;
+};
+const pinsBefore = await settled();
+await Gpu.p.evaluate(() => {
+  /** @type {any} */ (window).__lost = 0;
+  document.querySelector("#map").addEventListener("webglcontextlost", () => /** @type {any} */ (window).__lost++, true);
+});
+const chrome = await browser.newBrowserCDPSession();
+await chrome.send("Browser.crashGpuProcess").catch(() => {}); // (its answer can get lost with it)
+ok("the graphics are lost", await Gpu.until(() => /** @type {any} */ (window).__lost > 0, 15_000));
+ok(
+  "the pins come back by themselves when the browser's graphics start again, all of them",
+  await until(async () => (await painted()) === pinsBefore, 15_000),
+  `${await painted()} of ${pinsBefore} pixels`,
 );
 await done();

@@ -94,7 +94,17 @@ test("what older browsers lack: a time limit for requests, and whether something
   });
   delete (/** @type {any} */ (AbortSignal).timeout);
   t.after(() => Object.defineProperty(AbortSignal, "timeout", /** @type {PropertyDescriptor} */ (real)));
+  const throwing = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "throwIfAborted");
+  delete (/** @type {any} */ (AbortSignal.prototype).throwIfAborted);
+  t.after(() =>
+    Object.defineProperty(AbortSignal.prototype, "throwIfAborted", /** @type {PropertyDescriptor} */ (throwing)),
+  );
   await import("../../web/src/lib/old-browsers.ts");
+
+  const stopped = new AbortController();
+  stopped.signal.throwIfAborted(); // nothing yet
+  stopped.abort(new Error("stopped by hand"));
+  assert.throws(() => stopped.signal.throwIfAborted(), /stopped by hand/);
 
   const signal = AbortSignal.timeout(5);
   assert.equal(signal.aborted, false);

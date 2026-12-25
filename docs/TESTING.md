@@ -41,7 +41,7 @@ and looking for a message that has gone again (`d.toasted` remembers them).
 
 ## Against a site that is online
 **Any site:** `BASE=https://<site> CODE_FILE=<file> node test/trip-config.mjs` changes nothing and is light. The file
-holds a code from **People → Add a phone** (10 minutes, once).
+holds a code from **People → Show a code** (10 minutes, once).
 
 **A deployed copy for testing only** (another name, its own secret, never one with a real trip):
 `BASE=https://… SETUP_SECRET=… node test/cloud/<name>.mjs`. Each run ends the host's older passkeys there and leaves its

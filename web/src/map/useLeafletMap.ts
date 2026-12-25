@@ -10,9 +10,9 @@ import { TRIP, type TripCfg } from "../lib/trip";
 import { onThemeChange, startDrawnMap } from "./drawnMap";
 import { useSavedMap } from "./savedMapState";
 import type { MapParts } from "./parts";
-import { addPinLayer } from "./pinLayer";
+import { addPinLayer, type PinLayer } from "./pinLayer";
 import { nameUnderMouse, openOnTap } from "./pointer";
-import { forgetPalette } from "./sprites";
+import { forgetPalette, forgetSprites, spritesLost } from "./sprites";
 import { SAVED_FROM, minZoomFor, startZoom, wallAroundFreePart } from "./view";
 
 function newMap(box: HTMLElement, trip: TripCfg) {
@@ -70,6 +70,26 @@ function followScreenSize(map: L.Map) {
   };
 }
 
+/** The browser's graphics started again (it was short of memory, or long in the background): every canvas is empty then, also
+ *  the kept pictures of the pins. The drawn map under them comes back by itself. */
+const GRAPHICS_LOST = ["contextlost", "contextrestored", "webglcontextlost", "webglcontextrestored"];
+function redrawAfterLoss(box: HTMLElement, pinLayer: PinLayer) {
+  const redraw = () => {
+    forgetSprites();
+    pinLayer.paint();
+  };
+  // Not every browser tells of a lost 2D canvas. One that lost it in the background shows it when it is looked at again.
+  const look = () => {
+    if (!document.hidden && spritesLost()) redraw();
+  };
+  for (const event of GRAPHICS_LOST) box.addEventListener(event, redraw, true); // (they don't bubble: caught on the way down)
+  document.addEventListener("visibilitychange", look);
+  return () => {
+    for (const event of GRAPHICS_LOST) box.removeEventListener(event, redraw, true);
+    document.removeEventListener("visibilitychange", look);
+  };
+}
+
 /** Takes the map away, also in the middle of a zoom: Leaflet would finish that a moment later, on a map that is gone. */
 function removeMap(map: L.Map) {
   (map as any)._animatingZoom = false;
@@ -114,12 +134,14 @@ export function useLeafletMap(parts: MapParts) {
     const stopNames = nameUnderMouse(parts);
     openOnTap(parts);
     const stopSize = followScreenSize(map);
+    const stopRedraw = redrawAfterLoss(box.current!, pinLayer);
     return () => {
       drawnMap.stop();
       stopNames();
       stopTooFar();
       stopTheme();
       stopSize();
+      stopRedraw();
       removeMap(map);
     };
   }, []);

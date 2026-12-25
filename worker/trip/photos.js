@@ -1,6 +1,6 @@
 // The trip's photos (the table blobs): keeping one, finding which ones are named, and removing one. A photo has up to two
 // rows: its id, and <id>-s for the small version the app makes. Used by worker/routes/media.js, worker/trip/space.js and
-// worker/mcp/tools/media.js. (An import brings its photos in by itself: worker/routes/archive.js.)
+// worker/mcp/tools/media.js. (An import brings its photos in by itself: worker/routes/import.js.)
 import { newPhotoId } from "../tokens.js";
 import { addBytes, byteLength } from "./db.js";
 /** @typedef {import("../../lib/schema.js").DB} DB */

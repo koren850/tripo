@@ -4,13 +4,27 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
+import { focusHeading } from "../../lib/focus";
 import { useBackStep } from "../../lib/nav";
 import { Problem, type KeyApi } from "./api";
+import { focusLost } from "./focus";
 import { Wrong, useWork } from "./ui";
 import { askKey } from "./webauthn";
 
-/** A dialog over everything. The browser keeps the focus inside and closes it with Escape; the phone's Back closes it too. */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** A dialog over everything. The browser keeps the focus inside and closes it with Escape; the phone's Back closes it too.
+ *  step: for one whose content changes. The pressed button goes with the old content, so the new one's title gets the
+ *  focus, unless something in it has taken it. */
+export function Dialog({
+  title,
+  step,
+  onClose,
+  children,
+}: {
+  title: string;
+  step?: string | null;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useBackStep(true, onClose);
   // Closed while it is still in the page: the focus then goes back to what opened it.
@@ -19,6 +33,10 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     if (!d.open) d.showModal();
     return () => d.close();
   }, []);
+  useEffect(() => {
+    const heading = ref.current?.querySelector("h2");
+    if (step && heading && focusLost()) focusHeading(heading);
+  }, [step]);
   return (
     <dialog
       ref={ref}

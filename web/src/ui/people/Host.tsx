@@ -1,7 +1,7 @@
 // The host: whoever runs this site. Signing in with a passkey, the way back in with the setup secret, the host's passkeys
 // and log, and giving a trip back to an owner who can't get in. Home shows these (web/src/ui/home/); /setup is the plain
 // page that does the first steps even if the app doesn't load.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { t as tt, tk, useT } from "../../i18n";
 import { Problem, call, hostKeys, why, type NewLink } from "./api";
 import { passkeySignIn, type In } from "./GetIn";
@@ -174,12 +174,10 @@ export function HostSecurity({ host }: { host: Host }) {
 }
 
 type OwnerLink = NewLink & { person: { name: string } };
-/** For an owner who lost every passkey: the host makes them an invitation. The trip's history shows it. children: what
- *  stands below, until there is an invitation: that has a button of its own to close it. */
-export function OwnerRecovery({ trip, children }: { trip: { id: string; name: string }; children?: ReactNode }) {
+/** For an owner who lost every passkey: the host makes them an invitation. The trip's history shows it. */
+export function OwnerRecovery({ trip, onClose }: { trip: { id: string; name: string }; onClose: () => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();
-  const [asking, setAsking] = useState(false);
   const [shown, setShown] = useState<OwnerLink | null>(null);
   const make = async () =>
     setShown(await run(() => sure(hostKeys, () => call<OwnerLink>("POST", `/api/trips/${trip.id}/owner-link`, {}))));
@@ -187,14 +185,10 @@ export function OwnerRecovery({ trip, children }: { trip: { id: string; name: st
     return (
       <LinkBox
         title={withNames(t("Invitation for {name}"), { name: shown.person.name })}
-        from="ownerBack"
         link={shown.join}
         message={tt("Your way back into {title}: open this link, then create a new passkey.", { title: trip.name })}
         scan
-        onDone={() => {
-          setShown(null);
-          setAsking(false);
-        }}
+        onDone={onClose}
       >
         <p>
           {withNames(
@@ -207,24 +201,9 @@ export function OwnerRecovery({ trip, children }: { trip: { id: string; name: st
         </p>
       </LinkBox>
     );
-  if (!asking)
-    return (
-      <>
-        <button type="button" className="btn" id="ownerBack" onClick={() => setAsking(true)}>
-          {t("The owner can’t get in…")}
-        </button>
-        {children}
-      </>
-    );
   return (
     <>
-      <ConfirmBox
-        yes={t("Make the invitation")}
-        busy={busy}
-        from="ownerBack"
-        onYes={make}
-        onNo={() => setAsking(false)}
-      >
+      <ConfirmBox yes={t("Make the invitation")} busy={busy} onYes={make} onNo={onClose}>
         {withNames(
           t(
             "You get an invitation for the owner of “{title}”. With it they create a new passkey; their old ones stop working and their other devices are signed out. The trip’s history shows that you made it.",
@@ -233,7 +212,6 @@ export function OwnerRecovery({ trip, children }: { trip: { id: string; name: st
         )}
       </ConfirmBox>
       <Wrong text={problem} />
-      {children}
     </>
   );
 }

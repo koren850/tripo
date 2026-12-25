@@ -67,6 +67,18 @@ test("commands and files named in the docs exist", () => {
   assert.deepEqual(wrong, []);
 });
 
+test("files named in the code exist", () => {
+  const FILE =
+    /(?<![\w./@~:-])(?:docs|lib|scripts|static|test|translations|web|worker)\/[\w./-]*\w\.(?:js|mjs|tsx?|css|sh|md|json|svg|html|bin)\b/g;
+  const wrong = [];
+  for (const f of files.filter((f) => /\.(m?js|tsx?|css|sh|jsonc?|ya?ml|html)$/.test(f)))
+    for (const [path] of read(f).matchAll(FILE))
+      // (The app's files name each other from web/src.)
+      if (!existsSync(join(root, path)) && !(f.startsWith("web/") && existsSync(join(root, "web/src", path))))
+        wrong.push(`${f}: ${path}`);
+  assert.deepEqual(wrong, []);
+});
+
 test("the pictures in the docs are the ones npm run screenshots takes, no more and no fewer", () => {
   const shown = new Set(
     docs.flatMap((f) => [...read(f).matchAll(/="(?:docs\/)?shots\/([\w-]+)\.(?:webp|gif)"/g)].map((m) => m[1])),

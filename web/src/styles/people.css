@@ -220,6 +220,15 @@
 .devs li {
   flex-wrap: wrap;
 }
+/* an assistant: its two buttons stay together, and go below its name where the name would have too little room */
+#assistants .dname {
+  flex-basis: 9em;
+}
+.devbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
 .people .devs + .btn {
   margin-top: var(--s-3);
 }

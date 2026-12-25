@@ -116,7 +116,7 @@ export function Assistants({
               </ConfirmBox>
             )}
             {ask?.id !== p.id && (
-              <>
+              <span className="devbtns">
                 <button
                   type="button"
                   className="btn small-btn"
@@ -135,7 +135,7 @@ export function Assistants({
                 >
                   {t("Remove…")}
                 </button>
-              </>
+              </span>
             )}
           </li>
         ))}

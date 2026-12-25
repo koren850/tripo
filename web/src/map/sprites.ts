@@ -62,6 +62,16 @@ export function sprite(look: PinLook, onReady: () => void): Sprite {
   return made;
 }
 
+/** Make them all anew: when the browser's graphics start again, the canvases that were there are empty. */
+export const forgetSprites = () => sprites.clear();
+/** Whether one that was ready is empty now. (Its middle is always painted.) */
+export function spritesLost() {
+  const canvas = [...sprites.values()].find((made) => made.ready)?.image;
+  if (!(canvas instanceof HTMLCanvasElement)) return false;
+  const mid = canvas.width / 2;
+  return !canvas.getContext("2d")?.getImageData(mid, mid, 1, 1).data[3];
+}
+
 /** A dot, for a place that has no room for a pin: a thin shadow, a ring, and the colour in it. */
 export function drawDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, ring: string) {
   const disc = (radius: number, fill: string) => {

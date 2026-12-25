@@ -135,6 +135,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
         {t("Booking link")}
         <input
           id="f-bookurl"
+          dir="ltr"
           maxLength={2000}
           value={form.bookUrl}
           aria-invalid={wrong}

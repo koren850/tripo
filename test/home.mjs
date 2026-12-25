@@ -715,7 +715,10 @@ await H.ctx.unroute(`**/api/trips/${copyAt.id}`);
 /* ---------- the owner who can't get in, the host's security ---------- */
 await more(one.id);
 await H.clickText(".tmenu button", /can’t get in/);
-await H.clickText(".pdialog button", /can’t get in/);
+ok(
+  "what the menu leads to is read out: the focus is in the new question",
+  await H.until(() => document.activeElement?.textContent === "Cancel" && !!document.activeElement.closest(".rollbox")),
+);
 await H.clickText(".pdialog button", /Make the invitation/);
 ok(
   "the host makes an invitation for an owner who lost their passkey",

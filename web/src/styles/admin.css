@@ -206,7 +206,7 @@ select.small-btn {
 /* statistics */
 .stats .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); /* (room for "забронировать") */
   gap: var(--s-2);
   margin: var(--s-2) 0 var(--s-3);
 }

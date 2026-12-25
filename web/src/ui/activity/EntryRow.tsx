@@ -167,14 +167,17 @@ function Restore({
   if (offer === "is back") return <p className="small anote">{t("It’s back")}</p>;
   if (offer === "current") return <p className="small anote">{t("Current version")}</p>;
   const isDeleted = offer === "bring back";
-  // In a list of the same buttons a screen reader has to hear which one this is.
+  // In a list of the same buttons a screen reader has to hear which one this is. The name starts with the words on the
+  // button, because that is what people say who control their phone by voice.
   const what = { name: subject, when: when(entry.at) };
   return (
     <button
       type="button"
       className="btn small-btn"
       disabled={busy}
-      aria-label={isDeleted ? t("Bring back {name}, deleted {when}", what) : t("Restore {name}, {when}", what)}
+      aria-label={
+        isDeleted ? t("Bring it back: {name}, deleted {when}", what) : t("Restore this version: {name}, {when}", what)
+      }
       onClick={onRestore}
     >
       <Icon n="undo" size={15} /> {isDeleted ? t("Bring it back") : t("Restore this version")}

@@ -1085,6 +1085,21 @@
 .stickygo .btn.big {
   margin-top: 0;
 }
+/* A very low screen: the bar can't stand higher than where the choices begin, so what is above them takes less room. */
+@media (max-height: 359px) {
+  .homebar {
+    padding: 0;
+  }
+  .stepbar {
+    margin-bottom: 0;
+  }
+  .step h1 {
+    margin-bottom: var(--s-1);
+  }
+  .stickygo {
+    margin-top: var(--s-4);
+  }
+}
 
 /* step 4: the trip as it will look */
 .preview {

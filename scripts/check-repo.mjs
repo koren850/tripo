@@ -23,9 +23,9 @@ const IMAGES = new Set([
   // removed again, and their address is replaced by an invented one
   "docs/shots/add-place-still.webp 17651458710fe761704909162334622a52a9c725",
   "docs/shots/add-place.webp 5fa94a37d0ca237790c37dfaa9cdb9001c2f4324",
-  "docs/shots/claude-still.webp b98019bfe1eff21c22ef8e0172b70c5210ed1ffa",
-  "docs/shots/claude.webp 4d74c07d1b5ea5b453302f61a45ba42ba646cefd",
-  "docs/shots/code-phone.webp 7fec4e0443333476a3041e3707a94e58dec72d96",
+  "docs/shots/claude-still.webp adc2586d1730e2dc6a3834ea63c54e30c65edfed",
+  "docs/shots/claude.webp 5075fb2ef5acb4f184048b19428c6d9a43babec2",
+  "docs/shots/code-phone.webp dc3ecbdc477b16c498995dd4bf25d34baed37e8c",
   "docs/shots/filters-phone.webp 114695195754de1c460cc7b6616798b4e0727e63",
   "docs/shots/first-trip-still.webp e2b79e6edd04037284db7b9817c78ce0675ecd6b",
   "docs/shots/first-trip.webp a71d924e24cf449b84290abc843dd668c7f512bd",
@@ -66,6 +66,9 @@ const IMAGES = new Set([
   "static/icon-maskable-512.png 954070361df81a9e97e9505970c3d78a05c66a3c",
   "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
   // earlier ones, still in the history
+  "docs/shots/claude-still.webp b98019bfe1eff21c22ef8e0172b70c5210ed1ffa",
+  "docs/shots/claude.webp 4d74c07d1b5ea5b453302f61a45ba42ba646cefd",
+  "docs/shots/code-phone.webp 7fec4e0443333476a3041e3707a94e58dec72d96",
   "docs/shots/hike-phone.webp 0deb4de8230257f94b5a285eed495c3e76470353",
   "docs/shots/hike-place.webp 377033185900573712a4c8411130653dba6ad0c1",
   "docs/shots/home-phone.webp 659d1908a4d9144be617a581a8570207f5bca20e",

@@ -438,6 +438,12 @@
   flex: 1;
   min-height: 110px;
 }
+/* a very low screen: Save is there without scrolling */
+@media (max-height: 359px) {
+  .briefedit textarea {
+    min-height: 76px;
+  }
+}
 .briefedit textarea:focus-visible {
   outline-offset: -2px; /* (it begins at the very top of the panel) */
 }
