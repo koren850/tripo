@@ -57,8 +57,8 @@ You need [Node.js](https://nodejs.org) 22.19 or newer, [git](https://git-scm.com
 1. **Open a terminal.** Mac: the app *Terminal*. Windows: *Command Prompt* (PowerShell may refuse `npm`). Linux: any terminal.
 2. **Type these lines,** each followed by Enter:
    ```sh
-   git clone https://github.com/koren850/tripopotamus.git
-   cd tripopotamus
+   git clone https://github.com/koren850/tripo.git
+   cd tripo
    npm run demo
    ```
    The first time it also fetches what it needs, which takes some minutes.
@@ -84,13 +84,13 @@ Changing it later means signing everyone in again.
 **With the button.** You also need a free [GitHub](https://github.com/signup) account, where your copy of the code will live.
 You type no commands.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koren850/tripopotamus)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koren850/tripo)
 
 Press it and sign in. Cloudflare asks for a name, and for `SETUP_SECRET`: let your password manager make a password of 20
 characters or more, and keep it there. Press *Create and deploy*. After some minutes you see your address, like
 `https://<name>.<you>.workers.dev`.
 
-**Or from your computer,** in the `tripopotamus` folder from above:
+**Or from your computer,** in the `tripo` folder from above:
 ```sh
 npm run setup
 ```
@@ -259,7 +259,7 @@ Every message and what to do is in [one table](docs/NEW-TRIP.md#when-something-g
 - **The new address doesn't open.** It needs a few minutes the first time.
 - **It asks for a passkey a second time.** That is right: one is for the site, and each trip has its own.
 
-Not there? [Open an issue](https://github.com/koren850/tripopotamus/issues), without names, links or pictures of a real
+Not there? [Open an issue](https://github.com/koren850/tripo/issues), without names, links or pictures of a real
 trip.
 
 ## All guides

@@ -20,8 +20,8 @@ and a GitHub account, and no command line.
 
 **B. From your computer.** You need a Cloudflare account, [Node.js](https://nodejs.org) 22.19 or newer, and git.
 ```sh
-git clone https://github.com/koren850/tripopotamus.git
-cd tripopotamus
+git clone https://github.com/koren850/tripo.git
+cd tripo
 npm run setup
 ```
 (Terminal? On a Mac the app *Terminal*, on Windows *Command Prompt*.) What it does, one after another:
