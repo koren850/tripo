@@ -8,7 +8,7 @@ export const LOOKUPS = 10;
 const HITS = 3; // for each name
 const MAX_WORDS = 200; // characters
 const PROBLEMS = {
-  busy: "the search service asked to slow down: wait a minute, then ask for these again",
+  busy: "too many searches at once, or the search service asked to slow down: wait a minute, then ask for these again",
   failed: "the search service can't be reached now: try again later, or take the position from an official source",
 };
 

@@ -48,10 +48,12 @@ const made = await rpc("create_trip", {
 });
 ok("a trip from one call", !made.isError, made.isError ? made.text : "");
 await H.p.reload();
-ok("it is among the admin's trips", await H.says(".adminpart .tlines", "Lisbon with friends"));
 ok("the assistant says what it did", await H.says("#siteAssistant li", "1 trip made"));
-ok("the log too", await H.says(".adminpart:has(#addPasskey)", "An assistant made a trip"));
 await shot(H, "3-made");
+await H.click('.adminnav a[href="/#host"]');
+ok("it is among the admin's trips", await H.says(".adminpart .tlines", "Lisbon with friends"));
+ok("the log too", await H.says(".loglines", "An assistant made a trip"));
+await H.click('.adminnav a[href="/#host/access"]');
 
 const all = H.p.getByRole("checkbox", { name: "Also the trips it didn’t make" });
 ok("by itself it can't use a trip that is there already", (await rpc("list_places", { trip: other.slug })).isError);
@@ -65,7 +67,7 @@ await O.click("#tripBtn2");
 await O.click("#peopleBtn");
 ok(
   "the trip's owner sees it, and whose it is",
-  await O.says("#assistants li", "connected by the admin, for the whole site"),
+  await O.says("#assistants li", "set up by the admin, for the whole site"),
 );
 ok("without a button for an address", !(await O.count('[id^="address-"]')));
 await O.click('[id^="remove-"]');

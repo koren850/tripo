@@ -4,6 +4,7 @@ import { BRAND } from "../lib/brand.js";
 import { isBusy, photonUrl, placesFound } from "../lib/photon.js";
 
 const SPACE_MS = 1000; // between two questions
+const LONGEST_MS = 15_000; // to wait for a turn: a whole call of find_on_map fits, a pile of calls does not
 const REST_MS = 60_000;
 const WAIT_MS = 10_000;
 // In memory, for all trips that this copy of the Worker looks after.
@@ -18,6 +19,7 @@ let restUntil = 0;
  */
 export async function findPlaces(words, o = {}) {
   const wait = nextAt - Date.now();
+  if (wait > LONGEST_MS) return { problem: "busy" }; // without taking a turn, so that the queue stays short
   nextAt = Math.max(nextAt, Date.now()) + SPACE_MS;
   if (wait > 0) await new Promise((done) => setTimeout(done, wait));
   if (Date.now() < restUntil) return { problem: "busy" };
