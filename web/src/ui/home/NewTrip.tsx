@@ -15,7 +15,8 @@ import { Step } from "./Step";
 import { dates, dayAfter, daysBetween, today } from "./when";
 
 /** What was typed so far. style: the template (lib/presets.js). named: they typed the name themselves, so it isn't suggested
- *  any more. forOther: someone else will own the trip. */
+ *  any more. forOther: someone else will own the trip. color: its card's, by chance, chosen once: the one on the last step is
+ *  the one that is saved. */
 type Draft = {
   place?: Found;
   start: string;
@@ -25,14 +26,16 @@ type Draft = {
   named?: boolean;
   owner: string;
   forOther?: boolean;
+  color?: string;
 };
 const KEY = "tm-new"; // where it is kept, in sessionStorage
 const EMPTY: Draft = { start: "", end: "", style: "city", name: "", owner: "" };
 const read = (): Draft => {
+  const empty = { ...EMPTY, color: COLORS[Math.floor(Math.random() * COLORS.length)] };
   try {
-    return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(KEY) || "{}") };
+    return { ...empty, ...JSON.parse(sessionStorage.getItem(KEY) || "{}") };
   } catch {
-    return EMPTY;
+    return empty;
   }
 };
 /** Whether an earlier step wrote something down: not after the trip was made. (Yes, when the browser keeps nothing.) */
@@ -65,7 +68,7 @@ export function planOf(d: Draft): Plan {
       owner: d.owner.trim(),
       config: {
         ...preset,
-        color: colorFor(name), // a look of its own for each trip, without asking
+        color: d.color || colorFor(name), // a look of its own for each trip, without asking
         ...(d.place ? { city: d.place.name.slice(0, 60), ...areaOf(d.place, preset.travel === "drive") } : {}),
         ...(d.start ? { start: d.start } : {}),
         ...(d.end ? { end: d.end } : {}),
@@ -313,7 +316,7 @@ function NameStep({ draft, set, onBack, onReady }: StepProps & { onReady: (final
         }}
       >
         <div className="preview">
-          <Scene kind={draft.style} color={colorFor(name.trim())} />
+          <Scene kind={draft.style} color={draft.color || colorFor(name.trim())} />
           <div>
             <b>
               <bdi>{name.trim() || t("Trip name")}</bdi>

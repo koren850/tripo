@@ -2,7 +2,7 @@
 // history or (owners) the settings, and the way to the other trips.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
-import { useGroup } from "../../lib/roster";
+import { mayEdit, useGroup } from "../../lib/roster";
 import { useT } from "../../i18n";
 import { Icon, type IconName } from "../icons";
 
@@ -98,6 +98,8 @@ export function TripMenu() {
       <div className="menu" id="tripMenu" hidden={!open}>
         {item("homeBtn", "home", t("Where I stay"), () => {
           if (homeId && s().places.has(homeId)) s().openDetail(homeId);
+          else if (mayEdit(role) && s().status === "active")
+            s().openForm(null, "stay"); // none yet: add it
           else dispatchEvent(new Event("map:home"));
         })}
         {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}

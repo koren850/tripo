@@ -337,6 +337,12 @@ ok(
 await H.click(".btn.big");
 await H.has("#newname");
 ok("a name is suggested", (await H.p.inputValue("#newname")) === "Vila Exemplo 2030", await H.p.inputValue("#newname"));
+const cardColor = () =>
+  H.p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector(".preview .scene")).getAttribute("style"));
+const chosen = await cardColor();
+await H.p.fill("#newname", "Another name altogether");
+ok("the card keeps its colour while the name is typed", (await cardColor()) === chosen, chosen);
+await H.p.fill("#newname", "Vila Exemplo 2030");
 await H.p.fill("#newowner", "Nora");
 await H.click(".btn.big");
 ok("the trip is made, and the last step is the owner's passkey", await H.has(".pkcard"), await errorText(H));
@@ -373,7 +379,8 @@ ok(
     cfg.preset === "nature" &&
     cfg.mapStyle === "topo" &&
     !!cfg.categories.trail &&
-    /^#/.test(cfg.color),
+    /^#/.test(cfg.color) &&
+    chosen.includes(cfg.color),
   JSON.stringify(cfg).slice(0, 200),
 );
 ok(
@@ -462,6 +469,10 @@ await H.clickText("#starter button", /Invite the others/);
 ok("a first step leads to where it is done", await H.has("#invitePerson"));
 await H.back();
 ok("Back from a first step leads to the list again", await H.has("#starter"));
+ok(
+  "looking at the people is not yet an invitation",
+  (await H.count("#starter .ok")) === 2 && !/Invite/.test((await H.texts("#starter .ok")).join()),
+);
 
 /* ---------- answers that get lost while a trip is made ---------- */
 const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);
@@ -883,8 +894,69 @@ ok(
   await H.has("#starter"),
   `${H.p.url()} ${(await H.p.evaluate(() => document.body.innerText)).slice(0, 500)}`,
 );
+await H.live();
+ok(
+  "its first step is to choose where it goes",
+  /Choose where you’re going/.test((await H.texts("#starter li"))[0]) && !(await H.count("#starter .ok")),
+  (await H.texts("#starter li")).join(" | "),
+);
+// typed in the settings and not chosen: the map still shows the whole world, and it says so
+await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`);
+await H.click("#at-trip");
+await H.p.fill("#tripSettings .destq", "Vila Exemplo");
+await H.click("#tripSave");
+ok("a place that was only typed: it says that the map has no area", await H.says("#mapStays", "whole world"));
+await H.clickText("#mapStays button", /Choose where/);
+await H.has("#areaForm .destq");
+ok("the place is there to search for", (await H.p.inputValue(".destq")) === "Vila Exemplo");
+await H.p.fill(".destq", "Vila Exempl");
+await H.clickText(".destgo", /Search for “Vila Exempl”/);
+await H.clickText(".destlist button", /Vila Exemplo/);
+ok(
+  "the first place is saved at once, and the map goes there",
+  (await H.has(".areafig")) &&
+    !(await H.count("#areaSave")) &&
+    (await H.until(() => Math.abs(/** @type {any} */ (window).__map?.getCenter().lat - 38.71) < 0.5)),
+  JSON.stringify(await H.p.evaluate(() => /** @type {any} */ (window).__map?.getCenter())),
+);
+await H.toList();
+ok(
+  "the first step is ticked, and stays in the list",
+  await H.until(() => /Choose where/.test(document.querySelector("#starter .ok")?.textContent || "")),
+  (await H.texts("#starter li")).join(" | "),
+);
+// Name and dates: another place, with the map
+await H.click("#adminBtn");
+await H.click("#at-trip");
+await H.p.fill("#tripSettings .destq", "Vila");
+await H.p.keyboard.press("Enter");
+await H.clickText("#tripSettings .destlist button", /Vila Exemplo/);
+ok("a place that is chosen in Name and dates offers to move the map", await H.has("#moveMap input:checked"));
+await H.click("#tripSave");
+ok("and the bar with Save goes when it is saved", (await H.gone("#tripSave")) && !(await H.count("#mapStays")));
+await H.click("#back");
+await H.click("#at-langs");
+await H.has('#langsReady [data-lang="sk"]');
+await H.p.focus('#langsReady [data-lang="sk"]');
+await H.p.keyboard.press("Enter");
+ok(
+  "one press adds a ready-made language, which moves to those of the trip and keeps the focus",
+  (await H.until(() => document.activeElement?.id === "lang-sk")) &&
+    (await H.says("#langsHere", "Slovenčina")) &&
+    !(await H.count('#langsReady [data-lang="sk"]')),
+  await H.text(".langs"),
+);
+await H.click("#back");
+await H.toList();
 const emptyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;
 await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`);
+ok(
+  "the host finds “Archive or delete” in the settings, and is asked once before it archives",
+  (await H.has(".rows #at-danger")) &&
+    (await H.click("#at-danger"), await H.click("#archiveBtn"), await H.says(".admin .rollbox", "nobody can change")),
+);
+await H.clickText(".admin .rollbox button", /Cancel/);
+await H.click("#back");
 ok(
   "the settings of an empty trip open",
   await H.has("#at-import"),

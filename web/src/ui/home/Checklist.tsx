@@ -1,7 +1,8 @@
-// The first steps of a new trip, on top of its list for the owner who made it on this phone: a stay, three places, the
-// others, the map for offline use. Each ticks itself off; it goes away when all are done or the person closes it.
+// The first steps of a new trip, on top of its list for the owner who made it on this phone: where it goes (when that was
+// left open), a stay, three places, the others, the map for offline use. Each ticks itself off; it goes away when all are done or the person closes it.
 import { useEffect, useState } from "react";
 import { local } from "../../data/here";
+import { rawTripConfig } from "../../data/sync";
 import { useApp } from "../../data/store";
 import { isStay } from "../../lib/places";
 import { useSavedMap } from "../../map/savedMapState";
@@ -26,7 +27,13 @@ export function Checklist() {
   const others = useApp((s) => s.roster.length > 1);
   const saved = useSavedMap((s) => s.saved?.state === "saved");
   const area = useApp((s) => !!s.trip.offline || s.places.size > 0);
-  const [asked, setAsked] = useState(() => local.get("asked") === "1"); // an invitation takes time: opening People counts
+  const invited = local.get("invited") === "1"; // a group link was made here (people/Invite.tsx), and nobody has used it yet
+  const settled = useApp((s) => !!s.trip && !!rawTripConfig().bounds); // the map has an area
+  // Made without a destination: then that is the first step, and it stays in the list when it is done.
+  const [open] = useState(() => !settled || local.get("nowhere") === "1");
+  useEffect(() => {
+    if (open) local.set("nowhere", "1");
+  }, [open]);
   const list = [...places.values()];
   const spots = list.filter((p) => !isStay(p)).length;
   const s = useApp.getState();
@@ -35,21 +42,16 @@ export function Checklist() {
     useApp.setState({ startOff: true });
   };
   const steps: [boolean, string, () => void][] = [
+    ...(open
+      ? [[settled, t("Choose where you’re going"), () => s.openAdmin("area", "list")] as [boolean, string, () => void]]
+      : []),
     [list.some(isStay), t("Add where you stay"), () => s.openForm(null, "stay")],
     [
       spots >= 3,
       spots && spots < 3 ? t("Add three places ({n} so far)", { n: spots }) : t("Add three places"),
       () => s.openForm(null),
     ],
-    [
-      others || asked,
-      t("Invite the others"),
-      () => {
-        local.set("asked", "1");
-        setAsked(true);
-        s.openPeople("list");
-      },
-    ],
+    [others || invited, t("Invite the others"), () => s.openPeople("list")],
     ...(area && "caches" in window
       ? [[saved, t("Save the map on this phone"), () => s.openAdmin("area", "list")] as [boolean, string, () => void]]
       : []),

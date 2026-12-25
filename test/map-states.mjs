@@ -2,6 +2,7 @@
 // moves, an answer that comes too late, midnight, a phone in another time zone, a drawing context that is lost.
 //   test/local.sh map-states
 import {
+  addPerson,
   browser,
   done,
   emptyTrip,
@@ -385,9 +386,19 @@ ok(
 );
 await N.click("#menuBtn");
 await N.click("#homeBtn");
-const none = await rest(N);
 ok(
-  "“Where I stay” without any: the places, not a spot in the desert",
+  "“Where I stay” without any: the form to add one",
+  await N.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "stay"),
+);
+await N.toList();
+const { id: guest } = await addPerson(bare, "Vic", "viewer");
+const V = await open(bare, guest, { ...PHONE, cards: 3 });
+await V.click("#menuBtn");
+await V.click("#homeBtn");
+const none = await rest(V);
+await V.ctx.close();
+ok(
+  "“Where I stay” without any, for who can't add one: the places, not a spot in the desert",
   Math.abs(none.lat - 38.72) < 0.2,
   JSON.stringify(none),
 );

@@ -5,7 +5,7 @@ import { EN, setLang, useT } from "../../i18n";
 import { READY_MADE } from "../../i18n/packs";
 
 /** A language's name in itself: "Slovenčina". */
-function ownName(code: string) {
+export function ownName(code: string) {
   try {
     const name = new Intl.DisplayNames([code], { type: "language" }).of(code) || code;
     return name[0].toLocaleUpperCase(code) + name.slice(1);
