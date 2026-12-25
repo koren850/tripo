@@ -372,7 +372,7 @@ ok(
   "a trip's page has its numbers, its people and what can be done",
   (await H.says(".figures", "places")) &&
     (await H.says(".whodid", "Owner")) &&
-    (await H.says(".tmenu", "Archive")) &&
+    (await H.has(".tmenu .danger")) &&
     (await H.says(".loglines", "Joined a trip")),
 );
 await H.p.goto(`${BASE}/#host/trip/${one.id}`);

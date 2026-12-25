@@ -80,6 +80,12 @@ export function ShowAll({ n, of, onShow }: { n: number; of: string; onShow: () =
   );
 }
 
+/** What is said after a line's words: the trip, the person. ("replaced 2" is how many passkeys, for programs.) */
+function detailOf({ detail }: LogRow, about?: string) {
+  if (!detail || /^replaced \d+$/.test(detail) || detail === about) return null;
+  return about && detail.startsWith(`${about}: `) ? detail.slice(about.length + 2) : detail;
+}
+
 /** Lines of the site's log. nameOf: what a trip is called now, for a link to its page; undefined for one that is gone.
  *  about: the name of the trip that all of them are about, which needn't be said again. */
 export function LogLines({
@@ -96,7 +102,7 @@ export function LogLines({
     <ul className="devs loglines">
       {rows.map((row) => {
         const isThere = !!row.trip_id && !!nameOf?.(row.trip_id);
-        const detail = /^replaced \d+$/.test(row.detail || "") || row.detail === about ? null : row.detail; // how many passkeys: for programs
+        const detail = detailOf(row, about);
         return (
           <li key={row.id} id={`log-${row.id}`} tabIndex={-1}>
             <span className="dname">
