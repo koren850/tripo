@@ -49,7 +49,7 @@ Routes* → *Add*. Do it now, before the first passkey.
 2. Paste the setup secret, press **Continue**.
 3. Press **Create your passkey**.
 
-**You should see:** a button, **Make your first trip**. From now on your passkey opens this page, and no page for visitors links
+**You should see:** a button, **Make your first trip**. (Claude can do that too: [how](GUIDE.md#make-a-trip-with-claude).) From now on your passkey opens this page, and no page for visitors links
 to it: bookmark it.
 
 <p align="center">

@@ -53,6 +53,12 @@ export const isHost = ({ id }) => id === HOST.id;
  */
 export const everyone = (db) => /** @type {Person[]} */ (db.all("SELECT * FROM people ORDER BY created_at, id"));
 
+/** Whether this assistant came through the site's own connector (worker/mcp/site.js), which has no address in the trip. Its
+ *  row is made by site-assistant.js. @param {string} id */
+export const isSiteAssistant = (id) => id.startsWith(SITE_ASSISTANT);
+/** How the ids of those people begin; other ids are UUIDs. */
+export const SITE_ASSISTANT = "site-";
+
 /* ---------- who may ---------- */
 /**
  * For what only an owner may do. Call it in the same synchronous stretch as the change (after reading the request): it
@@ -109,12 +115,22 @@ const RESERVED = ["import", "host", "assistant", "claude"]; // the history uses 
  * @returns {{name: string} | Failure}
  */
 export function checkName(db, name, { role, except } = {}) {
+  const checked = tidyName(name, role);
+  if ("error" in checked) return checked;
+  return isNameTaken(db, checked.name, except) ? fail("exists", "someone here already has this name") : checked;
+}
+/**
+ * A name as it is stored, or why nobody can be called that.
+ * @param {unknown} name @param {string} [role]
+ * @returns {{name: string} | Failure}
+ */
+export function tidyName(name, role) {
   const tidy = typeof name === "string" ? name.normalize("NFC").trim().replace(/ +/g, " ") : "";
   if (!NAME.test(tidy) || !/[\p{L}\p{N}]/u.test(tidy))
     return fail("invalid_field", "name: 1 to 40 letters, numbers, spaces or . ' -");
   if (role !== "assistant" && RESERVED.includes(tidy.toLowerCase()))
     return fail("invalid_field", "name: choose another one");
-  return isNameTaken(db, tidy, except) ? fail("exists", "someone here already has this name") : { name: tidy };
+  return { name: tidy };
 }
 /**
  * Whether someone on the trip has this name.
@@ -163,19 +179,31 @@ export function listPeople(db, forOwner, now) {
     owner_until: p.owner_until, // set: is to be an owner, once the passkey is there
     passkeys: keys.find((k) => k.person_id === p.id)?.n || 0,
     ...(p.role === "assistant" ? { connected: !!p.token_hash, last_used: assistantLastUsed(db, p.id) } : {}),
+    ...(isSiteAssistant(p.id) ? { site: true } : {}), // comes through the site's connector
     invite: invites.find((i) => i.person_id === p.id) || null,
     devices: sessions.filter((s) => s.person_id === p.id).map(({ person_id, ...s }) => s),
   }));
 }
 
 /**
- * Add someone. role "owner": a viewer who becomes an owner by creating a passkey. tokenHash: an assistant's.
- * @param {DB} db @param {{by: Who, now: number, name: unknown, role: unknown, lang?: unknown, maxDevices?: unknown, tokenHash?: string, action?: string}} o
+ * Add someone. role "owner": a viewer who becomes an owner by creating a passkey. tokenHash: an assistant's. id: one that is
+ * known already.
+ * @param {DB} db @param {{by: Who, now: number, name: unknown, role: unknown, lang?: unknown, maxDevices?: unknown, tokenHash?: string, action?: string, id?: string}} o
  * @returns {Person | Failure}
  */
 export function addPerson(
   db,
-  { by, now, name, role, lang = "en", maxDevices = LIMITS.devices.default, tokenHash, action = "invite" },
+  {
+    by,
+    now,
+    name,
+    role,
+    lang = "en",
+    maxDevices = LIMITS.devices.default,
+    tokenHash,
+    action = "invite",
+    id = crypto.randomUUID(),
+  },
 ) {
   if (typeof role !== "string" || !ROLES.includes(/** @type {Role} */ (role)))
     return fail("invalid_argument", `role: one of ${ROLES.join(", ")}`);
@@ -183,7 +211,6 @@ export function addPerson(
   if (wrong) return wrong;
   const checked = checkName(db, name, { role });
   if ("error" in checked) return checked;
-  const id = crypto.randomUUID();
   const isOwner = role === "owner";
   return db.tx(() => {
     db.run(
@@ -329,7 +356,8 @@ export function restorePerson(db, { by, now, id }) {
 
 /* ---------- assistants ---------- */
 /**
- * A new connector token for an assistant; the old one stops working.
+ * A new connector token for an assistant; the old one stops working. One that comes through the site's connector gets no
+ * token here: it is let in again (after signing everyone out, or when it was removed and came back).
  * @param {DB} db @param {{by: Who, now: number, id: string, tokenHash: string}} o
  * @returns {{ok: true} | Failure}
  */
@@ -338,7 +366,7 @@ export function renewAssistant(db, { by, now, id, tokenHash }) {
   if (!person) return fail("not_found");
   if (person.role !== "assistant") return fail("invalid_argument", "not an assistant");
   return db.tx(() => {
-    db.run("UPDATE people SET token_hash = ? WHERE id = ?", tokenHash, id);
+    db.run("UPDATE people SET token_hash = ? WHERE id = ?", isSiteAssistant(id) ? id : tokenHash, id);
     setAssistantLastUsed(db, id, null);
     logAccess(db, { now, by, action: "new-link", person });
     return { ok: true };

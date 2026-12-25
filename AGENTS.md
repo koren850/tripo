@@ -16,6 +16,7 @@ map style).
 5. `docs/TESTING.md` (tests), `docs/OPERATIONS.md` (running a site, limits), `docs/SECURITY.md`, `PRIVACY.md`.
 
 ## Working on a trip's data
+- A new trip from scratch: `create_trip`, in the connector of the whole site (`docs/CONNECTOR.md`).
 - Through the trip's connector (MCP: `<site>/mcp/<token>`), or
   `node scripts/mcp.mjs <site> <token file> <tool> '<json>'`. Every change is then checked, logged and can be undone.
   Call `get_instructions` first: it gives the place schema, **this trip's** categories, tags and fields, and the

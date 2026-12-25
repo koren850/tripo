@@ -35,6 +35,9 @@ How to connect one: [GUIDE.md](GUIDE.md#connect-claude). Its address is `https:/
 - It can read the trip and add and change places and the trip info. An owner can also allow it to delete places, and to
   change settings and translations. It never manages people, invitations or passkeys.
 - It works on one trip. Its changes are in the history under its name, and can be undone.
+- One for the whole site makes trips too. The host connects it: **Admin** → **Connect Claude**. By itself it sees only the
+  trips it made; **Also the trips it didn’t make** lets it work on all of them. In each trip it is one of the assistants
+  under **People**, where the owner can remove it. Setting a new setup secret ends all of these.
 - **People** shows when its address was last used. Leaked? **New address…**: the old one stops working at once.
 
 **From a terminal,** for bulk work: save the address or the token in a file of its own, outside this folder, and
@@ -51,6 +54,12 @@ An assistant can add photos only from Wikimedia Commons, with their author and l
 Worker's variable `PHOTO_HOSTS`, e.g. `images.example.org, *.example.net`. For those the assistant must send the
 `credit` itself, so add only sites whose photos you may use.
 
+### The place search
+The app and the connector look places up with [Photon](https://photon.komoot.io), a free service for light use. In the
+app each phone asks it. For an assistant the Worker asks, one name a second, and stops for a minute when Photon is busy. When
+more than 15 seconds of names are waiting already, it answers at once that it is busy.
+For your own Photon server set the variable `PHOTON_URL` (for the Worker) and `GEOCODER` in `lib/geo.js` (for the app).
+
 ## Settings of the Worker
 Variables of the Worker on Cloudflare. On your computer they stand in the file `.dev.vars`.
 
@@ -58,6 +67,7 @@ Variables of the Worker on Cloudflare. On your computer they stand in the file `
 |---|---|---|---|
 | `SETUP_SECRET` | yes | Opens `/setup` once, for one passkey. At least 20 characters; with fewer, setup stays closed | `npm run setup`, or [by hand](NEW-TRIP.md#a-new-setup-secret) |
 | `PHOTO_HOSTS` | no | More sites that assistants may take photos from ([above](#photos-from-other-sites)) | `npx wrangler secret put PHOTO_HOSTS`. (A plain variable from the dashboard is removed by the next `npm run deploy`) |
+| `PHOTON_URL` | no | The address of another Photon server ([above](#the-place-search)), e.g. `https://photon.example.org/api/` | `npx wrangler secret put PHOTON_URL` |
 | `PUBLIC_HOME` | no | `yes`: search engines may list the page at the site's address ([below](#letting-search-engines-find-your-site)) | `npx wrangler secret put PUBLIC_HOME` |
 
 Everything else is a setting of a trip, in the app: [the list](CONTRACTS.md#settings).

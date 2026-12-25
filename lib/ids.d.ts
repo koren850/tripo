@@ -19,6 +19,10 @@ export const OP_ID: RegExp;
 export const BLOB_ID: RegExp;
 /** "<tripId>~<secret>" (invitations, session cookies, assistants' tokens) → {tripId, secret}, or null. */
 export function parseToken(token: unknown): { tripId: string; secret: string } | null;
+/** The secret of the token of an assistant of the whole site, "site~<secret>", or null. */
+export function parseSiteToken(token: unknown): string | null;
+/** The token of an assistant of the whole site. */
+export function siteToken(secret: string): string;
 /** The cookie of one trip. __Host- : only over https, only for this address, for all of its paths. */
 export function cookieName(tripId: string): string;
 /** The cookie of the site's host. */

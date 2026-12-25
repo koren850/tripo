@@ -14,6 +14,8 @@ that make the map good. It ends with a full worked example.
 | The **connector** (MCP), `<site>/mcp/<token>` | Claude, or any MCP client | Call `get_instructions` first: it returns the place schema, **this trip's** categories, sub-categories, tags and fields, and the research rules |
 | `node scripts/mcp.mjs <site> <token file> <tool> '<json>'` | scripts, and LLMs without MCP | the same tools; `--batch jobs.json` runs a list of `{tool, args}` |
 
+No trip yet? With [the connector of the site](CONNECTOR.md#the-connector-of-the-site) an assistant makes that too.
+
 An owner makes the connector's address under **People → Add an assistant…**. For what this page describes it also needs *change
 settings*, under People → *What assistants may also do*: turn that on for the setting up, and off again afterwards if
 you like.

@@ -5,6 +5,7 @@ import { tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { HostSecurity, type Host } from "../people";
 import { TripLine } from "./cards";
+import { SiteAssistant } from "./SiteAssistant";
 import { Step } from "./Step";
 import type { HomeItem } from "./useTrips";
 
@@ -84,6 +85,7 @@ export function Admin({
             </p>
           )}
         </section>
+        <SiteAssistant changed={host.reload} />
         <section className="adminpart">
           <h2>{t("Your access")}</h2>
           <HostSecurity host={host} />

@@ -8,6 +8,7 @@ import { ConfirmBox, LinkBox, Wrong, ago, useWork, withNames } from "./ui";
 
 /** Whether an assistant can get in, and when it last did. (An older server doesn't say when.) */
 function stateOf(p: Person) {
+  if (p.site) return p.connected ? tt("set up by the admin, for the whole site") : tt("it can’t get in");
   if (!p.connected) return tt("no address: it can’t get in");
   if (p.last_used === undefined) return tt("has an address");
   return p.last_used ? tt("last used {when}", { when: ago(p.last_used) }) : tt("not used yet");
@@ -50,6 +51,11 @@ export function Assistants({
       setAsk(null);
       setName("");
     }
+    changed();
+  };
+  /** One of the whole site keeps its address: the trip only says that it may come in. */
+  const letIn = async (p: Person) => {
+    await run(() => sure(keys, () => api.newToken(p.id)), t("Saved"));
     changed();
   };
   const remove = async (p: Person) => {
@@ -112,20 +118,29 @@ export function Assistants({
                 onYes={() => remove(p)}
                 onNo={() => setAsk(null)}
               >
-                {t("Its address stops working now. The places it added stay.")}
+                {p.site
+                  ? t("It can’t get into this trip any more. The places it added stay.")
+                  : t("Its address stops working now. The places it added stay.")}
               </ConfirmBox>
             )}
             {ask?.id !== p.id && (
               <span className="devbtns">
-                <button
-                  type="button"
-                  className="btn small-btn"
-                  id={`address-${p.id}`}
-                  aria-label={t("New address for {name}", { name: p.name })}
-                  onClick={() => setAsk({ id: p.id, what: "token" })}
-                >
-                  {t("New address…")}
-                </button>
+                {p.site && !p.connected && (
+                  <button type="button" className="btn small-btn" disabled={busy} onClick={() => letIn(p)}>
+                    {t("Let it in again")}
+                  </button>
+                )}
+                {!p.site && (
+                  <button
+                    type="button"
+                    className="btn small-btn"
+                    id={`address-${p.id}`}
+                    aria-label={t("New address for {name}", { name: p.name })}
+                    onClick={() => setAsk({ id: p.id, what: "token" })}
+                  >
+                    {t("New address…")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn small-btn danger"

@@ -211,6 +211,8 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
 - Nobody can delete the settings or the brief.
 - An owner whose session has not checked a passkey acts as a viewer (`actingRole`).
 - An editor's *create* or *set* must not bring back a deleted place, because undoing a delete is the owner's.
+- An assistant of the whole site (the host connects it) is in a trip an assistant like any other. It gets in when it first
+  uses the trip, and an owner can remove it ([more](CONNECTOR.md#the-connector-of-the-site)).
 - An assistant's token works only on `/mcp`: not as a cookie and not on `/join`. No other token or cookie works on
   `/mcp`. So an assistant never has more rights than an owner gave it. It never manages people, passkeys or invitations,
   and never deletes a trip.
@@ -291,7 +293,8 @@ What keeps a person signed in is the session of their device, never a link. How 
 from that (`worker/auth.js`, `worker/join.js`, `worker/passkeys.js`), so that another way can be added without changing
 the routes.
 
-**Tokens.** Invitations, session cookies and connector tokens look like `<tripId>~<secret>` (`parseToken`). Only the
+**Tokens.** Invitations, session cookies and connector tokens look like `<tripId>~<secret>` (`parseToken`);
+that of an assistant of the whole site is `site~<secret>` (`parseSiteToken`). Only the
 SHA-256 hash of the secret is stored, so a copy of the database lets nobody in. Each is shown once.
 
 ### Sessions and devices
@@ -379,7 +382,7 @@ Otherwise the answer is 403 `passkey_needed`; the app then asks for the passkey 
 | adding an owner or an assistant | deleting a trip |
 | changing an owner's role, or giving someone more rights | making an owner's invitation |
 | removing a person | adding or removing a passkey, joining a trip |
-| a new invitation for an owner, or for someone who is to be one | |
+| a new invitation for an owner, or for someone who is to be one | connecting an assistant, a new address for it, letting it work on every trip |
 | a new address (token) for an assistant | |
 | adding or removing a passkey | |
 | signing everyone out | |
@@ -511,6 +514,8 @@ In `lib/limits.js` unless another file is named.
 | `HOURS` (`worker/routes/meet.js`) | 1 to 12, normally 3 | Hours a pin stays |
 | `RATES.device` (`worker/trip/rates.js`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
 | `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant |
+| `NEW_TRIPS` (`worker/mcp/tools/create.js`) | 30 a day | Trips that one assistant of the site may make |
+| `MAX_ASSISTANTS` (`worker/host/assistants.js`) | 5 | Assistants of the site |
 | `RATES.search` (the same) | 60 a minute, 1,000 a day | Requests for the history with `q`, `who` or `kind`, because each may read all of it |
 | `TRIES.setup` (`worker/host/sign-in.js`) | 10 in 15 minutes | Wrong setup secrets from one internet address |
 | `TRIES.code` (the same) | 10 in 10 minutes | Wrong "add a phone" codes |
@@ -548,7 +553,7 @@ Times are in ms. Secrets are stored only as hashes (`token_hash`, `code_hash`).
 | `docs` | `col`, `id`, `data`, `version`, `updated_at`, `deleted`, `seq` | One row per [document](#documents). A deleted one stays, with `deleted` 1 and its data (a pin's data goes), because phones have to hear of it |
 | `activity` | `id`, `at`, `who_id`, `who`, `action`, `col`, `doc_id`, `name`, `changes`, `version`, `data` | The [history](#the-history). `data` is the snapshot |
 | `blobs` | `id`, `type`, `size`, `created_at`, `data` | Photos: `<id>`, and `<id>-s` for the small one. `data` is the last column, because SQLite can only read a column after it through the whole photo. List photos without reading `data` |
-| `people` | `id`, `name`, `role`, `token_hash`, `max_devices`, `lang`, `created_at`, `revoked_at`, `owner_until` | `token_hash`: assistants only. `revoked_at`: removed. `owner_until`: until then they become an owner by creating a passkey |
+| `people` | `id`, `name`, `role`, `token_hash`, `max_devices`, `lang`, `created_at`, `revoked_at`, `owner_until` | `token_hash`: assistants only; for one of the whole site its own id, which no token fits. `revoked_at`: removed. `owner_until`: until then they become an owner by creating a passkey |
 | `sessions` | `id`, `token_hash`, `person_id`, `device`, `created_at`, `last_seen`, `revoked_at`, `passkey_at`, `enroll` | Signed-in devices. `passkey_at`: the last passkey check. `enroll` 1: came with an owner's invitation, and may create the passkey |
 | `invites` | `id`, `token_hash`, `person_id`, `role`, `enroll`, `created_at`, `expires_at`, `max_uses`, `uses`, `revoked_at` | A personal one has `person_id`, the group link has `role` |
 | `ops` | `op_id`, `at`, `result` | Edits already done, by `x-op-id`. `result` is `{action, col, id}`, not a copy of the document |
@@ -593,7 +598,7 @@ A search in the history uses `instr`, not `LIKE`: Cloudflare allows only 50 byte
 
 | Table | Columns | What |
 |---|---|---|
-| `meta` | `k`, `v` | `schema_version` and `oldest_schema` as in a trip, and `setup_used`: the hash of the setup secret that made the host's passkey |
+| `meta` | `k`, `v` | `schema_version` and `oldest_schema` as in a trip, and `setup_used`: the hash of the setup secret that made the host's passkey. `made_by:<trip id>`: the assistant of the site that made this trip. `all_trips:<assistant id>`: it may work on every trip |
 | `trips` | `id`, `name`, `status`, `created_at`, `deleted_at` | The list of trips. A copy: the trip's object is the truth |
 | `slugs` | `slug`, `trip_id`, `current` | Page addresses. `current` 0: an old one, which leads to the trip until another trip takes it |
 | `codes` | `code_hash`, `trip_id`, `person_id`, `expires_at` | "Add a phone" codes, so that a code can be typed without saying which trip |
@@ -601,7 +606,7 @@ A search in the history uses `instr`, not `LIKE`: Cloudflare allows only 50 byte
 | `log` | `id`, `at`, `action`, `detail` | The host's sign-ins and recoveries, trips made, opened, joined, archived and deleted. The newest 500 |
 | `tries` | `k`, `n`, `reset_at` | Counts for `TRIES`. `k` holds a hash, not the internet address |
 | `passkeys`, `challenges` | as in a trip | The host's (`person_id` is `host`), and the challenges for signing in with only a passkey (`purpose`: `signin`) |
-| `tokens` | `id`, `token_hash`, `name`, `created_at`, `last_used`, `revoked_at` | **Not used.** Planned for a connector of the host, which is not built. The table stays, because it is in migration 1 |
+| `tokens` | `id`, `token_hash`, `name`, `created_at`, `last_used`, `revoked_at` | The assistants of the whole site. `revoked_at` is not used: a removed one is deleted |
 
 ## Read but no longer written
 Old data can hold these, from the history or an import. New writes never do.

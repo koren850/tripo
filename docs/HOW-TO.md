@@ -13,6 +13,9 @@ undoable:
 An assistant may change settings and languages, or delete places, only if an owner allowed that under **People** → **What
 assistants may also do**.
 
+**A whole new trip** is made by an assistant of the site: `create_trip`, `find_on_map`, `upsert_places`
+([how](CONNECTOR.md#the-connector-of-the-site)). There every other tool also gets `trip`, the trip's address.
+
 ## Places
 | Task | In the app | Connector tool |
 |---|---|---|

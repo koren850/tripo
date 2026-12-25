@@ -351,7 +351,7 @@ ok(
   (await H.has(`.adminpart ${card(J.id)}`)) &&
     (await H.has(`.adminpart ${card(one.id)}`)) &&
     (await H.has("#addPasskey")) &&
-    (await H.says(".adminpart .people", "Joined a trip")),
+    (await H.says(".adminpart:has(#addPasskey)", "Joined a trip")),
 );
 must(await (await freshHost()).call("DELETE", `/api/trips/${J.id}`));
 await forgetKeys(H);
@@ -810,7 +810,8 @@ ok(
 await H.p.goto(`${BASE}/#host`);
 ok(
   "the host's passkeys and log are there",
-  (await H.has(".people .devs li")) && /What happened lately/.test(await H.text(".people")),
+  (await H.has(".adminpart:has(#addPasskey) .devs li")) &&
+    /What happened lately/.test(await H.text(".adminpart:has(#addPasskey)")),
 );
 
 const invented = (id) => ({ id, label: `Phone ${id}`, created_at: 1, last_used: null });

@@ -278,10 +278,11 @@ Nothing is lost by it: restoring is a change of its own.
 <p align="center"><sub>Bringing back an earlier version of a place</sub></p>
 
 ### Connect Claude
-Claude can look up places, write about them and put them on the map.
+Claude can look up places, write about them and put them on the map. This connects it to one trip. Do you run the site? Then
+one address does for all: [Make a trip with Claude](#make-a-trip-with-claude).
 1. **⋯** → **People** → **Add an assistant…**, name it, **Make its address**, **Copy**.
-2. In Claude: *Settings* → *Connectors* → *Add custom connector*, and paste it. (What Claude offers depends on your plan. Other
-   apps call this an MCP server.)
+2. In Claude: [*Customize* → *Connectors*](https://claude.ai/customize/connectors) → *Add custom connector*, and paste it. If
+   it asks how to sign in, choose *No sign-in*. (What Claude offers depends on your plan. Other apps call this an MCP server.)
 3. In a new chat with that connector on, say who you are, when you go and what you like. For example:
 
 > Read our trip first. We are Anna, Ben and Noor, in Lisbon from 10 to 15 April. Noor is vegetarian. We like small places and
@@ -319,6 +320,22 @@ The host runs the site and makes its trips. More: [OPERATIONS.md](OPERATIONS.md#
 ### Sign in as the host
 Open your address with `/setup` at the end and press **Sign in with your passkey**. If your device offers several, take the
 one called *Admin* (*Host*, if you made it before that name changed); the others open a trip. Bookmark the page: none for visitors links to it, on purpose.
+
+### Make a trip with Claude
+Claude can make a whole trip from one sentence: the map, the days and the places.
+1. **Admin** → **Connect Claude**, then **Copy**. You do this once for the site.
+2. In Claude: [*Customize* → *Connectors*](https://claude.ai/customize/connectors) → *Add custom connector*, and paste it. If
+   it asks how to sign in, choose *No sign-in*.
+3. In a new chat with that connector on, say where, when, who and what you like:
+
+> Make a trip to Lisbon for four friends, 10 to 15 April. I'm Anna, with Ben, Carla and Noor. We like good food and viewpoints.
+
+You get a link. Open it on your phone: you are the trip's owner, and create a passkey. The others are under **⋯** → **People**,
+where you send each their invitation. Go on in the same chat: "move the museum to Tuesday", "add a rainy day".
+
+**The link is for you alone.** Whoever opens it first owns the trip. The address is a key too: with it anyone can make trips
+on your site and change those that Claude made. By itself Claude doesn't see your other trips. **Also the trips it didn’t
+make** changes that, and then the people of a trip see it under **People** once it has been there.
 
 ### Make a trip
 **New trip** on the page with all your trips. It asks where, when, what kind of trip, and your name. Then you create a passkey

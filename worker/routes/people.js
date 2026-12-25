@@ -4,7 +4,7 @@
 //   PATCH  people/:id {name?, role?, lang?, max_devices?}
 //   DELETE people/:id · POST people/:id/restore
 //   POST   people/:id/signout {device?}                one device, or all of them (never the one asking)
-//   POST   people/:id/token                            an assistant's new connector token
+//   POST   people/:id/token                            an assistant's new connector token (none for the site's: let in again)
 // join and token are shown once: only their hashes are kept.
 import { answer, joinUrl, ownerRoute } from "../http.js";
 import { badDays, makeInvite } from "../trip/invites.js";
@@ -12,6 +12,7 @@ import {
   addPerson,
   changeIsGuarded,
   changePerson,
+  isSiteAssistant,
   listPeople,
   personOf,
   removePerson,
@@ -69,7 +70,9 @@ export const routes = {
     change: (ctx, { token, hash }) => {
       const { id } = ctx.params;
       const renewed = renewAssistant(ctx.db, { ...about(ctx), tokenHash: hash });
-      return "error" in renewed ? renewed : { person: { id, name: personOf(ctx.db, id)?.name }, token };
+      if ("error" in renewed) return renewed;
+      const person = { id, name: personOf(ctx.db, id)?.name };
+      return isSiteAssistant(id) ? { person } : { person, token };
     },
   }),
 };
