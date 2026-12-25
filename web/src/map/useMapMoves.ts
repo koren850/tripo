@@ -5,7 +5,8 @@ import { useEffect, useRef } from "react";
 import type L from "leaflet";
 import { filterCount, useApp } from "../data/store";
 import { edges, still, useOnItsSide, useWide } from "../lib/layout";
-import { letGo } from "../lib/locate";
+import { letGo, useLoc } from "../lib/locate";
+import { linkedPlace } from "../lib/placelink";
 import { HOME, hasPos, hasStart, type Place } from "../lib/places";
 import { TRIP } from "../lib/trip";
 import { useVisible, type Row } from "../lib/visible";
@@ -13,25 +14,28 @@ import { firstLook } from "./firstlook";
 import type { MapParts } from "./parts";
 import { forgetPalette } from "./sprites";
 import { staysNear } from "./stays";
-import { STREETS, centreFor, freeMiddle, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
+import { STREETS, centreFor, freeMiddle, go, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
 
-/** Centres the open place above the drawer; again, as close as it is, when the screen is turned, and when the list goes
+/** Centres the open place, or the open meeting point, above the drawer; a place again, as close as it is, when the screen is turned, and when the list goes
  *  beside the map or back under it. */
 export function useCentreOnOpened(parts: MapParts) {
   const sel = useApp((s) => s.sel);
   const view = useApp((s) => s.view);
+  const meetSel = useApp((s) => s.meetSel);
   useEffect(() => {
-    if (view !== "detail" || !sel) return;
-    const place = useApp.getState().places.get(sel);
-    if (!hasPos(place)) return;
+    const { places, meets } = useApp.getState();
+    const place = view === "detail" && sel ? places.get(sel) : null;
+    const meet = view === "meet" && meetSel ? meets.find(({ id }) => id === meetSel) : null;
+    const spot = meet ?? (hasPos(place) ? place : null);
+    if (!spot) return;
     const { map } = parts;
     letGo();
     const frame = requestAnimationFrame(() => {
       const zoom = Math.max(map.getZoom(), STREETS);
-      lookAt(map, place, zoom);
+      lookAt(map, spot, zoom);
     });
     return () => cancelAnimationFrame(frame);
-  }, [sel, view]);
+  }, [sel, view, meetSel]);
   const layout = `${useWide()} ${useOnItsSide()}`;
   const was = useRef(layout);
   useEffect(() => {
@@ -72,6 +76,57 @@ function showAll(map: L.Map, rows: Row[], places: Map<string, Place>, homeId: st
 
 /** What the person does to the map with their own hands. */
 const BY_HAND = ["wheel", "touchmove", "dblclick", "keydown"];
+/** The keys that move it (Enter opens a house or a meeting point, and Tab goes on to the next). */
+const MOVING_KEY = /^(Arrow|[-+=_]$)/;
+
+/** How the map was when the list was left. moves: parts.moves then. places: the trip's places then. */
+type Left = { center: L.LatLng; zoom: number; moves: number; places: Map<string, Place> };
+/** Someone who comes back and opens the next place so soon meets the map still on its way: it is as good as there. */
+const ON_ITS_WAY_MS = 800;
+/** Back on the list, the map is where it was before a place (or anything else) was opened, unless the person has moved it
+ *  since, or the list shows other places now. firstLook: the look at the places that a place opened by a link came before;
+ *  it answers whether it was still to come. */
+function useLookAgain(parts: MapParts, firstLook: () => boolean) {
+  const later = useRef(firstLook);
+  later.current = firstLook;
+  useEffect(() => {
+    let left: Left | null = null;
+    let backAt = -Infinity;
+    let frame = 0;
+    const leave = (places: Map<string, Place>) => {
+      const { map, moves } = parts;
+      const same = left?.moves === moves && performance.now() - backAt < ON_ITS_WAY_MS;
+      left = same ? { ...left!, places } : { center: map.getCenter(), zoom: map.getZoom(), moves, places };
+    };
+    const comeBack = (sel: string | null) => {
+      if (later.current() || !left || left.moves !== parts.moves) return;
+      if (useLoc.getState().centred) return; // it follows the phone
+      if (sel && !left.places.has(sel)) return; // a new place: it stays in sight
+      backAt = performance.now();
+      const { center, zoom } = left;
+      const { map } = parts;
+      let asked = false; // whatever led back wants to show something itself ("Show them on the map")
+      const other = () => (asked = true);
+      map.once("movestart", other);
+      frame = requestAnimationFrame(() => {
+        map.off("movestart", other);
+        if (!asked) go(map, center, zoom);
+      });
+    };
+    const stop = useApp.subscribe((s, was) => {
+      if (s.view === was.view || (s.view !== "list" && was.view !== "list")) return;
+      cancelAnimationFrame(frame);
+      if (was.view === "list") leave(was.places);
+      else if (s.fitTick !== was.fitTick || s.q !== was.q) backAt = -Infinity;
+      else comeBack(was.sel);
+    });
+    return () => {
+      stop();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+}
+
 /** The first look at the places, and again when no filter or search is left; the visible ones after a filter change or a
  *  search pause. */
 export function useShowPlaces(parts: MapParts) {
@@ -92,7 +147,8 @@ export function useShowPlaces(parts: MapParts) {
   useEffect(() => {
     const { map } = parts;
     const box = map.getContainer();
-    const byHand = () => {
+    const byHand = (e?: Event | L.LeafletEvent) => {
+      if (!(e instanceof KeyboardEvent) || MOVING_KEY.test(e.key)) parts.moves++;
       letGo();
       parts.movedByHand ||= !isWorld(TRIP); // (the whole world is no place to stay at)
     };
@@ -106,11 +162,22 @@ export function useShowPlaces(parts: MapParts) {
     if (fitTick) show();
   }, [fitTick]);
   const looked = useRef(false);
+  const due = useRef(false); // …and a place was opened before it
+  useLookAgain(parts, () => {
+    if (!due.current) return false;
+    due.current = false;
+    if (!parts.movedByHand) show();
+    return true;
+  });
   useEffect(() => {
     if (looked.current || !loaded) return;
     if (!hasPos(stay) && !rows.some(([, place]) => hasPos(place))) return;
     looked.current = true;
-    if (!parts.movedByHand && !useApp.getState().picking) show(); // (nor away from under a pin that is being dropped)
+    const { view, sel, picking } = useApp.getState();
+    // A link's place comes first: looking at all of them for a moment would only be a jump.
+    const opening = linkedPlace() ?? (view === "detail" ? sel : null);
+    due.current = !!opening && hasPos(places.get(opening));
+    if (!due.current && !parts.movedByHand && !picking) show(); // (nor away from under a pin that is being dropped)
   }, [loaded, rows, homeId, places]);
   useEffect(() => {
     if (!q) return;

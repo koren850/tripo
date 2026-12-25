@@ -6,7 +6,7 @@ import { field, t } from "../i18n";
 import { catSvg, hasPos, isStay, stayKind, stayLabel, type Place } from "../lib/places";
 import { namesOf } from "../lib/roster";
 import { MORE_BADGE, ONE_SPOT, after, labelWidth, opens, showMore, type Drawn } from "./markers";
-import type { Fixed } from "./parts";
+import type { Fixed, MapParts } from "./parts";
 import type { Thing } from "./view";
 
 /** The houses that are drawn, by the stay's id. sameSpot: the other stays on the spot of this one. */
@@ -16,13 +16,14 @@ export const noStays = (): Stays => ({ drawn: new Map(), sameSpot: () => [] });
 
 /** Puts one house on the map. sleepers: the names under a house that isn't the viewer's. */
 function addHouse(
-  map: L.Map,
+  parts: MapParts,
   stays: Stays,
   id: string,
   stay: Place,
   house: { mine: boolean; label: string },
   sleepers: string,
 ) {
+  const { map } = parts;
   const { mine, label } = house;
   const icon = mine
     ? L.divIcon({
@@ -39,8 +40,21 @@ function addHouse(
       });
   const marker = L.marker([stay.lat!, stay.lng!], { icon, keyboard: true, title: label }).addTo(map);
   const { openDetail } = useApp.getState();
-  // A tap on the open one opens the next stay on that spot.
-  const onTap = () => {
+  /** The place that a finger is nearer to than to the middle of the house. (A press that comes from no finger, as that of a
+   *  screen reader, has no spot of its own.) */
+  const placeBeside = ({ originalEvent }: L.LeafletMouseEvent) => {
+    if (!originalEvent?.detail) return undefined;
+    const finger = map.mouseEventToContainerPoint(originalEvent);
+    return parts.pinLayer.pinNearer(finger, finger.distanceTo(map.latLngToContainerPoint(marker.getLatLng())));
+  };
+  // The house takes the room of a finger, and pins stand close around it: what lies nearest to the finger is meant. A tap
+  // on the open house opens the next stay on that spot.
+  const onTap = (e: L.LeafletMouseEvent) => {
+    const beside = placeBeside(e);
+    if (beside) {
+      openDetail(beside.id);
+      return;
+    }
     const others = useApp.getState().sel === id ? stays.sameSpot(id) : [];
     openDetail(others.length ? after(others, id) : id);
   };
@@ -82,7 +96,12 @@ export function staysNear(spots: Thing[], places: Map<string, Place>, homeId: st
 /** Whose map it is: sel is the open place, homeId the viewer's own stay, me the viewer. */
 export type Viewer = { sel: string | null; homeId: string | null; me: string | null };
 /** Draws the houses of these places, takes away those that are gone, and says what they cover. */
-export function drawStays(map: L.Map, stays: Stays, places: Map<string, Place>, { sel, homeId, me }: Viewer): Fixed[] {
+export function drawStays(
+  parts: MapParts,
+  stays: Stays,
+  places: Map<string, Place>,
+  { sel, homeId, me }: Viewer,
+): Fixed[] {
   const fixed: Fixed[] = [];
   const there = new Set<string>();
   for (const [id, stay] of places) {
@@ -96,13 +115,17 @@ export function drawStays(map: L.Map, stays: Stays, places: Map<string, Place>, 
     if (house && house.key === key) house.marker.setLatLng([stay.lat, stay.lng]);
     else {
       house?.marker.remove();
-      house = { marker: addHouse(map, stays, id, stay, { mine, label }, sleepers), key };
+      house = { marker: addHouse(parts, stays, id, stay, { mine, label }, sleepers), key };
       stays.drawn.set(id, house);
     }
     const { marker } = house;
     marker.getElement()?.firstElementChild?.classList.toggle("on", id === sel);
     const at = marker.getLatLng();
-    fixed.push(mine ? { at, r: 24, dy: 0 } : { at, r: 19, dy: 0, label: labelWidth(sleepers), labelY: 22 });
+    fixed.push(
+      mine
+        ? { at, r: 24, dy: 0, far: { r: 18 } }
+        : { at, r: 19, dy: 0, label: labelWidth(sleepers), labelY: 22, far: { r: 15, labelY: 18 } },
+    );
   }
   for (const [id, { marker }] of stays.drawn)
     if (!there.has(id)) {

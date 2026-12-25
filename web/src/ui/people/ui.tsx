@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { holdDraft } from "../../lib/editing";
 import { useApp } from "../../data/store";
-import { locale, t as tt, tk, tn } from "../../i18n";
+import { locale, tk, tn } from "../../i18n";
 import { why, type Role } from "./api";
 import { focusLost } from "./focus";
 
+export { ago } from "../../lib/ago";
 export { ConfirmBox } from "./ConfirmBox";
 export { LinkBox, OnceTitle, Qr, copy } from "./LinkBox";
 
@@ -76,15 +77,6 @@ export const Wrong = ({ text, id }: { text: string | null; id?: string }) =>
 export const withNames = (text: string, values: Record<string, ReactNode>) =>
   text.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? <bdi key={i}>{values[part] ?? `{${part}}`}</bdi> : part));
 
-/** How long ago, in words. */
-export const ago = (ms?: number | null) => {
-  if (!ms) return tt("never");
-  const minutes = Math.round((Date.now() - ms) / 60000);
-  if (minutes < 2) return tt("just now");
-  if (minutes < 60) return tn(minutes, "{n} min ago", "{n} min ago");
-  if (minutes < 24 * 60) return tn(Math.round(minutes / 60), "{n} h ago", "{n} h ago");
-  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" }).format(new Date(ms));
-};
 /** A moment to come, on this phone's clock. */
 export const until = (ms: number) =>
   new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(

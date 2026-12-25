@@ -3,7 +3,8 @@
 // how a pin looks in sprites.ts.
 import L from "leaflet";
 import { catOf } from "../lib/places";
-import { arrange, hit, type Mark, type Taken } from "./declutter";
+import { arrange, hit, nearer, type Mark, type Taken } from "./declutter";
+import { FAR_BELOW } from "./markers";
 import type { Fixed, MapParts, Pin } from "./parts";
 import { BIG, DONE_GREY, SMALL, drawDot, palette, sprite } from "./sprites";
 
@@ -15,15 +16,17 @@ export type PinLayer = {
   marks(): Mark[];
   /** The place drawn at a spot of the screen (from the map's top left corner). */
   pinAt(spot: L.Point): Pin | undefined;
+  /** The place at a spot of the screen that lies nearer to it than so many pixels. */
+  pinNearer(spot: L.Point, than: number): Pin | undefined;
 };
 
-/** Pins are small when zoomed out further than this. */
-const BIG_FROM = 15;
 /** A mark this far outside the canvas, in pixels, no longer reaches into it. */
 const MARGIN = 30;
 
 /** What one of the fixed things keeps free: the round thing itself, and the name beside it. */
-function takenBy(map: L.Map, { at, r, dy, label, labelY }: Fixed, zoom: number): Taken[] {
+function takenBy(map: L.Map, thing: Fixed, zoom: number): Taken[] {
+  const { at, dy, label } = thing;
+  const { r, labelY } = (zoom < FAR_BELOW && thing.far) || thing;
   const { x, y } = map.project(at, zoom);
   const round = { x, y: y + dy, r };
   if (!label) return [round];
@@ -41,7 +44,7 @@ function marksFor(map: L.Map, parts: MapParts) {
       return made.marks;
     const spots = pins.map(({ at, place }) => {
       const { x, y } = map.project(at, zoom);
-      return { x, y, size: zoom < BIG_FROM || place.done ? SMALL : BIG };
+      return { x, y, size: zoom < FAR_BELOW || place.done ? SMALL : BIG };
     });
     const taken = [...fixed, ...meetFixed].flatMap((thing) => takenBy(map, thing, zoom));
     made = { zoom, pins, fixed, meetFixed, marks: arrange(spots, taken, parts.sought) };
@@ -106,7 +109,7 @@ export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(ratio, 0, 0, ratio, -bounds.min.x * ratio, -bounds.min.y * ratio);
       const style: Style = {
-        small: map.getZoom() < BIG_FROM,
+        small: map.getZoom() < FAR_BELOW,
         colors: palette(),
         repaint: () => this.paintSoon(),
       };
@@ -145,12 +148,18 @@ export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
 
   map.createPane("pins").style.zIndex = "590";
   const layer = new Layer().addTo(map);
+  /** A spot of the screen in the pixels of the whole world, as the marks are. */
+  const onMap = (spot: L.Point) => map.containerPointToLayerPoint(spot).add(map.getPixelOrigin());
   return {
     paint: () => layer.paint(),
     marks,
     pinAt(spot) {
-      const { x, y } = map.containerPointToLayerPoint(spot).add(map.getPixelOrigin());
+      const { x, y } = onMap(spot);
       return parts.pins[hit(marks(), x, y)];
+    },
+    pinNearer(spot, than) {
+      const { x, y } = onMap(spot);
+      return parts.pins[nearer(marks(), x, y, than)];
     },
   };
 }

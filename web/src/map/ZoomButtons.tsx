@@ -12,6 +12,7 @@ export function ZoomButtons({ parts }: { parts: MapParts }) {
   const zoom = (by: 1 | -1) => {
     letGo(); // like the wheel: from now on the person moves the map
     parts.movedByHand = true;
+    parts.moves++;
     const { map } = parts;
     const next = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() + by));
     map.setZoomAround(middleAbove(), next); // (what one sees in the middle stays there)

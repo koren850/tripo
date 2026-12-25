@@ -1,5 +1,5 @@
 // Deleting a place from its page or its form: back to the list, with an Undo for a moment (Undo.tsx shows it).
-import { useApp } from "../../data/store";
+import { listAgain, useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { t } from "../../i18n";
 
@@ -31,10 +31,7 @@ export function removePlace(id: string, fullName: string): boolean {
   db.deletePlace(id);
   if (useApp.getState().places.has(id)) return false; // (an archived trip)
   useApp.setState({
-    view: "list",
-    sel: null,
-    picking: null,
-    snap: s.view === "form" ? s.formSnap : s.snap,
+    ...listAgain(s),
     undo: {
       text: t("Deleted {name}", { name }),
       byKey,

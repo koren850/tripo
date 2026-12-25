@@ -1,8 +1,8 @@
 // "Meet here": share a pin for everyone (where you are now, or a point you choose on the map) with a short note; it
 // disappears by itself after a few hours. Also shows an open pin: who, note, when, directions, remove.
 import { useEffect, useRef, useState } from "react";
-import { useApp, type Meet } from "../data/store";
-import { hhmm, liveMeets } from "../lib/meets";
+import { listAgain, useApp, type Meet } from "../data/store";
+import { liveMeets, sharedText } from "../lib/meets";
 import { nameOf, useMyId, useRoster } from "../lib/roster";
 import { meet } from "../data/sync";
 import { personColor, type Place } from "../lib/places";
@@ -12,6 +12,7 @@ import { useAsks, useUnsaved } from "../lib/unsaved";
 import { textDir, useT } from "../i18n";
 import { DropPin, useMeetOnMap, type At } from "./add/DropPin";
 import { Icon } from "./icons";
+import { MeetRow } from "./MeetRow";
 import { fromText, useFrom } from "./list/from";
 import { BackBtn } from "./detail/BackBtn";
 
@@ -73,14 +74,13 @@ function OpenMeet(props: { m: Meet; onRemoving: (yes: boolean) => void; leaveLat
         <bdi className="achip" style={{ background: personColor(m.id) }}>
           {nameOf(m.id)}
         </bdi>{" "}
-        {t("shared where to meet at {time}", { time: hhmm(m.at) })}
+        <span className="small">{sharedText(m)}</span>
       </p>
       {m.note && (
         <p className="meetnote">
           “<bdi>{m.note}</bdi>”
         </p>
       )}
-      <p className="small">{t("Until {time}", { time: hhmm(m.until) })}</p>
       <div className="row">
         <a className="btn primary" href={directionsUrl(m)} target="_blank" rel="noopener noreferrer">
           {t("Directions")}
@@ -108,19 +108,7 @@ function SharedNow({ meets }: { meets: Meet[] }) {
     <>
       <h3>{t("Shared now")}</h3>
       {meets.map((m) => (
-        <button key={m.id} className="meetrow" onClick={() => useApp.getState().openMeet(m.id)}>
-          📍{" "}
-          <b>
-            <bdi>{nameOf(m.id)}</bdi>
-          </b>{" "}
-          · {hhmm(m.at)}
-          {m.note && (
-            <>
-              {" "}
-              · <bdi>{m.note}</bdi>
-            </>
-          )}
-        </button>
+        <MeetRow key={m.id} m={m} />
       ))}
     </>
   );
@@ -287,7 +275,7 @@ export default function MeetBody() {
   const leaveLater = () => {
     const now = visit.current;
     return () => {
-      if (now === visit.current) useApp.setState({ view: "list", meetSel: null });
+      if (now === visit.current) useApp.setState((s) => ({ ...listAgain(s), meetSel: null }));
     };
   };
   const gone = !!sel && !open;

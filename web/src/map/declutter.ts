@@ -124,6 +124,16 @@ export function hit(marks: Mark[], x: number, y: number): number {
   return best.i;
 }
 
+/** The mark whose middle is nearest to a finger at x, y, if it is nearer than `than` (and within reach); else -1. */
+export function nearer(marks: Mark[], x: number, y: number, than: number): number {
+  let best = { i: -1, distance: Math.min(than, REACH) };
+  marks.forEach((m, i) => {
+    const distance = Math.hypot(m.x - x, m.y - y);
+    if (distance < best.distance) best = { i, distance };
+  });
+  return best.i;
+}
+
 type Wanted = {
   must?: boolean;
   done?: boolean;
