@@ -11,7 +11,7 @@ import { onThemeChange, startDrawnMap } from "./drawnMap";
 import { useSavedMap } from "./savedMapState";
 import type { MapParts } from "./parts";
 import { addPinLayer, type PinLayer } from "./pinLayer";
-import { nameUnderMouse, openOnTap } from "./pointer";
+import { pointBothWays, openOnTap } from "./pointer";
 import { forgetPalette, forgetSprites, spritesLost } from "./sprites";
 import { SAVED_FROM, minZoomFor, startZoom, wallAroundFreePart } from "./view";
 
@@ -131,13 +131,13 @@ export function useLeafletMap(parts: MapParts) {
       drawnMap.restyle();
     });
     showToOthers(parts);
-    const stopNames = nameUnderMouse(parts);
+    const stopPointing = pointBothWays(parts);
     openOnTap(parts);
     const stopSize = followScreenSize(map);
     const stopRedraw = redrawAfterLoss(box.current!, pinLayer);
     return () => {
       drawnMap.stop();
-      stopNames();
+      stopPointing();
       stopTooFar();
       stopTheme();
       stopSize();
