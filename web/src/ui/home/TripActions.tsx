@@ -1,6 +1,7 @@
 // What can be done with one trip, behind its ⋯ button on the home screen: its owner's settings, copy and export; and for
-// the host archiving, a way back in for its owner, and deleting.
-import { useState } from "react";
+// the host joining it, archiving, a way back in for its owner, and deleting.
+import { useState, type CSSProperties } from "react";
+import { isWide } from "../../lib/layout";
 import { useT } from "../../i18n";
 import { Icon, type IconName } from "../icons";
 import { OwnerRecovery, hostKeys, sure } from "../people";
@@ -13,6 +14,21 @@ import type { HomeItem } from "./useTrips";
 
 /** Does `work`, says `done` or what went wrong, and loads the lists again. True when it worked. */
 export type Act = (work: () => Promise<unknown>, done: string) => Promise<boolean>;
+
+/** Where the menu stands on a computer: below its ⋯ button, or above it when there is no room. On a phone it is a dialog. */
+function besideButton(id: string): CSSProperties | undefined {
+  const button = document.querySelector(`[data-trip="${id}"] .tmore`);
+  if (!button || !isWide()) return undefined;
+  const { top, bottom, left, right } = button.getBoundingClientRect();
+  const across =
+    document.documentElement.dir === "rtl"
+      ? { left: Math.max(8, left), right: "auto" }
+      : { right: Math.max(8, document.documentElement.clientWidth - right), left: "auto" };
+  return innerHeight - bottom > ROOM
+    ? { ...across, top: bottom + 4, bottom: "auto" }
+    : { ...across, bottom: innerHeight - top + 4, top: "auto" };
+}
+const ROOM = 380; // the height of the longest menu, about
 
 /** The dialog with everything this person may do with the trip. */
 export function TripActions({
@@ -30,6 +46,8 @@ export function TripActions({
 }) {
   const t = useT();
   const [open, setOpen] = useState<"export" | "delete" | "owner" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [at] = useState(() => besideButton(trip.id));
   const owner = trip.role === "owner" && !trip.elsewhere;
   const name = nameOf(trip);
   const close = (
@@ -67,19 +85,30 @@ export function TripActions({
     );
   const row = (icon: IconName, text: string, onClick: () => void, cls = "") => (
     <li>
-      <button type="button" className={cls} onClick={onClick}>
+      <button type="button" className={cls} disabled={busy} onClick={onClick}>
         <Icon n={icon} size={20} />
         {text}
       </button>
     </li>
   );
   const setStatus = async (to: "active" | "archived", done: string) => {
-    if (await act(() => site.setStatus(trip.id, to), done)) onClose();
+    setBusy(true);
+    const worked = await act(() => site.setStatus(trip.id, to), done);
+    setBusy(false);
+    if (worked) onClose();
   };
   const archived = trip.status === "archived";
   return (
-    <Dialog title={name} step={open} onClose={onClose}>
+    <Dialog title={name} step={open} at={at} onClose={onClose}>
       <ul className="tmenu">
+        {trip.elsewhere && isHost && (
+          <li>
+            <a href={`/#join/${trip.id}`} onClick={onClose}>
+              <Icon n="people" size={20} />
+              {t("Join the trip")}
+            </a>
+          </li>
+        )}
         {owner && trip.slug && (
           <li>
             <a href={`/${trip.slug}/#settings`}>
@@ -106,7 +135,7 @@ export function TripActions({
           row("clock", t("Archive: keep it, change nothing"), () =>
             setStatus("archived", t("“{title}” is archived", { title: name })),
           )}
-        {isHost && row("home", t("The owner can’t get in"), () => setOpen("owner"))}
+        {isHost && row("home", t("Let the owner back in"), () => setOpen("owner"))}
         {isHost && row("trash", t("Delete…"), () => setOpen("delete"), "bad")}
       </ul>
       {close}

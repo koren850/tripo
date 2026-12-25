@@ -50,7 +50,7 @@ const LATER = `
 <div class="more">
   <p>Lost your passkey? The setup secret of this site was used already, so set a new one. In the Cloudflare dashboard, open Workers &amp; Pages, your site, Settings, Variables and Secrets, <code>SETUP_SECRET</code>. Give it a new password of ${MIN_SECRET} characters or more, then open this page again.</p>
 </div>`;
-const titleOf = (used) => (used ? "Host" : "Set up your site");
+const titleOf = (used) => (used ? "Admin" : "Set up your site");
 /** An open page: a section each for signing in, for making the passkey and for the host who is in. setup.js shows the
  *  one that fits. used: the setup secret has made its passkey already. */
 const body = (used) => `
@@ -100,7 +100,7 @@ export function page(req, secret, used) {
   const isOpen = secret.length >= MIN_SECRET;
   const why = secret ? "The setup secret of this site is too short." : "This site has no setup secret yet.";
   const html = `<!doctype html>
-<html lang="en">${HEAD}<title>${isOpen ? titleOf(used) : "Host"} · ${BRAND.name}</title><style>${STYLE}</style>
+<html lang="en">${HEAD}<title>${isOpen ? titleOf(used) : "Admin"} · ${BRAND.name}</title><style>${STYLE}</style>
 <main>${TRIPO}<div class="card">${isOpen ? body(used) : closed(why)}</div></main>
 ${isOpen ? `<script src="/setup.js"></script>` : ""}</html>`;
   return new Response(req.method === "HEAD" ? null : html, {

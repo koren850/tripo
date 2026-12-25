@@ -6,16 +6,18 @@ For the host. Making a first trip: [NEW-TRIP.md](NEW-TRIP.md). Everything done i
 **Signed out, or on another device?** Open `/setup` and press **Sign in with your passkey**. No page for visitors links to it.
 The passkey is on the devices you made one on, and wherever your password manager keeps them in sync.
 
-The page at your site's address then shows all trips. There you make, copy, archive and delete them, bring one in from a
-file, and help an owner who can't get in. `/setup` does the most important of these too, in English only, and works even
+The page at your site's address then shows all trips. Press one to open it: you can look at it and manage it like an owner,
+and its people don't see you there. What you change stands in its history, as *The site's admin*. Going along? Press **Join the
+trip** in it, and create a passkey for that trip: then you are one of its owners. On the same page you make, copy, archive and delete trips, bring one in from a
+file, and help an owner who can't get in. **Admin**, at the top, has every trip, your passkeys and the log in one place. `/setup` does the most important of these too, in English only, and works even
 when nothing else does.
 - **A deleted trip:** it can be brought back for 30 days. **Deleted**, at the end of the page → **Bring back**. Then it is erased,
   photos and history included.
-- **An owner lost their passkey:** the ⋯ button beside the trip → **The owner can’t get in** gives an invitation for them. With
+- **An owner lost their passkey:** the ⋯ button beside the trip → **Let the owner back in** gives an invitation for them. With
   it they make a new passkey, and the old ones stop working. The trip's history shows that you did it.
 - **You lost yours, or somebody else may have it:** [set a new setup secret](NEW-TRIP.md#a-new-setup-secret) and use it on
   `/setup`. The new passkey replaces all older ones, and ends the host's other sessions.
-- **Your passkeys, and what happened lately:** **Passkeys and log of this site**, at the end of the page. Have two passkeys, on
+- **Your passkeys, and what happened lately:** **Admin**, at the top of the page. Have two passkeys, on
   two devices. Removing one signs out the host's other devices.
 
 ## People, invitations and devices
@@ -75,7 +77,7 @@ With it the site also has `/sitemap.xml` and `/llms.txt`. To be listed sooner, a
 Cloudflare keeps the data safe, but not from mistakes, or from an account that gets lost.
 - **One change:** the history, **Restore this version**.
 - **A whole trip:** **Settings** → **Export** saves one file with places, photos, people's names and the history. It holds no
-  invitations, passkeys or sign-ins. Bring it into any site with **Bring in a trip**. **The file is as private as the
+  invitations, passkeys or sign-ins. Bring it into any site with **Import a trip**. **The file is as private as the
   trip.**
 - **From a script:** `node scripts/import-trip.mjs <site> <file.zip> <token file>` fills an empty trip. How to get its
   one-time token: [MIGRATE.md](MIGRATE.md#5-the-owners-first-sign-in-and-the-import-key).

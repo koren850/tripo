@@ -55,13 +55,13 @@ async function postStrings(req, ctx) {
 const lockdown = ownerRoute({
   fresh: true,
   change({ db, actor, now }, { body }) {
-    const { sids } = signOutEveryone(db, {
+    const { sids, signedOut } = signOutEveryone(db, {
       by: actor,
       now,
       except: actor.sessionId,
       assistants: body.assistants === true,
     });
-    return { ok: true, signedOut: sids.length, sids };
+    return { ok: true, signedOut, sids };
   },
 });
 

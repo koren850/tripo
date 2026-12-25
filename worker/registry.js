@@ -29,6 +29,11 @@ export class Registry extends DurableObject {
     return handle(req, this);
   }
 
+  /** Let this finish after the answer. @param {Promise<unknown>} work */
+  later(work) {
+    this.ctx.waitUntil(work);
+  }
+
   /* ---------- trips and their addresses ---------- */
   /**
    * Every trip, the newest first.

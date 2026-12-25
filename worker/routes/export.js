@@ -35,7 +35,10 @@ function exportStart({ db, actor, now }) {
     )
   );
   const people = /** @type {any[]} */ (
-    db.all("SELECT id, name, role, lang, created_at, revoked_at FROM people ORDER BY id != ?, created_at, id", actor.id)
+    db.all(
+      "SELECT id, name, role, lang, created_at, revoked_at FROM people ORDER BY id != ?, role != 'owner', created_at, id",
+      actor.id,
+    )
   );
   return answer({
     exportedAt: now,

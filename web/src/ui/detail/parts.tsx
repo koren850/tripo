@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
 import { type Place } from "../../lib/places";
+import { isVisitor } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
 import { Icon } from "../icons";
 import { removePlace } from "./remove";
@@ -90,7 +91,7 @@ function LastEdit({ at, by }: { at: NonNullable<Place["updatedAt"]>; by: Place["
   return (
     <p className="small">
       {by && !String(by).startsWith("u_")
-        ? t("Last edited {when} by {who}", { when, who: String(by) })
+        ? t("Last edited {when} by {who}", { when, who: isVisitor(by) ? t("The site’s admin") : String(by) })
         : t("Last edited {when}", { when })}
     </p>
   );

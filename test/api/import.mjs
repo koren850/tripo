@@ -393,6 +393,26 @@ test("a trip exported here comes back the same in another one", async () => {
   ok(await confirm(host, "/api/host", host.key));
   const archive = await openArchive(await exportTrip(asOwner(T)));
   const copy = await newTrip(host, { name: "Copy" });
+  // nobody comes in as "host", which is how the site's own host acts in a trip; nor does a line of the history say it was them
+  const step = (body) => copy.api(copy.owner, "POST", "import", { key: "f".repeat(64), ...body });
+  ok(await step({ step: "begin", last: 1, bytes: 0 }));
+  const row = {
+    id: 1,
+    at: T0,
+    who_id: "host",
+    who: "host",
+    action: "delete",
+    col: "places",
+    doc_id: "x",
+    changes: {},
+    data: null,
+  };
+  ok(await step({ step: "history", rows: [row] }));
+  const people = [{ id: "host", name: "Anna", role: "owner" }];
+  says(await step({ step: "finish", people, docs: [], media: [], history: 1 }), 400, "invalid_argument");
+  const rows = ok(await copy.api(copy.owner, "GET", "activity"));
+  assert.ok(rows.some((e) => e.id === 1) && !rows.some((e) => e.id === 1 && e.who_id));
+  ok(await step({ step: "cancel" }));
   await importTrip(asOwner(copy), archive);
   const plain = (list) =>
     list

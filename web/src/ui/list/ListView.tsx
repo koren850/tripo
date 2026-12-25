@@ -9,7 +9,8 @@ import { focusNext } from "../../lib/focus";
 import { useWide } from "../../lib/layout";
 import { hasStart, origin } from "../../lib/places";
 import { hhmm, liveMeets } from "../../lib/meets";
-import { mayEdit, nameOf, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { useMayEdit, nameOf, useGroup, useMyId, useRoster, useVisiting } from "../../lib/roster";
+import { Visiting } from "../people/Visiting";
 import { tripTitle } from "../../lib/trip";
 import { tn, useT, useLangKey } from "../../i18n";
 import { when, type When } from "../home/when";
@@ -160,7 +161,7 @@ function useEmptyText() {
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
-  const canEdit = useApp((s) => mayEdit(s.role));
+  const canEdit = useMayEdit();
   if (q) return t("Nothing matches “{q}”.", { q });
   if (filtered) return t("Nothing matches these filters.");
   if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
@@ -292,7 +293,21 @@ function Hint() {
 
 /** What stands above the cards when nothing is searched for: what is left to do in a new trip, or how the app works. */
 function Welcome({ starting, unfinished }: { starting: boolean; unfinished: boolean }) {
+  const t = useT();
   const hintOff = useApp((s) => s.hintOff);
+  const visiting = useVisiting();
+  const archived = useApp((s) => s.status === "archived");
+  if (visiting || archived)
+    return (
+      <>
+        {visiting && <Visiting />}
+        {archived && (
+          <p className="note" id="archived" role="status">
+            {t("This trip is archived: everyone can look at it, and nobody can change anything.")}
+          </p>
+        )}
+      </>
+    );
   if (unfinished)
     return (
       <Suspense fallback={null}>

@@ -5,7 +5,7 @@
 import { LIMITS, ROLES, fail, isFresh } from "../../lib/schema.js";
 import { isLangCode } from "../../lib/shared.js";
 import { DAY_MS, isObject } from "../../lib/util.js";
-import { forgetDevices, logAccess } from "./access-log.js";
+import { HOST, forgetDevices, logAccess } from "./access-log.js";
 import { getMeta, setMeta } from "./db.js";
 import { endInvites, listInvites } from "./invites.js";
 import { endSessions, sessionOf } from "./sessions.js";
@@ -31,6 +31,23 @@ const RANK = { viewer: 0, member: 1, editor: 2, owner: 3 };
 export const personOf = (db, id) =>
   /** @type {any} */ (db.all("SELECT * FROM people WHERE id = ? AND revoked_at IS NULL", id)[0]);
 /**
+ * The host, looking at this trip without being in it: an owner's rights, and no row among the people, so no list shows
+ * them and nothing about people can be done to them. Only sessions have this person (sessionOf in sessions.js).
+ * @type {Person}
+ */
+export const HOST_PERSON = Object.freeze({
+  ...HOST,
+  role: "owner",
+  token_hash: null,
+  max_devices: LIMITS.devices.max,
+  lang: "en",
+  created_at: 0,
+  revoked_at: null,
+  owner_until: null,
+});
+/** Whether this is the host, who isn't one of the trip's people. @param {{id: string}} person */
+export const isHost = ({ id }) => id === HOST.id;
+/**
  * All people, also removed ones and assistants.
  * @param {DB} db
  */
@@ -46,15 +63,9 @@ export const everyone = (db) => /** @type {Person[]} */ (db.all("SELECT * FROM p
  */
 export function ownerCheck(db, actor, now, { fresh = false } = {}) {
   if (actor.role !== "owner" || !actor.sessionId) return fail("owner_only");
-  const session = /** @type {any} */ (
-    db.all(
-      `SELECT s.passkey_at FROM sessions s JOIN people p ON p.id = s.person_id
-       WHERE s.id = ? AND s.revoked_at IS NULL AND p.revoked_at IS NULL AND p.role = 'owner'`,
-      actor.sessionId,
-    )[0]
-  );
-  if (!session?.passkey_at) return fail("owner_only");
-  return fresh && !isFresh(session, now) ? fail("passkey_needed") : null;
+  const signedIn = sessionOf(db, actor.sessionId);
+  if (signedIn?.person.role !== "owner" || !signedIn.session.passkey_at) return fail("owner_only");
+  return fresh && !isFresh(signedIn.session, now) ? fail("passkey_needed") : null;
 }
 
 /**
@@ -72,6 +83,24 @@ const otherOwner = (db, id) =>
 const LAST_OWNER = "a trip needs an owner with a passkey: make someone else an owner first";
 
 /* ---------- names and settings ---------- */
+const HOST_LANG = "host_lang"; // meta: the host's language here, who has no row for it
+/**
+ * The language someone chose, "en" when nothing is known.
+ * @param {DB} db @param {string} id
+ */
+export function langOf(db, id) {
+  if (id === HOST.id) return getMeta(db, HOST_LANG) || "en";
+  return /** @type {any} */ (db.all("SELECT lang FROM people WHERE id = ?", id)[0])?.lang || "en";
+}
+/**
+ * Note the language someone chose.
+ * @param {DB} db @param {string} id @param {string} lang
+ */
+export function setLang(db, id, lang) {
+  if (id === HOST.id) setMeta(db, HOST_LANG, lang);
+  else db.run("UPDATE people SET lang = ? WHERE id = ?", lang, id);
+}
+
 const NAME = /^[\p{L}\p{M}\p{N} .'’-]{1,40}$/u; // \p{M}: combining marks (Hindi, Thai, Vietnamese…)
 const RESERVED = ["import", "host", "assistant", "claude"]; // the history uses these for others than people
 /**

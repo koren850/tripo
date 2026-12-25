@@ -25,7 +25,8 @@ import { checkSecurity } from "./calls";
 import { loadCopy, openCopy, saveCopy, saveDoc, type Copy, type Data, type Doc } from "./copy";
 import { notGone } from "./deleted-trips";
 import { endsTrip, tripDeleted } from "./end";
-import { api, copyDb, HERE, local } from "./here";
+import { api, copyDb, HERE, isVisitHere, local } from "./here";
+import { isVisitor } from "../lib/roster";
 import { storeOf } from "./idb";
 import { followLang, tellLang } from "./language";
 import { connect } from "./live";
@@ -313,7 +314,8 @@ function takeCopy({ copy, rest }: { copy: Copy | null; rest: Map<IDBValidKey, un
     if (copyLang !== lang()) needFull = true; // it has another language's translations
   }
   const me = rest.get(ME) as Me | undefined;
-  if (me?.id && !memory.meConfirmed)
+  const hasJoined = isVisitor(me?.id) && !isVisitHere(); // the host, who only looked last time and is one of its people now
+  if (me?.id && !memory.meConfirmed && !hasJoined)
     useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
   if (memory.copyRead) showLoaded(); // late, but there was nothing else to show
 }

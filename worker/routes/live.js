@@ -7,6 +7,7 @@
 // people. Anything else closes the socket.
 import { refuse } from "../http.js";
 import { getMeta } from "../trip/db.js";
+import { langOf } from "../trip/people.js";
 /** @typedef {import("../../lib/schema.js").TripStatus} TripStatus */
 
 /** @type {import("../../lib/schema.js").Routes} */
@@ -15,7 +16,6 @@ export const routes = {
     if (!actor.sessionId) return refuse("forbidden");
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("Expected a WebSocket", { status: 426 });
-    const { lang } = /** @type {any} */ (db.all("SELECT lang FROM people WHERE id = ?", actor.id)[0]);
     /** @type {Parameters<typeof accept>[0]} */
     const hello = {
       epoch: getMeta(db, "epoch"),
@@ -24,7 +24,7 @@ export const routes = {
       ...(getMeta(db, "importing") ? { importing: true } : {}),
       me: { id: actor.id, name: actor.name, role: actor.role },
       sid: actor.sessionId,
-      lang,
+      lang: langOf(db, actor.id),
     };
     return accept(hello, new URL(req.url).searchParams.get("people") === "1");
   },

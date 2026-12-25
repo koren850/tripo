@@ -58,23 +58,25 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `POST /join/:token` | who has the invitation | A form: `name` (only for the group link), and the hidden fields of the page. Signs this device in → 303 to `/t/<id>/`, which leads to `/<slug>/`. 400 with the page again when something is wrong with the name, or when [the browser keeps no cookies](CONTRACTS.md#invitations). 413 over 5,000 bytes |
 | `GET /t/:id/` | anyone | 302 to `/<slug>/` with a valid session, otherwise to `/` |
 | `GET /t/:id/manifest.webmanifest` | everyone in the trip | For installing the trip as an app. Its `id` never changes, so a new address is not a second app. It holds the trip's name, so it needs the cookie |
-| `GET /api/me/trips` | anyone | The trips of this device: `{trips: [{id, slug, name, status, city, start, end, color, preset, local, role, person}]}`. One that can't answer now is `{id, status: "unavailable"}`. So only a trip that is *missing* from a 200 is a lost sign-in |
+| `GET /api/me/trips` | anyone | The trips of this device: `{trips: [{id, slug, name, status, city, start, end, color, preset, local, role, person, visiting?}]}`. `visiting`: the host looks at it. One that can't answer now is `{id, status: "unavailable"}`. So only a trip that is *missing* from a 200 is a lost sign-in |
 | `GET /api/at/:slug` | who has a session of that trip | `{id, slug, name}`. `slug` is the current address. Everyone else gets 404, also for trips that exist |
 | `POST /api/code` | anyone | `{code}` from *Add a phone* → `{id, slug}` and the session. 401 for a wrong code; 403 `forbidden` when the person has no device left ([the code is used up then](CONTRACTS.md#add-a-phone)). Installed iPhone apps need it, because a link opens in the browser and not in them |
 | `POST /api/passkey/options` | anyone | The challenge for signing in with only a passkey. The same for everyone |
-| `POST /api/passkey` | anyone | `{response}` → `{id, slug}`, or `{host: true}`, and the session |
+| `POST /api/passkey` | anyone | `{response, host?}` → `{id, slug}`, or `{host: true}`, and the session. With `host: true` only the host's passkey will do: 403 for a trip's |
 | `GET /api/host` | any host session | `{log, fresh}`: the host's newest 50 log rows. Or `{passkey: "create"}` or `{passkey: "confirm"}`, plus `fresh`, when that must come first |
-| `DELETE /api/host` | any host session | Sign out |
+| `DELETE /api/host` | any host session | Sign out. Ends the host's visits in all trips, on every device |
 | `POST /api/host/passkeys/options` | any host session | `{purpose: "create"}` or `{purpose: "confirm"}` → what the browser needs |
 | `POST /api/host/passkeys` | after the setup secret, or fresh | `{response, label?}` → `{ok, id}` |
 | `POST /api/host/passkeys/confirm` | any host session | `{response}` → `{ok}` |
 | `GET /api/host/passkeys` | host | `{passkeys: [{id, label, created_at, last_used}]}`. (In a trip the same route answers a bare list) |
-| `DELETE /api/host/passkeys/:id` | host, fresh | Never the last one. Signs out every other device of the host |
+| `DELETE /api/host/passkeys/:id` | host, fresh | Never the last one. Signs out every other device of the host, and ends the host's visits in all trips |
 | `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at}]}` |
 | `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. [Repeating it](#making-a-trip-twice) is safe |
 | `PATCH /api/trips/:id` | host | `{status: "active"}` or `{status: "archived"}` → `{ok, status}`. `active` also brings back a deleted trip; 410 when it is being erased already |
 | `DELETE /api/trips/:id` | host, fresh | Deletes a trip. It can be brought back for 30 days |
 | `POST /api/trips/:id/owner-link` | host, fresh | `{person?}` → `{join, person: {id, name}, expires_at}`: an invitation for an owner who can't get in |
+| `POST /api/trips/:id/visit` | host | Opens a trip without joining it → `{id, slug, as}` and the session. `as` is `host`, or `person` when this device is in the trip already: then nothing changes. [The rules](CONTRACTS.md#the-host-in-a-trip) |
+| `POST /api/trips/:id/join-link` | host, fresh | `{name, lang?}` → `{join, person: {id, name}, expires_at}`: the host joins the trip as one more owner, with this invitation. 409 `exists` for a name that is taken; 403 `read_only` in an archived trip |
 | `POST /mcp` | an assistant's token | [CONNECTOR.md](CONNECTOR.md). Also `/mcp/<token>`, for clients that can't send a header |
 
 ### Making a trip twice
@@ -128,7 +130,7 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 | `DELETE meet?id` | the person; an owner for anyone | `meet` | Removes your pin, or that of the person `id` |
 | `POST me` | everyone | `me` | `{lang}`: your language, on all your devices |
 | `DELETE me` | everyone | `me` | Sign this device out |
-| `POST me/code` | everyone | `me` | → `{code, expires_at}` for [another phone](CONTRACTS.md#add-a-phone) |
+| `POST me/code` | everyone | `me` | → `{code, expires_at}` for [another phone](CONTRACTS.md#add-a-phone). 403 for the host on a visit |
 | `POST passkeys/options` | everyone; `create` only as [here](CONTRACTS.md#owners-and-the-host-need-a-passkey), `confirm` only an owner | `passkeys` | `{purpose: "create"}` or `{purpose: "confirm"}` → what the browser needs |
 | `POST passkeys` | the same | `passkeys` | `{response, label?}` → `{ok, id, role: "owner"}` |
 | `POST passkeys/confirm` | an owner | `passkeys` | `{response}` → `{ok, role}`. From now on this device acts as an owner |
@@ -162,7 +164,7 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 | `POST admin/lockdown` | owner, fresh | `admin` | `{assistants?}` → `{ok, signedOut}`: signs out every other device and ends all invitations; with `assistants` also their addresses |
 | `POST admin/free-space` | owner, fresh | `admin` | → `{ok, freed, bytes}`: [makes room](CONTRACTS.md#limits) |
 | `GET export?history&to&media` | owner, fresh | `archive` | The documents and people, a list of the photos, and how long the history is ([the answer](#answers)). `?history=<after>&to=<last>`: history rows, one JSON object a line. `?media=<ids>`: photos, as in `POST pack`. After the first request, the same session can fetch the rest for 60 minutes without asking for the passkey again |
-| `POST import` | owner, or the import token | `archive` | [One step of an import](#the-steps-of-an-import) |
+| `POST import` | owner, or the import token | `archive` | [One step of an import](#the-steps-of-an-import). 403 for the host on a visit, who has to join first |
 | `POST import/token` | owner, fresh | `archive` | → `{token, until}`: the [script's token](CONTRACTS.md#import-and-export) |
 
 ### GET docs

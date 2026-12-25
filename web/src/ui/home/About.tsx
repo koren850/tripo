@@ -62,7 +62,8 @@ export function About({ heading: Heading = "h3" }: { heading?: "h2" | "h3" }) {
         {t(
           "Your phone asks {map} for the map you look at, and {search} for what you search. They see that request and your internet address, never your trip.",
           { map: new URL(TILE_HOST).host, search: new URL(GEOCODER.url).host },
-        )}
+        )}{" "}
+        {t("Whoever runs this site can open every trip on it.")}
       </p>
       <Heading>{t("Built with")}</Heading>
       <ul className="parts">

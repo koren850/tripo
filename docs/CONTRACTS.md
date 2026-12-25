@@ -375,7 +375,7 @@ Otherwise the answer is 403 `passkey_needed`; the app then asks for the passkey 
 |---|---|
 | adding an owner or an assistant | deleting a trip |
 | changing an owner's role, or giving someone more rights | making an owner's invitation |
-| removing a person | adding or removing a passkey |
+| removing a person | adding or removing a passkey, joining a trip |
 | a new invitation for an owner, or for someone who is to be one | |
 | a new address (token) for an assistant | |
 | adding or removing a passkey | |
@@ -400,6 +400,22 @@ within 15 minutes. Each secret makes one passkey (`meta.setup_used` holds its ha
 site sets another one on Cloudflare.
 Creating it ends all older host passkeys and sessions, and stands in the host's log. The host can then make an owner's
 invitation for any trip; that trip's history shows it. This is also the way back after a change of the site's address.
+
+### The host in a trip
+The host isn't in the trips of the site, but can get into each of them. There are two ways, and the host chooses:
+
+- **A visit** (`POST /api/trips/:id/visit`) opens the trip on this device with an owner's rights. The host doesn't become
+  one of its people: `sessionOf` gives a person who has no row (`HOST_PERSON`, id `host`), so no list, roster or
+  "who is here" names them, and nobody can change or remove them. It writes nothing into the trip's history, only into the
+  host's log. What the host then changes stands in the history, by `host`; the app calls that *The site's admin*.
+- **Joining** (`POST /api/trips/:id/join-link`) adds one more owner with an invitation, like any other. Everybody sees the
+  name in the list of people, the history says that the host gave access, and nobody loses theirs.
+
+A visit has the host's own passkey check, so "asked for again" works as for an owner: the app shows the passkey to the
+site, then visits once more. It ends `HOST_VISIT_MS` after it was last opened, and in every trip and on every device when
+the host signs out, removes a passkey, or makes one with the setup secret. During a visit there is no code for another
+phone, no passkey of the trip, no "want to go" and no meeting place of one's own, and no import, because the one who
+brings a file in becomes its owner.
 
 ### Who is asking, asked again
 Reading a request's body takes as long as the sender likes. Meanwhile the person may have been removed, signed out, or
@@ -485,6 +501,7 @@ In `lib/limits.js` unless another file is named.
 | `LIMITS.note` | 80 characters | The note on a pin |
 | `LIMITS.number` | 1,000,000,000,000 | The highest history id and version in an archive |
 | `CODE` | 8 characters, 10 minutes | An "add a phone" code |
+| `HOST_VISIT_MS` (`worker/trip/sessions.js`) | 12 hours | How long the host can look at a trip before opening it again |
 | `MAX_PASSKEYS` (`worker/passkeys.js`) | 10 | Passkeys of one owner, or of the host |
 | `GROUP_USES` (`worker/trip/invites.js`) | 1 to 60, normally 20 | People who can join with one group link |
 | `TRASH_DAYS` (`worker/trip/object.js`) | 30 days | How long a deleted trip can be brought back |
@@ -536,6 +553,7 @@ All are stored as text.
 |---|---|---|
 | `schema_version` | number | How many migrations have run |
 | `epoch` | random id | Made with the trip. New when an import finishes or is cancelled |
+| `host_lang` | language code | The language the host chose in this trip, who has no row in `people` |
 | `status` | `active`, `archived` or `deleted` | The host |
 | `deleted_at` | time | Set when the trip is deleted, removed when it is brought back |
 | `erasing` | time | Set just before the trip is erased for good. From then on it can't be brought back |
@@ -570,7 +588,7 @@ A search in the history uses `instr`, not `LIKE`: Cloudflare allows only 50 byte
 | `slugs` | `slug`, `trip_id`, `current` | Page addresses. `current` 0: an old one, which leads to the trip until another trip takes it |
 | `codes` | `code_hash`, `trip_id`, `person_id`, `expires_at` | "Add a phone" codes, so that a code can be typed without saying which trip |
 | `sessions` | `id`, `token_hash`, `created_at`, `last_seen`, `revoked_at`, `passkey_at`, `enroll` | The host's devices |
-| `log` | `id`, `at`, `action`, `detail` | The host's sign-ins and recoveries, trips made, archived and deleted. The newest 500 |
+| `log` | `id`, `at`, `action`, `detail` | The host's sign-ins and recoveries, trips made, opened, joined, archived and deleted. The newest 500 |
 | `tries` | `k`, `n`, `reset_at` | Counts for `TRIES`. `k` holds a hash, not the internet address |
 | `passkeys`, `challenges` | as in a trip | The host's (`person_id` is `host`), and the challenges for signing in with only a passkey (`purpose`: `signin`) |
 | `tokens` | `id`, `token_hash`, `name`, `created_at`, `last_used`, `revoked_at` | **Not used.** Planned for a connector of the host, which is not built. The table stays, because it is in migration 1 |

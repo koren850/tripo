@@ -9,6 +9,7 @@ import { isLangCode } from "../../lib/shared.js";
 import { signOutCookie } from "../auth.js";
 import { answer, callerNow, readBody, refuse } from "../http.js";
 import { newCode, sha256 } from "../tokens.js";
+import { isHost, setLang } from "../trip/people.js";
 import { endSessions, keepCode, sessionOf } from "../trip/sessions.js";
 
 /** @type {import("../../lib/schema.js").Routes} */
@@ -20,7 +21,7 @@ export const routes = {
     if (signedOut) return signedOut;
     if (!actor.sessionId) return refuse("forbidden");
     if (!isLangCode(lang)) return refuse("invalid_argument", "lang: a language code");
-    db.run("UPDATE people SET lang = ? WHERE id = ?", lang, actor.id);
+    setLang(db, actor.id, lang);
     broadcast({ type: "people" }, (client) => client.people);
     return answer({ ok: true });
   },
@@ -34,6 +35,7 @@ export const routes = {
     return res;
   },
   "POST me/code": async (_req, { db, actor, params, now, saveCode }) => {
+    if (isHost(actor)) return refuse("forbidden"); // another device of the host signs in as the host
     const code = newCode();
     const hash = await sha256(code);
     if (!actor.sessionId || !sessionOf(db, actor.sessionId)) return refuse("forbidden");

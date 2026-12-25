@@ -95,7 +95,7 @@ function tripRow(trip) {
     return row;
   }
   const link = document.createElement("a");
-  link.href = address;
+  link.href = `/#open/${trip.id}`; // (the host may not be in it: web/src/ui/home/Visit.tsx)
   link.textContent = trip.name;
 
   const consequence = document.createElement("p");
@@ -144,7 +144,7 @@ async function show() {
   byId("home").hidden = !isIn;
   if (!isIn) return;
   const isNew = !listFailed && trips.length === 0;
-  if (!isNew) byId("title").textContent = "Host"; // no longer "Set up your site"
+  if (!isNew) byId("title").textContent = "Admin"; // no longer "Set up your site"
   byId("first").hidden = !isNew;
   byId("newTrip").textContent = isNew ? "Make your first trip" : "New trip";
   byId("trips").replaceChildren(...trips.map(tripRow));

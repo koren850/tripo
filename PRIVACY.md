@@ -1,7 +1,7 @@
 # Who sees what
 
 For everyone who uses a Tripopotamus site, and for whoever runs one. There is no company behind it: each site is run by
-the person who put it on their own Cloudflare account, the *host*. The makers of this software get nothing from any
+the person who put it on their own Cloudflare account, the *host* (in the app: the *admin*). The makers of this software get nothing from any
 site: no data, no statistics.
 
 ## What a trip holds
@@ -10,8 +10,9 @@ each person, a name, a language, and the kind of their devices (such as "iPhone,
 and were last used. No email address and no phone number. Your internet address is not kept in a trip; the site only
 keeps a scrambled form of it for a while when someone tries to sign in, to stop guessing.
 
-**Everyone on the trip can read all of it**, apart from devices and sign-ins, which owners see. The host of the site can
-make themselves a way into any trip on it (the trip's history shows that).
+**Everyone on the trip can read all of it**, apart from devices and sign-ins, which owners see. **The host of the
+site can open and manage every trip on it.** The people of the trip don't see that the host looks, or saves a copy of it. What the host changes
+stands in the trip's history, as *The site's admin*. A host who joins a trip is in its list of people like everybody else.
 
 ## Your location
 "Where am I" is worked out on the phone and stays there. Two buttons share a place because you ask them to: **Here**,

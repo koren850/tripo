@@ -22,10 +22,10 @@ export function Danger() {
       <>
         <p>
           {t(
-            "Only the host, whoever runs this site, can archive or delete a trip. If that’s you, sign in as the host here.",
+            "Only this site’s admin can archive or delete a trip. Ask them to do it. If that’s you, sign in as the admin here.",
           )}
         </p>
-        <HostSignIn host={host} onIn={host.reload} />
+        <HostSignIn host={host} inTrip />
       </>
     );
   const status = (to: "active" | "archived") =>

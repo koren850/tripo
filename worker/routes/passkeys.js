@@ -16,7 +16,7 @@ import {
   takeChallenge,
 } from "../passkeys.js";
 import { logAccess } from "../trip/access-log.js";
-import { ownerCheck, passkeyCreated, whyCreatePasskey } from "../trip/people.js";
+import { isHost, ownerCheck, passkeyCreated, whyCreatePasskey } from "../trip/people.js";
 import { sessionOf } from "../trip/sessions.js";
 
 /** Answers carry a certificate-free attestation and a signature: far below this. */
@@ -32,8 +32,9 @@ function announce(ctx, endedSessions = []) {
   if (endedSessions.length) ctx.broadcast({ type: "kick", sids: endedSessions });
   ctx.broadcast({ type: "people" }, (client) => client.people || client.personId === ctx.actor.id);
 }
-/** The session asking and its person, read now. A connector or import token has none. */
-const signedInNow = ({ db, actor }) => (actor.sessionId ? sessionOf(db, actor.sessionId) : null);
+/** The session asking and its person, read now. A connector or import token has none. Nor has the host who only looks:
+ *  their passkeys are those of the site, and one made here would let them in for good. */
+const signedInNow = ({ db, actor }) => (actor.sessionId && !isHost(actor) ? sessionOf(db, actor.sessionId) : null);
 /** Why it may not create a passkey: an owner has to confirm first, for anyone else it is not theirs to have. */
 const refusal = (signedIn) => fail(signedIn?.person.role === "owner" ? "passkey_needed" : "forbidden");
 

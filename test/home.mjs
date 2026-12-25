@@ -283,9 +283,79 @@ await H.ctx.addCookies(
 await town(H);
 await H.p.goto(`${BASE}/`);
 ok(
-  "the host sees every trip of the site, also without being in one",
-  (await H.has(`.tline${card(one.id)}`)) && (await H.has(".firsttrip, #newTrip")),
+  "the host sees every trip of the site, also without being in one, and one button for a new one",
+  (await H.has(`.others ${card(one.id)}`)) &&
+    (await H.count('a[href="/#new"]')) === 1 &&
+    !(await H.count(".firsttrip")),
 );
+ok(
+  "every trip there can be pressed",
+  (await H.count(".tcard")) === (await H.count(".tcard > a[href]")) && (await H.count(".tcard")) >= 2,
+);
+await H.click(`${card(one.id)} > a`);
+ok("a press opens it, also one that the host isn't in", (await H.has("#visiting")) && path(H) === `/${one.slug}/`);
+await H.live();
+const seenBy = must(await one.api(one.owner, "GET", "people"));
+ok("the people of the trip don't see the host there", !seenBy.some((p) => /host|admin/i.test(p.name)));
+await H.click("#menuBtn");
+ok("what is only for the trip's people is not offered", (await H.has("#adminBtn")) && !(await H.count("#meetBtn")));
+await H.click("#menuPeople");
+ok(
+  "among the people: who the host is here, and neither a code for a phone nor passkeys",
+  (await H.has("#visiting")) && (await H.has("#invitePerson")) && !(await H.count("#showCode, #addPasskey")),
+);
+await H.p.goBack();
+await H.p.goto(`${BASE}/`);
+ok("back among the trips it is still one the host isn't in", await H.has(`.others ${card(one.id)}`));
+// joining: another trip than the ones below, whose people are counted
+const J = await emptyTrip({ name: "Join me", owner: "Olga" });
+await H.p.goto(`${BASE}/#open/${J.slug}`);
+await H.click("#visiting a");
+await H.has("#joinname");
+await H.p.fill("#joinname", "Olga");
+await H.click(".step form .btn");
+ok("a name that is taken is refused with the way for whoever has it", await H.says(".step [role=alert]", "Is it you?"));
+await H.p.fill("#joinname", "Hana");
+await H.click(".step form .btn");
+await H.has(".pkcard");
+await H.clickText(".pkcard button", /Create my passkey/);
+ok(
+  "the host joins and is an owner whom the others see",
+  (await until(() => path(H) === `/${J.slug}/`)) &&
+    (await H.has("#sheet")) &&
+    !(await H.count("#visiting")) &&
+    must(await J.api(J.owner, "GET", "people")).some((p) => p.name === "Hana" && p.role === "owner"),
+);
+await H.click("#menuBtn");
+await H.click("#homeBtn");
+ok(
+  "Where I stay, in a trip without a stay, says that there is none",
+  await until(async () => (await H.toasts()).some((text) => text.includes("Nobody has added where you stay"))),
+);
+// a trip that is archived
+const Z = await emptyTrip({ name: "Long over", owner: "Olga" });
+must(await (await freshHost()).call("PATCH", `/api/trips/${Z.id}`, { status: "archived" }));
+await H.p.goto(`${BASE}/#open/${Z.slug}`);
+ok("an archived trip says that it is", await H.says("#archived", "nobody can change anything"));
+ok("and offers no button that adds a place", (await H.has("#locBtn")) && !(await H.count("#addBtn")));
+await H.click("#visiting a");
+await H.clickText(".step button", /^Make it active again/);
+ok("joining it begins with making it active again, on the same page", await H.has("#joinname"));
+must(await (await freshHost()).call("DELETE", `/api/trips/${Z.id}`));
+await H.p.goto(`${BASE}/#open/no-such-trip`);
+ok("an address without a trip says so", await H.says("h1", "There is no trip"));
+await H.p.goto(`${BASE}/#host`);
+ok(
+  "Admin has every trip, the passkeys and the log, on one page",
+  (await H.has(`.adminpart ${card(J.id)}`)) &&
+    (await H.has(`.adminpart ${card(one.id)}`)) &&
+    (await H.has("#addPasskey")) &&
+    (await H.says(".adminpart .people", "Joined a trip")),
+);
+must(await (await freshHost()).call("DELETE", `/api/trips/${J.id}`));
+await forgetKeys(H);
+await H.p.goto(`${BASE}/`);
+await H.p.reload();
 const began = Date.now();
 await H.click('a[href="/#new"]');
 await H.has(".destq");
@@ -714,7 +784,7 @@ await H.ctx.unroute(`**/api/trips/${copyAt.id}`);
 
 /* ---------- the owner who can't get in, the host's security ---------- */
 await more(one.id);
-await H.clickText(".tmenu button", /can’t get in/);
+await H.clickText(".tmenu button", /^Let the owner back in/);
 ok(
   "what the menu leads to is read out: the focus is in the new question",
   await H.until(() => document.activeElement?.textContent === "Cancel" && !!document.activeElement.closest(".rollbox")),
@@ -737,7 +807,7 @@ await H.p.reload();
 await H.click("#passkey-a");
 ok(
   "before the host's passkey is removed it says that the other devices are signed out",
-  await H.says(".people .rollbox", "Your other devices are signed out as host."),
+  await H.says(".people .rollbox", "Your other devices are signed out as admin."),
 );
 await H.ctx.unroute("**/api/host/passkeys");
 

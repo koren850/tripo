@@ -6,8 +6,9 @@ import { LIMITS, actingRole, cookieName, fail, parseToken } from "../lib/schema.
 import { DAY_MS } from "../lib/util.js";
 import { checkAnswer } from "./passkeys.js";
 import { TOUCH_MS, bearerOf, clearCookie, newToken, readCookie, setCookie, sha256, tokenInPath } from "./tokens.js";
-import { assistantLastUsed, importOwner, personOf, setAssistantLastUsed } from "./trip/people.js";
+import { assistantLastUsed, importOwner, isHost, personOf, setAssistantLastUsed } from "./trip/people.js";
 import {
+  HOST_VISIT_MS,
   announce,
   deviceName,
   devicesOf,
@@ -105,7 +106,7 @@ async function personOnDevice(db, req, { tripId, now }) {
 /* ---------- the session of a device ---------- */
 /**
  * This device's session here, if it works. One left unused longer than the trip allows (config.idleDays; 0 or absent:
- * no limit) ends now.
+ * no limit) ends now, and so does the host's after HOST_VISIT_MS.
  * @param {DB} db @param {Request} req @param {{tripId: string, now: number}} o
  */
 export async function deviceSession(db, req, { tripId, now }) {
@@ -119,7 +120,8 @@ export async function deviceSession(db, req, { tripId, now }) {
   if (!signedIn) return null;
   const { session, person } = signedIn;
   const idleDays = idleDaysOf(db);
-  if (idleDays > 0 && (session.last_seen ?? session.created_at) < now - idleDays * DAY_MS) {
+  const isIdle = idleDays > 0 && (session.last_seen ?? session.created_at) < now - idleDays * DAY_MS;
+  if (isIdle || (isHost(person) && session.created_at < now - HOST_VISIT_MS)) {
     endSessions(db, person.id, now, { sessionId: session.id });
     return null;
   }

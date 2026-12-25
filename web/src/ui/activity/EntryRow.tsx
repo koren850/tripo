@@ -34,7 +34,7 @@ function placeId({ col, doc_id }: Entry) {
 /** Whether this person may bring that version back (the rule is writeRefusal in lib/permissions.js). */
 function mayRestore(entry: Entry, role: string) {
   const { col, action } = entry;
-  if (!entry.restorable || action === "upload") return false;
+  if (!entry.restorable || action === "upload" || useApp.getState().status === "archived") return false;
   const isContent = col === "places" || (col === "trip" && entry.doc_id === "brief");
   if (!isContent) return role === "owner" && col !== "marks" && col !== "meet";
   if (role === "owner") return true;

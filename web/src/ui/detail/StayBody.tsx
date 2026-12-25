@@ -1,7 +1,7 @@
 // The page of a stay (where someone sleeps), in place of the ordinary one: DetailView.tsx shows it.
 import { useApp } from "../../data/store";
 import { gmapsUrl, stayLabel, type Place } from "../../lib/places";
-import { mayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { useMayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { field, names, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { CatDot } from "../bits";
@@ -19,7 +19,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
   const homeId = useApp((s) => s.homeId);
   const from = useFrom();
   const group = useGroup();
-  const canEdit = useApp((s) => mayEdit(s.role));
+  const canEdit = useMayEdit();
   useRoster();
   const guests = namesOf(p.guests);
   const label = stayLabel(p, me);

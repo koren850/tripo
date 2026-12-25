@@ -9,7 +9,7 @@ const { sha256 } = await import("../../worker/tokens.js");
 
 const SECRET = "x".repeat(24);
 const SITE = "https://trips.example";
-const install = (env = {}) => new Registry({ storage: memoryStorage() }, env);
+const install = (env = {}) => new Registry({ storage: memoryStorage(), waitUntil() {} }, env);
 const setup = (r, secret, headers = {}) =>
   r.fetch(
     new Request(`${SITE}/setup`, {

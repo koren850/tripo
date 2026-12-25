@@ -2,13 +2,13 @@
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { locateTap, useLoc } from "../../lib/locate";
-import { mayEdit } from "../../lib/roster";
+import { useMayEdit } from "../../lib/roster";
 import { Icon } from "../icons";
 
 /** The round buttons on the map. */
 export function Fab() {
   const t = useT();
-  const canEdit = useApp((s) => mayEdit(s.role));
+  const canEdit = useMayEdit();
   const loc = useLoc((s) => s.mode);
   return (
     <div className="fab">

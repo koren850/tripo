@@ -11,17 +11,21 @@ import { askKey, type GetOptions } from "./webauthn";
 
 /** Where a sign-in leads: a trip, or the host's page. */
 export type In = { id?: string; slug?: string | null; host?: boolean };
-/** Sign in with a passkey alone: it says itself which trip, or the host, it is for. */
-export async function passkeySignIn(): Promise<In> {
+/** Sign in with a passkey alone: it says itself which trip, or the host, it is for. host: only the host's will do; another
+ *  one changes nothing here ("forbidden"). */
+export async function passkeySignIn({ host }: { host?: boolean } = {}): Promise<In> {
   const response = await askKey(await call<GetOptions>("POST", "/api/passkey/options", {}));
   try {
-    return await call<In>("POST", "/api/passkey", { response });
+    return await call<In>("POST", "/api/passkey", { response, host });
   } catch (e) {
     throw e instanceof Problem && e.code === "unauthorized" ? new Problem("old_passkey") : e;
   }
 }
 /** The same page again keeps the rest of its address, so a link to one place still opens that place. */
 const open = (to: In) => {
+  // The host, at the address of a trip they aren't in: that trip (Visit.tsx).
+  const here = location.pathname.split("/")[1];
+  if (to.host && here) return location.assign(`/#open/${here}`);
   const path = to.slug ? `/${to.slug}/` : "/";
   if (location.pathname === path) location.reload();
   else location.assign(path);
