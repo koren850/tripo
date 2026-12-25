@@ -65,7 +65,7 @@ await O.click("#tripBtn2");
 await O.click("#peopleBtn");
 ok(
   "the trip's owner sees it, and whose it is",
-  await O.says("#assistants li", "connected by the admin, for the whole site"),
+  await O.says("#assistants li", "set up by the admin, for the whole site"),
 );
 ok("without a button for an address", !(await O.count('[id^="address-"]')));
 await O.click('[id^="remove-"]');

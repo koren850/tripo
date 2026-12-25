@@ -254,6 +254,43 @@ test("only its own trips, unless the host says otherwise; the trip's people see 
   assert.match((await call("list_places", { trip: "porto-2027" })).text, /none yet/);
 });
 
+test("a trip that takes no changes: a new assistant doesn't get in, not even to read", async () => {
+  const { site, call, db } = await start({ all_trips: true });
+  const { id } = await site.make("request-1", { slug: "porto-2027" });
+  const people = () => db("porto-2027").all("SELECT id FROM people").length;
+  const before = people();
+  await site.host("PATCH", `/api/trips/${id}`, { status: "archived" });
+  const refused = await call("list_places", { trip: "porto-2027" });
+  assert.ok(refused.error && /^read_only: you were never/.test(refused.text), refused.text);
+  assert.equal(people(), before);
+  await site.host("PATCH", `/api/trips/${id}`, { status: "active" });
+  db("porto-2027").run("INSERT INTO meta (k, v) VALUES ('importing', '{}')");
+  assert.match((await call("list_places", { trip: "porto-2027" })).text, /^read_only/);
+  assert.equal(people(), before);
+  db("porto-2027").run("DELETE FROM meta WHERE k = 'importing'");
+  assert.ok(!(await call("list_places", { trip: "porto-2027" })).error);
+  assert.equal(people(), before + 1);
+});
+
+test("a pile of searches is refused at once, and leaves nothing in the queue", async (t) => {
+  // a copy of its own, with a queue of its own, and a clock that this test moves
+  const { findPlaces } = await import(`../../worker/find.js?${"queue"}`);
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
+  asked = [];
+  const all = Array.from({ length: 200 }, () => findPlaces("Far Away Bar"));
+  const results = [];
+  for (const one of all) one.then((r) => results.push(r));
+  await new Promise(setImmediate);
+  assert.equal(results.filter((r) => r.problem === "busy").length, 184, "16 may wait: none for longer than 15 s");
+  for (let s = 0; s < 16; s++) {
+    t.mock.timers.tick(1000);
+    await new Promise(setImmediate);
+  }
+  await Promise.all(all);
+  assert.equal(asked.length, 16);
+  assert.ok((await findPlaces("Far Away Bar")).found, "and then it answers again");
+});
+
 test("a trip that has a Claude already: the second one gets a number", async () => {
   const { site, call, db } = await start({ all_trips: true });
   await site.make("request-1", { slug: "porto-2027" });

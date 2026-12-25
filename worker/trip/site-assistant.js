@@ -5,6 +5,7 @@ import { fail } from "../../lib/schema.js";
 import { isLangCode, ownName } from "../../lib/shared.js";
 import { HOST } from "./access-log.js";
 import { SITE_ASSISTANT, addPerson, assistantLastUsed, checkName, setAssistantLastUsed } from "./people.js";
+import { lockedBecause } from "./db.js";
 import { write } from "./store.js";
 import { TOUCH_MS } from "../tokens.js";
 /**
@@ -18,7 +19,8 @@ import { TOUCH_MS } from "../tokens.js";
 
 /**
  * The person this assistant is here, made the first time it comes. A Failure when the trip's owner removed it, or signed
- * every assistant out.
+ * every assistant out, and when it was never here and the trip takes no changes now: then it can't be put among the
+ * people, and nobody reads a trip unseen.
  * @param {DB} db @param {Connector} connector @param {number} now
  * @returns {{actor: Actor, isNew: boolean} | Failure}
  */
@@ -27,6 +29,12 @@ export function siteAssistant(db, connector, now) {
   const known = /** @type {any} */ (db.all("SELECT name, token_hash, revoked_at FROM people WHERE id = ?", id)[0]);
   if (known && (known.revoked_at || known.token_hash !== id))
     return fail("unauthorized", "the owner of this trip took your access to it away");
+  const locked = known ? null : lockedBecause(db);
+  if (locked)
+    return fail(
+      locked,
+      "you were never in this trip, and it takes no new assistant while it is archived or being imported",
+    );
   const person =
     known || addPerson(db, { by: HOST, now, id, name: freeName(db, connector.name), role: "assistant", tokenHash: id });
   if ("error" in person) return person;

@@ -35,6 +35,8 @@ calls: `create_trip`, `find_on_map` for ten names at a time, `upsert_places` for
 - By itself it sees only the trips it made (`made_by:<trip id>` in the Registry). The host can let it work on every trip.
 - In each trip it is a person with the role `assistant`, so [the same rules](CONTRACTS.md#roles) hold and its changes stand
   in the history. An owner sees it under **People**, and can remove it. Then it can't come back by itself.
+- It can't begin with a trip that is archived or being imported: nobody could be added to its people. One that it was in
+  before it can still read.
 - In a trip that it made, deleting places and changing settings are on, because it has to set the trip up. The owner can
   turn both off. In any other trip they are as the owner left them.
 - It never gets into people, invitations or passkeys. The people named in `create_trip` are added without an invitation:

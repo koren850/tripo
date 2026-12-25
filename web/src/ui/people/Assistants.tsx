@@ -8,7 +8,7 @@ import { ConfirmBox, LinkBox, Wrong, ago, useWork, withNames } from "./ui";
 
 /** Whether an assistant can get in, and when it last did. (An older server doesn't say when.) */
 function stateOf(p: Person) {
-  if (p.site) return p.connected ? tt("connected by the admin, for the whole site") : tt("it can’t get in");
+  if (p.site) return p.connected ? tt("set up by the admin, for the whole site") : tt("it can’t get in");
   if (!p.connected) return tt("no address: it can’t get in");
   if (p.last_used === undefined) return tt("has an address");
   return p.last_used ? tt("last used {when}", { when: ago(p.last_used) }) : tt("not used yet");

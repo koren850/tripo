@@ -158,7 +158,10 @@ export function SiteAssistant({ changed }: { changed: () => void }) {
         <span>
           <span id={`siteAll-${a.id}`}>{t("Also the trips it didn’t make")}</span>
           <span className="small" id={`siteAll-${a.id}-about`}>
-            {t("The people of a trip see it among them once it has been there.")}
+            {t("The people of a trip see it among them once it has been there.")}{" "}
+            {t(
+              "Turn it on only if you trust the people in all of them: what someone writes in one trip could mislead Claude into giving away what’s in another.",
+            )}
           </span>
         </span>
       </label>
