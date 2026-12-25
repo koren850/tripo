@@ -13,11 +13,11 @@ function ownName(code: string) {
     return code;
   }
 }
-async function choose(code: string) {
-  await setLang(code);
+function choose(code: string) {
   try {
     localStorage.setItem("pt.lang", code); // setLang itself keeps it only in a trip, until the packages are merged
   } catch {}
+  setLang(code);
 }
 
 /** English and the ready-made languages, each by its own name. */

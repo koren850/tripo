@@ -1,5 +1,5 @@
 // A trip on the home screen: as a card with its picture, or as a line in the lists further down.
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { lang, locale, t as tt, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Scene, colorOf } from "./Scene";
@@ -9,11 +9,23 @@ import { dates, when } from "./when";
 /** What a trip is called, in the person's language. */
 export const nameOf = (trip: HomeItem) => trip.local?.[lang()]?.title || trip.name || trip.slug || "";
 
+/** A place and dates in one line, "Lisbon · 1 – 5 May", without what isn't known; null when nothing is. Each in its own
+ *  direction: in Hebrew the days would otherwise go to the English name. */
+export function placeAndDates(...facts: (string | null | undefined)[]) {
+  const known = facts.filter(Boolean);
+  if (!known.length) return null;
+  return known.map((fact, i) => (
+    <Fragment key={i}>
+      {i > 0 && " · "}
+      <bdi>{fact}</bdi>
+    </Fragment>
+  ));
+}
 /** Its city and dates, as far as they are known and not its name already. */
 export const factsOf = (trip: HomeItem) =>
-  [trip.local?.[lang()]?.city || trip.city, dates(trip, locale())]
-    .filter((fact) => fact && fact !== nameOf(trip))
-    .join(" · ");
+  placeAndDates(
+    ...[trip.local?.[lang()]?.city || trip.city, dates(trip, locale())].filter((fact) => fact !== nameOf(trip)),
+  );
 
 /** "Day 3 of 6", "In 12 days", "Over". now: the trip is under way. */
 function whenText(trip: HomeItem): { text: string; now?: boolean } | null {
@@ -73,8 +85,8 @@ export function TripCard({ trip, first, onMore }: { trip: HomeItem; first?: bool
         <Scene kind={trip.preset} color={colorOf(trip)} />
         <span className="tbody">
           {time && <span className={`tbadge${time.now ? " now" : ""}`}>{time.text}</span>}
-          <b className="tname" dir="auto">
-            {name || t("A trip")}
+          <b className="tname">
+            <bdi>{name || t("A trip")}</bdi>
           </b>
           {facts && <span className="tfacts">{facts}</span>}
           <span className="tmeta">

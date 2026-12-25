@@ -62,8 +62,7 @@ export function TripActions({
   if (open === "owner")
     return (
       <Dialog title={name} onClose={onClose}>
-        <OwnerRecovery trip={{ id: trip.id, name }} />
-        {close}
+        <OwnerRecovery trip={{ id: trip.id, name }}>{close}</OwnerRecovery>
       </Dialog>
     );
   const row = (icon: IconName, text: string, onClick: () => void, cls = "") => (

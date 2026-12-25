@@ -30,7 +30,9 @@ export function Inside({ file }: { file: Archive }) {
   const people = file.people.filter((p) => !p.removed && p.role !== "assistant").length;
   return (
     <div className="inside">
-      <b dir="auto">{settingsOf(file).title || t("A trip")}</b>
+      <b>
+        <bdi>{settingsOf(file).title || t("A trip")}</bdi>
+      </b>
       <span>
         {tn(places, "{n} place", "{n} places")} · {tn(photos, "{n} photo", "{n} photos")} ·{" "}
         {tn(people, "{n} person", "{n} people")} · <bdi>{t("{n} MB", { n: megabytes(file.bytes) })}</bdi>

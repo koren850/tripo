@@ -1,7 +1,7 @@
 // The host: whoever runs this site. Signing in with a passkey, the way back in with the setup secret, the host's passkeys
 // and log, and giving a trip back to an owner who can't get in. Home shows these (web/src/ui/home/); /setup is the plain
 // page that does the first steps even if the app doesn't load.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { t as tt, tk, useT } from "../../i18n";
 import { Problem, call, hostKeys, why, type NewLink } from "./api";
 import { passkeySignIn, type In } from "./GetIn";
@@ -174,8 +174,9 @@ export function HostSecurity({ host }: { host: Host }) {
 }
 
 type OwnerLink = NewLink & { person: { name: string } };
-/** For an owner who lost every passkey: the host makes them an invitation. The trip's history shows it. */
-export function OwnerRecovery({ trip }: { trip: { id: string; name: string } }) {
+/** For an owner who lost every passkey: the host makes them an invitation. The trip's history shows it. children: what
+ *  stands below, until there is an invitation: that has a button of its own to close it. */
+export function OwnerRecovery({ trip, children }: { trip: { id: string; name: string }; children?: ReactNode }) {
   const t = useT();
   const { busy, problem, run } = useWork();
   const [asking, setAsking] = useState(false);
@@ -208,9 +209,12 @@ export function OwnerRecovery({ trip }: { trip: { id: string; name: string } }) 
     );
   if (!asking)
     return (
-      <button type="button" className="btn" id="ownerBack" onClick={() => setAsking(true)}>
-        {t("The owner can’t get in…")}
-      </button>
+      <>
+        <button type="button" className="btn" id="ownerBack" onClick={() => setAsking(true)}>
+          {t("The owner can’t get in…")}
+        </button>
+        {children}
+      </>
     );
   return (
     <>
@@ -229,6 +233,7 @@ export function OwnerRecovery({ trip }: { trip: { id: string; name: string } }) 
         )}
       </ConfirmBox>
       <Wrong text={problem} />
+      {children}
     </>
   );
 }

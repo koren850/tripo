@@ -398,7 +398,7 @@ function YourTrips({
           </summary>
           <ul className="tlines">
             {archived.map((trip) => (
-              <TripLine key={trip.id} trip={trip} note={factsOf(trip) || undefined} onMore={more(trip)} />
+              <TripLine key={trip.id} trip={trip} note={factsOf(trip)} onMore={more(trip)} />
             ))}
           </ul>
         </details>

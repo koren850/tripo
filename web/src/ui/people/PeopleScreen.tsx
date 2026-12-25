@@ -10,6 +10,7 @@ import { AddPerson, GroupLink, PersonLink } from "./Invite";
 import { PasskeyCard, Passkeys } from "./Passkeys";
 import { PersonRow, type Shown, type Stays } from "./PersonRow";
 import { ThisDevice } from "./ThisDevice";
+import { useFocusAfterRow } from "./focus";
 import { sure } from "./sure";
 import { ConfirmBox, ROLE, Wrong, ago, useList, useWork } from "./ui";
 
@@ -33,6 +34,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
   const owner = me.role === "owner";
   const keys = useMemo(() => tripKeys(tripId), [tripId]);
   const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));
+  const onFocus = useFocusAfterRow(list, "invitePerson");
   const [link, setLink] = useState<(Shown & { asked: number }) | null>(null);
   const onLink = (made: Shown) => setLink({ ...made, asked: asked() });
   useEffect(() => {
@@ -54,7 +56,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
   const invited = link && list?.find((p) => p.id === link.person.id);
   const linkWorks = !!link && (got <= link.asked || invited?.invite?.expires_at === link.expires_at);
   return (
-    <div className="people">
+    <div className="people" onFocus={onFocus}>
       {me.passkey && (
         <section className="pblock">
           <h3>{me.passkey === "create" ? t("Create your passkey") : t("Check your passkey")}</h3>

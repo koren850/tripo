@@ -535,7 +535,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--s-3) 60px var(--s-3) var(--s-4);
+  padding-block: var(--s-3);
+  padding-inline: var(--s-4) 60px;
   flex: 1;
 }
 .tname {
@@ -641,7 +642,8 @@
   }
   .tcard.first .tbody {
     justify-content: center;
-    padding: var(--s-5) 64px var(--s-5) var(--s-5);
+    padding-block: var(--s-5);
+    padding-inline: var(--s-5) 64px;
     gap: var(--s-1);
   }
   .tcard.first .tname {
@@ -1069,7 +1071,7 @@
 }
 /* The bar with the step's button, like the place form's (.formbar): solid, at the lower edge of the screen, with a line on
    top. --below is what .homepage leaves free there. The border image paints it over the whole width of the screen, however
-   narrow the step is, without making the page wider. */
+   narrow the step is, and down to the edge when the step ends before it, without making the page larger. */
 .stickygo {
   --below: calc(env(safe-area-inset-bottom, 0px) + 32px);
   position: sticky;
@@ -1078,7 +1080,7 @@
   margin: var(--s-5) 0 calc(-1 * var(--below));
   padding: var(--s-3) 0 calc(env(safe-area-inset-bottom, 0px) + var(--s-3));
   background: var(--panel);
-  border-image: linear-gradient(var(--line) 1px, var(--panel) 1px) fill 0 / 0 / 0 100vmax;
+  border-image: linear-gradient(var(--line) 1px, var(--panel) 1px) fill 0 / 0 / 0 100vmax 100vmax;
 }
 .stickygo .btn.big {
   margin-top: 0;
@@ -1103,7 +1105,8 @@
 }
 .preview div {
   min-width: 0;
-  padding: var(--s-2) var(--s-3) var(--s-2) 0;
+  padding-block: var(--s-2);
+  padding-inline: 0 var(--s-3);
 }
 .preview b,
 .preview small {

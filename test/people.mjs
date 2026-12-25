@@ -240,6 +240,11 @@ await A.p.keyboard.press("Enter");
 ok("Keep gives the focus back to Remove…", await A.until(() => focused("[id^=remove-]")));
 await openRow(A, "Vera").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
 await row(A, "Vera").getByRole("button", { name: "Remove Vera" }).click();
+ok(
+  "with the row gone, the focus is on Invite someone",
+  await A.until(() => !document.querySelector("[id^=remove-]") && focused("#invitePerson")),
+  await A.p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) || ""),
+);
 ok("someone who is removed is out on every device", (await isOut(V, 15_000)) && (await isOut(F, 15_000)));
 ok(
   "the history shows it, and nothing about her devices any more",

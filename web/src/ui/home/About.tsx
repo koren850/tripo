@@ -9,7 +9,7 @@ const SOURCE = "https://github.com/koren850/tripopotamus";
 
 const Out = ({ to, children }: { to: string; children: string }) => (
   <a href={to} target="_blank" rel="noopener noreferrer">
-    {children}
+    <bdi>{children}</bdi>
   </a>
 );
 /** Names, not texts: never translated. */

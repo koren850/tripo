@@ -8,6 +8,7 @@ import { Icon } from "../icons";
 import { Wrong } from "../people/ui";
 import { areaOf } from "./area";
 import { Build, type Plan } from "./Build";
+import { placeAndDates } from "./cards";
 import { Destination } from "./Destination";
 import { COLORS, Scene, colorFor } from "./Scene";
 import { Step } from "./Step";
@@ -314,10 +315,10 @@ function NameStep({ draft, set, onBack, onReady }: StepProps & { onReady: (final
         <div className="preview">
           <Scene kind={draft.style} color={colorFor(name.trim())} />
           <div>
-            <b dir="auto">{name.trim() || t("Trip name")}</b>
-            <small>
-              {[draft.place?.name, dates(draft, locale())].filter(Boolean).join(" · ") || t("No dates yet")}
-            </small>
+            <b>
+              <bdi>{name.trim() || t("Trip name")}</bdi>
+            </b>
+            <small>{placeAndDates(draft.place?.name, dates(draft, locale())) || t("No dates yet")}</small>
           </div>
         </div>
         <label>
