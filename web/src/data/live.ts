@@ -1,6 +1,6 @@
 // The live connection: a WebSocket on which the server tells of every change as it happens (docs/API.md lists the
 // messages). connect() opens it and keeps opening a new one. What may have been missed in between comes with a catch-up
-// (pull in sync.ts).
+// (refresh in sync.ts).
 import type { Doc } from "./copy";
 import { signedOut, tripDeleted } from "./end";
 import { api, local } from "./here";
@@ -104,7 +104,7 @@ function onClose(s: WebSocket) {
   reconnectWait = Math.min(reconnectWait * 2, 30_000);
 }
 
-/* ---------- for the start, the return to the app, and the end (sync.ts) ---------- */
+/* ---------- for the start, the return to the app, and the end (sync.ts, wake.ts, end.ts) ---------- */
 /** Ping an open socket. false: there is none. */
 export function checkConnection(): boolean {
   if (socket?.readyState !== WebSocket.OPEN) return false;

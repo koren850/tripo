@@ -29,11 +29,10 @@
     var root = document.getElementById("root");
     if (said || !root) return;
     said = true;
-    var text = line(
-      "too-old",
+    var message =
       "This browser is too old for this page. It needs Safari or iOS 15.4, Chrome 98 or Firefox 98, or a newer one. " +
-        "Update it, or open this link in another browser or on another device.",
-    );
+      "Update it, or open this link in another browser or on another device.";
+    var text = line("too-old", message);
     var words = document.getElementById("before-app"); // the home page's (worker/home-page.js): they stay, below this
     if (words) text.style.padding = "24px 0";
     (words || root).insertBefore(text, (words || root).firstChild);

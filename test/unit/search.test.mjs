@@ -22,6 +22,8 @@ test("the singular of what was typed counts as it", () => {
     dishes: "dish",
     classes: "class",
     boxes: "box",
+    buses: "bus",
+    tomatoes: "tomato",
     pastries: "pastry",
     bars: "bar",
     glass: "glass",

@@ -73,11 +73,12 @@ const SYNONYMS: Record<string, string[]> = {
 /** What was typed, ready to compare. words: for each word, everything that counts as it (singular, other words for the same).
  *  The word itself comes first. */
 export type Query = { raw: string; words: string[][] };
-/** One of them: "pastries" → "pastry", "beaches" → "beach", "cakes" → "cake". "glass" and short words ("bus") stay. */
+/** One of them: "pastries" → "pastry", "beaches" → "beach", "tomatoes" → "tomato", "cakes" → "cake". "glass" and short words
+ *  ("bus") stay. */
 function singular(word: string) {
   if (word.length <= 3) return word;
   if (word.endsWith("ies")) return word.replace(/ies$/, "y");
-  if (/(ch|sh|ss|x)es$/.test(word)) return word.replace(/es$/, "");
+  if (/(ch|sh|ss|x|to|bus)es$/.test(word)) return word.replace(/es$/, "");
   return word.replace(/([^s])s$/, "$1");
 }
 /** Make one from what was typed. */
