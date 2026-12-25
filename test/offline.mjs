@@ -66,15 +66,18 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
     `${await savedPhotos(A)}`,
   );
   await sleep(1000);
+  await A.click("#offBtn");
   ok(
     "with only a part of the photos, nothing says that they are saved",
-    !(await A.toasts()).some((x) => /Photos saved/.test(x)),
-    JSON.stringify(await A.toasts()),
+    (await A.has("#offPanel")) && !/Photos saved/.test(await A.text("#offPanel")),
+    await A.text("#offPanel"),
   );
   await A.ctx.unroute("**/api/pack");
   ok(
-    "the rest comes by itself, and then it says so",
-    (await A.toasted("Photos saved", 30_000)) && (await savedPhotos(A)) >= 80,
+    "the rest comes by itself, and then the panel says so, without a message over the map",
+    (await A.says("#offPanel", "Photos saved", 30_000)) &&
+      (await savedPhotos(A)) >= 80 &&
+      !(await A.toasts()).some((x) => /Photos/.test(x)),
     `${await savedPhotos(A)}`,
   );
   await A.ctx.close();
@@ -440,6 +443,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   });
   hold();
   await A.p.touchscreen.tap(200, 200);
+  await A.toList(); // (that may have been a pin, and the new version would come back to its place)
   if (!(await A.count("#offPanel"))) await A.click("#offBtn");
   await A.click("#mapSave");
   await sleep(800);

@@ -2,9 +2,10 @@
 import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
-import { type Place } from "../../lib/places";
+import { byAssistant, type Place } from "../../lib/places";
+import { isVisitor, nameOf, useGroup } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
-import { Icon } from "../icons";
+import { Icon, named } from "../icons";
 import { removePlace } from "./remove";
 
 /** A text under a heading, and what else belongs to it. */
@@ -28,7 +29,7 @@ export function Address({ p }: { p: Place }) {
         <button
           className="btn"
           id="cpAddr"
-          aria-label={t("Copy address")}
+          {...named(t("Copy address"))}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(p.address!);
@@ -48,6 +49,8 @@ export function Address({ p }: { p: Place }) {
 export function EditRow({ id, p }: { id: string; p: Place }) {
   const t = useT();
   const owner = useApp((s) => s.role === "owner");
+  const group = useGroup();
+  const addedBy = group && !byAssistant(p) ? nameOf(p.by) : ""; // (someone who is on the trip still)
   const name = field(p, "name");
   const [sure, setSure] = useState(false);
   return (
@@ -72,6 +75,11 @@ export function EditRow({ id, p }: { id: string; p: Place }) {
             </button>
           ))}
       </div>
+      {addedBy && (
+        <p className="small" id="addedBy">
+          {t("Added by {name}", { name: addedBy })}
+        </p>
+      )}
       {p.updatedAt && <LastEdit at={p.updatedAt} by={p.updatedBy} />}
     </>
   );
@@ -90,7 +98,7 @@ function LastEdit({ at, by }: { at: NonNullable<Place["updatedAt"]>; by: Place["
   return (
     <p className="small">
       {by && !String(by).startsWith("u_")
-        ? t("Last edited {when} by {who}", { when, who: String(by) })
+        ? t("Last edited {when} by {who}", { when, who: isVisitor(by) ? t("The site’s admin") : String(by) })
         : t("Last edited {when}", { when })}
     </p>
   );

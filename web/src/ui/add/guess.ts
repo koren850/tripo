@@ -43,7 +43,7 @@ const RULES: [RegExp, string[]][] = [
     ["nature", "hidden/gardens", "activity/nature", "activity/walk", "sight"],
   ],
   [/theatre|cinema|concert|arts_centre|sport|bowling|\btours?\b|activit|experience/, ["activity", "fun", "other"]],
-  [/shop|\bstores?\b|\bmall\b|souvenir/, ["shopping", "practical/shop", "other/town"]],
+  [/(^|[^i])shop|\bstores?\b|\bmall\b|souvenir/, ["shopping", "practical/shop", "other/town"]],
   [
     /tourism|historic|monument|castle|memorial|attraction|sight|landmark|artwork|place=/,
     ["sight", "stop/landmark", "stop", "village", "activity", "other"],

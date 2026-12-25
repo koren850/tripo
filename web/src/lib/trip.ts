@@ -56,6 +56,7 @@ const isBounds = (b: any): b is Bounds =>
   b.every((corner: any) => Array.isArray(corner) && corner.length === 2 && corner.every(isNumber)) &&
   b[0][0] < b[1][0] &&
   b[0][1] < b[1][1];
+/** Whether this browser knows the time zone: an unknown one would make every date throw. */
 const isTimeZone = (tz: string) => {
   try {
     new Intl.DateTimeFormat("en", { timeZone: tz });
@@ -137,5 +138,11 @@ export const inArea = (lat: number, lng: number, [[south, west], [north, east]]:
   lat > south && lat < north && lng > west && lng < east;
 /** The trip's city in the person's language. */
 export const tripCity = () => TRIP.local?.[lang()]?.city || TRIP.city;
+let nameHere = "";
+/** The name this phone knows the trip by, for as long as its settings are on their way (main.tsx). */
+export const setNameHere = (name = "") => {
+  nameHere = name;
+};
 /** The trip's name in the person's language. */
-export const tripTitle = () => TRIP.local?.[lang()]?.title || TRIP.title;
+export const tripTitle = () =>
+  TRIP.local?.[lang()]?.title || (TRIP.title === DEFAULT_CFG.title && nameHere) || TRIP.title;

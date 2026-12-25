@@ -120,7 +120,7 @@ await K.click("#fOpen");
 ok("the filter button opens the panel", await K.has("#fpanel"));
 await filter(/Vegetarian/);
 await K.click("#subchips .chip"); // back to all Food
-ok("🌱 Vegetarian hides meat-only places", await lists(["t-veg", "t-ramen"], ["t-duck"]));
+ok("Vegetarian hides meat-only places", await lists(["t-veg", "t-ramen"], ["t-duck"]));
 ok(
   "an active filter shows as a removable pill, and in the button's count",
   (await K.texts("#subchips .pill")).some((x) => /Vegetarian/.test(x)) && (await K.text("#fOpen .fn")) === "1",
@@ -141,6 +141,7 @@ ok("a meat-only place warns vegetarians", await K.says(".vegline", "Not for vege
 ok("it says who it's good for, by the name they have now", await K.says(".b-for", "Good for Mia"));
 await t.api(t.owner, "PATCH", "people/mia", { name: "Mia B" });
 // names come at the next start
+await K.toList();
 await K.p.reload();
 await K.loaded();
 await K.openPlace("t-duck");
@@ -219,7 +220,7 @@ ok("every category has a colour", !missing.length, missing.join());
 await K.p.addStyleTag({ content: "*{transition:none!important}" }); // measure the colours a chip ends at
 await cat(/Музеи/);
 if (!(await K.count("#fpanel"))) await K.click("#fOpen");
-await filter(/🌱/);
+await filter(/Вегетариан/);
 for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
   await K.p.emulateMedia({ colorScheme });
   const read = () =>

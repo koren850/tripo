@@ -1,4 +1,4 @@
-// The changes of the last days, for the picture in Settings → Numbers and storage.
+// The changes of the last days, for the picture in Settings → Stats and storage.
 import type { Stats } from "../../data/sync";
 
 const DAY = 86_400_000;

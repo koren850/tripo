@@ -14,10 +14,11 @@ import {
 } from "../passkeys.js";
 import { clearCookie, sha256 } from "../tokens.js";
 import { answerWithCookie } from "./sessions.js";
+import { endVisits } from "./visits.js";
 /** @typedef {import("./handle.js").HostCtx} HostCtx @typedef {import("./handle.js").HostRoutes} HostRoutes @typedef {import("./sessions.js").HostSession} HostSession */
 
 /** The one account of the host: person_id in the Registry's tables, and the name a phone shows beside the passkey. */
-export const HOST_ACCOUNT = { id: "host", name: "Host" };
+export const HOST_ACCOUNT = { id: "host", name: "Admin" };
 const REFUSED = "the passkey was not accepted: try again";
 
 /**
@@ -48,8 +49,9 @@ export const sessionRoutes = {
       fresh: isFresh(session, now),
     });
   },
-  "DELETE api/host": (_req, { db, currentSession }) => {
+  "DELETE api/host": (_req, { registry, db, currentSession }) => {
     db.run("DELETE FROM sessions WHERE id = ?", currentSession().id);
+    endVisits(registry);
     return answerWithCookie({ ok: true }, clearCookie(HOST_COOKIE));
   },
   "POST api/host/passkeys/options": (req, { db, now, currentSession, body: { purpose } }) => {
@@ -109,6 +111,7 @@ function saveHostPasskey({ registry, db, now, currentSession }, key, label, secr
     db.run("DELETE FROM passkeys");
     db.run("DELETE FROM sessions WHERE id != ?", session.id);
     db.run("INSERT OR REPLACE INTO meta (k, v) VALUES ('setup_used', ?)", secretHash);
+    endVisits(registry);
   }
   savePasskey(db, HOST_ACCOUNT.id, key, { label, now });
   db.run("UPDATE sessions SET passkey_at = ?, enroll = 0 WHERE id = ?", now, session.id);
@@ -141,6 +144,7 @@ export const freshRoutes = {
       db.run("DELETE FROM sessions WHERE id != ?", currentSession().id);
       registry.log(now, "host passkey removed");
     });
+    endVisits(registry);
     return answer({ ok: true });
   },
 };

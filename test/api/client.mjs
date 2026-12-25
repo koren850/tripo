@@ -457,6 +457,10 @@ test("a new place that is refused keeps its later edits, and is never called del
   await ctx.setOffline(true);
   await page.locator("#addBtn").evaluate((e) => e.click());
   await page.fill("#f-name", "Brand new");
+  await page
+    .locator("#f-cats input")
+    .first()
+    .evaluate((e) => e.click());
   await save(page);
   await until("the new place waits", async () => (await edits(page, A.id)).length === 1);
   const id = (await edits(page, A.id))[0][1].id;

@@ -7,6 +7,7 @@ import { ICON_KEYS, iconSvg } from "../../lib/places";
 import { removeAt, type Category, type Edit } from "./categoryDraft";
 import { ICON_NAMES } from "./iconNames";
 import { RemoveButton } from "./RemoveButton";
+import { Icon, named } from "../icons";
 
 const MOST_SUBS = 20;
 
@@ -19,7 +20,7 @@ function IconPicker({ icon, label, onPick }: { icon: string; label: string; onPi
         <button
           key={key}
           type="button"
-          aria-label={t(ICON_NAMES[key] || key)}
+          {...named(t(ICON_NAMES[key] || key))}
           aria-pressed={icon === key}
           onClick={() => onPick(key)}
           dangerouslySetInnerHTML={{ __html: iconSvg(key) }}
@@ -151,7 +152,7 @@ function CategoryFields({
             })
           }
         />
-        {t("Mostly indoors (for ☔)")}
+        {t("Mostly indoors (for the filter “Indoor”)")}
       </label>
       <span className="lbl" id={`${id}icon`}>
         {t("Icon")}
@@ -258,21 +259,11 @@ export function CategoryRow({
           </span>
         </button>
         <span className="catmv">
-          <button
-            type="button"
-            aria-label={t("Move {name} up", { name })}
-            disabled={isFirst}
-            onClick={() => onMove(-1)}
-          >
-            ▲
+          <button type="button" {...named(t("Move {name} up", { name }))} disabled={isFirst} onClick={() => onMove(-1)}>
+            <Icon n="down" size={20} />
           </button>
-          <button
-            type="button"
-            aria-label={t("Move {name} down", { name })}
-            disabled={isLast}
-            onClick={() => onMove(1)}
-          >
-            ▼
+          <button type="button" {...named(t("Move {name} down", { name }))} disabled={isLast} onClick={() => onMove(1)}>
+            <Icon n="down" size={20} />
           </button>
         </span>
       </div>

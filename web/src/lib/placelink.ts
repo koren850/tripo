@@ -26,7 +26,8 @@ const slugHere = () => location.pathname.split("/")[1]?.toLowerCase() || "";
 /** Remember the place in the address, for after signing in. */
 export function keepPlaceLink() {
   const id = placeIn(location.hash);
-  if (id)
+  // (Not one that the app put there while the trip was open: after signing out nothing of the trip stays on the phone.)
+  if (id && location.hash !== written)
     try {
       localStorage.setItem(KEPT, JSON.stringify({ slug: slugHere(), id, at: Date.now() }));
     } catch {}
@@ -65,26 +66,55 @@ export async function sharePlace(id: string, name: string) {
   }
 }
 
-/** Opens the place the address names, once it is here, and takes it out of the address. A form that is open comes first. */
+/* While a place is open the address names it, so that loading the page again comes back to it, and copying the address
+   shares it. It stands only in the entry that the phone's Back button takes away (useBackButton in App.tsx): the list's own
+   entry stays clean. */
+let written = ""; // the part after # that we put there
+/** The address for what is open now. Only for a history entry that is written with it at once. */
+export function addressNow() {
+  const { view, sel } = useApp.getState();
+  written = view === "detail" && sel ? MARK + encodeURIComponent(sel) : "";
+  return location.pathname + location.search + written;
+}
+/** The address follows what is open. A link that somebody just followed (or #settings) is left for whoever reads it. */
+export function writeAddress() {
+  const { hash } = location;
+  if (hash && hash !== written) return;
+  const next = addressNow();
+  if (hash !== written) history.replaceState(history.state, "", next);
+}
+/** No place in this entry's address, whoever put it there. */
+export function cleanAddress() {
+  written = "";
+  if (placeIn(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
+}
+
+let linked: string | null = null;
+/** The place that a link asks for and that isn't open yet. */
+export const linkedPlace = () => linked;
+
+/** Opens the place the address names, once it is here. A form that is open comes first. */
 export function usePlaceLink() {
   const [want, setWant] = useState(() => {
     const kept = keptPlace();
     return placeIn(location.hash) || kept;
   });
+  linked = want;
   const there = useApp((s) => !!want && s.places.has(want));
   const asked = useApp((s) => s.lastSync > 0);
   const busy = useApp((s) => s.view === "form");
   useEffect(() => {
     const on = () => {
       const id = placeIn(location.hash);
-      if (id) setWant(id);
+      if (id && location.hash !== written) setWant(id); // (what we wrote is open already)
     };
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
   useEffect(() => {
     if (!want || busy || !(there || asked)) return;
-    history.replaceState(history.state, "", location.pathname + location.search);
+    cleanAddress();
+    linked = null;
     setWant(null);
     const s = useApp.getState();
     if (there) s.openDetail(want);

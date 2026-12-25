@@ -1,18 +1,20 @@
 // The page at "/": the trips of this phone, and for the host all trips of the site. Someone who is in one trip only goes
 // straight there; someone who is in none sees how to get in, the same for everybody. The screens behind it are named in
-// the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host, about, trips.
+// the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host, about, trips, and
+// for the host open/<id> and join/<id>, about a trip they aren't in (Visit.tsx).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { known } from "../../data/here";
 import { useApp } from "../../data/store";
 import { tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Logo } from "../Tripo";
-import { HostSecurity, HostSignIn, useHost, type Host } from "../people";
+import { HostSignIn, useHost, type Host } from "../people";
 import { GetIn } from "../people/GetIn";
 import { why } from "../people/api";
 import { focusLost } from "../people/focus";
 import { ago } from "../people/ui";
 import { About } from "./About";
+import { Admin } from "./Admin";
 import { TRASH_DAYS, site } from "./api";
 import { TripCard, TripLine, factsOf, nameOf } from "./cards";
 import { Intro } from "./Intro";
@@ -20,11 +22,12 @@ import { BringIn } from "./BringIn";
 import { CopyTrip } from "./CopyTrip";
 import { Language } from "./Language";
 import { NewTrip } from "./NewTrip";
-import { Scene, colorOf } from "./Scene";
+import { Scene } from "./Scene";
 import { Step } from "./Step";
 import { useTabTitle } from "./tabTitle";
 import { TripActions, type Act } from "./TripActions";
 import { useTrips, type HomeItem } from "./useTrips";
+import { JoinTrip, OpenTrip, visit } from "./Visit";
 import { dayAfter, daysBetween, today } from "./when";
 
 const hashNow = () => {
@@ -67,9 +70,9 @@ function useKeysScroll(screen: string) {
 export default function Home() {
   const t = useT();
   const host = useHost();
-  const isHost = !host.loading && !host.failed && host.need === null;
+  const isHost = !host.loading && host.need === null;
   const trips = useTrips(host, isHost);
-  const { answer, here, lists } = trips;
+  const { answer, settled, lists } = trips;
   const hash = useHash();
   useKeysScroll(hash);
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
@@ -87,17 +90,39 @@ export default function Home() {
     }
   };
 
+  const [opening, setOpening] = useState<string | null>(null); // the trip that the host opens without being in it
+  const openAsHost = (trip: HomeItem) => {
+    if (opening) return;
+    setOpening(trip.id);
+    visit(trip.id).then(
+      (opened) => location.assign(`/${opened.slug}/`),
+      (e) => {
+        setOpening(null);
+        useApp.getState().toast(why(e));
+      },
+    );
+  };
+  // Back from the trip to this page as the browser kept it: nothing is being opened any more.
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => {
+      if (e.persisted) setOpening(null);
+    };
+    addEventListener("pageshow", shown);
+    return () => removeEventListener("pageshow", shown);
+  }, []);
+
   // One trip, and nothing to manage: that trip. Offline without waiting for an answer.
-  const only = answer?.trips.length === 1 ? answer.trips[0] : null;
-  const settled = !!answer && (!answer.online || !host.loading);
-  const leave = first.current && settled && !!only?.slug && (host.need === "signin" || !answer.online);
+  const only = answer?.trips.length === 1 && !answer.trips[0].visiting ? answer.trips[0] : null;
+  const leave = first.current && settled && !!only?.slug && host.need === "signin";
   useEffect(() => {
     if (leave) location.replace(`/${only!.slug}/`);
   }, [leave]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [screen, detail = ""] = hash.split("/");
   const page = (body: ReactNode, look?: "wide" | "welcome") => (
     <Page
       look={look}
+      isHost={isHost && screen !== "host"}
       onLogo={() => {
         first.current = false;
       }}
@@ -105,40 +130,48 @@ export default function Home() {
       {body}
     </Page>
   );
-  const [screen, detail = ""] = hash.split("/");
   // (a stranger gets no page for the host: they sign in with their passkey like every owner, or on /setup)
   const isForHost = screen === "host" && !host.loading && !host.failed && host.need === "signin";
+  const chosen = menu ? lists.byId.get(menu) : undefined;
+  const actions = chosen && (
+    <TripActions key={chosen.id} trip={chosen} isHost={isHost} onClose={() => setMenu(null)} go={go} act={act} />
+  );
+  const ways = { opening, onOpen: openAsHost, onMore: setMenu };
   if (SCREENS.includes(screen) && !isForHost)
-    return page(<NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} />);
-
-  /** For someone in no trip. Always the same marks, whatever is known yet: made anew, the toy would start over. */
-  const welcome = (ready: boolean) =>
-    page(
+    return page(
       <>
-        {ready && needsKey(host) && <HostSignIn host={host} />}
-        <Intro>{ready && <GetIn reason="home" below />}</Intro>
-        {ready && <Foot isHost={isHost} />}
+        <NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} {...ways} />
+        {actions}
+      </>,
+      screen === "host" && isHost ? "wide" : undefined,
+    );
+
+  // Who this is isn't known yet, or they are on their way to their trip: a quiet page, never one that is for someone else.
+  if (leave || !trips.sure)
+    return page(
+      <div className="tgrid homewait" role="status" aria-label={t("Loading…")}>
+        <div className="tcard ghost" />
+      </div>,
+      "wide",
+    );
+  const nobody = !lists.mine.length && !lists.archived.length && !(isHost && trips.siteKnown);
+  if (nobody && answer && !answer.online) return page(<NoConnection onAgain={trips.startOver} />);
+  if (nobody && !isHost)
+    return page(
+      <>
+        {needsKey(host) && <HostSignIn host={host} />}
+        <Intro>
+          <GetIn reason="home" below />
+        </Intro>
+        <Foot />
       </>,
       "welcome",
     );
-  if (!settled && !here.length && !leave) return welcome(false); // most likely a first visit
-  if (leave)
-    return page(
-      <div className="tgrid" aria-busy="true" aria-label={t("Loading…")}>
-        <div className="tcard ghost" />
-      </div>,
-    );
-  const nobody = !lists.mine.length && !lists.archived.length && !isHost;
-  if (nobody && answer && !answer.online) return page(<NoConnection onAgain={trips.startOver} />);
-  if (nobody) return welcome(true);
-  const chosen = menu ? lists.byId.get(menu) : undefined;
   return page(
     <>
-      <YourTrips host={host} isHost={isHost} trips={trips} act={act} onMore={setMenu} />
-      <Foot isHost={isHost} />
-      {chosen && (
-        <TripActions key={chosen.id} trip={chosen} isHost={isHost} onClose={() => setMenu(null)} go={go} act={act} />
-      )}
+      <YourTrips host={host} isHost={isHost} trips={trips} act={act} {...ways} />
+      <Foot />
+      {actions}
     </>,
     "wide",
   );
@@ -148,8 +181,19 @@ export default function Home() {
 const needsKey = (host: Host) => host.need === "confirm" || host.need === "create";
 
 /** The frame of every screen here: the logo, which leads to the trips, and the short messages. look: "wide" for lists,
- *  "welcome" for someone in no trip; else narrow, for one step. */
-function Page({ look, onLogo, children }: { look?: "wide" | "welcome"; onLogo: () => void; children: ReactNode }) {
+ *  "welcome" for someone in no trip; else narrow, for one step. isHost: with the button to the host's page. */
+function Page({
+  look,
+  isHost,
+  onLogo,
+  children,
+}: {
+  look?: "wide" | "welcome";
+  isHost: boolean;
+  onLogo: () => void;
+  children: ReactNode;
+}) {
+  const t = useT();
   const toast = useApp((s) => s.toastMsg);
   return (
     <div className={`homepage${look ? " wide" : ""}`}>
@@ -157,6 +201,12 @@ function Page({ look, onLogo, children }: { look?: "wide" | "welcome"; onLogo: (
         <a href="/#trips" onClick={onLogo} draggable={false}>
           <Logo />
         </a>
+        {isHost && (
+          <a className="btn" id="host" href="/#host">
+            <Icon n="gear" size={18} />
+            {t("Admin")}
+          </a>
+        )}
       </header>
       <main className={look}>{children}</main>
       {toast && (
@@ -170,15 +220,10 @@ function Page({ look, onLogo, children }: { look?: "wide" | "welcome"; onLogo: (
 
 /** Each link carries the name it leads to as its id: accessibility checkers take a link to "#…" for one that jumps within the
  *  page, and look for what it jumps to. */
-function Foot({ isHost }: { isHost: boolean }) {
+function Foot() {
   const t = useT();
   return (
     <footer className="homefoot">
-      {isHost && (
-        <a id="host" href="/#host">
-          {t("Passkeys and log of this site")}
-        </a>
-      )}
       <a id="about" href="/#about">
         {t("About this site")}
       </a>
@@ -194,9 +239,10 @@ type Trips = ReturnType<typeof useTrips>;
 const TITLES: Record<string, string> = {
   about: tk("About this site"),
   join: tk("Join with a code"),
-  host: tk("Passkeys and log of this site"),
+  host: tk("Admin"),
+  open: tk("Your trips"),
   new: tk("New trip"),
-  import: tk("Bring in a trip"),
+  import: tk("Import a trip"),
   copy: tk("Copy as a new trip"),
 };
 const SCREENS = Object.keys(TITLES);
@@ -209,22 +255,28 @@ function NamedScreen({
   host,
   isHost,
   trips,
+  opening,
+  onOpen,
+  onMore,
 }: {
   screen: string;
   detail: string;
   host: Host;
   isHost: boolean;
   trips: Trips;
+  opening: string | null;
+  onOpen: (trip: HomeItem) => void;
+  onMore: (id: string) => void;
 }) {
   const t = useT();
-  useTabTitle(t(TITLES[screen]));
+  useTabTitle(t(screen === "join" && detail ? tk("Join the trip") : TITLES[screen]));
   if (screen === "about")
     return (
       <Step title={t("About this site")} onBack={toTrips}>
-        <About />
+        <About heading="h2" />
       </Step>
     );
-  if (screen === "join")
+  if (screen === "join" && !detail)
     return (
       <>
         <div className="stepbar">
@@ -235,21 +287,69 @@ function NamedScreen({
         <GetIn reason="home" />
       </>
     );
-  if (screen === "host")
+  if (screen === "host") {
+    if (!isHost)
+      return (
+        <Step title={t("For the admin")} onBack={toTrips}>
+          <HostSignIn host={host} />
+        </Step>
+      );
+    const { mine, others, archived, deleted } = trips.lists;
     return (
-      <Step title={isHost ? t("This site") : t("For the host")} onBack={toTrips}>
-        {isHost ? <HostSecurity host={host} /> : <HostSignIn host={host} />}
-      </Step>
+      <Admin
+        host={host}
+        trips={[...mine, ...others, ...archived]}
+        deleted={deleted.length}
+        problem={<SiteProblem trips={trips} />}
+        opening={opening}
+        onOpen={onOpen}
+        onMore={onMore}
+        onBack={toTrips}
+      />
     );
+  }
 
-  // The others make a trip, which only the host can.
-  if (host.loading || (screen === "copy" && !trips.answer)) return <p className="status">{t("Loading…")}</p>;
+  // The others are for the host alone: a trip they aren't in, or a new one.
+  const aboutOne = screen === "open" || screen === "join";
+  if (isHost && aboutOne && trips.siteFailed) return <SiteProblem trips={trips} />;
+  if (
+    host.loading ||
+    (isHost && aboutOne && !(trips.siteKnown && trips.answer)) ||
+    (screen === "copy" && !trips.answer)
+  )
+    return <p className="status">{t("Loading…")}</p>;
   if (!isHost)
     return (
-      <Step title={t("Only the host makes trips")} lead={t("The host is whoever runs this site.")} onBack={toTrips}>
+      <Step
+        title={aboutOne ? t("For the admin") : t("Only the admin makes trips")}
+        lead={aboutOne ? undefined : t("The admin is whoever runs this site.")}
+        onBack={toTrips}
+      >
         <HostSignIn host={host} />
       </Step>
     );
+  if (aboutOne) {
+    const trip = trips.lists.byId.get(detail) ?? [...trips.lists.byId.values()].find((x) => x.slug === detail);
+    if (!trip || trip.status === "deleted" || screen === "open")
+      return <OpenTrip key={detail} trip={trip} lookAgain={trips.loadSite} onBack={toTrips} />;
+    if (trip.elsewhere)
+      return (
+        <JoinTrip
+          key={trip.id}
+          trip={trip}
+          name={trips.lists.mine[0]?.person}
+          onActive={trips.loadSite}
+          onBack={() => history.back()}
+        />
+      );
+    return (
+      <Step title={t("You’re in “{title}”", { title: nameOf(trip) })} onBack={toTrips}>
+        <a className="btn primary big" href={`/${trip.slug}/`}>
+          {t("Open the trip")}
+        </a>
+      </Step>
+    );
+  }
   const onHome = () => {
     trips.refresh();
     toTrips();
@@ -259,7 +359,7 @@ function NamedScreen({
   const source = trips.lists.byId.get(detail);
   if (source && !source.elsewhere) return <CopyTrip key={source.id} trip={source} onHome={onHome} />;
   return (
-    <Step title={t("This trip isn’t open on this phone")} onBack={toTrips}>
+    <Step title={t("This trip isn’t open on this device")} onBack={toTrips}>
       <p>{t("Only an owner can copy a trip, on a device that is signed in to it.")}</p>
     </Step>
   );
@@ -272,7 +372,7 @@ function NoConnection({ onAgain }: { onAgain: () => void }) {
   return (
     <Step
       title={t("Can’t reach the site right now")}
-      lead={knowsTrips ? undefined : t("No trip is saved on this phone yet, so this needs a connection.")}
+      lead={knowsTrips ? undefined : t("No trip is saved on this device yet, so this needs a connection.")}
       onBack={() => history.back()}
     >
       <button type="button" className="btn primary big" onClick={onAgain}>
@@ -308,27 +408,44 @@ function LoadProblem({
   );
 }
 
-/** The trips of this phone, then for the host the others of the site, the archived and the deleted ones. */
+/** For the host: why the list of all trips can't be shown. */
+function SiteProblem({ trips: { siteFailed, loadSite } }: { trips: Trips }) {
+  const t = useT();
+  if (!siteFailed) return null;
+  return (
+    <LoadProblem cls="pwrong" role="alert" onAgain={loadSite}>
+      {t("The site’s other trips can’t be shown.")} {siteFailed}
+    </LoadProblem>
+  );
+}
+
+/** The trips of this phone, then for the host the others of the site, the archived and the deleted ones. opening: the one
+ *  that is being opened. */
 function YourTrips({
   host,
   isHost,
-  trips: { answer, lists, siteFailed, load, loadSite },
+  trips,
   act,
+  opening,
+  onOpen,
   onMore,
 }: {
   host: Host;
   isHost: boolean;
   trips: Trips;
   act: Act;
+  opening: string | null;
+  onOpen: (trip: HomeItem) => void;
   onMore: (id: string) => void;
 }) {
   const t = useT();
+  const { answer, lists, siteFailed, siteKnown, load } = trips;
   const { mine, others, archived, deleted } = lists;
   const more = (trip: HomeItem) => (isHost || trip.role === "owner" ? () => onMore(trip.id) : undefined);
   return (
     <>
       <div className="homehead">
-        <h1>{t("Your trips")}</h1>
+        <h1>{!mine.length && others.length > 0 ? t("Trips on this site") : t("Your trips")}</h1>
         {isHost && mine.length + others.length > 0 && (
           <a className="btn primary" id="newTrip" href="/#new">
             <Icon n="plus" size={20} sw={2.4} />
@@ -338,7 +455,7 @@ function YourTrips({
       </div>
       {answer && !answer.online && (
         <LoadProblem cls="offnote" role="status" onAgain={load}>
-          {t("No connection. These trips are saved on this phone.")}
+          {t("No connection. These trips are saved on this device.")}
         </LoadProblem>
       )}
       {host.failed && answer?.online && (
@@ -358,39 +475,43 @@ function YourTrips({
           ))}
         </ul>
       )}
-      {!mine.length && isHost && <FirstTrip othersThere={others.length > 0} />}
-      <div className="homeacts">
-        {isHost && (
-          <a className="btn" href="/#import">
-            <Icon n="bag" size={20} />
-            {t("Bring in a trip")}
-          </a>
-        )}
-        <a className="btn" href="/#join">
-          {t("Join with a code")}
-        </a>
-      </div>
-      {siteFailed && (
-        <LoadProblem cls="pwrong" role="alert" onAgain={loadSite}>
-          {t("The site’s other trips can’t be shown.")} {siteFailed}
-        </LoadProblem>
-      )}
       {others.length > 0 && (
-        <section>
-          <h2>{t("Other trips on this site")}</h2>
-          <p className="small">{t("You manage them as the host. To open one, ask its owner for an invitation.")}</p>
-          <ul className="tlines">
+        <section className="others">
+          {mine.length > 0 && <h2>{t("Other trips on this site")}</h2>}
+          <p>
+            {mine.length > 0
+              ? t("You’re not in these. As the admin you can open and manage them, and join one if you go along.")
+              : t(
+                  "You’re not in a trip yet. As the admin you can open and manage them all, and join one if you go along.",
+                )}
+          </p>
+          <ul className="tgrid">
             {others.map((trip) => (
-              <TripLine
+              <TripCard
                 key={trip.id}
                 trip={trip}
-                note={<bdi dir="ltr">{`/${trip.slug}/`}</bdi>}
+                first={!mine.length && others.length === 1}
+                busy={opening === trip.id}
+                onOpen={() => onOpen(trip)}
                 onMore={() => onMore(trip.id)}
               />
             ))}
           </ul>
         </section>
       )}
+      {isHost && !mine.length && !others.length && (siteKnown || siteFailed) && <FirstTrip />}
+      <div className="homeacts">
+        <a className="btn" href="/#join">
+          {t("Join with a code")}
+        </a>
+        {isHost && (
+          <a className="btn" href="/#import">
+            <Icon n="bag" size={20} />
+            {t("Import a trip")}
+          </a>
+        )}
+      </div>
+      <SiteProblem trips={trips} />
       {archived.length > 0 && (
         <details className="tfold">
           <summary>
@@ -398,7 +519,14 @@ function YourTrips({
           </summary>
           <ul className="tlines">
             {archived.map((trip) => (
-              <TripLine key={trip.id} trip={trip} note={factsOf(trip)} onMore={more(trip)} />
+              <TripLine
+                key={trip.id}
+                trip={trip}
+                note={factsOf(trip)}
+                busy={opening === trip.id}
+                onOpen={() => onOpen(trip)}
+                onMore={more(trip)}
+              />
             ))}
           </ul>
         </details>
@@ -419,16 +547,16 @@ function YourTrips({
   );
 }
 
-/** For the host, in place of the cards: this phone is in no trip, or there is none at all. */
-function FirstTrip({ othersThere }: { othersThere: boolean }) {
+/** For the host, in place of the cards: there is no trip at all. */
+function FirstTrip() {
   const t = useT();
   return (
     <div className="firsttrip">
-      <Scene color={colorOf({ id: "first" })} />
-      <h2>{othersThere ? t("You’re not in a trip on this phone") : t("Where are you going?")}</h2>
+      <Scene color="var(--accent)" />
+      <h2>{t("Where are you going?")}</h2>
       <p>{t("Make a map for your trip, fill it together, and take it along offline.")}</p>
       <a className="btn primary big" href="/#new">
-        {othersThere ? t("New trip") : t("Make the first trip")}
+        {t("Make the first trip")}
       </a>
     </div>
   );
@@ -437,6 +565,7 @@ function FirstTrip({ othersThere }: { othersThere: boolean }) {
 /** A deleted trip: until when it can be brought back, and the button for it. */
 function DeletedTrip({ trip, act }: { trip: HomeItem; act: Act }) {
   const t = useT();
+  const [busy, setBusy] = useState(false);
   const name = nameOf(trip);
   const erasedOn = dayAfter(today(new Date(trip.deleted_at || Date.now())), TRASH_DAYS);
   const daysLeft = daysBetween(today(), erasedOn);
@@ -452,7 +581,12 @@ function DeletedTrip({ trip, act }: { trip: HomeItem; act: Act }) {
         type="button"
         className="btn small-btn"
         aria-label={t("Bring back {name}", { name })}
-        onClick={() => act(() => site.setStatus(trip.id, "active"), t("“{title}” is back", { title: name }))}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await act(() => site.setStatus(trip.id, "active"), t("“{title}” is back", { title: name }));
+          setBusy(false);
+        }}
       >
         {t("Bring back")}
       </button>

@@ -1,6 +1,10 @@
 // The server's routes for people, devices and passkeys, as these screens call them (docs/API.md).
 // The trip is always named by its id, so nothing here depends on which trip the rest of the app has open.
+import { HERE } from "../../data/here";
+import { useApp } from "../../data/store";
+import { isVisitor } from "../../lib/roster";
 import { t } from "../../i18n";
+import { heardOfHost } from "../home/remembered";
 import type { CreateOptions, GetOptions } from "./webauthn";
 
 /** The roles, as in lib/schema.d.ts. */
@@ -73,6 +77,7 @@ export async function call<T = { ok: true }>(
     throw new Problem("offline");
   }
   const j = await r.json().catch(() => null);
+  if (j) heardOfHost(method, path, r.ok, j);
   if (r.ok && j) return j as T;
   throw new Problem(j?.error || "unavailable", j?.message);
 }
@@ -97,8 +102,22 @@ const keyApi = (base: string): KeyApi => ({
 });
 /** The host's passkeys. */
 export const hostKeys = keyApi("/api/host");
-/** An owner's passkeys in one trip. */
-export const tripKeys = (tripId: string) => keyApi(`/t/${tripId}/api`);
+/** An owner's passkeys in one trip. The host who only looks at it has none there: the site checks theirs, and tells the trip
+ *  by opening it once more. */
+export function tripKeys(tripId: string): KeyApi {
+  const keys = keyApi(`/t/${tripId}/api`);
+  const isVisit = () => HERE.id === tripId && isVisitor(useApp.getState().meId);
+  return {
+    ...keys,
+    options: ((purpose: "create" | "confirm") =>
+      isVisit() ? hostKeys.options(purpose as "confirm") : keys.options(purpose as "confirm")) as KeyApi["options"],
+    confirm: async (response) => {
+      if (!isVisit()) return keys.confirm(response);
+      await hostKeys.confirm(response);
+      return call("POST", `/api/trips/${tripId}/visit`, {});
+    },
+  };
+}
 
 /** An invitation that was just made: the server can't show it again. */
 export type NewLink = { join: string; expires_at: number };

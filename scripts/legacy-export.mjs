@@ -317,6 +317,8 @@ function convertChanges(row, idsOf) {
   return changes;
 }
 
+/** The history in today's format, oldest first. Sign-in rows are left out, and a version that can't be converted keeps its
+ *  row without the snapshot. Both are counted in the report. */
 function convertHistory(activity, convertDoc, { personId, idsOf }, report) {
   const history = [];
   for (const row of [...activity].sort((a, b) => a.id - b.id)) {

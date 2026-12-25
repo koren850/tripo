@@ -4,7 +4,7 @@
 .people .prow {
   border: 1px solid var(--line);
   border-radius: var(--r-2);
-  padding: var(--s-3) var(--s-3);
+  padding: 0 var(--s-3) var(--s-2); /* (its first line is 44px high, to press) */
   margin: var(--s-2) 0;
   background: var(--panel);
 }
@@ -100,7 +100,7 @@
 }
 .pstay select {
   border: 1px solid var(--control);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   background: var(--soft);
   padding: var(--s-2) var(--s-2);
   color: var(--ink);
@@ -193,8 +193,9 @@
 .phead[aria-expanded="true"]::after {
   transform: rotate(-135deg) translate(-2px, -2px);
 }
-.pbody h4 {
+.people .pbody h3 {
   margin: var(--s-4) 0 var(--s-1);
+  font-family: inherit;
   font-size: var(--t-14);
 }
 .pbody .small-btn,
@@ -406,6 +407,17 @@
 }
 .waycard > * + * {
   border-top: 1px solid var(--line);
+}
+/* a way out below it */
+.getin.ways > .waycard + p {
+  margin-top: var(--s-4);
+}
+/* (folded: the list item keeps the summary's arrow) */
+.waycard > summary {
+  display: list-item;
+  list-style-position: inside;
+  padding: var(--s-3) var(--s-4);
+  font-weight: 600;
 }
 .getin .waycard :is(h2, h3, p) {
   margin: 0;

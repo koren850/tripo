@@ -38,9 +38,27 @@ export const local = {
   },
 };
 
+/* The last sign-in that was ended here by the person: the trip's other tabs then don't say that somebody removed them. (Not
+   one of the trip's settings, which go at once.) */
+const LEFT = "tm.left";
+export const noteLeaving = (session: string | null) => {
+  try {
+    if (session) localStorage.setItem(LEFT, session);
+    else localStorage.removeItem(LEFT);
+  } catch {}
+};
+export const leftHere = (session: string | null) => {
+  try {
+    return !!session && localStorage.getItem(LEFT) === session;
+  } catch {
+    return false;
+  }
+};
+
 /* ---------- the trips this phone knows: their addresses, for a start without a connection ---------- */
 // old: earlier addresses. They keep leading to the trip, also offline, until another trip takes them.
-type Known = Record<string, { slug: string; name?: string; old?: string[] }>;
+// out: the server doesn't list it for this device any more, so the home page doesn't show it before it has asked.
+type Known = Record<string, { slug: string; name?: string; old?: string[]; out?: boolean }>;
 const KNOWN = "tm.trips";
 /** The trips this phone knows, by id. */
 export function known(): Known {
@@ -60,7 +78,7 @@ const saveKnown = (trips: Known) => {
 export function remember(id: string, slug: string, name?: string) {
   const trips = known();
   const was = trips[id];
-  if (was?.slug === slug && (!name || was.name === name)) return;
+  if (was?.slug === slug && !was.out && (!name || was.name === name)) return;
   const others = (slugs: string[]) => slugs.filter((x) => x && x !== slug);
   for (const [other, trip] of Object.entries(trips))
     if (other !== id)
@@ -70,6 +88,14 @@ export function remember(id: string, slug: string, name?: string) {
     name: name || was?.name,
     old: others([...new Set([...(was?.old || []), was?.slug || ""])]).slice(-5),
   };
+  saveKnown(trips);
+}
+/** These are the trips the server lists for this device: the others that it knows are marked. */
+export function markOut(listed: string[]) {
+  const trips = known();
+  const others = Object.keys(trips).filter((id) => !trips[id].out && !listed.includes(id));
+  if (!others.length) return;
+  for (const id of others) trips[id].out = true;
   saveKnown(trips);
 }
 
@@ -116,7 +142,16 @@ export type MyTrip = {
   local?: Record<string, { title?: string; city?: string }>;
   role?: string;
   person?: string;
+  visiting?: boolean; // the host looks at it, and isn't one of its people
 };
+/** Whether the host only looks at the trip on screen, as this device noted it (noteVisit in ui/home/api.ts). */
+export function isVisitHere(): boolean {
+  try {
+    return !!JSON.parse(local.get("card") || "{}").visiting;
+  } catch {
+    return false;
+  }
+}
 /** The trips this device is signed in to; null without a connection. */
 export async function myTrips(): Promise<MyTrip[] | null> {
   try {

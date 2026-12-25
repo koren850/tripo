@@ -165,6 +165,31 @@ export function useSave() {
 /** What useSave gives. */
 export type Save = ReturnType<typeof useSave>;
 
+/** For settings that one only chooses: each choice is saved at once, without a button. What is chosen while another one is
+ *  on its way goes after it. What couldn't be saved goes back to what is, so the screen never shows what isn't so.
+ *  read: the form for these settings. write: the settings for this form. */
+export function useChoices<F>(saving: Save, read: (data: Data) => F, write: (form: F) => Data) {
+  const { form, setForm, sent, answered } = useFields(() => read(saving.data));
+  const { busy, conflict } = saving;
+  const unsaved = JSON.stringify(form) !== JSON.stringify(read(saving.data));
+  useEffect(() => {
+    if (!unsaved || busy || conflict) return;
+    if (saving.problem) {
+      setForm(read(saving.data));
+      return;
+    }
+    sent();
+    saving.save(write(form)).then((data) => {
+      if (data) answered(read(data));
+    });
+  }, [form, busy, conflict]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = (next: F) => {
+    saving.setProblem(null);
+    setForm(next);
+  };
+  return { form, choose, answered };
+}
+
 /** A setting in a few words. null: it is too long to show (a list, an area). */
 function short(value: unknown) {
   if (value === undefined || value === null || value === "") return tt("not set");

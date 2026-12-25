@@ -81,6 +81,7 @@ const highest = (list, f) => list.reduce((m, x) => Math.max(m, f(x)), 0);
 const STATE = `SELECT (SELECT COUNT(*) FROM docs) docs, (SELECT COALESCE(SUM(version), 0) FROM docs) versions, (SELECT COALESCE(MAX(seq), 0) FROM docs) seq,
   (SELECT COUNT(*) FROM activity WHERE col != 'people') history, (SELECT COALESCE(MAX(id), 0) FROM activity WHERE col != 'people') last,
   (SELECT COUNT(*) FROM blobs) photos, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM blobs) bytes, (SELECT COUNT(*) FROM people) people`;
+/** The same counts as STATE, taken from the files in the folder. */
 function stateOf() {
   const docs = rows("docs");
   const activity = rows("activity").filter((r) => r.col !== "people");
@@ -152,6 +153,7 @@ async function savePhotos(photos) {
   return blobs;
 }
 
+/** Save every table and photo into the folder. A folder with docs.json holds a finished backup and is left alone. */
 async function backup() {
   if (existsSync(join(dir, "docs.json"))) throw new Error("there is a backup in this folder already: use a new one");
   mkdirSync(join(dir, "blobs"), { recursive: true });

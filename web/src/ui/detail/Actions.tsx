@@ -4,7 +4,7 @@ import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { dirUrl, gmapsUrl, hasPos, isStay, type Place } from "../../lib/places";
 import { isWide, sheetVisible } from "../../lib/layout";
-import { mayEdit, mayNote, namesOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { isVisitor, namesOf, present, useGroup, useMayEdit, useMayNote, useMyId, useRoster } from "../../lib/roster";
 import { sharePlace } from "../../lib/placelink";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -17,7 +17,8 @@ const useWants = (id: string) => present(useApp((s) => s.marks.get(id)) || NOBOD
 /** Alone on the trip, the star of the wishlist takes the place of "want": the same wish, with nobody to count. */
 export function Actions({ id, p, name }: { id: string; p: Place; name: string }) {
   const t = useT();
-  const role = useApp((s) => s.role);
+  const canEdit = useMayEdit();
+  const canNote = useMayNote();
   const group = useGroup();
   const me = useMyId();
   const wants = useWants(id);
@@ -49,14 +50,14 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
         <Icon n="nav" />
         <span>{t("Directions")}</span>
       </a>
-      {place && group && mayNote(role) && (
+      {place && group && !isVisitor(me) && canNote && (
         <button className={`act${mine ? " on" : ""}`} id="tWant" aria-pressed={mine} onClick={() => db.want(id, !mine)}>
           <Icon n="heart" />
           <span>{t("Want to go")}</span>
         </button>
       )}
-      {place && !group && mayEdit(role) && <Wish id={id} p={p} cls="act" />}
-      {place && mayNote(role) && (
+      {place && !group && canEdit && <Wish id={id} p={p} cls="act" />}
+      {place && canNote && (
         <button className={`act${p.done ? " on" : ""}`} id="tDone" onClick={() => db.patchPlace(id, { done: !p.done })}>
           <Icon n="check" />
           <span>{p.done ? t("Done") : t("Mark done")}</span>

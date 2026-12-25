@@ -241,8 +241,8 @@ await Z.click("#tripBtn2");
 await Z.has("#peopleBtn");
 ok(
   "a trip in one language has no heading “Language”",
-  !(await Z.texts("#scroll h4")).includes("Language"),
-  (await Z.texts("#scroll h4")).join(),
+  !(await Z.texts("#scroll h3")).includes("Language"),
+  (await Z.texts("#scroll h3")).join(),
 );
 await Z.ctx.close();
 
@@ -416,8 +416,7 @@ ok(
 await W.toList();
 await L.click("#adminBtn");
 await L.click("#at-langs");
-await L.has(".langs select");
-await L.p.selectOption(".langs select", "ru");
+await L.click("#lang-ru");
 ok(
   "the owner sees that nothing is missing",
   await L.says(".langs", "Everything is translated."),

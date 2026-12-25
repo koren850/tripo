@@ -49,7 +49,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `worker/my-trips.js` | The trips of whoever opens the home page |
 | `worker/home-page.js` | The page at `/` for strangers and search engines, robots.txt, sitemap.xml, llms.txt |
 | `worker/registry.js` | The list of trips, page addresses, the host, codes and limits on guessing |
-| `worker/headers.js`, `look.js` | Security headers; how the pages made by the Worker look (`/join`, `/setup`) |
+| `worker/headers.js`, `look.js`, `scene.js` | Security headers; how the pages made by the Worker look (`/join`, `/setup`); the picture of a trip on its invitation. Their fonts: `scripts/build/page-fonts.ts` |
 | `worker/packs.js` | Reads the ready-made translations, for `/join` and the connector |
 | `lib/` | Rules shared by app, Worker and scripts ([below](#the-shared-files-in-lib)) |
 | `web/src/data/` | The app's data. `sync.ts` tells the life of an edit and brings in what changed; beside it `memory.ts` (the documents of the open trip), `edits.ts` (what a screen can change), `outbox.ts` with the folder `outbox/` (unsent edits), `send.ts` (sending them), `publish.ts` (from the documents to the screens), `live.ts` (the live connection), `wake.ts` (the phone wakes up, or has a connection again), `language.ts`, `end.ts` (signed out, or the trip is gone), `deleted-trips.ts` (removing them from the phone), `store.ts` (state), `media.ts` (photos), `here.ts` (which trip this page is) |
@@ -59,7 +59,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 | `web/src/styles/`, `web/src/i18n/` | Styles (tokens first), languages |
 | `web/sw.template.js` | The service worker, filled in by the build |
 | `scripts/` | For people: `demo`, `setup`, `update`, `mcp`, `translations`, `screenshots` (every picture in the guides; its parts are in `shots/`), `import-trip` (an exported file into an empty trip), `notices` (licences), `check-repo` (nothing secret or private is in the repository), `legacy-backup`, `legacy-export` and `import-token.console.js` (moving a trip from the first version). `toy/` makes the 3D Tripo of the home page. For the build: `build/` |
-| `translations/` | Ready-made Hebrew, Russian, Slovak and Ukrainian |
+| `translations/` | The languages that come with the app, one file for each |
 | `test/` | `unit/`, `api/` (the server), the app in browsers, `cloud/` (a deployed copy) |
 
 ### The shared files in lib

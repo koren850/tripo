@@ -1,4 +1,4 @@
-// Making a trip, from the last button of "New trip", "Copy" or "Bring in a trip" to its open map: the trip is made, this
+// Making a trip, from the last button of "New trip", "Copy" or "Import a trip" to its open map: the trip is made, this
 // device joins it with its owner's invitation, the owner makes their passkey, and a file or a copy is filled in. Each step
 // can be tried again without starting over, also when its answer got lost: the server knows the request (makingId), and
 // this phone may be in the trip already.
@@ -215,7 +215,7 @@ export function Build({
             <p>
               {filling
                 ? t("The trip is there, but not everything has arrived. You can also go on later, from its page.")
-                : t("The trip is made, but this phone isn’t signed in to it yet.")}
+                : t("The trip is made, but this device isn’t signed in to it yet.")}
             </p>
           )}
           <div className="row">

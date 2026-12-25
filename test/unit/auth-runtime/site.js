@@ -8,7 +8,7 @@ import { getOptions, passkeyHome, takeChallenge } from "../../../worker/passkeys
 import { newToken, readCode, sha256 } from "../../../worker/tokens.js";
 import { doDb } from "../../../worker/trip/db.js";
 import { createTrip } from "../../../worker/trip/migrations.js";
-import { firstOwner, ownerInvite } from "../../../worker/trip/invites.js";
+import { addOwner, ownerInvite } from "../../../worker/trip/invites.js";
 import * as invites from "../../../worker/routes/invites.js";
 import * as me from "../../../worker/routes/me.js";
 import * as passkeys from "../../../worker/routes/passkeys.js";
@@ -33,7 +33,7 @@ export class Trip extends DurableObject {
     createTrip(db);
     const r = db.all("SELECT 1 FROM people").length
       ? ownerInvite(db, { now, tokenHash: hash })
-      : firstOwner(db, { now, name: "Olga", tokenHash: hash });
+      : addOwner(db, { now, name: "Olga", tokenHash: hash });
     return "error" in r ? r : { join: `/join/${token}` };
   }
   signInWithCode(req, personId) {

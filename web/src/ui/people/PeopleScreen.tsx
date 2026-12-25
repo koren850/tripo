@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
+import { isVisitor, useRoster } from "../../lib/roster";
+import { Visiting } from "./Visiting";
 import { t as tt, tn, useT } from "../../i18n";
 import { peopleApi, tripKeys, type Allow, type Me, type Person } from "./api";
 import { Assistants } from "./Assistants";
@@ -27,13 +29,51 @@ export type PeopleProps = {
   stays?: Stays; // where everyone sleeps (for owners), if the trip has stays
 };
 
+/** The list as it was when this screen was last open: shown until the new one is here. */
+let lastSeen: { tripId: string; owner: boolean; list: Person[] } | null = null;
+
+/** Until there is a list: the people whose names the app knows anyway, as high as their rows will be. */
+function Known({ me, owner, stays }: { me: Me; owner: boolean; stays?: Stays }) {
+  const t = useT();
+  const people = useRoster();
+  return people.map(({ id, name }) => {
+    const top = (
+      <>
+        <bdi className="achip" style={{ background: personColor(id) || undefined }}>
+          {name}
+        </bdi>
+        <span className="small">{id === me.id ? t(ROLE[me.role as keyof typeof ROLE]) : ""}</span>
+      </>
+    );
+    const sleepsAt = owner && stays?.nameOf(id);
+    return owner ? (
+      <div key={id} className="prow">
+        <div className="phead">
+          <span className="ptop">{top}</span>
+        </div>
+        {sleepsAt && <p className="small pstayline">{sleepsAt}</p>}
+      </div>
+    ) : (
+      <div key={id} className="prow ptop">
+        {top}
+      </div>
+    );
+  });
+}
+
 /** The people of a trip, with what each viewer may see and do. */
 export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, allow, allowAt, stays }: PeopleProps) {
   const t = useT();
   const tick = useApp((s) => s.peopleTick);
   const owner = me.role === "owner";
+  const visiting = isVisitor(me.id);
   const keys = useMemo(() => tripKeys(tripId), [tripId]);
-  const { list, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));
+  const { list: fresh, got, failed, load, asked } = useList(useCallback(() => peopleApi(tripId).list(), [tripId]));
+  const known = lastSeen?.tripId === tripId && lastSeen.owner === owner ? lastSeen.list : null;
+  const list = fresh || known;
+  useEffect(() => {
+    if (fresh) lastSeen = { tripId, owner, list: fresh };
+  }, [fresh]);
   const onFocus = useFocusAfterRow(list, "invitePerson");
   const [link, setLink] = useState<(Shown & { asked: number }) | null>(null);
   const onLink = (made: Shown) => setLink({ ...made, asked: asked() });
@@ -63,6 +103,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
           <PasskeyCard need={me.passkey} tripId={tripId} onDone={changed} />
         </section>
       )}
+      {visiting && <Visiting />}
       {failed && (
         <div className="row pfailed">
           <Wrong text={failed} />
@@ -71,14 +112,14 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
           </button>
         </div>
       )}
-      {!list && !failed && <p className="status">{t("Loading…")}</p>}
-      {owner && list && <AddPerson tripId={tripId} onLink={onLink} changed={changed} />}
+      {owner && <AddPerson tripId={tripId} onLink={onLink} changed={changed} />}
       {link && linkWorks && (
         <PersonLink
           shown={{ ...link, person: (got > link.asked && invited) || link.person }}
           onDone={() => setLink(null)}
         />
       )}
+      {!list && <Known me={me} owner={owner} stays={stays} />}
       {people.map((p) =>
         owner && p.devices ? (
           <PersonRow
@@ -105,11 +146,12 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
         ),
       )}
       {list && !owner && <p className="small">{t("Only owners can invite people and change what they can do.")}</p>}
+      {list && !visiting && <p className="small">{t("Whoever runs this site can open this trip too.")}</p>}
       {owner && list && <GroupLink tripId={tripId} tick={got} changed={changed} />}
-      <ThisDevice tripId={tripId} me={me} onLeft={onLeft} />
+      {!visiting && (list || failed) && <ThisDevice tripId={tripId} me={me} onLeft={onLeft} />}
       {owner && list && (
         <>
-          <Passkeys keys={keys} />
+          {!visiting && <Passkeys keys={keys} />}
           <Assistants
             tripId={tripId}
             list={here.filter((p) => p.role === "assistant")}
@@ -127,6 +169,7 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
   );
 }
 
+/** Those who were removed, each with a button to bring them back. */
 function Removed({ tripId, list, changed }: { tripId: string; list: Person[]; changed: () => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();
@@ -166,6 +209,7 @@ function Removed({ tripId, list, changed }: { tripId: string; list: Person[]; ch
   );
 }
 
+/** "Sign everyone out", for when a phone or a link is in the wrong hands. */
 function EveryoneOut({ tripId, changed }: { tripId: string; changed: () => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();
@@ -182,7 +226,7 @@ function EveryoneOut({ tripId, changed }: { tripId: string; changed: () => void 
   };
   return (
     <section className="danger-zone">
-      <h4>{t("Sign everyone out")}</h4>
+      <h3>{t("Sign everyone out")}</h3>
       <p className="small">
         {t(
           "For when a phone or a link may be in the wrong hands. Every device except this one is signed out, and every invitation and the group link stop working. Owners come back with their passkey; everyone else needs a new invitation from you.",

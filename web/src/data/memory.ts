@@ -3,6 +3,7 @@
 import type { Doc } from "./copy";
 import type { Op } from "./outbox";
 
+/** The open trip as the data files share it. The screens never read this: they get what publish.ts makes of it. */
 export const memory = {
   /** Every document of the trip by its path (pathOf), as the server last told it. */
   docs: new Map<string, Doc>(),
@@ -16,6 +17,8 @@ export const memory = {
   adding: [] as Op[],
   /** Signed out, or the trip was deleted: nothing is fetched, sent or saved any more. */
   over: false,
+  /** This person is signing out here. The socket often says that the sign-in ended before the answer to that arrives. */
+  leaving: false,
   /** Who was signed in last time may be out of date (someone else's invitation opened on this phone since): an edit that
    *  carries a person waits until the server has said who is signed in. */
   meConfirmed: false,

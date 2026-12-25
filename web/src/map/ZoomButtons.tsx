@@ -2,7 +2,7 @@
 // only where there is a mouse or a trackpad.
 import { useT } from "../i18n";
 import { letGo } from "../lib/locate";
-import { Icon } from "../ui/icons";
+import { Icon, named } from "../ui/icons";
 import type { MapParts } from "./parts";
 import { middleAbove } from "./view";
 
@@ -12,17 +12,18 @@ export function ZoomButtons({ parts }: { parts: MapParts }) {
   const zoom = (by: 1 | -1) => {
     letGo(); // like the wheel: from now on the person moves the map
     parts.movedByHand = true;
+    parts.moves++;
     const { map } = parts;
     const next = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() + by));
     map.setZoomAround(middleAbove(), next); // (what one sees in the middle stays there)
   };
   return (
     <div className="zoompair" role="group" aria-label={t("Zoom")}>
-      <button type="button" id="zoomIn" aria-label={t("Zoom in")} onClick={() => zoom(1)}>
-        <Icon n="plus" size={18} />
+      <button type="button" id="zoomIn" {...named(t("Zoom in"))} onClick={() => zoom(1)}>
+        <Icon n="plus" size={20} />
       </button>
-      <button type="button" id="zoomOut" aria-label={t("Zoom out")} onClick={() => zoom(-1)}>
-        <Icon n="minus" size={18} />
+      <button type="button" id="zoomOut" {...named(t("Zoom out"))} onClick={() => zoom(-1)}>
+        <Icon n="minus" size={20} />
       </button>
     </div>
   );

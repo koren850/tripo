@@ -3,10 +3,6 @@ import { BRAND } from "../../../../lib/brand.js";
 import { GEOCODER, TILE_HOST } from "../../../../lib/geo.js";
 import { useT } from "../../i18n";
 
-/** Where the code of this site is. The licence (AGPL-3.0) asks for it: whoever runs a changed copy puts the address of their
- *  own code here. */
-const SOURCE = "https://github.com/koren850/tripopotamus";
-
 const Out = ({ to, children }: { to: string; children: string }) => (
   <a href={to} target="_blank" rel="noopener noreferrer">
     <bdi>{children}</bdi>
@@ -27,8 +23,8 @@ const PARTS: [string, string, string][] = [
   ["Bricolage Grotesque", "OFL-1.1", "https://github.com/ateliertriay/bricolage"],
   ["Lucide", "ISC", "https://github.com/lucide-icons/lucide"],
 ];
-/** What the app is made of, and who hears what. */
-export function About() {
+/** What the app is made of, and who hears what. heading: one level below that of the page it is on. */
+export function About({ heading: Heading = "h3" }: { heading?: "h2" | "h3" }) {
   const t = useT();
   return (
     <div className="about">
@@ -38,10 +34,10 @@ export function About() {
         })}
       </p>
       <p className="outs">
-        <Out to={`${SOURCE}/blob/main/docs/GUIDE.md`}>{t("How to use it")}</Out>{" "}
-        <Out to={SOURCE}>{t("Source code")}</Out>
+        <Out to={`${BRAND.source}/blob/main/docs/GUIDE.md`}>{t("How to use it")}</Out>{" "}
+        <Out to={BRAND.source}>{t("Source code")}</Out>
       </p>
-      <h3>{t("The map")}</h3>
+      <Heading>{t("The map")}</Heading>
       <p>
         {t(
           "Map data comes from OpenStreetMap’s contributors, under the Open Database License. OpenMapTiles shapes it and OpenFreeMap serves it.",
@@ -52,19 +48,20 @@ export function About() {
         <Out to="https://www.openmaptiles.org/">OpenMapTiles</Out>{" "}
         <Out to="https://openfreemap.org/tos/">OpenFreeMap</Out>
       </p>
-      <h3>{t("Searching for places")}</h3>
+      <Heading>{t("Searching for places")}</Heading>
       <p>
         {t("Photon, by komoot, answers searches, also from OpenStreetMap’s data.")}{" "}
         <Out to="https://photon.komoot.io/">Photon</Out>
       </p>
-      <h3>{t("Who hears what")}</h3>
+      <Heading>{t("Who hears what")}</Heading>
       <p>
         {t(
           "Your phone asks {map} for the map you look at, and {search} for what you search. They see that request and your internet address, never your trip.",
           { map: new URL(TILE_HOST).host, search: new URL(GEOCODER.url).host },
-        )}
+        )}{" "}
+        {t("Whoever runs this site can open every trip on it.")}
       </p>
-      <h3>{t("Built with")}</h3>
+      <Heading>{t("Built with")}</Heading>
       <ul className="parts">
         {PARTS.map(([name, licence, url]) => (
           <li key={name}>

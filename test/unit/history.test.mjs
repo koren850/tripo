@@ -1,5 +1,5 @@
 // The history's rules (web/src/ui/activity/versions.ts), and what the settings work out without a screen: the days under
-// Numbers and storage, numbers with their units, the names of the icons, and the editor's lists. Invented places only.
+// Stats and storage, numbers with their units, the names of the icons, and the editor's lists. Invented places only.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";

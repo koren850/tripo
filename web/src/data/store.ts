@@ -43,6 +43,11 @@ export type AdminTab =
 /** Someone on the trip. Places, marks and pins hold ids; names come from here. */
 export type Member = { id: string; name: string };
 
+/** What Back can lead to: the list, the list with a search open, or a screen. */
+type Layer = "search" | View;
+/** Where the drawer stood (SNAP) when each of them was left. */
+type Heights = Partial<Record<Layer, number>>;
+
 type State = {
   // data (written by the sync engine: publish.ts, sync.ts, send.ts, live.ts)
   places: Map<string, Place>;
@@ -53,7 +58,7 @@ type State = {
   assistant: boolean; // an assistant is connected to the trip
   me: string | null; // the name of the person signed in here
   meId: string | null; // …and their id
-  role: string; // owner | editor | member | viewer
+  role: string; // owner | editor | member | viewer; "": not known yet
   passkey: "create" | "confirm" | null; // what an owner has to do before they can act as one
   status: "active" | "archived";
   importing: boolean; // a file or copy is being brought in, or that stopped half-way: the server refuses edits
@@ -69,11 +74,13 @@ type State = {
   peopleTick: number; // bumps when people/devices change
   loaded: boolean;
   signedOut: boolean;
+  removed: boolean; // …and not by this person here: an owner did it, or the sign-in ran out
   deleted: boolean; // the trip was deleted: this phone's copy is gone too
   error: string | null;
   pending: number; // edits waiting to be sent
   rejected: Rejected[]; // edits the server refused ("Not saved"), until retried or discarded
   live: boolean;
+  lost: boolean; // it is not live because a connection failed or ended; false while the first one is being made
   online: string[]; // person ids
   lastSync: number;
   // ui
@@ -81,8 +88,8 @@ type State = {
   sel: string | null; // selected place
   formId: string | null; // place being edited (null = new)
   formCat: string; // the category a new place starts with ("": that of the open list)
-  formSnap: number; // how high the drawer was before the form…
-  searchSnap: number; // …and before the search
+  formName: string; // …and the name it starts with, from a search that found nothing
+  heights: Heights; // how high the drawer stood on what was left, for Back
   cat: string;
   sub: string; // sub-category within cat ("" = all)
   filters: Filters; // quick filters across categories
@@ -112,13 +119,13 @@ type State = {
   // actions
   toast: (t: string) => void;
   openDetail: (id: string) => void;
-  openForm: (id: string | null, cat?: string) => void;
+  openForm: (id: string | null, cat?: string, name?: string) => void;
   closeForm: (id: string) => void;
   setView: (v: View) => void;
   openHistory: (id: string) => void;
   openAdmin: (tab?: AdminTab, cameBy?: State["cameBy"]) => void;
   openPeople: (cameBy: "list" | "trip") => void;
-  openMeet: (id: string | null, snap?: number) => void;
+  openMeet: (id: string | null) => void;
   toggleFilters: () => void;
   back: () => void;
   setCat: (c: string) => void;
@@ -143,6 +150,27 @@ const CHANGED: Record<string, string> = {
 /** Screens that need the whole drawer. */
 const FULL: View[] = ["trip", "activity", "people", "admin", "meet"];
 
+/* How high the drawer stands. Whatever is opened over something else may move the drawer: a form needs all of it, a place
+   half. So its height is written down when something is left (keepHeight), and Back puts it there again (heightOf), however the
+   drawer was moved in between. This is the one place for it: the search, a place, the form and every other screen. */
+/** The list, as it is now: with its search open or without. */
+const listLayer = (s: State): Layer => (s.searching ? "search" : "list");
+const layerOf = (s: State): Layer => (s.view === "list" ? listLayer(s) : s.view);
+/** To go in the change that opens something else. */
+const keepHeight = (s: State): Pick<State, "heights"> => ({ heights: { ...s.heights, [layerOf(s)]: s.snap } });
+const heightOf = (s: State, layer: Layer) => s.heights[layer] ?? s.snap;
+/** What the form was opened from: the place it changes, or for a new one the list. */
+const underForm = (s: State): Layer => (s.formId ? "detail" : listLayer(s));
+/** How high the drawer stood before the form came up. */
+export const heightBeforeForm = (s: State) => heightOf(s, underForm(s));
+/** The change that leads back to the list, as it was left. */
+export const listAgain = (s: State): Partial<State> => ({
+  view: "list",
+  sel: null,
+  picking: null,
+  snap: s.view === "list" ? s.snap : heightOf(s, listLayer(s)),
+});
+
 let toastTimer: number | undefined;
 /** How long a message stays: long enough to read it, at least 4 and at most 10 seconds. */
 export const toastTime = (text: string) => Math.min(10_000, Math.max(4000, 1500 + 70 * text.length));
@@ -158,7 +186,15 @@ export const useApp = create<State>((set, get) => {
   };
   /** Go to the list to see what it holds now; the map shows the same places. change: what is different. */
   const showResults = (change: (s: State) => Partial<State>) =>
-    leave(() => set((s) => ({ ...change(s), view: "list", sel: null, fitTick: s.fitTick + 1 })));
+    leave(() =>
+      set((s) => ({
+        ...(s.view === "list" ? {} : { snap: Math.max(SNAP.half, heightOf(s, listLayer(s))) }),
+        ...change(s),
+        view: "list",
+        sel: null,
+        fitTick: s.fitTick + 1,
+      })),
+    );
   /** How high the drawer has to stand to show a place. */
   const placeSnap = (s: State) => {
     // On a phone the results of a search fill the screen. A place that is opened from them leaves room for its pin.
@@ -172,7 +208,7 @@ export const useApp = create<State>((set, get) => {
     if (isWide()) return Math.max(s.snap, SNAP.half);
     return q.trim() ? SNAP.full : SNAP.half;
   };
-  const afterSearch = (s: State) => (s.view === "list" && !isWide() ? s.searchSnap : s.snap);
+  const afterSearch = (s: State) => (s.view === "list" && !isWide() ? heightOf(s, "list") : s.snap);
 
   /* Where Back leads. Each of these closes one thing. */
   /** In the list: what lies on top of it, one after the other (see inside). */
@@ -184,27 +220,28 @@ export const useApp = create<State>((set, get) => {
   };
   /** From the form: to the place it changes, or from a new place to the list. */
   const backFromForm = () => {
-    const { formId, formSnap, closeForm } = get();
+    const { formId, closeForm } = get();
     if (formId) closeForm(formId);
-    else set({ view: "list", sel: null, picking: null, snap: formSnap });
+    else set(listAgain);
   };
   /** From the history of one thing: to that thing. From all of it, or when the place is gone: to the list. */
   const backFromHistory = () => {
     const { actDoc, places } = get();
     if (actDoc === "brief") set({ view: "trip", actDoc: null });
-    else if (actDoc && places.has(actDoc)) set({ view: "detail", sel: actDoc, actDoc: null });
+    else if (actDoc && places.has(actDoc))
+      set((s) => ({ view: "detail", sel: actDoc, actDoc: null, snap: heightOf(s, "detail") }));
     else backToList();
   };
   /** From People and from a screen of the settings: to where it was opened from. */
   const backToOpener = () => {
     const { cameBy, view } = get();
     leave(() => {
-      if (cameBy === "list") set({ view: "list", actDoc: null });
+      if (cameBy === "list") set((s) => ({ ...listAgain(s), actDoc: null }));
       else if (cameBy === "trip" || view === "people") set({ view: "trip", actDoc: null });
       else set({ adminTab: "menu", actDoc: null });
     });
   };
-  const backToList = () => leave(() => set({ view: "list", sel: null, picking: null }));
+  const backToList = () => leave(() => set(listAgain));
 
   return {
     places: new Map(),
@@ -215,7 +252,7 @@ export const useApp = create<State>((set, get) => {
     assistant: false,
     me: null,
     meId: null,
-    role: "editor",
+    role: "",
     passkey: null,
     status: "active",
     importing: false,
@@ -231,19 +268,21 @@ export const useApp = create<State>((set, get) => {
     peopleTick: 0,
     loaded: false,
     signedOut: false,
+    removed: false,
     deleted: false,
     error: null,
     pending: 0,
     rejected: [],
     live: false,
+    lost: false,
     online: [],
     lastSync: 0,
     view: "list",
     sel: null,
     formId: null,
     formCat: "",
-    formSnap: SNAP.half,
-    searchSnap: SNAP.half,
+    formName: "",
+    heights: {},
     menuOpen: false,
     cameBy: "menu",
     cat: "all",
@@ -276,23 +315,34 @@ export const useApp = create<State>((set, get) => {
       set({ toastMsg: t });
       toastTimer = window.setTimeout(() => set({ toastMsg: null }), toastTime(t));
     },
-    openDetail: (id) => leave(() => set((s) => ({ sel: id, view: "detail", snap: placeSnap(s) }))),
-    openForm: (id, cat = "") =>
+    openDetail: (id) => leave(() => set((s) => ({ ...keepHeight(s), sel: id, view: "detail", snap: placeSnap(s) }))),
+    openForm: (id, cat = "", name = "") =>
       leave(() =>
         set((s) => ({
+          ...keepHeight(s),
           view: "form",
           formId: id,
           formCat: cat,
-          formSnap: s.view === "form" ? s.formSnap : s.snap,
+          formName: name,
           sel: id,
           snap: SNAP.full,
         })),
       ),
     closeForm: (id) =>
-      set((s) => ({ view: "detail", sel: id, picking: null, snap: Math.max(s.formSnap, leastForPlace()) })),
-    openHistory: (id) => leave(() => set({ view: "activity", actDoc: id, snap: SNAP.full })),
+      set((s) => ({ view: "detail", sel: id, picking: null, snap: Math.max(heightBeforeForm(s), leastForPlace()) })),
+    openHistory: (id) => leave(() => set((s) => ({ ...keepHeight(s), view: "activity", actDoc: id, snap: SNAP.full }))),
     openAdmin: (tab, cameBy = "menu") =>
-      leave(() => set({ view: "admin", adminTab: tab || "menu", cameBy, actDoc: null, sel: null, snap: SNAP.full })),
+      leave(() =>
+        set((s) => ({
+          ...keepHeight(s),
+          view: "admin",
+          adminTab: tab || "menu",
+          cameBy,
+          actDoc: null,
+          sel: null,
+          snap: SNAP.full,
+        })),
+      ),
     openPeople: (cameBy) => {
       if (get().role === "owner") get().openAdmin("people", cameBy);
       else {
@@ -300,16 +350,25 @@ export const useApp = create<State>((set, get) => {
         get().setView("people");
       }
     },
-    openMeet: (id, snap = SNAP.full) =>
-      leave(() => set((s) => ({ view: "meet", meetSel: id, sel: null, snap: Math.max(s.snap, snap) }))),
+    // (an open point is little text and its pin; the form to share one needs the room)
+    openMeet: (id) =>
+      leave(() =>
+        set((s) => ({
+          ...keepHeight(s),
+          view: "meet",
+          meetSel: id,
+          sel: null,
+          snap: id ? leastForPlace() : SNAP.full,
+        })),
+      ),
     setView: (view) =>
       leave(() =>
-        set({
+        set((s) => ({
+          ...(view === "list" ? listAgain(s) : keepHeight(s)),
           view,
           actDoc: null,
-          ...(view === "list" ? { sel: null } : {}),
           ...(FULL.includes(view) ? { snap: SNAP.full, sel: null } : {}),
-        }),
+        })),
       ),
     back: () => {
       const { view, adminTab, leaving } = get();
@@ -336,7 +395,12 @@ export const useApp = create<State>((set, get) => {
         })),
       ),
     openSearch: () =>
-      set((s) => ({ searching: true, searchSnap: s.searching ? s.searchSnap : s.snap, snap: SNAP.half })),
+      set((s) => ({
+        // (a search that is over has nothing to say about this one)
+        ...(s.searching ? {} : { heights: { ...keepHeight(s).heights, search: undefined } }),
+        searching: true,
+        snap: SNAP.half,
+      })),
     setQ: (q) =>
       leave(() =>
         set((s) => ({
@@ -346,13 +410,13 @@ export const useApp = create<State>((set, get) => {
           snap: typingSnap(s, q),
         })),
       ),
-    closeSearch: () => set((s) => ({ q: "", searching: false, snap: afterSearch(s), searchSnap: SNAP.half })),
+    closeSearch: () => set((s) => ({ q: "", searching: false, snap: afterSearch(s) })),
     setSnap: (snap) => set({ snap }),
     expand: (n) => set((s) => ({ snap: Math.max(s.snap, Math.min(n, SNAP.full)) })),
     onRemote: (m) => {
       const mine = m.byId ? m.byId === get().meId : m.by === get().me;
       if (m.by && !mine && m.col === "meet" && m.action !== "delete") {
-        get().toast(t("📍 {who} shared where to meet", { who: m.by }));
+        get().toast(t("{who} shared where to meet", { who: m.by }));
         return;
       }
       if (!m.by || mine || m.col !== "places") return;
@@ -366,7 +430,7 @@ export const useApp = create<State>((set, get) => {
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
           : t(text, { who: m.by, name }),
       );
-      if (m.action === "delete" && get().sel === m.id && get().view !== "form") set({ view: "list", sel: null });
+      if (m.action === "delete" && get().sel === m.id && get().view !== "form") set(listAgain);
     },
   };
 });

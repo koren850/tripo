@@ -1,9 +1,8 @@
-// Getting in on a device that isn't signed in: a code from another device, an owner's passkey, or an invitation. It says
+// Getting in on a device that isn't signed in: an invitation, a code from another device, or an owner's passkey. It says
 // the same whether or not there is a trip at this address, so nobody can find out which trips exist.
 import { useEffect, useRef, useState } from "react";
 import { keepPlaceLink } from "../../lib/placelink";
 import { tk, useT } from "../../i18n";
-import { LIMITS } from "../../../../lib/schema.js";
 import { Problem, call } from "./api";
 import { Tripo } from "../Tripo";
 import { Wrong, useWork } from "./ui";
@@ -11,17 +10,21 @@ import { askKey, type GetOptions } from "./webauthn";
 
 /** Where a sign-in leads: a trip, or the host's page. */
 export type In = { id?: string; slug?: string | null; host?: boolean };
-/** Sign in with a passkey alone: it says itself which trip, or the host, it is for. */
-export async function passkeySignIn(): Promise<In> {
+/** Sign in with a passkey alone: it says itself which trip, or the host, it is for. host: only the host's will do; another
+ *  one changes nothing here ("forbidden"). */
+export async function passkeySignIn({ host }: { host?: boolean } = {}): Promise<In> {
   const response = await askKey(await call<GetOptions>("POST", "/api/passkey/options", {}));
   try {
-    return await call<In>("POST", "/api/passkey", { response });
+    return await call<In>("POST", "/api/passkey", { response, host });
   } catch (e) {
     throw e instanceof Problem && e.code === "unauthorized" ? new Problem("old_passkey") : e;
   }
 }
 /** The same page again keeps the rest of its address, so a link to one place still opens that place. */
 const open = (to: In) => {
+  // The host, at the address of a trip they aren't in: that trip (Visit.tsx).
+  const here = location.pathname.split("/")[1];
+  if (to.host && here) return location.assign(`/#open/${here}`);
   const path = to.slug ? `/${to.slug}/` : "/";
   if (location.pathname === path) location.reload();
   else location.assign(path);
@@ -29,8 +32,16 @@ const open = (to: In) => {
 
 const TITLE = {
   "signed-out": tk("You’re signed out"),
-  trip: tk("Sign in to see this trip"),
+  removed: tk("You no longer have access on this device"),
+  trip: tk("This address doesn’t open anything here"),
   home: tk("Open your trip"),
+};
+/** What stands under it. */
+const LEAD = {
+  "signed-out": tk("One shared map for the whole trip."),
+  removed: tk("Ask the trip’s owner for a new invitation."),
+  trip: tk("Check it, or sign in if it’s your trip."),
+  home: tk("One shared map for the whole trip."),
 };
 /** Signed in meanwhile in another tab of this browser: then the trip opens here too. */
 function useOtherTab(active: boolean) {
@@ -59,8 +70,8 @@ function useOtherTab(active: boolean) {
 }
 
 /**
- * reason: "signed-out" (this trip was open here), "trip" (an address this device can't open) or "home".
- * The first two cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the
+ * reason: "signed-out" (this trip was open here, and the person left), "removed" (it was open, and the sign-in was ended
+ * from elsewhere), "trip" (an address this device can't open) or "home". All but the last cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the
  * trip's page is opened. below: it stands under a page's own title, so its headings are one level lower.
  */
 export function GetIn({
@@ -125,66 +136,83 @@ export function GetIn({
     );
     if (to) onIn(to);
   };
+  const codeWay = (
+    <form
+      className="first"
+      onSubmit={(e) => {
+        e.preventDefault();
+        withCode();
+      }}
+    >
+      <Way>{t("I have a code")}</Way>
+      <label htmlFor="incode">{t("Get one where the trip already opens: ⋯ → People → Show a code.")}</label>
+      <input
+        id="incode"
+        ref={field}
+        dir="ltr"
+        value={code}
+        onChange={(e) => {
+          setCode(e.target.value.toUpperCase());
+          setRefused(false);
+        }}
+        aria-invalid={refused || undefined}
+        aria-describedby={byCode.problem ? "codeProblem" : undefined}
+        maxLength={12}
+        required
+        autoComplete="one-time-code"
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="ABCD EFGH"
+      />
+      <Wrong text={byCode.problem} id="codeProblem" />
+      <button className="btn primary" disabled={byCode.busy}>
+        {t("Sign in with the code")}
+      </button>
+    </form>
+  );
+  const invitationWay = (
+    <section>
+      <Way>{t("I have an invitation")}</Way>
+      <p>{t("Open the link you were sent. If it no longer works, ask the trip’s owner for a new one.")}</p>
+    </section>
+  );
+  const keyWay = (
+    <section>
+      <Way>{t("I’m an owner")}</Way>
+      <Wrong text={byKey.problem} />
+      <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>
+        {t("Sign in with my passkey")}
+      </button>
+    </section>
+  );
+  // /#join is where "Enter a code" leads (worker/join-page.js): there the code comes first.
+  const isForCode = reason === "home" && !below;
   const page = (
     <div className="getin ways">
       {!below && <Tripo big />}
       <Title className="gettitle">{t(TITLE[reason])}</Title>
-      {!below && <p className="lead">{t("One shared map for the whole trip.")}</p>}
-      {unsent > 0 && <p>{t("Changes not sent yet stay on this phone and are sent after you sign in again.")}</p>}
-      <div className="waycard">
-        <form
-          className="first"
-          onSubmit={(e) => {
-            e.preventDefault();
-            withCode();
-          }}
-        >
-          <Way>{t("I have a code")}</Way>
-          <label htmlFor="incode">
-            {t("On a device where the trip already opens, press ⋯ → People → Show a code. Type the code here.")}
-          </label>
-          <input
-            id="incode"
-            ref={field}
-            dir="ltr"
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value.toUpperCase());
-              setRefused(false);
-            }}
-            aria-invalid={refused || undefined}
-            aria-describedby={byCode.problem ? "codeProblem" : undefined}
-            maxLength={12}
-            required
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="ABCD EFGH"
-          />
-          <Wrong text={byCode.problem} id="codeProblem" />
-          <button className="btn primary" disabled={byCode.busy}>
-            {t("Sign in with the code")}
-          </button>
-        </form>
-        <section>
-          <Way>{t("I’m an owner")}</Way>
-          <p>{t("Owners need no code and no link, only their passkey.")}</p>
-          <Wrong text={byKey.problem} />
-          <button type="button" className="btn" disabled={byKey.busy} onClick={withPasskey}>
-            {t("Sign in with my passkey")}
-          </button>
-        </section>
-        <section>
-          <Way>{t("I have an invitation")}</Way>
-          <p>
-            {t(
-              "Open its link and press “Join the trip”. A personal invitation works once, usually for {n} days. If yours is used up, ask the trip’s owner for a new one.",
-              { n: LIMITS.inviteDays.default },
-            )}
-          </p>
-        </section>
-      </div>
+      {!below && <p className="lead">{t(LEAD[reason])}</p>}
+      {unsent > 0 && <p>{t("Changes not sent yet stay on this device and are sent after you sign in again.")}</p>}
+      {reason === "removed" ? (
+        <details className="waycard">
+          <summary>{t("Other ways in")}</summary>
+          {codeWay}
+          {keyWay}
+        </details>
+      ) : (
+        <div className="waycard">
+          {!isForCode && invitationWay}
+          {codeWay}
+          {keyWay}
+          {isForCode && invitationWay}
+        </div>
+      )}
+      {reason === "trip" && (
+        <p>
+          <a href="/">{t("Go to the home page")}</a>
+        </p>
+      )}
     </div>
   );
   return reason === "home" ? page : <main className="getinpage">{page}</main>;

@@ -506,6 +506,10 @@ const HOST_RULES = {
   "POST api/trips/:id/owner-link": [
     { may: "host", at: (id) => `api/trips/${id}/owner-link`, body: () => ({}), first: extra },
   ],
+  "POST api/trips/:id/visit": [{ may: "host", at: (id) => `api/trips/${id}/visit`, first: extra }],
+  "POST api/trips/:id/join-link": [
+    { may: "host", at: (id) => `api/trips/${id}/join-link`, body: () => ({ name: "Hana" }), first: extra },
+  ],
   "DELETE api/host": [{ may: SESSION }], // last: it signs the host out
 };
 test("every route of the host has its rule here", () => assert.deepEqual(Object.keys(HOST_RULES).sort(), names(HOST)));

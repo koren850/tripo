@@ -6,6 +6,7 @@ import { SNAP, isWide, setSheetVisible, visFor } from "../../lib/layout";
 /** The page's root, which carries --vis and the classes that say how high the drawer is. */
 export const appElement = () => document.getElementById("app") || document.documentElement;
 
+/** What sheetPosition gives. */
 export type SheetPosition = ReturnType<typeof sheetPosition>;
 
 /** The position of this drawer. grab: the strip with its handle. list: the part that scrolls. */

@@ -3,9 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { why } from "../people/api";
 import type { Host } from "../people";
 import { loadTrips, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
+import { isStranger, recall } from "./remembered";
 import { byDate } from "./when";
 
-/** A trip on the home screen. elsewhere: the host isn't in it on this device. */
+/** A trip on the home screen. elsewhere: the host isn't one of its people on this device, though perhaps looking at it. */
 export type HomeItem = HomeTrip & { deleted_at?: number | null; elsewhere?: boolean };
 
 /** A trip that is on this phone and also in the site's list: what this phone knows, and the rest from the site. */
@@ -18,10 +19,12 @@ const withSite = (mine: HomeItem, onSite: SiteTrip): HomeItem => ({
 
 /** The lists of the screen. onSite: the host's, null for anyone else. */
 function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
-  const byId = new Map<string, HomeItem>(onPhone.map((trip) => [trip.id, trip]));
+  const visits = new Map(onPhone.filter((trip) => trip.visiting).map((trip) => [trip.id, trip]));
+  const byId = new Map<string, HomeItem>(onPhone.filter((trip) => !trip.visiting).map((trip) => [trip.id, trip]));
   for (const trip of onSite || []) {
     const mine = byId.get(trip.id);
-    byId.set(trip.id, mine && trip.status !== "deleted" ? withSite(mine, trip) : { ...trip, elsewhere: true });
+    const elsewhere = { ...visits.get(trip.id), ...trip, elsewhere: true }; // (of a visit more is known than its name)
+    byId.set(trip.id, mine && trip.status !== "deleted" ? withSite(mine, trip) : elsewhere);
   }
   const all = [...byId.values()];
   const open = all.filter((trip) => trip.status === "active" || trip.status === "unavailable");
@@ -34,13 +37,15 @@ function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
   };
 }
 
-/** answer: this phone's trips as the server says (or, offline, as saved), null until then. here: what is known without
- *  asking. siteFailed: why the host's list of all trips can't be shown. refresh: ask for everything again. */
+/** answer: this phone's trips as the server says (or, offline, as saved), null until then. lists: before that, what this
+ *  phone remembers. sure: enough is known to say which screen this is; a list that hasn't come is not an empty one.
+ *  siteKnown: the host's list of all trips is there; siteFailed: why it can't be brought up to date. refresh: ask for
+ *  everything again. */
 export function useTrips(host: Host, isHost: boolean) {
   const [answer, setAnswer] = useState<{ online: boolean; trips: HomeTrip[] } | null>(null);
-  const [onSite, setOnSite] = useState<SiteTrip[] | null>(null);
+  const [[here, remembered]] = useState(() => [isStranger() ? [] : tripsHere(), recall()] as const);
+  const [onSite, setOnSite] = useState<SiteTrip[] | null>(remembered?.trips ?? null);
   const [siteFailed, setSiteFailed] = useState<string | null>(null);
-  const [here] = useState(tripsHere);
   const load = useCallback(async () => setAnswer(await loadTrips()), []);
   const loadSite = useCallback(
     () =>
@@ -60,19 +65,27 @@ export function useTrips(host: Host, isHost: boolean) {
     const again = () => {
       load();
       host.reload();
+      if (isHost) loadSite();
     };
     addEventListener("online", again);
     return () => removeEventListener("online", again);
-  }, [load, host.reload]);
+  }, [load, host.reload, isHost, loadSite]);
   useEffect(() => {
     if (isHost) loadSite();
   }, [isHost, loadSite]);
   const lists = useMemo(() => listsOf(answer?.trips ?? here, isHost ? onSite : null), [answer, here, onSite, isHost]);
+  const settled = !!answer && (!answer.online || !host.loading);
+  const offline = !!answer && !answer.online;
+  const sure = isHost
+    ? (!!onSite || !!siteFailed) && (!!remembered || !!answer)
+    : settled || remembered?.host === false || here.length > 1;
   return {
     answer,
-    here,
+    settled,
+    sure,
     lists,
-    siteFailed,
+    siteKnown: !!onSite,
+    siteFailed: isHost && !offline ? siteFailed : null,
     load,
     loadSite,
     refresh: () => {

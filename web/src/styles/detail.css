@@ -49,6 +49,9 @@
   background: var(--ok-bg);
 }
 .bookbox h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
   font-size: var(--t-16);
   margin: 0 0 var(--s-1);
 }
@@ -365,7 +368,6 @@ a.btn.primary {
 }
 .act:active {
   background: var(--tint);
-  transform: scale(0.97);
 }
 .act.primary:active {
   background: var(--accent);
@@ -385,6 +387,15 @@ a.btn.primary {
 }
 .block p {
   margin: 0;
+}
+/* a long address or word breaks, or it makes the page wider than the screen */
+:is(.block, .bookbox, .note, .staybox, .vegline, .whowants, .week, .factlist, .meta, .rc, .srcs) {
+  overflow-wrap: anywhere;
+}
+:is(.whowants, .opennow, .planned, .meta) > *,
+.week dd,
+.factlist div {
+  min-width: 0;
 }
 .note {
   background: var(--warn-bg);
@@ -473,16 +484,9 @@ a.btn.primary {
   width: 100%;
   height: 100%;
 }
-.thumb .ci svg,
-.thumb svg {
+.thumb .ci svg {
   width: 26px;
   height: 26px;
-  color: #fff;
-}
-.thumb.ph {
-  display: grid;
-  place-items: center;
-  color: #fff;
 }
 /* stays */
 .staybox {
@@ -498,6 +502,8 @@ a.btn.primary {
 
 /* what there is for vegetarians */
 .vegline {
+  display: flex;
+  gap: var(--s-2);
   margin: var(--s-2) 0 0;
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-1);
@@ -539,21 +545,25 @@ a.btn.primary {
 }
 .starsbig {
   display: inline-flex;
-  font-size: var(--t-20);
-  letter-spacing: 1px;
-  color: color-mix(in srgb, var(--ink) 22%, transparent);
+  gap: 2px;
+  color: color-mix(in srgb, var(--ink) 22%, var(--soft)); /* (not see-through: line and filling of a star overlap) */
 }
 .starsbig .on {
   color: #f59f00;
 }
-html[dir="rtl"] .starsbig .half {
-  transform: scaleX(-1);
+.starsbig span {
+  position: relative;
+  display: grid;
 }
-.starsbig .half {
-  background: linear-gradient(90deg, #f59f00 50%, color-mix(in srgb, var(--ink) 22%, transparent) 50%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* a second star over it, cut in half */
+.starsbig svg + svg {
+  position: absolute;
+  inset: 0;
+  color: #f59f00;
+  clip-path: inset(0 50% 0 0);
+}
+html[dir="rtl"] .starsbig svg + svg {
+  clip-path: inset(0 0 0 50%);
 }
 .crowdlvl {
   display: inline-flex;
@@ -618,6 +628,18 @@ html[dir="rtl"] .starsbig .half {
 }
 .gstrip:not([data-tapped]) .gpic:focus-visible > * {
   box-shadow: inset 0 0 0 5px var(--panel);
+}
+.gpic > * {
+  grid-area: 1 / 1;
+}
+.gpic .ph {
+  display: grid;
+  place-items: center;
+}
+.gpic .ph svg {
+  width: 40px;
+  height: 40px;
+  opacity: 0.35;
 }
 .gpic img {
   display: block;
@@ -895,6 +917,10 @@ html[dir="rtl"] .gnav.before svg {
 }
 
 /* the form and the page of a meeting point (ui/MeetView.tsx) */
+.meet h3 {
+  margin: var(--s-5) 0 var(--s-2);
+  font-size: var(--t-16);
+}
 .meet .row .btn {
   flex: 1;
 }
@@ -981,9 +1007,6 @@ html[dir="rtl"] .gnav.before svg {
   }
   .starsbig {
     color: var(--line);
-  }
-  .starsbig .half {
-    background-image: linear-gradient(90deg, #f59f00 50%, var(--line) 50%);
   }
   .crowdlvl i:not(.on) {
     background: var(--line);

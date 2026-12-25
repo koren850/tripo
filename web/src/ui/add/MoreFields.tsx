@@ -4,6 +4,7 @@ import type { TripField } from "../../../../lib/shared.js";
 import { textDir, useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";
+import { Icon } from "../icons";
 import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
@@ -174,7 +175,9 @@ function StatusBoxes({ form, onField }: FieldProps) {
   return (
     <div className="checks">
       <label>
-        <input type="checkbox" id="f-must" checked={form.must} onChange={onField("must")} /> ★ {t("Wishlist")}
+        <input type="checkbox" id="f-must" checked={form.must} onChange={onField("must")} />
+        <Icon n="star" size={18} />
+        {t("Wishlist")}
       </label>
       <label>
         <input type="checkbox" id="f-book" checked={form.book} onChange={onField("book")} /> {t("Book ahead")}
@@ -232,7 +235,7 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
           </select>
         </label>
       )}
-      {fieldsFor(form.cat).map((field) => (
+      {(form.cat ? fieldsFor(form.cat) : []).map((field) => (
         <OwnField
           key={field.key}
           field={field}
@@ -269,7 +272,7 @@ export function MoreFields({ form: whole }: { form: PlaceForm }) {
         />
       </label>
       <label>
-        {isStay ? t("About this place") : t("What is it")}
+        {isStay ? t("About this place") : t("Description")}
         <textarea
           id="f-about"
           dir={textDir(form.about)}

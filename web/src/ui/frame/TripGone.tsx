@@ -9,7 +9,7 @@ export function TripGone({ unsent }: { unsent: number }) {
     <main className="signedout">
       <Tripo big />
       <h1>{t("This trip was deleted")}</h1>
-      <p>{t("Its owner removed it, and this phone’s copy is gone too.")}</p>
+      <p>{t("Its owner removed it, and this device’s copy is gone too.")}</p>
       {unsent > 0 && (
         <p>
           {tn(

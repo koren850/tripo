@@ -50,12 +50,17 @@ Mixed trips (a city plus a few hikes, a road trip with beaches): start from the 
 missing under Settings → Categories and filters, or with `update_trip_config`.
 
 ## 2. Shape the categories
+<p align="center">
+  <img src="shots/shape-phone.webp" width="760" alt="Settings, Categories and filters, in three parts: the categories of a hiking trip with their icons and colours, the place field Difficulty with its options Easy, Moderate and Hard, and the quick filters, of which Easy is the first">
+</p>
+<p align="center"><sub>A hiking trip under <b>Settings</b> → <b>Categories and filters</b>: its categories (this section), its <a href="#3-place-fields-the-facts-people-compare">place fields</a> and its <a href="#4-filters">filters</a></sub></p>
+
 Rules that make the map easy to use:
 - **5–8 categories**, each a different *decision* ("where do we eat", "which hike"), not a different noun. Up to 24 can
   be shown, but more than ~10 chips crowds the phone.
 - **Sub-categories** split one category by what people choose between (easy walks / day hikes / summits; beginner /
   difficult slopes). Up to 20 per category; they show as a second row of chips once they have places.
-- Each sub can say `"in"` or `"out"` (the third value), so the ☔ Indoor filter works on a rainy day.
+- Each sub can say `"in"` or `"out"` (the third value), so the filter “Indoor” works on a rainy day.
 - **Colours:** clearly different hues, readable with a white icon on top. There are 34 icon drawings, or use **any
   emoji** as the icon (🏄, 🦌, ⛺, 🍷).
 - **Keys** (`trail`, `day`) are stored in places: never rename a key in use. Change the `name` instead. Removing a
@@ -156,9 +161,8 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 ## 8. Languages
 English is built in. For each other language:
 1. `get_ui_strings {lang, missing: true}` (over a thousand texts the first time, incl. template names; send them in a
-   few `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Hebrew,
-   Russian, Slovak and Ukrainian come with the app, so there only the name is needed:
-   [translations/](../translations/README.md).
+   few `set_ui_strings` calls, or as a `scripts/mcp.mjs --batch` file) → `set_ui_strings {lang, name, strings}`. Fourteen
+   languages come with the app, so there only the name is needed: [translations/](../translations/README.md).
 2. `update_trip_config {local: {<code>: {title, city}}}`.
 3. Places: `tr: {<code>: {name, short, about, tips, …}}` in the same write as the English (`list_places {untranslated}`
    finds gaps). Then the brief: `update_trip_brief {tr}`.

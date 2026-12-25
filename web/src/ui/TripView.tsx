@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "../data/store";
 import { db, chooseLang } from "../data/sync";
 import { BackBtn } from "./detail/BackBtn";
-import { mayEdit } from "../lib/roster";
+import { useMayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
 import { field, lang, textDir, useT } from "../i18n";
 import { useFieldInView } from "./add/useFieldInView";
@@ -29,7 +29,7 @@ export function LangPicker() {
   if (langs.length < 2) return null; // an English-only trip
   return (
     <>
-      <h4 style={{ margin: "4px 0 0" }}>{t("Language")}</h4>
+      <h3 className="langhead">{t("Language")}</h3>
       <nav className="langsel" aria-label="Language">
         {langs.map((l) => (
           <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>
@@ -144,7 +144,7 @@ export function TripBody() {
   const assistant = useApp((s) => s.assistant);
   const brief = useApp((s) => s.brief);
   const loaded = useApp((s) => s.loaded);
-  const canEdit = useApp((s) => mayEdit(s.role));
+  const canEdit = useMayEdit();
   const [editing, setEditing] = useState<Editing | null>(null);
   const editButton = useFocusBack(!!editing);
   const typed = !!editing && editing.draft !== editing.was;

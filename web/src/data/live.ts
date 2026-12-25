@@ -55,7 +55,11 @@ function checkAlive(s: WebSocket) {
 /** Open the live connection, unless there is one. */
 export function connect() {
   clearTimeout(timers.reconnect);
-  if (memory.over || !navigator.onLine) return;
+  if (memory.over) return;
+  if (!navigator.onLine) {
+    if (!socket) useApp.setState({ lost: true });
+    return;
+  }
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   const people = showsPeople(useApp.getState().view) ? "?people=1" : "";
@@ -75,11 +79,12 @@ export function connect() {
     } catch {}
   };
 }
+/** Connected: send what waits, catch up unless the server's "hello" comes soon, and start checking that it stays alive. */
 function onOpen(s: WebSocket) {
   opened = true;
   clearTimeout(timers.connect);
   reconnectWait = FIRST_WAIT;
-  useApp.setState({ live: true });
+  useApp.setState({ live: true, lost: false });
   // Fill any gap while we were disconnected: the server's "hello" says whether there is one.
   clearTimeout(timers.hello);
   timers.hello = window.setTimeout(refresh, HELLO_WITHIN);
@@ -89,6 +94,7 @@ function onOpen(s: WebSocket) {
   // (Pings are answered by Cloudflare without running anything, so they cost no requests.)
   timers.ping = window.setInterval(() => checkAlive(s), PING_EVERY);
 }
+/** The connection is gone: try again, each time after twice as long, up to 30 seconds. */
 function onClose(s: WebSocket) {
   if (socket !== s) return; // an old socket, already replaced: the timers and state now belong to the new one
   socket = null;
@@ -96,7 +102,7 @@ function onClose(s: WebSocket) {
   clearInterval(timers.ping);
   clearTimeout(timers.pong);
   clearTimeout(timers.connect);
-  useApp.setState({ live: false, online: [], onlineDevices: [] });
+  useApp.setState({ live: false, lost: true, online: [], onlineDevices: [] });
   if (memory.over) return;
   // Refused at the first try: signed out, perhaps. The browser doesn't tell why, a request does.
   if (!opened && reconnectWait === FIRST_WAIT) refresh();
@@ -143,6 +149,7 @@ const HANDLERS: Record<string, (message: any) => void> = {
     tripDeleted();
   },
 };
+/** Hand a message to its handler. Kinds this version doesn't know are ignored. */
 function onMessage(text: string) {
   if (text === "pong") {
     clearTimeout(timers.pong);
@@ -166,6 +173,7 @@ function onHello(hello: any) {
     memory.pulling.then(compare, compare); // a catch-up already under way may bring us level
   else compare();
 }
+/** Compare the server's "hello" with what is here, and catch up when something is missing. */
 function compareWith(hello: any) {
   if (memory.over) return;
   if (hello.epoch !== memory.epoch) memory.epoch = "";

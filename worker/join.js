@@ -8,7 +8,7 @@ import { COOKIES_BLOCKED, NAME_PROBLEMS, joinPage, keepsNoCookies, visitorLang }
 import { packOf } from "./packs.js";
 import { newToken, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
 import { liveInvite } from "./trip/invites.js";
-import { OWNER_MS, addPerson, personOf } from "./trip/people.js";
+import { OWNER_MS, addPerson, isHost, personOf } from "./trip/people.js";
 import { announce, deviceName, isFull, logFull, mayHaveBeenIn, openSession, sessionOf } from "./trip/sessions.js";
 /**
  * @typedef {import("../lib/schema.js").DB} DB
@@ -89,9 +89,9 @@ async function accept(visit) {
  * @param {Visit} visit @param {"invite" | "full" | "dead"} kind
  * @param {{invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} [o] what joinPage() takes
  */
-async function show({ req, db, env }, kind, o = {}) {
+async function show({ req, db, env, tripId }, kind, o = {}) {
   const isTranslated = db && o.known !== false;
-  return joinPage(req, db, kind, o, isTranslated ? await packOf(env, visitorLang(db, req)) : {});
+  return joinPage(req, db, kind, { ...o, tripId }, isTranslated ? await packOf(env, visitorLang(db, req)) : {});
 }
 /**
  * The link doesn't work, or not any more. People open it in their chat again, as if it were the trip's address: on a
@@ -136,7 +136,7 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
   if (sessionOfThisForm) return { outcome: "again", invite };
   const isForSomeone = !!invite.person_id;
   const isForWhoIsHere = isForSomeone ? invite.person_id === here?.person.id && !invite.enroll : true;
-  if (here && isForWhoIsHere) return { outcome: "already" };
+  if (here && !isHost(here.person) && isForWhoIsHere) return { outcome: "already" };
 
   const lang = visitorLang(db, req);
   const person = isForSomeone

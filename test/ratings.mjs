@@ -49,7 +49,7 @@ const before = (a, b) =>
 const card = await K.text('[data-id="r-top"]');
 ok(
   "cards show the stars, and leave the crowds to the page",
-  /★ 4\.9/.test(card) && !/Packed/.test(card),
+  /\b4\.9\b/.test(card) && (await K.count('[data-id="r-top"] .stars svg')) === 1 && !/Packed/.test(card),
   card.slice(0, 80),
 );
 await K.clickText("#chips .chip", /^Cafés/);
@@ -64,7 +64,7 @@ await K.click("#fOpen");
 await K.has("#fpanel");
 await K.clickText("#fpanel .chip", /Not crowded/);
 ok(
-  "🤫 Not crowded hides packed places",
+  "Not crowded hides packed places",
   (await K.gone('#scroll [data-id="r-top"]')) && (await K.count('#scroll [data-id="r-mid"]')) === 1,
 );
 await K.clickText("#fpanel .chip", /Not crowded/);
@@ -81,6 +81,7 @@ ok(
   /Packed/.test(rc) && /go at 9:00/.test(rc) && (await K.count("#rc .crowdlvl i.on")) === 4,
 );
 await K.api("POST", "me", { lang: "ru" });
+await K.toList();
 await K.p.reload();
 await K.until(() => document.documentElement.lang === "ru");
 await K.openPlace("r-top");

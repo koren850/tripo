@@ -131,7 +131,7 @@ async function shots(tag, options) {
   await signInAs(H, "anna");
   await towns(H.ctx);
   await H.p.goto(`${BASE}/`);
-  await H.has(".tline");
+  await H.has(".others .tcard");
   await H.p.evaluate(() => {
     for (const x of document.querySelectorAll(".tfold")) /** @type {any} */ (x).open = true;
   });
@@ -214,7 +214,7 @@ async function shots(tag, options) {
   await H.has("#tripSettings");
   await H.p.locator("#tripSettings input").first().fill("Lisbon, all of us");
   must(await trips[0].api(trips[0].owner, "PATCH", "doc/trip/config", { title: `Lisbon ${tag}` }));
-  await H.click("#tripSettings button.primary");
+  await H.click("#tripSave");
   await H.has(".clash");
   await H.p.evaluate(() => document.querySelector(".clash")?.scrollIntoView({ block: "center" }));
   await shot(H, "32-conflict");

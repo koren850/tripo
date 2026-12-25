@@ -7,7 +7,7 @@ import { catSvg, categoryColor, hasPos, isStay, type Place } from "../lib/places
 import { useMyId, useRoster } from "../lib/roster";
 import { useVisible, type Row } from "../lib/visible";
 import { importance } from "./declutter";
-import { MORE_BADGE, ONE_SPOT, after, press, showMore } from "./markers";
+import { FAR_BELOW, MORE_BADGE, ONE_SPOT, after, press, showMore } from "./markers";
 import type { MapParts, Pin } from "./parts";
 import { drawStays, noStays, stackStays } from "./stays";
 
@@ -82,16 +82,20 @@ export function usePins(parts: MapParts) {
     if (sel && hasPos(open) && !isStay(open)) openPin.current = addOpenPin(parts, sel, open);
 
     const viewer = { sel, homeId, me };
-    const houses = drawStays(map, stays, places, viewer);
+    const houses = drawStays(parts, stays, places, viewer);
     const stack = stackStays(map, stays, viewer);
-    stack();
-    map.on("zoomend", stack);
+    const zoomed = () => {
+      map.getContainer().classList.toggle("far", map.getZoom() < FAR_BELOW); // (map.css: smaller houses)
+      stack();
+    };
+    zoomed();
+    map.on("zoomend", zoomed);
 
     const openAt = openPin.current?.getLatLng();
     parts.fixed = openAt ? [{ at: openAt, r: 19, dy: -15 }, ...houses] : houses;
     parts.pinLayer.paint();
     return () => {
-      map.off("zoomend", stack);
+      map.off("zoomend", zoomed);
     };
   }, [rows, sel, places, marks, me, people, homeId, langKey, trip]); // (trip: new category icons or colours repaint the pins)
 }

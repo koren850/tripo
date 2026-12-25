@@ -30,6 +30,22 @@ export function liveInvite(db, hash, now) {
   return invite && (!invite.person_id || personOf(db, invite.person_id)) ? invite : undefined;
 }
 /**
+ * Who made this invitation, if they are still on the trip: the history has it, written in the same moment. Not the host,
+ * who has no name here.
+ * @param {DB} db @param {Invite} invite
+ */
+export function inviterOf(db, invite) {
+  const row = /** @type {any} */ (
+    db.all(
+      `SELECT who_id FROM activity WHERE col = 'people' AND action = 'new-link' AND doc_id = ? AND at = ?
+       ORDER BY id DESC LIMIT 1`,
+      invite.person_id || GROUP.id,
+      invite.created_at,
+    )[0]
+  );
+  return row && row.who_id !== invite.person_id ? personOf(db, row.who_id) : undefined;
+}
+/**
  * The invitations that still work, without their secrets (only a hash is kept).
  * @param {DB} db @param {number} now
  */
@@ -41,6 +57,7 @@ export const listInvites = (db, now) =>
       now,
     )
   );
+/** End every invitation of a person that still works. */
 export const endInvites = (db, personId, now) =>
   db.run("UPDATE invites SET revoked_at = ? WHERE person_id = ? AND revoked_at IS NULL", now, personId);
 
@@ -170,11 +187,11 @@ export function endInvite(db, { by, now, id }) {
 
 /* ---------- for the host ---------- */
 /**
- * The first person of a new trip: a viewer who becomes its owner by creating a passkey, with an invitation. Called by
- * POST /api/trips.
+ * An owner whom the host adds: a viewer who becomes an owner by creating a passkey, with an invitation. The first person
+ * of a new trip (POST /api/trips), or the host, who joins one (POST /api/trips/:id/join-link).
  * @param {DB} db @param {{now: number, name: unknown, lang?: unknown, tokenHash: string}} o
  */
-export function firstOwner(db, { now, name, lang, tokenHash }) {
+export function addOwner(db, { now, name, lang, tokenHash }) {
   return db.tx(() => {
     const person = addPerson(db, { by: HOST, now, name, role: "owner", lang });
     if ("error" in person) return person;

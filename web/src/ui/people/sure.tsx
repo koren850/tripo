@@ -1,10 +1,11 @@
 // Asking for the passkey again before something dangerous. The server decides when: it answers "passkey_needed" if the
 // last check is older than a few minutes. Used on every screen: await sure(tripKeys(id), () => the request).
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { focusHeading } from "../../lib/focus";
+import { FadesAway } from "../../lib/motion";
 import { useBackStep } from "../../lib/nav";
 import { Problem, type KeyApi } from "./api";
 import { focusLost } from "./focus";
@@ -13,15 +14,17 @@ import { askKey } from "./webauthn";
 
 /** A dialog over everything. The browser keeps the focus inside and closes it with Escape; the phone's Back closes it too.
  *  step: for one whose content changes. The pressed button goes with the old content, so the new one's title gets the
- *  focus, unless something in it has taken it. */
+ *  focus, unless something in it has taken it. at: where it stands, for a menu at its button; a press beside it closes it. */
 export function Dialog({
   title,
   step,
+  at,
   onClose,
   children,
 }: {
   title: string;
   step?: string | null;
+  at?: CSSProperties;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -40,13 +43,18 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="pdialog"
+      className={`pdialog${at ? " at" : ""}`}
+      style={at}
       aria-label={title}
+      onClick={(e) => {
+        if (at && e.target === e.currentTarget) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
     >
+      <FadesAway of={ref} />
       <h2>{title}</h2>
       {children}
     </dialog>
@@ -58,6 +66,7 @@ export const checkKey = async (keys: KeyApi) => {
   await keys.confirm(await askKey(await keys.options("confirm")));
 };
 
+/** The question before an important step. done(true): the passkey was checked. */
 function Ask({ keys, done }: { keys: KeyApi; done: (ok: boolean) => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();

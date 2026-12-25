@@ -100,6 +100,7 @@ const POINTS = { ownTag: 6, name: 5, otherTag: 4, partOfTag: 3, text: 1, wholePh
 /** Everything of a place that can be searched, as norm() text. */
 type Searchable = { name: string; tags: string[]; tagText: string; text: string };
 
+/** Collect it for one place, with the words for its marks ("booking", "free"), in English and in the reader's language. */
 function searchable(p: Place): Searchable {
   // Every language is searched, so "кофе", "káva" and "coffee" all find the same café.
   const translations = p.tr && typeof p.tr === "object" ? Object.values(p.tr) : [];

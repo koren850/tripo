@@ -3,8 +3,9 @@
 // page that does the first steps even if the app doesn't load.
 import { useCallback, useEffect, useState } from "react";
 import { t as tt, tk, useT } from "../../i18n";
+import { recall, whenHostLeaves } from "../home/remembered";
 import { Problem, call, hostKeys, why, type NewLink } from "./api";
-import { passkeySignIn, type In } from "./GetIn";
+import { passkeySignIn } from "./GetIn";
 import { Passkeys, makeKey } from "./Passkeys";
 import { checkKey, sure } from "./sure";
 import { ConfirmBox, LinkBox, Wrong, ago, until, useWork, withNames } from "./ui";
@@ -19,9 +20,13 @@ export type Host = {
   reload: () => Promise<void>;
 };
 
-/** Whether this device is the host's. Ask only where the host's things are shown: it costs a request. */
+/** Whether this device is the host's. Ask only where the host's things are shown: it costs a request. A device that was the
+ *  host's last time starts as that, and an answer that doesn't come changes nothing. */
 export function useHost(): Host {
-  const [h, set] = useState<Omit<Host, "reload">>({ loading: true, failed: null, need: "signin", log: [] });
+  const [h, set] = useState<Omit<Host, "reload">>(() => {
+    const wasHost = !!recall()?.host;
+    return { loading: !wasHost, failed: null, need: wasHost ? null : "signin", log: [] };
+  });
   const reload = useCallback(
     () =>
       call<{ passkey?: "create" | "confirm"; log?: LogRow[] }>("GET", "/api/host").then(
@@ -37,19 +42,14 @@ export function useHost(): Host {
   );
   useEffect(() => {
     reload();
+    return whenHostLeaves(reload);
   }, [reload]);
   return { ...h, reload };
 }
 
 /** Everything until `host.need` is null. The setup secret is typed only on /setup (worker/host/page.js), never
- *  here. onIn: a passkey of a trip, not the host's, was used. */
-export function HostSignIn({
-  host,
-  onIn = (to) => location.assign(to.slug ? `/${to.slug}/` : "/"),
-}: {
-  host: Host;
-  onIn?: (to: In) => void;
-}) {
+ *  here. inTrip: on a page of a trip, where the passkey of the trip must not be taken for the host's. */
+export function HostSignIn({ host, inTrip }: { host: Host; inTrip?: boolean }) {
   const t = useT();
   const byKey = useWork();
   if (host.loading) return <p className="status">{t("Loading…")}</p>;
@@ -90,7 +90,12 @@ export function HostSignIn({
     );
   const signIn = async () => {
     const to = await byKey.run(() =>
-      passkeySignIn().catch((e) => {
+      passkeySignIn({ host: inTrip }).catch((e) => {
+        if (e.code === "forbidden")
+          throw new Problem(
+            "said",
+            t("That’s your passkey for a trip. The admin has another one, for the whole site."),
+          );
         if (e.code === "old_passkey")
           throw new Problem(
             "said",
@@ -100,14 +105,14 @@ export function HostSignIn({
       }),
     );
     if (to?.host) await host.reload();
-    else if (to) onIn(to);
+    else if (to) location.assign(to.slug ? `/${to.slug}/` : "/");
   };
   return (
     <div className="getin">
-      <h2>{t("Are you the host?")}</h2>
-      <p>{t("The host runs this site: makes trips, and helps owners who can’t get in.")}</p>
+      <h2>{t("Are you this site’s admin?")}</h2>
+      <p>{t("The admin runs this site: makes trips, and helps owners who can’t get in.")}</p>
       <Wrong text={byKey.problem} />
-      <button type="button" className="btn primary" disabled={byKey.busy} onClick={signIn}>
+      <button type="button" className={`btn${inTrip ? "" : " primary"}`} disabled={byKey.busy} onClick={signIn}>
         {t("Sign in with my passkey")}
       </button>
     </div>
@@ -121,27 +126,31 @@ const LOG: Record<string, string> = {
   "host passkey added": tk("Passkey added"),
   "host passkey removed": tk("Passkey removed"),
   "owner's invitation made": tk("Invitation for an owner made"),
+  "trip opened as the host": tk("Trip opened as the admin"),
+  "host joined a trip": tk("Joined a trip"),
   "trip created": tk("Trip created"),
   "trip active": tk("Trip brought back"),
   "trip archived": tk("Trip archived"),
   "trip deleted": tk("Trip deleted"),
 };
+const FIRST_ROWS = 6; // of the log, until the others are asked for
 /** The host's passkeys, what happened lately, and signing out. For a signed-in host. */
 export function HostSecurity({ host }: { host: Host }) {
   const t = useT();
   const { busy, problem, run } = useWork();
+  const [all, setAll] = useState(false);
   return (
     <div className="people">
       <Passkeys keys={hostKeys} host />
-      <details className="pblock">
-        <summary>{t("What happened lately")}</summary>
+      <section className="pblock">
+        <h3>{t("What happened lately")}</h3>
         <p className="small">
           {t(
-            "If something here wasn’t you, change the setup secret, then use it to make a new passkey: that ends everyone else’s access as the host.",
+            "If something here wasn’t you, change the setup secret, then use it to make a new passkey: that ends everyone else’s access as the admin.",
           )}
         </p>
         <ul className="devs">
-          {host.log.map((l, i) => (
+          {(all ? host.log : host.log.slice(0, FIRST_ROWS)).map((l, i) => (
             <li key={i}>
               <span className="dname">
                 {LOG[l.action] ? t(LOG[l.action]) : l.action}
@@ -156,7 +165,12 @@ export function HostSecurity({ host }: { host: Host }) {
             </li>
           ))}
         </ul>
-      </details>
+        {!all && host.log.length > FIRST_ROWS && (
+          <button type="button" className="linkish" onClick={() => setAll(true)}>
+            {t("Show all")}
+          </button>
+        )}
+      </section>
       <Wrong text={problem} />
       <button
         type="button"
@@ -167,7 +181,7 @@ export function HostSecurity({ host }: { host: Host }) {
           await host.reload();
         }}
       >
-        {t("Sign out as host")}
+        {t("Sign out as admin")}
       </button>
     </div>
   );

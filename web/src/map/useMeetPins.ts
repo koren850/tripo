@@ -1,32 +1,40 @@
-// "Meet here" pins: name and time, in the person's colour; a tap opens the meeting point. Expired ones go (checked every
+// "Meet here" pins: who, and how long ago, in the person's colour; a tap opens the meeting point. Expired ones go (checked every
 // minute).
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { useApp, type Meet } from "../data/store";
 import { t, useLangKey } from "../i18n";
-import { hhmm } from "../lib/meets";
+import { ago } from "../lib/ago";
 import { personColor } from "../lib/places";
 import { nameOf, useRoster } from "../lib/roster";
-import { TRIP } from "../lib/trip";
 import { labelWidth, opens, type Drawn } from "./markers";
 import type { Fixed, MapParts } from "./parts";
 
+/** The pin of ui/icons.tsx, filled: it stands on the map, and its tip is on the spot. */
+const PIN =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s-7.5-6.5-7.5-12.3a7.5 7.5 0 0 1 15 0C19.5 15.5 12 22 12 22z"/><circle cx="12" cy="9.7" r="2.8"/></svg>';
 /** The look of such a pin. named: with room for a name above it. */
 export const meetIcon = (color: string, named = false) =>
   L.divIcon({
     className: "",
-    html: `<div class="meetpin" style="--pc:${color}"><i>📍</i>${named ? "<span></span>" : ""}</div>`,
+    html: `<div class="meetpin" style="--pc:${color}">${PIN}${named ? "<span></span>" : ""}</div>`,
     iconSize: [36, 44],
     iconAnchor: [18, 40],
   });
-function addMeetPin(map: L.Map, meet: Meet, who: string) {
-  const label = `${who} · ${hhmm(meet.at)}`;
+/** The words above it, and what a screen reader says. They change with every minute, the pin stays. */
+function label({ marker }: Drawn, text: string) {
+  const el = marker.getElement();
+  if (!el || marker.options.title === text) return;
+  marker.options.title = el.title = text;
+  const above = el.querySelector(".meetpin span");
+  if (above) above.textContent = text; // text, never HTML
+  el.setAttribute("aria-label", `${t("Meet here")}: ${text}`);
+}
+/** The pin of someone who shares where to meet; pressing it opens the details. */
+function addMeetPin(map: L.Map, meet: Meet) {
   const icon = meetIcon(personColor(meet.id), true);
-  const marker = L.marker([meet.lat, meet.lng], { icon, zIndexOffset: 1200, keyboard: true, title: label }).addTo(map);
-  const text = marker.getElement()?.querySelector(".meetpin span");
-  if (text) text.textContent = label; // text, never HTML
-  marker.getElement()?.setAttribute("aria-label", t("Meet here") + `: ${label}`);
-  opens(marker, () => useApp.getState().openMeet(meet.id, 1));
+  const marker = L.marker([meet.lat, meet.lng], { icon, zIndexOffset: 1200, keyboard: true }).addTo(map);
+  opens(marker, () => useApp.getState().openMeet(meet.id));
   return marker;
 }
 
@@ -42,7 +50,6 @@ const fixedBy = ({ marker }: Drawn): Fixed => ({
 /** Draws them again when one is new, changed or expired. */
 export function useMeetPins(parts: MapParts) {
   const meets = useApp((s) => s.meets);
-  const trip = useApp((s) => s.trip);
   const people = useRoster();
   const langKey = useLangKey();
   const drawn = useRef(new Map<string, Drawn>()).current;
@@ -58,11 +65,14 @@ export function useMeetPins(parts: MapParts) {
       if (meet.until <= now) continue;
       live.add(meet.id);
       const who = nameOf(meet.id) || "";
-      const key = [meet.lat, meet.lng, meet.at, who, langKey, TRIP.tz].join();
-      const had = drawn.get(meet.id);
-      if (had?.key === key) continue;
-      had?.marker.remove();
-      drawn.set(meet.id, { marker: addMeetPin(parts.map, meet, who), key });
+      const key = [meet.lat, meet.lng, langKey].join();
+      let pin = drawn.get(meet.id);
+      if (pin?.key !== key) {
+        pin?.marker.remove();
+        pin = { marker: addMeetPin(parts.map, meet), key };
+        drawn.set(meet.id, pin);
+      }
+      label(pin, `${who} · ${ago(meet.at)}`);
     }
     for (const [id, { marker }] of drawn)
       if (!live.has(id)) {
@@ -72,5 +82,5 @@ export function useMeetPins(parts: MapParts) {
     if (!parts.meetFixed.length && !drawn.size) return;
     parts.meetFixed = [...drawn.values()].map(fixedBy);
     parts.pinLayer.paint();
-  }, [meets, minute, people, langKey, trip]); // (trip: the settings, which hold the time zone)
+  }, [meets, minute, people, langKey]);
 }

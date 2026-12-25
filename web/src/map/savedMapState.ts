@@ -1,6 +1,7 @@
 // What this phone has saved of the trip's map, and saving, stopping and removing it. The panel (OfflinePanel.tsx) and the
 // button on the map (MapFoot.tsx) show it; the files themselves are offline.ts. Saving starts only when the person asks.
 import { create } from "zustand";
+import { laterIsNow } from "../data/later";
 import { useApp } from "../data/store";
 import { lang, t, tk } from "../i18n";
 import { holdDraft } from "../lib/editing";
@@ -45,7 +46,8 @@ const WORKER_WAIT_MS = 500;
 async function appOpensOffline() {
   const workers = navigator.serviceWorker;
   if (!workers) return false;
-  await pageLoaded(); // (it is registered then: sw-register.ts)
+  await pageLoaded();
+  laterIsNow(); // it is registered then (main.tsx), if that was still ahead
   for (let i = 0; i < WORKER_TRIES; i++) {
     if (workers.controller || (await workers.getRegistration().catch(() => undefined))) return true;
     await new Promise((go) => setTimeout(go, WORKER_WAIT_MS));
@@ -77,7 +79,7 @@ export const inIosBrowser = () => {
 const WHY: Record<SaveError["code"], string> = {
   too_big: tk("This trip’s area is too big to save. The owner can choose a smaller one in the settings."),
   busy: tk("Another tab is saving a map. Wait until it is done."),
-  no_space: tk("This phone has no room left for the map."),
+  no_space: tk("This device has no room left for the map."),
   offline: tk("The connection broke. What was saved so far is kept: try again to go on."),
   refused: tk("The map service didn’t send the whole map. What was saved so far is kept: try again later to go on."),
   unsupported: tk("This browser can’t save the map."),
@@ -100,7 +102,7 @@ export function startSaving(area: Area) {
   const show = (progress: Progress) => {
     if (!stop.signal.aborted) useSavedMap.setState({ progress });
   };
-  const saved = () => useApp.getState().toast(t("The map is saved on this phone"));
+  const saved = () => useApp.getState().toast(t("The map is saved on this device"));
   const failed = (e: unknown) => {
     const why = e instanceof SaveError ? e.code : null;
     if (stop.signal.aborted || why === "removed") return;
@@ -125,6 +127,18 @@ export async function removeSaved() {
   await removeMap();
   useSavedMap.setState({ error: null });
   await lookAgain();
+}
+
+/* ---------- how big it will be ---------- */
+const sizes = new Map<string, number>(); // by area, as it was first said
+/** The size of an area. null until the map has been drawn: before that it is a guess that is often far off. Once said, it
+ *  stays the same. */
+export function useSize(area: Area | undefined) {
+  const drawn = useSavedMap((s) => s.drawn);
+  if (!area || !drawn) return null;
+  const key = JSON.stringify(area.bounds);
+  if (!sizes.has(key)) sizes.set(key, area.estBytes);
+  return sizes.get(key)!;
 }
 
 /* ---------- in words ---------- */

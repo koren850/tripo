@@ -35,6 +35,8 @@
   --base-ring: #ffffff;
   --c-stay: #0d0d0d;
   --done: #6b7280;
+  /* what lies over the small dots of the categories: some white, so that also brown and purple show on the dark panel */
+  --dot-lift: transparent;
   /* type: Bricolage Grotesque headings, Inter body */
   --f-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --f-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -66,6 +68,7 @@
   /* motion: state changes and the sheet */
   --state: 0.15s;
   --slide: 0.3s;
+  --pressed: 0.93; /* how much darker a button is under a finger; in the dark, lighter */
   --ease: cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 /* The same dark values twice: the phone's setting, and a forced theme. */
@@ -92,8 +95,10 @@
     --base-ink: #0d0d0d;
     --base-ring: #0d0d0d;
     --c-stay: #eef5f5;
+    --dot-lift: rgba(255, 255, 255, 0.25);
     --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
     --shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+    --pressed: 1.2;
     color-scheme: dark;
   }
 }
@@ -119,12 +124,20 @@
   --base-ink: #0d0d0d;
   --base-ring: #0d0d0d;
   --c-stay: #eef5f5;
+  --dot-lift: rgba(255, 255, 255, 0.25);
   --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
   --shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+  --pressed: 1.2;
   color-scheme: dark;
 }
 /* Languages not written in Latin letters: the display font has only Latin, so headings use the body font
    (set by setLang in i18n/index.ts from the language's own name) */
 html[data-script="other"] {
   --f-display: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+/* Urdu: phones would take a slanting Nastaliq font, twice as high as every line and button here. Its plain hand (Naskh) has
+   the height of the other scripts: named for Apple, Android and Windows. */
+html:lang(ur) {
+  --f-body: Inter, "Geeza Pro", "Noto Naskh Arabic UI", "Noto Naskh Arabic", "Segoe UI", ui-sans-serif, sans-serif;
+  --f-display: var(--f-body);
 }

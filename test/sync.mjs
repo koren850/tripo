@@ -466,11 +466,11 @@ await signOut(A);
 await signInAs(A, "anna");
 await A.loaded();
 await A.live();
-block = true;
+await A.ctx.setOffline(true); // (a blocked route lets a request through that starts while the page is being left)
 await wish(A, "tasca");
 await until(async () => (await queue(A)).length === 1);
 await A.p.goto("about:blank");
-block = false;
+await A.ctx.setOffline(false);
 at = (await get(t, "places", "tasca")).version;
 await signInAs(A, "ben");
 await A.loaded();
@@ -645,7 +645,7 @@ await A.p.evaluate((id) => {
 }, t.id);
 await goneNotes(A, { [t.id]: Date.now() - 38 * 86_400_000, other12: Date.now() });
 await A.p.route(/\/api\//, (r) => r.abort());
-await A.p.goto(`${BASE}/`);
+await A.p.goto(`${BASE}/#trips`); // (the list: at "/" their only trip would open, and with it a new, empty database)
 ok(
   "after 37 days the waiting edits of a deleted trip go, not those of another",
   await until(

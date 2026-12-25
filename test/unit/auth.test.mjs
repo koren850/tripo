@@ -133,7 +133,7 @@ function site() {
   s.owner = async (key = softPasskey()) => {
     const { token, hash } = await newToken(TRIP);
     const device = s.device();
-    assert.ok(!("error" in P.firstOwner(db, { now: s.now, name: "Olga", tokenHash: hash })));
+    assert.ok(!("error" in P.addOwner(db, { now: s.now, name: "Olga", tokenHash: hash })));
     assert.equal((await device.join(`${SITE}/join/${token}`)).status, 303);
     assert.equal((await device.create(key)).status, 200);
     return device;
@@ -154,7 +154,7 @@ test("a new trip's first owner: a viewer until the passkey is made", async () =>
   const { token, hash } = await newToken(TRIP);
   const d = s.device();
   const key = softPasskey();
-  P.firstOwner(s.db, { now: s.now, name: "Olga", tokenHash: hash });
+  P.addOwner(s.db, { now: s.now, name: "Olga", tokenHash: hash });
   await d.join(`${SITE}/join/${token}`);
   assert.equal((await d.actor()).role, "viewer");
   assert.equal(P.passkeyNeed(s.db, await d.actor(), s.now), "create");
@@ -212,7 +212,7 @@ test("an invitation: looking uses nothing, joining uses it once", async () => {
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("Cache-Control"), "no-store");
     const html = await page.text();
-    if (method === "GET") assert.match(html, /invited, Ann.*<form method="post">/s);
+    if (method === "GET") assert.match(html, /Ann, Olga invited you.*<form method="post">/s);
     else assert.equal(html, "");
   }
   assert.equal(s.db.all("SELECT * FROM sessions").length, before);
@@ -538,7 +538,7 @@ test("a used, expired, revoked or unknown link, and a trip that doesn't exist, g
   );
   assert.match(first, /^404 .*doesn’t work any more.*Show a code/s);
   assert.match(first, /⋯ → People → Show a code/);
-  assert.match(first, /<a href="\/">Your trips<\/a>/); // the way on for a phone that is in a trip already
+  assert.match(first, /<a class="go" href="\/#join">Enter a code<\/a>.*<a class="all" href="\/">Your trips<\/a>/); // the way on for a phone that is in a trip already
   for (const x of others) assert.equal(x, first);
 });
 
@@ -554,13 +554,48 @@ test("the join page speaks the trip's languages and escapes everything", async (
     await s.device().join(link, { method: "GET", headers: { "Accept-Language": "he-IL,he;q=0.9" } })
   ).text();
   const en = await (await s.device().join(link, { method: "GET" })).text();
-  assert.match(he, /<html lang="he" dir="rtl">/);
+  assert.match(he, /<html lang="he" dir="rtl"/);
   assert.match(he, /ליסבון/);
   assert.match(he, /&#60;i&#62;הצטרפות/);
   assert.ok(en.includes("Lisbon &#60;script&#62;") && !en.includes("<script"));
   const again = await s.device().join(link, { name: `"><script>` });
   assert.equal(again.status, 400);
   assert.ok(!(await again.text()).includes("<script"));
+});
+
+test("the join page: the trip, its place and days and who invites; a chat's preview names none of them", async () => {
+  const s = site();
+  const o = await s.owner();
+  const config = {
+    title: "Olives and hills",
+    city: "Granada",
+    start: "2027-04-10",
+    end: "2027-04-15",
+    preset: "nature",
+    color: "#123456",
+    local: { he: { city: "גרנדה" } },
+  };
+  s.db.run("INSERT INTO docs (col, id, data, updated_at) VALUES ('trip', 'config', ?, 0)", JSON.stringify(config));
+  s.db.run("INSERT INTO docs (col, id, data, updated_at) VALUES ('i18n', 'he', '{\"name\":\"עברית\"}', 0)");
+  const look = async (link, headers = {}) => (await s.device().join(link, { method: "GET", headers })).text();
+  const { join: hers } = await o.api("POST", "people", { name: "Ann", role: "member" });
+  const [head, body] = (await look(hers)).split("</head>");
+  assert.match(body, /Ann, Olga invited you<\/p><h1 dir="auto">Olives and hills<\/h1>/);
+  assert.match(body, /<bdi>Granada<\/bdi>, <bdi>April 10\s–\s15, 2027<\/bdi>/);
+  assert.match(body, /--pic:#123456/);
+  assert.match(body, /No account needed\./);
+  assert.match(head, /<meta property="og:title" content="You’re invited to a trip map">/);
+  assert.match(head, /<meta name="robots" content="noindex,nofollow">/);
+  assert.doesNotMatch(head, /Ann|Olga|Olives|Granada|2027-|April|~/);
+  assert.match(await look(hers, { "Accept-Language": "he" }), /dir="rtl" data-script="other".*גרנדה.*באפריל 2027/s);
+  const { join: everyone } = await o.api("POST", "invites", { role: "member" });
+  assert.match(await look(everyone), /"hello">Olga invited you</);
+  // used up, it says nothing of all that
+  await s.device().join(hers);
+  assert.doesNotMatch(await look(hers), /Ann|Olga|Olives|Granada|2027|#123456/);
+  // who isn't on the trip any more is not named
+  s.db.run("UPDATE people SET revoked_at = 1 WHERE name = 'Olga'");
+  assert.match(await look(everyone), /"hello">You’re invited to a trip</);
 });
 
 test("devices: a limit per person, refused ones are logged, and nothing is used up", async () => {

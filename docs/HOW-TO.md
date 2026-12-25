@@ -89,7 +89,7 @@ built-in city categories (`CATEGORIES` in `lib/categories.js`) and changes some 
 - On a default category: `name`, `about` (a hint for Claude), `icon`, `color`, `indoor`, `subs` (added, or replacing one
   with the same key), `hideSubs`, `hidden`. A new key is a new category (it needs `name`). Icons: `ICON_NAMES` in
   `lib/categories.js`.
-- A sub's third value says whether its places are indoors (`"in"`) or outdoors (`"out"`), for the ☔ Indoor filter.
+- A sub's third value says whether its places are indoors (`"in"`) or outdoors (`"out"`), for the filter “Indoor”.
 - Names in other languages: `tr`, or translate the English name with `set_ui_strings` like any interface text.
 - `filters` (up to 12) add quick filters after the built-in ones (`quick` chooses which of vegetarian, indoor, free, not
   crowded show). A place matches if it has ANY of the filter's `tags`, OR any of its `subs`, OR passes its `field` rule
@@ -128,16 +128,17 @@ In the app: **⋯** → **Trip info** → **Edit**. By connector: `get_trip_brie
 translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
-**In the app:** **Settings** → **Languages**, type its **Code** (like `de`) and the **Name of the language**, press **Add
-language**. Hebrew, Russian, Slovak and Ukrainian come with the app: for those that is enough. For any other, translate the texts
-there, or let Claude do it. Each person then chooses theirs under **Trip info**.
+**In the app:** **Settings** → **Languages**. Fourteen come with the app and are in the list
+(Arabic, Bengali, Chinese, French, German, Hebrew, Hindi, Indonesian, Portuguese, Russian, Slovak, Spanish, Ukrainian and
+Urdu): press **Add**, and that is enough. For any other, press **Other language…**, type its **Code** (like `de`) and the **Name of the language**, press **Add language**, and
+translate the texts there, or let Claude do it. Each person then chooses theirs under **Trip info**.
 
 **By connector:**
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (over a
   thousand the first time, so in several calls); translate them (Claude does it) →
   `set_ui_strings {lang: "he", name: "עברית", strings: {…}}` (the name in that language). It appears in every phone's
-  language picker at once; no deploy. Hebrew, Russian, Slovak and Ukrainian come with the app and fill whatever the trip
-  hasn't translated: there it is enough to add the language ([translations/](../translations/README.md)).
+  language picker at once; no deploy. The languages that come with the app fill whatever the trip hasn't translated: there it is
+  enough to add the language ([translations/](../translations/README.md)).
 - **The trip's name in it:** `update_trip_config {local: {…, he: {title, city}}}`.
 - **Places:** `list_places {untranslated: "he"}` lists what's missing; then
   `update_place {id, fields: {tr: {he: {name, about, tips, …}}}}` (the translatable fields are `TR_FIELDS` in

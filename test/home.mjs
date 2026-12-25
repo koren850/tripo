@@ -283,9 +283,80 @@ await H.ctx.addCookies(
 await town(H);
 await H.p.goto(`${BASE}/`);
 ok(
-  "the host sees every trip of the site, also without being in one",
-  (await H.has(`.tline${card(one.id)}`)) && (await H.has(".firsttrip, #newTrip")),
+  "the host sees every trip of the site, also without being in one, and one button for a new one",
+  (await H.has(`.others ${card(one.id)}`)) &&
+    (await H.count('a[href="/#new"]')) === 1 &&
+    !(await H.count(".firsttrip")),
 );
+ok(
+  "every trip there can be pressed",
+  (await H.count(".tcard")) === (await H.count(".tcard > a[href]")) && (await H.count(".tcard")) >= 2,
+);
+await H.click(`${card(one.id)} > a`);
+ok("a press opens it, also one that the host isn't in", (await H.has("#visiting")) && path(H) === `/${one.slug}/`);
+await H.live();
+const seenBy = must(await one.api(one.owner, "GET", "people"));
+ok("the people of the trip don't see the host there", !seenBy.some((p) => /host|admin/i.test(p.name)));
+await H.click("#menuBtn");
+ok("what is only for the trip's people is not offered", (await H.has("#adminBtn")) && !(await H.count("#meetBtn")));
+await H.click("#menuPeople");
+ok(
+  "among the people: who the host is here, and neither a code for a phone nor passkeys",
+  (await H.has("#visiting")) && (await H.has("#invitePerson")) && !(await H.count("#showCode, #addPasskey")),
+);
+await H.p.goBack();
+await H.p.goto(`${BASE}/`);
+ok("back among the trips it is still one the host isn't in", await H.has(`.others ${card(one.id)}`));
+// joining: another trip than the ones below, whose people are counted
+const J = await emptyTrip({ name: "Join me", owner: "Olga" });
+await H.p.goto(`${BASE}/#open/${J.slug}`);
+await H.click("#visiting a");
+await H.has("#joinname");
+await H.p.fill("#joinname", "Olga");
+await H.click(".step form .btn");
+ok("a name that is taken is refused with the way for whoever has it", await H.says(".step [role=alert]", "Is it you?"));
+await H.p.fill("#joinname", "Hana");
+await H.click(".step form .btn");
+await H.has(".pkcard");
+await H.clickText(".pkcard button", /Create my passkey/);
+ok(
+  "the host joins and is an owner whom the others see",
+  (await until(() => path(H) === `/${J.slug}/`)) &&
+    (await H.has("#sheet")) &&
+    !(await H.count("#visiting")) &&
+    must(await J.api(J.owner, "GET", "people")).some((p) => p.name === "Hana" && p.role === "owner"),
+);
+await H.has("#addBtn"); // (before that the app doesn't know yet that they may add something)
+await H.click("#menuBtn");
+await H.click("#homeBtn");
+ok(
+  "Where I stay, in a trip without a stay, opens the form to add one",
+  await H.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "stay"),
+);
+// a trip that is archived
+const Z = await emptyTrip({ name: "Long over", owner: "Olga" });
+must(await (await freshHost()).call("PATCH", `/api/trips/${Z.id}`, { status: "archived" }));
+await H.p.goto(`${BASE}/#open/${Z.slug}`);
+ok("an archived trip says that it is", await H.says("#archived", "nobody can change anything"));
+ok("and offers no button that adds a place", (await H.has("#locBtn")) && !(await H.count("#addBtn")));
+await H.click("#visiting a");
+await H.clickText(".step button", /^Make it active again/);
+ok("joining it begins with making it active again, on the same page", await H.has("#joinname"));
+must(await (await freshHost()).call("DELETE", `/api/trips/${Z.id}`));
+await H.p.goto(`${BASE}/#open/no-such-trip`);
+ok("an address without a trip says so", await H.says("h1", "There is no trip"));
+await H.p.goto(`${BASE}/#host`);
+ok(
+  "Admin has every trip, the passkeys and the log, on one page",
+  (await H.has(`.adminpart ${card(J.id)}`)) &&
+    (await H.has(`.adminpart ${card(one.id)}`)) &&
+    (await H.has("#addPasskey")) &&
+    (await H.says(".adminpart .people", "Joined a trip")),
+);
+must(await (await freshHost()).call("DELETE", `/api/trips/${J.id}`));
+await forgetKeys(H);
+await H.p.goto(`${BASE}/`);
+await H.p.reload();
 const began = Date.now();
 await H.click('a[href="/#new"]');
 await H.has(".destq");
@@ -337,6 +408,12 @@ ok(
 await H.click(".btn.big");
 await H.has("#newname");
 ok("a name is suggested", (await H.p.inputValue("#newname")) === "Vila Exemplo 2030", await H.p.inputValue("#newname"));
+const cardColor = () =>
+  H.p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector(".preview .scene")).getAttribute("style"));
+const chosen = await cardColor();
+await H.p.fill("#newname", "Another name altogether");
+ok("the card keeps its colour while the name is typed", (await cardColor()) === chosen, chosen);
+await H.p.fill("#newname", "Vila Exemplo 2030");
 await H.p.fill("#newowner", "Nora");
 await H.click(".btn.big");
 ok("the trip is made, and the last step is the owner's passkey", await H.has(".pkcard"), await errorText(H));
@@ -373,7 +450,8 @@ ok(
     cfg.preset === "nature" &&
     cfg.mapStyle === "topo" &&
     !!cfg.categories.trail &&
-    /^#/.test(cfg.color),
+    /^#/.test(cfg.color) &&
+    chosen.includes(cfg.color),
   JSON.stringify(cfg).slice(0, 200),
 );
 ok(
@@ -462,6 +540,10 @@ await H.clickText("#starter button", /Invite the others/);
 ok("a first step leads to where it is done", await H.has("#invitePerson"));
 await H.back();
 ok("Back from a first step leads to the list again", await H.has("#starter"));
+ok(
+  "looking at the people is not yet an invitation",
+  (await H.count("#starter .ok")) === 2 && !/Invite/.test((await H.texts("#starter .ok")).join()),
+);
 
 /* ---------- answers that get lost while a trip is made ---------- */
 const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);
@@ -714,7 +796,7 @@ await H.ctx.unroute(`**/api/trips/${copyAt.id}`);
 
 /* ---------- the owner who can't get in, the host's security ---------- */
 await more(one.id);
-await H.clickText(".tmenu button", /can’t get in/);
+await H.clickText(".tmenu button", /^Let the owner back in/);
 ok(
   "what the menu leads to is read out: the focus is in the new question",
   await H.until(() => document.activeElement?.textContent === "Cancel" && !!document.activeElement.closest(".rollbox")),
@@ -737,7 +819,7 @@ await H.p.reload();
 await H.click("#passkey-a");
 ok(
   "before the host's passkey is removed it says that the other devices are signed out",
-  await H.says(".people .rollbox", "Your other devices are signed out as host."),
+  await H.says(".people .rollbox", "Your other devices are signed out as admin."),
 );
 await H.ctx.unroute("**/api/host/passkeys");
 
@@ -883,8 +965,69 @@ ok(
   await H.has("#starter"),
   `${H.p.url()} ${(await H.p.evaluate(() => document.body.innerText)).slice(0, 500)}`,
 );
+await H.live();
+ok(
+  "its first step is to choose where it goes",
+  /Choose where you’re going/.test((await H.texts("#starter li"))[0]) && !(await H.count("#starter .ok")),
+  (await H.texts("#starter li")).join(" | "),
+);
+// typed in the settings and not chosen: the map still shows the whole world, and it says so
+await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`);
+await H.click("#at-trip");
+await H.p.fill("#tripSettings .destq", "Vila Exemplo");
+await H.click("#tripSave");
+ok("a place that was only typed: it says that the map has no area", await H.says("#mapStays", "whole world"));
+await H.clickText("#mapStays button", /Choose where/);
+await H.has("#areaForm .destq");
+ok("the place is there to search for", (await H.p.inputValue(".destq")) === "Vila Exemplo");
+await H.p.fill(".destq", "Vila Exempl");
+await H.clickText(".destgo", /Search for “Vila Exempl”/);
+await H.clickText(".destlist button", /Vila Exemplo/);
+ok(
+  "the first place is saved at once, and the map goes there",
+  (await H.has(".areafig")) &&
+    !(await H.count("#areaSave")) &&
+    (await H.until(() => Math.abs(/** @type {any} */ (window).__map?.getCenter().lat - 38.71) < 0.5)),
+  JSON.stringify(await H.p.evaluate(() => /** @type {any} */ (window).__map?.getCenter())),
+);
+await H.toList();
+ok(
+  "the first step is ticked, and stays in the list",
+  await H.until(() => /Choose where/.test(document.querySelector("#starter .ok")?.textContent || "")),
+  (await H.texts("#starter li")).join(" | "),
+);
+// Name and dates: another place, with the map
+await H.click("#adminBtn");
+await H.click("#at-trip");
+await H.p.fill("#tripSettings .destq", "Vila");
+await H.p.keyboard.press("Enter");
+await H.clickText("#tripSettings .destlist button", /Vila Exemplo/);
+ok("a place that is chosen in Name and dates offers to move the map", await H.has("#moveMap input:checked"));
+await H.click("#tripSave");
+ok("and the bar with Save goes when it is saved", (await H.gone("#tripSave")) && !(await H.count("#mapStays")));
+await H.click("#back");
+await H.click("#at-langs");
+await H.has('#langsReady [data-lang="sk"]');
+await H.p.focus('#langsReady [data-lang="sk"]');
+await H.p.keyboard.press("Enter");
+ok(
+  "one press adds a ready-made language, which moves to those of the trip and keeps the focus",
+  (await H.until(() => document.activeElement?.id === "lang-sk")) &&
+    (await H.says("#langsHere", "Slovenčina")) &&
+    !(await H.count('#langsReady [data-lang="sk"]')),
+  await H.text(".langs"),
+);
+await H.click("#back");
+await H.toList();
 const emptyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;
 await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`);
+ok(
+  "the host finds “Archive or delete” in the settings, and is asked once before it archives",
+  (await H.has(".rows #at-danger")) &&
+    (await H.click("#at-danger"), await H.click("#archiveBtn"), await H.says(".admin .rollbox", "nobody can change")),
+);
+await H.clickText(".admin .rollbox button", /Cancel/);
+await H.click("#back");
 ok(
   "the settings of an empty trip open",
   await H.has("#at-import"),
@@ -947,5 +1090,31 @@ await H.p.keyboard.press("Escape");
 ok(
   "Escape closes the menu, and the focus goes back",
   (await H.gone(".pdialog")) && (await H.until(() => document.activeElement?.className === "tmore")),
+);
+/* ---------- the host signs out ---------- */
+// What they only looked at goes from this device: its copy, and what it noted.
+const visits = () =>
+  H.p.evaluate(async () => {
+    const cards = Object.keys(localStorage).filter((key) => /^tm\..+\.card$/.test(key));
+    const ids = cards.filter((key) => JSON.parse(localStorage[key]).visiting).map((key) => key.split(".")[1]);
+    return ids.concat((await indexedDB.databases()).map((db) => db.name || ""));
+  });
+const visited = (await visits()).filter((name) => !name.startsWith("tm-"));
+await H.p.goto(`${BASE}/#host`);
+// (The tests after this one share this host's session: it goes from this device, not from the server.)
+await H.ctx.route(`${BASE}/api/host`, async (r) => {
+  if (r.request().method() !== "DELETE") return r.fallback();
+  await H.ctx.clearCookies();
+  await r.fulfill({ contentType: "application/json", body: '{"ok":true}' });
+});
+await H.clickText(".btn", /Sign out as admin/);
+ok(
+  "signing out as admin takes the trips they only looked at off this device",
+  visited.length > 0 &&
+    (await until(async () => {
+      const left = await visits();
+      return visited.every((id) => !left.includes(id) && !left.includes(`tm-${id}`));
+    })),
+  JSON.stringify([visited, await visits()]),
 );
 await done();

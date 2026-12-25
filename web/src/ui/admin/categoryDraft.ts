@@ -171,6 +171,7 @@ const saysNothing = ({ eq, min, max }: FieldRule) =>
 /** Without the parts that are undefined, as the server will store it. */
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
+/** The categories as settings, in their order. raw: the settings now; its "stay" is kept, because the editor doesn't show it. */
 function categoriesToSave(cats: Category[], raw: Data): Data {
   const out: Data = {};
   for (const { key, name, icon, color, indoor, subs, about, tr } of cats)
@@ -209,7 +210,7 @@ function filtersToSave(filters: Filter[], fields: { key: string }[]) {
     .filter((filter) => filter.label.trim() && (filter.tags?.length || filter.subs?.length || filter.field));
 }
 
-/** The draft as settings to save, without rows that were left empty. raw: the settings it was made from. */
+/** The draft as settings, without rows that were left empty. raw: the settings it was made from. */
 export function toConfig(draft: Draft, raw: Data): Data {
   const fields = fieldsToSave(draft.fields);
   return {
@@ -220,4 +221,19 @@ export function toConfig(draft: Draft, raw: Data): Data {
     ideas: draft.ideas.filter(([emoji, word]) => emoji.trim() && word.trim()),
     fields: plain(fields),
   };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Only the settings that were changed in the draft: these are saved, and the history names no others. "base: none" goes
+ *  along when the categories can't be said without it (one of the app's own was removed, or stands elsewhere). The app's own
+ *  filters and ideas are then no longer there by themselves, so those that are shown are written down too. */
+export function changedConfig(draft: Draft, raw: Data): Data {
+  const now = toConfig(draft, raw);
+  const was = toConfig(fromConfig(raw), raw);
+  const out = Object.fromEntries(
+    Object.entries(now).filter(([key, value]) => key !== "base" && !same(value, was[key])),
+  );
+  const needsBase =
+    out.categories && raw.base !== "none" && !same(tripCategories({ ...raw, ...out }), tripCategories(now));
+  return needsBase ? { ...out, base: now.base, quick: now.quick, ideas: now.ideas } : out;
 }

@@ -219,6 +219,7 @@ If that asks to register a workers.dev subdomain, answer yes and choose any name
 address with /setup at the end, paste the setup secret, press Continue, and create your passkey.${ifClosed}`);
 }
 
+/** The last words: the address, the secret (this once), and what to do next. */
 function sayReady(address, secret, accountHint) {
   console.log(`
 Your site is ready: ${address || "at the address above"}

@@ -58,11 +58,14 @@ one is at the top of its file.
 | Test | Checks |
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
-| `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
+| `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over the chips or a Save bar. |
+| `start` | The first moments after opening or loading again, every frame of them, with slow answers of the server: the host never sees the page for strangers or "first trip", someone in one trip only goes straight there, a trip that was open before shows once and whole; what is left after the host signs out. |
+| `nav` | Into something and back: the map and the drawer as they were, the address of the open place, no chips above a form; a list with nothing in it; a finger beside a house. |
 | `home` | The home screen for a stranger (with the 3D toy), a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `access` | Access that changes under open screens: a role given or taken away, a second press on *Join*, one of two tabs signed out, waiting edits of someone who was removed and came back. |
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
+| `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |
 | `gallery` | A place's photos: buttons, keys, swipes and dots, over the whole screen, right to left, turning the phone, many photos, no connection. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
 | `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved or a trip is brought in, a screen that isn't on the phone yet, a language chosen offline. |
@@ -80,6 +83,7 @@ one is at the top of its file.
 | `tablet` | The panel beside the map from 744 px on: upright tablets, phones on their side, a low wide window; and small phones that are turned with a place open. |
 | `pinch`, `drawer` | Map gestures (the map stays under the fingers at every step; how smooth it is without the drawn map) and the drawer on a slow phone. |
 | `categories`, `action-cat`, `ratings` | Categories, sub-categories, quick filters, ratings and crowds. |
+| `languages` | Every language that comes with the app, on a small phone: each main screen fits, right-to-left turns around, only that language is fetched, and it is there offline. `SHOTS=<folder>` keeps the pictures, `ONLY=ar,hi` takes just these. |
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
 | `screens`, `walk` | What closes what: the phone's Back over questions, lists and steps inside a screen, text that is not saved, answers that come after their screen was left. `walk` goes through the app at random (`SEED`, `STEPS`). |

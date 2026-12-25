@@ -1,11 +1,14 @@
-// Settings → Languages.
+// Settings → Languages: those of the trip, and the ready-made ones, which one press adds. Behind them: a language that isn't
+// ready-made, and the single texts of each.
 import { useEffect, useRef, useState } from "react";
 import { isRtl } from "../../../../lib/shared.js";
 import { useApp } from "../../data/store";
 import { people } from "../../data/sync";
-import { tn, useT } from "../../i18n";
-import { packTexts } from "../../i18n/packs";
+import { ownName, tn, useT } from "../../i18n";
+import { READY_MADE, packTexts } from "../../i18n/packs";
+import { useBackStep } from "../../lib/nav";
 import { own } from "../../lib/own";
+import { focusLost } from "../people/focus";
 import { Wrong } from "../people/ui";
 import { count } from "./numbers";
 import { useAskBeforeLeaving } from "./save";
@@ -14,7 +17,88 @@ import { SaveBar } from "./SaveBar";
 /** The most texts that are shown at once. (The line under them says this number too.) */
 const SHOWN = 200;
 
-/** The form for a language the trip doesn't have yet. onCancel: only when there is another one to go back to. */
+/** The languages of the trip, and those it can have at once. */
+function LanguageList({
+  problem,
+  busy,
+  onAdd,
+  onOther,
+  onEdit,
+}: {
+  problem: string | null;
+  busy: boolean;
+  onAdd: (code: string, name: string) => void;
+  onOther: () => void;
+  onEdit: (code: string) => void;
+}) {
+  const t = useT();
+  const langs = useApp((s) => s.langs);
+  const ready = READY_MADE.filter((code) => !langs.some((l) => l.code === code));
+  const last = useRef("");
+  // The button that was pressed goes with its row: the keyboard goes on at that language's new one.
+  useEffect(() => {
+    if (last.current && focusLost()) document.getElementById(`lang-${last.current}`)?.focus({ preventScroll: true });
+  }, [langs]);
+  return (
+    <div className="langs form">
+      <p className="small">{t("Each person chooses one of these under Trip info.")}</p>
+      <h3>{t("On this trip")}</h3>
+      <ul className="langlist" id="langsHere">
+        {langs.map(({ code, name }) => (
+          <li key={code}>
+            <b lang={code}>
+              <bdi>{name}</bdi>
+            </b>
+            {code !== "en" && (
+              <button
+                type="button"
+                className="btn small-btn"
+                id={`lang-${code}`}
+                aria-label={t("Edit texts: {name}", { name })}
+                onClick={() => onEdit(code)}
+              >
+                {t("Edit texts")}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Wrong text={problem} />
+      {ready.length > 0 && (
+        <>
+          <h3>{t("Ready to add")}</h3>
+          <ul className="langlist" id="langsReady">
+            {ready.map((code) => (
+              <li key={code}>
+                <b lang={code}>
+                  <bdi>{ownName(code)}</bdi>
+                </b>
+                <button
+                  type="button"
+                  className="btn small-btn"
+                  data-lang={code}
+                  aria-label={t("Add {name}", { name: ownName(code) })}
+                  disabled={busy}
+                  onClick={() => {
+                    last.current = code;
+                    onAdd(code, ownName(code));
+                  }}
+                >
+                  {t("Add")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <button type="button" className="linkbtn" id="langOther" onClick={onOther}>
+        {t("Other language…")}
+      </button>
+    </div>
+  );
+}
+
+/** The form for a language that isn't ready-made. */
 function AddLanguage({
   code,
   name,
@@ -32,7 +116,7 @@ function AddLanguage({
   problem: string | null;
   busy: boolean;
   onAdd: () => void;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const t = useT();
   return (
@@ -74,11 +158,9 @@ function AddLanguage({
         <button className="btn primary" disabled={busy || !code.trim() || !name.trim()}>
           {t("Add language")}
         </button>
-        {onCancel && (
-          <button type="button" className="btn" onClick={onCancel}>
-            {t("Cancel")}
-          </button>
-        )}
+        <button type="button" className="btn" onClick={onCancel}>
+          {t("Cancel")}
+        </button>
       </div>
     </form>
   );
@@ -89,8 +171,8 @@ function AddLanguage({
 export function Languages() {
   const t = useT();
   const langs = useApp((s) => s.langs).filter((l) => l.code !== "en");
-  const [lang, setLang] = useState(langs[0]?.code || "");
-  const [adding, setAdding] = useState(langs.length === 0);
+  const [at, setAt] = useState<"list" | "other" | "texts">("list");
+  const [lang, setLang] = useState(""); // whose texts are open
   const [code, setCode] = useState(""); // of the language to add
   const [name, setName] = useState("");
   const [data, setData] = useState<{ strings: Record<string, string>; keys: string[] } | null>(null);
@@ -101,13 +183,13 @@ export function Languages() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const toast = useApp.getState().toast;
-  useAskBeforeLeaving(adding ? !!(code || name) : Object.keys(edits).length > 0);
+  useAskBeforeLeaving(at === "other" ? !!(code || name) : Object.keys(edits).length > 0);
   useEffect(() => {
-    if (!lang || adding) return;
-    let live = true;
-    setData(null);
     setEdits({});
     setErr(null);
+    if (!lang || at !== "texts") return;
+    let live = true;
+    setData(null);
     Promise.all([people.strings(lang), packTexts(lang)])
       .then(([d, texts]) => {
         if (live) {
@@ -121,23 +203,36 @@ export function Languages() {
     return () => {
       live = false;
     };
-  }, [lang, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lang, at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Another part of this screen: what was pressed is gone, so the focus goes to the title, as it does between the screens.
+  const was = useRef(at);
+  useEffect(() => {
+    if (was.current !== at) document.getElementById("adminTitle")?.focus({ preventScroll: true });
+    was.current = at;
+  }, [at]);
   const shown = useRef(lang);
   shown.current = lang;
-  /** Another language, or a new one: what is typed and not saved would be lost, so it asks first (AdminView.tsx). */
+  /** Another language, or back to the list: what is typed and not saved would be lost, so it asks first (AdminView.tsx). */
   const leave = (go: () => void) => {
-    if (Object.keys(edits).length) useApp.setState({ leaving: go });
+    if (at === "other" ? code || name : Object.keys(edits).length) useApp.setState({ leaving: go });
     else go();
   };
+  useBackStep(at !== "list", () =>
+    leave(() => {
+      setCode("");
+      setName("");
+      setAt("list");
+    }),
+  );
   const save = async () => {
     const sent = edits;
-    const at = lang;
+    const of = lang;
     setBusy(true);
     setErr(null);
     try {
       await people.saveStrings(lang, sent);
       toast(t("Saved"));
-      if (shown.current !== at) return;
+      if (shown.current !== of) return;
       setData((d) => d && { ...d, strings: { ...d.strings, ...sent } });
       setEdits((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k])));
     } catch (e: any) {
@@ -146,26 +241,36 @@ export function Languages() {
       setBusy(false);
     }
   };
-  const add = async () => {
-    const newCode = code.trim();
-    const newName = name.trim();
-    if (!newCode || !newName) return;
+  const add = async (newCode: string, newName: string) => {
+    if (!newCode || !newName) return false;
     setBusy(true);
     setErr(null);
     try {
       await people.saveStrings(newCode, {}, newName);
       toast(t("Added {name}", { name: newName }));
-      setAdding(false);
-      setLang(newCode);
-      setCode("");
-      setName("");
+      return true;
     } catch {
-      setErr(t("Use a language code like de or pt-BR, and its name in that language."));
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  if (adding)
+  if (at === "list")
+    return (
+      <LanguageList
+        problem={err}
+        busy={busy}
+        onAdd={async (newCode, newName) => {
+          if (!(await add(newCode, newName))) setErr(t("That didn’t work. Try again."));
+        }}
+        onOther={() => setAt("other")}
+        onEdit={(of) => {
+          setLang(of);
+          setAt("texts");
+        }}
+      />
+    );
+  if (at === "other")
     return (
       <AddLanguage
         code={code}
@@ -174,8 +279,19 @@ export function Languages() {
         setName={setName}
         problem={err}
         busy={busy}
-        onAdd={add}
-        onCancel={langs.length > 0 ? () => setAdding(false) : undefined}
+        onAdd={async () => {
+          if (await add(code.trim(), name.trim())) {
+            setLang(code.trim());
+            setAt("texts"); // there is nothing in it yet
+            setCode("");
+            setName("");
+          } else setErr(t("Use a language code like de or pt-BR, and its name in that language."));
+        }}
+        onCancel={() => {
+          setCode("");
+          setName("");
+          setAt("list");
+        }}
       />
     );
   const edited = Object.keys(edits).length;
@@ -202,8 +318,8 @@ export function Languages() {
             </option>
           ))}
         </select>
-        <button type="button" className="btn" onClick={() => leave(() => setAdding(true))}>
-          {t("Add language")}
+        <button type="button" className="btn" onClick={() => leave(() => setAt("list"))}>
+          {t("All languages")}
         </button>
       </div>
       {!data && !err && <div className="status">{t("Loading…")}</div>}

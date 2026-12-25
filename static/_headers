@@ -24,11 +24,17 @@
   ! Cross-Origin-Resource-Policy
   Cross-Origin-Resource-Policy: cross-origin
 /social.png
+  ! X-Robots-Tag
   ! Cache-Control
   Cache-Control: public, max-age=86400
   ! Cross-Origin-Resource-Policy
   Cross-Origin-Resource-Policy: cross-origin
 /apple-touch-icon.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+# (the pictures on the home page: a search engine that may list that page may show them with it)
+/shot-*
+  ! X-Robots-Tag
   ! Cache-Control
   Cache-Control: public, max-age=86400
 /tripo.svg

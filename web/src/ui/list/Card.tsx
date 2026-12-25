@@ -9,7 +9,7 @@ import { Icon } from "../icons";
 import { Facts, Stars } from "./badges";
 import { statusOf } from "./status";
 
-/** wants: how many people want to go there; mine: the person here is one of them. lang, from: only to draw it again. */
+/** wants: how many people want to go there; mine: the person here is one of them. wide: beside the map. lang, from: only to draw it again. */
 export const Card = memo(function Card({
   id,
   p,
@@ -17,6 +17,7 @@ export const Card = memo(function Card({
   bookMode,
   wants,
   mine,
+  wide,
 }: {
   id: string;
   p: Place;
@@ -24,6 +25,7 @@ export const Card = memo(function Card({
   bookMode: boolean;
   wants: number;
   mine: boolean;
+  wide: boolean;
   lang: string;
   from: string;
 }) {
@@ -32,45 +34,49 @@ export const Card = memo(function Card({
   const status = statusOf(p);
   const tags = matchedTags(p, q);
   const line = bookMode && !p.booked && p.bookHow ? field(p, "bookHow") : field(p, "short") || field(p, "about");
+  const hearts = wants > 0 && (
+    <span
+      className={`wants${mine ? " mine" : ""}`}
+      role="img"
+      aria-label={tn(wants, "{n} person wants to go", "{n} people want to go")}
+    >
+      <Icon n="heart" size={14} /> {wants}
+    </span>
+  );
   return (
     <button className={`card${p.done ? " done" : ""}`} data-id={id} onClick={() => useApp.getState().openDetail(id)}>
       <span className="pic">
         <Photo p={p} cls="thumb" small />
         {p.must && (
           <span className="wish" role="img" aria-label={t("Wishlist")}>
-            ★
+            <Icon n="star" size={13} solid />
           </span>
         )}
       </span>
       <div className="ctext">
         <h3>{field(p, "name")}</h3>
         {line && <div className={bookMode && !p.booked ? "short two" : "short"}>{line}</div>}
-        <div className="meta what">
-          {/* the distance first: a long category must not push it out. The sub-category shows when there is room for all of it */}
-          <span className="howfar">
-            {w && (
-              <span className="far">
-                <bdi>{w}</bdi>
-              </span>
-            )}
-            <CatDot c={p.cat} />
-          </span>
-          {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
+        <div className="metaline">
+          <div className="meta what">
+            {/* the distance first: a long category must not push it out. The sub-category shows when there is room for all of it */}
+            <span className="howfar">
+              {w && (
+                <span className="far">
+                  <bdi>{w}</bdi>
+                </span>
+              )}
+              <CatDot c={p.cat} />
+            </span>
+            {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
+          </div>
+          {wide && hearts}
         </div>
         <Facts p={p} short />
-        {(status || wants > 0 || typeof p.rating === "number" || tags.length > 0) && (
+        {(status || (hearts && !wide) || typeof p.rating === "number" || tags.length > 0) && (
           <div className="meta end">
             {status && <span className={`badge ${status.cls}`}>{t(status.label)}</span>}
             <Stars p={p} />
-            {wants > 0 && (
-              <span
-                className={`wants${mine ? " mine" : ""}`}
-                role="img"
-                aria-label={tn(wants, "{n} person wants to go", "{n} people want to go")}
-              >
-                <Icon n="heart" size={14} /> {wants}
-              </span>
-            )}
+            {!wide && hearts}
             {tags.map((tg) => (
               <span key={tg} className="tagm">
                 {tg}

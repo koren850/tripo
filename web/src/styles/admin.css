@@ -77,6 +77,13 @@
   text-align: start;
   overflow-wrap: break-word;
   max-width: 100%;
+  position: relative;
+}
+/* higher for a finger than the line it stands in */
+.alink::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
 }
 
 /* small buttons and choices, used in lists */
@@ -92,6 +99,10 @@ select.small-btn {
 }
 
 /* the language picker */
+.langhead {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-16);
+}
 .langsel {
   display: flex;
   gap: var(--s-2);
@@ -196,7 +207,7 @@ select.small-btn {
   flex: 1;
   min-width: 0;
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   border: 1px solid var(--control);
   background: var(--panel);
   color: var(--ink);
@@ -226,6 +237,9 @@ select.small-btn {
   color: var(--muted);
   overflow-wrap: break-word;
 }
+.stats .cards svg {
+  vertical-align: -2px;
+}
 .tablebox {
   overflow-x: auto;
   margin: var(--s-2) 0 var(--s-3);
@@ -240,6 +254,10 @@ select.small-btn {
   padding: var(--s-1);
   border-bottom: 1px solid var(--soft);
   text-align: start;
+}
+/* with large letters a long word breaks, so that the numbers beside it stay on the screen */
+.stats :is(td, th):not(.n) {
+  overflow-wrap: anywhere;
 }
 .stats td.n,
 .stats th.n {
@@ -324,6 +342,36 @@ select.small-btn {
 }
 .langs .srow.miss input {
   border-color: var(--warn);
+}
+
+/* the languages: a name and its button in each line */
+.langlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.langlist li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+.langlist b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.langlist .btn {
+  flex: none;
+  margin: 0;
+}
+.admin #coverForm > h3 {
+  margin-top: var(--s-4);
+}
+.langs > .linkbtn {
+  align-self: flex-start;
 }
 
 /* what is hard to undo */
@@ -478,11 +526,17 @@ select.small-btn {
 .catmv button {
   border: 0;
   background: var(--soft);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   width: 44px;
   height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   cursor: pointer;
   color: var(--ink);
+}
+.catmv button:first-child svg {
+  transform: scaleY(-1);
 }
 .catmv button:disabled {
   opacity: 0.3;
@@ -504,7 +558,7 @@ select.small-btn {
 }
 .icongrid button {
   height: 44px;
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   border: 1.5px solid var(--line);
   background: var(--panel);
   color: var(--ink);
@@ -591,7 +645,7 @@ select.small-btn {
   margin: 0;
 }
 /* the forms that end with such a bar reach to the bottom of the panel */
-.admin:is(.a-cats, .a-langs) {
+.admin:is(.a-trip, .a-cover, .a-area, .a-cats, .a-langs) {
   height: 100%;
 }
 .unitin {
@@ -789,7 +843,10 @@ html[dir="rtl"] .admin .rows button > i {
   font-size: var(--t-12);
   font-weight: 600;
 }
+/* the dots of the places can be right behind it */
 .areapic .off {
+  border-radius: var(--r-1);
+  background: var(--panel);
   color: var(--accent);
 }
 .areafig figcaption {

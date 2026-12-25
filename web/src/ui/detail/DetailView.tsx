@@ -18,13 +18,14 @@ import {
 } from "../../lib/places";
 import { useWide } from "../../lib/layout";
 import { dayName } from "../../lib/open";
-import { mayEdit, mayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
 import { field, locale, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { CatDot } from "../bits";
 import { AssistantBadge, Facts, VegBadge } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
+import { needsCheck } from "../list/status";
 import { listTitle } from "../list/title";
 import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
@@ -60,7 +61,7 @@ export function DetailHead() {
   const id = useApp((s) => s.sel);
   const place = useApp((s) => s.places.get(s.sel || ""));
   const there = !!place;
-  const canNote = useApp((s) => mayNote(s.role));
+  const canNote = useMayNote();
   const me = useMyId();
   const titleGone = useTitleGone(there ? id : null);
   const wide = useWide();
@@ -86,9 +87,8 @@ export function DetailBody() {
   const t = useT();
   const id = useApp((s) => s.sel)!;
   const p = useApp((s) => s.places.get(s.sel || ""));
-  const role = useApp((s) => s.role);
   const assistant = useApp((s) => s.assistant);
-  const canEdit = mayEdit(role);
+  const canEdit = useMayEdit();
   const group = useGroup();
   useRoster();
   // The distance line names where it starts ("5 min walk from our Airbnb", or "from you").
@@ -126,7 +126,7 @@ export function DetailBody() {
       )}
       <Actions id={id} p={p} name={name} />
       <WhoWants id={id} />
-      {(p.status === "check" || p.status === "closed") && (
+      {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
           <b>{p.status === "closed" ? t("Closed") : t("Check before you go")}:</b>{" "}
           {field(p, "note") || t("Not everything about this place is confirmed.")}
@@ -147,7 +147,11 @@ export function DetailBody() {
             <Names key={id} list={suits} say={(names) => t("Good for {names}", { names })} />
           </span>
         )}
-        {p.must && !canEdit && <span className="badge b-must">★ {t("Wishlist")}</span>}
+        {p.must && !canEdit && (
+          <span className="badge b-must">
+            <Icon n="star" size={12} solid /> {t("Wishlist")}
+          </span>
+        )}
         <AssistantBadge p={p} />
       </div>
       {p.book && <Booking id={id} p={p} canEdit={canEdit} />}
@@ -180,7 +184,9 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
   const bookUrl = safeUrl(p.bookUrl);
   return (
     <div className={`bookbox${p.booked ? " ok" : ""}`}>
-      <h3>{p.booked ? "✓ " + t("Booked") : "📅 " + t("Book before we go")}</h3>
+      <h3>
+        <Icon n={p.booked ? "check" : "calendar"} size={18} /> {p.booked ? t("Booked") : t("Book before we go")}
+      </h3>
       {p.bookHow && <p>{field(p, "bookHow")}</p>}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">
@@ -213,9 +219,14 @@ function VegLine({ p }: { p: Place }) {
     if (p.veg !== "limited") return t("Not for vegetarians (almost all meat)");
     return p.vegDish ? t("Little for vegetarians: {dish}", { dish: field(p, "vegDish") }) : t("Little for vegetarians");
   };
-  return <div className={`vegline v-${p.veg}`}>🌱 {text()}</div>;
+  return (
+    <div className={`vegline v-${p.veg}`}>
+      <Icon n="leaf" size={16} /> <span>{text()}</span>
+    </div>
+  );
 }
 
+/** The place's links, each opening in a new tab. */
 function Links({ p }: { p: Place }) {
   const t = useT();
   const links = linksOf(p);
@@ -271,9 +282,9 @@ function Sources({ p }: { p: Place }) {
   return (
     <details className="srcs">
       <summary>{t("Where this info comes from")}</summary>
-      {p.verified && p.status !== "check" && p.status !== "closed" && (
+      {p.verified && !needsCheck(p) && p.status !== "closed" && (
         <p className="okline">
-          ✓ {t("Address and hours checked {date}", { date: niceDate(p.verified) })}
+          <Icon n="check" size={14} sw={2.6} /> {t("Address and hours checked {date}", { date: niceDate(p.verified) })}
           {p.note ? ` · ${field(p, "note")}` : ""}
         </p>
       )}

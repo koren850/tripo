@@ -130,6 +130,12 @@
 .homebar {
   padding: var(--s-2) 0;
 }
+.homebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
 .homebar a {
   display: inline-flex;
   align-items: center;
@@ -154,7 +160,7 @@
   font: 700 var(--t-20)/1.25 var(--f-display);
   margin: 0;
 }
-.homepage h3 {
+.homepage :is(h3, .about h2) {
   font: 700 var(--t-16)/1.3 var(--f-display);
   margin: var(--s-4) 0 var(--s-1);
 }
@@ -277,16 +283,16 @@
 }
 /* the height of the ways to get in, until they are there: what follows must not jump */
 .introwait {
-  min-height: 37.3rem;
+  min-height: 33rem;
 }
 @media (max-width: 27rem) {
   .introwait {
-    min-height: 39.8rem;
+    min-height: 34.3rem;
   }
 }
-@media (max-width: 23rem) {
+@media (max-width: 21rem) {
   .introwait {
-    min-height: 41.2rem;
+    min-height: 35.5rem;
   }
 }
 /* pictures of the app, like three phones side by side; a small screen has room for two */
@@ -376,10 +382,10 @@
   margin: 0 6px 4px;
   border: solid var(--accent);
   border-width: 0 2px 2px 0;
-  rotate: 45deg;
+  transform: rotate(45deg);
 }
 .questions [open] summary::after {
-  rotate: 225deg;
+  transform: rotate(225deg);
   margin-bottom: -4px;
 }
 .questions details p {
@@ -421,6 +427,10 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+/* (in the middle of a text: as high for a finger, without pushing the lines apart) */
+.pwrong .linkish {
+  margin-block: -12px;
 }
 .offnote {
   display: flex;
@@ -504,12 +514,13 @@
 }
 .tgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: var(--s-4);
 }
 .tcard {
   position: relative;
   min-width: 0;
+  max-width: 34rem; /* (one or two of them share a wide screen) */
 }
 .tcard > a {
   display: flex;
@@ -630,6 +641,7 @@
 @media (min-width: 760px) {
   .tcard.first {
     grid-column: 1/-1;
+    max-width: none;
   }
   .tcard.first > a {
     flex-direction: row;
@@ -664,6 +676,77 @@
   }
   .tcard.first .tmeta {
     margin-top: var(--s-2);
+  }
+}
+/* a trip that the host opens without being in it: the others stay as they are meanwhile */
+:is(.tcard, .tline)[aria-busy="true"] > a {
+  opacity: 0.6;
+}
+.others {
+  margin-top: var(--s-5);
+}
+.others > p {
+  max-width: 40rem;
+  margin: var(--s-1) 0 var(--s-3);
+  color: var(--muted);
+}
+.homehead + .others {
+  margin-top: 0;
+}
+/* the host's page: on a wide screen the trips beside the passkeys and the log */
+@media (min-width: 60rem) {
+  .adminparts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-5);
+    align-items: start;
+  }
+}
+.adminpart .pblock {
+  margin-top: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+}
+.adminpart {
+  margin-top: var(--s-5);
+}
+.adminpart h2 {
+  margin: 0;
+}
+.adminpart > h2 {
+  line-height: 48px; /* as high as the button beside "Trips" */
+}
+.adminpart .people > .btn {
+  margin-top: var(--s-3);
+}
+.parthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.tlines.panel {
+  margin: var(--s-2) 0;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+}
+/* joining: the other way in, below the first */
+.otherway {
+  margin-top: var(--s-5);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+/* nothing at first: an answer that comes quickly finds only the logo on the page */
+.homewait {
+  animation: homewait 0.2s 0.3s both;
+}
+@keyframes homewait {
+  from {
+    opacity: 0;
   }
 }
 .tcard.ghost {
@@ -775,6 +858,24 @@
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
+/* the menu of a trip on a computer: at its button, over a page that stays as it is */
+.pdialog.at {
+  position: fixed;
+  width: 20rem;
+  margin: 0;
+  padding: var(--s-2);
+}
+.pdialog.at::backdrop {
+  background: transparent;
+}
+.pdialog.at h2,
+.pdialog.at .dlgclose {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .tmenu a,
 .tmenu button {
   display: flex;
@@ -885,6 +986,16 @@
   border: 1px solid var(--control);
   border-radius: var(--r-2);
   background: var(--panel);
+}
+/* as one field of a form (Settings → Name and dates) it looks like the others */
+.form .dest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.form .dest .destq {
+  min-height: 0;
+  padding: var(--s-2) var(--s-3);
 }
 .destbar .btn {
   min-width: 52px;
@@ -1274,6 +1385,22 @@
   border-radius: var(--r-2);
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--panel));
   background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+/* the host, in a trip they aren't in */
+.visiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.visiting > div {
+  flex: 1 1 14rem;
+}
+.visiting p {
+  margin: 0;
+}
+.visiting .btn {
+  margin: 0;
 }
 .starthead {
   display: flex;

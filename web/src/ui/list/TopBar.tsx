@@ -20,13 +20,13 @@ import {
   type Place,
 } from "../../lib/places";
 import { useT, useLangKey } from "../../i18n";
-import { Icon } from "../icons";
+import { Icon, named, type IconName } from "../icons";
 import { ChipRow } from "./ChipRow";
 import { chipColors } from "./colors";
 import { SearchHelp } from "./SearchHelp";
 
 /** A chip that opens a category. any: it holds places; count: how many of them the filters let through. color and ink: its
- *  own, and that of the text on it. dot: with a dot of its colour. */
+ *  own, and that of the text on it. dot: with a dot of its colour; icon: with a drawing instead. */
 type CategoryChip = {
   key: string;
   label: string;
@@ -35,6 +35,7 @@ type CategoryChip = {
   color: string;
   ink?: string;
   dot?: boolean;
+  icon?: IconName;
 };
 
 /** The places, and those of them that the filters let through. The numbers on the chips are of these, like the one in the
@@ -72,7 +73,8 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       },
       {
         key: "must",
-        label: "★ " + t("Wishlist"),
+        label: t("Wishlist"),
+        icon: "star",
         any: all.some((p) => p.must),
         count: count((p) => !!p.must),
         color: "var(--star)",
@@ -80,7 +82,8 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       },
       {
         key: "book",
-        label: "📅 " + t("Book ahead"),
+        label: t("Book ahead"),
+        icon: "calendar",
         any: all.some(isTodo),
         count: count(isTodo),
         color: "var(--book)",
@@ -88,7 +91,8 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       },
       {
         key: "claude",
-        label: "✨ " + t("Assistant’s picks"),
+        label: t("Assistant’s picks"),
+        icon: "spark",
         any: assistant && all.some(byAssistant),
         count: some.filter(byAssistant).length, // (this chip shows them also when they are hidden elsewhere)
         color: "var(--claude)",
@@ -151,6 +155,23 @@ function openSearch() {
   setTimeout(() => document.getElementById("tq")?.focus(), 0);
 }
 const closeSearch = () => useApp.getState().closeSearch();
+/** With a keyboard beside the list, "/" goes to the search, as on many sites; not while something is typed, chosen or asked. */
+function useSlash() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented || !isWide()) return;
+      const at = e.target as HTMLElement;
+      if (at.isContentEditable || at.matches("input, select, textarea")) return;
+      const { view, picking } = useApp.getState();
+      if (view !== "list" && view !== "detail") return; // the search is hidden there
+      if (picking || document.querySelector("dialog[open]")) return;
+      e.preventDefault(); // (or the field gets the "/")
+      openSearch();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+}
 /** The search closes in many ways (Cancel, Escape, the phone's Back, a category): the focus then goes to its button. */
 function useFocusAfterSearch(searching: boolean) {
   const was = useRef(searching);
@@ -194,9 +215,14 @@ export function TopBar() {
   const hiding = useApp((s) => +s.hideDone + +(s.hideClaude && s.assistant));
   const filtered = useFiltered();
   const chips = useCategoryChips(filtered);
+  // Over a form, the settings or the trip info a press here would lead away from what one is doing. (Hidden, not taken out:
+  // the rows stay where they were pushed to.)
+  const away = useApp((s) => s.view !== "list" && s.view !== "detail");
+  const loaded = useApp((s) => s.loaded);
   useFocusAfterSearch(searching);
+  useSlash();
   const filtersOn = filterCount(filters) + hiding;
-  const chip = ({ key, label, count, color, ink, dot }: CategoryChip) => (
+  const chip = ({ key, label, count, color, ink, dot, icon }: CategoryChip) => (
     <button
       key={key}
       className="chip"
@@ -204,26 +230,28 @@ export function TopBar() {
       style={chipColors(color, ink)}
       onClick={(e) => chooseCategory(e, key)}
     >
-      {dot && <i style={{ background: color }} />}
+      {dot && <i style={{ ["--c" as string]: color }} />}
+      {icon && <Icon n={icon} size={16} solid={icon === "star"} />}
       {label}
       {cat === key && <span className="n"> {count}</span>}
     </button>
   );
   return (
     <div
-      className={`top${searching ? " searching" : ""}`}
+      className={`top${searching ? " searching" : ""}${away ? " away" : ""}`}
       role="region"
       aria-label={t("Search, categories and filters")}
     >
       <div className="bar">
-        <button className="sbtn" id="sOpen" aria-label={t("Search places")} onClick={openSearch}>
+        <button className="sbtn" id="sOpen" {...named(t("Search places"))} aria-keyshortcuts="/" onClick={openSearch}>
           <Icon n="search" sw={2.2} />
         </button>
         <button
           className={`sbtn fbtn${filtersOn ? " on" : ""}`}
           id="fOpen"
+          hidden={loaded && !filtered.all.length && !filtersOn && !filtersOpen}
           aria-expanded={filtersOpen}
-          aria-label={filtersOn ? t("Filters ({n} on)", { n: String(filtersOn) }) : t("Filters")}
+          {...named(filtersOn ? t("Filters ({n} on)", { n: String(filtersOn) }) : t("Filters"))}
           aria-controls={filtersOpen ? "fpanel" : undefined}
           onClick={(e) => toggleFilters(e.detail === 0)}
           onKeyDown={(e) => {
@@ -254,9 +282,13 @@ export function TopBar() {
           </button>
         </label>
         <ChipRow id="chips" label={t("Filter places")}>
-          {chips.special.filter(({ key, any }) => any || cat === key).map(chip)}
-          <span className="chipsep" aria-hidden="true" />
-          {chips.categories.map(chip)}
+          {loaded && (
+            <>
+              {chips.special.filter(({ key, any }) => any || cat === key).map(chip)}
+              <span className="chipsep" aria-hidden="true" />
+              {chips.categories.map(chip)}
+            </>
+          )}
         </ChipRow>
       </div>
       {searching ? <SearchHelp q={q} /> : <NarrowDown filtered={filtered} />}
@@ -301,7 +333,7 @@ function NarrowDown({ filtered }: { filtered: Filtered }) {
         </button>
       ))}
       {subs && pills.length > 0 && <span className="chipsep" aria-hidden="true" />}
-      {pills.map(({ key, label, off }, i) => (
+      {pills.map(({ key, label, emoji, icon, off }, i) => (
         <button
           key={key}
           className="chip sm pill"
@@ -313,7 +345,8 @@ function NarrowDown({ filtered }: { filtered: Filtered }) {
             focusNext(`.pill[data-filter="${CSS.escape(next?.key ?? "")}"]`, "#fOpen");
           }}
         >
-          {label} ✕
+          {icon && <Icon n={icon} size={14} />}
+          {emoji} {label} <Icon n="close" size={12} sw={3} />
         </button>
       ))}
     </ChipRow>
@@ -322,13 +355,25 @@ function NarrowDown({ filtered }: { filtered: Filtered }) {
 
 /** The quick filters that are on. off: the change that removes this one. */
 function activePills(t: ReturnType<typeof useT>, filters: Filters, me: string | null) {
-  const pills: { key: string; label: string; off: Record<string, string | boolean> }[] = [];
+  const pills: {
+    key: string;
+    label: string;
+    emoji?: string;
+    icon?: IconName;
+    off: Record<string, string | boolean>;
+  }[] = [];
   if (filters.who) {
     const label = filters.who === me ? t("For me") : t("For {name}", { name: nameOf(filters.who) || "?" });
     pills.push({ key: "who", label, off: { who: "" } });
   }
   for (const quick of QUICK)
     if (filters[quick.key])
-      pills.push({ key: quick.key, label: `${quick.emoji} ${quickLabel(quick)}`, off: { [quick.key]: false } });
+      pills.push({
+        key: quick.key,
+        label: quickLabel(quick),
+        emoji: quick.emoji,
+        icon: quick.icon,
+        off: { [quick.key]: false },
+      });
   return pills;
 }

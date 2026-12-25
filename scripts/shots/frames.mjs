@@ -3,15 +3,18 @@
 import { join } from "node:path";
 import sharp from "sharp";
 
-const GROUND = "#c4dfe0"; // darker than any page of the app, so that a screen always has an edge
-const INK = "#0d0d0d";
+/** Darker than any page of the app, so that a screen always has an edge. */
+export const GROUND = "#c4dfe0";
+/** The words. */
+export const INK = "#0d0d0d";
 const FONT = 'font-family="Helvetica, Arial, sans-serif"';
 const GAP = 20; // around and between the screens
 const LINE = 27; // of the words above
 const NAME = 32; // the line with the name of each screen
 const SCALE = 1.5; // pixels for each CSS pixel: sharp on a phone too, and still light
 
-const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+/** Text for inside an SVG. */
+export const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** Break the words into at most two lines, about equally long. Longer ones would be cut off in the picture, so they stop
  *  the script. */

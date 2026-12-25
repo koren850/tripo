@@ -13,6 +13,7 @@
 /* the page */
 html {
   scroll-padding-top: env(safe-area-inset-top, 0px);
+  -webkit-tap-highlight-color: transparent; /* what is pressed shows it itself, see “pressed” below */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -113,6 +114,10 @@ a {
 .sheet.dragging {
   transition: none;
 }
+/* the page has just opened: the drawer, and what rides on it, are where they are (ui/Sheet.tsx) */
+#app:not(.placed) :is(.sheet, .fab, .mapfoot, .zoompair) {
+  transition: none;
+}
 .grab {
   position: relative;
   flex: 0 0 auto;
@@ -133,7 +138,6 @@ a {
   color: inherit;
   cursor: inherit;
   touch-action: none;
-  -webkit-tap-highlight-color: transparent;
 }
 .handle::after {
   content: "";
@@ -215,6 +219,7 @@ a {
 /* beside the Back button: at the other end */
 .back + h2 {
   text-align: end;
+  -webkit-line-clamp: 4; /* with large letters there is little room: a screen’s title is still shown whole */
 }
 .back:has(+ h2) {
   max-width: 50%;
@@ -236,7 +241,7 @@ a {
 .seg {
   display: flex;
   background: var(--soft);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   padding: var(--s-1);
 }
 .seg button {
@@ -244,7 +249,7 @@ a {
   border: 0;
   background: transparent;
   padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-1);
+  border-radius: calc(var(--r-2) - var(--s-1));
   font-size: var(--t-14);
   cursor: pointer;
 }
@@ -294,7 +299,7 @@ a {
     bottom: 8px;
   }
   .sheethead {
-    padding-block: 0 var(--s-1);
+    padding-block: var(--s-1);
   }
   .sheethead h2 {
     font-size: var(--t-16);
@@ -357,37 +362,69 @@ a {
 html[dir="rtl"] .back svg {
   transform: scaleX(-1);
 }
-/* Messages. On a phone they stay off the drawer, so they never cover a form: just above it, or in the strip above it when
-   it is up. Beside the list panel on a wide screen. */
-.toast {
+/* Messages, and “Undo” under them. They stand over the map's own buttons, or, where the drawer or large letters leave no
+   room for that, at the bottom of the screen, above a Save bar: never on the search, the chips or a button one needs.
+   What is in the way is measured (ui/frame/Messages.tsx). Beside the list panel on a wide screen. */
+.toast,
+.undobar {
   position: fixed;
   z-index: 900;
   left: 50%;
-  bottom: calc(var(--vis, 40vh) + 12px);
+  bottom: calc(var(--vis, 40vh) + var(--foot, 104px) + 8px);
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 24px);
-  padding: var(--s-2) var(--s-4);
   border-radius: var(--r-3);
   background: var(--ink);
   color: var(--bg);
   box-shadow: var(--shadow);
   font-size: var(--t-14);
   line-height: 1.3;
+}
+.toast {
+  padding: var(--s-2) var(--s-4);
+  margin-bottom: var(--undo, 0px);
   pointer-events: none;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 743px) {
-  .sheet-high .toast {
-    bottom: auto;
-    top: calc(env(safe-area-inset-top, 0px) + 6px);
+  :is(.sheet-high, .msg-low) :is(.toast, .undobar) {
+    bottom: calc(max(var(--home-bar), var(--keyboard, 0px)) + var(--savebar, 0px) + 12px);
   }
 }
 @media (min-width: 744px) {
-  .toast {
+  .toast,
+  .undobar {
     left: var(--free-middle);
-    max-width: calc(100% - var(--panel-end) - 100px);
-    bottom: 84px; /* above the foot of the map */
+    max-width: calc(100% - var(--panel-end) - 120px);
+    bottom: calc(var(--foot, 76px) + 8px);
   }
+}
+
+/* What folds (<details>): the app's arrow behind the words, in place of the browser's triangle. (Where one has an arrow of its
+   own, its rules go before these.) */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after,
+#doneFold::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 var(--s-2) 3px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+[open] > summary::after,
+#doneFold[aria-expanded="true"]::after {
+  margin-bottom: -3px;
+  transform: rotate(-135deg);
 }
 
 /* messages in place of a screen's content */
@@ -471,22 +508,52 @@ html[dir="rtl"] .back svg {
 }
 @media (min-width: 744px) {
   .grab {
-    height: 22px;
-    cursor: auto;
-    touch-action: auto;
+    display: none;
   }
-  .livedot,
-  .syncdot,
-  .notsaved {
-    max-width: calc(100% - 28px);
+  /* in the row of the title: before the menu or the button at its end */
+  :is(.livedot, .syncdot, .notsaved) {
+    position: relative;
+    inset-inline-end: auto;
+    top: auto;
+    transform: none;
+    flex: 0 1 auto;
+    order: 1;
+    max-width: 45%;
+    margin-inline-start: auto;
+    padding-inline: var(--s-1);
+  }
+  :is(.syncdot.warn, .notsaved) {
+    padding-inline: var(--s-2);
+  }
+  /* (the button stands in a live region, which is the part of the row) */
+  .sheethead > .notsavedbox {
+    order: 1;
+    flex: 0 1 auto;
+    max-width: 45%;
+    margin-inline-start: auto;
+  }
+  .notsavedbox > .notsaved {
+    max-width: 100%;
+  }
+  .sheethead :is(.tripmenu, .editbtn) {
+    order: 2;
+    margin-inline-start: 0;
+  }
+  /* over a screen of its own the title is short of room: a dot before it says that all is well, and in words only what is not */
+  .back ~ h2 {
+    order: 2;
+    flex: 0 1 auto;
+  }
+  .back ~ .livedot.on span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .sheethead:has(.notsaved) :is(.livedot, .syncdot) {
+    position: absolute;
+    clip-path: inset(50%);
   }
   .handle {
     display: none;
-  }
-}
-@media (min-width: 744px) and (max-height: 480px) {
-  .grab {
-    height: 18px;
   }
 }
 
@@ -513,23 +580,10 @@ html[dir="rtl"] .back svg {
 }
 /* a deletion that can be taken back; messages meanwhile show above it */
 .undobar {
-  position: fixed;
-  z-index: 910;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--vis, 40vh) + 12px);
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  width: max-content;
-  max-width: calc(100% - 24px);
   padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
-  border-radius: var(--r-3);
-  background: var(--ink);
-  color: var(--bg);
-  font-size: var(--t-14);
-  line-height: 1.3;
-  box-shadow: var(--shadow);
 }
 .undobar span {
   overflow-wrap: anywhere;
@@ -553,23 +607,51 @@ html[dir="rtl"] .back svg {
   font-weight: 600;
   cursor: pointer;
 }
-#app:not(.sheet-high) #messages:has(~ .undobar) .toast {
-  bottom: calc(var(--vis, 40vh) + 76px);
-}
-@media (max-width: 743px) {
-  .sheet-high .undobar {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+
+/* What lies over a screen comes softly, and so does what takes its place (lib/motion.tsx, which also lets it go). Only
+   opacity and position move. */
+@keyframes comes {
+  from {
+    opacity: 0;
+    translate: 0 8px;
   }
 }
-@media (min-width: 744px) {
-  .undobar {
-    left: var(--free-middle);
-    max-width: calc(100% - var(--panel-end) - 100px);
-    bottom: 20px;
+@keyframes shows {
+  from {
+    opacity: 0;
   }
-  #app #messages:has(~ .undobar) .toast {
-    bottom: 84px;
-  }
+}
+.toast,
+.undobar,
+.pdialog[open] {
+  animation: comes 0.16s ease-out;
+}
+.pdialog::backdrop,
+.offpanel,
+.fpanel {
+  animation: shows 0.14s ease-out;
+}
+/* a copy of what was just closed */
+.going {
+  position: fixed;
+  z-index: 3000;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  transform: none;
+  animation: none;
+  pointer-events: none;
+}
+/* (with the shade around it, which the dialog itself takes away at once) */
+.pdialog.going {
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.45);
+}
+/* “Loading…” is worth saying only when it takes a while */
+.status.late {
+  animation: shows 0.12s 0.3s both;
 }
 
 /* a whole page with one message */
@@ -591,6 +673,12 @@ html[dir="rtl"] .back svg {
   font-size: var(--t-24);
   line-height: 1.2;
 }
+/* Scripts whose letters are joined, or have signs above and below them: spacing would tear the words apart, and the tight
+   lines of a Latin heading would run into each other. Wins over what each heading says of its own. */
+html:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(mr), :lang(ne)) :is(h1, h2, h3, h4) {
+  letter-spacing: 0 !important;
+  line-height: 1.4 !important;
+}
 /* iOS zooms the page into any field with text under 16px */
 input:not(.emojiin),
 select,
@@ -605,7 +693,7 @@ select:not([multiple]) {
   padding-block: var(--s-2);
   padding-inline: var(--s-3) 32px !important;
   border: 1px solid var(--control);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   background-color: var(--soft);
   background-image:
     linear-gradient(45deg, transparent 50%, currentColor 50%),
@@ -653,6 +741,43 @@ html[dir="rtl"] select:not([multiple]) {
   top: 50%;
   height: 44px;
   transform: translateY(-50%);
+}
+
+/* Pressed, by a finger too: a little smaller and darker, at once. (scale and filter are used for nothing else on them.) */
+:where(button, summary, a:is(.btn, .act), .tripmenu .menu a, .reels a) {
+  transition: scale 0.1s;
+}
+:is(button, summary, a:is(.btn, .act), .tripmenu .menu a, .reels a):not(
+    :disabled,
+    [aria-disabled="true"],
+    .handle,
+    .gpic,
+    .toy
+  ):active {
+  scale: 0.97;
+  filter: brightness(var(--pressed));
+}
+/* as wide as the screen: less, or its edges would jump */
+:is(.card, .meetrow, .addphoto, .phead, #doneFold, .rows button, .btn.primary[type="submit"]):active {
+  scale: 0.985 !important;
+}
+/* those with no ground of their own */
+:is(
+  .tripmenu .menu :is(button, a),
+  .rows button,
+  .sortrow button,
+  .seg button,
+  .menubtn,
+  .linkbtn,
+  .sx,
+  #doneFold
+):where(:active) {
+  background-color: var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, summary, a):active {
+    scale: none !important;
+  }
 }
 
 /* under a mouse, and pressed; chips in list.css. (:where: a button's own colours, and its state, go before these) */

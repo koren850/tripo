@@ -25,7 +25,7 @@ import { DAY_MS, isObject } from "../../lib/util.js";
 import { callerNow, readBytes } from "../http.js";
 import { bearerOf, newToken, randomText, sha256 as sha256OfText } from "../tokens.js";
 import { addBytes, byteLength, countBytes, getJson, getMeta, inBudget, newEpoch, setMeta } from "../trip/db.js";
-import { importOwner } from "../trip/people.js";
+import { importOwner, isHost } from "../trip/people.js";
 import { answer, refuse } from "./archive-answers.js";
 
 const MAX_BODY = 12_000_000;
@@ -43,12 +43,16 @@ const numberOf = (db, sql, ...args) => Number(/** @type {any} */ (db.all(sql, ..
 const count = (db, from, ...args) => numberOf(db, `SELECT COUNT(*) AS n FROM ${from}`, ...args);
 const hasPlaces = (db) => count(db, "docs WHERE col = 'places' AND deleted = 0") > 0;
 
+/** The one who brings a file in becomes the owner in it, so it has to be one of the trip's people. */
+const hostMustJoin = () => refuse("forbidden", "join the trip first: whoever brings a file in becomes its owner");
+
 /* ---------- the credential of scripts/import-trip.mjs ---------- */
 /** One at a time, for one import, stored hashed: meta.import_token = {hash, person, until, used?}, which authenticate() in
  *  worker/auth.js reads. While an import is unfinished a new one can be made to finish it. @param {Request} _req @param {Ctx} ctx */
 export async function importToken(_req, ctx) {
   const { db, params, now } = ctx;
   if (ctx.actor.role !== "owner") return refuse("owner_only");
+  if (isHost(ctx.actor)) return hostMustJoin();
   const until = now + LIMITS.importMs;
   const { token, hash } = await newToken(params.tripId, randomText(32));
   const { actor, error } = callerNow(ctx); // from here on nothing waits
@@ -90,6 +94,7 @@ export async function importTrip(req, ctx) {
   const { db, now } = ctx;
   const importerNow = await importer(req, ctx);
   if (ctx.actor.role !== "owner") return refuse("owner_only");
+  if (isHost(ctx.actor)) return hostMustJoin();
   const bytes = await readBytes(req, MAX_BODY);
   if (!bytes) return refuse("too_large");
   const { actor, error } = importerNow();
@@ -139,6 +144,7 @@ function beginStep({ db, broadcast, now }, actor, body, hasToken) {
   if (!wasImporting && getMeta(db, "importing")) broadcast({ type: "status", status: "active", importing: true }); // other phones stop offering edits
   return answer(result);
 }
+/** The last step of an import: the trip opens for changes, and the phones that have it open fetch it again. */
 function finishStep({ db, broadcast, now }, actor, body) {
   const finished = finish(db, actor, body, now);
   if (!("result" in finished)) return answer(finished);
@@ -358,7 +364,7 @@ function takeHistory(db, { key, rows }, now) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         row.id,
         Math.min(Math.max(row.at, 0), now + DAY_MS),
-        PERSON_ID.test(row.who_id) ? row.who_id : null,
+        PERSON_ID.test(row.who_id) && !isHost({ id: row.who_id }) ? row.who_id : null, // (the host of another site)
         text(row.who, 100),
         text(row.action, 40),
         text(row.col, 40),
@@ -424,7 +430,11 @@ const isPersonList = (people) =>
   people.length <= MAX_ITEMS &&
   people.every(
     (person) =>
-      isObject(person) && PERSON_ID.test(person.id) && text(person.name, 100).trim() && ROLES.includes(person.role),
+      isObject(person) &&
+      PERSON_ID.test(person.id) &&
+      !isHost(person) && // whoever had that id would act as the site's host
+      text(person.name, 100).trim() &&
+      ROLES.includes(person.role),
   );
 
 /** The step "finish": check that everything arrived, bring in the people, and open the trip. docs ("<col>/<id>") and media:

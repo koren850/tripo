@@ -1,4 +1,6 @@
-// Settings → Export, Bring in a trip, and all settings as text.
+// Settings → Export, Import a trip, and all settings as text.
+import { useVisiting } from "../../lib/roster";
+import { Visiting } from "../people/Visiting";
 import { useState } from "react";
 import type { Archive, ImportResult } from "../../../../lib/archive.js";
 import { fileName, importTrip, saveFile } from "../../data/archive";
@@ -138,6 +140,7 @@ function Imported({ result }: { result: ImportResult }) {
 /** Into this trip, while it is empty; or a key for scripts/import-trip.mjs, for a file that is too big for a phone. */
 export function ImportTrip() {
   const t = useT();
+  const visiting = useVisiting();
   const importing = useApp((s) => s.importing);
   const full = useApp((s) => s.places.size > 0) && !importing;
   const { busy, problem, run } = useWork();
@@ -155,6 +158,13 @@ export function ImportTrip() {
     }
   };
   const makeToken = async () => setToken(await key.run(askForToken));
+  if (visiting)
+    return (
+      <>
+        <p>{t("Whoever brings a trip in becomes its owner, so join this trip first.")}</p>
+        <Visiting />
+      </>
+    );
   if (result) return <Imported result={result} />;
   return (
     <>
@@ -242,7 +252,7 @@ export function SettingsAsText() {
       <textarea
         id="cfgJson"
         dir="ltr"
-        aria-label={t("All settings as text")}
+        aria-label={t("Advanced: edit as JSON")}
         value={json}
         onChange={(e) => setJson(e.target.value)}
         spellCheck={false}

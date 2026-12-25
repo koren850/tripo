@@ -20,10 +20,31 @@ ok("shared: back on the list, with the banner", await A.says(".meetbar", "tram s
 ok("the other phone gets a toast", await B.toasted("shared where to meet"));
 ok("the other phone gets a banner on the list", await B.says(".meetbar", "Anna"));
 ok(
-  "the other phone gets a pin on the map with name and time",
-  await B.until(() => /Anna · \d/.test(document.querySelector(".meetpin span")?.textContent || "")),
+  "the other phone gets a pin on the map that says who, and how long ago",
+  await B.until(() => document.querySelector(".meetpin span")?.textContent === "Anna · just now"),
+  await B.text(".meetpin span"),
 );
+ok(
+  "the banner says when it was shared and until when, never a time alone",
+  /Anna · Meet here.*shared just now · until \d/.test(await B.text(".meetbar .meetrow")),
+  await B.text(".meetbar .meetrow"),
+);
+await B.click("#handle"); // (from a full list)
+await B.until(() => document.querySelector("#app")?.classList.contains("sheet-high"));
 await B.click(".meetbar .meetrow");
+ok(
+  "it opens half high, with its pin in the middle of the free part of the map",
+  await B.until(() => {
+    const list = document.querySelector("#sheet").getBoundingClientRect().top;
+    const pin = document.querySelector(".meetpin").getBoundingClientRect();
+    return (
+      list > innerHeight * 0.4 &&
+      pin.top > 60 &&
+      pin.bottom < list &&
+      Math.abs(pin.x + pin.width / 2 - innerWidth / 2) < 12
+    );
+  }),
+);
 ok(
   "opening it shows the note and directions",
   (await B.says(".meetnote", "tram stop")) &&
@@ -75,6 +96,13 @@ ok(
   await B.text(".meetpoint"),
 );
 await B.click("#meetShare");
+ok(
+  "a pin is drawn, and moves only a few times",
+  await B.p.evaluate(() => {
+    const drawn = document.querySelector(".meetpin svg");
+    return !!drawn && Number(getComputedStyle(drawn).animationIterationCount) <= 3;
+  }),
+);
 const pins = (d, n) => d.until((n) => document.querySelectorAll(".meetpin").length === n, n);
 ok("both pins show on the map", await pins(A, 2));
 await A.api("POST", "meet", { lat: 38.712, lng: -9.14, hours: 1 });

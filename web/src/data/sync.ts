@@ -25,7 +25,8 @@ import { checkSecurity } from "./calls";
 import { loadCopy, openCopy, saveCopy, saveDoc, type Copy, type Data, type Doc } from "./copy";
 import { notGone } from "./deleted-trips";
 import { endsTrip, tripDeleted } from "./end";
-import { api, copyDb, HERE, local } from "./here";
+import { api, copyDb, HERE, isVisitHere, local } from "./here";
+import { isVisitor } from "../lib/roster";
 import { storeOf } from "./idb";
 import { followLang, tellLang } from "./language";
 import { connect } from "./live";
@@ -223,6 +224,7 @@ export function refreshUnlessLive() {
 }
 
 type Answer = WhoAmI & { docs: Doc[]; seq: number; epoch: string; roster: Member[]; assistant?: boolean };
+/** Ask for what changed since the last time, or for everything, and take it in. Throws when the server can't answer now. */
 async function catchUp(everything: boolean) {
   const since = everything ? 0 : memory.seq;
   const { epoch } = memory;
@@ -313,7 +315,8 @@ function takeCopy({ copy, rest }: { copy: Copy | null; rest: Map<IDBValidKey, un
     if (copyLang !== lang()) needFull = true; // it has another language's translations
   }
   const me = rest.get(ME) as Me | undefined;
-  if (me?.id && !memory.meConfirmed)
+  const hasJoined = isVisitor(me?.id) && !isVisitHere(); // the host, who only looked last time and is one of its people now
+  if (me?.id && !memory.meConfirmed && !hasJoined)
     useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
   if (memory.copyRead) showLoaded(); // late, but there was nothing else to show
 }
@@ -326,12 +329,13 @@ async function firstPull() {
     useApp.setState({
       error: navigator.onLine
         ? t("Can’t reach the map right now. Retrying…")
-        : t("You’re offline and this phone has no saved copy yet."),
+        : t("You’re offline and this device has no saved copy yet."),
     });
   }
 }
-/** Once, after here.ts has found the trip of this page. */
-export async function start() {
+/** Once, after here.ts has found the trip of this page. onRead: the copy on this phone was looked for, and what there is of
+ *  it is in the store. */
+export async function start(onRead = () => {}) {
   idb = storeOf(copyDb(), "kv");
   openCopy(idb);
   openOutbox();
@@ -342,6 +346,7 @@ export async function start() {
   await inTime(loadCopy().then(takeCopy)); // (it fails in private mode etc.: run from the network only)
   memory.copyRead = true;
   showLoaded();
+  onRead();
 
   if (memory.docs.size && !needFull && memory.seq > 0) {
     // A saved copy is on screen already: open the live connection, whose "hello" says whether anything changed

@@ -9,7 +9,9 @@ export type DateField = Slip["at"];
 /** What is wrong, and in which field. "unreadable": one of the trip's own fields (by its key) that isn't a number, or
  *  "bookurl", which isn't a link. */
 export type Problem =
-  { field: "name"; why: "missing" } | { field: DateField; why: Slip["why"] } | { field: string; why: "unreadable" };
+  | { field: "name" | "cat"; why: "missing" }
+  | { field: DateField; why: Slip["why"] }
+  | { field: string; why: "unreadable" };
 
 /** The first thing that is wrong, or null. opened: what the form held when it was opened; what was stored like that before
  *  doesn't stand in the way. half: the date and time fields that hold only a part of one (their value reads as empty). */
@@ -18,6 +20,7 @@ export function firstProblem(now: Values, opened: Values, role: string, half: Da
   const isStay = form.cat === "stay";
   const halfTyped = (...fields: DateField[]) => fields.find((field) => half.includes(field));
   if (!form.name.trim()) return { field: "name", why: "missing" };
+  if (!form.cat) return { field: "cat", why: "missing" }; // (a new place starts without one)
   if (isStay && mayEdit(role)) {
     const date = halfTyped("from", "to");
     if (date) return { field: date, why: "half" };

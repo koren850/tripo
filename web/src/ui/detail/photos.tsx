@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "../../i18n";
 import { still } from "../../lib/layout";
 import { blobUrl, catOf, categoryColor, creditOf, type Place } from "../../lib/places";
-import { useOnline } from "../bits";
-import { CatIcon, Icon } from "../icons";
+import { useArrival, useOnline } from "../bits";
+import { CatIcon, Icon, named } from "../icons";
 
 /** The category's colour with its icon on it. Stays are near-white in the dark, so theirs is dark then. */
 export const fill = (c: string) => ({
@@ -20,24 +20,47 @@ export function Pic(props: { p: Place; a: string; alt: string; eager: boolean; w
   const t = useT();
   const [step, setStep] = useState(0);
   useOnline(() => setStep(0));
+  // The small version shows first, under the full one: the picture has come as soon as either is there.
+  const small = blobUrl(a, true);
+  const { how, known, arrived } = useArrival(small);
+  useEffect(() => {
+    if (whole || known) return;
+    const first = new Image();
+    first.onload = arrived;
+    first.src = small;
+    return () => {
+      first.onload = null;
+    };
+  }, [small]);
   if (step > 1)
     return (
       <span className="nopic" style={fill(p.cat)} role="img" aria-label={alt}>
         <CatIcon c={p.cat} />
-        <span>{navigator.onLine ? t("This photo can’t be shown.") : t("This photo isn’t on this phone yet.")}</span>
+        <span>{navigator.onLine ? t("This photo can’t be shown.") : t("This photo isn’t on this device yet.")}</span>
       </span>
     );
-  return (
+  const picture = (
     <img
+      className={whole ? undefined : how}
       src={blobUrl(a, step === 1)}
       alt={alt}
       decoding="async"
       loading={eager ? "eager" : "lazy"}
       draggable={false}
       referrerPolicy="no-referrer"
-      style={{ backgroundColor: whole ? undefined : categoryColor(p.cat), backgroundImage: `url(${blobUrl(a, true)})` }}
+      style={{ backgroundImage: `url(${small})` }}
+      onLoad={arrived}
       onError={() => setStep((n) => n + 1)}
     />
+  );
+  if (whole) return picture;
+  return (
+    <>
+      <span className="ph" style={{ color: categoryColor(p.cat) }}>
+        <CatIcon c={p.cat} />
+      </span>
+      {picture}
+    </>
   );
 }
 
@@ -104,7 +127,7 @@ export function BeforeAndAfter({ at, count, go }: { at: number; count: number; g
       <button
         type="button"
         className="gnav before"
-        aria-label={t("Previous photo")}
+        {...named(t("Previous photo"))}
         aria-disabled={at === 0}
         onClick={() => go(at - 1)}
       >
@@ -113,7 +136,7 @@ export function BeforeAndAfter({ at, count, go }: { at: number; count: number; g
       <button
         type="button"
         className="gnav after"
-        aria-label={t("Next photo")}
+        {...named(t("Next photo"))}
         aria-disabled={at === count - 1}
         onClick={() => go(at + 1)}
       >

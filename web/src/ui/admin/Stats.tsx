@@ -1,10 +1,12 @@
-// Settings → Numbers and storage.
+// Settings → Stats and storage.
 import { useCallback, useEffect, useState } from "react";
 import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";
 import { people, type Stats } from "../../data/sync";
 import { catName } from "../../lib/places";
 import { locale, tn, useT } from "../../i18n";
+import { useOnline } from "../bits";
+import { Icon, type IconName } from "../icons";
 import { tripKeys } from "../people/api";
 import { sure } from "../people/sure";
 import { Wrong, useWork } from "../people/ui";
@@ -22,10 +24,12 @@ const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 /** How many places there are, by what is said of them and by category. */
 function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
   const t = useT();
-  const card = (n: number, label: string) => (
+  const card = (n: number, label: string, icon?: IconName) => (
     <div>
       <b>{count(n ?? 0)}</b>
-      <span>{label}</span>
+      <span>
+        {icon && <Icon n={icon} size={14} solid={icon === "star"} />} {label}
+      </span>
     </div>
   );
   return (
@@ -33,11 +37,11 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
       <h3>{t("Places")}</h3>
       <div className="cards">
         {card(places.total, t("places"))}
-        {card(places.done, t("✓ done"))}
-        {card(places.must, t("★ wishlist"))}
+        {card(places.done, t("done"), "check")}
+        {card(places.must, t("wishlist"), "star")}
         {card(places.to_book, t("to book"))}
         {card(places.booked, t("booked"))}
-        {places.assistant > 0 && card(places.assistant, t("✨ Assistant’s picks"))}
+        {places.assistant > 0 && card(places.assistant, t("Assistant’s picks"), "spark")}
       </div>
       <div className="tablebox">
         <table>
@@ -48,7 +52,7 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
                 {t("places")}
               </th>
               <th scope="col" className="n">
-                {t("✓ done")}
+                {t("done")}
               </th>
             </tr>
           </thead>
@@ -110,6 +114,8 @@ function DayNumbers({ stats }: { stats: Stats }) {
   const days = lastDays(stats.days, Date.now());
   const most = Math.max(...days.map((day) => day.changes));
   const total = sum(days.map((day) => day.changes));
+  const signIns = sum(days.map((day) => day.signins || 0));
+  const refused = sum(days.map((day) => day.blocked || 0));
   const format = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: "UTC" });
   const nameOf = (day: string) => format.format(Date.parse(day));
   const first = nameOf(days[0].day);
@@ -142,11 +148,11 @@ function DayNumbers({ stats }: { stats: Stats }) {
         <bdi>{last}</bdi>
       </p>
       <p className="small">
-        {t("{c} changes · {s} sign-ins · {b} refused devices", {
-          c: count(total),
-          s: count(sum(days.map((day) => day.signins || 0))),
-          b: count(sum(days.map((day) => day.blocked || 0))),
-        })}
+        {[
+          tn(total, "{n} change", "{n} changes", { n: count(total) }),
+          tn(signIns, "{n} sign-in", "{n} sign-ins", { n: count(signIns) }),
+          tn(refused, "{n} refused device", "{n} refused devices", { n: count(refused) }),
+        ].join(" · ")}
       </p>
     </section>
   );
@@ -175,6 +181,7 @@ export function StatsBody() {
   useEffect(() => {
     load();
   }, [load, tick, lastSync]);
+  useOnline(load);
   /** Remove what is only kept to be brought back. */
   const makeRoom = () =>
     run(async () => {
@@ -186,7 +193,10 @@ export function StatsBody() {
   if (failed)
     return (
       <div className="status">
-        {navigator.onLine ? t("That didn’t work. Try again.") : t("This needs a connection.")}
+        {navigator.onLine ? t("That didn’t work.") : t("This needs a connection.")}{" "}
+        <button type="button" className="linkish" onClick={load}>
+          {t("Try again")}
+        </button>
       </div>
     );
   if (!stats) return <div className="status">{t("Loading…")}</div>;

@@ -13,9 +13,10 @@ import {
   type RefObject,
 } from "react";
 import { useApp } from "../data/store";
+import { comeIn } from "../lib/motion";
 import { SNAP, isWide, leastForPlace, useLow, useWide } from "../lib/layout";
 import { cycle, makeDraggable } from "./sheet/drag";
-import { sheetPosition } from "./sheet/position";
+import { appElement, sheetPosition } from "./sheet/position";
 
 /** What the handle says, for each position: closed, half and full. */
 const HANDLE = [tk("Panel closed: open it"), tk("Panel half open: make it full"), tk("Panel full: make it smaller")];
@@ -36,6 +37,15 @@ function useScrollMemory(view: string, scroller: RefObject<HTMLElement | null>) 
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
+}
+
+/** Another screen comes softly. (The first one is just there.) */
+function useSoftChange(key: string, ...parts: RefObject<HTMLElement | null>[]) {
+  const last = useRef(key);
+  useLayoutEffect(() => {
+    if (last.current !== key) comeIn(...parts.map((part) => part.current));
+    last.current = key;
+  }, [key]);
 }
 
 /** The Tab key moved to something below the edge of the screen: bring the drawer up. */
@@ -94,6 +104,7 @@ function useRoomForPlace() {
 /* Bottom sheet on phones (left panel on wide screens). Moved with transform (GPU). Snaps: closed (thin handle) / half / full.
    Drag the handle or header any time, or anywhere on the sheet while it is not full; when full the list scrolls natively and
    pulling down at the top drags the sheet. Fast flicks jump a snap. A tap on the header cycles closed → half → full → half. */
+/** badge: the connection, beside the handle, or in the panel, which has none, in the row of the title. */
 export default function Sheet({
   head,
   children,
@@ -116,6 +127,13 @@ export default function Sheet({
   useLayoutEffect(() => {
     position.moveTo(snap);
   }, [snap]);
+  // Where it stands at first is no movement: nothing slides (base.css) before that has been drawn.
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => appElement().classList.add("placed"));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   useEffect(() => {
     const onResize = () => {
       position.remeasure();
@@ -136,6 +154,7 @@ export default function Sheet({
   useOpenForWheel(scroller);
   useRoomForPlace();
   useScrollMemory(scrollKey, scroller);
+  useSoftChange(scrollKey, heading, scroller);
   useFocusOnView(scrollKey, sheet);
   useEffect(
     () =>
@@ -172,10 +191,11 @@ export default function Sheet({
         >
           <span />
         </button>
-        {badge}
+        {!wide && badge}
       </div>
       <div className="sheethead" id="sheethead" ref={heading} inert={shut}>
         {head}
+        {wide && badge}
       </div>
       <div className="scroll" id="scroll" ref={scroller} inert={shut}>
         {children}

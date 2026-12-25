@@ -9,9 +9,9 @@
 
 <p align="center">A friendly shared map for group trips.</p>
 
-Tripopotamus is one private map that everyone on a trip shares: the places you want to see, where each of you sleeps,
-and what is done, live on every phone, also with no signal. It works for one person or forty, for a city weekend, a
-hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudflare.
+Tripopotamus is a free, open-source trip map: one private map that everyone on a trip shares, with the places you want
+to see, where each of you sleeps, and what is done, live on every phone, also with no signal. It works for one person or
+forty, for a city weekend, a hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudflare.
 
 <p align="center">
   <a href="docs/GUIDE.md"><b>How to use it, with pictures</b></a> ·
@@ -29,6 +29,11 @@ hike, a road trip, a beach or ski week. You run your own copy, free, on Cloudfla
   </picture>
 </p>
 <p align="center"><sub>Ben marks a place as done. Mia's phone shows it without a touch.</sub></p>
+
+<p align="center">
+  <a href="docs/shots/tour.mp4"><img src="docs/shots/tour-still.webp" width="760" alt="The first picture of the film: a phone with the map of an invented trip to Lisbon, and beside it the words The whole trip on one map"></a>
+</p>
+<p align="center"><b><a href="docs/shots/tour.mp4">▶ Watch the tour</a></b>, one minute, without sound · <a href="docs/GUIDE.md#the-tour">the same in words</a></p>
 
 <p align="center">
   <img src="docs/shots/map-phone.webp" width="24%" alt="A phone with the map of a trip on top and the nearest places below it">
@@ -57,8 +62,8 @@ You need [Node.js](https://nodejs.org) 22.19 or newer, [git](https://git-scm.com
 1. **Open a terminal.** Mac: the app *Terminal*. Windows: *Command Prompt* (PowerShell may refuse `npm`). Linux: any terminal.
 2. **Type these lines,** each followed by Enter:
    ```sh
-   git clone https://github.com/koren850/tripopotamus.git
-   cd tripopotamus
+   git clone https://github.com/koren850/tripo.git
+   cd tripo
    npm run demo
    ```
    The first time it also fetches what it needs, which takes some minutes.
@@ -84,13 +89,13 @@ Changing it later means signing everyone in again.
 **With the button.** You also need a free [GitHub](https://github.com/signup) account, where your copy of the code will live.
 You type no commands.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koren850/tripopotamus)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koren850/tripo)
 
 Press it and sign in. Cloudflare asks for a name, and for `SETUP_SECRET`: let your password manager make a password of 20
 characters or more, and keep it there. Press *Create and deploy*. After some minutes you see your address, like
 `https://<name>.<you>.workers.dev`.
 
-**Or from your computer,** in the `tripopotamus` folder from above:
+**Or from your computer,** in the `tripo` folder from above:
 ```sh
 npm run setup
 ```
@@ -199,7 +204,7 @@ code uses, not from trying every old phone.
 ## Privacy and security
 - Your trips are on your own Cloudflare account, and the makers of this app never see them. No ads, no tracking, no
   statistics.
-- Only people you invited can open a trip. A stranger who guesses its address gets the same page as for a trip that
+- Only people you invited, and whoever runs the site, can open a trip. A stranger who guesses its address gets the same page as for a trip that
   doesn't exist.
 - Invitations work once and expire. Owners sign in with a passkey, and are asked for it again before anything serious.
 - Two outside services are asked by each phone: OpenFreeMap for the map you look at, and Photon for places you search.
@@ -259,7 +264,7 @@ Every message and what to do is in [one table](docs/NEW-TRIP.md#when-something-g
 - **The new address doesn't open.** It needs a few minutes the first time.
 - **It asks for a passkey a second time.** That is right: one is for the site, and each trip has its own.
 
-Not there? [Open an issue](https://github.com/koren850/tripopotamus/issues), without names, links or pictures of a real
+Not there? [Open an issue](https://github.com/koren850/tripo/issues), without names, links or pictures of a real
 trip.
 
 ## All guides

@@ -183,7 +183,7 @@ function mayDownload() {
   if (said) return said === "1";
   const ok = confirm(
     t(
-      "Save all the trip’s photos on this phone for offline use? It’s a large download on mobile data. (It happens by itself on Wi-Fi.)",
+      "Save all the trip’s photos on this device for offline use? It’s a large download on mobile data. (It happens by itself on Wi-Fi.)",
     ),
   );
   local.set("cellularOk", ok ? "1" : "0");
@@ -202,18 +202,12 @@ async function run(): Promise<boolean> {
     : await savePhotos();
   if (gone()) return false;
   if (end !== "all" || !got) return end === "later"; // (nothing came: the first download, which asks on mobile data, may be still ahead)
-  if (local.get("offline") !== "1") sayLater(t("Photos saved for offline ✓")); // said once: later ones just come
   local.set("offline", "1");
+  useApp.setState({}); // (nobody asked for them, so no message: map/OfflinePanel.tsx says it)
   return false;
 }
-/** News that can wait: never in place of a message that is being read, such as where someone wants to meet. */
-function sayLater(text: string) {
-  if (gone()) return;
-  if (useApp.getState().toastMsg) setTimeout(sayLater, 500, text);
-  else useApp.getState().toast(text);
-}
 
-/** Keep the photos up to date while the app is open: after the start, when places change, back online or on Wi-Fi, and
+/** Keep the photos up to date while the app is open: after the start (later.ts says when that is over), when places change, back online or on Wi-Fi, and
  *  after a break again, first a minute later and then less and less often. */
 export function keepPhotos() {
   if (!("caches" in window)) return;

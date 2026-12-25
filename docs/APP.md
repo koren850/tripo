@@ -71,7 +71,7 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `langOwed` | Who chose which language here, until the server has it |
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
-| `hint1`, `secSeen`, `asked`, `start` | What was shown or done already: the first hint, the newest sign-in seen, an invitation made, the first steps of a new trip |
+| `hint1`, `secSeen`, `invited`, `nowhere`, `start` | What was shown or done already: the first hint, the newest sign-in seen, a group link made, a trip made without a destination, the first steps of a new trip |
 | `assistant` | Whether an assistant is connected |
 | `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
@@ -86,7 +86,8 @@ the database refuses to write, for as long as it does. What is left is queued at
 
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose
 copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one
-day), `pt.lang` (the language used last, for pages without a trip; before there is one they follow the browser). **sessionStorage:** `tm.starts` (how often the page loaded
+day), `tm.home` (whether the site's host is signed in here, and the list of trips they saw: what the home page draws
+first, `web/src/ui/home/remembered.ts`; signing out as the host removes it), `pt.lang` (the language used last, for pages without a trip; before there is one they follow the browser). **sessionStorage:** `tm.starts` (how often the page loaded
 itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing
 file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
 
@@ -96,6 +97,11 @@ can come back, and a week because this phone may hear of it late. The browser ke
 
 `tm` is the prefix for new names. `pt` is that of an earlier version. It stays where phones have it already, and in the
 names of events.
+
+**The first picture.** A trip that was open here before is drawn when its copy is read (`showTrip` in
+`web/src/main.tsx`), so that it shows once. At `/` someone in one trip only gets that trip without a stop, and the others
+see what `tm.home` and `tm.trips` say until the server has answered. What isn't known yet is a quiet page, never one that
+says "none". The server leaves the words for strangers out when the browser carries a sign-in cookie.
 
 **At the start** the outbox is read before the saved copy: an edit that another tab saves in that moment is then in one
 of the two. A document that another tab has told of meanwhile is not replaced by an older one from the copy. Neither is
@@ -130,7 +136,7 @@ both.
 
 | Event | Sent by | The map |
 |---|---|---|
-| `map:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open | goes to where distances start |
+| `map:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open and this person can't add one | goes to where distances start |
 | `map:fly` with `{lat, lng}` | "Show on map" in `web/src/ui/MeetView.tsx` | goes there |
 
 ## The page address
@@ -139,7 +145,7 @@ both.
 | `/<slug>/` | The trip |
 | `/<slug>/#place/<id>` | One place (`web/src/lib/placelink.ts`) |
 | `/<slug>/#settings` | The settings (`web/src/App.tsx`) |
-| `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
+| `/#trips`, `#new`, `#import`, `#copy/<id>`, `#join`, `#join/<id>`, `#open/<id>`, `#host`, `#about` | The parts of the home page (`web/src/ui/home/Home.tsx`) |
 
 **The back button.** While a screen other than the list is open, or the menu, the search or the filters over the list
 (`inside` in `web/src/data/store.ts`), there is one more entry in the browser's history, with `history.state.pt = 1`.
@@ -176,5 +182,8 @@ come from the server. Each build has its own version, and the one before is kept
 installed only when the page and all files are of its own version: in the seconds of a deploy they come from two
 versions in turns, and a mix that is kept would not start any more. The browser tries again at the next visit.
 
-A page changes over to a new version when it is in the background, and not while something is open or running that would
+On a phone's first visit to a trip it is installed when the map stands, or after 15 seconds
+(`web/src/data/later.ts`): before that it would hold up what the person is looking at.
+
+A page changes over to a new version only when it is in the background, never in front of someone, and not while something is open or running that would
 be lost: a form, a save of the map, an import (`reloadWouldLoseWork` in `web/src/lib/editing.ts`).

@@ -239,11 +239,14 @@ ok("sharing copies a link to the place", link === `${BASE}/${t.slug}/#place/t-ba
 const C = await tab(B);
 await C.p.goto(`${BASE}/${t.slug}/#place/t-all`);
 ok(
-  "the link opens the place, and leaves the address clean",
-  (await C.says(".dtitle", "Test Everything")) && (await C.until(() => !location.hash)),
+  "the link opens the place, and the address goes on naming it",
+  (await C.says(".dtitle", "Test Everything")) && (await C.until(() => location.hash === "#place/t-all")),
 );
 await C.back();
-ok("back from a place that a link opened is the list", (await C.has("#scroll .card")) && (await C.gone(".dtitle")));
+ok(
+  "back from a place that a link opened is the list, with a clean address",
+  (await C.has("#scroll .card")) && (await C.gone(".dtitle")) && (await C.until(() => !location.hash)),
+);
 await C.p.evaluate(() => {
   location.hash = "#place/gone";
 });
@@ -377,6 +380,30 @@ ok(
   await focus(),
 );
 
+/* ---------- Undo stays off the buttons of what is opened next ---------- */
+/** Whether two things on the page lie over each other. */
+const overlap = (one, other) =>
+  A.p.evaluate(
+    ([x, y]) => {
+      const [a, b] = [x, y].map((s) => /** @type {Element} */ (document.querySelector(s)).getBoundingClientRect());
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    },
+    [one, other],
+  );
+await put("t-gone", { name: "Soon gone", cat: "food", lat: 38.712, lng: -9.131 });
+await A.openPlace("t-gone");
+await A.click("#del");
+await A.click("#delYes");
+await A.has("#undoBtn");
+await A.click("#addBtn");
+await A.has(".formbar");
+ok("Undo doesn't cover Save", await until(async () => !(await overlap("#undo", ".formbar")), 3000));
+await A.clickText("button", /Drop pin/);
+await A.has(".pickbar");
+ok("nor the buttons for a pin", await until(async () => !(await overlap("#undo", ".pickbar")), 3000));
+await A.click("#pinCancel");
+await A.toList();
+
 /* ---------- small and lying phones ---------- */
 await put("t-long", {
   name: "The Museum of Tiles, Ceramics and Everyday Kitchen Life in the Old Convent by the River",
@@ -455,20 +482,28 @@ const solo = await emptyTrip({
   config: { title: "Solo trip", city: "Lisbon", center: { lat: 38.711, lng: -9.139 } },
 });
 const S = await open(solo, "owner", { cards: 0 });
-ok("an empty trip says what to do", await S.says("#emptyList", "Tap + to add one"));
+ok("an empty trip says what to do", await S.says("#emptyList", "Add the first place"));
+ok(
+  "an empty trip has no filters, and tells nothing about pins",
+  !(await S.p.isVisible("#fOpen")) && !(await S.count("#hint")),
+);
+await S.click("#addFirst");
+ok("its button opens the form", await S.has("#f-name"));
+await S.toList();
 must(await solo.api(solo.owner, "PUT", "doc/places/one", { name: "Only Place", cat: "sight", lat: 38.71, lng: -9.13 }));
 await shows(S, "one");
 ok(
-  "alone: no meeting points, no “most wanted”",
-  !(await S.count("#meetBtn")) && !(await S.count("#sortWant")) && (await S.count("#homeBtn")) === 1,
+  "alone and without ratings: no meeting points, no “most wanted”, no “top rated”",
+  !(await S.count("#meetBtn")) &&
+    !(await S.count("#sortBtn")) &&
+    !(await S.count("#sortWant")) &&
+    (await S.count("#homeBtn")) === 1,
 );
 await S.openPlace("one");
 ok("alone: the wishlist star instead of “want”", !(await S.count("#tWant")) && (await S.count(".actbar #tMust")) === 1);
 await S.click("#tMust");
 ok("alone: the wishlist star works", await until(async () => (await get(solo, "places", "one")).data.must === true));
 must(await solo.api(solo.owner, "POST", "people", { name: "Lia", role: "member" }));
-await S.p.reload();
-await shows(S, "one");
-await S.openPlace("one");
+await S.p.reload(); // (it comes back to the place)
 ok("once someone else is there, “want” appears", await S.has("#tWant"));
 await done();

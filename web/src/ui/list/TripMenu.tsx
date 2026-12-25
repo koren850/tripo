@@ -2,9 +2,11 @@
 // history or (owners) the settings, and the way to the other trips.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
-import { useGroup } from "../../lib/roster";
+import { SNAP, isWide } from "../../lib/layout";
+import { hasStart } from "../../lib/places";
+import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
 import { useT } from "../../i18n";
-import { Icon, type IconName } from "../icons";
+import { Icon, named, type IconName } from "../icons";
 
 /** Under its button there is often too little room for the menu, on a small phone with the drawer half open. It then starts
  *  further up, over the heading and the map: the drawer stays where it is. What is higher than the screen scrolls. */
@@ -24,9 +26,12 @@ export function TripMenu() {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role);
+  const canNote = useMayNote();
+  const canEdit = useMayEdit();
   const homeId = useApp((s) => s.homeId);
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
+  const visiting = useVisiting();
   const owner = role === "owner";
   useLayoutEffect(() => {
     if (!open) return;
@@ -61,6 +66,10 @@ export function TripMenu() {
     </button>
   );
   const s = () => useApp.getState();
+  // While the trip is on its way there is nothing behind it. (When it can't be had, the way to the other trips is.) Its room
+  // is kept, so that the heading stays as it is.
+  const waiting = useApp((s) => !s.loaded && !s.error);
+  if (waiting) return <div className="tripmenu menubtn" style={{ visibility: "hidden" }} />;
   return (
     <div
       className="tripmenu"
@@ -90,7 +99,7 @@ export function TripMenu() {
         aria-expanded={open}
         aria-controls="tripMenu"
         onClick={() => setOpen(!open)}
-        aria-label={sec ? t("Menu: {n} refused sign-ins to check", { n: String(sec) }) : t("Menu")}
+        {...named(sec ? t("Menu: {n} refused sign-ins to check", { n: String(sec) }) : t("Menu"))}
       >
         <Icon n="dots" size={22} sw={3.2} />
         {sec > 0 && <b className="secbadge">{sec}</b>}
@@ -98,10 +107,17 @@ export function TripMenu() {
       <div className="menu" id="tripMenu" hidden={!open}>
         {item("homeBtn", "home", t("Where I stay"), () => {
           if (homeId && s().places.has(homeId)) s().openDetail(homeId);
-          else dispatchEvent(new Event("map:home"));
+          else if (canEdit)
+            s().openForm(null, "stay"); // none yet: add it
+          else {
+            // the drawer may cover the map that this moves
+            if (!isWide()) s().setSnap(SNAP.closed);
+            dispatchEvent(new Event("map:home"));
+            if (!hasStart()) s().toast(t("Nobody has added where you stay yet."));
+          }
         })}
         {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
-        {group && role !== "viewer" && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
+        {group && !visiting && canNote && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
         {item("menuPeople", "people", t("People"), () => s().openPeople("list"))}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner &&

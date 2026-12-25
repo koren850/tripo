@@ -1,6 +1,6 @@
 // The app's frame: the map, the drawer with the screen that is open (list, place, form, trip info, people, activity), the
 // messages, and the phone's back button. Its own small parts are in ui/frame/. Screens used less often load on demand.
-import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
+import { Component, useEffect, type ReactNode } from "react";
 import { inside, useApp } from "./data/store";
 import { refresh } from "./data/sync";
 import { HERE } from "./data/here";
@@ -16,25 +16,33 @@ import { Fab } from "./ui/list/Fab";
 import { ListBody, ListHead } from "./ui/list/ListView";
 import { TopBar } from "./ui/list/TopBar";
 import { UndoBar } from "./ui/detail/Undo";
-import { usePlaceLink } from "./lib/placelink";
+import { addressNow, cleanAddress, usePlaceLink, writeAddress } from "./lib/placelink";
 import { Leaving } from "./ui/Leaving";
 import { TripBody, TripHead } from "./ui/TripView";
 import { Cover } from "./ui/frame/Cover";
+import { Messages } from "./ui/frame/Messages";
+import { activityFile, adminFile, formFile, meetFile, peopleFile, useScreensAhead } from "./ui/frame/OnDemand";
 import { Badge } from "./ui/frame/SyncBadge";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
 import { t, useT } from "./i18n";
 
-// Rarely used screens load on demand, so the first paint on a phone only needs the map and the list.
-const FormHead = lazy(() => import("./ui/PlaceForm").then((m) => ({ default: m.FormHead })));
-const FormBody = lazy(() => import("./ui/PlaceForm"));
-const ActivityHead = lazy(() => import("./ui/ActivityView").then((m) => ({ default: m.ActivityHead })));
-const ActivityBody = lazy(() => import("./ui/ActivityView"));
-const PeopleHead = lazy(() => import("./ui/PeopleView").then((m) => ({ default: m.PeopleHead })));
-const PeopleBody = lazy(() => import("./ui/PeopleView"));
-const AdminHead = lazy(() => import("./ui/AdminView").then((m) => ({ default: m.AdminHead })));
-const AdminBody = lazy(() => import("./ui/AdminView"));
-const MeetHead = lazy(() => import("./ui/MeetView").then((m) => ({ default: m.MeetHead })));
-const MeetBody = lazy(() => import("./ui/MeetView"));
+/** What shows until a screen's file is there: its way back, and after a while the words (.late in styles/base.css). */
+const WaitingHead = () => (
+  <span data-loading="" style={{ display: "contents" }}>
+    <BackBtn label={t("Back")} />
+  </span>
+);
+const WaitingBody = () => <div className="status late">{t("Loading…")}</div>;
+const FormHead = formFile.part((m) => m.FormHead, <WaitingHead />);
+const FormBody = formFile.part((m) => m.default, <WaitingBody />);
+const ActivityHead = activityFile.part((m) => m.ActivityHead, <WaitingHead />);
+const ActivityBody = activityFile.part((m) => m.default, <WaitingBody />);
+const PeopleHead = peopleFile.part((m) => m.PeopleHead, <WaitingHead />);
+const PeopleBody = peopleFile.part((m) => m.default, <WaitingBody />);
+const AdminHead = adminFile.part((m) => m.AdminHead, <WaitingHead />);
+const AdminBody = adminFile.part((m) => m.default, <WaitingBody />);
+const MeetHead = meetFile.part((m) => m.MeetHead, <WaitingHead />);
+const MeetBody = meetFile.part((m) => m.default, <WaitingBody />);
 
 /** If a screen fails to load (e.g. a new version was deployed and an old file is gone), offer a reload instead of a blank app. */
 class Boundary extends Component<{ children: ReactNode; at?: string; head?: boolean }, { failed: boolean }> {
@@ -80,35 +88,45 @@ const canReload = () => navigator.onLine || !!navigator.serviceWorker?.controlle
    The browser goes back a moment after it is asked: what was opened in that moment stays open, and takes over the entry.
    Every entry of ours says so (pt: 1 while something is open, else 0). One without a mark was made by a link to a place
    (#place/…) that was opened in this page: the browser reports it like a step back, but it is none. (Or, without a #, by an
-   older version of the app: going back to that one is a step.) */
+   older version of the app: going back to that one is a step.) The entry for a place names it in its address
+   (lib/placelink.ts), and only that one: going back to one of ours takes the name out before "hashchange" is told, or the
+   place would open again. Going forward to it does open it again. */
 let dropping = false; // the step back that is on its way is our own
 const fromLink = () => {
   if (history.state) return false;
   history.replaceState({ pt: inside(useApp.getState()) ? 1 : 0 }, "");
   return !!location.hash;
 };
+/** The browser's Back closes what is open in the app instead of leaving it. While something is open, the browser's history
+ *  holds one entry of ours (`pt`); Back uses it up, and it is put back when something is still open. */
 function useBackButton() {
   const open = useApp(inside);
+  const place = useApp((s) => (s.view === "detail" ? s.sel : null));
   useEffect(() => {
     fromLink();
     addEventListener("hashchange", fromLink);
     return () => removeEventListener("hashchange", fromLink);
   }, []);
   useEffect(() => {
-    if (open && !history.state?.pt) history.pushState({ pt: 1 }, "");
+    if (open && !history.state?.pt) history.pushState({ pt: 1 }, "", addressNow());
     if (!open && history.state?.pt && !dropping) {
       dropping = true;
       history.back();
     } // closed in the app: drop our entry
   }, [open]);
+  useEffect(writeAddress, [open, place]); // (after the entry was made)
   useEffect(() => {
     const onPop = () => {
       if (fromLink()) return;
       const ours = dropping;
       dropping = false;
-      if (!inside(useApp.getState())) return;
+      if (!inside(useApp.getState())) {
+        if (ours) cleanAddress();
+        return;
+      }
       if (!ours) stepBack();
-      if (inside(useApp.getState())) history.pushState({ pt: 1 }, ""); // something is still open: keep one entry
+      cleanAddress();
+      if (inside(useApp.getState())) history.pushState({ pt: 1 }, "", addressNow()); // something is still open: keep one entry
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
@@ -165,7 +183,6 @@ export default function App() {
   const view = useApp((s) => s.view);
   const sel = useApp((s) => s.sel);
   const picking = useApp((s) => !!s.picking);
-  const toast = useApp((s) => s.toastMsg);
   const formId = useApp((s) => s.formId);
   const actDoc = useApp((s) => s.actDoc);
   const over = useApp((s) => s.signedOut || s.deleted);
@@ -177,6 +194,7 @@ export default function App() {
   useBackButton();
   usePlaceLink();
   useSettingsLink();
+  useScreensAhead();
 
   if (over)
     return (
@@ -188,7 +206,9 @@ export default function App() {
   return (
     <VisibleContext.Provider value={visible}>
       <div id="app">
-        <h1 className="sr">{tripTitle()}</h1>
+        <header>
+          <h1 className="sr">{tripTitle()}</h1>
+        </header>
         <Boundary>
           <MapView />
         </Boundary>
@@ -197,37 +217,20 @@ export default function App() {
         <Sheet
           head={
             <Boundary at={view} head>
-              <Suspense
-                fallback={
-                  <span data-loading="" style={{ display: "contents" }}>
-                    <BackBtn label={t("Back")} />
-                  </span>
-                }
-              >
-                {head}
-              </Suspense>
+              {head}
             </Boundary>
           }
           scrollKey={key}
           badge={<Badge />}
         >
-          <Boundary at={view}>
-            <Suspense fallback={<div className="status">{t("Loading…")}</div>}>{body}</Suspense>
-          </Boundary>
+          <Boundary at={view}>{body}</Boundary>
         </Sheet>
         {picking && (
           <div className="pick-hint" id="pickHint">
             {t("Tap the map to place the pin")}
           </div>
         )}
-        {/* always there, so that a new message is read out */}
-        <div id="messages" role="status">
-          {toast && (
-            <div className="toast" id="toast">
-              {toast}
-            </div>
-          )}
-        </div>
+        <Messages />
         <UndoBar />
         <Leaving />
         {passkey && <PasskeyPrompt key={passkey} need={passkey} tripId={HERE.id} onDone={refresh} />}

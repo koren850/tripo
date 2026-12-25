@@ -2,7 +2,7 @@
 // place or the trip info can be brought back. Entries hold person ids: people have the name they have now, and someone who is
 // not here any more the one written down at the time. The parts are in activity/.
 import { useEffect, useState } from "react";
-import { nameOf, useRoster } from "../lib/roster";
+import { isVisitor, nameOf, useRoster } from "../lib/roster";
 import { useApp } from "../data/store";
 import { markSecuritySeen, people, type Entry } from "../data/sync";
 import { BackBtn } from "./detail/BackBtn";
@@ -11,7 +11,7 @@ import { allEntries, csvOf, saveCsv } from "./activity/csv";
 import { bringBack } from "./activity/restore";
 import { useActivity } from "./activity/useActivity";
 import { KINDS } from "./activity/words";
-import { field, useT } from "../i18n";
+import { t as tt, field, useT } from "../i18n";
 
 /** The heading of the history. */
 export function ActivityHead() {
@@ -69,7 +69,10 @@ function authorsFrom(known: KnownPerson[]): Authors {
   const nameNow = (id: string) => known.find((p) => p.id === id)?.name ?? nameOf(id);
   return {
     nameNow,
-    author: (entry) => (entry.who_id && nameNow(entry.who_id)) || entry.who,
+    author: (entry) => {
+      if (isVisitor(entry.who_id)) return tt("The site’s admin");
+      return (entry.who_id && nameNow(entry.who_id)) || entry.who;
+    },
     isAssistant: (entry) => known.some((p) => p.id === entry.who_id && p.bot),
   };
 }
@@ -124,6 +127,8 @@ export default function ActivityBody() {
   const [who, setWho] = useState("");
   const [typed, setTyped] = useState("");
   const [restoring, setRestoring] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [asking, setAsking] = useState(false); // for older rows
   const q = useAfterPause(typed);
   const roster = useRoster();
   const { rows, more, error, load } = useActivity({ who, doc, kind, q });
@@ -143,8 +148,18 @@ export default function ActivityBody() {
   useEffect(() => {
     if (owner && rows && (kind === "access" || !kind) && !who && !q) markSecuritySeen(rows[0]?.id);
   }, [owner, rows, kind, who, q]);
+  const older = async () => {
+    setAsking(true);
+    await load(rows?.at(-1)?.id);
+    setAsking(false);
+  };
   /** Everything matching the filters, as a CSV file (owner). */
   const exportCsv = async () => {
+    setExporting(true);
+    await saveAll();
+    setExporting(false);
+  };
+  const saveAll = async () => {
     let entries: Entry[];
     try {
       entries = await allEntries({ who, kind: kind || undefined, q: q || undefined });
@@ -181,8 +196,8 @@ export default function ActivityBody() {
               aria-label={t("Search the history…")}
             />
             {owner && (
-              <button type="button" className="btn" onClick={exportCsv}>
-                {t("Export")}
+              <button type="button" className="btn" disabled={exporting} onClick={exportCsv}>
+                {exporting ? t("Collecting…") : t("Export")}
               </button>
             )}
           </div>
@@ -190,7 +205,9 @@ export default function ActivityBody() {
       )}
       {!doc && <PersonFilter who={who} people={filterBy} onChoose={setWho} />}
       {error && <div className="status">{error}</div>}
-      {rows && !rows.length && <div className="empty">{t("No changes yet.")}</div>}
+      {rows && !rows.length && (
+        <div className="empty">{q ? t("Nothing matches “{q}”.", { q }) : t("No changes yet.")}</div>
+      )}
       {rows?.map((entry) => (
         <EntryRow
           key={entry.id}
@@ -202,8 +219,8 @@ export default function ActivityBody() {
         />
       ))}
       {rows && more && (
-        <button type="button" className="btn older" onClick={() => load(rows[rows.length - 1]?.id)}>
-          {t("Older")}
+        <button type="button" className="btn older" disabled={asking} onClick={older}>
+          {asking ? t("Loading…") : t("Older")}
         </button>
       )}
       {!rows && !error && <div className="status">{t("Loading…")}</div>}

@@ -81,7 +81,7 @@ const V = await device({ model: "iPhone 15", who: "Vera" });
 await V.p.goto(link);
 ok(
   "the invitation greets her and says which trip",
-  /Vera/.test(await V.text("h1")) && (await V.text("main")).includes("Sample trip"),
+  /Vera/.test(await V.text(".hello")) && (await V.text("main")).includes("Sample trip"),
 );
 await V.p.reload(); // looking again (or a chat's preview) uses nothing up
 await press(V, link);
@@ -91,7 +91,7 @@ const used = await again.p.goto(link);
 ok(
   "the link worked once: now it says how to get in again",
   used.status() === 404 &&
-    /new invitation/.test(await again.text("main")) &&
+    /Ask the trip’s owner for a new one/.test(await again.text("main")) &&
     !/Sample trip|Vera/.test(await again.text("main")),
 );
 await V.openPlace("pastelaria");
@@ -134,6 +134,7 @@ await vera.locator(".devs button").first().click();
 ok("a signed-out phone is cut off at once", await isOut(V, 15_000));
 ok("a signed-out phone is cut off on the server too", (await asVera("GET", "docs")).status() === 401);
 ok("the trip is gone from a signed-out phone", await V.until(() => !document.querySelector("#scroll .card")));
+ok("the address no longer names the place that was open", await V.until(() => !location.hash), V.p.url());
 
 // A new invitation ends the one before it.
 const first = must(await t.api(t.owner, "POST", "invites", { person: (await named("Vera")).id })).join;
@@ -246,6 +247,7 @@ ok(
   await A.p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) || ""),
 );
 ok("someone who is removed is out on every device", (await isOut(V, 15_000)) && (await isOut(F, 15_000)));
+ok("and reads that the owner can invite them again", /no longer have access/.test((await V.text(".getin h1")) || ""));
 ok(
   "the history shows it, and nothing about her devices any more",
   must(await t.api(t.owner, "GET", "activity?kind=access&limit=50")).some(
@@ -283,4 +285,5 @@ ok(
     !(await G.count("#scroll .card")) &&
     (await until(async () => !(await G.ctx.cookies()).some((c) => c.name.includes(t.id)))),
 ); // the socket may tell of it before the answer that takes the cookie away
+ok("and doesn't say that someone else did it", /You’re signed out/.test((await G.text(".getin h1")) || ""));
 await done();

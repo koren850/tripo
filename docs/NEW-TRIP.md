@@ -4,7 +4,7 @@ Step by step, for someone who has never used Cloudflare. It takes about a quarte
 Only want to look first? `npm run demo` ([README](../README.md#try-it-on-your-computer-no-account)). The trip is there and you
 want to know how to use it? [GUIDE.md](GUIDE.md).
 
-**Three words.** The *host* runs the site and makes its trips. The *owner* of a trip manages that trip. The first owner
+**Three words.** The *host* runs the site and makes its trips. The app calls them the *admin*. The *owner* of a trip manages that trip. The first owner
 is usually the host, but doesn't have to be. A *passkey* is your fingerprint, face or PIN used instead of a password.
 
 ## 1. Put the site online (once)
@@ -20,8 +20,8 @@ and a GitHub account, and no command line.
 
 **B. From your computer.** You need a Cloudflare account, [Node.js](https://nodejs.org) 22.19 or newer, and git.
 ```sh
-git clone https://github.com/koren850/tripopotamus.git
-cd tripopotamus
+git clone https://github.com/koren850/tripo.git
+cd tripo
 npm run setup
 ```
 (Terminal? On a Mac the app *Terminal*, on Windows *Command Prompt*.) What it does, one after another:
@@ -61,7 +61,7 @@ to it: bookmark it.
 <p align="center"><sub>From the setup secret to your first trip</sub></p>
 
 **Make a second passkey,** on another device, so that a lost phone doesn't lock you out: on the page with all your trips, at
-the end, **Passkeys and log of this site** → **Add a passkey…**. The setup secret has done its work: it opens nothing any more.
+the top, **Admin** → **Add a passkey…**. The setup secret has done its work: it opens nothing any more.
 
 ## 3. Make the trip
 <p align="center">
@@ -126,7 +126,7 @@ The list of first steps in the app leads you through it. Each is a section with 
 | "This browser doesn’t keep the sign-in" | Allow cookies for the site, or open the link in another browser. It still works |
 | The icon on an iPhone asks for a code | In the browser: **⋯** → **People** → **Show a code** |
 | "You’re signed in on as many devices as allowed" | Sign out an old one under **People**, or ask the owner to allow one more |
-| An owner lost every passkey | Another owner makes them a new invitation. No other owner? The host does: [the trip's menu](GUIDE.md#archive-delete-help-an-owner), **The owner can’t get in** |
+| An owner lost every passkey | Another owner makes them a new invitation. No other owner? The host does: [the trip's menu](GUIDE.md#archive-delete-help-an-owner), **Let the owner back in** |
 | The host lost every passkey | [Set a new setup secret](#a-new-setup-secret), then use it on `/setup`. The new passkey replaces all older ones |
 
 ### In a trip
@@ -136,7 +136,7 @@ The list of first steps in the app leads you through it. Each is a section with 
 | "1 change not saved" | Someone changed the same text, or you may no longer edit. Press it. Your version is kept there: copy it, or press **Use mine instead** |
 | "Someone else changed this while you were editing" | Two owners changed the same setting. Nothing was overwritten: choose **Save mine** or **Take theirs** |
 | **This trip isn’t complete yet** | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses **Start with an empty trip** ([more](OPERATIONS.md#backups)) |
-| "This trip has no space left" | An owner makes room: **Settings** → **Numbers and storage** → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
+| "This trip has no space left" | An owner makes room: **Settings** → **Stats and storage** → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |
 | Everything stops with an error until the next day | The free plan's daily limit was reached ([limits](OPERATIONS.md#free-plan-limits)). It starts again at 00:00 UTC. Phones go on with their own copy |
 | Parts of the app are in English | Those texts are not translated yet: [Languages](HOW-TO.md#languages) |
 

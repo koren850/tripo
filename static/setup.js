@@ -95,7 +95,7 @@ function tripRow(trip) {
     return row;
   }
   const link = document.createElement("a");
-  link.href = address;
+  link.href = `/#open/${trip.id}`; // (the host may not be in it: web/src/ui/home/Visit.tsx)
   link.textContent = trip.name;
 
   const consequence = document.createElement("p");
@@ -124,8 +124,17 @@ async function askWhoIAm() {
     return null;
   }
 }
+/** What the app's home page remembers of who is the host here (web/src/ui/home/remembered.ts) may be over: it asks anew. */
+function forgetHome() {
+  try {
+    localStorage.removeItem("tm.home");
+  } catch {
+    /* no storage */
+  }
+}
 /** Show the section that fits, with the trips when the host is in. */
 async function show() {
+  forgetHome();
   const me = await askWhoIAm();
   const isIn = !!me && !me.passkey;
   // Before anything is shown, because the main button says "first trip" or not. Without the list the rest still works.
@@ -144,7 +153,7 @@ async function show() {
   byId("home").hidden = !isIn;
   if (!isIn) return;
   const isNew = !listFailed && trips.length === 0;
-  if (!isNew) byId("title").textContent = "Host"; // no longer "Set up your site"
+  if (!isNew) byId("title").textContent = "Admin"; // no longer "Set up your site"
   byId("first").hidden = !isNew;
   byId("newTrip").textContent = isNew ? "Make your first trip" : "New trip";
   byId("trips").replaceChildren(...trips.map(tripRow));
@@ -181,6 +190,7 @@ when(byId("new"), "submit", async () => {
 });
 when(byId("out"), "click", async () => {
   await api("DELETE", "/api/host");
+  forgetHome();
   location.reload(); // the page may be from before the setup secret was used up: then it would still ask for it first
 });
 show().catch((error) => showMessage(error.message));

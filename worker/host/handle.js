@@ -4,6 +4,7 @@
 //   sign-in.js    without a session: the setup secret, an "add this phone" code, a passkey alone
 //   passkeys.js   what this session may do, and the host's passkeys
 //   trips.js      the list of trips, making one, archiving and deleting, an owner's new invitation
+//   visits.js     opening a trip as the host, and joining one
 //   sessions.js   which device is signed in as the host
 // What each takes and answers: docs/API.md, "Routes of the site". The rules: docs/CONTRACTS.md, "Signing in".
 import { isFresh } from "../../lib/schema.js";
@@ -14,6 +15,7 @@ import * as passkeys from "./passkeys.js";
 import { renewCookie, sessionReader, touch } from "./sessions.js";
 import * as signIn from "./sign-in.js";
 import * as trips from "./trips.js";
+import * as visits from "./visits.js";
 /**
  * @typedef {import("../registry.js").Registry} Registry
  * @typedef {import("./sessions.js").HostSession} HostSession
@@ -29,8 +31,8 @@ const needing = (need, routes) => Object.fromEntries(Object.entries(routes).map(
 export const ROUTES = table(
   needing(NEEDS.nothing, signIn.routes),
   needing(NEEDS.session, passkeys.sessionRoutes),
-  needing(NEEDS.passkey, { ...passkeys.routes, ...trips.routes }),
-  needing(NEEDS.freshPasskey, { ...passkeys.freshRoutes, ...trips.freshRoutes }),
+  needing(NEEDS.passkey, { ...passkeys.routes, ...trips.routes, ...visits.routes }),
+  needing(NEEDS.freshPasskey, { ...passkeys.freshRoutes, ...trips.freshRoutes, ...visits.freshRoutes }),
 );
 const MAX_BODY = 20_000; // bytes
 

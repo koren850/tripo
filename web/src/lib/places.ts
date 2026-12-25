@@ -1,7 +1,7 @@
 // Places: their shape, categories (names shared with the server in lib/shared.js, icons here), the trip's own fields, the
 // quick filters, colours and keywords. Stays, distances, and links with photos have files of their own (stays.ts,
 // distance.ts, links.ts); this one passes them on, so that a screen needs only one import.
-import { t, tk, lang } from "../i18n";
+import { t, tk, lang, locale } from "../i18n";
 import {
   BUILT_IN_QUICK,
   isEmoji,
@@ -279,7 +279,7 @@ export const optionLabel = (f: TripField, key: string) => {
 export const fieldText = (f: TripField, value: unknown) => {
   if (value == null || value === "") return "";
   if (f.type === "number" && typeof value === "number")
-    return `${Number(value.toFixed(2)).toLocaleString(lang())}${f.unit ? " " + f.unit : ""}`;
+    return `${Number(value.toFixed(2)).toLocaleString(locale())}${f.unit ? " " + f.unit : ""}`;
   if (f.type === "yesno") return value ? t("Yes") : t("No");
   if (f.type === "choice") return optionLabel(f, String(value));
   return String(value);
@@ -321,13 +321,22 @@ export type TripFilter = {
   field?: FieldRule;
   tr?: Record<string, string>;
 };
+/** The drawings of the app's own quick filters (ui/icons.tsx). The trip's own have the emoji that somebody chose. */
+type QuickIcon = "leaf" | "umbrella" | "tag" | "quiet";
 /** A quick filter: a chip that shows only the places that pass its test. own: the trip's own one. */
-export type Quick = { key: string; emoji: string; label: string; test: (p: Place) => boolean; own?: TripFilter };
+export type Quick = {
+  key: string;
+  emoji: string;
+  icon?: QuickIcon;
+  label: string;
+  test: (p: Place) => boolean;
+  own?: TripFilter;
+};
 const BUILT_IN: Quick[] = [
-  { key: "veg", emoji: "🌱", label: tk("Vegetarian"), test: vegOk },
-  { key: "indoor", emoji: "☔", label: tk("Indoor"), test: isIndoor },
-  { key: "free", emoji: "🆓", label: tk("Free"), test: isFree },
-  { key: "calm", emoji: "🤫", label: tk("Not crowded"), test: notCrowded },
+  { key: "veg", emoji: "", icon: "leaf", label: tk("Vegetarian"), test: vegOk },
+  { key: "indoor", emoji: "", icon: "umbrella", label: tk("Indoor"), test: isIndoor },
+  { key: "free", emoji: "", icon: "tag", label: tk("Free"), test: isFree },
+  { key: "calm", emoji: "", icon: "quiet", label: tk("Not crowded"), test: notCrowded },
 ];
 const ownFilter = (filter: TripFilter): Quick => {
   const { key, emoji, label, field } = filter;

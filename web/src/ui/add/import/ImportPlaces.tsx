@@ -5,7 +5,7 @@ import { useApp } from "../../../data/store";
 import { db, rawTripConfig } from "../../../data/sync";
 import { lang, t as tt, tk, useT } from "../../../i18n";
 import { ImportError, readPlaces } from "../../../lib/importers";
-import { firstCategory } from "../formValues";
+import { categoryForFile } from "../formValues";
 import { usePage, type Open } from "../page";
 import { FieldWrong } from "../parts";
 import { newImport, plan, toSave, type Cat } from "../plan";
@@ -144,7 +144,7 @@ export default function ImportPlaces() {
       const { cat, places } = useApp.getState();
       if (!here.current) return; // left meanwhile
       if (!got.places.length) throw new ImportError("empty");
-      const planned = plan(got.places, places, firstCategory("", cat));
+      const planned = plan(got.places, places, categoryForFile(cat));
       setCats(planned.cats);
       setOpen({ ...got, file: file.name, rows: planned.rows, count: planned.count });
     } catch (e) {

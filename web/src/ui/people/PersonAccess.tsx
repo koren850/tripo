@@ -27,7 +27,7 @@ export function Devices({
   if (!devices.length) return null;
   return (
     <>
-      <h4>{t("Devices: {n} of {max}", { n: devices.length, max: p.max_devices ?? LIMITS.devices.default })}</h4>
+      <h3>{t("Devices: {n} of {max}", { n: devices.length, max: p.max_devices ?? LIMITS.devices.default })}</h3>
       <ul className="devs">
         {devices.map((device) => {
           const here = online.includes(device.id);
@@ -92,7 +92,7 @@ export function Invitation({
   };
   return (
     <>
-      <h4>{t("Invitation")}</h4>
+      <h3>{t("Invitation")}</h3>
       <p className="small">{state()}</p>
       {asking ? (
         <InvitationForm p={p} busy={busy} from={from} {...form} />
@@ -122,6 +122,7 @@ type FormProps = {
   onKeepRole: () => void; // they are not to be an owner after all
   onCancel: () => void;
 };
+/** Asks how long a new invitation is to work, before it is made. */
 function InvitationForm({ p, busy, from, validFor, onValidFor, onMake, onKeepRole, onCancel }: FormProps) {
   const t = useT();
   const offered = p.role !== "owner" && !!p.owner_until; // also after the time ran out, an invitation makes them an owner

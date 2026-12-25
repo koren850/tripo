@@ -277,6 +277,7 @@ const PLACES = [
   ],
 ];
 
+/** The invented hike: its people, places and trip info. */
 export const HIKE = {
   people: PEOPLE.filter(([id]) => ALL.includes(id)),
   places: PLACES,

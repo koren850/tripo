@@ -65,6 +65,134 @@ await d.p.evaluate(() => {
   document.documentElement.dir = "ltr";
 });
 
+// The mouse shows which pin and which card belong together, and nothing jumps or is drawn again for it
+await d.p.setViewportSize({ width: 1280, height: 800 });
+await d.p.mouse.move(700, 790);
+await sleep(300);
+const lifted = () => d.p.evaluate(() => document.querySelector(".pin.lift")?.getAttribute("data-pin") ?? "");
+// (the first card whose pin stands free: the nearest place may lie under the mark of the stay)
+const first = await d.p.evaluate(() => {
+  const pins = /** @type {any} */ (window).__pinPts();
+  const ids = [...document.querySelectorAll("#scroll .card[data-id]")].map((el) => /** @type {any} */ (el).dataset.id);
+  return ids.find((id) => {
+    const pin = pins.find((p) => p.id === id);
+    if (!pin || document.elementFromPoint(pin.x, pin.y)?.closest(".leaflet-marker-icon")) return false;
+    return pins.every((p) => p === pin || Math.hypot(p.x - pin.x, p.y - pin.y) > 30);
+  });
+});
+const card = `#scroll .card[data-id="${first}"]`;
+const view = () => d.p.evaluate(() => JSON.stringify(/** @type {any} */ (window).__map.getCenter()));
+const before = await view();
+const name = await d.text(`${card} h3`);
+await d.p.evaluate(() => {
+  const w = /** @type {any} */ (window);
+  w.__drawn = 0;
+  const watch = new MutationObserver((all) => {
+    w.__drawn += all.length;
+  });
+  watch.observe(/** @type {any} */ (document.querySelector("#scroll")), { childList: true, subtree: true });
+});
+await d.p.hover(card);
+ok(
+  "the mouse on a card lifts its pin",
+  await d.until((id) => !!document.querySelector(`.pin.lift[data-pin="${id}"]`), first),
+);
+ok("and names it", (await d.text(".pintip")) === name, await d.text(".pintip"));
+ok("the map stays where it is", (await view()) === before);
+await d.p.mouse.move(700, 790);
+ok("away from it, the pin is as before", await d.gone(".pin.lift"));
+const at = await d.p.evaluate((id) => {
+  const w = /** @type {any} */ (window);
+  const spot = w.__pinPts().find((pin) => pin.id === id);
+  return spot && [spot.x, spot.y];
+}, first);
+await d.p.mouse.move(at[0], at[1]);
+ok("the mouse on a pin tints its card", await d.has(`${card}.pointed`));
+ok("and only that one", (await d.count(".card.pointed")) === 1 && (await lifted()) === first);
+await d.p.mouse.move(700, 790);
+ok("away from it, the card is as before", await d.gone(".card.pointed"));
+ok("the list was not drawn again", (await d.p.evaluate(() => /** @type {any} */ (window).__drawn)) === 0);
+await d.p.focus("#sortBtn, #sortNear");
+await d.p.keyboard.press("Tab");
+for (let i = 0; i < 6 && !(await d.count(".card:focus")); i++) await d.p.keyboard.press("Tab");
+ok("the Tab key on a card lifts its pin too", await d.has(".pin.lift"));
+
+// What the panel has instead of a row for the handle, and what a button with only an icon is
+const box = (s) =>
+  d.p.evaluate((s) => {
+    const { top, bottom, left, right, width, height } = /** @type {any} */ (
+      document.querySelector(s)
+    ).getBoundingClientRect();
+    return { top, bottom, left, right, width, height };
+  }, s);
+const [live, menu] = [await box(".sheethead .livedot"), await box("#menuBtn")];
+ok("“Live” stands in the row of the title", live.top >= menu.top && live.bottom <= menu.bottom, JSON.stringify(live));
+ok("no empty row over it", (await box("#sheethead")).top - (await box("#sheet")).top < 2);
+const over = ["#sOpen", "#fOpen", "#zoomIn", "#zoomOut", "#locBtn", "#addBtn"];
+const boxes = await Promise.all(over.map(box));
+ok(
+  "all buttons over the map are 44 px high, and those on the right stand in one line",
+  boxes.every((b) => b.height === 44) && new Set(boxes.slice(4).map((b) => b.right)).size === 1,
+  JSON.stringify(boxes.map((b) => [b.width, b.height, b.right])),
+);
+const [search, chip] = [boxes[0], await box("#chips .chip")];
+ok("the chips are in line with the search", search.top === chip.top && search.bottom === chip.bottom);
+const untitled = () =>
+  d.p.evaluate(() =>
+    [...document.querySelectorAll("button[aria-label]:not([aria-hidden])")]
+      .filter((b) => !(b.textContent || "").trim() && !(/** @type {any} */ (b).title) && b.id !== "handle")
+      .map((b) => b.outerHTML.slice(0, 80)),
+  );
+ok("every button with only an icon has a tooltip", !(await untitled()).length, (await untitled()).join());
+
+// "/" goes to the search, but is a letter where something is typed
+await d.p.keyboard.press("/");
+ok("“/” goes to the search", (await focused("#tq")) && (await d.p.inputValue("#tq")) === "");
+await d.p.keyboard.type("a/b");
+ok("in a field it is a letter", (await d.p.inputValue("#tq")) === "a/b");
+await d.p.keyboard.press("Escape");
+await d.gone(".top.searching");
+
+// In the dark: white drawings on the categories' colours as on the pins (a stay is the other way round), readable dots
+await d.p.emulateMedia({ colorScheme: "dark" });
+await d.p.click("#addBtn");
+await d.has(".catpick");
+const drawings = await d.p.evaluate(() =>
+  [...document.querySelectorAll(".catpick label")].map((l) => [
+    /** @type {any} */ (l.querySelector("input")).value,
+    getComputedStyle(/** @type {any} */ (l.querySelector(".ci"))).color,
+  ]),
+);
+ok(
+  "dark: the drawings of the categories are white, that of a stay is not",
+  drawings.every(([key, color]) => (color === "rgb(255, 255, 255)") === (key !== "stay")),
+  JSON.stringify(drawings),
+);
+ok(
+  "what folds has the app's arrow",
+  await d.p.evaluate(() => {
+    const summary = /** @type {any} */ (document.querySelector("details.more summary"));
+    return getComputedStyle(summary).listStyleType === "none" && getComputedStyle(summary, "::after").width === "8px";
+  }),
+);
+await d.p.click(".back");
+await d.has("#menuBtn");
+ok(
+  "dark: the dots of the categories are lighter",
+  await d.p.evaluate(() => {
+    const dot = /** @type {any} */ (document.querySelector("#chips .chip i"));
+    return getComputedStyle(dot).backgroundImage.includes("rgba(255, 255, 255, 0.25)");
+  }),
+);
+await d.p.emulateMedia({ colorScheme: "light" });
+await d.click("#menuBtn");
+await d.click("#menuPeople");
+await d.has(".prow .achip");
+const [row, who] = [await box(".prow"), await box(".prow .achip")];
+ok("a person's name stands at the top of the card", who.top - row.top < 14, String(who.top - row.top));
+await d.p.click(".back");
+await d.has("#menuBtn");
+
 // A narrow window with a mouse has the drawer of a phone: the wheel gets to the end of the list and of a place
 await d.p.setViewportSize({ width: 720, height: 780 });
 for (const [what, last] of [
@@ -132,11 +260,18 @@ await d.p.evaluate(() => {
 });
 await answer(401, "unauthorized", true);
 await d.click("#tMust");
-ok("signed out: a page says so", await d.has(".getinpage"));
+ok("signed out from elsewhere: a page says so", await d.has(".getinpage"));
+ok(
+  "and what to do",
+  /no longer have access.*Ask the trip’s owner for a new invitation/s.test(await d.text(".getinpage")),
+);
 ok("its heading has the focus", await focused("h1"));
 ok("and names the tab", (await d.p.title()) === (await d.text("h1")));
 ok("nothing of the trip is behind it", (await d.count("#map, #sheet")) === 0);
 await d.p.keyboard.press("Tab");
-ok("the next stop is the field for the code", await focused("#incode"));
+ok("the next stop is the other ways in, folded", await focused(".waycard summary"));
+await d.p.keyboard.press("Enter");
+await d.p.keyboard.press("Tab");
+ok("opened, the field for the code", await focused("#incode"));
 await sleep(400); // (a zoom takes a quarter of a second)
 await done();

@@ -72,7 +72,7 @@ In the browser the owner will use, on a device with a fingerprint, face or PIN:
    your first trip**: that one asks for no page address and gives no invitation.)
 3. Open that link in the same browser, press **Join**, then **Create my passkey**: until she has one, Anna can only
    look.
-4. The **⋯** button at the top of the list → **Settings → Bring in a trip → From a computer's command line → Make an
+4. The **⋯** button at the top of the list → **Settings → Import a trip → From a computer's command line → Make an
    import key**, and copy it. (`scripts/import-token.console.js`, pasted into the browser's console on `<site>/setup`,
    does the same without the app.)
 5. Save it without showing it:

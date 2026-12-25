@@ -5,7 +5,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { STATUSES, fail, parseToken } from "../../lib/schema.js";
 import { DAY_MS } from "../../lib/util.js";
-import { authenticate, renewCookie, signInWithCode, signInWithPasskey } from "../auth.js";
+import { authenticate, deviceSession, renewCookie, signInWithCode, signInWithPasskey } from "../auth.js";
 import { answer, refuse } from "../http.js";
 import { join } from "../join.js";
 import { mcp } from "../mcp/server.js";
@@ -30,8 +30,10 @@ import { HOST, purgeAccess } from "./access-log.js";
 import { doDb, getMeta, lockedBecause, setMeta } from "./db.js";
 import { LiveSockets } from "./live-sockets.js";
 import { createTrip, openTrip } from "./migrations.js";
-import { firstOwner, ownerInvite } from "./invites.js";
+import { addOwner, ownerInvite } from "./invites.js";
+import { isHost } from "./people.js";
 import { RATES, Rates } from "./rates.js";
+import { deviceName, endOldHostVisits, endSessions, openHostVisit } from "./sessions.js";
 import { purgeOps, read, write } from "./store.js";
 
 /**
@@ -40,7 +42,7 @@ import { purgeOps, read, write } from "./store.js";
  * @typedef {import("../../lib/schema.js").Failure} Failure
  */
 /** What a trip says about itself to a device that is signed in: for the list of trips on its home screen.
- *  @typedef {{id: string, status: string, name: string, renew: boolean, city?: string, start?: string, end?: string, color?: string, preset?: string, local?: object, role?: string, person?: string}} Card */
+ *  @typedef {{id: string, status: string, name: string, renew: boolean, city?: string, start?: string, end?: string, color?: string, preset?: string, local?: object, role?: string, person?: string, visiting?: true}} Card visiting: it is the host, who isn't in the trip */
 
 export { RATES };
 export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
@@ -207,6 +209,8 @@ export class Trip extends DurableObject {
    *  @type {Ctx["broadcast"]} */
   broadcast = (msg, filter) => {
     if (msg.type === "epoch" || (msg.type === "doc" && msg.col === "trip" && msg.id === "config")) this.tellName();
+    // a socket that stayed open asks nobody: before it hears anything, see that it still may
+    if (msg.type !== "kick") this.sockets.kickEnded(endOldHostVisits(this.db, Date.now()));
     this.sockets.broadcast(msg, filter);
   };
   // The runtime calls these three for the sockets that are open.
@@ -248,6 +252,7 @@ export class Trip extends DurableObject {
       local,
       role: actor.role,
       person: actor.name,
+      ...(isHost(actor) ? { visiting: true } : {}),
     };
   }
   /**
@@ -271,7 +276,7 @@ export class Trip extends DurableObject {
       invite = db.tx(() => {
         createTrip(db);
         orUndo(write(db, { actor: host, col: "trip", id: "config", mode: "create", body }));
-        return orUndo(firstOwner(db, { now, name: owner, lang, tokenHash }));
+        return orUndo(addOwner(db, { now, name: owner, lang, tokenHash }));
       });
     } catch (e) {
       if (e.failure) return e.failure;
@@ -302,6 +307,38 @@ export class Trip extends DurableObject {
     if (!this.open()) return fail("not_found");
     if (getMeta(this.db, "status") === "deleted") return fail("trip_deleted");
     const invite = ownerInvite(this.db, { ...o, now: Date.now() });
+    if ("error" in invite) return invite;
+    this.broadcast({ type: "people" });
+    return { person: { id: invite.person?.id, name: invite.person?.name }, expires_at: invite.expires_at };
+  }
+  /**
+   * The host opens this trip without joining it: worker/host/visits.js.
+   * @param {Request} req with the device's cookies @param {{tokenHash: string, passkeyAt: number}} o
+   */
+  async hostVisit(req, { tokenHash, passkeyAt }) {
+    if (!this.open()) return fail("not_found");
+    const { db, tripId } = this;
+    const now = Date.now();
+    const here = await deviceSession(db, req, { tripId, now });
+    if (getMeta(db, "status") === "deleted") return fail("trip_deleted");
+    const device = deviceName(req.headers.get("User-Agent"));
+    return db.tx(() => openHostVisit(db, { here, hash: tokenHash, device, now, passkeyAt }));
+  }
+  /** The host's visits here end, on all their devices. */
+  endHostVisits() {
+    if (!this.open()) return;
+    this.broadcast({ type: "kick", sids: endSessions(this.db, HOST.id, Date.now()) });
+  }
+  /**
+   * The host becomes one of this trip's people, an owner: an invitation for them. The list of people and the history
+   * show it.
+   * @param {{name: unknown, lang?: unknown, tokenHash: string}} o
+   */
+  hostJoins(o) {
+    if (!this.open()) return fail("not_found");
+    const locked = lockedBecause(this.db);
+    if (locked) return fail(locked);
+    const invite = addOwner(this.db, { ...o, now: Date.now() });
     if ("error" in invite) return invite;
     this.broadcast({ type: "people" });
     return { person: { id: invite.person?.id, name: invite.person?.name }, expires_at: invite.expires_at };
@@ -376,6 +413,7 @@ export class Trip extends DurableObject {
       await this.ctx.storage.deleteAll(); // the alarm too
       return;
     }
+    this.broadcast({ type: "kick", sids: endOldHostVisits(db, now) });
     for (const purge of PURGES) {
       try {
         purge(db, now);
