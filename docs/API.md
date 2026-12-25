@@ -54,10 +54,10 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 |---|---|---|
 | `GET /setup` | anyone | The page for the host. It says so when setup is closed |
 | `POST /setup` | the setup secret | `{secret}` → `{ok, passkey: "create"}`, and a session that can only create a host passkey, for 15 minutes. 403 `forbidden` while `SETUP_SECRET` is missing or shorter than 20 characters, and when it has made its passkey already. 401 for a wrong secret |
-| `GET /join/:token` | anyone | The page of an invitation. Changes nothing. A link that no longer works leads (303) to the trip on a device that is in it already |
+| `GET /join/:token` | anyone | The page of an invitation. Changes nothing. A device that is in the trip already goes straight to it (303), also with a group link or a link of their own that no longer works |
 | `POST /join/:token` | who has the invitation | A form: `name` (only for the group link), and the hidden fields of the page. Signs this device in → 303 to `/t/<id>/`, which leads to `/<slug>/`. 400 with the page again when something is wrong with the name, or when [the browser keeps no cookies](CONTRACTS.md#invitations). 413 over 5,000 bytes |
 | `GET /t/:id/` | anyone | 302 to `/<slug>/` with a valid session, otherwise to `/` |
-| `GET /t/:id/manifest.webmanifest` | everyone in the trip | For installing the trip as an app. Its `id` never changes, so a new address is not a second app. It holds the trip's name, so it needs the cookie |
+| `GET /t/:id/manifest.webmanifest` | everyone in the trip | For installing the trip as an app. Its `id` never changes, so a new address is not a second app; its scope is the whole site. (The home page has `/app.webmanifest`.) It holds the trip's name, so it needs the cookie |
 | `GET /api/me/trips` | anyone | The trips of this device: `{trips: [{id, slug, name, status, city, start, end, color, preset, local, role, person, visiting?}]}`. `visiting`: the host looks at it. One that can't answer now is `{id, status: "unavailable"}`. So only a trip that is *missing* from a 200 is a lost sign-in |
 | `GET /api/at/:slug` | who has a session of that trip | `{id, slug, name}`. `slug` is the current address. Everyone else gets 404, also for trips that exist |
 | `POST /api/code` | anyone | `{code}` from *Add a phone* → `{id, slug}` and the session. 401 for a wrong code; 403 `forbidden` when the person has no device left ([the code is used up then](CONTRACTS.md#add-a-phone)). Installed iPhone apps need it, because a link opens in the browser and not in them |

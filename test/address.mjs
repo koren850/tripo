@@ -117,7 +117,7 @@ ok(
     m.name === "Sample trip" &&
     m.id === `/t/${t.id}/` &&
     m.start_url === `/${old}/` &&
-    m.scope === `/${old}/`,
+    m.scope === "/",
   JSON.stringify(m)?.slice(0, 200),
 );
 

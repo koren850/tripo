@@ -242,7 +242,7 @@ test("an address tells a stranger nothing, and an old one still leads to the tri
   const m = await A.owner.get(`/t/${A.id}/manifest.webmanifest`);
   assert.deepEqual(
     [m.body.id, m.body.start_url, m.body.scope, m.body.name],
-    [`/t/${A.id}/`, "/porto-2027/", "/porto-2027/", "Trip A"],
+    [`/t/${A.id}/`, "/porto-2027/", "/", "Trip A"],
   );
   assert.match(m.headers.get("content-type"), /manifest\+json/);
   const both = phone(Object.fromEntries([...A.owner.jar, ...B.owner.jar]));

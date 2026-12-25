@@ -11,6 +11,8 @@ const icon = (size, purpose) => ({
 });
 /**
  * The installed app: its name is the trip's. The id never changes, so a new address is not a second app.
+ * It may show the whole site (scope): the other trips, "Your trips" and an invitation then open inside it, not in a browser
+ * on top. The home page has an app of its own: static/app.webmanifest.
  * @param {{tripId: string, slug?: string, config: any}} trip slug: its address, if it is listed
  */
 export function manifestOf({ tripId, slug, config }) {
@@ -22,7 +24,7 @@ export function manifestOf({ tripId, slug, config }) {
       name,
       short_name: (config.city || name).slice(0, 12),
       start_url: page,
-      scope: page,
+      scope: "/",
       display: "standalone",
       background_color: "#0C6B74",
       theme_color: "#0C6B74",
