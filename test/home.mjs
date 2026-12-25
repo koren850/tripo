@@ -326,6 +326,7 @@ ok(
     !(await H.count("#visiting")) &&
     must(await J.api(J.owner, "GET", "people")).some((p) => p.name === "Hana" && p.role === "owner"),
 );
+await H.has("#addBtn"); // (before that the app doesn't know yet that they may add something)
 await H.click("#menuBtn");
 await H.click("#homeBtn");
 ok(
