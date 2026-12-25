@@ -144,14 +144,16 @@ function pageOf(p, who) {
       p.evaluate(() => [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id)),
     loaded: (n = 100, ms = 60_000) => d.until((n) => document.querySelectorAll("#scroll .card").length >= n, n, ms),
     live: () => d.has(".livedot.on", 30_000),
-    /** From the list; a done place waits folded at its end. */
+    /** From the list; a done place waits folded at its end. Found and pressed in one step: between two, a change that was
+     *  made while the page was closed can arrive and fold the place away. */
     openPlace: async (id) => {
-      await d.until((s) => {
-        if (document.querySelector(s)) return true;
-        /** @type {any} */ (document.querySelector('#doneFold[aria-expanded="false"]'))?.click();
-        return false;
+      const pressed = await d.until((s) => {
+        const card = /** @type {any} */ (document.querySelector(s));
+        const fold = /** @type {any} */ (document.querySelector('#doneFold[aria-expanded="false"]'));
+        (card || fold)?.click();
+        return !!card;
       }, `[data-id="${id}"]`);
-      await d.click(`[data-id="${id}"]`);
+      if (!pressed) throw new Error(`${who}: no ${id} in the list at ${p.url()}`);
       if (!(await d.has(".dtitle"))) throw new Error(`${who}: ${id} didn't open`);
     },
     back: () => p.evaluate(() => /** @type {any} */ (document.querySelector("#back"))?.click()),
