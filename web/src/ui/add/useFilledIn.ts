@@ -1,14 +1,15 @@
 // What a search result, a pasted link, "Here" or a point on the map fills in. It gives way to what the next one says; what
 // the person typed or chose themselves stays.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SUBS } from "../../lib/places";
 import type { Form } from "./formValues";
 import { guessCat } from "./guess";
 import type { Change } from "./usePlaceValues";
 import type { Chosen } from "./useFindPlace";
 
-/** What was filled in last, to tell it from what was typed. catChosen: the person chose the category. */
-export type Filled = { name: string; address: string; catChosen: boolean };
+/** What was filled in last, to tell it from what was typed. catChosen: the person chose the category. catGuessed: the name
+ *  that was typed says which it is. */
+export type Filled = { name: string; address: string; catChosen: boolean; catGuessed?: boolean };
 
 /** The form's fields after a place was chosen, and what of them was filled in. isEdit: the form is for a place that is on
  *  the map already. */
@@ -23,8 +24,17 @@ export function fillIn(form: Form, filled: Filled, chosen: Chosen, isEdit: boole
   if (mayReplace) next.address = now.address = (chosen.address || "").slice(0, 200);
 
   const guess = isEdit || filled.catChosen ? null : guessCat(chosen.tag);
-  if (guess) Object.assign(next, guess);
+  if (guess) {
+    Object.assign(next, guess);
+    now.catGuessed = false; // (known better than by a name)
+  }
   return { form: next, filled: now };
+}
+/** The category that a typed name speaks of ("Café Azul"), while nothing better says which it is. It goes again with the
+ *  name. null: it stays as it is. */
+export function catFromName(form: Form, filled: Filled, name: string) {
+  if (filled.catChosen || (form.cat && !filled.catGuessed)) return null;
+  return guessCat(name) ?? { cat: "", sub: "" };
 }
 
 /** id null: a new place. hasCat: the form was opened for a category that was asked for. */
@@ -41,6 +51,14 @@ export function useFilledIn(form: Form, change: Change, { id, hasCat }: { id: st
     setSpot(chosen.label);
     change({ f: next.form, ll: { lat: chosen.lat, lng: chosen.lng } });
   };
+  // The name may also be there from the start (a search that found nothing).
+  useEffect(() => {
+    if (id) return;
+    const guess = catFromName(latest.current, filled.current, form.name);
+    if (!guess || guess.cat === latest.current.cat) return;
+    filled.current.catGuessed = !!guess.cat;
+    change((now) => ({ f: { ...now.f, ...guess } }));
+  }, [form.name]);
   /** A link gave a name, but no position. */
   const nameIt = (given: string) => {
     if (latest.current.name.trim()) return;

@@ -1,7 +1,7 @@
 // The place form without its looks: what it starts with (the place, or a draft of it), what it holds, checking and saving.
 // NewPlaceForm.tsx, EditPlaceForm.tsx and NotesOnlyForm.tsx show it.
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { useApp } from "../../data/store";
+import { listAgain, useApp } from "../../data/store";
 import { closedNow, db } from "../../data/sync";
 import { lang, useT } from "../../i18n";
 import type { Place } from "../../lib/places";
@@ -31,13 +31,14 @@ function focusOn(input: string) {
 
 /** What the form starts with, worked out once: later changes of the place by others don't change an open form. */
 function useStart(id: string | null) {
+  // (sought: the name of a new place that a search didn't find. Then the open list says nothing about its category.)
   const start = useRef<{ draft: ReturnType<typeof draftOf<Values>>; place: Place; language: string }>(null);
   if (!start.current) {
-    const { places, formCat, cat } = useApp.getState();
+    const { places, formCat, formName: sought, cat } = useApp.getState();
     const draft = draftOf<Values>(id);
     start.current = {
       draft,
-      place: draft?.start || (id ? { ...places.get(id)! } : blankPlace(formCat, cat)),
+      place: draft?.start || (id ? { ...places.get(id)! } : blankPlace(formCat, sought ? "" : cat, sought)),
       // The language of the texts in the form: that of its draft, or of the app when it was opened. Another one chosen since
       // (also on another device) must not turn what is here into a translation, or a translation into the original.
       language: draft?.lang || lang(),
@@ -58,7 +59,13 @@ export function usePlaceForm(id: string | null) {
   const { draft, place: start, language } = useStart(id);
   const opened = useRef(formValues(start, id, language)).current; // what the form held when it was opened
   const { values, change, onField } = usePlaceValues(
-    draft ? { ...opened, ...draft.values, f: { ...opened.f, ...draft.values.f } } : opened,
+    draft
+      ? {
+          ...opened,
+          ...draft.values,
+          f: { ...opened.f, ...draft.values.f, name: draft.values.f.name || opened.f.name },
+        }
+      : opened,
   );
   const { f: form, ll: position } = values;
 
@@ -93,15 +100,15 @@ export function usePlaceForm(id: string | null) {
     const isEmpty = !Object.keys(patch).length;
     if (!isEmpty && !db.patchPlace(placeId, patch, start)) return; // not allowed (any more), and said so: the form stays
     settle();
-    if (refused) useApp.setState({ view: "list", sel: null, picking: null });
+    if (refused) useApp.setState(listAgain);
     else closeForm(placeId);
     if (isEmpty) toast(t("No changes"));
     else toast(refused ? t("A change couldn’t be saved.") : t("Saved"));
   };
   const saveNew = () => {
     const newId = "u-" + crypto.randomUUID();
-    const note = t("Added by us, not verified yet.");
-    if (!db.createPlace(newId, buildNewPlace({ start, opened, now: values, language, note }))) return;
+    const by = useApp.getState().meId;
+    if (!db.createPlace(newId, buildNewPlace({ start, opened, now: values, language, by }))) return;
     settle();
     closeForm(newId);
     toast(position ? t("Saved") : t("Saved. Add a pin so it shows on the map"));

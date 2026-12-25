@@ -1,6 +1,6 @@
 // The one thing a card says about a place besides what and where it is: what matters most for going there.
 import type { Place } from "../../lib/places";
-import { tk } from "../../i18n";
+import { t, tk } from "../../i18n";
 
 /** The one thing a card says about a place's state. */
 export type Status = { key: "done" | "closed" | "book" | "booked" | "check"; label: string; cls: string };
@@ -11,13 +11,17 @@ const ALL: Record<Status["key"], [label: string, cls: string]> = {
   booked: [tk("Booked"), "b-booked"],
   check: [tk("Double-check"), "b-check"],
 };
+const BY_HAND = tk("Added by us, not verified yet.");
+/** Whether something about this place is said not to be confirmed. What people added themselves is not doubted: older
+ *  versions of the app wrote that on each of them, in the language of whoever added it. */
+export const needsCheck = (p: Place) => p.status === "check" && p.note !== BY_HAND && p.note !== t(BY_HAND);
 /** Which one matters most: done, then closed, booked, to book, to check. */
 function mostImportant(p: Place): Status["key"] | null {
   if (p.done) return "done";
   if (p.status === "closed") return "closed";
   if (p.booked) return "booked";
   if (p.book) return "book";
-  return p.status === "check" ? "check" : null;
+  return needsCheck(p) ? "check" : null;
 }
 /** What the card of this place says, if anything. */
 export function statusOf(p: Place): Status | null {

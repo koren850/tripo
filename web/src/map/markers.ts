@@ -17,14 +17,17 @@ export const press = (marker: L.Marker, open: () => void) => {
 };
 /** A marker that opens something: by a tap (`onTap`, if that does more than open it), and by Enter or the space bar once the
  *  Tab key is on it. (Leaflet itself makes it a stop for the Tab key, but no button.) */
-export function opens(marker: L.Marker, open: () => void, onTap = open) {
-  marker.on("click", () => press(marker, onTap));
+export function opens(marker: L.Marker, open: () => void, onTap: (e: L.LeafletMouseEvent) => void = open) {
+  marker.on("click", (e) => press(marker, () => onTap(e)));
   marker.getElement()?.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     if (!e.repeat) press(marker, open);
   });
 }
+
+/** Zoomed out further than this, pins and houses are small: a whole city shows then. */
+export const FAR_BELOW = 15;
 
 /** Things nearer than this to each other, in pixels, count as lying on one spot: a tap can't tell them apart. */
 export const ONE_SPOT = 14;

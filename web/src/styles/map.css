@@ -308,6 +308,30 @@ html[dir="rtl"] :is(.offbtn, .offpanel) {
   height: 18px;
   color: var(--base);
 }
+/* a whole city shows: smaller, so that the places around it do too. (In the middle of the same box, and as much to hit) */
+#map.far .home {
+  width: 28px;
+  height: 28px;
+  margin: 7px;
+  border-width: 2px;
+}
+#map.far .home.fam {
+  width: 26px;
+  height: 26px;
+  margin: 5px;
+}
+#map.far .home svg {
+  width: 16px;
+  height: 16px;
+}
+#map.far .home.mine {
+  box-shadow:
+    0 0 0 2px var(--base),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+#map.far .home::after {
+  inset: -11px;
+}
 .stayl {
   position: absolute;
   left: 50%;

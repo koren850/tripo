@@ -12,6 +12,10 @@
 .top > * {
   pointer-events: auto;
 }
+/* a form, the settings or another screen is open (ui/list/TopBar.tsx) */
+.top.away {
+  visibility: hidden;
+}
 
 /* the row over the map: buttons, chips, and the search box in their place while searching */
 .bar {
@@ -33,6 +37,9 @@
   place-items: center;
   cursor: pointer;
   padding: 0;
+}
+.sbtn[hidden] {
+  display: none;
 }
 .sbtn svg {
   width: 18px;
@@ -818,6 +825,9 @@ img.came {
   flex-direction: column;
   gap: var(--s-2);
   margin: 0 0 var(--s-2);
+}
+.meetrow > span {
+  display: block;
 }
 .meetrow {
   display: block;

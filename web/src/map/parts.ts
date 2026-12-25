@@ -7,7 +7,9 @@ import type { PinLayer } from "./pinLayer";
 export type Pin = { id: string; place: Place; at: L.LatLng };
 /** What always shows and keeps its place free of pins: stays, the open place, "meet here" pins. dy: from the spot to the
  *  middle of the round thing drawn there. label: the width of the name beside it, whose top is labelY from the spot. */
-export type Fixed = { at: L.LatLng; r: number; dy: number; label?: number; labelY?: number };
+export type Fixed = Round & { at: L.LatLng; dy: number; label?: number; far?: Round };
+/** far: the same when zoomed out (FAR_BELOW), where it is drawn smaller. */
+type Round = { r: number; labelY?: number };
 
 /** The pins and the fixed things are replaced as a whole, never changed: pinLayer.ts compares the lists themselves. */
 export type MapParts = {
@@ -18,7 +20,8 @@ export type MapParts = {
   fixed: Fixed[]; // stays and the open place
   meetFixed: Fixed[]; // "meet here" pins
   movedByHand: boolean; // from then on only what the person does moves the map
+  moves: number; // how often the person has moved it, to see whether they did since a place was opened
 };
 /** The parts before there is a map. */
 export const noParts = () =>
-  ({ pins: [], sought: false, fixed: [], meetFixed: [], movedByHand: false }) as unknown as MapParts;
+  ({ pins: [], sought: false, fixed: [], meetFixed: [], movedByHand: false, moves: 0 }) as unknown as MapParts;

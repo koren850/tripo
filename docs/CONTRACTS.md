@@ -121,7 +121,7 @@ The table is `PLACE_FIELDS` in `lib/place-fields.js`. The checks and the connect
 | `bookPri` | whole number, 1 to 9 | How urgent the booking is: 1 is now, 4 is optional |
 | `bookHow` | text, 1,000 | **Translated.** Where and when to book |
 | `bookUrl` | text, 2,000 | The page to book on |
-| `by` | text, 40 | `assistant` when an assistant suggested it |
+| `by` | text, 40 | `assistant` when an assistant suggested it; the id of the person who added it by hand |
 | `why` | text, 1,000 | **Translated.** Why it fits this group |
 | `whyFrom` | text, 500 | **Translated.** Where it was found |
 | `tags` | list, up to 40: text, 40 | Keywords, for the search and the quick filters |

@@ -314,6 +314,10 @@
   flex-wrap: wrap;
   gap: var(--s-2);
 }
+/* what is missing: on a line of its own */
+.catpick > div {
+  flex: 0 0 100%;
+}
 .form .catpick label {
   position: relative;
   flex-direction: row;

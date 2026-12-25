@@ -1,7 +1,7 @@
 // Pins and dots on the map (web/src/map/declutter.ts): who keeps the pin, what is never covered, and what a tap hits.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { REACH, arrange, hit, importance } from "../../web/src/map/declutter.ts";
+import { REACH, arrange, hit, importance, nearer } from "../../web/src/map/declutter.ts";
 
 const spot = (x, y, size = 30) => ({ x, y, size });
 const dots = (marks) => marks.map((m) => m.dot);
@@ -98,6 +98,15 @@ test("every pin, and every dot that is not on another one, opens its own place",
   });
   assert.ok(lone > 20);
   assert.equal(own, lone);
+});
+test("beside a house, the place that is nearer to the finger than the middle of the house", () => {
+  const m = arrange([spot(100, 100), spot(200, 200)], [{ x: 100, y: 100, r: 24 }]);
+  assert.ok(m[0].dot);
+  const { x, y } = m[0];
+  const than = (px, py) => Math.hypot(px - 100, py - 100);
+  assert.equal(nearer(m, x, y, than(x, y)), 0, "right on it");
+  assert.equal(nearer(m, 100, 100, 0), -1, "the middle of the house is the house");
+  assert.equal(nearer(m, x, y + REACH + 1, 99), -1, "out of reach");
 });
 test("1,000 places are quick", () => {
   const spots = crowd(1000);

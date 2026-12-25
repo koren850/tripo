@@ -18,6 +18,8 @@ import {
 } from "../../lib/places";
 
 type Doc = Record<string, unknown>;
+/** The longest `by` that the server takes (PLACE_FIELDS in lib/place-fields.js). */
+const BY_MAX = 40;
 
 /** The texts of a place (all in TR_FIELDS). Editing them in another language than the place was written in saves a translation. */
 const TEXTS = ["name", "about", "hours", "tips", "notes", "bookHow"] as const;
@@ -25,18 +27,23 @@ const TEXTS = ["name", "about", "hours", "tips", "notes", "bookHow"] as const;
 /** The language a place was written in. */
 export const languageOf = (place: Place) => place.srcLang || "en";
 
-/** The category that new places start in. asked: the one the form was opened for ("": none), also a stay. open: that of the
- *  open list, never a stay. */
+/** The trip's categories for places, without the stays. */
+const placeCategories = () => Object.keys(CATS).filter((key) => key !== "stay");
+/** The category that new places start in, or "" when nothing says which: then it has to be chosen. asked: the one the form
+ *  was opened for ("": none), also a stay. open: that of the open list, never a stay. */
 export function firstCategory(asked: string, open: string) {
   if (asked && Object.hasOwn(CATS, asked)) return asked;
-  if (Object.hasOwn(CATS, open) && open !== "stay") return open;
-  return Object.keys(CATS).find((key) => key !== "stay") || "stay";
+  const all = placeCategories();
+  if (all.includes(open)) return open;
+  return all.length === 1 ? all[0] : ""; // (the only one there is)
 }
+/** The same for the places of a file, which all need one: else the trip's first. */
+export const categoryForFile = (open: string) => firstCategory("", open) || placeCategories()[0] || "stay";
 
 /** The place that the form for a new one starts from. asked, open: see firstCategory. */
-export const blankPlace = (asked: string, open: string): Place => ({
+export const blankPlace = (asked: string, open: string, name = ""): Place => ({
   cat: firstCategory(asked, open),
-  name: "",
+  name,
   address: "",
   about: "",
   tips: "",
@@ -261,19 +268,20 @@ export function buildPatch({
   return Object.assign(patch, listChanges(listsOf(start, opened, now)));
 }
 
-/** The document of a new place, without what is empty. note: said on it until someone has checked it (not on a stay). */
+/** The document of a new place, without what is empty. by: the id of the person who adds it, which its page names
+ *  (ui/detail/parts.tsx). */
 export function buildNewPlace({
   start,
   opened,
   now,
   language,
-  note,
+  by,
 }: {
   start: Place;
   opened: Values;
   now: Values;
   language: string;
-  note: string;
+  by: string | null;
 }): Doc {
   const { texts, body, own } = toSave(now, null);
   const isStay = now.f.cat === "stay";
@@ -286,8 +294,8 @@ export function buildNewPlace({
     ...(Object.keys(filled).length ? { extra: filled } : {}),
     ...(language !== "en" ? { srcLang: language } : {}),
     order: Date.now(),
-    status: isStay ? "ok" : "check",
-    note: isStay ? "" : note,
+    ...(isStay ? { status: "ok" } : {}),
+    by: by && by.length <= BY_MAX ? by : "",
   };
   return Object.fromEntries(Object.entries(all).filter(([, value]) => orNull(value) !== null));
 }

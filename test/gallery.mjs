@@ -225,6 +225,7 @@ ok("a photo is no strip on a wide screen", Math.abs((await shape()) - 1.6) < 0.0
 /* ---------- right to left ---------- */
 must(await t.api(t.owner, "POST", "admin/strings", { lang: "he", name: "עברית", strings: { Trip: "טיול" } }));
 await L.api("POST", "me", { lang: "he" });
+await L.toList();
 await L.p.reload();
 await L.until(() => document.documentElement.dir === "rtl");
 await L.loaded();

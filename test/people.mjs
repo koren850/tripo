@@ -134,6 +134,7 @@ await vera.locator(".devs button").first().click();
 ok("a signed-out phone is cut off at once", await isOut(V, 15_000));
 ok("a signed-out phone is cut off on the server too", (await asVera("GET", "docs")).status() === 401);
 ok("the trip is gone from a signed-out phone", await V.until(() => !document.querySelector("#scroll .card")));
+ok("the address no longer names the place that was open", await V.until(() => !location.hash), V.p.url());
 
 // A new invitation ends the one before it.
 const first = must(await t.api(t.owner, "POST", "invites", { person: (await named("Vera")).id })).join;

@@ -245,7 +245,7 @@ await A.openPlace("tasca");
 await follow(A, "#place/pastelaria");
 ok(
   "a link opens its place over another one",
-  (await A.says(".dtitle", "Pastelaria", 5000)) && new URL(A.p.url()).hash === "",
+  (await A.says(".dtitle", "Pastelaria", 5000)) && new URL(A.p.url()).hash === "#place/pastelaria",
   `${await A.text(".dtitle")} ${A.p.url()}`,
 );
 await sleep(300);
@@ -599,11 +599,13 @@ await A.p.unroute("**/api/upload");
 await A.toList();
 await list(A);
 
-// An older version of the app didn't mark its first history entry; the page is loaded anew with a place open.
+// An older version of the app didn't mark its first history entry, nor name the open place in the address; the page is
+// loaded anew with a place open.
 await sleep(600);
 await A.p.evaluate(() => history.replaceState(null, ""));
 await A.openPlace("tasca");
 await sleep(300);
+await A.p.evaluate(() => history.replaceState(history.state, "", location.pathname));
 await A.p.reload();
 await A.loaded(90);
 await A.live();
@@ -621,7 +623,7 @@ await again(A);
 await A.toList();
 await A.ctx.close();
 
-/* ---------- 2. With a wide screen the search, the filters and the map stay beside a form ---------- */
+/* ---------- 2. With a wide screen the map stays beside a form ---------- */
 const W = await open(t, "anna", DESK);
 const title = () => W.p.evaluate(() => /** @type {any} */ (document.querySelector("#tripSettings input"))?.value || "");
 await W.live();
@@ -636,14 +638,6 @@ const settings = async () => {
   await W.p.locator("#tripSettings input").first().fill("Half a title");
 };
 for (const [what, go] of /** @type {[string, () => Promise<any>][]} */ ([
-  [
-    "the search",
-    async () => {
-      await W.click("#sOpen");
-      await W.p.locator("#tq").pressSequentially("t");
-    },
-  ],
-  ["the filters", () => W.click("#fOpen")],
   [
     "a meeting point",
     () =>
@@ -664,18 +658,18 @@ for (const [what, go] of /** @type {[string, () => Promise<any>][]} */ ([
     await W.p.keyboard.press("Escape");
     await W.gone(".pdialog");
   }
-  if (await W.count(".top.searching")) await W.click("#tqx");
 }
 await settings();
-await W.click("#sOpen");
-await W.p.locator("#tq").pressSequentially("t");
+ok(
+  "the search and the filters are not beside it, so they can't lead away from it",
+  !(await W.p.isVisible("#sOpen")) && !(await W.p.isVisible("#fOpen")) && !(await W.p.isVisible("#chips")),
+);
+await W.click("#addBtn");
 await W.has("#leaveUnsaved", 3000);
 if (await W.count("#leaveUnsaved")) await W.click("#leaveUnsaved");
-ok(
-  "“Leave without saving” goes on to what was asked for",
-  (await W.until(() => /** @type {any} */ (document.querySelector("#tq")).value === "t")) && (await list(W)),
-);
-await W.click("#tqx");
+ok("“Leave without saving” goes on to what was asked for", await W.has("#f-name"));
+await W.toList();
+await list(W);
 await brief(W);
 await W.p.evaluate(() => {
   const m = /** @type {any} */ (window).__map;
@@ -690,22 +684,14 @@ ok(
 if (await W.count("#leaveUnsaved")) await W.click("#leaveUnsaved");
 await W.toList();
 await list(W);
-// The search offers a category with its kind: one step, also through the question.
+// The search offers a category with its kind: one step.
 await W.click("#sOpen");
 await W.p.locator("#tq").pressSequentially("asia");
 await W.has("#jump");
-await W.p.evaluate(() => /** @type {any} */ (document.querySelector("#menuBtn")).click());
-await W.click("#adminBtn");
-await W.click("#at-trip");
-await W.has("#tripSettings");
-await W.p.locator("#tripSettings input").first().fill("Half a title");
 await W.clickText("#jump .chip", /Asian/);
-await W.has("#leaveUnsaved");
-ok("asked, the search still stands", (await W.count(".top.searching")) === 1);
-await W.click("#leaveUnsaved");
 await list(W);
 ok(
-  "a category found by the search opens with its kind, also after the question",
+  "a category found by the search opens with its kind",
   await W.until(
     () => document.querySelector('[data-sub="asian"]')?.getAttribute("aria-pressed") === "true",
     undefined,

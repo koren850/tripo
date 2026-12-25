@@ -130,6 +130,8 @@ test("a card says one thing at most, the most important", () => {
   assert.equal(is({ status: "check", book: true, booked: true }), "booked");
   assert.equal(is({ status: "closed", book: true }), "closed");
   assert.equal(is({ status: "check" }), "check");
+  assert.equal(is({ status: "check", note: "Hours unclear" }), "check");
+  assert.equal(is({ status: "check", note: "Added by us, not verified yet." }), null, "added by hand is not doubted");
   assert.equal(is({ done: true, status: "closed", booked: true }), "done");
 });
 

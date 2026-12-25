@@ -81,6 +81,7 @@ ok(
   /Packed/.test(rc) && /go at 9:00/.test(rc) && (await K.count("#rc .crowdlvl i.on")) === 4,
 );
 await K.api("POST", "me", { lang: "ru" });
+await K.toList();
 await K.p.reload();
 await K.until(() => document.documentElement.lang === "ru");
 await K.openPlace("r-top");

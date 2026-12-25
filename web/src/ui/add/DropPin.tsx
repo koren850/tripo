@@ -3,12 +3,12 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import L from "leaflet";
-import { useApp } from "../../data/store";
+import { heightBeforeForm, useApp } from "../../data/store";
 import { catSvg, categoryColor, personColor } from "../../lib/places";
 import { isWide, visFor } from "../../lib/layout";
 import { useBackStep } from "../../lib/nav";
 import { meetIcon } from "../../map/useMeetPins";
-import { STREETS, centreFor, lookAt, lookAtAll, middleAbove, pinAt, setCrosshair } from "../../map/view";
+import { STREETS, centreFor, go, lookAt, lookAtAll, middleAbove, pinAt, setCrosshair } from "../../map/view";
 import { useT } from "../../i18n";
 
 /** A point on the map. */
@@ -44,9 +44,9 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
   };
   useEffect(() => {
     const map = theMap();
-    const { view, formSnap } = useApp.getState();
+    const s = useApp.getState();
     // The middle of the free part, before the form came up over it. (A form can be opened from a closed drawer.)
-    const wasClosed = view === "form" && formSnap === 0;
+    const wasClosed = s.view === "form" && heightBeforeForm(s) === 0;
     const free = () => middleAbove(wasClosed ? 0 : visFor(1, innerHeight, 0));
     const looked = map?.containerPointToLatLng(free());
     useApp.setState({ snap: 0, picking: (p) => done.current.onDone({ lat: p.lat, lng: p.lng }) });
@@ -59,7 +59,7 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
     if (map && looked) {
       // At once: the button takes what is under the crosshair.
       const zoom = at ? Math.max(map.getZoom(), STREETS) : map.getZoom();
-      map.setView(centreFor(map, at ?? looked, zoom, aimed), zoom, { animate: false });
+      go(map, centreFor(map, at ?? looked, zoom, aimed), zoom, true); // (or after a zoom that is on its way)
     }
     addEventListener("resize", aim);
     // The map gets the focus (lib/focus.ts), so the arrow keys move it.

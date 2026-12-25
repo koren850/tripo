@@ -16,7 +16,7 @@ import { Fab } from "./ui/list/Fab";
 import { ListBody, ListHead } from "./ui/list/ListView";
 import { TopBar } from "./ui/list/TopBar";
 import { UndoBar } from "./ui/detail/Undo";
-import { usePlaceLink } from "./lib/placelink";
+import { addressNow, cleanAddress, usePlaceLink, writeAddress } from "./lib/placelink";
 import { Leaving } from "./ui/Leaving";
 import { TripBody, TripHead } from "./ui/TripView";
 import { Cover } from "./ui/frame/Cover";
@@ -88,7 +88,9 @@ const canReload = () => navigator.onLine || !!navigator.serviceWorker?.controlle
    The browser goes back a moment after it is asked: what was opened in that moment stays open, and takes over the entry.
    Every entry of ours says so (pt: 1 while something is open, else 0). One without a mark was made by a link to a place
    (#place/…) that was opened in this page: the browser reports it like a step back, but it is none. (Or, without a #, by an
-   older version of the app: going back to that one is a step.) */
+   older version of the app: going back to that one is a step.) The entry for a place names it in its address
+   (lib/placelink.ts), and only that one: going back to one of ours takes the name out before "hashchange" is told, or the
+   place would open again. Going forward to it does open it again. */
 let dropping = false; // the step back that is on its way is our own
 const fromLink = () => {
   if (history.state) return false;
@@ -97,26 +99,32 @@ const fromLink = () => {
 };
 function useBackButton() {
   const open = useApp(inside);
+  const place = useApp((s) => (s.view === "detail" ? s.sel : null));
   useEffect(() => {
     fromLink();
     addEventListener("hashchange", fromLink);
     return () => removeEventListener("hashchange", fromLink);
   }, []);
   useEffect(() => {
-    if (open && !history.state?.pt) history.pushState({ pt: 1 }, "");
+    if (open && !history.state?.pt) history.pushState({ pt: 1 }, "", addressNow());
     if (!open && history.state?.pt && !dropping) {
       dropping = true;
       history.back();
     } // closed in the app: drop our entry
   }, [open]);
+  useEffect(writeAddress, [open, place]); // (after the entry was made)
   useEffect(() => {
     const onPop = () => {
       if (fromLink()) return;
       const ours = dropping;
       dropping = false;
-      if (!inside(useApp.getState())) return;
+      if (!inside(useApp.getState())) {
+        if (ours) cleanAddress();
+        return;
+      }
       if (!ours) stepBack();
-      if (inside(useApp.getState())) history.pushState({ pt: 1 }, ""); // something is still open: keep one entry
+      cleanAddress();
+      if (inside(useApp.getState())) history.pushState({ pt: 1 }, "", addressNow()); // something is still open: keep one entry
     };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);

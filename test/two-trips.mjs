@@ -52,13 +52,13 @@ ok(
   `${await savedPhotos(X)} and ${await savedPhotos(Y)}`,
 );
 
-// A setting of one trip is not the other's: the first is sorted by rating, the second still by distance after a new start.
+// A setting of one trip is not the other's: the first is sorted by who wants what, the second still by distance after a new start.
 const sorted = (d) =>
   d.p.evaluate(() =>
-    ["#sortNear", "#sortBtn"].filter((s) => document.querySelector(s)?.getAttribute("aria-checked") === "true").join(),
+    ["#sortNear", "#sortWant"].filter((s) => document.querySelector(s)?.getAttribute("aria-checked") === "true").join(),
   );
-await X.click("#sortBtn");
-ok("the first trip is sorted by rating", await until(async () => (await sorted(X)) === "#sortBtn"));
+await X.click("#sortWant");
+ok("the first trip is sorted by who wants what", await until(async () => (await sorted(X)) === "#sortWant"));
 for (const d of [X, Y]) {
   await d.p.reload();
   await d.loaded();
@@ -66,7 +66,7 @@ for (const d of [X, Y]) {
 }
 ok(
   "after a new start it still is, and the second trip is not",
-  (await sorted(X)) === "#sortBtn" && (await sorted(Y)) === "#sortNear",
+  (await sorted(X)) === "#sortWant" && (await sorted(Y)) === "#sortNear",
   `${await sorted(X)} · ${await sorted(Y)}`,
 );
 const keys = await X.p.evaluate(() => Object.keys(localStorage));
@@ -137,6 +137,8 @@ ok(
 );
 
 // Offline, each address opens its own trip.
+await X.toList();
+await Y.toList();
 await X.ctx.setOffline(true);
 await X.p.reload();
 await Y.p.reload();

@@ -15,10 +15,10 @@ registerHooks({
 });
 await import("../../web/src/data/store.ts"); // first: it and i18n need each other
 const { setCategories } = await import("../../web/src/lib/places.ts");
-const { blankPlace, buildNewPlace, buildPatch, formValues, hasTyped, linkOf, numberOf, unreadable } =
+const { blankPlace, buildNewPlace, buildPatch, categoryForFile, formValues, hasTyped, linkOf, numberOf, unreadable } =
   await import("../../web/src/ui/add/formValues.ts");
 const { firstProblem, inputOf, slipIn } = await import("../../web/src/ui/add/check.ts");
-const { fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
+const { catFromName, fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
 const { fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
   await import("../../web/src/ui/admin/categoryDraft.ts");
 
@@ -54,11 +54,27 @@ function patchOf(place, edit, { language = "en", stored = place } = {}) {
   return buildPatch({ id: "p1", start: place, stored, opened, now, language });
 }
 
-test("a new place starts in the category it was asked for, or that of the open list, which is never a stay", () => {
+test("a new place starts in the category it was asked for, or that of the open list, which is never a stay; else in none", () => {
   assert.equal(blankPlace("stay", "food").cat, "stay");
   assert.equal(blankPlace("", "food").cat, "food");
-  assert.notEqual(blankPlace("", "stay").cat, "stay");
-  assert.notEqual(blankPlace("gone", "all").cat, "gone");
+  for (const open of ["stay", "all", "must", "gone"]) assert.equal(blankPlace("", open).cat, "");
+  assert.equal(blankPlace("gone", "all").cat, "");
+  assert.equal(blankPlace("", "all", "Tasca Azul").name, "Tasca Azul");
+  assert.equal(categoryForFile("all"), "food", "the places of a file all need one");
+  setCategories({ base: "none", categories: { walk: { name: "Walks", icon: "hike" } } });
+  assert.equal(blankPlace("", "all").cat, "walk", "the only one there is");
+  setCategories({ fields: FIELDS });
+});
+
+test("a typed name that says what a place is chooses the category, until something better does", () => {
+  const { f: form } = formValues(blankPlace("", "all"), null, "en");
+  const nothing = { name: "", address: "", catChosen: false };
+  assert.equal(catFromName(form, nothing, "Café Azul")?.cat, "sweets");
+  assert.equal(catFromName(form, nothing, "Bishop’s Palace")?.cat, "", "no shop");
+  assert.equal(catFromName({ ...form, cat: "food" }, nothing, "Café Azul"), null, "it was there already");
+  assert.equal(catFromName(form, { ...nothing, catChosen: true }, "Café Azul"), null);
+  const guessed = { ...nothing, catGuessed: true };
+  assert.equal(catFromName({ ...form, cat: "sweets" }, guessed, "Azul")?.cat, "", "it goes with the word");
 });
 
 test("a link gets its https://, a number may have a comma; anything else is neither", () => {
@@ -160,7 +176,7 @@ test("a new place holds what was filled in and nothing empty, and the server tak
   const now = structuredClone(opened);
   Object.assign(now.f, { name: " Tasca Azul ", tags: "fish", bookUrl: "example.com" });
   now.extra = { km: "", dogs: "no" };
-  const place = buildNewPlace({ start, opened, now, language: "de", note: "Not verified" });
+  const place = buildNewPlace({ start, opened, now, language: "de", by: "u_1" });
   assert.equal(typeof place.order, "number");
   delete place.order;
   assert.deepEqual(place, {
@@ -170,8 +186,7 @@ test("a new place holds what was filled in and nothing empty, and the server tak
     bookUrl: "https://example.com",
     extra: { dogs: false },
     srcLang: "de",
-    status: "check",
-    note: "Not verified",
+    by: "u_1",
   });
   const { error, message } = checkWrite("places", "tasca-azul", "create", place, placeContext({ fields: FIELDS }));
   assert.equal(error, undefined, message);
@@ -185,6 +200,8 @@ test("what stands in the way of saving is found one thing at a time", () => {
     field: "name",
     why: "missing",
   });
+  assert.deepEqual(firstProblem(with_({ cat: "" }), opened, "editor"), { field: "cat", why: "missing" });
+  assert.equal(inputOf({ field: "cat", why: "missing" }), "f-cat");
   assert.deepEqual(firstProblem(with_({ to: "2027-05-09" }), opened, "editor"), { field: "from", why: "alone" });
   assert.deepEqual(firstProblem(opened, opened, "editor", ["to"]), { field: "to", why: "half" });
   // a member changes only notes and done: the dates of the stay don't stop them

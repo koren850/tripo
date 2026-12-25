@@ -208,6 +208,7 @@ await A.api("PATCH", "doc/places/pastelaria", {
 });
 const lang = async (l) => {
   await A.api("POST", "me", { lang: l });
+  await A.toList();
   await p.reload();
   await A.until((x) => document.documentElement.lang === x && document.querySelectorAll("#scroll .card").length > 0, l);
 };
@@ -286,6 +287,7 @@ await A.toList();
 await A.click("#addBtn");
 await A.has("#f-name");
 await p.fill("#f-name", "Twice 🍕 مرحبا");
+await A.click("#f-cat");
 await p.locator('#f button[type="submit"]').dblclick();
 ok(
   "Save pressed twice makes one place",
@@ -359,6 +361,7 @@ const make = async (name) => {
   await A.click("#addBtn");
   await A.has("#f-name");
   await p.fill("#f-name", name);
+  await A.click("#f-cat");
 };
 const box = async () => (await waiting(A)).filter(([k]) => k.startsWith("no:")).map(([, v]) => v);
 let answer = () => {};
