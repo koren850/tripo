@@ -53,7 +53,7 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | Route | Who | What |
 |---|---|---|
 | `GET /setup` | anyone | The page for the host. It says so when setup is closed |
-| `POST /setup` | the setup secret | `{secret}` → `{ok, passkey: "create"}`, and a session that can only create a host passkey. 403 `forbidden` while `SETUP_SECRET` is missing or shorter than 20 characters, and when it has made its passkey already. 401 for a wrong secret |
+| `POST /setup` | the setup secret | `{secret}` → `{ok, passkey: "create"}`, and a session that can only create a host passkey, for 15 minutes. 403 `forbidden` while `SETUP_SECRET` is missing or shorter than 20 characters, and when it has made its passkey already. 401 for a wrong secret |
 | `GET /join/:token` | anyone | The page of an invitation. Changes nothing. A link that no longer works leads (303) to the trip on a device that is in it already |
 | `POST /join/:token` | who has the invitation | A form: `name` (only for the group link), and the hidden fields of the page. Signs this device in → 303 to `/t/<id>/`, which leads to `/<slug>/`. 400 with the page again when something is wrong with the name, or when [the browser keeps no cookies](CONTRACTS.md#invitations). 413 over 5,000 bytes |
 | `GET /t/:id/` | anyone | 302 to `/<slug>/` with a valid session, otherwise to `/` |

@@ -88,6 +88,19 @@ test("the host's second passkey: when the check gets too old while it is made, t
   assert.equal((await setup(r, `${SECRET}-another`)).status, 200);
 });
 
+test("a session from the setup secret has 15 minutes to make its passkey", async () => {
+  const r = install({ SETUP_SECRET: SECRET });
+  const cookie = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0];
+  const status = async () => (await r.fetch(new Request(`${SITE}/api/host`, { headers: { Cookie: cookie } }))).status;
+  assert.equal(await status(), 200);
+  r.db.run("UPDATE sessions SET created_at = created_at - 14 * 60000");
+  assert.equal(await status(), 200);
+  r.db.run("UPDATE sessions SET created_at = created_at - 2 * 60000");
+  assert.equal(await status(), 401);
+  // the secret made no passkey, so it still opens setup
+  assert.equal((await setup(r, SECRET)).status, 200);
+});
+
 test("removing a passkey of the host signs out every other device: the one that was lost may be signed in", async () => {
   const r = install({ SETUP_SECRET: SECRET });
   const ask = async (cookie, method, path, body) => {

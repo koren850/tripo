@@ -10,6 +10,9 @@ import { COOKIE_DAYS, TOUCH_MS, randomText, readCookie, setCookie, sha256 } from
  * @typedef {{id: string, token_hash: string, created_at: number, last_seen: number | null, revoked_at: number | null, passkey_at: number | null, enroll: number}} HostSession
  */
 
+/** How long a session from the setup secret waits for its passkey. A page left open must not make one days later. */
+const ENROLL_MS = 15 * 60_000;
+
 /**
  * This device's session, as a function to call each time it is needed: after a wait the session may have ended.
  * @param {DB} db @param {Request} req
@@ -20,7 +23,11 @@ export async function sessionReader(db, req) {
   const hash = token && /^[\w-]{16,100}$/.test(token) ? await sha256(token) : null;
   return () => {
     if (!hash) return null;
-    const rows = db.all("SELECT * FROM sessions WHERE token_hash = ? AND revoked_at IS NULL", hash);
+    const rows = db.all(
+      "SELECT * FROM sessions WHERE token_hash = ? AND revoked_at IS NULL AND (enroll = 0 OR created_at > ?)",
+      hash,
+      Date.now() - ENROLL_MS,
+    );
     return /** @type {HostSession | undefined} */ (rows[0]) || null;
   };
 }
