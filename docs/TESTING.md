@@ -58,6 +58,7 @@ one is at the top of its file.
 | Test | Checks |
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
+| `nav` | Into something and back: the map and the drawer as they were, the address of the open place, no chips above a form; a list with nothing in it; a finger beside a house. |
 | `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over a form. |
 | `home` | The home screen for a stranger (with the 3D toy), a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |

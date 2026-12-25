@@ -161,6 +161,7 @@ const hints = () =>
       (c(".crosshint") || c("#pickHint"))?.display,
     ].join();
   });
+const low = await settled();
 for (const [button, what] of [
   ["tripBtn2", "trip info"],
   ["meetBtn", "meet here"],
@@ -196,7 +197,7 @@ for (const [button, what] of [
       "Escape while writing doesn't throw away what isn't saved",
       (await D.says("#toast", "Not saved yet")) && (await p.inputValue("#f-name")) === "Half a name",
     );
-    await p.focus("#f-cats input:checked");
+    await p.focus("#f-cat");
     await key("Escape");
     await sleep(300);
     ok("Escape from a choice doesn't throw away what isn't saved either", (await D.count("#f-name")) === 1);
@@ -247,9 +248,7 @@ for (const [button, what] of [
     await isAt("f-pick");
     await D.back();
     ok(`${what}: the button at the top closes it`, await D.gone("#back"));
-    await p.focus("#handle");
-    await key("ArrowDown");
-    await settled();
+    ok(`${what}: the drawer is as high as before`, Math.abs((await settled()) - low) < 5);
     continue;
   }
   if (what === "meet here") {
@@ -288,17 +287,13 @@ for (const [button, what] of [
     );
     await D.back();
     ok(`${what}: the button at the top closes it`, await D.gone("#back"));
-    await p.focus("#handle");
-    await key("ArrowDown");
-    await settled();
+    ok(`${what}: the drawer is as high as before`, Math.abs((await settled()) - low) < 5);
     continue;
   }
   await key("Escape");
   ok(`${what}: Escape closes it`, await D.gone("#back"));
   ok(`${what}: after Escape the focus is back on the menu's button`, await isAt("menuBtn"), await at());
-  await p.focus("#handle");
-  await key("ArrowDown");
-  await settled();
+  ok(`${what}: the drawer is as high as before`, Math.abs((await settled()) - low) < 5);
 }
 
 // The trip info keeps what was typed
@@ -329,9 +324,7 @@ ok(
 );
 const mark = (sel) =>
   p.evaluate((x) => /** @type {any} */ (document.querySelector(x)?.closest(".leaflet-marker-icon"))?.focus(), sel);
-await p.focus("#handle");
-if ((await high()) > 500) await key("ArrowDown");
-await settled(); // (a full drawer covers them)
+ok("the drawer is as high as before the trip info", Math.abs((await settled()) - low) < 5); // (a full one covers them)
 for (const k of ["Enter", " "]) {
   await mark(".home.mine");
   await key(k);

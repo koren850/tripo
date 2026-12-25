@@ -440,6 +440,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   });
   hold();
   await A.p.touchscreen.tap(200, 200);
+  await A.toList(); // (that may have been a pin, and the new version would come back to its place)
   if (!(await A.count("#offPanel"))) await A.click("#offBtn");
   await A.click("#mapSave");
   await sleep(800);

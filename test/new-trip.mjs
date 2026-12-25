@@ -145,7 +145,7 @@ ok(
 );
 ok(
   "texts without a translation stay in English",
-  await D.until(() => document.querySelector("#sortBtn")?.textContent === "Top rated"),
+  await D.until(() => document.querySelector("#addBtn")?.getAttribute("aria-label") === "Add a place"),
 );
 const { person } = must(await t.api(t.owner, "POST", "people", { name: "Rui", role: "editor" }));
 const P = await device({ locale: "pt-PT" });

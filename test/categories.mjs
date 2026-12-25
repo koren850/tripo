@@ -141,6 +141,7 @@ ok("a meat-only place warns vegetarians", await K.says(".vegline", "Not for vege
 ok("it says who it's good for, by the name they have now", await K.says(".b-for", "Good for Mia"));
 await t.api(t.owner, "PATCH", "people/mia", { name: "Mia B" });
 // names come at the next start
+await K.toList();
 await K.p.reload();
 await K.loaded();
 await K.openPlace("t-duck");

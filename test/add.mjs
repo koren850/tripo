@@ -106,7 +106,8 @@ ok(
     nova.data.lat === 38.7123 &&
     nova.data.address.startsWith("Rua Exemplo 7") &&
     nova.data.cat === "sweets" &&
-    nova.data.status === "check",
+    !nova.data.status &&
+    nova.data.by === "anna",
   JSON.stringify(nova?.data),
 );
 await openAdd();
@@ -236,6 +237,23 @@ ok(
   "without a name it says what is missing, at the name",
   (await A.says("#f-name-msg", "Give it a name")) && (await p.evaluate(() => document.activeElement?.id === "f-name")),
 );
+ok("no category is chosen for you", (await cat()) === undefined);
+await p.fill("#f-name", "Azul");
+await save();
+ok(
+  "without a category it says so, at the categories",
+  (await A.says("#f-cat-msg", "Choose a category")) &&
+    (await p.evaluate(() => /** @type {any} */ (document.activeElement)?.name === "f-cat")),
+);
+await p.fill("#f-name", "Azul Museum");
+ok(
+  "a name that says what it is chooses it",
+  (await until(async () => (await cat()) === "museum")) && (await A.gone("#f-cat-msg")),
+);
+await p.fill("#f-name", "Azul");
+ok("…and takes it back", await until(async () => (await cat()) === undefined));
+await A.click("#f-discard");
+await A.click("#f-discard2");
 
 // an edit's draft starts where the edit began: someone else's newer notes are not replaced unseen
 await A.toList();
@@ -318,6 +336,7 @@ await sleep(400);
 await p.mouse.click(120, 420);
 ok("a tap on the map works too", (await A.gone(".crosshair")) && (await A.says(".spot b", "Point on the map")));
 await p.fill("#f-name", "Offline find");
+await A.click("#f-cats input[value=sight]");
 await save();
 ok(
   "offline: saved on the phone",
