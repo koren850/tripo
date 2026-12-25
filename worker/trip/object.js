@@ -32,6 +32,7 @@ import { LiveSockets } from "./live-sockets.js";
 import { createTrip, openTrip } from "./migrations.js";
 import { addOwner, ownerInvite } from "./invites.js";
 import { isHost } from "./people.js";
+import { numbersOf, peopleForHost } from "./numbers.js";
 import { RATES, Rates } from "./rates.js";
 import { deviceName, endOldHostVisits, endSessions, openHostVisit } from "./sessions.js";
 import { purgeOps, read, write } from "./store.js";
@@ -310,6 +311,16 @@ export class Trip extends DurableObject {
     if ("error" in invite) return invite;
     this.broadcast({ type: "people" });
     return { person: { id: invite.person?.id, name: invite.person?.name }, expires_at: invite.expires_at };
+  }
+  /** For the host's overview of all trips (worker/host/overview.js). */
+  numbers() {
+    if (!this.open()) return fail("not_found");
+    return { numbers: numbersOf(this.db, Date.now()) };
+  }
+  /** For the host's page about this trip: the same, and its people. */
+  details() {
+    if (!this.open()) return fail("not_found");
+    return { numbers: numbersOf(this.db, Date.now()), people: peopleForHost(this.db) };
   }
   /**
    * The host opens this trip without joining it: worker/host/visits.js.

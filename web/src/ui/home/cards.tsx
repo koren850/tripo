@@ -132,11 +132,12 @@ export function TripCard({
   );
 }
 
-/** A trip in one line. It opens the trip, unless it is deleted. onOpen: for one that the host isn't in. busy: it is being
- *  opened. */
+/** A trip in one line. It opens the trip, unless it is deleted, or leads to `href`. onOpen: for one that the host isn't in.
+ *  busy: it is being opened. */
 export function TripLine({
   trip,
   note,
+  href,
   busy,
   onOpen,
   onMore,
@@ -144,6 +145,7 @@ export function TripLine({
 }: {
   trip: HomeItem;
   note?: ReactNode;
+  href?: string;
   busy?: boolean;
   onOpen?: () => void;
   onMore?: () => void;
@@ -160,7 +162,7 @@ export function TripLine({
       </span>
     </>
   );
-  const link = linkTo(trip, onOpen);
+  const link = href ? { href } : linkTo(trip, onOpen);
   return (
     <li className="tline" data-trip={trip.id} aria-busy={busy}>
       {link ? <a {...link}>{inner}</a> : <div>{inner}</div>}

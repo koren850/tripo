@@ -9,12 +9,21 @@ import { doDb } from "./trip/db.js";
 import { runMigrations } from "./trip/migrations.js";
 
 /** Migration n is MIGRATIONS[n - 1]. Add new ones at the end; never edit an old one. */
-const MIGRATIONS = [REGISTRY_SQL];
+export const MIGRATIONS = [
+  REGISTRY_SQL,
+  // the host's page: which devices are signed in, what each trip last said about itself, and which trip a log line is about
+  [
+    "ALTER TABLE sessions ADD COLUMN device TEXT",
+    "ALTER TABLE trips ADD COLUMN numbers TEXT",
+    "ALTER TABLE trips ADD COLUMN numbers_at INTEGER",
+    "ALTER TABLE log ADD COLUMN trip_id TEXT",
+  ],
+];
 /** @typedef {{id: string, slug: string, name: string, status: string, created_at: number, deleted_at: number | null}} TripRow */
 /** The start of a query for TripRows. */
 const TRIPS = `SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at
   FROM trips t JOIN slugs s ON s.trip_id = t.id AND s.current = 1`;
-const LOG_ROWS = 500; // of the host's log are kept
+const LOG_ROWS = 5000; // of the host's log are kept
 
 /** The one object of a site that knows all trips: their addresses, the host and the codes. It holds nothing of what is in a trip. */
 export class Registry extends DurableObject {
@@ -194,11 +203,12 @@ export class Registry extends DurableObject {
 
   /* ---------- the host's log, and limits on guessing ---------- */
   /**
-   * Note what the host did.
-   * @param {number} now @param {string} action @param {string | null} [detail]
+   * Note what the host did. A new action also needs its words in web/src/ui/home/admin/words.ts, and if it is about who can
+   * manage the site its name in worker/host/log.js.
+   * @param {number} now @param {string} action @param {string | null} [detail] @param {string | null} [tripId]
    */
-  log(now, action, detail = null) {
-    this.db.run("INSERT INTO log (at, action, detail) VALUES (?, ?, ?)", now, action, detail);
+  log(now, action, detail = null, tripId = null) {
+    this.db.run("INSERT INTO log (at, action, detail, trip_id) VALUES (?, ?, ?, ?)", now, action, detail, tripId);
     this.db.run(`DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - ${LOG_ROWS}`);
   }
   /**

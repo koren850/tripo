@@ -9,21 +9,24 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import "./workers-stub.mjs"; // first: the Worker's files import "cloudflare:workers"
-import {
-  CODE,
-  ERRORS,
-  LIMITS,
-  PLACE_FIELDS,
-  PLACE_TR_FIELDS,
-  REGISTRY_SQL,
-  REMOVED_FIELDS,
-  TABLES_SQL,
-} from "../../lib/schema.js";
+import { CODE, ERRORS, LIMITS, PLACE_FIELDS, PLACE_TR_FIELDS, REMOVED_FIELDS } from "../../lib/schema.js";
 import { CONFIG_KEYS } from "../../lib/shared.js";
 import { textsOf } from "../../scripts/build/i18n-keys.ts";
 
-const { TRIP_ROUTES, HOST_ROUTES, TOOLS, RATES, TRASH_DAYS, MAX_PASSKEYS, HOST_VISIT_MS } = await (async () => ({
+const {
+  TRIP_ROUTES,
+  REGISTRY_MIGRATIONS,
+  TRIP_MIGRATIONS,
+  HOST_ROUTES,
+  TOOLS,
+  RATES,
+  TRASH_DAYS,
+  MAX_PASSKEYS,
+  HOST_VISIT_MS,
+} = await (async () => ({
   TRIP_ROUTES: (await import("../../worker/trip/object.js")).ROUTES,
+  REGISTRY_MIGRATIONS: (await import("../../worker/registry.js")).MIGRATIONS,
+  TRIP_MIGRATIONS: (await import("../../worker/trip/migrations.js")).MIGRATIONS,
   HOST_ROUTES: (await import("../../worker/host/handle.js")).ROUTES,
   TOOLS: (await import("../../worker/mcp/server.js")).TOOLS,
   RATES: (await import("../../worker/trip/object.js")).RATES,
@@ -168,8 +171,8 @@ test("CONTRACTS: the limits, with their values", () => {
 
 test("CONTRACTS: every table of the databases, with its columns", () => {
   for (const [title, sql] of [
-    ["A trip", TABLES_SQL],
-    ["The Registry", REGISTRY_SQL],
+    ["A trip", TRIP_MIGRATIONS.flat()],
+    ["The Registry", REGISTRY_MIGRATIONS.flat()],
   ]) {
     const table = rows(section("CONTRACTS", title));
     const all = {};
@@ -180,6 +183,8 @@ test("CONTRACTS: every table of the databases, with its columns", () => {
           .split(/, (?![^(]*\))/)
           .map((c) => c.split(" ")[0])
           .filter((c) => /^[a-z]/.test(c));
+      const added = /^ALTER TABLE (\w+) ADD COLUMN (\w+)/.exec(s);
+      if (added) all[added[1]].push(added[2]);
     }
     same(
       table.flatMap((r) => names(r[0])),

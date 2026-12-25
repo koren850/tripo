@@ -5,14 +5,18 @@
 //   passkeys.js   what this session may do, and the host's passkeys
 //   trips.js      the list of trips, making one, archiving and deleting, an owner's new invitation
 //   visits.js     opening a trip as the host, and joining one
-//   sessions.js   which device is signed in as the host
+//   sessions.js   which device is signed in as the host, and signing one out
+//   overview.js   all trips in numbers, and one trip with its people
+//   log.js        what happened: searching the host's log
 // What each takes and answers: docs/API.md, "Routes of the site". The rules: docs/CONTRACTS.md, "Signing in".
 import { isFresh } from "../../lib/schema.js";
 import { readJson, refuse } from "../http.js";
 import { match, table } from "../router.js";
+import * as log from "./log.js";
+import * as overview from "./overview.js";
 import { page } from "./page.js";
 import * as passkeys from "./passkeys.js";
-import { renewCookie, sessionReader, touch } from "./sessions.js";
+import * as sessions from "./sessions.js";
 import * as signIn from "./sign-in.js";
 import * as trips from "./trips.js";
 import * as visits from "./visits.js";
@@ -31,7 +35,14 @@ const needing = (need, routes) => Object.fromEntries(Object.entries(routes).map(
 export const ROUTES = table(
   needing(NEEDS.nothing, signIn.routes),
   needing(NEEDS.session, passkeys.sessionRoutes),
-  needing(NEEDS.passkey, { ...passkeys.routes, ...trips.routes, ...visits.routes }),
+  needing(NEEDS.passkey, {
+    ...passkeys.routes,
+    ...sessions.routes,
+    ...trips.routes,
+    ...visits.routes,
+    ...overview.routes,
+    ...log.routes,
+  }),
   needing(NEEDS.freshPasskey, { ...passkeys.freshRoutes, ...trips.freshRoutes, ...visits.freshRoutes }),
 );
 const MAX_BODY = 20_000; // bytes
@@ -50,7 +61,7 @@ export async function handle(req, registry) {
   const found = match(ROUTES, req.method, pathname.slice(1));
   if (!found) return refuse("not_found");
   if (found === "bad") return refuse("bad_path");
-  const currentSession = await sessionReader(db, req);
+  const currentSession = await sessions.sessionReader(db, req);
   const { body, error } = await bodyOf(req);
   if (error) return error;
 
@@ -60,9 +71,9 @@ export async function handle(req, registry) {
   if (need >= NEEDS.session && !session) return refuse("unauthorized");
   if (need >= NEEDS.passkey && !session.passkey_at) return refuse("passkey_needed");
   if (need >= NEEDS.freshPasskey && !isFresh(session, now)) return refuse("passkey_needed");
-  const isDue = touch(db, session, now);
+  const isDue = sessions.touch(req, db, session, now);
   const res = await run(req, { registry, db, now, params: found.params, body, currentSession });
-  if (isDue) renewCookie(req, res);
+  if (isDue) sessions.renewCookie(req, res);
   return res;
 }
 /**

@@ -15,10 +15,9 @@ export type SiteTrip = {
   status: string;
   deleted_at: number | null;
 };
+export { TRASH_DAYS } from "./when";
 /** The answer to making a trip. join: its owner's invitation. */
 export type Made = { id: string; slug: string; join: string; expires_at: number };
-/** A deleted trip can be brought back this long (TRASH_DAYS in worker/trip/object.js). */
-export const TRASH_DAYS = 30;
 
 const late = (e: unknown) => {
   throw e instanceof Problem && e.code === "trip_deleted"

@@ -1,7 +1,7 @@
 // The page at "/": the trips of this phone, and for the host all trips of the site. Someone who is in one trip only goes
 // straight there; someone who is in none sees how to get in, the same for everybody. The screens behind it are named in
-// the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host, about, trips, and
-// for the host open/<id> and join/<id>, about a trip they aren't in (Visit.tsx).
+// the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host (and its parts:
+// Admin.tsx), about, trips, and for the host open/<id> and join/<id>, about a trip they aren't in (Visit.tsx).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { known } from "../../data/here";
 import { useApp } from "../../data/store";
@@ -91,11 +91,11 @@ export default function Home() {
   };
 
   const [opening, setOpening] = useState<string | null>(null); // the trip that the host opens without being in it
-  const openAsHost = (trip: HomeItem) => {
+  const openAsHost = (trip: HomeItem, at = "") => {
     if (opening) return;
     setOpening(trip.id);
     visit(trip.id).then(
-      (opened) => location.assign(`/${opened.slug}/`),
+      (opened) => location.assign(`/${opened.slug}/${at}`),
       (e) => {
         setOpening(null);
         useApp.getState().toast(why(e));
@@ -118,7 +118,7 @@ export default function Home() {
     if (leave) location.replace(`/${only!.slug}/`);
   }, [leave]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [screen, detail = ""] = hash.split("/");
+  const [screen, detail = "", more = ""] = hash.split("/");
   const page = (body: ReactNode, look?: "wide" | "welcome") => (
     <Page
       look={look}
@@ -140,7 +140,16 @@ export default function Home() {
   if (SCREENS.includes(screen) && !isForHost)
     return page(
       <>
-        <NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} {...ways} />
+        <NamedScreen
+          screen={screen}
+          detail={detail}
+          more={more}
+          host={host}
+          isHost={isHost}
+          trips={trips}
+          act={act}
+          {...ways}
+        />
         {actions}
       </>,
       screen === "host" && isHost ? "wide" : undefined,
@@ -248,24 +257,29 @@ const TITLES: Record<string, string> = {
 const SCREENS = Object.keys(TITLES);
 const toTrips = () => go("trips");
 
-/** One of SCREENS. detail: what comes after its name in the address (new/when, copy/<id>). */
+/** One of SCREENS. detail: what comes after its name in the address (new/when, copy/<id>); more: after that
+ *  (host/trip/<id>). */
 function NamedScreen({
   screen,
   detail,
+  more,
   host,
   isHost,
   trips,
+  act,
   opening,
   onOpen,
   onMore,
 }: {
   screen: string;
   detail: string;
+  more: string;
   host: Host;
   isHost: boolean;
   trips: Trips;
+  act: Act;
   opening: string | null;
-  onOpen: (trip: HomeItem) => void;
+  onOpen: (trip: HomeItem, at?: string) => void;
   onMore: (id: string) => void;
 }) {
   const t = useT();
@@ -297,9 +311,13 @@ function NamedScreen({
     const { mine, others, archived, deleted } = trips.lists;
     return (
       <Admin
+        part={detail}
+        trip={more}
         host={host}
-        trips={[...mine, ...others, ...archived]}
-        deleted={deleted.length}
+        trips={[...mine, ...others, ...archived, ...deleted]}
+        listed={trips.siteKnown}
+        go={go}
+        act={act}
         problem={<SiteProblem trips={trips} />}
         opening={opening}
         onOpen={onOpen}

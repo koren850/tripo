@@ -416,9 +416,19 @@ The host isn't in the trips of the site, but can get into each of them. There ar
 
 A visit has the host's own passkey check, so "asked for again" works as for an owner: the app shows the passkey to the
 site, then visits once more. It ends `HOST_VISIT_MS` after it was last opened, and in every trip and on every device when
-the host signs out, removes a passkey, or makes one with the setup secret. During a visit there is no code for another
+the host signs out, signs another of their devices out, removes a passkey, or makes one with the setup secret. During a visit there is no code for another
 phone, no passkey of the trip, no "want to go" and no meeting place of one's own, and no import, because the one who
 brings a file in becomes its owner.
+
+### What the host sees of all trips
+The host's overview shows every trip in numbers without opening it. Each trip's object works them out
+(`worker/trip/numbers.js`): how many people, owners with a passkey, devices, places, photos and bytes; the changes and
+refused devices of the last seven days; when a device was last used and a document last changed; whether an import has
+not finished; and its city, dates, colour and titles, for its picture in the list. No names of people, and nothing of what is written in the trip.
+
+The Registry keeps each trip's last answer (`trips.numbers`) for three minutes and then asks again: at most 40 trips in one
+request, each for at most six seconds. A trip that doesn't answer keeps its last numbers, marked `failed`, so that one
+broken trip never hides the others. Names of people are only in the answer about one trip, and are not kept.
 
 ### Who is asking, asked again
 Reading a request's body takes as long as the sender likes. Meanwhile the person may have been removed, signed out, or
@@ -528,7 +538,7 @@ versions, and the photos that only they name go for good.
 
 ## Database tables
 Each object has its own SQLite database. The statements are `TABLES_SQL` (a trip) and `REGISTRY_SQL` in `lib/tables.js`.
-They are migration 1. A change of the tables is a new entry in `worker/trip/migrations.js`, or in `worker/registry.js`,
+They are migration 1; the tables below also have the columns that later ones added. A change of the tables is a new entry in `worker/trip/migrations.js`, or in `worker/registry.js`,
 never a change of an old one, because sites that are online have already run it. An object brings itself up to date on
 its first request. An object without tables is a trip that doesn't exist: it answers 404 and writes nothing.
 
@@ -587,11 +597,11 @@ A search in the history uses `instr`, not `LIKE`: Cloudflare allows only 50 byte
 | Table | Columns | What |
 |---|---|---|
 | `meta` | `k`, `v` | `schema_version`, and `setup_used`: the hash of the setup secret that made the host's passkey |
-| `trips` | `id`, `name`, `status`, `created_at`, `deleted_at` | The list of trips. A copy: the trip's object is the truth |
+| `trips` | `id`, `name`, `status`, `created_at`, `deleted_at`, `numbers`, `numbers_at` | The list of trips. A copy: the trip's object is the truth. `numbers`: JSON, [what it last said about itself](#what-the-host-sees-of-all-trips), and when it was asked |
 | `slugs` | `slug`, `trip_id`, `current` | Page addresses. `current` 0: an old one, which leads to the trip until another trip takes it |
 | `codes` | `code_hash`, `trip_id`, `person_id`, `expires_at` | "Add a phone" codes, so that a code can be typed without saying which trip |
-| `sessions` | `id`, `token_hash`, `created_at`, `last_seen`, `revoked_at`, `passkey_at`, `enroll` | The host's devices |
-| `log` | `id`, `at`, `action`, `detail` | The host's sign-ins and recoveries, trips made, opened, joined, archived and deleted. The newest 500 |
+| `sessions` | `id`, `token_hash`, `created_at`, `last_seen`, `revoked_at`, `passkey_at`, `enroll`, `device` | The host's devices. `device`: as in a trip, "iPhone · Safari" |
+| `log` | `id`, `at`, `action`, `detail`, `trip_id` | The host's sign-ins and recoveries, trips made, opened, joined, archived and deleted. The newest 5,000 |
 | `tries` | `k`, `n`, `reset_at` | Counts for `TRIES`. `k` holds a hash, not the internet address |
 | `passkeys`, `challenges` | as in a trip | The host's (`person_id` is `host`), and the challenges for signing in with only a passkey (`purpose`: `signin`) |
 | `tokens` | `id`, `token_hash`, `name`, `created_at`, `last_used`, `revoked_at` | **Not used.** Planned for a connector of the host, which is not built. The table stays, because it is in migration 1 |

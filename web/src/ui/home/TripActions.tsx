@@ -30,16 +30,19 @@ function besideButton(id: string): CSSProperties | undefined {
 }
 const ROOM = 380; // the height of the longest menu, about
 
-/** The dialog with everything this person may do with the trip. */
+/** Everything this person may do with the trip, in a dialog. inPage: as a list in the admin's page about the trip instead;
+ *  only what needs an answer first opens a dialog then. */
 export function TripActions({
   trip,
   isHost,
-  onClose,
+  inPage,
+  onClose: onDone,
   go,
   act,
 }: {
   trip: HomeItem;
   isHost: boolean;
+  inPage?: boolean;
   onClose: () => void;
   go: (hash: string) => void;
   act: Act;
@@ -48,6 +51,10 @@ export function TripActions({
   const [open, setOpen] = useState<"export" | "delete" | "owner" | null>(null);
   const [busy, setBusy] = useState(false);
   const [at] = useState(() => besideButton(trip.id));
+  const onClose = () => {
+    setOpen(null);
+    onDone();
+  };
   const owner = trip.role === "owner" && !trip.elsewhere;
   const name = nameOf(trip);
   const close = (
@@ -98,46 +105,50 @@ export function TripActions({
     if (worked) onClose();
   };
   const archived = trip.status === "archived";
+  const list = (
+    <ul className={`tmenu${inPage ? " panel" : ""}`}>
+      {trip.elsewhere && isHost && (
+        <li>
+          <a href={`/#join/${trip.id}`} onClick={onClose}>
+            <Icon n="people" size={20} />
+            {t("Join the trip")}
+          </a>
+        </li>
+      )}
+      {owner && trip.slug && (
+        <li>
+          <a href={`/${trip.slug}/#settings`}>
+            <Icon n="gear" size={20} />
+            {t("Settings")}
+          </a>
+        </li>
+      )}
+      {owner &&
+        isHost &&
+        trip.status !== "unavailable" &&
+        row("copy", t("Copy as a new trip"), () => {
+          onClose();
+          go(`copy/${trip.id}`);
+        })}
+      {owner && row("bag", t("Export as a file"), () => setOpen("export"))}
+      {isHost &&
+        archived &&
+        row("undo", t("Make it active again"), () =>
+          setStatus("active", t("“{title}” is active again", { title: name })),
+        )}
+      {isHost &&
+        !archived &&
+        row("clock", t("Archive: keep it, change nothing"), () =>
+          setStatus("archived", t("“{title}” is archived", { title: name })),
+        )}
+      {isHost && row("home", t("Let the owner back in"), () => setOpen("owner"))}
+      {isHost && row("trash", t("Delete…"), () => setOpen("delete"), "bad")}
+    </ul>
+  );
+  if (inPage) return list;
   return (
     <Dialog title={name} step={open} at={at} onClose={onClose}>
-      <ul className="tmenu">
-        {trip.elsewhere && isHost && (
-          <li>
-            <a href={`/#join/${trip.id}`} onClick={onClose}>
-              <Icon n="people" size={20} />
-              {t("Join the trip")}
-            </a>
-          </li>
-        )}
-        {owner && trip.slug && (
-          <li>
-            <a href={`/${trip.slug}/#settings`}>
-              <Icon n="gear" size={20} />
-              {t("Settings")}
-            </a>
-          </li>
-        )}
-        {owner &&
-          isHost &&
-          trip.status !== "unavailable" &&
-          row("copy", t("Copy as a new trip"), () => {
-            onClose();
-            go(`copy/${trip.id}`);
-          })}
-        {owner && row("bag", t("Export as a file"), () => setOpen("export"))}
-        {isHost &&
-          archived &&
-          row("undo", t("Make it active again"), () =>
-            setStatus("active", t("“{title}” is active again", { title: name })),
-          )}
-        {isHost &&
-          !archived &&
-          row("clock", t("Archive: keep it, change nothing"), () =>
-            setStatus("archived", t("“{title}” is archived", { title: name })),
-          )}
-        {isHost && row("home", t("Let the owner back in"), () => setOpen("owner"))}
-        {isHost && row("trash", t("Delete…"), () => setOpen("delete"), "bad")}
-      </ul>
+      {list}
       {close}
     </Dialog>
   );

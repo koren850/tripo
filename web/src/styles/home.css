@@ -693,47 +693,6 @@
 .homehead + .others {
   margin-top: 0;
 }
-/* the host's page: on a wide screen the trips beside the passkeys and the log */
-@media (min-width: 60rem) {
-  .adminparts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s-5);
-    align-items: start;
-  }
-}
-.adminpart .pblock {
-  margin-top: var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-3);
-  background: var(--panel);
-}
-.adminpart {
-  margin-top: var(--s-5);
-}
-.adminpart h2 {
-  margin: 0;
-}
-.adminpart > h2 {
-  line-height: 48px; /* as high as the button beside "Trips" */
-}
-.adminpart .people > .btn {
-  margin-top: var(--s-3);
-}
-.parthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-}
-.tlines.panel {
-  margin: var(--s-2) 0;
-  padding: 0 var(--s-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-3);
-  background: var(--panel);
-}
 /* joining: the other way in, below the first */
 .otherway {
   margin-top: var(--s-5);

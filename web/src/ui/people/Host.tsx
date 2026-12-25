@@ -1,16 +1,16 @@
-// The host: whoever runs this site. Signing in with a passkey, the way back in with the setup secret, the host's passkeys
-// and log, and giving a trip back to an owner who can't get in. Home shows these (web/src/ui/home/); /setup is the plain
-// page that does the first steps even if the app doesn't load.
+// The host: whoever runs this site. Signing in with a passkey, the way back in with the setup secret, and giving a trip
+// back to an owner who can't get in. Home shows these (web/src/ui/home/, and the host's own pages in its admin/); /setup is
+// the plain page that does the first steps even if the app doesn't load.
 import { useCallback, useEffect, useState } from "react";
-import { t as tt, tk, useT } from "../../i18n";
+import { t as tt, useT } from "../../i18n";
+import type { LogRow } from "../home/admin/api";
 import { recall, whenHostLeaves } from "../home/remembered";
 import { Problem, call, hostKeys, why, type NewLink } from "./api";
 import { passkeySignIn } from "./GetIn";
-import { Passkeys, makeKey } from "./Passkeys";
+import { makeKey } from "./Passkeys";
 import { checkKey, sure } from "./sure";
-import { ConfirmBox, LinkBox, Wrong, ago, until, useWork, withNames } from "./ui";
+import { ConfirmBox, LinkBox, Wrong, until, useWork, withNames } from "./ui";
 
-type LogRow = { at: number; action: string; detail: string | null };
 /** need: "signin" (nobody is signed in as the host here), then what is left to do; null: the host, with a checked passkey. */
 export type Host = {
   loading: boolean;
@@ -114,74 +114,6 @@ export function HostSignIn({ host, inTrip }: { host: Host; inTrip?: boolean }) {
       <Wrong text={byKey.problem} />
       <button type="button" className={`btn${inTrip ? "" : " primary"}`} disabled={byKey.busy} onClick={signIn}>
         {t("Sign in with my passkey")}
-      </button>
-    </div>
-  );
-}
-
-const LOG: Record<string, string> = {
-  "setup secret used": tk("Setup secret used"),
-  "host signed in": tk("Signed in with a passkey"),
-  "host passkey created with the setup secret": tk("New passkey made with the setup secret"),
-  "host passkey added": tk("Passkey added"),
-  "host passkey removed": tk("Passkey removed"),
-  "owner's invitation made": tk("Invitation for an owner made"),
-  "trip opened as the host": tk("Trip opened as the admin"),
-  "host joined a trip": tk("Joined a trip"),
-  "trip created": tk("Trip created"),
-  "trip active": tk("Trip brought back"),
-  "trip archived": tk("Trip archived"),
-  "trip deleted": tk("Trip deleted"),
-};
-const FIRST_ROWS = 6; // of the log, until the others are asked for
-/** The host's passkeys, what happened lately, and signing out. For a signed-in host. */
-export function HostSecurity({ host }: { host: Host }) {
-  const t = useT();
-  const { busy, problem, run } = useWork();
-  const [all, setAll] = useState(false);
-  return (
-    <div className="people">
-      <Passkeys keys={hostKeys} host />
-      <section className="pblock">
-        <h3>{t("What happened lately")}</h3>
-        <p className="small">
-          {t(
-            "If something here wasn’t you, change the setup secret, then use it to make a new passkey: that ends everyone else’s access as the admin.",
-          )}
-        </p>
-        <ul className="devs">
-          {(all ? host.log : host.log.slice(0, FIRST_ROWS)).map((l, i) => (
-            <li key={i}>
-              <span className="dname">
-                {LOG[l.action] ? t(LOG[l.action]) : l.action}
-                {l.detail && (
-                  <>
-                    {" · "}
-                    <bdi>{l.detail}</bdi>
-                  </>
-                )}
-              </span>
-              <span className="small">{ago(l.at)}</span>
-            </li>
-          ))}
-        </ul>
-        {!all && host.log.length > FIRST_ROWS && (
-          <button type="button" className="linkish" onClick={() => setAll(true)}>
-            {t("Show all")}
-          </button>
-        )}
-      </section>
-      <Wrong text={problem} />
-      <button
-        type="button"
-        className="btn"
-        disabled={busy}
-        onClick={async () => {
-          await run(() => call("DELETE", "/api/host"));
-          await host.reload();
-        }}
-      >
-        {t("Sign out as admin")}
       </button>
     </div>
   );

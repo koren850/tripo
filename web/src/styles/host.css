@@ -1,0 +1,250 @@
+/* The admin's own pages (web/src/ui/home/Admin.tsx and admin/). Lines of trips, buttons and boxes are those of the home page
+   and of People; here is how they stand together, and what only these pages have. */
+/* the four parts: always in reach, also far down a long log */
+.adminnav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: var(--s-1);
+  margin-inline: calc(var(--s-4) * -1);
+  padding: var(--s-1) var(--s-4);
+  overflow-x: auto; /* (long words in some languages) */
+  scrollbar-width: none;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.adminnav a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--state);
+}
+.adminnav a[aria-current] {
+  background: var(--tint);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .adminnav a:hover {
+    background: var(--soft);
+  }
+}
+@media (forced-colors: active) {
+  .adminnav a[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.adminbody {
+  animation: adminbody 0.2s var(--ease);
+}
+@keyframes adminbody {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adminbody {
+    animation: none;
+  }
+}
+
+/* two columns on a wide screen */
+@media (min-width: 60rem) {
+  .adminparts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 var(--s-5);
+    align-items: start;
+  }
+}
+.adminpart {
+  margin-top: var(--s-5);
+}
+.adminpart h2 {
+  margin: 0 0 var(--s-2);
+}
+.adminpart .pblock {
+  margin-top: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+}
+.adminpart .btn {
+  margin-top: var(--s-2);
+}
+.adminpart .devs .btn {
+  margin-top: 0;
+}
+.parthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 48px;
+}
+.parthead h2,
+.parthead .btn {
+  margin: 0;
+}
+.parthead > a:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+:is(.tlines, .tmenu).panel {
+  margin: var(--s-2) 0;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+}
+.tmenu.panel {
+  padding: var(--s-1);
+}
+/* there is nothing, or not yet */
+.allwell {
+  margin: var(--s-2) 0;
+  padding: var(--s-4);
+  border-radius: var(--r-3);
+  background: var(--soft);
+  color: var(--muted);
+}
+
+/* numbers, each with what it counts */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: var(--s-2);
+  margin: var(--s-2) 0;
+}
+/* four: never three and one */
+.figures:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(max(6.5rem, 22%), 1fr));
+}
+@media (max-width: 34rem) {
+  .figures:has(> :nth-child(4):last-child) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.figures div {
+  min-width: 0;
+  padding: var(--s-3);
+  border-radius: var(--r-2);
+  background: var(--soft);
+}
+.figures b {
+  display: block;
+  font: 700 var(--t-20)/1.3 var(--f-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.figures span {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t-12);
+  overflow-wrap: break-word;
+}
+
+/* what needs the admin: the first kinds in red or amber, the others are only good to know */
+.matters {
+  display: grid;
+  gap: var(--s-2);
+  margin: var(--s-2) 0;
+  padding: 0;
+  list-style: none;
+}
+.matters li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--r-2);
+  background: var(--panel);
+}
+.matters li:is(.importing, .full, .refused, .onePasskey, .erased) {
+  border-inline-start-color: var(--gold);
+}
+.matters li:is(.unreachable, .noOwner) {
+  border-inline-start-color: var(--danger);
+}
+.matters li > span {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.matters .btn {
+  flex: none;
+  margin: 0;
+}
+
+/* finding one among many */
+.findrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s-2) var(--s-3);
+  margin: var(--s-2) 0;
+}
+.findrow .asearch {
+  flex: 1 1 14rem;
+  min-height: 48px;
+}
+.adminseg {
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--s-2) 0;
+  overflow-x: auto;
+}
+.adminseg button {
+  flex: none;
+}
+.adminseg button span {
+  margin-inline-start: var(--s-1);
+  opacity: 0.75;
+}
+.loglines .dname {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.loglines time {
+  flex: none;
+}
+
+/* the page about one trip */
+.triphead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+}
+.triphead .scene {
+  flex: 0 1 13rem;
+  width: 13rem;
+  height: auto;
+  aspect-ratio: 1.6;
+  border-radius: var(--r-3);
+}
+.triphead > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.triphead p {
+  margin: 0 0 var(--s-1);
+  overflow-wrap: anywhere;
+}
+.triphead .btn {
+  margin-top: var(--s-2);
+}

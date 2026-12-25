@@ -45,7 +45,7 @@ export const routes = {
       if (!(await checkAnswer(db, req, response, challenge, now))) return refuse("unauthorized");
       registry.wasRight(tries);
       registry.log(now, "host signed in");
-      return answerWithCookie({ host: true }, await openSession(ctx, { passkeyAt: now }));
+      return answerWithCookie({ host: true }, await openSession(req, ctx, { passkeyAt: now }));
     }
     if (onlyHost === true) return refuse("forbidden", "this passkey is for a trip"); // before the device is anyone else there
     const signedIn = await tripObject(registry.vars, home).passkeySignIn(signInRequest(req), response, challenge);
@@ -76,7 +76,7 @@ async function signInWithSecret(req, ctx) {
   if (sentHash !== rightHash) return refuse("unauthorized"); // hashes: how long comparing takes says nothing about the secret
   registry.wasRight(tries);
   registry.log(now, "setup secret used");
-  return answerWithCookie({ ok: true, passkey: "create" }, await openSession(ctx, { enroll: 1 }));
+  return answerWithCookie({ ok: true, passkey: "create" }, await openSession(req, ctx, { enroll: 1 }));
 }
 
 /**
