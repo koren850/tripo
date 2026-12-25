@@ -134,7 +134,8 @@ await F.click("#handle");
 await F.until(() => document.querySelector("#sheet").getBoundingClientRect().top < 100);
 await sleep(500);
 const cdp = await F.ctx.newCDPSession(F.p);
-/** Swipe over the middle of an element. dx: how far the finger goes to the right. */
+/** Swipe over the middle of an element. dx: how far the finger goes to the right. Not faster: a computer that draws few
+ *  frames a second (GitHub's) loses part of a short, quick swipe, and the row goes back to where it was. */
 const swipe = async (sel, dx) => {
   const box = await F.p.locator(sel).boundingBox();
   await cdp.send("Input.synthesizeScrollGesture", {
@@ -142,17 +143,17 @@ const swipe = async (sel, dx) => {
     y: Math.round(box.y + box.height / 2),
     xDistance: dx,
     yDistance: 0,
-    speed: 1200,
+    speed: 500,
     gestureSourceType: "touch",
   });
 };
 ok("finger: no buttons at the sides of the page's photos", !(await F.p.locator(".gallery .gnav.after").isVisible()));
-await swipe(PAGE, -220);
+await swipe(PAGE, -300);
 ok("finger: a swipe brings the next photo", await shows(F, PAGE, 2), String(await showing(F, PAGE)));
 ok("finger: a swipe opens nothing", !(await F.count("dialog")));
 await F.p.locator(".gpic").nth(1).tap();
 ok("finger: a tap opens it", (await isOpen(F)) && (await shows(F, FULL, 2)));
-await swipe(FULL, -220);
+await swipe(FULL, -300);
 ok("finger: a swipe there brings the next one", await shows(F, FULL, 3), String(await showing(F, FULL)));
 const top = () => F.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
 const was = await top();
