@@ -26,6 +26,9 @@
   flex-direction: column;
   gap: var(--s-4);
 }
+.form .daterow {
+  row-gap: var(--s-4); /* (where the second one goes below the first) */
+}
 .form.fill > :not(.formbar) {
   max-width: 560px;
 }
@@ -399,8 +402,10 @@
   gap: var(--s-2);
   margin: auto calc(-1 * var(--s-4)) 0;
   padding: var(--s-3) var(--s-4);
+  padding-inline-end: max(var(--s-4), calc(100% - 560px + var(--s-4))); /* its buttons end where the fields end */
   background: var(--panel);
   border-top: 1px solid var(--line);
+  box-shadow: 0 1px var(--panel); /* a bar between two pixels would let a hair of the form show under it */
 }
 .formbar > span {
   flex: 1;
@@ -412,7 +417,6 @@
 }
 .formbar .btn[type="submit"] {
   flex: 1;
-  max-width: 560px; /* as wide as the fields */
 }
 /* A phone on its side, or with its keyboard open: there the bar would take the room of the fields, so it stays at the end */
 @media (max-height: 479px) {

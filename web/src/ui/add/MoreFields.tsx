@@ -22,7 +22,7 @@ function PlanFields({ form: { values, onField, problem, clearProblem } }: { form
   const clearSlip = () => clearProblem("day", "time");
   return (
     <>
-      <div className="row" id="f-plan">
+      <div className="row daterow" id="f-plan">
         <label>
           {t("Day")}
           <input

@@ -51,7 +51,7 @@ export function StayFields({
           "Everyone on the trip can read this, the address and the notes too. Leave door codes out if that’s not what you want.",
         )}
       </p>
-      <div className="row">
+      <div className="row daterow">
         <label>
           {t("Check-in")}
           <input

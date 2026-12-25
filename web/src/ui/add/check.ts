@@ -6,8 +6,10 @@ import { unreadable, type Values } from "./formValues";
 
 /** The fields for a day or a time. */
 export type DateField = Slip["at"];
+/** What is wrong, and in which field. "unreadable": one of the trip's own fields (by its key) that isn't a number, or
+ *  "bookurl", which isn't a link. */
 export type Problem =
-  { field: "name"; why: "missing" } | { field: DateField; why: Slip["why"] } | { field: string; why: "unreadable" }; // the key of one of the trip's own fields (not a number), or "bookurl" (not a link)
+  { field: "name"; why: "missing" } | { field: DateField; why: Slip["why"] } | { field: string; why: "unreadable" };
 
 /** The first thing that is wrong, or null. opened: what the form held when it was opened; what was stored like that before
  *  doesn't stand in the way. half: the date and time fields that hold only a part of one (their value reads as empty). */
