@@ -18,7 +18,7 @@ await H.ctx.addCookies(
     httpOnly: true,
   })),
 );
-await H.p.goto(`${BASE}/#host`);
+await H.p.goto(`${BASE}/#host/access`);
 ok("nobody connected: one button", (await H.has("#siteAdd")) && (await H.count("#siteAssistant li")) === 0);
 await shot(H, "1-start");
 await H.click("#siteAdd");

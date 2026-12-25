@@ -101,7 +101,7 @@ async function shots(tag, options) {
   await S.p.goto(`${BASE}/`);
   await S.has(".getin");
   await shot(S, "01-stranger");
-  await S.p.goto(`${BASE}/#host`);
+  await S.p.goto(`${BASE}/#host/access`);
   await S.has(".getin");
   await shot(S, "02-for-the-host");
   await S.ctx.close();
