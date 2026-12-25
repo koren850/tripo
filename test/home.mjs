@@ -372,7 +372,7 @@ ok(
   "a trip's page has its numbers, its people and what can be done",
   (await H.says(".figures", "places")) &&
     (await H.says(".whodid", "Owner")) &&
-    (await H.has(".tmenu .danger")) &&
+    (await H.has(".tmenu .bad")) &&
     (await H.says(".loglines", "Joined a trip")),
 );
 await H.p.goto(`${BASE}/#host/trip/${one.id}`);
@@ -384,6 +384,16 @@ ok(
 await H.p.goto(`${BASE}/#host/trip/${one.id}`);
 await H.clickText(".tmenu button", /The history/);
 ok("and opens its history", (await H.has(".arow")) && path(H) === `/${one.slug}/`);
+await H.p.goto(`${BASE}/#host/trip/${one.id}`);
+await H.click(".tmenu .bad");
+await H.has(".pdialog");
+await H.p.goBack();
+ok(
+  "the phone's Back closes a question and stays on the trip's page",
+  (await H.gone(".pdialog")) && hash(H) === `#host/trip/${one.id}` && (await H.has(".tmenu .bad")),
+);
+await H.click(".step .back");
+ok("and Back at the top leads to where one came from", await H.has(".adminnav"));
 await H.p.goto(`${BASE}/#host/trip/no-such-trip`);
 ok("a trip that isn't there is said to be gone", await H.says("h1", "There is no such trip"));
 await H.p.goto(`${BASE}/#host/log`);
@@ -417,6 +427,19 @@ await H.click("#hostDevices button");
 ok("another device can be signed out", (await until(() => away)) && (await H.gone("#hostDevices button")));
 await H.ctx.unroute("**/api/host/sessions");
 await H.ctx.unroute("**/api/host/sessions/b");
+// The admin's session ends while the page is open (it comes back after this).
+await H.p.goto(`${BASE}/#host/trips`);
+await H.has(".adminseg");
+const cookies = await H.ctx.cookies();
+await H.ctx.clearCookies();
+await H.click('.adminnav a[href="/#host/log"]');
+ok(
+  "signed out meanwhile: the page says so and offers to sign in again, right there",
+  (await H.says("h1", "You’re signed out as the admin")) && hash(H) === "#host/log",
+);
+await H.ctx.addCookies(cookies);
+await H.p.reload();
+ok("signed in again, the page goes on where it was", await H.has(".adminnav"));
 must(await (await freshHost()).call("DELETE", `/api/trips/${J.id}`));
 await forgetKeys(H);
 await H.p.goto(`${BASE}/`);

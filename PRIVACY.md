@@ -14,6 +14,10 @@ keeps a scrambled form of it for a while when someone tries to sign in, to stop 
 site can open and manage every trip on it.** The people of the trip don't see that the host looks, or saves a copy of it. What the host changes
 stands in the trip's history, as *The site's admin*. A host who joins a trip is in its list of people like everybody else.
 
+Outside the trips, the site keeps a list of them for the host: each trip's name and address, its city, dates and look, how
+many people, places and photos it has, how much space it takes, and when it was last used. Beside it is a log of what the
+host did, such as letting an owner back in, with that person's name. When a trip is erased, both go.
+
 ## Your location
 "Where am I" is worked out on the phone and stays there. Two buttons share a place because you ask them to: **Here**,
 when you add a place, saves that spot, and **Meet here** shows a pin to everyone on the trip for the hours you choose.

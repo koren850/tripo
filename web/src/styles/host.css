@@ -76,6 +76,9 @@
     gap: 0 var(--s-5);
     align-items: start;
   }
+  .adminpart .adminparts {
+    grid-template-columns: 1fr;
+  }
 }
 .adminpart {
   margin-top: var(--s-5);
