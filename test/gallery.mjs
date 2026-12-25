@@ -153,7 +153,7 @@ ok("finger: a swipe brings the next photo", await shows(F, PAGE, 2), String(awai
 ok("finger: a swipe opens nothing", !(await F.count("dialog")));
 await F.p.locator(".gpic").nth(1).tap();
 ok("finger: a tap opens it", (await isOpen(F)) && (await shows(F, FULL, 2)));
-await swipe(FULL, -300);
+await swipe(FULL, -300); // (it starts at the side, where a mouse has the button for the next one)
 ok("finger: a swipe there brings the next one", await shows(F, FULL, 3), String(await showing(F, FULL)));
 const top = () => F.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
 const was = await top();

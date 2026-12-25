@@ -867,6 +867,14 @@ html[dir="rtl"] .gnav.before svg {
 .viewer .gnav {
   display: grid;
 }
+/* For a finger they are at the bottom corners: a swipe often starts at the side, and one on a button moves nothing. */
+@media not all and (hover: hover) and (pointer: fine) {
+  .viewer .gnav {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+    transform: none;
+  }
+}
 .viewer .vfoot {
   display: flex;
   align-items: center;
