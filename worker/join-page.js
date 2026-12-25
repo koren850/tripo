@@ -3,8 +3,10 @@
 // joinPage(), at the end, puts it together.
 import { BRAND } from "../lib/brand.js";
 import { acceptedLangs, bestLang, isLangCode, isRtl } from "../lib/shared.js";
-import { HEAD, STYLE, TRIPO } from "./look.js";
+import { LOGO, STYLE, head } from "./look.js";
+import { SCENE_STYLE, colorOf, scene } from "./scene.js";
 import { randomText, readCookie } from "./tokens.js";
+import { inviterOf } from "./trip/invites.js";
 import { personOf } from "./trip/people.js";
 /** @typedef {import("../lib/schema.js").DB} DB @typedef {import("./trip/invites.js").Invite} Invite */
 
@@ -13,13 +15,20 @@ export const SERVER_KEYS = [
   "Join the trip",
   "You’re invited, {name}",
   "You’re invited to a trip",
+  "{name}, {inviter} invited you",
+  "{inviter} invited you",
+  "You’re invited to a trip map",
+  "One shared map for the whole trip.",
+  "No account needed.",
   "This signs in this device. The link works once.",
   "Your name",
   "The others on the trip will see it.",
   "Someone on the trip already has this name. Add a letter or a last name.",
   "Use 1 to 40 letters or numbers.",
   "This link doesn’t work any more",
-  "An invitation works once and only for some days. If you already use the trip on another device, open it there and choose ⋯ → People → Show a code. Otherwise ask the trip’s owner for a new invitation.",
+  "An invitation works once and only for some days. Ask the trip’s owner for a new one.",
+  "Does the trip open on another device of yours? There, choose ⋯ → People → Show a code, and type it here.",
+  "Enter a code",
   "Your trips",
   "You’re signed in on as many devices as allowed",
   "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works.",
@@ -29,6 +38,11 @@ const [
   JOIN,
   HELLO,
   INVITED,
+  HELLO_FROM,
+  INVITED_FROM,
+  PREVIEW,
+  WHAT,
+  NO_ACCOUNT,
   ONCE,
   YOUR_NAME,
   SEEN,
@@ -36,6 +50,8 @@ const [
   BAD_NAME,
   DEAD,
   DEAD_HOW,
+  CODE_HOW,
+  CODE,
   TRIPS,
   FULL,
   FULL_HOW,
@@ -96,46 +112,93 @@ function translator(db, lang, ready) {
   };
 }
 
+/** "10–15 April 2027", as on the home screen (web/src/ui/home/when.ts). "" when there are none. */
+function dates({ start, end }, lang) {
+  const [first, last] = [start, end].map((day) => (/^\d{4}-\d\d-\d\d$/.test(day) ? Date.parse(day) : NaN));
+  const format = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  if (last > first) return format.formatRange(first, last);
+  const day = first || last;
+  return day ? format.format(day) : "";
+}
+
 /** The page with the button. problem: one of NAME_PROBLEMS, or COOKIES_BLOCKED; typed: the name as it was sent. */
-function inviteBody(db, lang, t, { invite, problem, typed }) {
+function inviteBody(db, lang, t, { invite, problem, typed, tripId }) {
   const config = docData(db, "trip", "config");
   const local = config.local?.[lang];
-  const title = local?.title || config.title || local?.city || config.city;
+  const city = local?.city || config.city;
+  const title = local?.title || config.title || city;
+  // (a name in other letters must not turn the words around it)
+  const facts = [city !== title && city, dates(config, lang)].filter(Boolean);
   const person = invite.person_id && personOf(db, invite.person_id);
+  const inviter = inviterOf(db, invite)?.name;
+  const hello = t(person ? (inviter ? HELLO_FROM : HELLO) : inviter ? INVITED_FROM : INVITED, {
+    name: person?.name,
+    inviter,
+  });
   const wrongName = problem === COOKIES_BLOCKED ? undefined : problem;
   const nameField = `<label for="name">${t(YOUR_NAME)}</label>
-<input id="name" name="name" required maxlength="40" autocomplete="given-name" autofocus aria-describedby="hint" value="${escapeHtml(typeof typed === "string" ? typed.slice(0, 80) : "")}"${wrongName ? ' aria-invalid="true"' : ""}>
+<input id="name" name="name" required maxlength="40" autocomplete="given-name"${wrongName ? " autofocus" : ""} aria-describedby="hint" value="${escapeHtml(typeof typed === "string" ? typed.slice(0, 80) : "")}"${wrongName ? ' aria-invalid="true"' : ""}>
 <p id="hint"${wrongName ? ' class="bad" role="alert"' : ""}>${t(wrongName || SEEN)}</p>`;
   return [
-    `<h1>${person ? t(HELLO, { name: person.name }) : t(INVITED)}</h1>`,
-    `<p>${title ? `<strong>${escapeHtml(title)}</strong><br>` : ""}${person ? t(ONCE) : ""}</p>`,
+    `<div class="picture">${scene(config.preset, colorOf(tripId, config.color))}</div>`,
+    title ? `<p class="hello">${hello}</p><h1 dir="auto">${escapeHtml(title)}</h1>` : `<h1>${hello}</h1>`,
+    facts.length ? `<p class="facts">${facts.map((fact) => `<bdi>${escapeHtml(fact)}</bdi>`).join(", ")}</p>` : "",
+    `<p class="what"><span>${t(WHAT)}</span> <span>${t(NO_ACCOUNT)}</span></p>`,
     problem === COOKIES_BLOCKED ? `<p class="bad" role="alert">${t(COOKIES_BLOCKED)}</p>` : "",
     `<form method="post"><input type="hidden" name="once" value="${randomText()}">`,
     `<input type="hidden" name="${TEST_FIELD}" value="1">`,
     person ? "" : nameField,
     `<button>${t(JOIN)}</button></form>`,
+    person ? `<p class="once">${t(ONCE)}</p>` : "",
   ].join("");
+}
+
+const PAGE_STYLE = `${STYLE}${SCENE_STYLE}
+.card { text-align: center; }
+.picture { height: 8.5rem; margin: -24px -20px 20px; }
+.hello { margin: 0 0 4px; color: var(--accent); font-weight: 600; }
+.hello + h1 { font-size: 1.75rem; line-height: 1.15; }
+.facts { margin: 0 0 8px; color: var(--ink); font-weight: 500; }
+/* (a line ends between two facts or sentences first) */
+.facts bdi, .what span { display: inline-block; text-wrap: balance; }
+form { margin-top: 20px; }
+form label, form p { text-align: start; }
+.once { margin: 12px 0 0; font-size: 0.875rem; }
+.card > :last-child { margin-bottom: 0; }
+`;
+/** Whether a language is written in Latin letters, the only ones of the font for headings. */
+function isLatin(lang) {
+  try {
+    return new Intl.Locale(lang).maximize().script === "Latn";
+  } catch {
+    return false;
+  }
 }
 
 /**
  * kind: "invite" (with the button), "full" or "dead". A dead link says the same whatever the reason; only one that was
  * once real (known) speaks the trip's languages, so an address tells nobody whether a trip exists.
  * @param {Request} req @param {DB | null} db @param {"invite" | "full" | "dead"} kind
- * @param {{invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} [o]
+ * @param {{tripId: string, invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} o
  * @param {Record<string, string>} [ready] the app's ready-made texts in the visitor's language
  */
-export function joinPage(req, db, kind, { invite, known = true, problem, typed } = {}, ready = {}) {
+export function joinPage(req, db, kind, { tripId, invite, known = true, problem, typed }, ready = {}) {
   const lang = db && known ? visitorLang(db, req) : "en";
   const t = translator(db, lang, ready);
   const bodies = {
-    invite: () => inviteBody(db, lang, t, { invite, problem, typed }),
+    invite: () => inviteBody(db, lang, t, { invite, problem, typed, tripId }),
     full: () => `<h1>${t(FULL)}</h1><p>${t(FULL_HOW)}</p>`,
     // (the same link for everyone: it says nothing about any trip)
-    dead: () => `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p><p style="text-align:center"><a href="/">${t(TRIPS)}</a></p>`,
+    dead: () =>
+      [
+        `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p><p>${t(CODE_HOW)}</p>`,
+        `<a class="go" href="/#join">${t(CODE)}</a><a class="all" href="/">${t(TRIPS)}</a>`,
+      ].join(""),
   };
   const statuses = { invite: problem ? 400 : 200, full: 403, dead: 404 };
-  const title = escapeHtml(BRAND.name);
-  const html = `<!doctype html><html lang="${lang}"${isRtl(lang) ? ' dir="rtl"' : ""}>${HEAD}<title>${title}</title><style>${STYLE}h1,h1+p{text-align:center}</style><main>${TRIPO}<div class="card">${bodies[kind]()}</div></main></html>`;
+  const title = kind === "invite" ? `${t(PREVIEW)} · ${BRAND.name}` : BRAND.name;
+  const top = head(req, { title, preview: { title: t(PREVIEW), text: t(WHAT) }, style: PAGE_STYLE });
+  const html = `<!doctype html><html lang="${lang}"${isRtl(lang) ? ' dir="rtl"' : ""}${isLatin(lang) ? "" : ' data-script="other"'}>${top}<main>${LOGO}<div class="card">${bodies[kind]()}</div></main></html>`;
   return new Response(req.method === "HEAD" ? null : html, {
     status: statuses[kind],
     // same-origin: the address holds the invitation, so no other site may get it, while the form still says where it comes from

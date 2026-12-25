@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { BRAND } from "./lib/brand.js";
 import { i18nKeys } from "./scripts/build/i18n-keys.ts";
 import { offlineManifest } from "./scripts/build/offline-manifest.ts";
+import { pageFonts } from "./scripts/build/page-fonts.ts";
 import { readyTranslations } from "./scripts/build/translations.ts";
 
 const ROOT = import.meta.dirname;
@@ -30,7 +31,7 @@ const chunkOf = (id: string) => {
 export default defineConfig({
   root: "web",
   publicDir: "../static",
-  plugins: [react(), brand, readyTranslations(ROOT), offlineManifest(ROOT), i18nKeys(ROOT), licences],
+  plugins: [react(), brand, readyTranslations(ROOT), pageFonts(ROOT), offlineManifest(ROOT), i18nKeys(ROOT), licences],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

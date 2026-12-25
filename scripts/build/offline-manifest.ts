@@ -10,12 +10,18 @@ const TRANSLATION = /^\/assets\/lang(s|-[\w-]+)\.json$/;
 /** The 3D toy of the home page (web/src/ui/home/toy/), its code and its shape: decoration for someone who is in no trip
  *  yet. Without a connection the flat picture is there instead. */
 const TOY = /^\/assets\/toy-[\w-]+\.(js|bin)$/;
+/** The fonts once more, for the pages of the Worker (page-fonts.ts): those need a connection anyway. */
+const PAGE_FONTS = "/assets/fonts.css";
 /** What the page needs besides /assets/. (Photos and the map belong to the trips, not the code: web/src/data/media.ts and
  *  web/src/map/ keep those.) */
 const PAGE_FILE = /^\/(start\.js|icon-[\w-]+\.png|favicon[\w.-]*|apple-touch-icon\.png|(tripo|word)\.svg)$/;
 /** Whether a file of the build belongs to the app shell. (Every browser that runs the app reads .woff2, not .woff.) */
 export const inShell = (url: string) =>
-  (url.startsWith("/assets/") && !url.endsWith(".woff") && !TRANSLATION.test(url) && !TOY.test(url)) ||
+  (url.startsWith("/assets/") &&
+    !url.endsWith(".woff") &&
+    !TRANSLATION.test(url) &&
+    !TOY.test(url) &&
+    url !== PAGE_FONTS) ||
   PAGE_FILE.test(url);
 
 /** root: the folder of the repo. */

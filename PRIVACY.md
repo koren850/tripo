@@ -27,7 +27,7 @@ Then it is no longer shown; within a day it is wiped, and it is never kept in th
 | Google | you press **Directions** or **Google Maps**, or paste a short Google Maps link | the place. A pasted short link is looked up by the site, so Google sees Cloudflare and not your phone |
 | [Wikimedia Commons](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) | an assistant adds a photo | which picture; the site asks, not your phone |
 | An assistant, such as [Claude](https://www.anthropic.com/legal/privacy) | an owner connected one | everything in the trip it reads, under the terms of that person's account there. It does not see devices or sign-ins |
-| WhatsApp, SMS or another app | you press its button to send an invitation | the trip's name and a link that works. If it opens the link to make a preview, also the invited person's name |
+| WhatsApp, SMS or another app | you press its button to send an invitation | the trip's name and a link that works. If it opens the link to make a preview, it gets the page: also the city, the dates, and the names of who is invited and who invites. The preview shows none of these |
 
 Nothing else is asked: fonts and code come from the site itself. There are no ads, no trackers, and no cookies except
 the ones that keep you signed in, and one that the page of an invitation sets for a day, to see that your browser keeps
