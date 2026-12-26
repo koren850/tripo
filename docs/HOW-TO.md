@@ -131,7 +131,7 @@ translations; `append` keeps them (the added line comes in English where `tr` do
 **In the app:** **Settings** → **Languages**. Fourteen come with the app and are in the list
 (Arabic, Bengali, Chinese, French, German, Hebrew, Hindi, Indonesian, Portuguese, Russian, Slovak, Spanish, Ukrainian and
 Urdu): press **Add**, and that is enough. For any other, press **Other language…**, type its **Code** (like `de`) and the **Name of the language**, press **Add language**, and
-translate the texts there, or let Claude do it. Each person then chooses theirs under **Trip info**.
+translate the texts there, or let Claude do it. Each person then chooses theirs under **People**.
 
 **By connector:**
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (over a

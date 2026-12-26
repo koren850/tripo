@@ -21,7 +21,7 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **Assistants:** they have an address of their own that only works for the connector. They can never manage people, passkeys
   or invitations, or delete a trip. Deleting places and changing settings are off until the owner allows them.
 
-| May | Owner | Can edit | Can join in | Can only view | Assistant |
+| May | Owner | Can edit | Can mark and write notes | Can only view | Assistant |
 |---|---|---|---|---|---|
 | Add and change places | yes | yes | done and notes | no | yes |
 | Delete a place, or bring one back | yes | no | no | no | if allowed |
