@@ -601,6 +601,11 @@ img.came {
   text-overflow: ellipsis;
 }
 
+/* what helps stands beside it (a phone's open filters): two lines, not a cut one */
+.headtext:has(+ #clearNow) .small {
+  white-space: normal;
+}
+
 /* the ⋯ menu: over everything, as high as it needs to be (placeMenu in ui/list/TripMenu.tsx) */
 .tripmenu {
   position: relative;
@@ -877,6 +882,10 @@ img.came {
   gap: var(--s-2) var(--s-2);
   margin: -2px 0 var(--s-3);
 }
+/* beside the orders as soon as there is room for a few words in a line */
+.sortrow + #distFrom {
+  flex: 1 1 8em;
+}
 .sortline:empty {
   display: none;
 }
@@ -930,14 +939,19 @@ img.came {
   gap: var(--s-2);
   margin: 0 0 var(--s-2);
 }
-.meetrow > span {
-  display: block;
+/* two lines where they fit: who and until when, then the note */
+.meetrow .says {
+  order: 1;
+  flex-basis: 100%;
 }
 .meetrow > svg {
   vertical-align: -3px;
 }
 .meetrow {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
   width: 100%;
   min-height: 44px;
   text-align: start;
@@ -950,6 +964,21 @@ img.came {
   color: var(--ink);
   font-size: var(--t-14);
   cursor: pointer;
+}
+/* A small phone whose browser keeps its bars: closer together, so that the half-open drawer shows a place as well. */
+@media (max-width: 743px) and (max-height: 700px) {
+  #app .sheethead:has(.headtext) {
+    padding-bottom: var(--s-2);
+  }
+  .meetrow {
+    padding-block: var(--s-1);
+  }
+  .meetbar {
+    margin-bottom: var(--s-1);
+  }
+  .sortline {
+    margin-bottom: var(--s-2);
+  }
 }
 /* Beside the panel: the search box is as wide as the panel, and the second row (sub-categories, filter pills, search ideas)
    starts right of it, not under it. */

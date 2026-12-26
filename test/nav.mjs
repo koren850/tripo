@@ -181,7 +181,13 @@ await A.has("#clearNow");
 ok(
   "filters that hide everything: it is said where a phone shows it, with a way out",
   (await A.says("#sheethead", "Nothing matches these filters")) &&
-    (await p.evaluate(() => document.querySelector("#clearNow").getBoundingClientRect().bottom < innerHeight)),
+    (await p.evaluate(() => {
+      const why = document.querySelector("#sheethead .headtext .small");
+      return (
+        why.scrollWidth <= why.clientWidth && // (not cut)
+        document.querySelector("#clearNow").getBoundingClientRect().bottom < innerHeight
+      );
+    })),
 );
 await A.click("#clearNow");
 ok("one press clears them", (await A.loaded()) && (await A.gone("#clearNow")));

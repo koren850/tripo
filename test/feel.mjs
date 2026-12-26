@@ -36,6 +36,16 @@ for (const [what, letters] of [
   await S.p.evaluate((size) => {
     document.documentElement.style.fontSize = size;
   }, letters);
+  if (!letters) {
+    await S.click("#hintx");
+    await S.p.evaluate(() => {
+      document.querySelector("#scroll").scrollTop = 0;
+    });
+    ok(
+      "a small phone with the browser's bars: the half-open drawer shows a place's name",
+      await S.until(() => document.querySelector("#scroll .card h3")?.getBoundingClientRect().bottom <= innerHeight),
+    );
+  }
   const free = async (where) => {
     const on = await covers(S);
     ok(`${what}, ${where}: a message covers nothing one needs`, !on.length, on.join(", "));

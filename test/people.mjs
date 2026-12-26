@@ -98,6 +98,12 @@ ok(
   "a viewer sees no buttons to edit or add",
   !(await V.count("#tDone")) && !(await V.count("#edit")) && !(await V.count("#addBtn")),
 );
+must(await t.api(t.owner, "PATCH", "doc/places/pastelaria", { done: true, book: true }));
+ok(
+  "a viewer sees that a place is done; then nothing says to book it",
+  (await V.says(".badge.b-done", "Done")) && !(await V.count(".bookbox")),
+);
+must(await t.api(t.owner, "PATCH", "doc/places/pastelaria", { done: null, book: null }));
 const asVera = (m, u, b) =>
   V.ctx.request.fetch(`${at}/${u}`, { method: m, headers: m === "GET" ? {} : { Origin: BASE }, data: b });
 ok(

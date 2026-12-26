@@ -17,7 +17,7 @@ import {
 } from "../../lib/places";
 import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
-import { useMayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
 import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -100,6 +100,7 @@ export function DetailBody() {
   const p = useApp((s) => s.places.get(s.sel || ""));
   const assistant = useApp((s) => s.assistant);
   const canEdit = useMayEdit();
+  const canNote = useMayNote();
   const group = useGroup();
   useRoster();
   // The distance line names where it starts ("5 min walk from our Airbnb", or "from you").
@@ -161,6 +162,11 @@ export function DetailBody() {
             <Names key={id} list={suits} say={(names) => t("Good for {names}", { names })} />
           </span>
         )}
+        {p.done && !canNote && (
+          <span className="badge b-done">
+            <Icon n="check" size={12} sw={3} /> {t("Done")}
+          </span>
+        )}
         {p.must && !canEdit && (
           <span className="badge b-must">
             <Icon n="star" size={12} solid /> {t("Wishlist")}
@@ -168,7 +174,7 @@ export function DetailBody() {
         )}
         <AssistantBadge p={p} />
       </div>
-      {p.book && <Booking id={id} p={p} canEdit={canEdit} />}
+      {p.book && (p.booked || !p.done) && <Booking id={id} p={p} canEdit={canEdit} />}
       <HoursBlock p={p} />
       <Facts p={p} />
       <RatingCrowd p={p} />
