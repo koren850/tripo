@@ -19,7 +19,7 @@ const CROWDS = ["quiet", "moderate", "busy", "packed"];
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 /** The day and time a place is planned for. */
-function PlanFields({ form: { values, onField, problem, clearProblem } }: { form: PlaceForm }) {
+export function PlanFields({ form: { values, onField, problem, clearProblem } }: { form: PlaceForm }) {
   const t = useT();
   const form = values.f;
   const slip = slipIn(problem, "day", "time"); // which of them is only half typed
@@ -219,7 +219,7 @@ function StatusBoxes({ form, onField }: FieldProps) {
   );
 }
 
-/** The part that most places have. */
+/** The part that most places have. (The day of a place that was begun from one stands above: NewPlaceForm.tsx.) */
 export function UsualFields({ form: whole }: { form: PlaceForm }) {
   const t = useT();
   const { values, change, onField, photos, problem, clearProblem } = whole;
@@ -227,7 +227,7 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
   const isStay = form.cat === "stay";
   return (
     <>
-      {!isStay && <PlanFields form={whole} />}
+      {!isStay && !whole.hasDay && <PlanFields form={whole} />}
       {!isStay && SUBS[form.cat] && (
         <label>
           {t("Sub-category")}

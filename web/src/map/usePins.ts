@@ -12,10 +12,10 @@ import type { MapParts, Pin } from "./parts";
 import { drawStays, noStays, stackStays } from "./stays";
 
 /** The visible places with a position, the most important first (the same order on every phone, whatever the list is
- *  sorted by). The open one has a pin of its own. */
+ *  sorted by). The open one has a pin of its own, and a stay that was searched for its house. */
 const pinsOf = (rows: Row[], open: string | null, wants: (id: string) => number | undefined): Pin[] =>
   rows
-    .filter(([id, place]) => hasPos(place) && id !== open)
+    .filter(([id, place]) => hasPos(place) && !isStay(place) && id !== open)
     .map(([id, place]) => ({ id, place, weight: importance(place, wants(id)) }))
     .sort((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : 1))
     .map(({ id, place }) => ({ id, place, at: L.latLng(place.lat as number, place.lng as number) }));

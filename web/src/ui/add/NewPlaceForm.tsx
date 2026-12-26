@@ -4,15 +4,14 @@ import { useT } from "../../i18n";
 import { catOf } from "../../lib/places";
 import { CatPick } from "./CatPick";
 import { DraftNotice, SaveBar } from "./FormBar";
-import type { Values } from "./formValues";
-import { MoreDetails, RareFields, UsualFields, rareFilled } from "./MoreFields";
+import { MoreDetails, PlanFields, RareFields, UsualFields, rareFilled } from "./MoreFields";
 import { NameField } from "./parts";
 import { StayFields } from "./StayFields";
 import type { PlaceForm } from "./usePlaceForm";
 import { Where } from "./Where";
 
 /** Whether a draft holds anything that is shown under "More details". */
-const hasDetails = (values: Values) => {
+const hasDetails = ({ values, hasDay }: PlaceForm) => {
   const { f: form, img, imgs } = values;
   return !!(
     rareFilled(values) ||
@@ -20,8 +19,7 @@ const hasDetails = (values: Values) => {
     form.tips ||
     form.notes ||
     form.hours ||
-    form.day ||
-    form.time ||
+    (!hasDay && (form.day || form.time)) ||
     img ||
     imgs.length
   );
@@ -67,9 +65,11 @@ export function NewPlaceForm({ form, startOver }: { form: PlaceForm; startOver: 
         missing={problem?.field === "cat" && !values.f.cat}
       />
       {values.f.cat === "stay" && <StayFields form={form} />}
+      {/* The day it was begun from, where one sees it and can take it out. */}
+      {form.hasDay && values.f.cat !== "stay" && <PlanFields form={form} />}
       <MoreDetails
         form={form}
-        isOpen={!!form.draft && hasDetails(values)}
+        isOpen={!!form.draft && hasDetails(form)}
         hint={t("day, address, notes, photos, booking…")}
       >
         <UsualFields form={form} />

@@ -3,7 +3,7 @@ import { memo } from "react";
 import { useApp } from "../../data/store";
 import { matchedTags, type Query } from "../../lib/search";
 import { hoursNow, isOpenNow, useNow } from "../../lib/now";
-import { hasPos, subName, walkingDistance, distanceText, type Place } from "../../lib/places";
+import { hasPos, isStay, subName, walkingDistance, distanceText, type Place } from "../../lib/places";
 import { field, tn, useT } from "../../i18n";
 import { CatDot, Photo } from "../bits";
 import { Icon } from "../icons";
@@ -36,7 +36,8 @@ export const Card = memo(function Card({
   from: string;
 }) {
   const t = useT();
-  const w = distanceText(walkingDistance(p));
+  const metres = walkingDistance(p);
+  const w = isStay(p) && !metres ? "" : distanceText(metres); // (the stay that the distances start from is not “next door”)
   const status = statusOf(p);
   const hours = useNow(() => (now && !p.done ? hoursNow(p) : ""));
   const time = inDay && p.time;

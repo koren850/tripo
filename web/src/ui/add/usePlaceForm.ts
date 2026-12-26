@@ -43,11 +43,12 @@ function useStart(id: string | null) {
   // (sought: the name of a new place that a search didn't find. Then the open list says nothing about its category.)
   const start = useRef<{ draft: ReturnType<typeof draftOf<Values>>; place: Place; language: string }>(null);
   if (!start.current) {
-    const { places, formCat, formName: sought, cat } = useApp.getState();
+    const { places, formCat, formName: sought, cat, filters } = useApp.getState();
     const draft = draftOf<Values>(id);
     start.current = {
       draft,
-      place: draft?.start || (id ? { ...places.get(id)! } : blankPlace(formCat, sought ? "" : cat, sought)),
+      place:
+        draft?.start || (id ? { ...places.get(id)! } : blankPlace(formCat, sought ? "" : cat, sought, filters.day)),
       // The language of the texts in the form: that of its draft, or of the app when it was opened. Another one chosen since
       // (also on another device) must not turn what is here into a translation, or a translation into the original.
       language: draft?.lang || lang(),
@@ -86,6 +87,7 @@ export function usePlaceForm(id: string | null) {
   const filledIn = useFilledIn(form, change, { id, hasCat: !!useApp.getState().formCat });
   usePinOnMap(position && !same(position, opened.ll) && !picking ? position : null, form.cat);
   const known = useMemo(() => finder(places), [places]);
+  const hasDay = !id && !!start.day; // it was begun from an open day of the plan
   /** The place on the map that a new one looks the same as. */
   const twin = useMemo(
     () => (!id && (form.name.trim() || position) ? known.find({ name: form.name, ...position }) : null),
@@ -167,6 +169,7 @@ export function usePlaceForm(id: string | null) {
     start,
     opened,
     draft,
+    hasDay,
     isTranslation: !!id && language !== languageOf(start),
     values,
     change,

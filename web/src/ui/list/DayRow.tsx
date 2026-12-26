@@ -1,10 +1,10 @@
-// The plan, day by day: a row with the days of the trip that have plans, above the order of the list, and where one sleeps
-// at the top of an open day. A trip without any planned day has neither.
+// The plan, day by day: a row with the days of the trip, the empty ones paler, above the order of the list, and where one
+// sleeps at the top of an open day. A trip without any planned day has neither.
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useApp } from "../../data/store";
 import { dayTile, longDay, planDays, stayOn } from "../../lib/days";
 import { still } from "../../lib/layout";
-import { stayLabel } from "../../lib/places";
+import { isStay, stayLabel } from "../../lib/places";
 import { useMyId, useRoster } from "../../lib/roster";
 import { field, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -16,10 +16,12 @@ export function DayRow() {
   const trip = useApp((s) => s.trip);
   const today = useApp((s) => s.today);
   const days = useMemo(() => planDays(places.values(), trip, today), [places, trip, today]);
-  return days.length > 0 && <Days days={days} today={today} />;
+  const planned = useMemo(() => new Set([...places.values()].filter((p) => !isStay(p)).map((p) => p.day)), [places]);
+  return days.length > 0 && <Days days={days} planned={planned} today={today} />;
 }
 
-function Days({ days, today }: { days: string[]; today: string }) {
+/** planned: the days that have plans. */
+function Days({ days, planned, today }: { days: string[]; planned: Set<string | undefined>; today: string }) {
   const t = useT();
   const day = useApp((s) => s.filters.day);
   // The open day stands in the middle, and as long as there is none, today. Only at first: "All" leaves the row where it is.
@@ -47,11 +49,12 @@ function Days({ days, today }: { days: string[]; today: string }) {
           return (
             <button
               key={d}
-              className="chip"
+              className={planned.has(d) ? "chip" : "chip free"}
               data-day={d}
               aria-pressed={d === day}
               aria-current={now ? "date" : undefined}
               aria-label={now ? `${t("Today")}, ${longDay(d)}` : longDay(d)}
+              aria-description={planned.has(d) ? undefined : t("Nothing planned for this day.")}
               onClick={() => choose(d)}
             >
               <small>{now ? t("Today") : weekday}</small>
