@@ -1,6 +1,7 @@
 // Opening hours on a place's page: open now or not, and the week.
 import { useEffect, useState, type ReactNode } from "react";
-import { allDay, dayName, hoursText, openState, tripClock, weekOf, type Hours, type OpenState } from "../../lib/open";
+import { allDay, dayName, hoursText, tripClock, weekOf, type Hours, type OpenState } from "../../lib/open";
+import { stateNow } from "../../lib/now";
 import { niceDate, type Place } from "../../lib/places";
 import { field, locale, useT } from "../../i18n";
 
@@ -12,7 +13,7 @@ export function OpenNow({ p }: { p: Place }) {
     const i = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(i);
   }, []);
-  const s = p.status === "closed" ? null : openState(p.open, tripClock());
+  const s = stateNow(p);
   if (!s) return null;
   if (s.open)
     return (

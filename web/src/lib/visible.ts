@@ -5,11 +5,16 @@ import { useLangKey } from "../i18n";
 import { useApp, type Filters, type Sort } from "../data/store";
 import { byTime } from "./days";
 import { useLoc } from "./locate";
+import { hoursUnknown, isOpenNow, useOpenPlaces } from "./now";
+import { when } from "../ui/home/when";
 import {
+  PHONE,
   QUICK,
   byAssistant,
   catOf,
   forWho,
+  hasPos,
+  hasStart,
   isGroup,
   isStay,
   walkingDistance,
@@ -19,9 +24,12 @@ import {
 import { useGroup, useRoster } from "./roster";
 import { parseQuery, score } from "./search";
 
-/** Filters (who it suits, by person id, the day it is planned for, + the quick filters): apply to the list, the map and search alike. */
-export const passesFilters = (p: Place, f: Filters) =>
+/** All filters but "Open now". */
+const passesOthers = (p: Place, f: Filters) =>
   (!f.who || forWho(p).includes(f.who)) && (!f.day || p.day === f.day) && QUICK.every((q) => !f[q.key] || q.test(p));
+/** Filters (who it suits, by person id, the day it is planned for, what is open now, + the quick filters): apply to the
+ *  list, the map and search alike. */
+export const passesFilters = (p: Place, f: Filters) => passesOthers(p, f) && (!f.open || isOpenNow(p));
 
 /** [id, place] */
 export type Row = [string, Place];
@@ -57,18 +65,33 @@ export function useRated() {
   const places = useApp((s) => s.places);
   return useMemo(() => [...places.values()].some((p) => !isStay(p) && typeof p.rating === "number"), [places]);
 }
-/** The order of the list: the one this phone chose, or the nearest first when this trip can't be sorted by that. */
-export function useSort(): Sort {
-  const chosen = useApp((s) => s.sort);
+/** The orders this trip can be sorted by. The nearest first: when there is somewhere to measure from, and to. */
+export function useOrders(): Sort[] {
+  const places = useApp((s) => s.places);
   const group = useGroup();
   const rated = useRated();
-  const can = { near: true, want: group, rating: rated }[chosen];
-  return can ? chosen : "near";
+  useLoc((s) => s.from); // the phone's position is one to measure from
+  const start = !!PHONE.at || hasStart();
+  const near = useMemo(() => start && [...places.values()].some((p) => !isStay(p) && hasPos(p)), [places, start]);
+  return [
+    ...(near ? ["near" as const] : []),
+    ...(rated ? ["rating" as const] : []),
+    ...(group ? ["want" as const] : []),
+  ];
 }
+/** The order of the list: the one this phone chose, or the first that this trip can be sorted by. */
+export function useSort(): Sort {
+  const chosen = useApp((s) => s.sort);
+  const orders = useOrders();
+  return orders.includes(chosen) ? chosen : (orders[0] ?? "near");
+}
+/** Whether the trip is over: what was done is no longer out of the way then, it is what the trip was. */
+export const useIsOver = () => useApp((s) => when(s.trip, s.today || undefined).kind === "past");
 
-type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery> };
+/** unknown: how many places "Open now" leaves out because nobody knows their hours. */
+type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery>; unknown: number };
 /** Filled in by App; read it with useVisible. */
-export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery("") });
+export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery(""), unknown: 0 });
 /** The visible places, computed once in App and shared (map, list header and list). */
 export const useVisible = () => useContext(VisibleContext);
 
@@ -101,34 +124,58 @@ export function useComputeVisible(): Visible {
   const people = useRoster(); // a search finds places by the names of the people they suit
   const from = useLoc((s) => s.from); // walkingDistance() measures from the phone while its location shows
   const query = useMemo(() => parseQuery(q), [q]);
+  const openPlaces = useOpenPlaces(); // another text when one of them opens or closes
+  const over = useIsOver();
   return useMemo(() => {
     const searching = query.words.length > 0;
     const scores = new Map<string, number>();
     const distances = new Map<string, number>();
     const rows: Row[] = [];
+    let unknown = 0;
     for (const [id, p] of places) {
       if (isStay(p)) continue;
       if (hideDone && p.done) continue;
       if (hideClaude && byAssistant(p) && cat !== "claude") continue;
-      if (!passesFilters(p, filters)) continue;
+      if (!passesOthers(p, filters)) continue;
       if (searching) {
         // (a search looks in all categories)
         const points = score(p, query);
         if (!points) continue;
         scores.set(id, points);
       } else if (!inCategory(p, cat, sub)) continue;
+      if (filters.open && !isOpenNow(p)) {
+        if (hoursUnknown(p)) unknown++;
+        continue;
+      }
       rows.push([id, p]);
     }
     for (const [id, p] of rows) distances.set(id, walkingDistance(p) ?? UNKNOWN);
     const by: By = { near: ([id]) => distances.get(id)!, wants: (id) => marks?.get(id)?.length || 0 };
     const order = ORDER[cat === "book" && !searching ? "book" : sortBy](by);
     const points = ([id]: Row) => scores.get(id) || 0; // all 0 without a search
-    // Done places sink; those of an open day stay where they were in it.
-    const first = filters.day
-      ? (a: Row, b: Row) => byTime(a[1], b[1])
-      : (a: Row, b: Row) => yesLast(a[1].done, b[1].done);
+    // Done places sink; those of an open day stay where they were in it, and after the trip they are as good as the others.
+    const first = (a: Row, b: Row) => {
+      if (filters.day) return byTime(a[1], b[1]);
+      return over ? 0 : yesLast(a[1].done, b[1].done);
+    };
     rows.sort((a, b) => points(b) - points(a) || first(a, b) || order(a, b));
-    return { rows, query };
+    return { rows, query, unknown };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, cat, sub, filters, sortBy, marks, query, hideDone, hideClaude, homeId, from, lang, people]);
+  }, [
+    places,
+    cat,
+    sub,
+    filters,
+    sortBy,
+    marks,
+    query,
+    hideDone,
+    hideClaude,
+    homeId,
+    from,
+    lang,
+    people,
+    openPlaces,
+    over,
+  ]);
 }

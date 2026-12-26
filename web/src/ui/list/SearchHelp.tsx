@@ -3,8 +3,10 @@
 import { useMemo } from "react";
 import { useApp } from "../../data/store";
 import { SUBS, TRIP_IDEAS, catName, categoryColor } from "../../lib/places";
+import { OPEN, asksForOpen, useOffersOpen } from "../../lib/now";
 import { parseQuery, score } from "../../lib/search";
 import { tk, useLangKey, useT } from "../../i18n";
+import { Icon } from "../icons";
 import { ChipRow } from "./ChipRow";
 
 /** The ideas for a trip that has none of its own: an emoji, and what is searched for. */
@@ -41,6 +43,18 @@ function categoriesNamed(typed: string, t: ReturnType<typeof useT>) {
   return hits;
 }
 
+/** Someone searches for "open now": that is a filter, not a word in the places. */
+export const useAsksForOpen = (q: string) => {
+  const offered = useOffersOpen();
+  return offered && asksForOpen(q);
+};
+/** From the search to the list of what is open. */
+export function showOpen() {
+  const { closeSearch, setFilters } = useApp.getState();
+  closeSearch();
+  setFilters({ [OPEN]: true });
+}
+
 /** Help for the search: ideas, or categories to jump to. */
 export function SearchHelp({ q }: { q: string }) {
   const t = useT();
@@ -48,6 +62,7 @@ export function SearchHelp({ q }: { q: string }) {
   const places = useApp((s) => s.places);
   const lang = useLangKey();
   const trip = useApp((s) => s.trip);
+  const asksOpen = useAsksForOpen(q);
   const ideas = useMemo(
     () =>
       (TRIP_IDEAS ?? IDEAS).filter(([, words]) => {
@@ -77,9 +92,14 @@ export function SearchHelp({ q }: { q: string }) {
     );
   }
   const hits = categoriesNamed(typed, t);
-  if (!hits.length) return null;
+  if (!hits.length && !asksOpen) return null;
   return (
     <ChipRow id="jump" label={t("Open a category")} second>
+      {asksOpen && (
+        <button className="chip sm" data-only={OPEN} onClick={showOpen}>
+          <Icon n="clock" size={16} /> {t("Open now")}
+        </button>
+      )}
       {hits.slice(0, 6).map(([cat, sub, label]) => (
         <button
           key={cat + sub}

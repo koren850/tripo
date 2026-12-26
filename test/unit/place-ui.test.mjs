@@ -14,6 +14,9 @@ registerHooks({
 await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
 const { openState, tripClock, dayName, hoursText, weekOf, allDay } = await import("../../web/src/lib/open.ts");
 const { statusOf } = await import("../../web/src/ui/list/status.ts");
+const { hoursNow, hoursUnknown, asksForOpen } = await import("../../web/src/lib/now.ts");
+const { shortDay } = await import("../../web/src/lib/days.ts");
+const { distanceText } = await import("../../web/src/lib/distance.ts");
 const { ORDER } = await import("../../web/src/lib/visible.ts");
 const { creditOf, photosSaid } = await import("../../web/src/lib/places.ts");
 const { placeIn } = await import("../../web/src/lib/placelink.ts");
@@ -105,6 +108,38 @@ test("the clock is the trip's, not the phone's", () => {
     ],
     ["Monday", "Tuesday", "09:00–12:00, 14:00–18:00"],
   );
+});
+
+test("a card says shortly whether a place is open now, and only when that is known", (t) => {
+  const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const place = (open, more) => ({ name: "x", cat: "food", open, ...more });
+  const daily = (...hours) => Object.fromEntries(WEEK.map((d) => [d, hours]));
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2027, 3, 12, 12, 0) }); // (no time zone: this computer's)
+  assert.equal(hoursNow(place(daily(["10:00", "23:00"]))), "Open until 23:00");
+  assert.equal(hoursNow(place(daily(["00:00", "24:00"]))), "Open now");
+  assert.equal(hoursNow(place(daily(["18:00", "23:00"]))), "Opens 18:00");
+  assert.equal(hoursNow(place(daily(["08:00", "11:00"]))), "Closed");
+  for (const unknown of [place(undefined), place({}), place({ sun: [["10:00", "12:00"]] })]) {
+    assert.equal(hoursNow(unknown), "");
+    assert.equal(hoursUnknown(unknown), true);
+  }
+  const gone = place(daily(["00:00", "24:00"]), { status: "closed" });
+  assert.deepEqual([hoursNow(gone), hoursUnknown(gone)], ["", false]);
+});
+
+test("who types “open now” asks for a filter", () => {
+  for (const typed of ["open", " Open now ", "OPEN NOW"]) assert.equal(asksForOpen(typed), true, typed);
+  for (const typed of ["", "now", "ope", "open air", "opera"]) assert.equal(asksForOpen(typed), false, typed);
+});
+
+test("the last day of a trip that is over, with its year when that is another one", () => {
+  assert.equal(shortDay("2027-12-11", "2027-12-25"), "11 Dec");
+  assert.equal(shortDay("2026-12-11", "2027-01-02"), "11 Dec 2026");
+});
+
+test("far away it is only said how far", () => {
+  assert.equal(distanceText(99_000), "99 km · public transport");
+  assert.equal(distanceText(240_000), "240 km");
 });
 
 test("the week in few lines: the same hours in a row are one, an unknown day breaks the row", () => {

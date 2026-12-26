@@ -5,6 +5,7 @@ import { TRIP, tripCity } from "../../lib/trip";
 import { useApp, filterCount, type Filters } from "../../data/store";
 import { focusNext } from "../../lib/focus";
 import { SNAP, isWide, still } from "../../lib/layout";
+import { OPEN, useOpenPlaces } from "../../lib/now";
 import { passesFilters } from "../../lib/visible";
 import { nameOf, useMyId, useRoster } from "../../lib/roster";
 import {
@@ -45,11 +46,13 @@ function useFiltered() {
   const filters = useApp((s) => s.filters);
   const hideDone = useApp((s) => s.hideDone);
   const hideClaude = useApp((s) => s.hideClaude && s.assistant);
+  const openPlaces = useOpenPlaces(); // another text when one of them opens or closes
   return useMemo(() => {
     const all = [...places.values()].filter((p) => !isStay(p));
     const some = all.filter((p) => passesFilters(p, filters) && !(hideDone && p.done));
     return { all, some, withoutHidden: hideClaude ? some.filter((p) => !byAssistant(p)) : some };
-  }, [places, filters, hideDone, hideClaude]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [places, filters, hideDone, hideClaude, openPlaces]);
 }
 type Filtered = ReturnType<typeof useFiltered>;
 
@@ -366,6 +369,7 @@ function activePills(t: ReturnType<typeof useT>, filters: Filters, me: string | 
     const label = filters.who === me ? t("For me") : t("For {name}", { name: nameOf(filters.who) || "?" });
     pills.push({ key: "who", label, off: { who: "" } });
   }
+  if (filters[OPEN]) pills.push({ key: OPEN, label: t("Open now"), icon: "clock", off: { [OPEN]: false } });
   for (const quick of QUICK)
     if (filters[quick.key])
       pills.push({
