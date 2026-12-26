@@ -408,6 +408,21 @@ await H.click(".step .back");
 ok("and Back at the top leads to where one came from", await H.has(".adminnav"));
 await H.p.goto(`${BASE}/#host/trip/no-such-trip`);
 ok("a trip that isn't there is said to be gone", await H.says("h1", "There is no such trip"));
+// a trip without an owner, looked after on the admin's page about it
+const lost = must(await (await freshHost()).post("/api/trips", { name: "Without an owner", owner: "Vera" }));
+must(await host.post(`/api/trips/${lost.id}/visit`, {}));
+for (const { id } of must(await host.get(`/t/${lost.id}/api/invites`)))
+  must(await host.call("DELETE", `/t/${lost.id}/api/invites/${id}`));
+await H.p.goto(`${BASE}/#host`);
+await H.p.reload();
+await H.has(".loglines li");
+await H.p.goto(`${BASE}/#host/trip/${lost.id}`);
+ok("a trip that nobody can manage says so on its page", await H.has(".matters .m-noOwner"));
+await H.clickText(".tmenu button", /^Let the owner back in/);
+await H.clickText(".pdialog button", /Make the invitation/);
+await H.clickText(".pdialog .linkbox button", /^Close$/);
+ok("and no longer, once an invitation waits for the owner", await H.gone(".matters .m-noOwner"));
+must(await (await freshHost()).call("DELETE", `/api/trips/${lost.id}`));
 await H.p.goto(`${BASE}/#host/log`);
 await H.has(".loglines li");
 await H.clickText(".adminseg button", /^Access/);

@@ -141,7 +141,8 @@ export function TripPart({
       over = true;
     };
   }, [id, isDeleted, heard]);
-  useEffect(load, [load, status]);
+  const [done, setDone] = useState(0); // what was done here: an invitation for the owner changes what is said above
+  useEffect(load, [load, status, done]);
   useOnline(load);
   // Deleted or brought back: the button that did it is gone with its part of the page.
   const was = useRef(status);
@@ -240,7 +241,7 @@ export function TripPart({
             )}
             <section className="adminpart">
               <h2>{t("Manage the trip")}</h2>
-              <TripActions trip={trip} isHost inPage go={go} act={act} onClose={() => {}} />
+              <TripActions trip={trip} isHost inPage go={go} act={act} onClose={() => setDone((n) => n + 1)} />
             </section>
           </div>
         </div>
