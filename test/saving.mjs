@@ -140,15 +140,8 @@ ok(
 );
 ok("and opens it", (await B.says(".dtitle", "Tasca do Fado")) && (await B.gone("#f")));
 
-// …seen by a member, who can't add places
-const M = await open(t, "mia");
-await edit(M, "sample-8");
-must(await t.api(t.owner, "DELETE", "doc/places/sample-8"));
-ok(
-  "a member sees the note, and no button to add it",
-  (await M.has("#f-gone")) && (await M.gone('#f button[type="submit"]')),
-);
 // …while a note is written on its page
+const M = await open(t, "mia"); // (a member, who can't add places)
 /** Write a note on the place's page, and delete the place meanwhile. */
 const underNote = async (d, id, words) => {
   await d.toList();
@@ -160,6 +153,7 @@ const underNote = async (d, id, words) => {
 };
 await underNote(M, "sample-11", "Mia's words");
 ok("a note that was being written on the page is not lost", (await M.p.inputValue("#f-notes")) === "Mia's words");
+ok("a member sees no button to add it", await M.gone('#f button[type="submit"]'));
 await M.ctx.close();
 
 // …and added again by an owner: the deletion is taken back, so it is the same place, with its marks and translations

@@ -66,8 +66,7 @@ ok("and it can", !(await rpc("list_places", { trip: other.slug })).isError);
 
 const O = await open(other, "anna", { cards: 0 });
 await O.toList();
-await O.click("#tripBtn2");
-await O.click("#peopleBtn");
+await O.click("#menuPeople");
 ok(
   "the trip's owner sees it, and whose it is",
   await O.says("#assistants li", "set up by the admin, for the whole site"),

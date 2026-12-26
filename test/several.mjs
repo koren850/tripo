@@ -152,7 +152,7 @@ ok("“How it works” isn't told again in another trip", !(await M.count("#hint
 ok("also of one that was open in English before", await speaks(now, "sk"));
 ok("a trip that doesn't have it stays in English", await speaks(someday, "en"));
 await speaks(now, "sk");
-await M.click("#tripBtn2");
+await M.click("#menuPeople");
 await M.click('#sheet .langsel button[lang="en"]');
 ok("a choice in one trip counts in the others", await speaks(soon, "en"));
 

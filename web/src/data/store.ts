@@ -120,6 +120,7 @@ type State = {
   actKind: string; // History filter: "" (all) | access | deleted | places | settings
   secUnseen: number; // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
+  noteTyped: boolean; // a note is being written on the open place's page, and not saved yet
   /** What can be taken back with one tap. inPlace: the screen it was done on is still there, and keeps the focus. */
   undo: { text: string; byKey: boolean; inPlace?: boolean; run: () => void } | null;
   // actions
@@ -317,6 +318,7 @@ export const useApp = create<State>((set, get) => {
     actKind: "",
     secUnseen: 0,
     toastMsg: null,
+    noteTyped: false,
     undo: null,
 
     toast: (t) => {
@@ -440,7 +442,10 @@ export const useApp = create<State>((set, get) => {
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
           : t(text, { who: m.by, name }),
       );
-      if (m.action === "delete" && get().sel === m.id && get().view !== "form") set(listAgain);
+      if (m.action !== "delete" || get().sel !== m.id || get().view === "form") return;
+      if (get().noteTyped)
+        get().openForm(m.id); // (which keeps the words, and offers to add the place again)
+      else set(listAgain);
     },
   };
 });

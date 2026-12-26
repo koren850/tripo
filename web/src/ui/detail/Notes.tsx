@@ -1,7 +1,7 @@
 // The group's notes on a place, written right where they are read. What is typed is kept like the form's (add/drafts.ts), and
 // saved by the same rules: only the notes are sent, in another language as a translation, and if someone else has changed
 // them meanwhile, "Not saved" shows both texts.
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "../../data/store";
 import { db, saySaved } from "../../data/sync";
 import { field, lang, textDir, useT } from "../../i18n";
@@ -85,9 +85,15 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
   const cancel = useFocusBack(asking);
   const isFirst = useRef(true);
   const values = { ...opened, f: { ...opened.f, notes: text } };
-  const { dirty, settle } = useFormDraft({ id, start, language }, values, opened, false, () =>
-    useApp.getState().openForm(id),
-  ); // (there it can be added again)
+  const { dirty, settle } = useFormDraft({ id, start, language }, values, opened, false, () => {
+    // Deleted meanwhile: the form has the words now, and there the place can be added again.
+    const { view, openForm } = useApp.getState();
+    if (view !== "form") openForm(id);
+  });
+  useEffect(() => {
+    useApp.setState({ noteTyped: dirty });
+    return () => useApp.setState({ noteTyped: false });
+  }, [dirty]);
   useFieldInView();
   const close = () => {
     settle();
