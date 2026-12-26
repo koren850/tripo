@@ -299,6 +299,15 @@ ok(
   (await A.toasts()).join(" | "),
 );
 
+// --- after how many days an unused device is signed out ---
+await tab("online");
+await A.has("#idleForm");
+await p.selectOption("#idleForm select", "90");
+await A.click("#back");
+ok("a choice with a Save button asks before it is lost", await A.has(".pdialog", 4000));
+await A.click("#leaveUnsaved");
+await A.gone(".pdialog");
+
 // --- the trip info: links with brackets, and in bold words ---
 const info = must(
   await t.api(t.owner, "PUT", "doc/trip/brief", {

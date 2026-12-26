@@ -7,7 +7,7 @@ import { t as tt, tn, useT } from "../../i18n";
 import { deviceName } from "../activity/words";
 import { useOnline } from "../bits";
 import { ago } from "../people";
-import { Trouble, useFields, useSave } from "./save";
+import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
 
 /** Every signed-in device, online ones first, with a sign-out button. */
 export function Devices() {
@@ -122,6 +122,8 @@ function IdleDays() {
   const saving = useSave();
   const read = (d: Record<string, unknown>) => (Number.isInteger(d.idleDays) ? Number(d.idleDays) : 0);
   const { form: days, setForm: setDays, sent, answered } = useFields(() => read(saving.data));
+  const dirty = days !== read(saving.data);
+  useAskBeforeLeaving(dirty);
   const options = [...new Set([0, 30, 90, 180, 365, days])].sort((a, b) => a - b);
   return (
     <form
@@ -145,7 +147,7 @@ function IdleDays() {
         </select>
       </label>
       <Trouble saving={saving} onData={(data) => answered(read(data))} />
-      <button className="btn" disabled={saving.busy || days === read(saving.data)}>
+      <button className="btn" disabled={saving.busy || !dirty}>
         {t("Save")}
       </button>
     </form>
