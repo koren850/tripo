@@ -447,6 +447,51 @@ test("rows left empty aren't saved, nor a rule that says nothing or names a fiel
   assert.deepEqual(saved.ideas, [["🍺", "beer"]]);
 });
 
+test("a field or rule that names what was removed says what the editor shows: for all, and nothing to find", () => {
+  const settings = {
+    base: "none",
+    categories: { a1: { name: "A", icon: "star" }, b1: { name: "B", icon: "star" } },
+    fields: [
+      { key: "km", label: "Km", type: "number", cats: ["b1"] },
+      { key: "up", label: "Up", type: "number", cats: ["b1", "stay"] },
+      {
+        key: "level",
+        label: "Level",
+        type: "choice",
+        options: [
+          ["o1", "Easy"],
+          ["o2", "Hard"],
+          ["o3", "Mad"],
+        ],
+      },
+    ],
+    filters: [
+      { key: "q1", emoji: "⭐", label: "Easy", tags: ["x"], field: { key: "level", eq: "o1" } },
+      { key: "q2", emoji: "⭐", label: "Hard", field: { key: "level", eq: "o2" } },
+      { key: "q3", emoji: "⭐", label: "Short", tags: ["x"], field: { key: "km", max: 3 } },
+    ],
+  };
+  const draft = fromConfig(settings);
+  assert.deepEqual(changedConfig(draft, settings), {});
+  draft.cats.pop(); // B
+  draft.fields[2].options.shift(); // Easy
+  draft.fields[0].type = "yesno";
+  const saved = changedConfig(draft, settings);
+  assert.deepEqual(
+    saved.fields.map((field) => field.cats),
+    [undefined, ["stay"], undefined],
+  );
+  assert.deepEqual(
+    saved.filters.map((filter) => [filter.label, filter.field]),
+    [
+      ["Easy", undefined],
+      ["Hard", { key: "level", eq: "o2" }],
+      ["Short", undefined],
+    ],
+  );
+  assert.equal(checkTripConfig(saved), null);
+});
+
 test("what is added gets a key that nothing uses, also not a place whose category or field was removed", () => {
   const used = usedKeys([{ cat: "cat2", name: "A", sub: "sub2", extra: { x1: "o3", x2: 4 } }]);
   assert.deepEqual(used, { cats: ["cat2"], subs: ["sub2"], fields: ["x1", "x2"], options: { x1: ["o3"] } });
