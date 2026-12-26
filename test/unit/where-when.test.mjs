@@ -43,7 +43,7 @@ globalThis.localStorage ??= /** @type {any} */ ({
 });
 globalThis.window ??= /** @type {any} */ (globalThis);
 const { useApp } = await import("../../web/src/data/store.ts");
-const { homeOf, tripToday, walkingDistance, setHome, PHONE } = await import("../../web/src/lib/places.ts");
+const { dirUrl, homeOf, tripToday, walkingDistance, setHome, PHONE } = await import("../../web/src/lib/places.ts");
 const { setTrip, readCfg } = await import("../../web/src/lib/trip.ts");
 const { letGo, locateTap, resumeLocating, useLoc } = await import("../../web/src/lib/locate.ts");
 const { local } = await import("../../web/src/data/here.ts");
@@ -246,6 +246,22 @@ test("a hike: the straight line as it is; a walk or a drive is longer than that"
   assert.ok(Math.abs(straight - 10_007) < 10, `0.09 degrees north: ${straight}`);
   assert.equal(metres("drive"), straight * 1.3);
   assert.equal(metres(undefined), straight * 1.3);
+});
+test("directions on foot take public transport where it is too far to walk, as the distance says", () => {
+  const mode = (travel, lat) => {
+    setTrip(readCfg({ ...AREA, travel }));
+    setHome(undefined, null);
+    return new URL(dirUrl(/** @type {any} */ ({ name: "x", cat: "food", lat, lng: -9.14 }))).searchParams.get(
+      "travelmode",
+    );
+  };
+  PHONE.at = null;
+  for (const travel of [undefined, "walk"]) {
+    assert.equal(mode(travel, 38.72), "walking");
+    assert.equal(mode(travel, 38.79), "transit");
+  }
+  assert.equal(mode("hike", 38.79), "walking");
+  assert.equal(mode("drive", 38.79), "driving");
 });
 test("no stay and no area: no distances from the middle of the world", () => {
   setTrip(readCfg({ title: "New" }));

@@ -49,8 +49,9 @@ export const walkingDistance = (p: Place) => {
 const WALKABLE = 2800; // metres: about 35 minutes
 /** From here on nobody takes a tram: only how far it is. */
 const FAR = 100_000;
-/** Too far to walk. */
-export const tooFarToWalk = (p: Place) => TRIP.travel === "walk" && (walkingDistance(p) ?? 0) > WALKABLE;
+/** Too far to walk, on a trip on foot (the default, which the settings leave out). */
+export const tooFarToWalk = (p: Place) =>
+  TRIP.travel !== "drive" && TRIP.travel !== "hike" && (walkingDistance(p) ?? 0) > WALKABLE;
 /** Too near for a number. */
 export const isNextDoor = (metres: number | null) => metres != null && metres < (TRIP.travel === "drive" ? 500 : 120);
 
