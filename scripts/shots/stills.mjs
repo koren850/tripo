@@ -1,8 +1,9 @@
 // The single pictures of the app, by their names. Each one opens what it shows, on a device of its own.
 import { join } from "node:path";
 import sharp from "sharp";
+import { makeWholeTrip } from "./assistant.mjs";
 import { frame, writeStill } from "./frames.mjs";
-import { LAPTOP, LOW_PHONE, PHONE, openPlace, press, scrollTo, still, tripIsOpen } from "./stage.mjs";
+import { LAPTOP, LOW_PHONE, PHONE, connectClaude, openPlace, press, scrollTo, still, tripIsOpen } from "./stage.mjs";
 
 /** A list of places as people keep one, for the picture of an import. */
 const FILE = {
@@ -61,6 +62,14 @@ export const STILLS = {
     await press(p, "#fOpen");
     await p.waitForSelector("#fpanel");
     await p.locator("#fpanel .chip", { hasText: "Indoor" }).click();
+    return p;
+  },
+  "day-phone": async ({ lisbon, device, openTrip }) => {
+    const p = await openTrip(await device(), lisbon, "ben");
+    await p.locator('#days [aria-current="date"]').click();
+    await p.waitForSelector(".daystay");
+    await p.locator("#grab").click();
+    await scrollTo(p, "#days");
     return p;
   },
   "import-phone": async ({ lisbon, device, openTrip }) => {
@@ -137,6 +146,35 @@ export const STILLS = {
       ],
     });
   },
+  "one-sentence": async ({ newSite, keyDevice, device }) => {
+    const size = LOW_PHONE.viewport;
+    const site = await newSite();
+    const host = await keyDevice(LOW_PHONE);
+    await host.goto(`${site.url}/setup`);
+    await host.fill("#s", site.secret);
+    await host.click("#secret button");
+    await host.click("#make");
+    await host.locator("#first").waitFor();
+    const link = await makeWholeTrip(site, await connectClaude(host, site));
+    await host.locator("#siteAssistant").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    const connected = await still(host);
+    const p = await device(LOW_PHONE);
+    await p.goto(link);
+    await p.waitForSelector("form button");
+    const opened = await still(p);
+    const owner = await keyDevice(LOW_PHONE);
+    await owner.goto(link);
+    await owner.click("form button");
+    await owner.click(".pdialog .btn.primary");
+    await tripIsOpen(owner);
+    return frame({
+      screens: [
+        { png: connected, ...size, name: "Connect Claude, once" },
+        { png: opened, ...size, name: "It makes the trip and gives you a link" },
+        { png: await still(owner), ...size, name: "The places are there, day by day" },
+      ],
+    });
+  },
   "shape-phone": async ({ hike, device, openTrip }) => {
     const size = LOW_PHONE.viewport;
     const p = await openTrip(await device(LOW_PHONE), hike, "anna");
@@ -160,11 +198,10 @@ export const STILLS = {
     const size = LOW_PHONE.viewport;
     const a = await openTrip(await device(LOW_PHONE), trip, "anna");
     await toSettings(a, "langs");
-    await a.locator(".langs input").first().fill("he");
-    await a.locator(".langs input").nth(1).fill("עברית");
-    const before = await still(a);
-    await a.locator(".langs .btn.primary").click();
-    await a.locator(".langs select").waitFor(); // it is there: anyone can choose it now
+    await a.locator('#langsReady [data-lang="he"]').click();
+    await a.locator("#lang-he").waitFor(); // it is there: anyone can choose it now
+    await a.locator("#scroll").evaluate((e) => (e.scrollTop = 0));
+    const added = await still(a);
     const b = await openTrip(await device(LOW_PHONE), trip, "ben");
     await press(b, "#menuBtn");
     await press(b, "#menuPeople");
@@ -174,7 +211,7 @@ export const STILLS = {
     await tripIsOpen(b);
     return frame({
       screens: [
-        { png: before, ...size, name: "The owner adds a language" },
+        { png: added, ...size, name: "The owner adds a language" },
         { png: chosen, ...size, name: "Each person chooses theirs" },
         { png: await still(b), ...size, name: "The app follows, also right to left" },
       ],

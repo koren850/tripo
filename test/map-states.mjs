@@ -413,10 +413,14 @@ const nowhere = await emptyTrip({ name: "No positions", owner: "Olga", config: {
 must(await nowhere.api(nowhere.owner, "PUT", "doc/places/later", { name: "Later", cat: "food" }));
 const P = await open(nowhere, "owner", { ...PHONE, cards: 1 });
 await P.has('[data-id="later"]');
-const lost = await rest(P); // (cards: the grey ones of a list that still loads count too)
+await rest(P); // (cards: the grey ones of a list that still loads count too)
+const lost = await P.p.evaluate(() => {
+  const { x, y } = /** @type {any} */ (window).__map.latLngToContainerPoint([38.711, -9.139]);
+  return { x, y, width: innerWidth, drawer: document.querySelector("#grab")?.getBoundingClientRect().top || 0 };
+});
 ok(
-  "places without a position yet: the map starts at the trip's middle",
-  Math.abs(lost.lat - 38.711) < 0.05 && Math.abs(lost.lng + 9.139) < 0.05,
+  "places without a position yet: the trip's middle is in the middle of the map that the drawer leaves free",
+  Math.abs(lost.x - lost.width / 2) < 20 && Math.abs(lost.y - lost.drawer / 2) < lost.drawer / 5,
   JSON.stringify(lost),
 );
 must(await nowhere.api(nowhere.owner, "PATCH", "doc/places/later", { lat: 38.78, lng: -9.07 }));

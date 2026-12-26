@@ -210,7 +210,7 @@ export class Film {
     const input = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list];
     const picked = ["-vf", `fps=${FPS},format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-tune", "animation"];
     // faststart: it begins before all of it is there. No metadata: nothing about this computer goes into the file.
-    const file = ["-crf", "25", "-movflags", "+faststart", "-map_metadata", "-1", join(dir, `${name}.mp4`)];
+    const file = ["-crf", "28", "-movflags", "+faststart", "-map_metadata", "-1", join(dir, `${name}.mp4`)];
     await promisify(execFile)("ffmpeg", [...input, ...picked, ...file]);
     if (this.#still)
       await sharp(this.#still)

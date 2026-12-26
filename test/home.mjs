@@ -1080,6 +1080,14 @@ ok(
 );
 await H.toList();
 ok(
+  "the place is in the part of the map that the drawer leaves free, not under its edge",
+  await H.until(() => {
+    const spot = /** @type {any} */ (window).__map.latLngToContainerPoint([38.71, -9.14]);
+    const end = document.querySelector("#grab")?.getBoundingClientRect().top || 0;
+    return Math.abs(spot.y - end / 2) < end / 5;
+  }),
+);
+ok(
   "the first step is ticked, and stays in the list",
   await H.until(() => /Choose where/.test(document.querySelector("#starter .ok")?.textContent || "")),
   (await H.texts("#starter li")).join(" | "),

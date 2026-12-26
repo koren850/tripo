@@ -33,7 +33,7 @@ forty, for a city weekend, a hike, a road trip, a beach or ski week. You run you
 <p align="center">
   <a href="docs/shots/tour.mp4"><img src="docs/shots/tour-still.webp" width="760" alt="The first picture of the film: a phone with the map of an invented trip to Lisbon, and beside it the words The whole trip on one map"></a>
 </p>
-<p align="center"><b><a href="docs/shots/tour.mp4">▶ Watch the tour</a></b>, one minute, without sound · <a href="docs/GUIDE.md#the-tour">the same in words</a></p>
+<p align="center"><b><a href="docs/shots/tour.mp4">▶ Watch the tour</a></b>, a good minute, without sound · <a href="docs/GUIDE.md#the-tour">the same in words</a></p>
 
 <p align="center">
   <img src="docs/shots/map-phone.webp" width="24%" alt="A phone with the map of a trip on top and the nearest places below it">
@@ -52,10 +52,11 @@ their drawn photos are made up. The map is OpenStreetMap’s.</sub></p>
 - **Works with no signal.** Places and photos are kept on the phone, and you can save the map too. What you change
   offline is sent when you are back.
 - **Nothing to install, no account for friends.** They open a link and press Join.
+- **A plan for each day.** Give places a day and a time, and one press shows what today brings.
 - **Nothing gets lost.** Every change is in the history, and any version can be brought back.
 - **Fits the trip.** Templates for a city, hiking, a road trip, the beach and skiing, which you change as you like.
-- **Any language.** Each person can read the trip in their own; right-to-left languages too.
-- **An assistant can help.** Connect Claude, and it looks up places and puts them on the map.
+- **Your language.** Fifteen are built in, from Arabic to Chinese, and you can add any other. Each person chooses their own.
+- **Claude can help.** It makes a whole trip from one sentence, or adds places to yours.
 
 ## Try it on your computer (no account)
 You need [Node.js](https://nodejs.org) 22.19 or newer, [git](https://git-scm.com), and Chrome, Edge or Firefox.
@@ -183,6 +184,11 @@ Claude as a custom connector ([step by step](docs/GUIDE.md#make-a-trip-with-clau
 > Make a trip to Lisbon for four friends, 10 to 15 April. We like good food and viewpoints.
 
 Claude makes the trip, puts the places on the map, spreads them over the days, and gives you a link to open it.
+
+<p align="center">
+  <img src="docs/shots/one-sentence.webp" width="98%" alt="Three phones. Connect Claude on the Admin page, with the address, whose key is covered here. The link opens a page that says: You’re invited, Anna. Lisbon in April. Then the trip is open, with eight places on the map and a row of five days">
+</p>
+<p align="center"><sub>Connect it once · open the link it gives you · the trip is there</sub></p>
 
 **Help with a trip that is there.** You can do everything by hand. But Claude is good at finding places, writing short descriptions and translating them. Press
 **⋯** → **People** → **Add an assistant…**, and paste the address it gets into Claude as a custom connector
