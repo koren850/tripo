@@ -1,12 +1,13 @@
 // For the auth tests: a trip's database in memory, and a passkey made in software (no browser, no device).
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import { sqliteDb } from "../../worker/trip/db.js";
 import { createTrip } from "../../worker/trip/migrations.js";
 
 /** A trip's (or, with sql, the Registry's) database in memory. In auth-runtime.mjs it is a real object's storage. */
 export function memoryDb(sql) {
   if (/** @type {any} */ (globalThis).runtimeDb) return /** @type {any} */ (globalThis).runtimeDb(sql);
+  // Loaded only here: Node.js warns that this part of it is new, and `npm run demo` uses the passkey below, and no database.
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
   const db = sqliteDb(new DatabaseSync(":memory:"));
   if (sql) for (const s of sql) db.run(s);
   else createTrip(db);

@@ -2,13 +2,19 @@
 // as the app does it. Invented people only.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { join as path } from "node:path";
 import { softPasskey } from "../unit/auth-helpers.mjs";
 
 /** The address of the site under test (test/api.sh sets it). */
 export const BASE = process.env.BASE || "http://localhost:8788";
 const SECRET = process.env.SETUP_SECRET || "";
+
+/** A database of the server on this computer. Loaded only here: Node.js warns that this part of it is new, and `npm run demo`,
+ *  which uses this file too, needs none. */
+const openDb = (file, options) => {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  return new DatabaseSync(path(process.env.STATE, file), options);
+};
 
 /** One device: keeps cookies, and sends what a browser sends from this site's own pages. */
 export function phone(cookies = {}) {
@@ -76,7 +82,7 @@ export function ageChecks(ms) {
   for (const f of readdirSync(process.env.STATE, { recursive: true })
     .map(String)
     .filter((x) => /(Trip|Registry).*\.sqlite$/.test(x))) {
-    const db = new DatabaseSync(path(process.env.STATE, f), { timeout: 5000 });
+    const db = openDb(f, { timeout: 5000 });
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sessions'").get())
       n += Number(
         db.prepare("UPDATE sessions SET passkey_at = passkey_at - ? WHERE passkey_at IS NOT NULL").run(ms).changes,
@@ -96,7 +102,7 @@ export function reopenSetup() {
   if (!process.env.STATE) return;
   const files = readdirSync(process.env.STATE, { recursive: true }).map(String);
   for (const file of files.filter((name) => name.includes("Registry") && name.endsWith(".sqlite"))) {
-    const db = new DatabaseSync(path(process.env.STATE, file), { timeout: 10_000 });
+    const db = openDb(file, { timeout: 10_000 });
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'meta'").get())
       db.exec("DELETE FROM meta WHERE k = 'setup_used'");
     db.close();
