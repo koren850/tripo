@@ -1,7 +1,7 @@
 // The trip as this phone keeps it: one record with every document, and beside it single documents that changed since that
 // record was written. The big one is a megabyte or two for a large trip. An edit must be kept here before the outbox lets
 // go of it (send.ts), so without the small ones 50 waiting edits meant writing it 50 times.
-import { clear, entries, promisifyRequest, set, type UseStore } from "idb-keyval";
+import { clear, entries, get, promisifyRequest, set, type UseStore } from "idb-keyval";
 import type { Member } from "./store";
 
 /** The fields of a document. */
@@ -14,6 +14,7 @@ type Later = { epoch: string; doc: Doc };
 
 const COPY = "copy";
 const LATER = "doc:";
+const EPOCH = "epoch"; // that of the big record, once more: to look at it without reading all of it
 let idb: UseStore;
 let whole = ""; // the epoch of the big record; "": there is none yet
 let beside: IDBValidKey[] = []; // the small records that the next big one makes superfluous
@@ -50,6 +51,7 @@ export async function saveCopy(copy: Copy): Promise<void> {
   try {
     await idb("readwrite", (s) => {
       s.put(copy, COPY);
+      s.put(copy.epoch, EPOCH);
       for (const k of gone) s.delete(k);
       return promisifyRequest(s.transaction);
     });
@@ -60,13 +62,14 @@ export async function saveCopy(copy: Copy): Promise<void> {
   }
 }
 
-/** Keep one document that changed. false: there is no big record to lay it over, so everything has to be saved. */
+/** Keep one document that changed. false: there is no big record to lay it over (another tab, which knows another epoch, may
+ *  have written it since), so everything has to be saved. */
 export async function saveDoc(epoch: string, doc: Doc): Promise<boolean> {
   if (whole !== epoch) return false;
   const key = `${LATER}${doc.col}/${doc.id}:${doc.seq}`; // (seq: another tab may keep another version of it)
   beside.push(key);
   await set(key, { epoch, doc } satisfies Later, idb);
-  return true;
+  return (await get(EPOCH, idb)) === epoch;
 }
 
 /** The trip goes from this phone: everything in this database. */

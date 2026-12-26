@@ -31,6 +31,7 @@ function database() {
       delete: (k) => {
         todo.push(() => disk.delete(k));
       },
+      get: (k) => ask(disk.get(k)),
       getAll: () => ask([...disk.values()]),
       getAllKeys: () => ask([...disk.keys()]),
     });
@@ -75,7 +76,7 @@ test("the next copy holds them, so they go with it; one that fails leaves them",
   db.broken = false;
   assert.deepEqual(await notes(), { a: "mine" });
   await saveCopy(copy([doc("a", 11, "mine")]));
-  assert.deepEqual([...db.disk.keys()], ["copy"]);
+  assert.deepEqual([...db.disk.keys()], ["copy", "epoch"]);
   // one that is written while a copy is on its way is not in it, and stays
   const saving = saveCopy(copy([doc("a", 11, "mine")]));
   const later = saveDoc("e1", doc("a", 12, "later"));
@@ -87,7 +88,7 @@ test("an older one, or one from before the trip was replaced, does not count", a
   openCopy(db.use);
   await saveCopy(copy([doc("a", 1, "old")]));
   await saveDoc("e1", doc("a", 11, "mine"));
-  const mine = [...db.disk].find(([k]) => k !== "copy");
+  const mine = [...db.disk].find(([k]) => k.startsWith("doc:"));
   await saveCopy(copy([doc("a", 12, "someone's")]));
   db.disk.set(...mine); // left by another tab
   assert.deepEqual(await notes(), { a: "someone's" });
@@ -96,6 +97,13 @@ test("an older one, or one from before the trip was replaced, does not count", a
   assert.deepEqual(await notes(), { a: "imported" });
   assert.equal(await saveDoc("e1", doc("a", 12, "x")), false);
   assert.equal(await saveDoc("", doc("a", 12, "x")), false);
+});
+test("another tab has saved the trip as it is since it was replaced: a document beside that would not count, so all has to be saved", async () => {
+  const db = database();
+  openCopy(db.use);
+  await saveCopy(copy([doc("a", 1, "old")]));
+  db.disk.set("copy", copy([doc("a", 1, "old")], "e2")).set("epoch", "e2");
+  assert.equal(await saveDoc("e1", doc("a", 11, "mine")), false);
 });
 test("an edit of a large trip writes the document, not the trip", async () => {
   const db = database();

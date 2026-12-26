@@ -435,6 +435,24 @@ test("a tab that hasn't heard that the trip was replaced doesn't put its older c
   assert.equal(again.place("cafe").notes, "two");
 });
 
+test("the trip was replaced and another tab has saved it: an edit of a tab that hasn't heard is in the saved copy too when it leaves the outbox", async () => {
+  const { w, anna, tab } = await setup();
+  const behind = anna.open();
+  await w.run(20_000);
+  for (const s of w.sockets) if (s.tab === behind) s.cut = true;
+  w.replace();
+  await w.run(3000); // the first tab has saved all of it anew
+  behind.app.db.patchPlace("cafe", { notes: "typed" });
+  while (!waiting(anna).length) await w.run(1);
+  tab.close();
+  while (waiting(anna).length) await w.run(1);
+  behind.close();
+  anna.line(false);
+  const again = anna.open();
+  await w.run(1000);
+  assert.equal(again.place("cafe").notes, "typed");
+});
+
 test("two tabs: a place is brought back, but the answer is lost: it stays on both screens, and a note doesn't clash with it", async () => {
   for (let seed = 1; seed <= 6; seed++) {
     const { w, anna, tab } = await setup(seed);
