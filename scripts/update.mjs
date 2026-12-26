@@ -105,8 +105,9 @@ function bringIn(from, to) {
   const sharesHistory = tryGit("merge-base", "--is-ancestor", releaseRef(from), "HEAD").status === 0;
   if (sharesHistory) return tryGit("merge", "--no-edit", "-m", message, releaseRef(to));
 
-  // no history in common: put what changed between the two releases on top
-  const patch = execFileSync("git", ["diff", "--binary", "--full-index", releaseRef(from), releaseRef(to)], {
+  // No history in common: put what changed between the two releases on top. diff-tree, as `git diff` writes it the way
+  // this person likes to read it (diff.noprefix, colours, another tool), which `git apply` can't always read.
+  const patch = execFileSync("git", ["diff-tree", "-p", "--binary", "--full-index", releaseRef(from), releaseRef(to)], {
     cwd,
     maxBuffer,
   });

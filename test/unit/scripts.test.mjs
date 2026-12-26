@@ -421,6 +421,22 @@ test("npm run update works where git knows no name, and says what git says when 
   }
 });
 
+test("npm run update: how someone likes to see differences changes nothing, with or without the history", () => {
+  for (const [key, value] of [
+    ["diff.noprefix", "true"],
+    ["diff.mnemonicPrefix", "true"],
+    ["color.ui", "always"],
+    ["diff.external", "echo"],
+  ])
+    for (const history of [true, false]) {
+      const dir = copy(`likes-${key}-${history}`, { history });
+      git(dir, "config", key, value);
+      const r = update(dir);
+      assert.equal(r.status, 0, `${key}: ${r.stderr}`);
+      assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE").replace("nine", "NINE"), key);
+    }
+});
+
 /* ---------- npm run check:repo ---------- */
 test("check-repo refuses a picture nobody listed, and pictures in docs/ that are too heavy together", () => {
   const dir = join(temp, "pictures");
