@@ -33,7 +33,7 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 | May | Owner | Can edit | Can mark and write notes | Can only view | Assistant |
 |---|---|---|---|---|---|
 | Add and change places | yes | yes | done and notes | no | yes |
-| Delete a place, or bring one back | yes | no | no | no | if allowed |
+| Delete a place, or bring one back | yes | only what they added; bring back what they deleted | no | no | if allowed |
 | Trip info | yes | yes | no | no | yes |
 | Settings, languages | yes | no | no | no | if allowed |
 | Own "want to go" and meeting place | yes | yes | yes | no | no |
