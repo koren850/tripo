@@ -80,6 +80,34 @@ ok(
   `${longNote.length} ${longAbout.length}`,
 );
 
+/* ---------- deleted while a note is being written on it ---------- */
+await put("e-gone", { name: "Edge Gone" });
+await A.toList();
+await byLink("e-gone", "Edge Gone");
+await A.click("#noteEdit");
+await A.has("#noteText");
+await p.fill("#noteText", "Half a note");
+await A.click("#del");
+await A.click("#delYes");
+ok(
+  "a place deleted here with a note begun on it: the list with Undo, and no form for what is gone",
+  (await A.says("#undo", "Edge Gone")) && (await A.has("#listTitle")) && !(await A.count("#f")),
+  await A.text("#sheethead"),
+);
+await A.click("#undoBtn");
+await A.toasted("is back");
+await byLink("e-gone", "Edge Gone");
+ok(
+  "Undo brings the note back as well",
+  await A.until(
+    () => /** @type {any} */ (document.querySelector("#noteText"))?.value === "Half a note",
+    undefined,
+    5000,
+  ),
+);
+await A.click("#noteCancel");
+await A.click("#noteDiscard");
+
 /* ---------- the opening hours ---------- */
 await put("e-hours", { name: "Edge Hours", hours: "All day", open: always });
 await A.toList();

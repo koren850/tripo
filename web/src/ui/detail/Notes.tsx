@@ -87,9 +87,10 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
   const isFirst = useRef(true);
   const values = { ...opened, f: { ...opened.f, notes: text } };
   const { dirty, settle } = useFormDraft({ id, start, language }, values, opened, false, () => {
-    // Deleted meanwhile: the form has the words now, and there the place can be added again.
+    // Deleted meanwhile: the form has the words now, and there the place can be added again. (Deleted here, on this page: the
+    // list is open, with Undo, which brings the draft back too.)
     const { view, openForm } = useApp.getState();
-    if (view !== "form") openForm(id);
+    if (view === "detail") openForm(id);
   });
   useEffect(() => {
     useApp.setState({ noteTyped: dirty });
