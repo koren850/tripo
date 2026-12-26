@@ -112,11 +112,27 @@ test("making a trip", async () => {
   says(await host.post("/api/trips", { name: " " }), 400, "invalid_argument");
   says(await host.post("/api/trips", { name: "x", owner: "<b>" }), 400, "invalid_field");
   says(await host.post("/api/trips", { name: "x", config: { nonsense: 1 } }), 400, "invalid_config");
+  says(await host.post("/api/trips", { name: "x", lang: "Hebrew" }), 400, "invalid_argument");
   assert.equal(await count(), n, "a refused trip leaves nothing behind");
   const c = await newTrip(host, { name: "Trip C", config: { city: "Lisbon", start: "2027-05-01" } });
   assert.equal(c.slug, "lisbon-2027-2");
   assert.equal(ok(await c.api(c.owner, "GET", "docs")).me.role, "owner");
   assert.equal((await phone().get(new URL(c.link).pathname)).status, 404, "an invitation works once");
+});
+test("a trip made in another language has it from the start, and so does its owner", async () => {
+  const he = await newTrip(host, { name: "ליסבון 2027", lang: "he" });
+  const { docs, lang } = ok(await he.api(he.owner, "GET", "docs"));
+  assert.equal(lang, "he");
+  assert.deepEqual(
+    docs.filter((d) => d.col === "i18n").map((d) => [d.id, d.data.name]),
+    [["he", "עברית"]],
+  );
+  assert.equal(he.slug, "trip");
+  const { join: link } = ok(await he.api(he.owner, "POST", "invites", { role: "member" }));
+  const page = await (await phone().get(new URL(link).pathname, { "Accept-Language": "he-IL" })).text();
+  assert.match(page, /<html lang="he" dir="rtl"/);
+  const en = await newTrip(host, { name: "In English", lang: "en" });
+  assert.ok(!ok(await en.api(en.owner, "GET", "docs")).docs.some((d) => d.col === "i18n"));
 });
 
 /* ---------- one trip never opens another ---------- */

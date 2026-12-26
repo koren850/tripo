@@ -708,6 +708,34 @@ await H.ctx.unroute("**/join/**");
 for (const name of ["Lost answer", "Lost join", "Join never arrived"])
   must(await (await freshHost()).call("DELETE", `/api/trips/${(await siteTrips(name))[0].id}`));
 
+/* ---------- a trip made in Hebrew ---------- */
+await H.p.goto(`${BASE}/#`);
+await H.p.locator(".footlang select").selectOption("he");
+await H.until(() => document.documentElement.dir === "rtl");
+await H.p.goto(`${BASE}/#new`);
+await H.p.reload();
+await H.click(".step .linkish"); // (decide this later)
+await H.has("input[type=date]");
+await H.p.goto(`${BASE}/#new/name`);
+await H.has("#newname");
+await H.p.fill("#newname", "טיול לדוגמה");
+await H.p.fill("#newowner", "Nora");
+await H.click(".step .btn.big");
+await H.has(".pkcard");
+const [inHebrew] = await siteTrips("טיול לדוגמה");
+const itsLanguages = (await docsOf(H, inHebrew.id)).docs.filter((x) => x.col === "i18n").map((x) => x.id);
+ok("a trip made on the page in Hebrew has Hebrew", itsLanguages.join() === "he", itsLanguages.join());
+await H.p.goto(`${BASE}/${inHebrew.slug}/`);
+await H.loaded(0);
+ok(
+  "and opens in it, from right to left",
+  await H.until(() => document.documentElement.lang === "he" && document.documentElement.dir === "rtl"),
+);
+must(await (await freshHost()).call("DELETE", `/api/trips/${inHebrew.id}`));
+await H.p.goto(`${BASE}/#`);
+await H.p.locator(".footlang select").selectOption("en");
+await H.until(() => document.documentElement.lang === "en");
+
 /* ---------- copy ---------- */
 await H.p.goto(`${BASE}/`);
 ok("the host stays on the home screen, also with one trip", (await H.has(`.tcard${card(at.id)}`)) && hash(H) === "");

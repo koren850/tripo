@@ -35,7 +35,7 @@ import { addOwner, ownerInvite } from "./invites.js";
 import { isHost } from "./people.js";
 import { numbersOf, peopleForHost } from "./numbers.js";
 import { RATES, Rates } from "./rates.js";
-import { fillNewTrip, siteAssistant } from "./site-assistant.js";
+import { addLanguages, fillNewTrip, otherLanguages, siteAssistant } from "./site-assistant.js";
 import { deviceName, endOldHostVisits, endSessions, openHostVisit } from "./sessions.js";
 import { purgeOps, read, write } from "./store.js";
 
@@ -281,7 +281,9 @@ export class Trip extends DurableObject {
         createTrip(db);
         orUndo(write(db, { actor: host, col: "trip", id: "config", mode: "create", body }));
         const made = orUndo(addOwner(db, { now, name: owner, lang, tokenHash }));
-        if (start) orUndo(fillNewTrip(db, start, now) || {});
+        // The owner's language is one of the trip's, or it would open in English and so would its invitations.
+        const languages = otherLanguages([lang ?? "en"]) || []; // (addOwner has refused what is no language)
+        orUndo((start ? fillNewTrip(db, start, now) : addLanguages(db, host, languages)) || {});
         return made;
       });
     } catch (e) {

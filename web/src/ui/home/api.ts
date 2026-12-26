@@ -28,8 +28,11 @@ const late = (e: unknown) => {
 /** For the host, with a checked passkey. Deleting asks for it again: wrap it in sure(hostKeys, …). */
 export const site = {
   trips: () => call<{ trips: SiteTrip[] }>("GET", "/api/trips").then((r) => r.trips),
-  create: (trip: { name: string; owner: string; slug?: string; config: Record<string, unknown> }, op: string) =>
-    call<Made>("POST", "/api/trips", trip, { "x-op-id": op }),
+  /** lang: the first language of the trip and its owner, English when left out. */
+  create: (
+    trip: { name: string; owner: string; slug?: string; lang?: string; config: Record<string, unknown> },
+    op: string,
+  ) => call<Made>("POST", "/api/trips", trip, { "x-op-id": op }),
   setStatus: (id: string, status: "active" | "archived") => call("PATCH", `/api/trips/${id}`, { status }).catch(late),
   remove: (id: string) => call("DELETE", `/api/trips/${id}`),
 };

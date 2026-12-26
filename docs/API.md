@@ -77,7 +77,7 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `GET /api/host/overview` | host | `{trips: {<id>: numbers}, waiting, passkeys, devices}`. [The numbers](CONTRACTS.md#what-the-host-sees-of-all-trips) of all trips. `waiting`: how many trips are still to be asked; ask again while it isn't 0 |
 | `GET /api/trips/:id` | host | `{trip, addresses, numbers, people: [{id, name, role, devices, active_at, passkey, will_own}]}`. `addresses`: old ones that still lead to it. `will_own`: becomes an owner by creating a passkey. `people` is `null` for a deleted trip, and when the trip can't be reached: then `numbers` are the last known ones |
 | `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at}]}` |
-| `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. [Repeating it](#making-a-trip-twice) is safe |
+| `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. `lang` is their language, which the trip then has besides English. [Repeating it](#making-a-trip-twice) is safe |
 | `PATCH /api/trips/:id` | host | `{status: "active"}` or `{status: "archived"}` → `{ok, status}`. `active` also brings back a deleted trip; 410 when it is being erased already |
 | `DELETE /api/trips/:id` | host, fresh | Deletes a trip. It can be brought back for 30 days |
 | `POST /api/trips/:id/owner-link` | host, fresh | `{person?}` → `{join, person: {id, name}, expires_at}`: an invitation for an owner who can't get in |

@@ -66,10 +66,26 @@ export function fillNewTrip(db, { assistant, brief, travellers = [], languages =
     if ("error" in added)
       return fail("invalid_argument", `travellers: "${String(name).slice(0, 60)}": ${added.message}`);
   }
-  const docs = languages.map((code) => ({ col: "i18n", id: code, body: { name: ownName(code), strings: {} } }));
-  if (brief) docs.push({ col: "trip", id: "brief", body: /** @type {any} */ ({ text: brief }) });
-  for (const { col, id, body } of docs) {
-    const written = write(db, { actor, col: /** @type {any} */ (col), id, mode: "set", body });
+  const wrong = addLanguages(db, actor, languages);
+  if (wrong || !brief) return wrong;
+  const written = write(db, {
+    actor,
+    col: "trip",
+    id: "brief",
+    mode: "set",
+    body: /** @type {any} */ ({ text: brief }),
+  });
+  return "error" in written ? written : null;
+}
+/**
+ * Give a new trip these languages. Without texts of its own: those that come with the app fill them.
+ * @param {DB} db @param {Actor} actor @param {string[]} languages as otherLanguages() answers
+ * @returns {Failure | null}
+ */
+export function addLanguages(db, actor, languages) {
+  for (const code of languages) {
+    const body = { name: ownName(code), strings: {} };
+    const written = write(db, { actor, col: "i18n", id: code, mode: "set", body });
     if ("error" in written) return written;
   }
   return null;
