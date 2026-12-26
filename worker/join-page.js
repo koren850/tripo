@@ -116,23 +116,29 @@ function translator(db, lang, ready) {
   };
 }
 
+/** The page's language with the region of this visitor's: "25–30 December" for a British browser, "December 25 – 30" for an
+ *  American one. Always with the digits 0-9, as in the app. */
+function localeOf(req, lang) {
+  const isIts = (tag) => tag.startsWith(`${lang}-`) && isLangCode(tag);
+  return `${acceptedLangs(req.headers.get("Accept-Language")).find(isIts) || lang}-u-nu-latn`;
+}
 /** "10–15 April 2027", as on the home screen (web/src/ui/home/when.ts). "" when there are none. */
-function dates({ start, end }, lang) {
+function dates({ start, end }, locale) {
   const [first, last] = [start, end].map((day) => (/^\d{4}-\d\d-\d\d$/.test(day) ? Date.parse(day) : NaN));
-  const format = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   if (last > first) return format.formatRange(first, last);
   const day = first || last;
   return day ? format.format(day) : "";
 }
 
 /** The page with the button. problem: one of NAME_PROBLEMS, or COOKIES_BLOCKED; typed: the name as it was sent. */
-function inviteBody(db, lang, t, { invite, problem, typed, tripId }) {
+function inviteBody(db, lang, t, { locale, invite, problem, typed, tripId }) {
   const config = docData(db, "trip", "config");
   const local = config.local?.[lang];
   const city = local?.city || config.city;
   const title = local?.title || config.title || city;
   // (a name in other letters must not turn the words around it)
-  const facts = [city !== title && city, dates(config, lang)].filter(Boolean);
+  const facts = [city !== title && city, dates(config, locale)].filter(Boolean);
   const person = invite.person_id && personOf(db, invite.person_id);
   const inviter = inviterOf(db, invite)?.name;
   const hello = t(person ? (inviter ? HELLO_FROM : HELLO) : inviter ? INVITED_FROM : INVITED, {
@@ -195,7 +201,7 @@ export function joinPage(req, db, kind, { tripId, invite, known = true, problem,
   const lang = db && known ? visitorLang(db, req) : "en";
   const t = translator(db, lang, ready);
   const bodies = {
-    invite: () => inviteBody(db, lang, t, { invite, problem, typed, tripId }),
+    invite: () => inviteBody(db, lang, t, { locale: localeOf(req, lang), invite, problem, typed, tripId }),
     full: () => `<h1>${t(FULL)}</h1><p>${t(FULL_HOW)}</p>`,
     // (the same link for everyone: it says nothing about any trip)
     dead: () =>

@@ -33,7 +33,7 @@ function addOpenPin(parts: MapParts, id: string, place: Place & { lat: number; l
   const looks = ["pin", place.must ? "must" : "", place.done ? "done" : "", "sel", fresh ? "fresh" : ""].join(" ");
   const icon = L.divIcon({
     className: "",
-    html: `<div class="${looks}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div><span class="pinname" aria-hidden="true"></span>${MORE_BADGE}`,
+    html: `<div class="${looks}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div><span class="pinname" dir="auto" aria-hidden="true"></span>${MORE_BADGE}`,
     iconSize: [30, 30],
     iconAnchor: [15, 30],
   });

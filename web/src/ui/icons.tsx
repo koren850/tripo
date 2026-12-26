@@ -35,6 +35,7 @@ const P = {
   quiet: '<path d="M5 9.5v5h3.5L13 18.5v-13L8.5 9.5zM17 10l4 4M21 10l-4 4"/>',
   tag: '<path d="M4 5v6.5L12.5 20l7.5-7.5L11.5 4H5a1 1 0 0 0-1 1z"/><path d="M8 8h.01"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
 };
 /** The icons of the app itself. */

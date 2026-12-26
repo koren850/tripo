@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { PRESETS, presetConfig } from "../../../../lib/presets.js";
 import type { Found } from "../../lib/geocode";
-import { locale, tn, useT } from "../../i18n";
+import { lang, locale, tn, useT } from "../../i18n";
+import { hasPack } from "../../i18n/packs";
 import { Icon } from "../icons";
 import { Wrong } from "../people/ui";
 import { areaOf } from "./area";
@@ -57,7 +58,7 @@ export const STEPS = ["", "when", "style", "name"] as const;
 /** A name for the trip, from its place and year. */
 const suggested = (d: Draft) =>
   d.place ? [d.place.name.slice(0, 50), d.start.slice(0, 4)].filter(Boolean).join(" ") : "";
-/** The trip that the answers so far describe. */
+/** The trip that the answers so far describe. It speaks the language of this page, if that comes with the app. */
 export function planOf(d: Draft): Plan {
   const name = d.name.trim();
   const preset = Object.fromEntries(Object.entries(presetConfig(d.style) || {}).filter(([, v]) => v !== null));
@@ -66,6 +67,7 @@ export function planOf(d: Draft): Plan {
     trip: {
       name,
       owner: d.owner.trim(),
+      ...(lang() !== "en" && hasPack(lang()) ? { lang: lang() } : {}),
       config: {
         ...preset,
         color: d.color || colorFor(name), // a look of its own for each trip, without asking

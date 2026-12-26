@@ -95,6 +95,15 @@ export const focusNext = (...selectors: string[]) =>
     const next = selectors.map((selector) => document.querySelector(selector)).find(shown);
     if (next) focusAfter(next);
   });
+/** Give this the focus, and bring it into view, once the screen that is being opened shows it. */
+export const focusWhenThere = (selector: string) =>
+  retryEachFrame(() => {
+    const el = document.querySelector(selector);
+    if (!shown(el)) return false;
+    focusAfter(el);
+    el.scrollIntoView({ block: "center" });
+    return true;
+  });
 /** What started choosing a point on the map, and how far the drawer was open then. */
 let chose: { by: HTMLElement | null; snap: number } | null = null;
 useApp.subscribe((s, was) => {

@@ -2,12 +2,13 @@
 // where to meet), then the people and the history or (owners) the settings, and the way to the other trips.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
+import { focusWhenThere } from "../../lib/focus";
 import { SNAP, isWide } from "../../lib/layout";
 import { hasStart } from "../../lib/places";
 import { OPEN_PANEL, useOfflineArea } from "../../map/savedMapState";
 import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
 import { fadeAway } from "../../lib/motion";
-import { useT } from "../../i18n";
+import { ownName, useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
 
 /** Under its button there is often too little room for the menu, on a small phone with the drawer half open. It then starts
@@ -42,6 +43,9 @@ export function TripMenu() {
   const visiting = useVisiting();
   const offline = useOfflineArea();
   const owner = role === "owner";
+  const lang = useApp((s) => s.lang);
+  const langs = useApp((s) => s.langs);
+  const language = langs.find((l) => l.code === lang)?.name || ownName(lang);
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => placeMenu(box.current!.querySelector<HTMLElement>(".menu")!);
@@ -138,6 +142,19 @@ export function TripMenu() {
         {offline && item("offItem", "map", t("Offline map"), () => dispatchEvent(new Event(OPEN_PANEL)))}
         <hr />
         {item("menuPeople", "people", t("People"), () => s().openPeople())}
+        {/* (in its own name, beside a globe: also for someone who can't read it and looks for theirs) */}
+        {langs.length > 1 &&
+          item(
+            "langBtn",
+            "globe",
+            language,
+            () => {
+              s().openPeople();
+              focusWhenThere('.langsel [aria-pressed="true"]');
+            },
+            0,
+            `${t("Language")}: ${language}`,
+          )}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner &&
           item(
@@ -153,7 +170,7 @@ export function TripMenu() {
           )}
         <hr />
         <a href="/#trips">
-          <Icon n="map" size={20} />
+          <Icon n="plane" size={20} />
           <span>{t("Your trips")}</span>
         </a>
       </div>
