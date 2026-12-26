@@ -306,6 +306,15 @@ export function restore(db, { actor, entry, opId }) {
   return "error" in written ? written : { ...written, col, id };
 }
 
+/** What to look for in a text that went through SQLite's lower(), which only changes A to Z: "кафе" is also "Кафе" and
+ *  "КАФЕ". @param {string} words */
+function spellings(words) {
+  const small = words.toLowerCase();
+  const start = (text, pattern) => text.replace(pattern, (letter) => letter.toUpperCase());
+  const all = [words, small, start(small, /^\p{L}/u), start(small, /(?<![\p{L}\p{M}])\p{L}/gu), words.toUpperCase()];
+  return [...new Set(all.map((text) => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())))];
+}
+
 /** The kinds of rows activity() can be asked for, and the condition for each. "access" is for owners only. */
 export const HISTORY_KINDS = {
   places: "col = 'places'",
@@ -334,8 +343,9 @@ export function activity(db, { limit, who, doc, before, withImports = false, kin
   if (Number.isSafeInteger(Number(before)) && Number(before) > 0) and("id < ?", Number(before));
   const words = typeof q === "string" ? q.trim().slice(0, 100) : "";
   // instr, not LIKE: Cloudflare allows 50 bytes in a LIKE pattern
-  const has = (column) => `instr(lower(${column}), lower(?)) > 0`;
-  if (words) and(`(${has("name")} OR ${has("who")} OR ${has("doc_id")})`, words, words, words);
+  const spelled = spellings(words);
+  const has = (column) => spelled.map(() => `instr(lower(${column}), ?) > 0`).join(" OR ");
+  if (words) and(`(${has("name")} OR ${has("who")} OR ${has("doc_id")})`, ...spelled, ...spelled, ...spelled);
   const rows = /** @type {any[]} */ (
     db.all(
       `SELECT id, at, who_id, who, action, col, doc_id, name, changes, version, data IS NOT NULL AS restorable

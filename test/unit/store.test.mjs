@@ -686,6 +686,12 @@ test("history: filters, pages, search, and sign-in rows only when asked for", ()
   assert.deepEqual(acts({ q: long }), ["create cafe"]);
   assert.deepEqual(acts({ q: " BAR " }), ["delete bar", "create bar"]);
   assert.deepEqual(acts({ q: "%" }), ["create cafe"], "% is only a character");
+  // SQLite's lower() knows only a to z
+  const other = trip();
+  ok(w(other, ann, "create", "places/kafe", { name: "Кафе Élan" }));
+  for (const q of ["кафе", "Кафе", "КАФЕ", "élan", "Élan", "кафе élan", "ÉLAN"])
+    assert.equal(activity(other, { q }).length, 1, q);
+  assert.equal(activity(other, { q: "чай" }).length, 0);
   const first = activity(db, { limit: 2 });
   assert.deepEqual(
     first.map((r) => r.id),
