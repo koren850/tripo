@@ -76,7 +76,9 @@ export async function handle(req, registry) {
   // After the body: a request held open must not outlive the session it started with.
   const { need, run } = found.handler;
   const session = currentSession();
-  if (need >= NEEDS.session && !session) return refuse("unauthorized");
+  // "setup": nobody has made the first passkey, so the home page can say where that is done. (/setup shows it to anyone.)
+  if (need >= NEEDS.session && !session)
+    return refuse("unauthorized", passkeys.isUnclaimed(registry) ? "setup" : undefined);
   if (need >= NEEDS.passkey && !session.passkey_at) return refuse("passkey_needed");
   if (need >= NEEDS.freshPasskey && !isFresh(session, now)) return refuse("passkey_needed");
   const isDue = sessions.touch(req, db, session, now);

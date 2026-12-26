@@ -142,7 +142,8 @@ function useSubChips({ withoutHidden }: Filtered) {
 
 /** Open a category, and bring its chip to the middle of the row. */
 function chooseCategory(e: MouseEvent<HTMLElement>, key: string) {
-  const { searching, openCat, setCat } = useApp.getState();
+  const { searching, cat, filters, openCat, setCat, setFilters } = useApp.getState();
+  if (key === "all" && cat === "all" && filters.day && !searching) setFilters({ day: "" }); // all of them, then
   if (searching)
     openCat(key, ""); // beside the search on a wide screen: a search looks in all categories, so it ends
   else setCat(key);
@@ -229,7 +230,8 @@ export function TopBar() {
   const loaded = useApp((s) => s.loaded);
   useFocusAfterSearch(searching);
   useSlash();
-  const filtersOn = filterCount(filters) + hiding;
+  // (an open day shows in the row of days, and is left there)
+  const filtersOn = filterCount({ ...filters, day: "" }) + hiding;
   const chip = ({ key, label, count, color, ink, dot, icon }: CategoryChip) => (
     <button
       key={key}

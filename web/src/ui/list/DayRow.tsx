@@ -1,11 +1,12 @@
 // The plan, day by day: a row with the days of the trip, the empty ones paler, above the order of the list, and where one
-// sleeps at the top of an open day. A trip without any planned day has neither.
+// sleeps at the top of an open day. Without any planned day, only someone who can plan one sees the row.
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useApp } from "../../data/store";
-import { dayTile, longDay, planDays, stayOn } from "../../lib/days";
+import { dayTile, isOutside, longDay, planDays, shortDay, stayOn } from "../../lib/days";
 import { still } from "../../lib/layout";
+import { useIsOver } from "../../lib/visible";
 import { isStay, stayLabel } from "../../lib/places";
-import { useMyId, useRoster } from "../../lib/roster";
+import { useMayEdit, useMyId, useRoster } from "../../lib/roster";
 import { field, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { ChipRow } from "./ChipRow";
@@ -15,7 +16,10 @@ export function DayRow() {
   const places = useApp((s) => s.places);
   const trip = useApp((s) => s.trip);
   const today = useApp((s) => s.today);
-  const days = useMemo(() => planDays(places.values(), trip, today), [places, trip, today]);
+  const canPlan = useMayEdit();
+  const over = useIsOver();
+  const planner = canPlan && !over;
+  const days = useMemo(() => planDays(places.values(), trip, today, planner), [places, trip, today, planner]);
   const planned = useMemo(() => new Set([...places.values()].filter((p) => !isStay(p)).map((p) => p.day)), [places]);
   return days.length > 0 && <Days days={days} planned={planned} today={today} />;
 }
@@ -24,6 +28,7 @@ export function DayRow() {
 function Days({ days, planned, today }: { days: string[]; planned: Set<string | undefined>; today: string }) {
   const t = useT();
   const day = useApp((s) => s.filters.day);
+  const trip = useApp((s) => s.trip);
   // The open day stands in the middle, and as long as there is none, today. Only at first: "All" leaves the row where it is.
   const first = useRef(true);
   useLayoutEffect(() => {
@@ -58,7 +63,8 @@ function Days({ days, planned, today }: { days: string[]; planned: Set<string | 
               onClick={() => choose(d)}
             >
               <small>{now ? t("Today") : weekday}</small>
-              {date}
+              {/* (28 alone would look like a day of the trip) */}
+              {isOutside(d, trip) ? shortDay(d, trip.start || today) : date}
             </button>
           );
         })}

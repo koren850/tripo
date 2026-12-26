@@ -5,6 +5,7 @@ import { applyPatch, type Patch } from "../../../lib/merge.js";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
 import { CATS, HOME, homeOf, isGroup, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
 import { planDays } from "../lib/days";
+import { mayEdit } from "../lib/roster";
 import { readCfg, setTrip, TRIP, tripTitle, type TripCfg } from "../lib/trip";
 import type { Data } from "./copy";
 import { HERE, remember } from "./here";
@@ -159,8 +160,8 @@ function leaveGoneCategory() {
 
 /** The open day may have lost its last plan, or be no longer today: back to all days, not to an empty list. */
 function leaveGoneDay(places: Map<string, Place>, today: string) {
-  const { filters } = useApp.getState();
-  if (!filters.day || planDays(places.values(), TRIP, today).includes(filters.day)) return {};
+  const { filters, role } = useApp.getState();
+  if (!filters.day || planDays(places.values(), TRIP, today, mayEdit(role)).includes(filters.day)) return {};
   return { filters: { ...filters, day: "" } };
 }
 

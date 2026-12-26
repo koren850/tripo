@@ -11,7 +11,9 @@ registerHooks({
       : next(s, c),
 });
 const { useApp, filterCount, NO_FILTERS } = await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
-const { byTime, dayTile, isDate, longDay, planDays, stayOn } = await import("../../web/src/lib/days.ts");
+const { allDays, byTime, dayTile, isDate, isOutside, longDay, planDays, stayOn } =
+  await import("../../web/src/lib/days.ts");
+const { closedOn } = await import("../../web/src/lib/open.ts");
 const { passesFilters } = await import("../../web/src/lib/visible.ts");
 
 const place = (/** @type {any} */ more) => ({ name: "Tasca Azul", cat: "food", ...more });
@@ -34,6 +36,34 @@ test("with a plan, a trip of up to 14 days shows all of its days, the empty ones
     "2027-04-14",
   ]);
   assert.deepEqual(planDays([place({}), stay({ from: "2027-04-10" })], TRIP, "2027-04-12"), [], "nothing planned");
+});
+
+test("who can plan sees the days of a short trip as soon as there is a place to put on one", () => {
+  assert.deepEqual(planDays([place({})], TRIP, "", true), WHOLE);
+  assert.deepEqual(planDays([stay({ from: "2027-04-10" })], TRIP, "", true), [], "only where one sleeps");
+  assert.deepEqual(planDays([place({})], LONG, "2027-04-12", true), [], "too many days for a row");
+  assert.deepEqual(planDays([place({})], {}, "", true), [], "a trip without dates");
+});
+
+test("the days to choose from, and what is no day of the trip", () => {
+  assert.deepEqual(allDays(TRIP), WHOLE);
+  assert.equal(allDays(LONG).length, 15);
+  assert.deepEqual(allDays({ start: "2027-01-01", end: "2027-12-31" }), [], "a year is no choice");
+  assert.equal(isOutside("2027-04-09", TRIP), true);
+  assert.equal(isOutside("2028-04-12", TRIP), true);
+  assert.equal(isOutside("2027-04-15", TRIP), false);
+  assert.equal(isOutside("2027-04-15", {}), false, "without dates nothing is outside");
+});
+
+test("closed on a day: only when the hours are known, and an exception goes first", () => {
+  /** @type {any} */
+  const open = { mon: [], tue: [["09:00", "18:00"]], except: { "2027-04-13": [], "2027-04-19": [["10:00", "12:00"]] } };
+  assert.equal(closedOn(open, "2027-04-12"), true, "a Monday");
+  assert.equal(closedOn(open, "2027-04-13"), true, "that one Tuesday");
+  assert.equal(closedOn(open, "2027-04-19"), false, "that one Monday");
+  assert.equal(closedOn(open, "2027-04-20"), false);
+  assert.equal(closedOn(open, "2027-04-14"), false, "nobody knows about Wednesdays");
+  assert.equal(closedOn(undefined, "2027-04-12"), false);
 });
 
 test("today is among them while the trip is under way, but not alone", () => {

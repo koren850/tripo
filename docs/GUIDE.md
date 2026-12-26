@@ -95,8 +95,9 @@ It then opens like an app.
 - **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
   **Clear filters** shows everything again.
 - **A day:** the days of the trip stand above the list, those without plans only outlined. (On a trip of more than two
-  weeks, or without dates, only the days with plans.) Press one, and the list and the map show only what is planned for it,
-  by time, after the place where you sleep that night. **All** shows everything again. [Giving a place a day](#the-day-a-booking-photos).
+  weeks, or without dates, only the days with plans. As long as nothing is planned, only who can edit sees them.) Press one, and the list and the map show only what is planned for it,
+  by time, after the place where you sleep that night. **All** shows everything again. A search
+  looks at all days. [Giving a place a day](#the-day-a-booking-photos).
 
 <p align="center">
   <img src="shots/filters-phone.webp" width="240" alt="The filter panel is open and Indoor is on: the list and the map show 16 of 28 places">
@@ -233,6 +234,9 @@ This doesn't take you out of the trip: the others still see you among the people
 ### The day, a booking, photos
 Open the place and press **Edit**. For a new place they are under **More details**, where keywords,
 the booking reference and links always are.
+- A day alone is quicker: **Add to a day** on the place itself shows the days of the trip, and one press plans it. Or open a
+  day above the list, and press **Choose from our places**. Days on which the place is closed are crossed out, if its
+  opening hours are known; you can choose them all the same.
 - **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
 - **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone. Quicker for one

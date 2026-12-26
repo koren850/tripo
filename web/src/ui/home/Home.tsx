@@ -212,6 +212,7 @@ export default function Home() {
     return page(
       <>
         {needsKey(host) && <HostSignIn host={host} />}
+        {host.unclaimed && <Unclaimed />}
         <Intro>
           <GetIn reason="home" below />
         </Intro>
@@ -229,6 +230,15 @@ export default function Home() {
   );
 }
 
+/** A site that was just put online: for the one who did. */
+function Unclaimed() {
+  const t = useT();
+  return (
+    <p className="note" id="unclaimed">
+      {t("Did you just put this site online?")} <a href="/setup">{t("Set it up")}</a>
+    </p>
+  );
+}
 /** Signed in as the host, but the passkey is still to be made or checked. */
 const needsKey = (host: Host) => host.need === "confirm" || host.need === "create";
 

@@ -64,7 +64,7 @@ ok(
 );
 await D.toList();
 await D.click("#menuBtn");
-ok("the menu of an English phone doesn't speak of languages", !(await D.count("#langBtn")));
+ok("the menu names the language, also in a trip in English only", await D.says("#langBtn", "English"));
 await D.p.keyboard.press("Escape");
 const intro = await mcp("get_instructions");
 ok(

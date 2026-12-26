@@ -848,6 +848,64 @@ img.came {
 .dayrow .chip[aria-pressed="true"] small {
   color: inherit;
 }
+/* a day on which the place is closed: it can be chosen all the same */
+.dayrow .chip.shut {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.dayrow .chip.shut[aria-pressed="true"] {
+  color: var(--accent-ink);
+}
+/* filling an open day with places of the trip */
+.fillday {
+  margin: var(--s-3) 0;
+}
+.fillday > .btn {
+  width: 100%;
+}
+.fillday ul {
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fillday li button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s-2) var(--s-1);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.fillday li i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--control);
+  border-radius: 50%;
+}
+.fillday li [aria-pressed="true"] i {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.fillday li button > span {
+  min-width: 0;
+}
+.fillday b {
+  font-weight: 600;
+}
+.fillday .shut {
+  color: var(--warn);
+}
 /* where one sleeps that night, at the top of an open day; and the times of its places */
 .daystay {
   display: flex;

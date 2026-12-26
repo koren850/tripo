@@ -376,7 +376,7 @@ test("npm run update: nothing released yet is no error, and a folder without git
     });
   const newest = run(copy("newest", { history: true }));
   assert.equal(newest.status, 0, newest.stderr);
-  assert.match(newest.stdout, /Nothing newer has been released yet\. You are up to date\./);
+  assert.match(newest.stdout, /There is no release yet, so there is nothing to update to\./);
   const unzipped = join(temp, "unzipped");
   mkdirSync(unzipped);
   put(unzipped, { "package.json": pkg("2.0.0") });

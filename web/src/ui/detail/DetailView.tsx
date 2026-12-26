@@ -31,6 +31,7 @@ import { listTitle } from "../list/title";
 import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
 import { Gallery } from "./Gallery";
+import { ClosedThatDay, PlanDay } from "./PlanDay";
 import { Names } from "./Names";
 import { Notes } from "./Notes";
 import { HoursBlock, OpenNow } from "./Open";
@@ -145,11 +146,13 @@ export function DetailBody() {
           <Icon n="calendar" size={16} /> <span>{planned}</span>
         </button>
       )}
+      <ClosedThatDay p={p} />
       {p.bookRef && !(p.book && p.booked) && (
         <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>
       )}
       <Actions id={id} p={p} name={name} />
       <WhoWants id={id} />
+      {canEdit && !p.done && <PlanDay key={`plan ${id}`} id={id} p={p} />}
       {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
           <b>{p.status === "closed" ? t("Closed") : t("Check before you go")}:</b>{" "}
@@ -214,6 +217,8 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
       <h3>
         <Icon n={p.booked ? "check" : "calendar"} size={18} /> {p.booked ? t("Booked") : t("Book before we go")}
       </h3>
+      {/* (once it is booked, "Call the day before" would read like something still to do) */}
+      {p.bookHow && p.booked && <p className="small">{t("How to book")}</p>}
       {p.bookHow && <Words text={field(p, "bookHow")} />}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">

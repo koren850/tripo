@@ -12,7 +12,7 @@ is usually the host, but doesn't have to be. A *passkey* is your fingerprint, fa
 one address, so changing it later means signing everyone in again. Then choose one of two ways.
 
 **A. The button,** in the [README](../README.md#1-put-it-online). You need a Cloudflare
-and a GitHub account, and no command line.
+and a GitHub account, and no command line. (Only [updating](OPERATIONS.md#updates) later needs one.)
 - *Name:* part of your address for good.
 - *SETUP_SECRET:* a password of 20 characters or more from your password manager. Keep it there.
 - Your copy of the code lands in your GitHub account. Cloudflare builds the site from it, now and after every change to

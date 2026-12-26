@@ -20,7 +20,8 @@ npx playwright install chromium       # once, for the browser tests
 ```
 To work on the app with your changes showing at once: copy `.dev.vars.example` to `.dev.vars` and fill in a setup secret
 of 20 characters or more, run `npm run dev:worker` in one terminal and `npm run dev` in another. Open
-http://localhost:8787/setup for the passkey and a first trip.
+http://localhost:8787/setup for the passkey and a first trip. Then work at http://localhost:5173: changes in `web/` show there
+at once.
 
 New to a word like *slug* or *epoch*? [Words](docs/CONTRACTS.md#words). [AGENTS.md](AGENTS.md) has the rules for the code (for people too), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) where
 things are, and [docs/CONTRACTS.md](docs/CONTRACTS.md) what the parts agree on. More on one part: [the

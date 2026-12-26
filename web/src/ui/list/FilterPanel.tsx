@@ -129,11 +129,11 @@ export function FilterPanel() {
             <Icon n="spark" size={16} /> {t("Assistant’s picks")}
           </button>
         )}
-        {filterCount(filters) > 0 && (
+        {filterCount({ ...filters, day: "" }) > 0 && (
           <button
             className="linkbtn"
             onClick={() => {
-              useApp.setState({ filters: NO_FILTERS });
+              useApp.setState({ filters: { ...NO_FILTERS, day: filters.day } });
               focusNext("#hideDone");
             }}
           >
