@@ -129,7 +129,7 @@ test("a trip made in another language has it from the start, and so does its own
   );
   assert.equal(he.slug, "trip");
   const { join: link } = ok(await he.api(he.owner, "POST", "invites", { role: "member" }));
-  const page = await (await phone().get(new URL(link).pathname, { "Accept-Language": "he-IL" })).text();
+  const page = (await phone().get(new URL(link).pathname, { "Accept-Language": "he-IL" })).text;
   assert.match(page, /<html lang="he" dir="rtl"/);
   const en = await newTrip(host, { name: "In English", lang: "en" });
   assert.ok(!ok(await en.api(en.owner, "GET", "docs")).docs.some((d) => d.col === "i18n"));
