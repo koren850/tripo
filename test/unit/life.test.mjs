@@ -366,19 +366,65 @@ test("the host's log: by kind, by trip, searched, and page after page without a 
     assert.equal((await site.host("GET", `/api/host/log?${wrong}`)).status, 400, wrong);
 });
 
-test("a site from before the admin's pages: its log and trips stay", async () => {
+test("a site from before the admin's pages: its trips and log stay, and each line finds its trip", async () => {
   const { REGISTRY_SQL } = await import("../../lib/schema.js");
   const storage = memoryStorage();
-  const run = (sql) => storage.sql.exec(sql).toArray();
+  const run = (sql, ...values) => storage.sql.exec(sql, ...values).toArray();
   for (const sql of REGISTRY_SQL) run(sql);
   run("INSERT INTO meta VALUES ('schema_version', '1')");
-  run("INSERT INTO trips VALUES ('a', 'Lisbon', 'active', 1, NULL)");
+  for (const [id, name, created] of [
+    ["a", "Lisbon", 5],
+    ["b", "Twice", 5],
+    ["c", "Twice", 6],
+    ["d", "Claude", 5],
+  ])
+    run("INSERT INTO trips VALUES (?, ?, 'active', ?, NULL)", id, name, created);
   run("INSERT INTO slugs VALUES ('lisbon', 'a', 1)");
-  run("INSERT INTO log (at, action, detail) VALUES (1, 'trip created', 'Lisbon')");
+  for (const line of [
+    [5, "trip created", "Lisbon", "a"],
+    [6, "owner's invitation made", "Lisbon: Anna", "a"],
+    [7, "trip archived", "Lisbon with friends", null], // another trip, which is gone or was renamed
+    [4, "trip created", "Lisbon", null], // an earlier one of the same name
+    [7, "trip archived", "Twice", null], // which of the two?
+    [7, "assistant connected", "Claude", null], // not a trip
+    [7, "host signed in", null, null],
+  ])
+    run("INSERT INTO log (at, action, detail) VALUES (?, ?, ?)", ...line.slice(0, 3));
   const reg = new Registry({ storage }, {});
   assert.equal(reg.trip("a").name, "Lisbon");
   assert.deepEqual(
-    { ...reg.db.all("SELECT * FROM log")[0] },
-    { id: 1, at: 1, action: "trip created", detail: "Lisbon", trip_id: null },
+    reg.db.all("SELECT detail, trip_id FROM log ORDER BY id").map((row) => [row.detail, row.trip_id]),
+    [
+      ["Lisbon", "a"],
+      ["Lisbon: Anna", "a"],
+      ["Lisbon with friends", null],
+      ["Lisbon", null],
+      ["Twice", null],
+      ["Claude", null],
+      [null, null],
+    ],
+  );
+});
+
+test("erasing a trip takes its name from the log, but nothing from the lines about access", async () => {
+  const site = await install();
+  const { reg } = site;
+  const { id } = await site.make("request-1", { name: "Claude" });
+  const name = reg.trip(id).name;
+  reg.log(1, "assistant connected", name);
+  reg.log(2, "host devices signed out", name);
+  reg.log(3, "host passkey added", `${name}: phone`);
+  reg.log(4, "trip archived", name); // a line from before they had the trip's id
+  reg.log(5, "host joined a trip", `${name}: Anna`, id);
+  await site.host("DELETE", `/api/trips/${id}`);
+  reg.forget(id);
+  const left = reg.db.all("SELECT action, detail FROM log").filter((row) => row.detail);
+  assert.deepEqual(
+    left.map((row) => [row.action, row.detail]),
+    [
+      ["assistant connected", name],
+      ["host devices signed out", name],
+      ["host passkey added", `${name}: phone`],
+    ],
   );
 });

@@ -5,6 +5,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { REGISTRY_SQL, fail, okSlug, suggestSlug } from "../lib/schema.js";
 import { handle } from "./host/handle.js";
+import { ACCESS_ACTIONS } from "./host/log.js";
 import { siteMcp } from "./mcp/site.js";
 import { doDb, setMeta } from "./trip/db.js";
 import { runMigrations } from "./trip/migrations.js";
@@ -23,6 +24,12 @@ export const MIGRATIONS = [
       "ALTER TABLE trips ADD COLUMN numbers TEXT",
       "ALTER TABLE trips ADD COLUMN numbers_at INTEGER",
       "ALTER TABLE log ADD COLUMN trip_id TEXT",
+      // The lines so far have only a name. They get the id of the trip that is called so, unless several could be meant.
+      `UPDATE log SET trip_id = (
+         SELECT iif(count(*) = 1, min(t.id), NULL) FROM trips t
+         WHERE t.created_at <= log.at AND (log.detail = t.name OR instr(log.detail, t.name || ': ') = 1))
+       WHERE action IN ('trip created', 'trip active', 'trip archived', 'trip deleted', 'trip opened as the host',
+         'host joined a trip', 'owner''s invitation made', 'assistant made a trip')`,
     ],
   },
 ];
@@ -34,7 +41,8 @@ const TRIPS = `SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at
   FROM trips t JOIN slugs s ON s.trip_id = t.id AND s.current = 1`;
 const LOG_ROWS = 5000; // of the host's log are kept
 
-/** The one object of a site that knows all trips: their addresses, the host and the codes. It holds nothing of what is in a trip. */
+/** The one object of a site that knows all trips: their addresses, the host and the codes. It holds no
+ *  place, note or person of a trip, only what the host's page says about each (name, city, dates, counts) and the host's log. */
 export class Registry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -179,13 +187,16 @@ export class Registry extends DurableObject {
     const trip = this.trip(id);
     const slug = before && trip?.slug;
     db.tx(() => {
-      // Erased means its name too, and those of its people. (Lines from before they had the trip's id: by the name.)
+      // Erased means its name too, and those of its people. (Lines from before they had the trip's id: by the name.
+      // Not those about access: they are never about a trip, and one that is called like a device must not empty them.)
       if (trip?.status === "deleted")
         db.run(
           `UPDATE log SET detail = NULL
-           WHERE trip_id = ?1 OR (trip_id IS NULL AND (detail = ?2 OR instr(detail, ?2 || ': ') = 1))`,
+           WHERE trip_id = ?1 OR (trip_id IS NULL AND (detail = ?2 OR instr(detail, ?2 || ': ') = 1)
+             AND action NOT IN (${ACCESS_ACTIONS.map(() => "?").join(", ")}))`,
           id,
           trip.name,
+          ...ACCESS_ACTIONS,
         );
       db.run("DELETE FROM slugs WHERE trip_id = ?", id);
       setMeta(db, MADE_BY + id, null);

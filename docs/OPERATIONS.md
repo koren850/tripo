@@ -20,7 +20,8 @@ when nothing else does.
 - **Your passkeys and devices:** **Admin** → **Access**. Have two passkeys, on two devices. Removing one signs out the host's
   other devices. A device you no longer have: **Sign out** beside it. That also closes the trips you opened as the admin.
 - **What happened:** **Admin** → **Log** keeps the last 5,000 things done as the host. When a trip is erased, its name and
-  those of its people go from the log too.
+  those of its people go from the log too. (Lines from before December 2026 were kept by the trip's name: if it was renamed
+  before the site was updated, the old name stays in them.)
 - **Overview** gets its numbers from the trips themselves. They can be 3 minutes old. A trip that doesn't answer is shown with what it
   said last.
 
