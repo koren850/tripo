@@ -149,4 +149,22 @@ await B.ctx.setOffline(true);
 ok("offline: the form says that sharing needs a connection", await B.says("#meetOffline", "needs a connection"));
 await B.ctx.setOffline(false);
 ok("…until it is back", await B.gone("#meetOffline", 20_000));
+// So do the lists that need one: opened without it, they come by themselves when it is back
+for (const [button, line] of [
+  ["#menuPeople", ".people .prow .small"],
+  ["#actBtn", ".activity .arow"],
+]) {
+  await B.toList();
+  await B.ctx.setOffline(true);
+  await B.click(button);
+  const said = await B.says("#app .sheet", "connection");
+  await B.ctx.setOffline(false);
+  ok(
+    `${button} opened offline: the list comes once there is a connection`,
+    said &&
+      (await B.has(line)) &&
+      (await B.until(() => !/connection/.test(document.querySelector("#app .sheet")?.textContent || ""))),
+    (await B.text("#app .sheet")).slice(0, 300),
+  );
+}
 await done();
