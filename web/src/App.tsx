@@ -106,11 +106,15 @@ function useBackButton() {
   const open = useApp(inside);
   const place = useApp((s) => (s.view === "detail" ? s.sel : null));
   useEffect(() => {
-    fromLink();
+    // The page's first entry is never ours: something can be open already (the question for a passkey), and Back closes it
+    // only when there is an entry before it.
+    if (!history.state) history.replaceState({ pt: 0 }, "");
     addEventListener("hashchange", fromLink);
     return () => removeEventListener("hashchange", fromLink);
   }, []);
   useEffect(() => {
+    // (as it is now: what was drawn can be one step behind, and then our entry would be dropped while something is open)
+    const open = inside(useApp.getState());
     if (open && !history.state?.pt) history.pushState({ pt: 1 }, "", addressNow());
     if (!open && history.state?.pt && !dropping) {
       dropping = true;

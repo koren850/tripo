@@ -8,7 +8,7 @@ import { myTrips, remember } from "../../data/here";
 import { whyArchive } from "../../data/archive";
 import { useDraft } from "../../data/store";
 import { tn, useT } from "../../i18n";
-import { PasskeyCard } from "../people/Passkeys";
+import { PasskeyCard, notNow } from "../people/Passkeys";
 import { Wrong, until, withNames } from "../people/ui";
 import { LinkBox } from "../people";
 import { Problem, why } from "../people/api";
@@ -134,6 +134,13 @@ export function Build({
     addEventListener("beforeunload", stay);
     return () => removeEventListener("beforeunload", stay);
   }, [step, problem]);
+  // Back from "is ready": the steps that led here are used up, so it goes to the trips. (Not while a file still has to be
+  // brought in: only this page has it.)
+  useEffect(() => {
+    if (step !== "passkey" || plan.fill) return;
+    addEventListener("hashchange", onHome);
+    return () => removeEventListener("hashchange", onHome);
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     head.current?.focus();
   }, [step]); // the button that was pressed is gone: a screen reader goes on here
@@ -170,7 +177,15 @@ export function Build({
           tripId={made.current!.id}
           onDone={fill}
           onUnsure={perhaps}
-          later={plan.fill ? undefined : go}
+          later={
+            plan.fill
+              ? undefined
+              : () => {
+                  notNow(made.current!.id);
+                  go();
+                }
+          }
+          first
         />
       </Screen>
     );

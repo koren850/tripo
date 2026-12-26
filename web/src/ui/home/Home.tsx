@@ -428,7 +428,7 @@ function NamedScreen({
     trips.refresh();
     toTrips();
   };
-  if (screen === "new") return <NewTrip step={detail} go={go} onHome={onHome} />;
+  if (screen === "new") return <NewTrip step={detail} go={go} onHome={onHome} known={trips.lists.mine[0]?.person} />;
   if (screen === "import") return <BringIn onHome={onHome} />;
   const source = trips.lists.byId.get(detail);
   if (source && !source.elsewhere) return <CopyTrip key={source.id} trip={source} onHome={onHome} />;

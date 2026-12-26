@@ -12,6 +12,7 @@ import {
   open,
   press,
   sampleTrip,
+  sleep,
   theHost,
   until,
 } from "./helpers.mjs";
@@ -285,5 +286,39 @@ ok(
   !(await M.api("GET", "docs")).body.me.passkey &&
     !(await M.count(".pdialog, .pkcard")) &&
     (await M.api("POST", "passkeys/options", { purpose: "create" })).status === 403,
+);
+
+// 9. An owner who said "Not now" still gets into the trip, from the list of trips and from any page.
+const later = must(
+  await (await theHost()).post("/api/trips", { name: "Not now trip", owner: "Lea", config: { title: "Not now trip" } }),
+);
+const L = await owner("Lea");
+await press(L, later.join);
+const inTrip = () => until(() => new URL(L.p.url()).pathname === `/${later.slug}/`);
+await inTrip();
+ok("an owner who joins is asked for a passkey", await L.has(".pdialog"));
+await L.live();
+/** Out to the list of trips, and into the trip again from there. */
+const again = async () => {
+  await L.p.goto(`${BASE}/#trips`);
+  await L.p.locator(`main a[href^="/${later.slug}/"]`).first().click();
+  await L.has("#listTitle");
+};
+await again();
+await L.has(".pdialog");
+await sleep(1000); // (the way back out came a moment after the first picture)
+ok("the trip opens from the list while the question is still open", await inTrip(), L.p.url());
+await L.p.goBack();
+ok(
+  "Back closes the question and stays in the trip",
+  (await L.until(() => !document.querySelector(".pdialog"))) && (await inTrip()),
+  L.p.url(),
+);
+await again();
+await sleep(1000);
+ok(
+  "after “Not now” the trip opens without the question, which waits in its list",
+  (await inTrip()) && !(await L.count(".pdialog")) && (await L.has(".pkcard")),
+  L.p.url(),
 );
 await done();

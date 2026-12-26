@@ -733,6 +733,12 @@ await H.p.fill("#newname", "טיול לדוגמה");
 await H.p.fill("#newowner", "Nora");
 await H.click(".step .btn.big");
 await H.has(".pkcard");
+await H.p.goBack();
+ok(
+  "Back from “… is ready” goes to the trips, not into the used up steps",
+  await until(async () => hash(H) === "#trips" && !(await H.count(".pkcard"))),
+  H.p.url(),
+);
 const [inHebrew] = await siteTrips("טיול לדוגמה");
 const itsLanguages = (await docsOf(H, inHebrew.id)).docs.filter((x) => x.col === "i18n").map((x) => x.id);
 ok("a trip made on the page in Hebrew has Hebrew", itsLanguages.join() === "he", itsLanguages.join());
