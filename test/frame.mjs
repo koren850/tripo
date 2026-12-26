@@ -264,6 +264,24 @@ await d.has("#tDone");
 await answer(403, "archived");
 await d.click("#tDone");
 ok("a refused edit shows a button", await d.has("#notSaved"));
+await d.p.setViewportSize({ width: 320, height: 640 });
+await d.ctx.setOffline(true);
+ok(
+  "that there is no connection stands beside it, also on a small phone",
+  await d.until(() => {
+    const boxes = [".livedot", "#handle span", "#notSaved"].map((s) =>
+      document.querySelector(s)?.getBoundingClientRect(),
+    );
+    return (
+      document.querySelector(".livedot")?.textContent === "Offline" &&
+      getComputedStyle(document.querySelector(".livedot")).clipPath === "none" &&
+      boxes[0].right < boxes[1].left &&
+      boxes[1].right < boxes[2].left
+    );
+  }),
+);
+await d.ctx.setOffline(false);
+await d.p.setViewportSize({ width: 1280, height: 800 });
 await d.p.focus("#notSaved");
 await d.p.keyboard.press("Enter");
 ok("its list opens over everything", await d.has("dialog[open] #notSavedList"));

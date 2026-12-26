@@ -11,6 +11,7 @@ import { TRIP } from "../lib/trip";
 import { useAsks, useUnsaved } from "../lib/unsaved";
 import { textDir, useT } from "../i18n";
 import { DropPin, useMeetOnMap, type At } from "./add/DropPin";
+import { useIsOnline } from "./bits";
 import { Icon } from "./icons";
 import { MeetRow } from "./MeetRow";
 import { fromText, useFrom } from "./list/from";
@@ -180,6 +181,8 @@ function ShareMeet({ leaveLater }: { leaveLater: LeaveLater }) {
   const [note, setNote] = useState("");
   const [hours, setHours] = useState(3);
   const [busy, setBusy] = useState(false);
+  const online = useIsOnline();
+  const lost = useApp((s) => s.lost);
   const from = useFrom();
   useUnsaved(!!point || !!note.trim());
   useAsks(!!note.trim());
@@ -195,14 +198,21 @@ function ShareMeet({ leaveLater }: { leaveLater: LeaveLater }) {
       await meet.share(point.lat, point.lng, note, hours);
       toast(t("Shared with everyone"));
       leave();
-    } catch {
-      toast(navigator.onLine ? t("That didn’t work. Try again.") : t("Sharing needs a connection."));
+    } catch (e) {
+      // (an error without a status: no answer came)
+      const offline = lost || !navigator.onLine || (e as { status?: number }).status === undefined;
+      toast(offline ? t("Sharing needs a connection.") : t("That didn’t work. Try again."));
     } finally {
       setBusy(false);
     }
   };
   return (
     <>
+      {(lost || !online) && (
+        <p className="note" id="meetOffline" role="status">
+          {t("Sharing needs a connection.")}
+        </p>
+      )}
       <p className="small">
         {t("Drop a pin for everyone: where you are, or any point on the map. It disappears by itself.")}
       </p>
