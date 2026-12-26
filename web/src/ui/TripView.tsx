@@ -58,12 +58,12 @@ function Brief({ text }: { text: string }) {
   endList();
   return <>{blocks}</>;
 }
-/** The links and bold words within one line. */
+/** The links (an address may hold brackets of its own) and bold words within one line. */
 function inline(line: string): ReactNode[] {
   const parts: ReactNode[] = [];
   const plain = (text: string) => <Linked key={parts.length} line={text} />;
   let last = 0;
-  for (const match of line.matchAll(/\[([^\]]+)\]\((https?:[^)\s]+)\)|\*\*([^*]+)\*\*/g)) {
+  for (const match of line.matchAll(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\)|\()+)\)|\*\*([^*]+)\*\*/g)) {
     const [all, label, url, bold] = match;
     if (match.index > last) parts.push(plain(line.slice(last, match.index)));
     if (label)
@@ -72,7 +72,7 @@ function inline(line: string): ReactNode[] {
           {label}
         </a>,
       );
-    else parts.push(<b key={parts.length}>{bold}</b>);
+    else parts.push(<b key={parts.length}>{inline(bold)}</b>);
     last = match.index + all.length;
   }
   if (last < line.length) parts.push(plain(line.slice(last)));

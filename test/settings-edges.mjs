@@ -285,6 +285,28 @@ ok(
   (await A.toasts()).join(" | "),
 );
 
+// --- the trip info: links with brackets, and in bold words ---
+const info = must(
+  await t.api(t.owner, "PUT", "doc/trip/brief", {
+    text: "[Old town](https://example.org/wiki/Alfama_(Lisbon)), [map](https://example.org/a).\n**Read [this](https://example.org/b) first**",
+  }),
+);
+await A.heard("trip", "brief", info.version);
+await A.toList();
+await p.evaluate(() => /** @type {any} */ (document.querySelector("#menuBtn")).click());
+await A.click("#tripBtn2");
+await A.has("#briefView a");
+const links = await p.evaluate(() =>
+  [...document.querySelectorAll("#briefView a")].map((a) => `${a.textContent} ${a.getAttribute("href")}`),
+);
+ok(
+  "links in the trip info lead where they say, and show in bold words too",
+  links.join() ===
+    "Old town https://example.org/wiki/Alfama_(Lisbon),map https://example.org/a,this https://example.org/b" &&
+    (await A.text("#briefView")) === "Old town, map.Read this first",
+  `${links.join()} | ${await A.text("#briefView")}`,
+);
+
 // --- two owners who save the same ---
 for (const local of [null, { pt: { title: "Nome antigo" } }]) {
   await setConfig({ title: "Old name", local });
