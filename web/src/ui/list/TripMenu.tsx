@@ -52,7 +52,10 @@ export function TripMenu() {
     const menu = box.current!.querySelector<HTMLElement>(".menu")!;
     place();
     addEventListener("resize", place);
+    const grown = new ResizeObserver(place); // ("Offline map" can come while it is open)
+    grown.observe(menu);
     return () => {
+      grown.disconnect();
       removeEventListener("resize", place);
       const { hidden } = menu;
       menu.hidden = false; // (closed already, but not drawn yet: its picture is taken now)
