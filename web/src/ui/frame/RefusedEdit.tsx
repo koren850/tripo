@@ -1,5 +1,6 @@
 // One edit that the server refused, in the list "Not saved": what it was about, what it was, why it was refused, what was
 // typed, and what is there now after a conflict.
+import { PLACE_FIELDS } from "../../../../lib/schema.js";
 import { keepBoth, type Rejected } from "../../data/outbox";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
@@ -73,7 +74,7 @@ const Typed = ({ label, text }: { label: string; text: string }) => (
 );
 
 /** How long a note may be (as in its field, detail/Notes.tsx). */
-const NOTE_MAX = 3000;
+const NOTE_MAX = PLACE_FIELDS.notes.max!;
 
 /** Which place it was about. A wish is kept under "<place>.<person>". */
 const placeOf = ({ col, id }: Rejected) => (col === "marks" ? id.slice(0, id.lastIndexOf(".")) : id);

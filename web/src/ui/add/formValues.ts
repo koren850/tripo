@@ -2,6 +2,7 @@
 // or a link as it was typed, and the document of a new place or the patch of a changed one. Only what the person changed is
 // sent, so an edit never overwrites what someone else changed meanwhile. The form itself is ui/PlaceForm.tsx.
 import { applyPatch } from "../../../../lib/merge.js";
+import { PLACE_FIELDS } from "../../../../lib/schema.js";
 import type { TripField } from "../../../../lib/shared.js";
 import { useApp } from "../../data/store";
 import { fieldIn, isOriginalIn } from "../../i18n";
@@ -24,6 +25,10 @@ const BY_MAX = 40;
 
 /** The texts of a place (all in TR_FIELDS). Editing them in another language than the place was written in saves a translation. */
 const TEXTS = ["name", "about", "hours", "tips", "notes", "bookHow"] as const;
+
+/** How long this text of a place may be. What an assistant or a file wrote can be as long, and a field with less room would
+ *  let nobody correct a word in it. */
+export const longest = (field: string) => PLACE_FIELDS[field].max;
 
 /** The language a place was written in. */
 export const languageOf = (place: Place) => place.srcLang || "en";

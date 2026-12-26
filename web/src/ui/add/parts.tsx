@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { textDir, useT } from "../../i18n";
 import type { Member } from "../../lib/roster";
 import { Wrong } from "../people/ui";
-import type { Form } from "./formValues";
+import { longest, type Form } from "./formValues";
 import type { PlaceForm } from "./usePlaceForm";
 import type { OnField } from "./usePlaceValues";
 
@@ -38,7 +38,7 @@ export function NameField({ form: { values, onField, problem } }: { form: PlaceF
       <input
         id="f-name"
         dir={textDir(form.name)}
-        maxLength={120}
+        maxLength={longest("name")}
         value={form.name}
         aria-required="true"
         aria-invalid={missing}
@@ -60,7 +60,7 @@ export function NotesField({ form, onField }: FieldProps) {
       <textarea
         id="f-notes"
         dir={textDir(form.notes)}
-        maxLength={3000}
+        maxLength={longest("notes")}
         value={form.notes}
         onChange={onField("notes")}
         placeholder={t("Anything for us: who wants it, what to order, booking ref…")}

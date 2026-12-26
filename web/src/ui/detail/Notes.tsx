@@ -10,7 +10,7 @@ import type { Place } from "../../lib/places";
 import { useGroup, useMayEdit, useMayNote } from "../../lib/roster";
 import { draftOf } from "../add/drafts";
 import { DraftLine } from "../add/FormBar";
-import { buildPatch, formValues, hasTyped, languageOf, type Values } from "../add/formValues";
+import { buildPatch, formValues, hasTyped, languageOf, longest, type Values } from "../add/formValues";
 import { useFieldInView } from "../add/useFieldInView";
 import { useFocusBack } from "../add/useFocusBack";
 import { useFormDraft } from "../add/useFormDraft";
@@ -122,7 +122,7 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
           id="noteText"
           dir={textDir(text)}
           rows={Math.max(4, Math.min(10, text.split("\n").length + 1))}
-          maxLength={3000}
+          maxLength={longest("notes")}
           autoFocus={focus}
           value={text}
           onFocus={(e) => {

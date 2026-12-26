@@ -10,7 +10,7 @@ import { Icon } from "../icons";
 import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
-import type { Values } from "./formValues";
+import { longest, type Values } from "./formValues";
 import type { PlaceForm } from "./usePlaceForm";
 
 /** The categories where it matters what a vegetarian can eat. */
@@ -167,7 +167,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
         <input
           id="f-bookhow"
           dir={textDir(form.bookHow)}
-          maxLength={500}
+          maxLength={longest("bookHow")}
           value={form.bookHow}
           onChange={onField("bookHow")}
           placeholder={t("Where and when to book")}
@@ -258,7 +258,7 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
         <input
           id="f-addr"
           dir={textDir(form.address)}
-          maxLength={200}
+          maxLength={longest("address")}
           value={form.address}
           onChange={onField("address")}
           placeholder={TRIP.city ? t("Street and number, {city}", { city: tripCity() }) : t("Street and number, city")}
@@ -269,18 +269,30 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
         <textarea
           id="f-about"
           dir={textDir(form.about)}
-          maxLength={2000}
+          maxLength={longest("about")}
           value={form.about}
           onChange={onField("about")}
         />
       </label>
       <label>
         {isStay ? t("Dates and check-in") : t("Hours")}
-        <input id="f-hours" dir={textDir(form.hours)} maxLength={500} value={form.hours} onChange={onField("hours")} />
+        <input
+          id="f-hours"
+          dir={textDir(form.hours)}
+          maxLength={longest("hours")}
+          value={form.hours}
+          onChange={onField("hours")}
+        />
       </label>
       <label>
         {isStay ? t("Good to know") : t("Tips")}
-        <textarea id="f-tips" dir={textDir(form.tips)} maxLength={3000} value={form.tips} onChange={onField("tips")} />
+        <textarea
+          id="f-tips"
+          dir={textDir(form.tips)}
+          maxLength={longest("tips")}
+          value={form.tips}
+          onChange={onField("tips")}
+        />
       </label>
       <NotesField form={form} onField={onField} />
       <MainPhotoField img={img} photos={photos} />

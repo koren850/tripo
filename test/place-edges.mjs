@@ -1,6 +1,6 @@
 // A place's page where it was easy to lose something or to be told something wrong: the links of a stay, a question left
 // open, a booking without its tick, opening hours that were changed by hand.   test/local.sh place-edges
-import { done, get, more, must, ok, open, sampleTrip } from "./helpers.mjs";
+import { done, more, must, ok, open, sampleTrip } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const put = async (id, d) =>
@@ -18,7 +18,6 @@ const always = Object.fromEntries(
 const A = await open(t);
 const { p } = A;
 await A.live();
-const place = async (id) => (await get(t, "places", id)).data;
 const save = async () => {
   await A.click('#f button[type="submit"]');
   await A.has(".dtitle");
@@ -58,6 +57,29 @@ ok(
   await A.text("#scroll"),
 );
 
+/* ---------- a long text ---------- */
+await put("e-long", { name: "Edge Long", about: "word ".repeat(700).trim(), notes: "note ".repeat(1000).trim() });
+await A.toList();
+await byLink("e-long", "Edge Long");
+await A.click("#noteEdit");
+await A.has("#noteText");
+await p.locator("#noteText").press("End");
+await p.keyboard.type(" and more");
+const longNote = await p.inputValue("#noteText");
+await A.click("#nf .primary");
+await A.gone("#nf");
+await A.click("#edit");
+await A.has("#f-about");
+await p.locator("#f-about").press("Control+End");
+await p.keyboard.type(" and more");
+const longAbout = await p.inputValue("#f-about");
+await save();
+ok(
+  "a long text that an assistant wrote can be corrected",
+  longNote.endsWith(" and more") && longAbout.endsWith(" and more"),
+  `${longNote.length} ${longAbout.length}`,
+);
+
 /* ---------- the opening hours ---------- */
 await put("e-hours", { name: "Edge Hours", hours: "All day", open: always });
 await A.toList();
@@ -70,7 +92,7 @@ await save();
 ok(
   "hours changed by hand: nothing says “Open now” by the old ones",
   (await A.says("#scroll", "Only on request", 3000)) && !(await A.count("#openNow, .week")),
-  JSON.stringify(await place("e-hours")),
+  await A.text("#scroll"),
 );
 
 await done();
