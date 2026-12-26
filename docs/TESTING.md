@@ -91,7 +91,7 @@ one is at the top of its file.
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
 | `screens`, `walk` | What closes what: the phone's Back over questions, lists and steps inside a screen, text that is not saved, answers that come after their screen was left. `walk` goes through the app at random (`SEED`, `STEPS`). |
-| `place-edges` | A place's page: the links of a stay, "Delete?" left open, a booking without its tick, opening hours that were changed by hand. |
+| `place-edges` | A place's page: the links of a stay, "Delete?" left open, a booking without its tick, opening hours that were changed by hand, a long text, a photo when the trip is full, a pin beyond the date line. |
 | `form-edges`, `settings-edges` | The place form and the settings when something is slow, wrong or changed underneath: numbers and links that can't be saved, photos chosen twice, another language, categories and fields that are gone. The form on a phone that keeps a strip at the bottom, and text that runs the other way than the app. |
 | `map-states`, `late-answers` | The map, the phone's position and "Meet here" in the moments between: midnight, a check-in day, an area set late, a rough position, an answer after the person has gone on. |
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |

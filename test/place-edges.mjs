@@ -123,4 +123,20 @@ ok(
   await A.text("#scroll"),
 );
 
+/* ---------- a photo when the trip is full ---------- */
+await p.route("**/api/upload", (r) => r.fulfill({ status: 507, json: { error: "quota" } }));
+await A.click("#edit");
+await more(A);
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+await p.setInputFiles('#f input[type="file"]:not([multiple])', { name: "x.png", mimeType: "image/png", buffer: png });
+ok(
+  "a photo that has no room says so, and who can make some",
+  await A.says("#f", "no space left", 5000),
+  await A.text("#f"),
+);
+await p.unroute("**/api/upload");
+
 await done();

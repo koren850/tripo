@@ -27,6 +27,11 @@ const NOTHING: Said = { text: "" };
 export function photoProblem(code?: string): Said {
   if (code === "too_large") return { text: t("That photo is too large"), failed: true };
   if (code === "offline") return { text: t("You’re offline. Add the photo later."), failed: true };
+  if (code === "quota")
+    return {
+      text: t("This trip has no space left. An owner can make room: Settings → Stats and storage."),
+      failed: true,
+    };
   return { text: t("Upload failed"), failed: true };
 }
 
