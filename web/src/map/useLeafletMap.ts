@@ -19,11 +19,12 @@ import { SAVED_FROM, centreFor, minZoomFor, startZoom, wallAroundFreePart } from
 /** The world for a trip that has no area yet: around here most people live, and its far north, which a flat map draws so
  *  large, stays out of sight. */
 const WORLD = { lat: 25, lng: 10 };
-/** Where the map looks before there is a place to look at: at the middle of the trip (or `at`), or at the world. */
+/** Where the map looks before there is a place to look at: at the middle of the trip (or `at`), or at the world. That is in
+ *  the middle of what the list or the drawer leaves free, or a new trip to a town would open north of it. */
 export function lookAtStart(map: L.Map, trip: TripCfg, at = trip.center) {
   const zoom = startZoom(trip);
-  if (trip.center !== DEFAULT_CFG.center) map.setView([at.lat, at.lng], zoom);
-  else map.setView(centreFor(map, WORLD, zoom), zoom, { animate: false });
+  const spot = trip.center === DEFAULT_CFG.center ? WORLD : at;
+  map.setView(centreFor(map, spot, zoom), zoom, spot === WORLD ? { animate: false } : undefined);
 }
 
 /** The empty Leaflet map, with the trip's limits, looking at home. */

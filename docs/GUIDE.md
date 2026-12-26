@@ -21,7 +21,7 @@ Something is wrong? [What you see, and what to do](NEW-TRIP.md#when-something-go
 <p align="center">
   <a href="shots/tour.mp4"><img src="shots/tour-still.webp" width="640" alt="The first picture of the film: a phone with the map of an invented trip to Lisbon, and beside it the words The whole trip on one map"></a>
 </p>
-<p align="center"><b><a href="shots/tour.mp4">▶ Watch it</a></b>, one minute, without sound</p>
+<p align="center"><b><a href="shots/tour.mp4">▶ Watch it</a></b>, a good minute, without sound</p>
 
 <details>
 <summary>The same in words</summary>
@@ -29,13 +29,16 @@ Something is wrong? [What you see, and what to do](NEW-TRIP.md#when-something-go
 1. **Joining.** A friend opens the link and presses **Join the trip**. The map of the whole trip is there. No app store, no
    account.
 2. **A place.** How far it is, when it opens, who wants to go, and a tip.
-3. **It rains?** The filter **Indoor** leaves only what is indoors, in the list and on the map.
-4. **Adding a place.** **+**, a link from Google Maps, a category, **Save**. It is on everyone's map.
-5. **Always the same.** Ben marks a place as done, and Mia's phone shows it without a touch.
-6. **No signal.** The map was saved on Wi-Fi. Without a connection it is still there, and what is changed waits on the
+3. **Day by day.** Pressing today's date leaves today's plan, by time, with the place where you sleep on top.
+4. **It rains?** The filter **Indoor** leaves only what is indoors, in the list and on the map.
+5. **Adding a place.** **+**, a link from Google Maps, a category, **Save**. It is on everyone's map.
+6. **Always the same.** Ben marks a place as done, and Mia's phone shows it without a touch.
+7. **No signal.** The map was saved on Wi-Fi. Without a connection it is still there, and what is changed waits on the
    phone. Back online it is sent by itself.
-7. **An assistant.** Claude has added a vegetarian lunch. What it adds is marked, and can be undone.
-8. **At home.** The same trip on a laptop, with the list beside the map.
+8. **An assistant.** Claude has added a vegetarian lunch. What it adds is marked, and can be undone.
+9. **At home.** The same trip on a laptop, with the list beside the map.
+10. **A trip from one sentence.** Claude was asked for a trip to Lisbon for four friends. Its link opens the finished trip:
+    the map, the days and the places.
 </details>
 
 ## Join
@@ -88,6 +91,11 @@ It then opens like an app.
 </p>
 <p align="center"><sub>The filters. Here only what is indoors</sub></p>
 
+<p align="center">
+  <img src="shots/day-phone.webp" width="240" alt="The row of days with Today pressed. Below it the apartment for that night, then three places with their times: a café at 08:30 that is done, a market at 09:30, a viewpoint at 18:30">
+</p>
+<p align="center"><sub>One day of the plan</sub></p>
+
 ### Read a place
 - **Directions** opens your maps app. **Reviews on Google Maps** stands with the rating or the address.
 - **Share** sends a link to this place. It opens only for people on the trip.
@@ -100,10 +108,10 @@ It then opens like an app.
 
 ### Your language
 **⋯** → **People**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
-it missing? An owner can add it ([how](HOW-TO.md#languages)).
+it missing? An owner adds it with one press ([how](HOW-TO.md#languages)): fourteen come with the app, besides English.
 
 <p align="center">
-  <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner types he and the name of Hebrew, and presses Add language. A friend chooses Hebrew. Then the list of places is in Hebrew and runs from right to left">
+  <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner has added Hebrew, and below it are the languages that are ready to add. A friend chooses Hebrew. Then the list of places is in Hebrew and runs from right to left">
 </p>
 <p align="center"><sub>Adding a language, choosing it, and the app in Hebrew. Names and notes stay as they were written until someone translates them</sub></p>
 
@@ -335,6 +343,11 @@ Claude can make a whole trip from one sentence: the map, the days and the places
 
 You get a link. Open it on your phone: you are the trip's owner, and create a passkey. The others are under **⋯** → **People**,
 where you send each their invitation. Go on in the same chat: "move the museum to Tuesday", "add a rainy day".
+
+<p align="center">
+  <img src="shots/one-sentence.webp" width="760" alt="Three phones. Connect Claude on the Admin page, with the address, whose key is covered here. The link opens a page that says: You’re invited, Anna. Lisbon in April. Then the trip is open, with eight places on the map and a row of five days">
+</p>
+<p align="center"><sub>From the address to the finished trip. Claude's own screens are not shown; here a script made the trip the same way</sub></p>
 
 **The link is for you alone.** Whoever opens it first owns the trip. The address is a key too: with it anyone can make trips
 on your site and change those that Claude made. By itself Claude doesn't see your other trips. **Also the trips it didn’t
