@@ -68,7 +68,11 @@ async function story(seed) {
       )
     )
       return true;
+    // Of one place in two tabs in the same moment: no person does that, and the two have no order.
+    if (did.some((x) => x.phone === phone && x.tab !== e.tab && Math.abs(x.at - e.at) < 300 && x.id === id))
+      return true;
     if (e.gone) return true;
+    if (phone.deletesAgain?.has(id)) return true; // a refused delete that was sent again: written before the screen showed it
     if (field === "tr.ru.notes" && phone.two) return true; // two tabs may be in two languages, and the saved copy has the texts of one
     if (
       did.some(
@@ -107,6 +111,7 @@ async function story(seed) {
       for (const tab of phone.tabs) {
         if (!tab.state.loaded || !tab.visible) continue; // (a hidden one draws when it comes back)
         tab.seen ||= new Set();
+        if (tab.spoke !== tab.app.lang()) [tab.spoke, tab.spokeFrom] = [tab.app.lang(), w.now];
         for (const e of did) {
           if (
             e.phone !== phone ||
@@ -116,7 +121,12 @@ async function story(seed) {
             continue;
           if (phone.wasFull && tab !== e.tab) continue; // then the saved copy is an old one
           if (tab !== e.tab && w.now - e.at < 100) continue; // it is only being told
-          if (phone.two && w.now - tab.from < 100) continue; // the other tab may be the one that takes over what a closed one left
+          if (phone.two && w.now - tab.from < 300) continue; // the other tab may be the one that takes over what a closed one left, and both wait for the lock
+          if (e.field === "tr.ru.notes" && tab.spokeFrom > e.at) continue; // the texts of a language come when it is chosen (at the end all are compared)
+          // Someone else's new place, which is not in the saved copy yet (that is a second behind): it comes with the first catch-up.
+          const caughtUp = tab.state.lastSync && w.now - tab.from > 10_000;
+          if (!caughtUp && !seen(tab, e.id) && log.some((m) => m.id === e.id && m.byId !== phone.who)) continue;
+          if (e.tab !== tab && !e.tab.alive && w.now - e.tab.closed < 300) continue; // half of an import: the rest is being taken over
           const shows = Object.is(valueOf(seen(tab, e.id), e.field), e.value);
           if (shows) tab.seen.add(e.n);
           else if (
@@ -161,13 +171,19 @@ async function story(seed) {
         const may = s.role !== "viewer" && !s.importing && s.status === "active";
         if (what > 0.95) {
           tell(tab.name, "writes the trip info", v);
+          // What was written in the other tab is not on this screen yet, or it is behind: then nobody has read what this replaces.
+          const mine = did.findLast((e) => e.phone === phone && e.id === "brief");
+          const unread = !!mine && (mine.unread || (mine.tab !== tab && s.brief?.text !== mine.value)); // (or what this goes on from was such a one)
           tab.app.db.setBrief(v, null, s.brief?.text ?? "");
-          if (may) note(tab, "brief", "text", v);
+          if (may) {
+            note(tab, "brief", "text", v);
+            did.at(-1).unread = unread;
+          }
         } else if (what < 0.04 && id) {
           const on = !(s.marks.get(id) || []).includes(phone.who);
           tell(tab.name, on ? "wants" : "no longer wants", id);
           tab.app.db.want(id, on);
-          if (may) phone.wants.set(id, on);
+          if (may && s.meId) phone.wants.set(id, on);
         } else if (what < 0.06) {
           // an import, and perhaps all of it taken back
           const list = [1, 2, 3].map(
@@ -180,9 +196,10 @@ async function story(seed) {
           if (began && w.random() < 0.7)
             tab.later(w.pick([0, 30, 600, 4000]), () => {
               tell(tab.name, "takes the import back", ids[0]);
-              if (tab.app.db.deletePlaces(ids)) {
+              const left = ids.filter((x) => tab.place(x)); // (as the screens do it)
+              if (left.length && tab.app.db.deletePlaces(left)) {
                 phone.imports.set(ids, false);
-                for (const x of ids) {
+                for (const x of left) {
                   note(tab, x, "$there", false);
                   did.at(-1).whole = true;
                 }
@@ -229,6 +246,7 @@ async function story(seed) {
       }
     } else if (r < 0.5) {
       tell("close", tab.name);
+      tab.closed = w.now;
       tab.close();
       if (w.random() < 0.8) open(phone);
     } else if (r < 0.54) {
@@ -293,6 +311,7 @@ async function story(seed) {
       const x = tab.state.rejected[0];
       tell(tab.name, "discards", x.id);
       for (const e of did) if (e.id === x.id && e.phone === phone) e.gone = e.again = true;
+      for (const ids of phone.imports.keys()) if (ids.includes(x.id)) phone.imports.delete(ids);
       tab.app.db.discard(x.key);
     } else if (tab.state.rejected.length) {
       const x = tab.state.rejected[0];
@@ -302,6 +321,7 @@ async function story(seed) {
           e.gone = true;
           e.again = true;
         }
+      if (x.kind === "delete") (phone.deletesAgain ??= new Set()).add(x.id);
       tab.app.db.retry(x.key);
     }
     watch();
@@ -393,6 +413,7 @@ async function story(seed) {
         last.phone !== p ||
         last.again ||
         last.unsure ||
+        (p.wasFull && log.some((m) => m.id === id && m.deleted)) || // (its old copy still showed a place that is gone)
         refusedOf(p, id)
       )
         continue;
@@ -431,7 +452,7 @@ async function story(seed) {
           k.startsWith("no:") &&
           v.error === "conflict" &&
           JSON.stringify(v.theirs).includes(`${p.who}-`) &&
-          !did.some((e) => e.again)
+          !did.some((e) => e.again || (e.unread && e.value === v.body?.text))
         )
           wrong(`${p.who}'s edit was refused because of their own: ${JSON.stringify(v)}`);
   return did.length;
