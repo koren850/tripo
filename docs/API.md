@@ -108,7 +108,7 @@ the passkey was checked in the last five minutes.
 | `PUT doc/:col/:id` | as in [Roles](CONTRACTS.md#roles) | `doc` | Replaces a document. With `If-None-Match: *` it only creates (409 `exists`) |
 | `PATCH doc/:col/:id` | the same | `doc` | Changes only [what is sent](CONTRACTS.md#what-a-patch-can-say) |
 | `DELETE doc/:col/:id` | the same | `doc` | |
-| `POST restore` | who may write that document | `restore` | `{entry}`, the `id` of a row of the history: writes the version in that row again. 404 when the row has none (`restorable: false`). For a deleted place: an owner |
+| `POST restore` | who may write that document | `restore` | `{entry}`, the `id` of a row of the history: writes the version in that row again. 404 when the row has none (`restorable: false`). For a deleted place: an owner, or the editor who added and deleted it |
 | `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted`, `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only. [A row](#answers) |
 
 For `PUT`, `PATCH` and `DELETE`:
