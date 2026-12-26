@@ -98,8 +98,9 @@ await S.p.reload();
 await S.loaded();
 await S.until(() => !!(/** @type {any} */ (window).__map));
 await set(S, 13);
-await watchMap(S, () => S.openPlace("tasca"));
-const jumps = await watchMap(S, S.back);
+await watchMap(S, () => S.openPlace("tasca")); // (one slow glide alone may have met something else)
+await watchMap(S, S.back);
+const jumps = await watchMap(S, () => S.openPlace("tasca"));
 ok("on a phone that is too slow for it the map jumps from then on", jumps.zooms.length <= 1, `${jumps.zooms.length}`);
 await S.ctx.close();
 const R = await open(t, "anna", { ...SMALL_SCREEN, reducedMotion: "reduce" });
