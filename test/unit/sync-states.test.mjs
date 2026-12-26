@@ -474,6 +474,23 @@ test("two tabs: a place is brought back, but the answer is lost: it stays on bot
   }
 });
 
+test("a new place whose answer was lost: notes that someone else wrote on it since are not overwritten unseen", async () => {
+  const { w, anna, tab } = await setup();
+  anna.noLive = true; // no other way to hear of it
+  for (const s of [...w.sockets]) s.end();
+  anna.loseNext = 1;
+  tab.app.db.createPlace("bar", { name: "Bar", cat: "food", notes: "mine" });
+  while (!w.docs()["places/bar"]) await w.run(1);
+  tab.app.db.patchPlace("bar", { notes: "mine, and more" });
+  w.write("cem", "patch", "places", "bar", { notes: "theirs" });
+  await w.run(90_000);
+  assert.equal(w.docs()["places/bar"].notes, "theirs");
+  assert.deepEqual(
+    refused(anna).map((x) => [x.error, x.body, x.theirs.notes]),
+    [["conflict", { notes: "mine, and more" }, "theirs"]],
+  );
+});
+
 test("a trip archived, or a role taken away, for a moment only: an edit is refused only while the phone itself knows of it", async () => {
   const off = {
     archive: ({ w }) => w.status("archived"),

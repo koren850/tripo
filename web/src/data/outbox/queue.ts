@@ -171,8 +171,10 @@ export const sent = (key: string, res?: { version?: number; replayed?: boolean; 
         const texts = later.key > key && sameDoc(later, done) && !changed(later) ? guards(later) : [];
         if (!texts.length || !texts.every((code) => writes(done, code))) continue;
         // Sent before, without an answer: the version is today's, and may hold someone else's text by now.
-        if (res.replayed && !texts.every(isMine)) continue;
-        await put(PENDING + later.key, { ...later, base: res.version });
+        // (One that started from a new place has no version yet, so nothing else would tell the server.)
+        const isTheirs = res.replayed && !texts.every(isMine);
+        if (isTheirs && later.base !== undefined) continue;
+        await put(PENDING + later.key, { ...later, base: isTheirs ? CHANGED : res.version });
       }
     }
     await drop(PENDING + key);
