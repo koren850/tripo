@@ -50,6 +50,7 @@ export function OverviewPart({
   const t = useT();
   const open = trips.filter((trip) => trip.status !== "deleted");
   const known = open.map((trip) => numbersOf(trip.id)).filter(isKnown);
+  const [people, places, photos] = (["people", "places", "photos"] as const).map((key) => sum(known, key));
   const { answer, failed } = overview;
   const byId = new Map(trips.map((trip) => [trip.id, trip]));
   const lately = findTrips(trips, numbersOf, { query: "", state: "active", order: "active" });
@@ -62,9 +63,9 @@ export function OverviewPart({
       <section className="adminpart" aria-label={t("The site in numbers")}>
         <div className="figures" aria-busy={!answer || answer.waiting > 0}>
           <Figure n={listed ? count(open.length) : "–"} label={tn(open.length, "trip", "trips")} />
-          <Figure n={figure(count(sum(known, "people")))} label={t("people")} />
-          <Figure n={figure(count(sum(known, "places")))} label={t("places")} />
-          <Figure n={figure(count(sum(known, "photos")))} label={t("photos")} />
+          <Figure n={figure(count(people))} label={tn(people, "person", "people")} />
+          <Figure n={figure(count(places))} label={tn(places, "place", "places")} />
+          <Figure n={figure(count(photos))} label={tn(photos, "photo", "photos")} />
           <Figure n={figure(count(sum(known, "changes")))} label={t("changes this week")} />
           <Figure n={figure(megabytes(sum(known, "bytes")))} label={t("stored")} />
         </div>

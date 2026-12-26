@@ -8,9 +8,11 @@ import { AccessPart } from "./admin/Access";
 import { useOverview } from "./admin/api";
 import { LogPart } from "./admin/Log";
 import { OverviewPart } from "./admin/Overview";
+import { isKnown } from "./admin/numbers";
 import type { AdminProps } from "./admin/props";
 import { TripPart } from "./admin/Trip";
 import { TripsPart } from "./admin/Trips";
+import { lookOf } from "./api";
 import { SiteAssistant } from "./SiteAssistant";
 import { Step } from "./Step";
 
@@ -42,10 +44,10 @@ export function Admin({
   // Asked again when a trip was made, archived, deleted or brought back.
   const overview = useOverview(trips.map((trip) => `${trip.id} ${trip.status}`).join());
   const numbersOf = (trip: string) => overview.answer?.trips[trip];
-  // What only the numbers know of trips the admin isn't in: their city, dates and look.
+  // Trips the admin isn't in: how they look now, which the list may have from before.
   const all = trips.map((trip) => {
-    const { city, start, end, color, preset, local } = numbersOf(trip.id) ?? {};
-    return trip.elsewhere ? { city, start, end, color, preset, local, ...trip } : trip;
+    const numbers = numbersOf(trip.id);
+    return trip.elsewhere && isKnown(numbers) ? { ...trip, ...lookOf(numbers) } : trip;
   });
   const each = { ...props, trips: all, overview, numbersOf };
   const cameFrom = useRef(false); // from another of these pages to a trip's: Back goes there

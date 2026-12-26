@@ -15,7 +15,17 @@ export type SiteTrip = {
   status: string;
   created_at?: number; // not in a list that was remembered
   deleted_at: number | null;
-};
+} & Look;
+/** How a trip looks in a list: of the site's trips, as far as they have told it. */
+export type Look = Pick<MyTrip, "city" | "start" | "end" | "color" | "preset" | "local">;
+export const lookOf = ({ city, start, end, color, preset, local }: Look): Look => ({
+  city,
+  start,
+  end,
+  color,
+  preset,
+  local,
+});
 export { TRASH_DAYS } from "./when";
 /** The answer to making a trip. join: its owner's invitation. */
 export type Made = { id: string; slug: string; join: string; expires_at: number };

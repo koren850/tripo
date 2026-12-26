@@ -75,13 +75,10 @@ export function heardOfHost(method: string, path: string, ok: boolean, answer: a
   } else if (method === "GET" && path === "/api/trips") {
     // (an answer from before the sign-out must not bring them back)
     if (!recall()?.host || !Array.isArray(answer.trips)) return;
-    const shown = (answer.trips as SiteTrip[]).map(({ id, slug, name, status, deleted_at }) => ({
-      id,
-      slug,
-      name,
-      status,
-      deleted_at,
-    }));
+    const shown = (answer.trips as SiteTrip[]).map((trip) => {
+      const { id, slug, name, status, deleted_at, city, start, end, color, preset, local } = trip;
+      return { id, slug, name, status, deleted_at, city, start, end, color, preset, local };
+    });
     keep({ host: true, trips: shown });
   } else if (method === "POST" && path === "/api/passkey" && answer.host) drop(); // the host now: ask what there is
 }

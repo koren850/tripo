@@ -8,6 +8,7 @@ import { cookieName } from "../../lib/schema.js";
 import { answer, joinUrl, refuse } from "../http.js";
 import { tripObject } from "../router.js";
 import { newToken, setCookie } from "../tokens.js";
+import { askAgain } from "./overview.js";
 import { answerWithCookie } from "./sessions.js";
 import { signInRequest } from "./sign-in.js";
 /** @typedef {import("../registry.js").Registry} Registry @typedef {import("./handle.js").HostRoutes} HostRoutes */
@@ -27,6 +28,7 @@ export const routes = {
       await tripObject(registry.vars, id).endHostVisits();
       return refuse("unauthorized");
     }
+    askAgain(registry.db, id);
     const { as, isNew } = visit;
     const result = { id, slug: trip.slug, as };
     if (!isNew) return answer(result);
@@ -46,6 +48,7 @@ export const freshRoutes = {
     if (!currentSession()) return refuse("unauthorized");
     const link = await tripObject(registry.vars, id).hostJoins({ name, lang, tokenHash: hash });
     if ("error" in link) return answer(link);
+    askAgain(registry.db, id);
     registry.log(now, "host joined a trip", `${trip.name}: ${link.person.name}`, id);
     return answer({ join: joinUrl(req, token), ...link });
   },

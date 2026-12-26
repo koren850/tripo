@@ -61,8 +61,8 @@ function InNumbers({ numbers }: { numbers: Numbers }) {
     <>
       <div className="figures">
         <Figure n={count(people)} label={tn(people, "person", "people")} />
-        <Figure n={count(places)} label={t("places")} />
-        <Figure n={count(photos)} label={t("photos")} />
+        <Figure n={count(places)} label={tn(places, "place", "places")} />
+        <Figure n={count(photos)} label={tn(photos, "photo", "photos")} />
         <Figure n={count(changes)} label={t("changes this week")} />
       </div>
       <p className="small">
@@ -107,6 +107,7 @@ function Deleted({ trip, act }: { trip: HomeItem; act: AdminProps["act"] }) {
 
 export function TripPart({
   trip,
+  overview: { heard },
   numbersOf,
   opening,
   onOpen,
@@ -125,7 +126,11 @@ export function TripPart({
     setFailed(null);
     if (!isDeleted)
       adminApi.trip(id).then(
-        (got) => !over && setDetails(got),
+        (got) => {
+          if (over) return;
+          setDetails(got);
+          if (got.people) heard(id, got.numbers!);
+        },
         (e) => !over && setFailed(why(e)),
       );
     adminApi.log({ trip: id }).then(
@@ -135,7 +140,7 @@ export function TripPart({
     return () => {
       over = true;
     };
-  }, [id, isDeleted]);
+  }, [id, isDeleted, heard]);
   useEffect(load, [load, status]);
   useOnline(load);
   // Deleted or brought back: the button that did it is gone with its part of the page.
