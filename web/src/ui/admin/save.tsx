@@ -59,7 +59,7 @@ export function useAskBeforeLeaving(unsaved: boolean) {
 }
 
 /** What a settings form holds. `sent()` just before a save; `answered(…)` shows what was saved, and keeps what was typed
- *  while that was on its way. */
+ *  while that was on its way (was: what was sent, when it isn't what sent() saw last). */
 export function useFields<F>(first: () => F) {
   const [form, setForm] = useState(first);
   const now = useRef(form);
@@ -71,8 +71,8 @@ export function useFields<F>(first: () => F) {
     sent: () => {
       sent.current = now.current;
     },
-    answered: (to: F) => {
-      const next = typedOn(now.current, sent.current, to);
+    answered: (to: F, was = sent.current) => {
+      const next = typedOn(now.current, was, to);
       setForm(next);
       return next;
     },
@@ -173,7 +173,7 @@ export type Save = ReturnType<typeof useSave>;
  *  on its way goes after it. What couldn't be saved goes back to what is, so the screen never shows what isn't so.
  *  read: the form for these settings. write: the settings for this form. */
 export function useChoices<F>(saving: Save, read: (data: Data) => F, write: (form: F) => Data) {
-  const { form, setForm, sent, answered } = useFields(() => read(saving.data));
+  const { form, setForm, answered } = useFields(() => read(saving.data));
   const { busy, conflict } = saving;
   const unsaved = JSON.stringify(form) !== JSON.stringify(read(saving.data));
   useEffect(() => {
@@ -182,9 +182,9 @@ export function useChoices<F>(saving: Save, read: (data: Data) => F, write: (for
       setForm(read(saving.data));
       return;
     }
-    sent();
+    // (what was sent goes along: when the answer is read, the next choice may be on its way already)
     saving.save(write(form)).then((data) => {
-      if (data) answered(read(data));
+      if (data) answered(read(data), form);
     });
   }, [form, busy, conflict]); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = (next: F) => {
