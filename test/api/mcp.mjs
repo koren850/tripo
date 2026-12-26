@@ -329,6 +329,22 @@ test("scripts/mcp.mjs", async () => {
     ),
   );
   assert.equal(JSON.parse(String(out)).name, "Cafe Exemplo");
+
+  // a list of jobs: a place that was refused counts and is named, also when others of the same call were saved
+  const jobs = join(dir, "jobs.json");
+  const places = [
+    { ...cafe, id: "batch-good" },
+    { ...cafe, id: "batch-bad", cat: "nope" },
+  ];
+  writeFileSync(jobs, JSON.stringify([{ tool: "upsert_places", args: { places } }, { tool: "list_languages" }]));
+  const batch = await new Promise((ok) =>
+    execFile(process.execPath, ["scripts/mcp.mjs", base, tokenFile, "--batch", jobs], (e, stdout, stderr) =>
+      ok({ code: e?.code ?? 0, stdout, stderr }),
+    ),
+  );
+  assert.deepEqual([batch.code, batch.stdout], [1, "1 ok, 1 failed\n"]);
+  assert.match(batch.stderr, /upsert_places batch-bad: .*cat: one of/);
+  await call("delete_place", { id: "batch-good" });
 });
 
 test("photos: main, gallery, limits", only, async () => {
