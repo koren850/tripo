@@ -289,6 +289,8 @@ export function buildPatch({
     if (translated.length)
       patch.tr = { [language]: Object.fromEntries(translated.map((key) => [key, after.texts[key]])) };
   }
+  // The hours that the app reckons with say what the words said before: "Open now" and the week would contradict the new ones.
+  if (stored?.open && "hours" in patch) patch.open = null;
   const lists = listChanges(listsOf(start, opened, now));
   const { links, ...added } = lists.$add ?? {};
   return Object.assign(patch, lists, links && { $add: { ...added, links: asLinks(links) } });

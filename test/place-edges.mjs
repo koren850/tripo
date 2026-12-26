@@ -1,6 +1,6 @@
 // A place's page where it was easy to lose something or to be told something wrong: the links of a stay, a question left
 // open, a booking without its tick, opening hours that were changed by hand.   test/local.sh place-edges
-import { done, get, more, must, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { done, get, more, must, ok, open, sampleTrip } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const put = async (id, d) =>
@@ -12,6 +12,9 @@ await put("e-stay", {
 });
 await put("e-one", { name: "Edge One" });
 await put("e-two", { name: "Edge Two" });
+const always = Object.fromEntries(
+  ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, [["00:00", "24:00"]]]),
+);
 const A = await open(t);
 const { p } = A;
 await A.live();
@@ -53,6 +56,21 @@ ok(
   "“Booked” alone says so on the page, with its reference, once",
   (await A.says(".bookbox.ok", "Booked", 3000)) && (await A.text("#scroll")).split("QX-7").length === 2,
   await A.text("#scroll"),
+);
+
+/* ---------- the opening hours ---------- */
+await put("e-hours", { name: "Edge Hours", hours: "All day", open: always });
+await A.toList();
+await byLink("e-hours", "Edge Hours");
+await A.says("#openNow", "Open now");
+await A.click("#edit");
+await A.has("#f-hours");
+await p.fill("#f-hours", "Only on request");
+await save();
+ok(
+  "hours changed by hand: nothing says “Open now” by the old ones",
+  (await A.says("#scroll", "Only on request", 3000)) && !(await A.count("#openNow, .week")),
+  JSON.stringify(await place("e-hours")),
 );
 
 await done();

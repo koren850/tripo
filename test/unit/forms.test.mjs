@@ -247,6 +247,20 @@ test("a new name or address drops the stored map link; a translated name doesn't
   assert.equal("gmaps" in patchOf(CAFE, rename, { stored, language: "de" }), false);
 });
 
+test("other opening hours in words, or none, drop the ones that the app reckons with; a translation of them doesn't", () => {
+  const stored = { ...CAFE, hours: "9-18", open: { mon: [["09:00", "18:00"]] } };
+  const write = (hours) => (now) => {
+    now.f.hours = hours;
+  };
+  assert.deepEqual(patchOf(stored, write("10-16")), { hours: "10-16", open: null });
+  const cleared = applyPatch(stored, patchOf(stored, write("")));
+  assert.equal(cleared.hours || cleared.open, undefined);
+  assert.deepEqual(patchOf(stored, write("9 bis 18 Uhr"), { language: "de" }), {
+    tr: { de: { hours: "9 bis 18 Uhr" } },
+  });
+  assert.equal("open" in patchOf(CAFE, write("10-16")), false);
+});
+
 test("the trip's own fields: read by type, null to remove one, and “no” is not nothing", () => {
   const place = { ...CAFE, extra: { km: 3, level: "easy" } };
   const patch = patchOf(place, (now) => {
