@@ -165,6 +165,7 @@ export function Where({
       box.current?.focus();
       return hasName ? tt("Link saved.") : `${tt("Link saved.")} ${tt("What is the place called?")}`;
     },
+    hasName,
     isSet: !!at,
   });
   const { busy, msg, results } = find;

@@ -86,6 +86,16 @@ for (const [what, address] of [
     ),
   );
 }
+// Someone's second phone: the name is theirs already
+await t.api(t.owner, "POST", "people", { name: "Tomas", role: "viewer" });
+await invited.goto(groupLink);
+await invited.fill("#name", "Tomas");
+await invited.click("button");
+ok(
+  "a name that is taken: how to come in as oneself, and where",
+  /Is that you\?.*Show a code/s.test(await invited.locator(".isyou").innerText()) &&
+    (await invited.locator(".isyou a").getAttribute("href")) === "/#join",
+);
 await plain.close();
 await S.p.goto(`${BASE}/t/${t.id}/`);
 ok("the fixed address gives a stranger nothing either", path(S) === "/", S.p.url());

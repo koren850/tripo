@@ -293,8 +293,13 @@ ok(
   "searching offline asks nobody",
   (await A.says("#f-where-msg", "Search needs a connection")) && A.outside.searches.length === before,
 );
+const hadName = await p.inputValue("#f-name");
+await p.fill("#f-name", "");
 await A.click("#f-here");
 ok("offline: I’m here works", await A.says("#f-ll", "38.71310, -9.13720"), await A.text("#f-ll"));
+ok("what was typed to search for it is its name", (await p.inputValue("#f-name")) === "Something");
+await p.fill("#f-name", hadName);
+await p.fill("#f-where", "Something else");
 await A.click("#f-pick");
 await A.has(".crosshair");
 await sleep(500);
@@ -312,8 +317,11 @@ ok(
 await p.evaluate(() => /** @type {any} */ (window).__map.panBy([60, 40], { animate: false }));
 await p.locator("#pinHere").click();
 ok(
-  "offline: Pick on the map takes the spot under the crosshair",
-  (await A.gone(".crosshair")) && !(await A.text("#f-ll")).includes("38.71310") && (await A.has(".spot.set")),
+  "offline: Pick on the map takes the spot under the crosshair, and a name that is there stays",
+  (await A.gone(".crosshair")) &&
+    !(await A.text("#f-ll")).includes("38.71310") &&
+    (await A.has(".spot.set")) &&
+    (await p.inputValue("#f-name")) !== "Something else",
   await A.text("#f-ll"),
 );
 await A.click("#f-pick");
