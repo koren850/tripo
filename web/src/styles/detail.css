@@ -212,6 +212,9 @@ a.btn.primary {
   min-width: 0;
   white-space: nowrap;
 }
+.back:has(+ .headname) {
+  max-width: 45%;
+}
 .sheethead .back svg {
   flex: 0 0 auto;
 }

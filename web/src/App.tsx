@@ -23,6 +23,7 @@ import { Leaving } from "./ui/Leaving";
 import { TripBody, TripHead } from "./ui/TripView";
 import { Cover } from "./ui/frame/Cover";
 import { Messages } from "./ui/frame/Messages";
+import { SkipToList } from "./ui/frame/SkipToList";
 import { activityFile, adminFile, formFile, meetFile, peopleFile, useScreensAhead } from "./ui/frame/OnDemand";
 import { Badge } from "./ui/frame/SyncBadge";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
@@ -216,6 +217,7 @@ export default function App() {
   return (
     <VisibleContext.Provider value={visible}>
       <div id="app">
+        <SkipToList />
         <header>
           <h1 className="sr">{tripTitle()}</h1>
         </header>

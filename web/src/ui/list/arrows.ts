@@ -1,5 +1,6 @@
 // The arrow keys beside the map: ↑ and ↓ go from card to card in the list, and with a place open to the one before or after
-// it there. Not where they have work of their own: in a field, a menu, a row of choices, on the map.
+// it there. Not where they have work of their own: in a field, a menu, a row of choices, on the map. (The search leads to
+// the first card itself: TopBar.tsx.)
 import { useEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { isWide } from "../../lib/layout";

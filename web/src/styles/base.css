@@ -392,6 +392,17 @@ a {
   color: var(--muted);
   font-size: var(--t-14);
 }
+/* the first stop of the Tab key, to be seen only then (ui/frame/SkipToList.tsx) */
+.skip {
+  position: fixed;
+  z-index: 700;
+  top: max(var(--s-2), env(safe-area-inset-top));
+  inset-inline-start: var(--s-2);
+}
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 /* arrows point the reading direction */
 html[dir="rtl"] .back svg {
   transform: scaleX(-1);

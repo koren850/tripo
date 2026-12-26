@@ -19,9 +19,11 @@ import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
 import { useMayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
+import { tripTitle } from "../../lib/trip";
 import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { CatDot } from "../bits";
+import { hasTrips } from "../home/remembered";
 import { AssistantBadge, Facts, VegBadge } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
 import { needsCheck } from "../list/status";
@@ -62,6 +64,11 @@ export function DetailHead() {
   const day = useApp((s) => s.filters.day);
   const id = useApp((s) => s.sel);
   const place = useApp((s) => s.places.get(s.sel || ""));
+  // Someone with several trips sees in which one this place is, also when a link has led here: the way back has the trip's
+  // name then, like the list it leads to.
+  const [several] = useState(hasTrips);
+  useApp((s) => s.trip); // (its name)
+  const whole = cat === "all" && !q && !day;
   const there = !!place;
   const canEdit = useMayEdit();
   const me = useMyId();
@@ -69,7 +76,7 @@ export function DetailHead() {
   const wide = useWide();
   return (
     <>
-      <BackBtn label={listTitle(t, q, cat, sub, day)} />
+      <BackBtn label={whole && several ? tripTitle() : listTitle(t, q, cat, sub, day)} />
       {wide && titleGone && place && (
         <span className="headname" aria-hidden="true">
           <bdi>{isStay(place) ? stayLabel(place, me) : field(place, "name")}</bdi>

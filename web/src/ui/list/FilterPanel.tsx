@@ -89,7 +89,9 @@ export function FilterPanel() {
       role="group"
       aria-label={t("Filters")}
       onKeyDown={(e) => {
-        if (e.key === "Escape") close();
+        if (e.key !== "Escape") return;
+        e.preventDefault(); // (it closes one thing at a time: a search stays)
+        close();
       }}
     >
       <FadesAway of={panel} />
