@@ -121,6 +121,7 @@ export default function Home() {
       return false;
     } finally {
       trips.refresh();
+      if (isHost) host.reload(); // (what was done is in the log now)
     }
   };
 
