@@ -38,7 +38,7 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
       <div className="cards">
         {card(places.total, t("places"))}
         {card(places.done, t("done"), "check")}
-        {card(places.must, t("wishlist"), "star")}
+        {card(places.must, t("group picks"), "star")}
         {card(places.to_book, t("to book"))}
         {card(places.booked, t("booked"))}
         {places.assistant > 0 && card(places.assistant, t("Assistant’s picks"), "spark")}

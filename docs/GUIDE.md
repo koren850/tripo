@@ -91,7 +91,7 @@ It then opens like an app.
 
 ### Find something
 - **A word:** the magnifying glass, then for example *coffee* or *view*.
-- **A kind:** the row at the top: **Food**, **Sights**, **Wishlist**, **Book ahead**.
+- **A kind:** the row at the top: **Food**, **Sights**, **Group picks**, **Book ahead**.
 - **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
   **Clear filters** shows everything again.
 - **A day:** the days of the trip stand above the list, those without plans only outlined. (On a trip of more than two
@@ -139,9 +139,9 @@ You see only **Directions** and **Share** on a place? Then you can only view thi
 Open a place and press **Want to go**. Everyone sees who wants to go. **Most wanted** above the list puts the favourites
 first.
 
-**Want to go** is your own mark. **Wishlist**, the star further down on the page of a place, is the whole group's: those who
-can edit put what nobody should miss on it, and **Wishlist** at the top of the map shows only these. (You are alone on the
-trip? Then there is only **Wishlist**.)
+**Want to go**, the heart, is your own mark. **Group pick**, the star further down on the page of a place, is the whole group's:
+those who can edit give it to what nobody should miss, and **Group picks** at the top of the map shows only these. (You are
+alone on the trip? Then there is only the star, and it is called **My pick**.)
 
 ### Tick it off
 Press **Mark done** on the place. Everyone sees it at once, and it moves to the end of the list, under **Done**. Press the

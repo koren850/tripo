@@ -234,7 +234,7 @@ function useEmptyText() {
   if (q) return t("Nothing matches “{q}”.", { q });
   if (onlyDay) return t("Nothing planned for this day.");
   if (filtered) return t("Nothing matches these filters.");
-  if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
+  if (cat === "must") return t("No picks yet. Open a place and tap the star.");
   if (cat === "book") return t("Nothing to book.");
   if (cat !== "all" || sub) return t("Nothing here yet.");
   if (anyStay) return t("Nothing to visit yet.");

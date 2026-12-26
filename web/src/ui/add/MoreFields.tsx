@@ -9,6 +9,7 @@ import { TRIP, tripCity } from "../../lib/trip";
 import { Icon } from "../icons";
 import { isDate, isOutside, shortDay } from "../../lib/days";
 import { closedOn } from "../../lib/open";
+import { pickName } from "../../lib/picks";
 import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
@@ -214,7 +215,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
   );
 }
 
-/** Wishlist, booking and done. */
+/** The star, booking and done. */
 function StatusBoxes({ form, onField }: FieldProps) {
   const t = useT();
   return (
@@ -222,7 +223,7 @@ function StatusBoxes({ form, onField }: FieldProps) {
       <label>
         <input type="checkbox" id="f-must" checked={form.must} onChange={onField("must")} />
         <Icon n="star" size={18} />
-        {t("Wishlist")}
+        {pickName()}
       </label>
       <label>
         <input type="checkbox" id="f-book" checked={form.book} onChange={onField("book")} /> {t("Book ahead")}

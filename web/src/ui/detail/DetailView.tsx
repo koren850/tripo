@@ -19,6 +19,7 @@ import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
 import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
+import { pickName } from "../../lib/picks";
 import { tripTitle } from "../../lib/trip";
 import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -179,7 +180,7 @@ export function DetailBody() {
         )}
         {p.must && !canEdit && (
           <span className="badge b-must">
-            <Icon n="star" size={12} solid /> {t("Wishlist")}
+            <Icon n="star" size={12} solid /> {pickName()}
           </span>
         )}
         <AssistantBadge p={p} />

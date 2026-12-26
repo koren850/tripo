@@ -81,7 +81,7 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
   const langs = useApp((s) => s.langs);
   const cancel = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>("member");
+  const [role, setRole] = useState<Role>("editor"); // (friends add places too; an owner can choose less)
   const [lang, setLang] = useState(() => textLang()); // (English: they get the one of their browser, see worker/join.js)
   const [maxDevices, setMaxDevices] = useState<number>(LIMITS.devices.default);
   const [validFor, setValidFor] = useState<number>(LIMITS.inviteDays.default);
@@ -173,7 +173,7 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
   const live = list?.find((i) => !i.person_id);
   const [shown, setShown] = useState<(NewLink & { asked: number }) | null>(null);
   const [making, setMaking] = useState(false);
-  const [role, setRole] = useState<Role>("member");
+  const [role, setRole] = useState<Role>("editor");
   const [validFor, setValidFor] = useState<number>(LIMITS.inviteDays.default);
   const [cap, setCap] = useState(20);
   useEffect(() => {

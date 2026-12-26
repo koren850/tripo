@@ -6,8 +6,9 @@ import { useApp, filterCount, type Filters } from "../../data/store";
 import { focusNext } from "../../lib/focus";
 import { SNAP, isWide, still } from "../../lib/layout";
 import { OPEN, useOpenPlaces } from "../../lib/now";
+import { picksName } from "../../lib/picks";
 import { passesFilters } from "../../lib/visible";
-import { nameOf, useMyId, useRoster } from "../../lib/roster";
+import { nameOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import {
   byAssistant,
   QUICK,
@@ -62,6 +63,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
   const lang = useLangKey();
   const trip = useApp((s) => s.trip);
   const assistant = useApp((s) => s.assistant);
+  const group = useGroup(); // (the star has another name in a group)
   return useMemo(() => {
     const count = (fits: (p: Place) => boolean) => withoutHidden.filter(fits).length;
     const isTodo = (p: Place) => !!p.book && !p.booked;
@@ -76,7 +78,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       },
       {
         key: "must",
-        label: t("Wishlist"),
+        label: picksName(),
         icon: "star",
         any: all.some((p) => p.must),
         count: count((p) => !!p.must),
@@ -118,7 +120,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       .filter((chip) => chip.any);
     return { special, categories };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, some, withoutHidden, lang, trip, assistant]);
+  }, [all, some, withoutHidden, lang, trip, assistant, group]);
 }
 
 /** The sub-categories of the open category that have places, counted with the filters on. null: it has none. */

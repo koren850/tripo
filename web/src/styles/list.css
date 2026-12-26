@@ -435,7 +435,7 @@ img.came {
   border-color: var(--accent);
 }
 
-/* a card: its photo on one side, a star when it is on the wishlist, and who wants to go */
+/* a card: its photo on one side, a star when it is a group pick, and who wants to go */
 .pic {
   position: relative;
   display: block;

@@ -61,7 +61,7 @@ ok(
 await B.click("#tMust");
 ok(
   "Ben's change is on Anna's screen",
-  await K.until(() => /On wishlist/.test(document.querySelector("#tMust")?.textContent || "")),
+  await K.until(() => document.querySelector("#tMust")?.getAttribute("aria-pressed") === "true"),
   await K.text("#tMust"),
 );
 // A photo over the whole screen, opened and closed with a finger.

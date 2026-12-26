@@ -14,7 +14,7 @@ import { keepRanges } from "./Open";
 import { Address, EditRow, TextBlock } from "./parts";
 import { Words } from "./Words";
 
-/** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
+/** A stay (where someone sleeps): no star or "done", but who stays there, dates and practical info. */
 export function StayBody({ id, p }: { id: string; p: Place }) {
   const t = useT();
   const me = useMyId();
