@@ -214,6 +214,8 @@ async function fromOneSentence(film, { site, host, device, keyDevice, signIn }) 
   await tap(film, p, "form button", "A trip from one sentence", "Ask Claude: “Lisbon, four friends, 10 to 15 April.”");
   await p.locator(".pdialog .btn.primary").click();
   await tripIsOpen(p);
+  const hint = p.locator("#scroll button", { hasText: "Got it" }); // here it may come a moment later
+  await hint.click({ timeout: 4000 }).catch(() => {});
   await film.show(
     await sceneOf(p)("The map, the days, the places", "Now change what you like, and invite the others."),
     {
