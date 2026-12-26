@@ -887,6 +887,15 @@ test("rename changes one row and keeps names unique", async () => {
   );
 });
 
+test("a Hebrew name with a geresh or gershayim is a name", async () => {
+  const s = site();
+  const o = await s.owner();
+  for (const name of ["ג׳ורג׳", "צ׳רלי", "רמב״ם"]) {
+    await guest(s, o, name);
+    assert.equal(s.person(name)?.name, name);
+  }
+});
+
 test("removing someone ends every way in and forgets their devices", async () => {
   const s = site();
   const o = await s.owner();

@@ -107,7 +107,8 @@ export function setLang(db, id, lang) {
   else db.run("UPDATE people SET lang = ? WHERE id = ?", lang, id);
 }
 
-const NAME = /^[\p{L}\p{M}\p{N} .'’-]{1,40}$/u; // \p{M}: combining marks (Hindi, Thai, Vietnamese…)
+// \p{M}: combining marks (Hindi, Thai, Vietnamese…). ׳ and ״: the geresh and gershayim of Hebrew.
+const NAME = /^[\p{L}\p{M}\p{N} .'’\u05f3\u05f4-]{1,40}$/u;
 const RESERVED = ["import", "host", "assistant", "claude"]; // the history uses these for others than people
 /**
  * The name to store, or why not.
