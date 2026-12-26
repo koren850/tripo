@@ -324,7 +324,7 @@ function Access({
   return (
     <>
       <h3>{t("Access")}</h3>
-      <div className="pfields">
+      <div className="pfields rolefirst">
         <Pick
           id={`role-${p.id}`}
           label={t("What they can do")}

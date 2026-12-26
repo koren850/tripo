@@ -188,6 +188,14 @@ ok(
 // The owner sees Vera's device, online, and signs it out.
 let vera = await openRow(A, "Vera");
 ok(
+  "in someone's row too, what they can do has the whole width",
+  await A.p.evaluate(() => {
+    const pick = document.querySelector('.pbody [id^="role-"]');
+    const { left, right } = pick.closest(".pfields").getBoundingClientRect();
+    return Math.abs(right - left - pick.getBoundingClientRect().width) < 1;
+  }),
+);
+ok(
   "the owner sees her device, online, with its type",
   await until(async () => /iPhone/.test(await vera.innerText()) && (await vera.locator(".dot.on").count()) === 1),
   (await vera.innerText()).slice(0, 160).replace(/\n/g, " "),
