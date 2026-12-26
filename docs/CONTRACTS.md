@@ -197,7 +197,7 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
 |---|---|---|---|---|---|
 | read the trip | yes | yes | yes | yes | yes, but not people's devices and sign-ins |
 | add and change places | yes | yes | only `done` and `notes`, and translations of `notes` in the trip's languages | no | yes |
-| delete a place, or bring one back | yes | no | no | no | if `config.assistant.delete` |
+| delete a place, or bring one back | yes | one they added; bring back one they deleted themselves | no | no | if `config.assistant.delete` |
 | change the trip info (brief) | yes | yes | no | no | yes |
 | change settings and languages | yes | no | no | no | if `config.assistant.settings`, but never `config.assistant` itself |
 | make their own marks and pin | yes | yes | yes | no | no |
@@ -210,7 +210,9 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
   `test/api/roles.mjs` calls every route and tool as every role: it is the most exact list of who may do what.
 - Nobody can delete the settings or the brief.
 - An owner whose session has not checked a passkey acts as a viewer (`actingRole`).
-- An editor's *create* or *set* must not bring back a deleted place, because undoing a delete is the owner's.
+- An editor may delete a place that they added, and take that delete back (`POST restore`). Who added and who deleted it is
+  what the history says, not the place's `by`, which anyone who edits can write. Their *create* or *set* must not bring back a
+  deleted place, and undoing someone else's delete is the owner's.
 - An assistant of the whole site (the host connects it) is in a trip an assistant like any other. It gets in when it first
   uses the trip, and an owner can remove it ([more](CONNECTOR.md#the-connector-of-the-site)).
 - An assistant's token works only on `/mcp`: not as a cookie and not on `/join`. No other token or cookie works on

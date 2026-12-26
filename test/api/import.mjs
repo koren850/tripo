@@ -8,7 +8,19 @@ import { tmpdir } from "node:os";
 import { join as path } from "node:path";
 import test, { after, before } from "node:test";
 import { exportTrip, importTrip, openArchive, unpack } from "../../lib/archive.js";
-import { BASE, ageChecks, closeSockets, confirm, newHost, newTrip, ok, phone, signIn, socket } from "./helpers.mjs";
+import {
+  BASE,
+  addPerson,
+  ageChecks,
+  closeSockets,
+  confirm,
+  newHost,
+  newTrip,
+  ok,
+  phone,
+  signIn,
+  socket,
+} from "./helpers.mjs";
 
 const PLACES = 150;
 const PHOTOS = 40;
@@ -420,4 +432,16 @@ test("a trip exported here comes back the same in another one", async () => {
       .sort((a, b) => (a.col + a.id < b.col + b.id ? -1 : 1));
   assert.deepEqual(plain(await docsOf(copy)), plain(await docsOf(T)));
   assert.deepEqual([...(await photosOf(copy))].sort(), [...(await photosOf(T))].sort());
+});
+
+test("a place that an import brought is not that of the editor who once had one with its id", async () => {
+  const archive = await openArchive(await openAsBlob(zip));
+  const { id } = archive.docs.find((d) => d.col === "places" && d.data && !d.deleted);
+  const t = await newTrip(host, { name: "Emptied" });
+  const editor = await addPerson(t, "Eda", "editor");
+  ok(await t.api(editor, "PUT", `doc/places/${id}`, { name: "Eda's", cat: "food" }));
+  ok(await t.api(editor, "DELETE", `doc/places/${id}`));
+  await importTrip(asOwner(t), archive);
+  says(await t.api(editor, "DELETE", `doc/places/${id}`), 403, "owner_only");
+  assert.ok((await docsOf(t)).some((d) => d.col === "places" && d.id === id));
 });

@@ -1,6 +1,7 @@
 // The people of the trip, by id. Places, marks, pins and history hold person ids; names come from here, so renaming
 // someone changes one row. An id that isn't in the roster (someone removed, an assistant) is not shown.
 import { useApp } from "../data/store";
+import type { Place } from "./places";
 
 export type { Member } from "../data/store";
 
@@ -29,8 +30,11 @@ export const namesOf = (ids: unknown) => present(ids).map((id) => nameOf(id)!);
 
 /* ---------- what a role may do with places ---------- */
 // (writeRefusal in lib/permissions.js is the rule; this only decides which buttons show.)
-/** Add, change and delete places. */
+/** Add and change places. */
 export const mayEdit = (role: string) => role === "owner" || role === "editor";
+/** Delete this place: an owner any, an editor one they added. (The server goes by its history, not by `by`.) */
+export const useMayDelete = (p?: Place) =>
+  useApp((s) => s.status !== "archived" && (s.role === "owner" || (mayEdit(s.role) && !!s.meId && p?.by === s.meId)));
 /** Also a member: mark a place done, and write its notes. */
 export const mayNote = (role: string) => mayEdit(role) || role === "member";
 /** The same for whoever is here now. In an archived trip nobody changes anything, so it shows no buttons for it. */

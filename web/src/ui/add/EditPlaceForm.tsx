@@ -1,7 +1,7 @@
-// The form for a place that is on the map: its fields, the rarely used ones folded, and Delete for the trip's owner. (Others read who can.)
-import { useApp } from "../../data/store";
+// The form for a place that is on the map: its fields, the rarely used ones folded, and Delete for who may. (Others read who can.)
 import { field, useT } from "../../i18n";
 import { CATS, catName } from "../../lib/places";
+import { useMayDelete } from "../../lib/roster";
 import { removePlace } from "../detail/remove";
 import { DeletePlace, DraftNotice, GoneNotice, SaveBar, TranslationNotice } from "./FormBar";
 import { MoreDetails, RareFields, UsualFields, rareFilled } from "./MoreFields";
@@ -13,7 +13,7 @@ import { Where } from "./Where";
 /** id: the place. startOver: throw the draft away and begin with the place as it is now. */
 export function EditPlaceForm({ id, form, startOver }: { id: string; form: PlaceForm; startOver: () => void }) {
   const t = useT();
-  const isOwner = useApp((s) => s.role === "owner");
+  const mayDelete = useMayDelete(form.start);
   const { values, change, filledIn } = form;
   const filled = rareFilled(values);
   const name = field(form.start, "name");
@@ -56,7 +56,7 @@ export function EditPlaceForm({ id, form, startOver }: { id: string; form: Place
           <RareFields form={form} />
         </MoreDetails>
       )}
-      {form.isGone ? null : isOwner ? (
+      {form.isGone ? null : mayDelete ? (
         <DeletePlace
           name={name}
           onDelete={() => {
@@ -65,7 +65,7 @@ export function EditPlaceForm({ id, form, startOver }: { id: string; form: Place
         />
       ) : (
         <p className="small" id="f-nodel">
-          {t("Only an owner can delete this place.")}
+          {t("Only an owner, or who added it, can delete this place.")}
         </p>
       )}
       <SaveBar form={form} />

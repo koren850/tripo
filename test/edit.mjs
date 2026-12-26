@@ -1,6 +1,6 @@
 // Editing on two phones (Anna, the owner, and Ben, an editor): a save sends only what was changed in the form, so it never
 // undoes what the other phone changed while the form was open.   test/local.sh edit
-import { done, get, more, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { docs, done, get, more, ok, open, sampleTrip, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t);
@@ -162,6 +162,31 @@ ok("thrown away, the note is as it was", await A.says("#notes p", "Anna on the p
 // --- who may delete ---
 await openForm(B);
 ok("an editor reads who can delete", (await B.says("#f-nodel", "Only an owner")) && !(await B.count("#f-del")));
+await B.toList();
+ok("and finds no Delete on the page of someone else's place", await B.openPlace(id).then(() => B.gone("#del")));
+await B.toList();
+await B.click("#addBtn");
+await B.p.fill("#f-name", "Ben's mistake");
+await B.click("#f-cat");
+await B.click('#f button[type="submit"]');
+await B.says(".dtitle", "Ben's mistake");
+const bens = await until(async () => (await docs(t)).find((d) => d.data?.name === "Ben's mistake" && !d.deleted));
+const isThere = async () => !!(await get(t, "places", bens.id));
+await B.click("#del");
+await B.click("#delYes");
+ok("an editor deletes a place they added", await until(async () => !(await isThere())));
+await B.click("#undoBtn");
+ok("and takes it back", (await until(isThere)) && !(await B.count("#notSaved")));
+await B.openPlace(bens.id);
+await B.click("#edit");
+await B.click("#f-del");
+ok("the form says where it is found again", await B.says("#f-confirm", "under Activity"));
+await B.click("#f-del2");
+await until(async () => !(await isThere()));
+await B.click("#menuBtn");
+await B.click("#actBtn");
+await B.clickText(".arow button", /Bring it back/);
+ok("the deleted place comes back from Activity", await until(isThere));
 await B.toList();
 
 // --- unticking and clearing are changes ---

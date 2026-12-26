@@ -370,6 +370,13 @@ test("who may write what", () => {
   assert.equal(can("editor", "places", "a", "create", { name: "A" }), "yes");
   assert.equal(can("editor", "places", "a", "delete"), "owner_only");
   assert.equal(can("editor", "places", "a", "restore", {}, false), "yes");
+  const own = (role, col, mode, deleted) =>
+    S.writeRefusal(who(role), { col, id: "a", mode, body: {}, deleted, theirs: true })?.error || "yes";
+  assert.equal(own("editor", "places", "delete", false), "yes", "a place they added");
+  assert.equal(own("editor", "places", "restore", true), "yes", "and their own delete of it, taken back");
+  assert.equal(own("editor", "places", "set", true), "owner_only");
+  assert.equal(own("editor", "i18n", "delete", false), "owner_only");
+  assert.equal(own("member", "places", "delete", false), "read_only");
   assert.equal(can("editor", "places", "a", "restore", {}, true), "owner_only");
   assert.equal(can("editor", "places", "a", "create", { name: "A" }, true), "owner_only");
   assert.equal(can("editor", "places", "a", "set", { name: "A" }, true), "owner_only");

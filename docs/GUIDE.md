@@ -277,8 +277,8 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
 |---|---|
 | **Can only view** | see everything, change nothing |
 | **Can mark and write notes** | also say where they want to go, tick off what is done, write notes, share where to meet |
-| **Can edit** | also add and change places and the trip info |
-| **Owner** | also invite people, change the settings and delete places. Needs a passkey |
+| **Can edit** | also add and change places and the trip info, and delete places they added themselves |
+| **Owner** | also invite people, change the settings and delete any place. Needs a passkey |
 
 **⋯** → **People** → press someone's row to change it. There you also find **Stays at**, **Sign out** for each of their devices,
 **Rename…** and **Remove…**. What a removed person added stays.
@@ -286,7 +286,8 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
 ### Bring something back
 - **A place that was changed:** open it, **History** at the end of its page, **Restore this version**. People who can edit
   can do this too.
-- **A place that was deleted:** **⋯** → **Settings** → **History**, then **Bring it back**.
+- **A place that was deleted:** **⋯** → **Settings** → **History**, then **Bring it back**. People who can edit find what
+  they deleted themselves under **⋯** → **Activity**.
 
 Nothing is lost by it: restoring is a change of its own.
 
