@@ -186,7 +186,7 @@ Claude as a custom connector ([step by step](docs/GUIDE.md#make-a-trip-with-clau
 Claude makes the trip, puts the places on the map, spreads them over the days, and gives you a link to open it.
 
 <p align="center">
-  <img src="docs/shots/one-sentence.webp" width="98%" alt="Three phones. Connect Claude on the Admin page, with the address, whose key is covered here. The link opens a page that says: You’re invited, Anna. Lisbon in April. Then the trip is open, with eight places on the map and a row of five days">
+  <img src="docs/shots/one-sentence.webp" width="98%" alt="Three phones. Connect Claude on the Admin page, with the address, whose key is covered here. The link opens a page that says: You’re invited, Anna. Lisbon in April. Then the trip is open, with eight places on the map and the days in a row above the list">
 </p>
 <p align="center"><sub>Connect it once · open the link it gives you · the trip is there</sub></p>
 

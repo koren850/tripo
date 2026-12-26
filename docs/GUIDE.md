@@ -82,9 +82,9 @@ It then opens like an app.
 - **A kind:** the row at the top: **Food**, **Sights**, **Wishlist**, **Book ahead**.
 - **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
   **Clear filters** shows everything again.
-- **A day:** as soon as a place has one ([how](#the-day-a-booking-photos)), the days stand above the list. Press one, and the
-  list and the map show only what is planned for it, by time, after the place where you sleep that night. **All** shows
-  everything again.
+- **A day:** the days of the trip stand above the list, those without plans only outlined. (On a trip of more than two
+  weeks, or without dates, only the days with plans.) Press one, and the list and the map show only what is planned for it,
+  by time, after the place where you sleep that night. **All** shows everything again. [Giving a place a day](#the-day-a-booking-photos).
 
 <p align="center">
   <img src="shots/filters-phone.webp" width="240" alt="The filter panel is open and Indoor is on: the list and the map show 16 of 28 places">
@@ -107,7 +107,7 @@ It then opens like an app.
 <p align="center"><sub>One place</sub></p>
 
 ### Your language
-**⋯** → **People**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
+When the trip has more than one language, press the globe in **⋯**, or choose yours at the top of **People**. It follows you to all your devices. Is
 it missing? An owner adds it with one press ([how](HOW-TO.md#languages)): fourteen come with the app, besides English.
 
 <p align="center">
@@ -120,7 +120,11 @@ You see only **Directions** and **Share** on a place? Then you can only view thi
 
 ### Say what you want to see
 Open a place and press **Want to go**. Everyone sees who wants to go. **Most wanted** above the list puts the favourites
-first. (You are alone on the trip? Then the button is **Wishlist**.)
+first.
+
+**Want to go** is your own mark. **Wishlist**, the star further down on the page of a place, is the whole group's: those who
+can edit put what nobody should miss on it, and **Wishlist** at the top of the map shows only these. (You are alone on the
+trip? Then there is only **Wishlist**.)
 
 ### Tick it off
 Press **Mark done** on the place. Everyone sees it at once, and it moves to the end of the list, under **Done**. Press the
@@ -163,7 +167,7 @@ Places and photos are kept on the phone by themselves. The map is not:
 3. Try it: turn on airplane mode, and open the app.
 
 What you change without a connection is sent when you are back. **Offline: will sync** means it is waiting. *1 change not saved* means the
-trip refused a change: press it, your text is kept there. *Not sent yet: keep this page open* means the device is full or stores
+trip refused a change: press it, your text is kept there. Did two of you change the same note? **Keep both** saves one below the other. *Not sent yet: keep this page open* means the device is full or stores
 nothing, so the change is lost if you close the page before you are back online.
 
 <p align="center">
@@ -191,6 +195,8 @@ sync. Is the old device gone? Ask an owner for a new invitation.
 ### Sign out
 **⋯** → **People** → **Sign out…**. The trip is removed from this device. To come back you need a code, a new
 invitation, or as an owner your passkey.
+
+This doesn't take you out of the trip: the others still see you among the people. Not coming along? Ask an owner to remove you.
 
 ## If you can edit
 
@@ -345,7 +351,7 @@ You get a link. Open it on your phone: you are the trip's owner, and create a pa
 where you send each their invitation. Go on in the same chat: "move the museum to Tuesday", "add a rainy day".
 
 <p align="center">
-  <img src="shots/one-sentence.webp" width="760" alt="Three phones. Connect Claude on the Admin page, with the address, whose key is covered here. The link opens a page that says: You’re invited, Anna. Lisbon in April. Then the trip is open, with eight places on the map and a row of five days">
+  <img src="shots/one-sentence.webp" width="760" alt="Three phones. Connect Claude on the Admin page, with the address, whose key is covered here. The link opens a page that says: You’re invited, Anna. Lisbon in April. Then the trip is open, with eight places on the map and the days in a row above the list">
 </p>
 <p align="center"><sub>From the address to the finished trip. Claude's own screens are not shown; here a script made the trip the same way</sub></p>
 
@@ -356,6 +362,9 @@ make** changes that, and then the people of a trip see it under **People** once 
 ### Make a trip
 **New trip** on the page with all your trips. It asks where, when, what kind of trip, and your name. Then you create a passkey
 for this trip. Someone else goes, not you? Tick **Someone else will own this trip**, and you get an invitation to send them.
+
+The trip opens in the language in which you made it, if that is one of the fourteen that come with the app. You choose the language at the
+end of the page with all your trips. English is always there too.
 
 <p align="center">
   <picture>
