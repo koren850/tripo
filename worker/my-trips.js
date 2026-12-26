@@ -9,10 +9,12 @@ import { readCookie } from "./tokens.js";
 
 /** Trips of one device to look at in one request (the free plan allows 50 calls to other parts). */
 const MAX_TRIPS = 40;
+/** Cookies of one request that are looked up in the list of trips (a statement takes 100 values). */
+const MAX_COOKIES = 100;
 
 /** Whether the request carries something that looks like a key to this trip. Without one there is no need to wake it. */
-export const hasKey = (req, tripId) =>
-  req.headers.has("Authorization") || parseToken(readCookie(req, cookieName(tripId)))?.tripId === tripId;
+export const hasKey = (req, tripId) => req.headers.has("Authorization") || hasCookie(req, tripId);
+const hasCookie = (req, tripId) => parseToken(readCookie(req, cookieName(tripId)))?.tripId === tripId;
 /**
  * The trips this device has a cookie for (whether it still works is for each trip to say).
  * @param {Request} req
@@ -20,7 +22,7 @@ export const hasKey = (req, tripId) =>
 function cookieTrips(req) {
   const cookies = (req.headers.get("Cookie") || "").split(";");
   const ids = cookies.map((cookie) => /^\s*__Host-tm_([a-z0-9]+)=/.exec(cookie)?.[1]);
-  return [...new Set(ids)].filter((id) => id && hasKey(req, id)).slice(0, MAX_TRIPS);
+  return [...new Set(ids)].filter((id) => id && hasKey(req, id)).slice(0, MAX_COOKIES);
 }
 
 /**
@@ -56,7 +58,7 @@ export async function myTrips(req, env) {
   // Anyone can invent cookies, and every trip asked is a request of the daily limit: only those that exist are.
   const mine = cookieTrips(req);
   const slugs = mine.length ? await registryObject(env).addresses(mine) : {};
-  const ids = mine.filter((id) => Object.hasOwn(slugs, id));
+  const ids = mine.filter((id) => Object.hasOwn(slugs, id)).slice(0, MAX_TRIPS);
   // One trip that fails must not hide the others. It is listed as "unavailable", so that the app doesn't take it for a
   // lost sign-in. Without its address: the cookie was not checked.
   const failed = (id) => (e) => {
@@ -74,9 +76,9 @@ export async function myTrips(req, env) {
  * @param {Request} req @param {Env} env @param {string} slug
  */
 export async function tripAt(req, env, slug) {
-  const mine = cookieTrips(req);
-  const row = mine.length && SLUG.test(slug) ? await registryObject(env).find(slug) : null;
-  const trip = row && mine.includes(row.id) ? await cardOf(req, env, row.id, row.slug) : null;
+  const isKnown = cookieTrips(req).length > 0;
+  const row = isKnown && SLUG.test(slug) ? await registryObject(env).find(slug) : null;
+  const trip = row && hasCookie(req, row.id) ? await cardOf(req, env, row.id, row.slug) : null;
   if (!trip) return refuse("not_found");
   if (trip.status === "deleted") return refuse("trip_deleted");
   return withCookies(answer({ id: trip.id, slug: trip.slug, name: trip.name }), [trip]);
