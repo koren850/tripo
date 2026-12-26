@@ -28,7 +28,8 @@ import {
 function buttonLabel(progress: Progress | null, saved: Saved | null, fine: boolean) {
   if (progress) return `${percent(progress)}%`;
   if (fine) return "";
-  return saved ? t("Update offline map") : t("Save map offline");
+  if (!saved) return t("Save map offline");
+  return saved.state === "partial" ? t("Finish saving the map") : t("Update offline map");
 }
 
 /** Opens and closes the panel: its title gets the focus, Escape and Back close it, and the button has the focus again (or
@@ -65,7 +66,14 @@ function usePanel(seen: boolean) {
     foot.current?.querySelector<HTMLElement>(`#${PANEL_TITLE}`)?.focus({ preventScroll: true });
     // On a low screen, or with large letters, the panel needs the room of the drawer as well.
     const panel = foot.current?.querySelector(".offpanel");
-    if (!isWide() && panel && panel.scrollHeight > panel.clientHeight) useApp.getState().setSnap(0);
+    if (!isWide() && panel && panel.scrollHeight > panel.clientHeight) {
+      const { snap, setSnap } = useApp.getState();
+      setSnap(SNAP.closed);
+      // …and gives it back, unless the person has moved it meanwhile.
+      return () => {
+        if (useApp.getState().snap === SNAP.closed) setSnap(snap);
+      };
+    }
   }, [open]);
   useEffect(() => {
     if (!open) return;

@@ -21,7 +21,8 @@ service worker](#the-service-worker)
 5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an
    import runs, and until an owner has used the passkey (`held` in `send.ts`).
 6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a
-   conflict, both texts are shown. After a 403 the app first asks what this person may do now. If it is allowed by then
+   conflict, both texts are shown, and both notes of a place can be kept. Only the text is refused then: whatever else
+   the edit changed takes its place in the queue, as an edit of its own (`reject` in `outbox/queue.ts`). After a 403 the app first asks what this person may do now. If it is allowed by then
    (a role or an archived trip changed while the request was on its way), the edit is sent once more, and only the
    second refusal is believed.
 

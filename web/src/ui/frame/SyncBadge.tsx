@@ -43,7 +43,7 @@ function Unsent({ failing }: { failing: boolean }) {
   const why = () => {
     if (unkept) return t("Not sent yet: keep this page open");
     if (!navigator.onLine) return t("Offline: will sync");
-    return failing && !held ? t("Can’t reach the server. Saved on this device.") : t("Saving…");
+    return failing && !held ? t("No answer: will sync") : t("Saving…");
   };
   return (
     <div className="syncdot warn" role="status">

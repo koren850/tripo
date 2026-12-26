@@ -282,7 +282,8 @@ setting, the brief's `text`, a place's `notes`, and the translations of the last
 - If the history no longer has that version, the answer is also `conflict`: nobody can say what changed.
 - `x-base-version: 0` says: it has changed since I began. The app sends it when it saw the other change arrive while the
   person was still typing.
-- The app then keeps the text of a place or the trip info under *Not saved*, shows both, and the person chooses.
+- The app then keeps the text of a place or the trip info under *Not saved*, shows both, and the person chooses. What else the edit
+  changed is sent again without the text.
 - A form of the settings sends the version it was opened with, and only what was changed in it. After a conflict it
   shows both, and waits for the owner: save mine over theirs, or take theirs. Taking theirs concerns only what both
   changed (some settings go together: `TOGETHER` in `web/src/ui/admin/merge.ts`); the rest stays in the form, not saved

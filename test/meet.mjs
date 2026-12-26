@@ -127,4 +127,13 @@ ok(
   "removed pins go from every phone",
   await B.until(() => !document.querySelector(".meetpin") && !document.querySelector(".meetbar")),
 );
+// Without a connection it is said before anything is filled in
+await B.toList();
+await B.click("#meetBtn");
+await B.has("#meetGps");
+ok("with a connection nothing is said about one", !(await B.count("#meetOffline")));
+await B.ctx.setOffline(true);
+ok("offline: the form says that sharing needs a connection", await B.says("#meetOffline", "needs a connection"));
+await B.ctx.setOffline(false);
+ok("…until it is back", await B.gone("#meetOffline", 20_000));
 await done();

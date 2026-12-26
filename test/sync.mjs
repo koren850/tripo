@@ -211,6 +211,8 @@ await loadForm(A);
 await A.ctx.setOffline(true);
 await typeNotes(A, "tasca", "Anna wrote this offline");
 await typeNotes(A, "tasca", "Anna wrote this offline, twice");
+const wasDone = !!(await place("tasca")).done;
+await A.click("#tDone");
 await B.api("PATCH", "doc/places/tasca", { notes: "Ben wrote this meanwhile" });
 await A.ctx.setOffline(false);
 ok(
@@ -223,7 +225,21 @@ ok(
   both.includes("Anna wrote this offline, twice") && both.includes("Ben wrote this meanwhile"),
   both,
 );
-await discard(A);
+ok(
+  "what else was changed there is saved all the same",
+  await until(async () => !!(await place("tasca")).done !== wasDone, 10_000),
+);
+await A.p.getByRole("button", { name: "Keep both" }).click();
+ok(
+  "“Keep both” saves their text and then mine",
+  await until(
+    async () => (await place("tasca")).notes === "Ben wrote this meanwhile\nAnna wrote this offline, twice",
+    10_000,
+  ),
+  (await place("tasca")).notes,
+);
+await A.gone("#notSaved");
+await B.api("PATCH", "doc/places/tasca", { done: wasDone });
 // …but a person's own two offline edits of the same notes don't refuse each other.
 await A.p.reload();
 await A.loaded();
@@ -532,7 +548,7 @@ await A.live();
 
 // 11. Many changes by one person in a row: one counting message.
 await B.api("PATCH", "doc/places/sample-5", { notes: "one" });
-ok("the first change is named", await A.toasted("Ben updated"), (await A.toasts()).join(" | "));
+ok("the first change is named", await A.toasted("Ben wrote a note on"), (await A.toasts()).join(" | "));
 for (const notes of ["two", "three", "four"]) await B.api("PATCH", "doc/places/sample-5", { notes });
 ok("the next ones are counted", await A.toasted("Ben made 4 changes"), (await A.toasts()).join(" | "));
 

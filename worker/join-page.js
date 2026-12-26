@@ -24,6 +24,7 @@ export const SERVER_KEYS = [
   "Your name",
   "The others on the trip will see it.",
   "Someone on the trip already has this name. Add a letter or a last name.",
+  "Is that you?",
   "Use 1 to 40 letters or numbers.",
   "This link doesn’t work any more",
   "An invitation works once and only for some days. Ask the trip’s owner for a new one.",
@@ -48,6 +49,7 @@ const [
   YOUR_NAME,
   SEEN,
   TAKEN,
+  IS_YOU,
   BAD_NAME,
   DEAD,
   DEAD_HOW,
@@ -138,9 +140,11 @@ function inviteBody(db, lang, t, { invite, problem, typed, tripId }) {
     inviter,
   });
   const wrongName = problem === COOKIES_BLOCKED ? undefined : problem;
+  // (someone's second phone: a new name would make two people of them)
+  const isYou = `<p class="isyou"><b>${t(IS_YOU)}</b> ${t(CODE_HOW)} <a href="/#join">${t(CODE)}</a></p>`;
   const nameField = `<label for="name">${t(YOUR_NAME)}</label>
 <input id="name" name="name" required maxlength="40" autocomplete="given-name"${wrongName ? " autofocus" : ""} aria-describedby="hint" value="${escapeHtml(typeof typed === "string" ? typed.slice(0, 80) : "")}"${wrongName ? ' aria-invalid="true"' : ""}>
-<p id="hint"${wrongName ? ' class="bad" role="alert"' : ""}>${t(wrongName || SEEN)}</p>`;
+<p id="hint"${wrongName ? ' class="bad" role="alert"' : ""}>${t(wrongName || SEEN)}</p>${problem === TAKEN ? isYou : ""}`;
   return [
     `<div class="picture">${scene(config.preset, colorOf(tripId, config.color))}</div>`,
     title ? `<p class="hello">${hello}</p><h1 dir="auto">${escapeHtml(title)}</h1>` : `<h1>${hello}</h1>`,
@@ -165,6 +169,8 @@ const PAGE_STYLE = `${STYLE}${SCENE_STYLE}
 /* (a line ends between two facts or sentences first) */
 .facts bdi, .what span { display: inline-block; text-wrap: balance; }
 form { margin-top: 20px; }
+.isyou b { color: var(--ink); }
+.isyou a { font-weight: 600; white-space: nowrap; }
 form label, form p { text-align: start; }
 .once { margin: 12px 0 0; font-size: 0.875rem; }
 .card > :last-child { margin-bottom: 0; }

@@ -296,6 +296,42 @@ test("after a conflict, trying again starts from the text that was shown", async
   await empty();
 });
 
+test("of an edit that clashes only the text is refused; the rest of it is sent, in its turn", async () => {
+  await add("a", { notes: "mine", tr: { ru: { notes: "r", about: "o" } } }, undefined, { base: 3 });
+  await add("a", { done: true }); // (joined: one press after the other)
+  const op = await box.claim();
+  await add("b");
+  await box.reject(op, { status: 409, error: "conflict", theirs: { notes: "theirs" }, now: 7 });
+  const { ops, rejected } = await box.snapshot();
+  assert.deepEqual(
+    ops.map((o) => [o.id, o.body, o.base, o.sent]),
+    [
+      ["a", { done: true, tr: { ru: { about: "o" } } }, undefined, undefined],
+      ["b", { n: 1 }, undefined, undefined],
+    ],
+  );
+  assert.notEqual(ops[0].op, op.op);
+  assert.deepEqual(
+    rejected.map((r) => r.body),
+    [{ notes: "mine", tr: { ru: { notes: "r" } } }],
+  );
+  await box.discard(rejected[0].key);
+  await empty();
+});
+test("two notes that clash can both be kept: theirs, then mine, and once what both begin with", () => {
+  const both = (body, theirs, most = 3000) =>
+    box.keepBoth({ kind: "patch", col: "places", id: "a", body, theirs }, most);
+  assert.deepEqual(both({ notes: "mine" }, { notes: "theirs" }), { notes: "theirs\nmine" });
+  assert.deepEqual(both({ notes: "old\nmine" }, { notes: "old\ntheirs" }), { notes: "old\ntheirs\nmine" });
+  assert.deepEqual(both({ tr: { ru: { notes: "m" } } }, { tr: { ru: { notes: "t" } } }), {
+    tr: { ru: { notes: "t\nm" } },
+  });
+  assert.equal(both({ notes: "mine" }, { notes: "" }), null, "theirs is gone");
+  assert.equal(both({ notes: "old" }, { notes: "old\ntheirs" }), null, "mine says nothing more");
+  assert.deepEqual(both({ notes: "mine" }, { notes: "theirs" }, 11), { notes: "theirs\nmine" });
+  assert.equal(both({ notes: "mine" }, { notes: "theirs" }, 10), null, "too long");
+});
+
 test("trying again can send something else in its place", async () => {
   await create("a", { name: "New", cat: "gone" });
   await box.reject(await box.claim(), REFUSED);
