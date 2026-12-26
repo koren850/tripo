@@ -131,6 +131,9 @@ In the app: **⋯** → **Trip info** → **Edit**. By connector: `get_trip_brie
 translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
 
 ## Languages
+Everyone can read the app in any of the languages that come with it, in every trip (**People** → **Language**). Add a language
+to the trip to have its names and notes in it too, to change the app's words, or for a language that doesn't come with it.
+
 **In the app:** **Settings** → **Languages**. Fourteen come with the app and are in the list
 (Arabic, Bengali, Chinese, French, German, Hebrew, Hindi, Indonesian, Portuguese, Russian, Slovak, Spanish, Ukrainian and
 Urdu): press **Add**, and that is enough. For any other, press **Other language…**, type its **Code** (like `de`) and the **Name of the language**, press **Add language**, and

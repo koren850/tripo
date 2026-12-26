@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "../../data/store";
 import { db, saySaved } from "../../data/sync";
-import { field, lang, textDir, useT } from "../../i18n";
+import { field, textDir, textLang, useT } from "../../i18n";
 import { isWide } from "../../lib/layout";
 import type { Place } from "../../lib/places";
 import { useGroup, useMayEdit, useMayNote } from "../../lib/roster";
@@ -22,7 +22,7 @@ import { Words } from "./Words";
 function draftKind(id: string): "notes" | "more" | null {
   const draft = draftOf<Values>(id);
   if (!draft) return null;
-  const opened = formValues(draft.start, id, draft.lang || lang());
+  const opened = formValues(draft.start, id, draft.lang || textLang(languageOf(draft.start)));
   const { values } = draft;
   return hasTyped({ ...values, f: { ...values.f, notes: opened.f.notes } }, opened, id) ? "more" : "notes";
 }
@@ -77,7 +77,7 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
   const [{ draft, start, language, opened }] = useState(() => {
     const draft = draftOf<Values>(id);
     const start = draft?.start || { ...p };
-    const language = draft?.lang || lang();
+    const language = draft?.lang || textLang(languageOf(start));
     return { draft, start, language, opened: formValues(start, id, language) };
   });
   const [text, setText] = useState(draft ? draft.values.f.notes : opened.f.notes);

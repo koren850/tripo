@@ -119,6 +119,22 @@ test("making a trip", async () => {
   assert.equal(ok(await c.api(c.owner, "GET", "docs")).me.role, "owner");
   assert.equal((await phone().get(new URL(c.link).pathname)).status, 404, "an invitation works once");
 });
+test("an invitation speaks a language that comes with the app, also when the trip has only English", async () => {
+  const c = await newTrip(host, { name: "In English" });
+  const he = { "Accept-Language": "he-IL,he;q=0.9,en;q=0.5" };
+  const { join: link } = ok(await c.api(c.owner, "POST", "invites", { role: "member" }));
+  const { pathname } = new URL(link);
+  assert.match((await phone().get(pathname, he)).text, /<html lang="he" dir="rtl".*לטיול/s);
+  // a language nobody has made yet
+  assert.match((await phone().get(pathname, { "Accept-Language": "eo" })).text, /<html lang="en"/);
+  // a link that never was, of this trip and of none: the same page, in the visitor's language
+  const [here, nowhere] = await Promise.all(
+    [c.id, "zzzzzzzzzzzzzzzzzzzz".slice(0, c.id.length)].map((id) => phone().get(`/join/${id}~${"x".repeat(32)}`, he)),
+  );
+  assert.equal(here.status, 404);
+  assert.match(here.text, /<html lang="he" dir="rtl"/);
+  assert.equal(here.text, nowhere.text);
+});
 test("a trip made in another language has it from the start, and so does its owner", async () => {
   const he = await newTrip(host, { name: "ליסבון 2027", lang: "he" });
   const { docs, lang } = ok(await he.api(he.owner, "GET", "docs"));

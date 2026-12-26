@@ -8,7 +8,7 @@ import { Linked } from "./detail/Words";
 import { useBackStep } from "../lib/nav";
 import { useMayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
-import { field, lang, textDir, useT } from "../i18n";
+import { field, textDir, textLang, useT } from "../i18n";
 import { closePage, turnTo, usePage } from "./add/page";
 import { useFieldInView } from "./add/useFieldInView";
 import { useFocusBack } from "./add/useFocusBack";
@@ -170,7 +170,7 @@ export function TripBody() {
       </Suspense>
     );
   const text = field(brief as Record<string, unknown> | null, "text");
-  const edit = () => setEditing({ was: text, draft: text, lang: lang() });
+  const edit = () => setEditing({ was: text, draft: text, lang: textLang() });
   if (!loaded) return <p className="small">{t("Loading…")}</p>;
   return (
     <>

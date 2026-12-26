@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../../../data/store";
 import { db, rawTripConfig } from "../../../data/sync";
-import { lang, t as tt, tk, useT } from "../../../i18n";
+import { t as tt, textLang, tk, useT } from "../../../i18n";
 import { ImportError, readPlaces } from "../../../lib/importers";
 import { categoryForFile } from "../formValues";
 import { usePage, type Open } from "../page";
@@ -158,7 +158,7 @@ export default function ImportPlaces() {
     const list = toSave(
       open.rows.filter((r) => r.on),
       cats,
-      { batch, note: tt("Imported from a file, not verified yet."), lang: lang(), config: rawTripConfig() },
+      { batch, note: tt("Imported from a file, not verified yet."), lang: textLang(), config: rawTripConfig() },
     );
     if (!list.length || !db.createPlaces(list)) return;
     setOpen(null);

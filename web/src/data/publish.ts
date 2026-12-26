@@ -20,10 +20,13 @@ dictSource((code) => {
   return strings && typeof strings === "object" ? (strings as Record<string, string>) : null;
 });
 
+const NONE: Record<string, string> = {};
 let lastStrings: unknown = null; // the dictionary the screens show now
 /** Tell the interface when the dictionary of its language has changed. */
 function publishDictionary() {
-  const strings = lang() === "en" ? null : (stringsIn(lang()) as Record<string, string> | undefined) || null;
+  // (a trip without this language, or not any more: what this phone kept of it goes)
+  const gone = lang() !== "en" && memory.docs.size > 0 && !docOf("i18n", lang())?.data;
+  const strings = lang() === "en" ? null : gone ? NONE : (stringsIn(lang()) as Record<string, string> | undefined);
   if (!strings || strings === lastStrings) return;
   lastStrings = strings;
   dictChanged(strings);

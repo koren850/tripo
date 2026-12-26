@@ -4,10 +4,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../data/store";
 import { uploadPhoto } from "../../data/sync";
-import { lang, t } from "../../i18n";
+import { t, textLang } from "../../i18n";
 import { MAX_GALLERY } from "../../lib/places";
 import { draftOf, keepDraft } from "./drafts";
-import { formValues, type Values } from "./formValues";
+import { formValues, languageOf, type Values } from "./formValues";
 import type { DraftState, Subject } from "./useFormDraft";
 import type { Change } from "./usePlaceValues";
 
@@ -89,10 +89,11 @@ export function usePhotoUploads({
       toast(t("Upload failed"));
       return true;
     }
+    const language = kept ? kept.lang : textLang(languageOf(place));
     keepDraft(id, {
       start: kept?.start || place,
-      values: add(kept?.values || formValues(place, id, lang())),
-      lang: kept ? kept.lang : lang(),
+      values: add(kept?.values || formValues(place, id, textLang(languageOf(place)))),
+      lang: language,
     });
     toast(t("Kept as a draft"));
     return true;

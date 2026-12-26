@@ -7,10 +7,14 @@ export async function assetJson(env, path) {
   const isJson = res?.ok && (res.headers.get("content-type") || "").includes("json");
   return isJson ? res.json().catch(() => null) : null;
 }
+/** The codes of the languages there are ready-made texts for. */
+export async function packCodes(env) {
+  const codes = await assetJson(env, "/assets/langs.json");
+  return Array.isArray(codes) ? codes : [];
+}
 /** The ready-made texts of a language: English → text, {} when there are none. */
 export async function packOf(env, lang) {
   if (lang === "en") return {};
-  const codes = await assetJson(env, "/assets/langs.json");
-  const code = Array.isArray(codes) && packFor(lang, codes);
+  const code = packFor(lang, await packCodes(env));
   return (code && (await assetJson(env, `/assets/lang-${code}.json`))) || {};
 }

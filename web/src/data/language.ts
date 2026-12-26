@@ -1,6 +1,7 @@
 // The language of the person signed in: chosen on one device, it follows them to the others. The choice counts here at once,
 // also without a connection, and the server hears of it as soon as it can. (The texts themselves: i18n/index.ts.)
 import { deviceLang, isLang, lang, setLang } from "../i18n";
+import { hasPack } from "../i18n/packs";
 import { call } from "./calls";
 import { local } from "./here";
 import { docOf, memory } from "./memory";
@@ -63,20 +64,25 @@ export function tellLang(meId: string): boolean {
     });
   return true;
 }
-const isOffered = (code: string) => code === "en" || !!docOf("i18n", code)?.data;
+/** Whether there are texts for it: the trip's own, or those that come with the app. */
+const isOffered = (code: string) => code === "en" || !!docOf("i18n", code)?.data || hasPack(code);
 /** The language to use, when the server says this one. English is also what it says of someone who never chose: then it is
- *  the one they chose on this device, in another trip or on the home page, if this trip has it. (So a device where another
+ *  the one they chose on this device, in another trip or on the home page, if there are texts for it. (So a device where another
  *  language was chosen keeps it when they choose English on another one.) */
 function wanted(theirs: string): string {
   const onDevice = theirs === "en" && local.get("langChosen") !== "1" ? deviceLang() : null;
   return onDevice && isOffered(onDevice) ? onDevice : theirs;
 }
-/** The person's language follows them across devices, if the trip has it (hello also names one that it doesn't have).
- *  Answers whether this device switches now; it then fetches the texts in it. */
+/** The person's language follows them across devices. One that there are no texts for (any more) is English, once the trip
+ *  is here and can tell. Answers whether this device switches now; it then fetches the texts in it. */
 export function followLang(theirs: string | undefined): boolean {
   if (!isLang(theirs) || chosenHere) return false;
-  const code = wanted(theirs);
-  if (code === lang() || !isOffered(code)) return false;
+  let code = wanted(theirs);
+  if (!isOffered(code)) {
+    if (!memory.docs.size) return false;
+    code = "en";
+  }
+  if (code === lang()) return false;
   local.set("lang", code);
   setLang(code)
     .then(() => pull(true))

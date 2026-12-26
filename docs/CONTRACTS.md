@@ -331,6 +331,8 @@ SHA-256 hash of the secret is stored, so a copy of the database lets nobody in. 
 - **The language** of someone who comes in for the first time with a personal invitation is the one the page spoke, if
   the owner left it at English and added them in the last 90 days (of someone added earlier, nothing may be left that
   says whether they were in before). Later sign-ins never change it. The group link always takes the page's language.
+  The page speaks the best for the browser of the trip's languages and those that come with the app; for a link that
+  never was only the latter, so that it doesn't tell whether there is such a trip.
 - **The form can be sent twice.** A second press, or loading the page again after the answer got lost, signs the same
   device in again. The form holds a random `once`, and the secret of the session is made of that and the invitation's.
   After that device was signed out, the old form brings nobody back.

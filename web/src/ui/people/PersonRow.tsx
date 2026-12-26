@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
-import { t as tt, useT } from "../../i18n";
+import { ownName, t as tt, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { Icon } from "../icons";
 import { peopleApi, tripKeys, type Person, type Role } from "./api";
@@ -313,6 +313,9 @@ function Access({
 }) {
   const t = useT();
   const langs = useApp((s) => s.langs);
+  /** The trip's languages, and the one they chose themselves if it is another. */
+  const langsFor = ({ lang }: Person) =>
+    langs.some((l) => l.code === lang) ? langs : [...langs, { code: lang, name: ownName(lang) }];
   const chooseRole = (to: Role) => {
     if (to === role) return;
     if (to === "owner" || p.role === "owner") onAsk(to);
@@ -342,7 +345,7 @@ function Access({
             label={t("Language")}
             value={p.lang}
             disabled={busy}
-            options={langs.map((l) => [l.code, l.name])}
+            options={langsFor(p).map((l) => [l.code, l.name])}
             onChange={(lang) => change({ lang })}
           />
         )}

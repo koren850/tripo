@@ -207,9 +207,11 @@ last.
 
 ## Languages
 English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`.
-Every other language is a document of the trip, `i18n/<code>`. A phone fetches only its own. What that dictionary lacks
-comes from the app's ready-made one (`translations/`, `web/src/i18n/packs.ts`), of which a phone also keeps only its own
-language's, and then stays English. Texts of places are written in one language, with translations in `tr`; when the
+The others come with the app (`translations/`, `web/src/i18n/packs.ts`), and everyone may choose any of them, in every trip.
+A trip can have languages too, each a document, `i18n/<code>`: its words go before the app's, and only then can its places
+be translated. A phone fetches and keeps only its own language, of both; what neither has stays English. In a language that
+the trip doesn't have, an edit changes the text itself (`textLang` in `web/src/i18n/index.ts`), because nobody could find a
+translation there. Texts of places are written in one language, with translations in `tr`; when the
 original changes, its old translations are dropped, so nobody reads something outdated. A page without a trip starts in the browser's
 language; at the foot of the home page one can choose another.
 

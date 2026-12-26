@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { local } from "../../data/here";
 import { useApp } from "../../data/store";
 import { tripTitle } from "../../lib/trip";
-import { t as tt, tn, useT } from "../../i18n";
+import { t as tt, textLang, tn, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { Icon } from "../icons";
 import { peopleApi, tripKeys, type NewLink, type Role } from "./api";
@@ -79,11 +79,10 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
   useFocusBack("invitePerson");
   const { busy, problem, run } = useWork();
   const langs = useApp((s) => s.langs);
-  const current = useApp((s) => s.lang);
   const cancel = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");
-  const [lang, setLang] = useState(current);
+  const [lang, setLang] = useState(() => textLang()); // (English: they get the one of their browser, see worker/join.js)
   const [maxDevices, setMaxDevices] = useState<number>(LIMITS.devices.default);
   const [validFor, setValidFor] = useState<number>(LIMITS.inviteDays.default);
   const add = async () => {
