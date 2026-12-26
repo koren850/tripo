@@ -756,6 +756,7 @@ html[dir="rtl"] .admin .rows button > i {
   margin-top: var(--s-5);
 }
 .clash {
+  scroll-margin-bottom: 96px; /* clear of the bar with Save, which stays at the bottom of the panel */
   padding: var(--s-3);
   border-radius: var(--r-2);
   background: var(--warn-bg);

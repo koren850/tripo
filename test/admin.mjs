@@ -314,6 +314,8 @@ await A.p.unroute("**/api/doc/trip/config");
 await A.p.fill("#tripSettings input", "Mine again");
 await A.p.locator("#tripSettings input").nth(1).fill("My typed place");
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Theirs" }));
+const size = A.p.viewportSize();
+await A.p.setViewportSize({ ...size, height: 700 }); // (a lower phone: the box doesn't fit without scrolling)
 await A.click("#tripSave");
 ok(
   "the same setting: both are shown, and nothing is saved",
@@ -322,6 +324,14 @@ ok(
     (await config()).title === "Theirs",
   await A.text(".clash"),
 );
+ok(
+  "and both answers are in sight, above the bar with Save",
+  await A.until(() => {
+    const bar = document.querySelector(".savebar").getBoundingClientRect();
+    return [...document.querySelectorAll(".clash button")].every((x) => x.getBoundingClientRect().bottom <= bar.top);
+  }),
+);
+await A.p.setViewportSize(size);
 await A.clickText(".clash button", /Take theirs/);
 ok(
   "taking theirs fills the form with it, and keeps what else was typed",
