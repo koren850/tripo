@@ -1,5 +1,5 @@
 // The trips on the home screen: those of this phone, and for the host all of the site, merged into the lists it shows.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { why } from "../people/api";
 import type { Host } from "../people";
 import { loadTrips, lookOf, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
@@ -39,6 +39,12 @@ function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
   };
 }
 
+/** Counts a question. The answer to it only counts while no later one was asked: a slow one would bring back an old list. */
+const turn = (asked: { current: number }) => {
+  const number = ++asked.current;
+  return () => number === asked.current;
+};
+
 /** answer: this phone's trips as the server says (or, offline, as saved), null until then. lists: before that, what this
  *  phone remembers. sure: enough is known to say which screen this is; a list that hasn't come is not an empty one.
  *  siteKnown: the host's list of all trips is there; siteFailed: why it can't be brought up to date. refresh: ask for
@@ -48,18 +54,26 @@ export function useTrips(host: Host, isHost: boolean, stays: boolean) {
   const [[here, remembered, known]] = useState(() => [isStranger() ? [] : tripsHere(), recall(), knowsDays()] as const);
   const [onSite, setOnSite] = useState<SiteTrip[] | null>(remembered?.trips ?? null);
   const [siteFailed, setSiteFailed] = useState<string | null>(null);
-  const load = useCallback(async () => setAnswer(await loadTrips()), []);
-  const loadSite = useCallback(
-    () =>
-      site.trips().then(
-        (trips) => {
-          setOnSite(trips);
-          setSiteFailed(null);
-        },
-        (e) => setSiteFailed(why(e)),
-      ),
-    [],
-  );
+  const asked = useRef(0);
+  const askedSite = useRef(0);
+  const load = useCallback(async () => {
+    const isLatest = turn(asked);
+    const got = await loadTrips();
+    if (isLatest()) setAnswer(got);
+  }, []);
+  const loadSite = useCallback(() => {
+    const isLatest = turn(askedSite);
+    return site.trips().then(
+      (trips) => {
+        if (!isLatest()) return;
+        setOnSite(trips);
+        setSiteFailed(null);
+      },
+      (e) => {
+        if (isLatest()) setSiteFailed(why(e));
+      },
+    );
+  }, []);
   useEffect(() => {
     load();
   }, [load]);

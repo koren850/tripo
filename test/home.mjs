@@ -426,6 +426,28 @@ await H.clickText(".tmenu button", /^Archive/);
 await H.clickText(".tmenu button", /active again/);
 await H.p.goto(`${BASE}/#host`);
 ok("what the admin just did is among what happened lately", await H.says(".loglines", "Trip archived"));
+// an answer about the trips that was slower than a later one
+await H.p.goto(`${BASE}/#trips`);
+await H.has(`.others ${card(lost.id)}`);
+let asked = 0;
+let late = false; // the slow answer has come
+await H.ctx.route("**/api/trips", async (r) => {
+  if (r.request().method() !== "GET") return r.continue();
+  const response = await r.fetch();
+  const isFirst = !asked++;
+  if (isFirst) await until(() => asked > 1);
+  if (isFirst) await sleep(1500);
+  await r.fulfill({ response });
+  if (isFirst) late = true;
+});
+await H.p.evaluate(() => dispatchEvent(new Event("online"))); // (every list is asked for again then)
+await until(() => asked === 1);
+await H.click(`${card(lost.id)} .tmore`);
+await H.clickText(".tmenu button", /^Archive/);
+await until(() => late);
+await sleep(500);
+ok("an older list of the trips doesn't take the place of a newer one", await H.has(`.tfold ${card(lost.id)}`, 1000));
+await H.ctx.unroute("**/api/trips");
 must(await (await freshHost()).call("DELETE", `/api/trips/${lost.id}`));
 await H.p.goto(`${BASE}/#host/log`);
 await H.has(".loglines li");
