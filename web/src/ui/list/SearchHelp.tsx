@@ -2,7 +2,7 @@
 // whose name fits while something is typed.
 import { useMemo } from "react";
 import { useApp } from "../../data/store";
-import { SUBS, TRIP_IDEAS, catName, categoryColor } from "../../lib/places";
+import { CATS, SUBS, TRIP_IDEAS, catName, categoryColor, subName } from "../../lib/places";
 import { OPEN, asksForOpen, useOffersOpen } from "../../lib/now";
 import { parseQuery, score } from "../../lib/search";
 import { tk, useLangKey, useT } from "../../i18n";
@@ -32,13 +32,14 @@ const plain = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "");
 
 /** The categories and sub-categories with this in their name: [category, sub-category or "", label]. */
-function categoriesNamed(typed: string, t: ReturnType<typeof useT>) {
+function categoriesNamed(typed: string) {
   const hits: [string, string, string][] = [];
-  for (const cat of Object.keys(SUBS)) {
-    if (catName(cat).toLowerCase().includes(typed)) hits.push([cat, "", catName(cat)]);
-    for (const [sub, name] of SUBS[cat])
-      if (plain(t(name)).includes(typed) || name.toLowerCase().includes(typed))
-        hits.push([cat, sub, `${t(name)} · ${catName(cat)}`]);
+  for (const cat of Object.keys(CATS)) {
+    if (cat === "stay") continue; // (the stays have a page of their own)
+    if (plain(catName(cat)).includes(typed)) hits.push([cat, "", catName(cat)]);
+    for (const [sub, name] of SUBS[cat] ?? [])
+      if (plain(subName(cat, sub)).includes(typed) || plain(name).includes(typed))
+        hits.push([cat, sub, `${subName(cat, sub)} · ${catName(cat)}`]);
   }
   return hits;
 }
@@ -91,7 +92,7 @@ export function SearchHelp({ q }: { q: string }) {
       </ChipRow>
     );
   }
-  const hits = categoriesNamed(typed, t);
+  const hits = categoriesNamed(typed);
   if (!hits.length && !asksOpen) return null;
   return (
     <ChipRow id="jump" label={t("Open a category")} second>

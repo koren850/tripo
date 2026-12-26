@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { TripField } from "../../../../lib/shared.js";
 import { textDir, useT } from "../../i18n";
-import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
+import { SUBS, fieldLabel, fieldsFor, optionLabel, subName } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";
 import { Icon } from "../icons";
 import { slipIn } from "./check";
@@ -233,9 +233,9 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
           {t("Sub-category")}
           <select id="f-sub" value={form.sub} onChange={onField("sub")}>
             <option value="">—</option>
-            {SUBS[form.cat].map(([key, name]) => (
+            {SUBS[form.cat].map(([key]) => (
               <option key={key} value={key}>
-                {t(name)}
+                {subName(form.cat, key)}
               </option>
             ))}
           </select>

@@ -1,5 +1,5 @@
 // Categories, sub-categories, quick filters and search help.   test/local.sh categories
-import { done, get, more, ok, open, sampleTrip } from "./helpers.mjs";
+import { done, get, more, must, ok, open, sampleTrip } from "./helpers.mjs";
 
 const t = await sampleTrip();
 for (const [id, d] of [
@@ -209,6 +209,43 @@ ok(
   ),
   (await K.texts("#subchips .chip")).join(" | "),
 );
+// the trip's own names of categories and sub-categories, also those with accents
+must(
+  await K.api("PATCH", "doc/trip/config", {
+    categories: {
+      lookouts: {
+        name: "Miradouros",
+        icon: "sun",
+        subs: [["cafe", "Cafés", "in"]],
+        tr: { ru: { name: "Чай с видом", subs: { cafe: "Свои кофейни" } } },
+      },
+      plain: { name: "Zebra spots", icon: "sun" },
+    },
+  }),
+);
+await K.api("PUT", "doc/places/t-tea", { name: "Test Tea", cat: "lookouts", sub: "cafe", lat: 38.79, lng: -9.118 });
+await K.click("#sOpen");
+for (const [typed, offered] of [
+  ["чай", "Чай с видом"],
+  ["свои", "Свои кофейни · Чай с видом"],
+  ["cafés", "Свои кофейни · Чай с видом"],
+  ["zebra", "Zebra spots"],
+]) {
+  await K.p.fill("#tq", typed);
+  ok(`“${typed}” offers to open “${offered}”`, await K.says("#jump", offered, 3000), await K.text("#jump"));
+}
+await K.click("#tqx");
+await cat(/Чай с видом/);
+ok(
+  "a sub-category has the trip's own name for it on its chip",
+  await K.says("#subchips", "Свои кофейни", 3000),
+  await K.text("#subchips"),
+);
+await K.openPlace("t-tea");
+await K.click("#edit");
+await more(K);
+ok("… and in the form", (await K.text("#f-sub")).includes("Свои кофейни"), await K.text("#f-sub"));
+await K.click("#back");
 // every category has a colour, and selected chips stay readable in light and dark mode
 const missing = await K.p.evaluate(() =>
   [...document.querySelectorAll("#chips .chip")]

@@ -17,6 +17,7 @@ import {
   SUBS,
   CATS,
   catName,
+  subName,
   categoryColor,
   type Place,
 } from "../../lib/places";
@@ -123,7 +124,6 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
 
 /** The sub-categories of the open category that have places, counted with the filters on. null: it has none. */
 function useSubChips({ withoutHidden }: Filtered) {
-  const t = useT();
   const cat = useApp((s) => s.cat);
   const open = useApp((s) => s.sub);
   const lang = useLangKey();
@@ -133,7 +133,7 @@ function useSubChips({ withoutHidden }: Filtered) {
     return {
       all: inCat.length,
       list: SUBS[cat]
-        .map(([key, name]) => ({ key, label: t(name), count: inCat.filter((p) => p.sub === key).length }))
+        .map(([key]) => ({ key, label: subName(cat, key), count: inCat.filter((p) => p.sub === key).length }))
         .filter(({ key, count }) => count || key === open), // (the open one stays, so that it can be left)
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
