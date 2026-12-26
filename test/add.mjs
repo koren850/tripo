@@ -568,7 +568,10 @@ ok(
 await give(B, "b.csv", "name,lat,lng\nB one,38.72,-9.135\n");
 ok("an editor is told before adding that only the owner can take an import back", await B.has("#i-owner"));
 await B.click("#i-add");
-await saved("B one");
+const { id: one } = (await saved("B one")) || {};
+await B.toList();
+await B.openPlace(one);
+ok("who imported a place may delete it, as every place they added", await B.has("#del", 5000));
 // half of an import, as another phone sees it while the rest is being sent
 for (const n of [1, 2])
   ok(

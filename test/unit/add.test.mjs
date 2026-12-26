@@ -364,7 +364,7 @@ test("an import: what is ticked, groups, documents the server takes, and finding
   const list = toSave(
     rows.filter((r) => r.on),
     cats,
-    { batch: "abcde12345", note: "n", lang: "sk", config: {}, at: 1000 },
+    { batch: "abcde12345", note: "n", lang: "sk", config: {}, by: "ben", at: 1000 },
   );
   assert.deepEqual(list, [
     [
@@ -379,9 +379,13 @@ test("an import: what is ticked, groups, documents the server takes, and finding
         note: "n",
         srcLang: "sk",
         order: 1001,
+        by: "ben",
       },
     ],
-    ["imp-abcde12345-4-2", { name: "Mar", cat: "sight", status: "check", note: "n", srcLang: "sk", order: 1003 }],
+    [
+      "imp-abcde12345-4-2",
+      { name: "Mar", cat: "sight", status: "check", note: "n", srcLang: "sk", order: 1003, by: "ben" },
+    ],
   ]);
   for (const [id, body] of list) assert.equal(checkWrite("places", id, "create", body).error, undefined);
   assert.deepEqual(imports(new Map([...here, ...list])), [

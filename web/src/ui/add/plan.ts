@@ -5,6 +5,7 @@ import { checkWrite, placeContext } from "../../../../lib/schema.js";
 import type { Imported } from "../../lib/importers";
 import { hasPos, type Place } from "../../lib/places";
 import { finder } from "./dupes";
+import { adder } from "./formValues";
 import { guessCat } from "./guess";
 
 /** twin: the place on the map it looks the same as; again: it is in the file twice;
@@ -56,7 +57,7 @@ export const groupOf = (p: Imported, cats: Record<string, Cat>) =>
 /** The id of one import, for the ids of its places. */
 export const newImport = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 const FROM = /^imp-([a-z0-9]{10})-\d+-(\d+)$/;
-/** The documents, each checked as the server will. config: the trip's settings as stored. */
+/** The documents, each checked as the server will. config: the trip's settings as stored. by: the person who imports. */
 export function toSave(
   rows: Row[],
   cats: Record<string, Cat>,
@@ -65,8 +66,16 @@ export function toSave(
     note,
     lang,
     config,
+    by,
     at = Date.now(),
-  }: { batch: string; note: string; lang: string; config: Record<string, unknown>; at?: number },
+  }: {
+    batch: string;
+    note: string;
+    lang: string;
+    config: Record<string, unknown>;
+    by: string | null;
+    at?: number;
+  },
 ): [string, Record<string, unknown>][] {
   const ctx = placeContext(config);
   const list = rows.flatMap(({ p, n }): [string, Record<string, unknown>][] => {
@@ -85,6 +94,7 @@ export function toSave(
       ...(cat === "stay" ? { status: "ok" } : { status: "check", note }),
       ...(lang === "en" ? {} : { srcLang: lang }),
       order: at + n,
+      by: adder(by) || undefined,
     };
     for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
     return checkWrite("places", id, "create", body, ctx).error ? [] : [[id, body]];

@@ -315,7 +315,7 @@ export function buildPatch({
 }
 
 /** Who adds a place, as its page names them (ui/detail/parts.tsx). */
-const adder = (by: string | null) => (by && by.length <= BY_MAX ? by : "");
+export const adder = (by: string | null) => (by && by.length <= BY_MAX ? by : "");
 
 /** The document of a place that was deleted while its form was open, to add it again: as it last was, with what the person
  *  changed. */
