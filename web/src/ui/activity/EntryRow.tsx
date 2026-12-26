@@ -108,6 +108,7 @@ function updated(key: string, value: unknown) {
 /** One field of a change: what it was, and what it became. */
 function changeOf(key: string, was: unknown, is: unknown, nameNow: Authors["nameNow"]) {
   if (key === "tr" || key === "credits") return tt("updated"); // too long to show
+  if (key === "lat" || key === "lng") return tt("updated"); // (numbers that say nothing to anyone)
   if (key === "img" || key === "imgs") return photosSaid(was, is);
   const holdsPeople = key === "for" || key === "guests"; // (their ids become names in valueOf)
   const [before, after] = holdsPeople ? [was, is] : [readable(was), readable(is)];
@@ -149,29 +150,33 @@ function Notes({ entry: { action, col, changes } }: { entry: Entry }) {
   );
 }
 
-/** What a change or a restore changed, field by field. */
+/** What only the app itself needs, and what stands in Notes. */
+const NOT_SHOWN = ["order", "by", "restoredFrom", "undeleted"];
+/** What a change or a restore changed, field by field. Of something brought back that was deleted that would be all it has:
+ *  Notes says it. */
 function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"] }) {
   const t = useT();
   if ((entry.action !== "update" && entry.action !== "restore") || entry.col === "marks") return null;
+  if (entry.changes?.undeleted) return null;
   const changes = Object.entries(entry.changes || {}).filter(([, change]) => Array.isArray(change)); // [before, after]
-  if (!changes.length) return null;
   const keys = changes.map(([key]) => key);
-  /** Said once: by another setting with the same name (the categories, the quick filters), which comes with it. */
-  const isSaid = (key: string) =>
-    isSettings(entry) &&
-    ((key === "base" && keys.includes("categories")) || (key === "quick" && keys.includes("filters")));
+  /** Said once: by another one with the same name (the categories, the quick filters, the position), which comes with it. */
+  const isSaid = (key: string) => {
+    if (!isSettings(entry)) return key === "lng" && keys.includes("lat");
+    return (key === "base" && keys.includes("categories")) || (key === "quick" && keys.includes("filters"));
+  };
+  const shown = changes.filter(([key]) => !NOT_SHOWN.includes(key) && !isSaid(key));
+  if (!shown.length) return null;
   return (
     <ul>
-      {changes
-        .filter(([key]) => key !== "restoredFrom" && key !== "undeleted" && !isSaid(key)) // said in Notes
-        .map(([key, [before, after]]) => (
-          <li key={key}>
-            <b>{isSettings(entry) ? settingName(key) : t(own(LABEL, key) || key)}</b>:{" "}
-            {isSettings(entry) && (key === "base" || key === "quick")
-              ? tt("updated") // its values are words of the app's own
-              : changeOf(key, before, after, nameNow)}
-          </li>
-        ))}
+      {shown.map(([key, [before, after]]) => (
+        <li key={key}>
+          <b>{isSettings(entry) ? settingName(key) : t(own(LABEL, key) || key)}</b>:{" "}
+          {isSettings(entry) && (key === "base" || key === "quick")
+            ? tt("updated") // its values are words of the app's own
+            : changeOf(key, before, after, nameNow)}
+        </li>
+      ))}
     </ul>
   );
 }

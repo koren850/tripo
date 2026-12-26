@@ -1,6 +1,6 @@
 // People and devices through the screens: inviting (the page, one use, a new one ends the old), what a viewer and a member
 // may do, signing a device out, adding a phone with a code, the group link, removing someone.   test/local.sh people
-import { BASE, device, done, get, isOut, must, ok, open, press, sampleTrip, until } from "./helpers.mjs";
+import { BASE, device, done, get, isOut, must, ok, open, press, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t);
@@ -261,13 +261,26 @@ await A.has("#groupLink .linkbox code");
 const group = await A.text("#groupLink .linkbox code");
 const G = await joinAs(group, {}, "Gus");
 ok("someone joins with the group link and a name", (await G.loaded()) && (await named("Gus")).role === "member");
+// Whoever is removed could come back with the group link: the question says so, with a button to turn it off.
+await openRow(A, "Gus").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+ok("while the group link is on, the question before removing says so", await A.says("#linkStillOn", "still on"));
+await row(A, "Gus").getByRole("button", { name: "Keep" }).click();
 const twin = await joinAs(group, {}, "Gus");
 ok("a name that is taken is refused, and can be changed", await twin.says("main", "already has this name"));
-await A.clickText("#groupLink button", /Turn it off/);
+await openRow(A, "Gus").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+await row(A, "Gus").getByRole("button", { name: "Turn it off" }).click();
+ok(
+  "it can be turned off right there, and the card of the link knows",
+  (await A.says("#linkStillOn", "The group link is off")) && (await A.says("#makeGroupLink", "Make a group link")),
+);
+await row(A, "Gus").getByRole("button", { name: "Keep" }).click();
+await row(A, "Gus").locator(".phead").click(); // folded again
 ok("switched off, it lets nobody in", await until(async () => (await again.p.goto(group)).status() === 404));
 
 // Removing someone. The question has the focus on "Keep", and gives it back.
 await openRow(A, "Vera").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+await sleep(500);
+ok("without a group link there is nothing to say about it", !(await A.count("#linkStillOn")));
 ok(
   "the question before removing is a group with its text as its name, and the focus is on what changes nothing",
   (await A.until(() => document.activeElement?.textContent === "Keep")) &&

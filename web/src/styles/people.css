@@ -557,3 +557,14 @@
     background: Highlight;
   }
 }
+/* the group link is still on, with the button beside it (removing someone) */
+.linkon {
+  flex-wrap: nowrap;
+}
+.linkon p {
+  flex: 1;
+  margin: 0;
+}
+.linkon .btn {
+  flex: none;
+}

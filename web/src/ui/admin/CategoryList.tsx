@@ -34,6 +34,7 @@ export function CategoryList({
           key={category.key}
           category={category}
           places={places[category.key] || 0}
+          movesTo={cats[i === 0 ? 1 : 0]}
           isOpen={open === category.key}
           isFirst={i === 0}
           isLast={i === cats.length - 1}

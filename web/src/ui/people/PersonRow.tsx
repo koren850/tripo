@@ -1,14 +1,14 @@
 // One person, as an owner sees them: how they get in (PersonAccess.tsx), what they may do, their name, and removing them.
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
-import { t as tt, tn, useT } from "../../i18n";
+import { t as tt, useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.js";
 import { Icon } from "../icons";
 import { peopleApi, tripKeys, type Person, type Role } from "./api";
 import { Devices, Invitation } from "./PersonAccess";
 import { sure } from "./sure";
-import { ConfirmBox, Pick, ROLE, ROLE_MEANS, Wrong, ago, until, useWork, withNames } from "./ui";
+import { ConfirmBox, Pick, ROLE, ROLE_MEANS, Wrong, ago, until, useList, useWork, withNames } from "./ui";
 
 /** An invitation to show once. from: the id of the button that made it. */
 export type Shown = { person: Person; join: string; expires_at: number; from?: string };
@@ -25,7 +25,7 @@ const isRole = (ask: Ask): ask is Role => ROLES.includes(ask as Role);
 /** Whether someone is here now, was here, or never got in. */
 function presenceOf(p: Person, onlineNow: number) {
   const [latest] = p.devices || [];
-  if (onlineNow) return tn(onlineNow, "{n} online", "{n} online");
+  if (onlineNow) return tt("online"); // (a number would be of their devices, which are listed in the open row)
   if (latest) return tt("active {when}", { when: ago(latest.last_seen ?? latest.created_at) });
   return p.invite ? tt("invited") : tt("not signed in");
 }
@@ -220,6 +220,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed
               from={at("remove")}
               onYes={() => act(() => api.remove(p.id), t("{name} removed", { name: p.name }))}
               onNo={close}
+              more={<GroupLinkOn tripId={tripId} changed={changed} />}
             >
               {withNames(
                 t(
@@ -250,6 +251,42 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed
         </div>
       )}
     </article>
+  );
+}
+
+/** While someone is about to be removed: whoever has the group link could come straight back with it, so it can be turned off
+ *  here too. Nothing when there is none. */
+function GroupLinkOn({ tripId, changed }: { tripId: string; changed: () => Promise<void> }) {
+  const t = useT();
+  const { busy, problem, run } = useWork();
+  const { list, load } = useList(useCallback(() => peopleApi(tripId).invites(), [tripId]));
+  const live = list?.find((invite) => !invite.person_id);
+  const line = useRef<HTMLParagraphElement>(null);
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    load();
+  }, [load]);
+  if (!live && !off) return null;
+  const turnOff = async () => {
+    if (!(await run(() => peopleApi(tripId).endInvite(live!.id)))) return load();
+    setOff(true);
+    line.current?.focus(); // (the button goes)
+    changed();
+  };
+  return (
+    <>
+      <div className="row linkon">
+        <p className="small" id="linkStillOn" role="status" tabIndex={-1} ref={line}>
+          {off ? t("The group link is off") : t("The group link is still on: whoever has it can join again.")}
+        </p>
+        {!off && (
+          <button type="button" className="btn small-btn" disabled={busy} onClick={turnOff}>
+            {t("Turn it off")}
+          </button>
+        )}
+      </div>
+      <Wrong text={problem} />
+    </>
   );
 }
 
