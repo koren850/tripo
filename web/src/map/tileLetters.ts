@@ -63,13 +63,15 @@ export function letterBlocks(text: string, blocks: Set<number>) {
   // Arabic letters are drawn in the shape they take in the word, and those shapes are letters of their own, in two blocks.
   if (ARABIC.test(text)) blocks.add(0xfb).add(0xfe);
 }
+/** Where a tile has the names in a language: it knows no regions ("pt-BR" is "name:pt"). */
+export const nameKey = (lang: string) => `name:${lang.split("-")[0]}`;
 /** Adds the letter blocks of the names a map in `lang` shows. A tile has names in some 80 languages: reading them all asked
  *  for nearly every alphabet there is (over 50 MB), so only the keys that are shown count (nameIn in source.ts). */
 export function scanTile(buf: ArrayBuffer, blocks: Set<number>, lang: string) {
   const bytes = new Uint8Array(buf);
   const decoder = new TextDecoder();
   const textAt = ([from, to]: Part) => decoder.decode(bytes.subarray(from, to));
-  const shown = new Set(["name", "name:latin", `name:${lang}`, "ref"]);
+  const shown = new Set(["name", "name:latin", nameKey(lang), "ref"]);
   for (const [number, layer] of fields(bytes)) {
     if (number !== TILE.layer) continue;
 
