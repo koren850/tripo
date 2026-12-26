@@ -18,6 +18,15 @@ async function toPeople(r, p) {
   await p.waitForSelector(".prow");
 }
 
+/** Wait for what the search finds. It is a free service that doesn't always answer: then press the button again. */
+async function untilFound(p, button, result) {
+  for (let tries = 1; tries < 10; tries++) {
+    const there = p.locator(result).first().waitFor({ timeout: 12_000 });
+    if (await there.then(() => true).catch(() => false)) return;
+    await p.locator(button).click();
+  }
+}
+
 /** @type {Record<string, (stage: Stage, dir: string, name: string) => Promise<unknown>>} */
 export const RECORDINGS = {
   "setup-terminal": async ({ device }, dir, name) => writeMoving(await terminalFrames(device), dir, name),
@@ -50,7 +59,8 @@ export const RECORDINGS = {
     const r = new Recording();
     await p.locator(".destq").fill("Porto");
     await r.tap(p, ".destbar button", "1. Where to? Type a town, a region or a country");
-    await r.tap(p, ".destlist button", "Choose it from the list");
+    await untilFound(p, ".destbar button", "ul.destlist button");
+    await r.tap(p, "ul.destlist button", "Choose it from the list");
     await p.locator("input[type=date]").first().fill(inDays(100));
     await p.locator("input[type=date]").last().fill(inDays(105));
     await p.locator("input[type=date]").last().blur();
@@ -95,6 +105,7 @@ export const RECORDINGS = {
     await r.tap(p, "#addBtn", "Press + on the map");
     await p.fill("#f-where", "Castelo de São Jorge");
     await r.tap(p, "#f-search", "1. Search for the place, or paste a map link");
+    await untilFound(p, "#f-search", "#f-found button");
     await r.tap(p, "#f-found button", "2. Choose it from what was found", { isStill: true });
     await r.tap(p, '#f-cats label:has(input[value="sight"])', "3. Choose a category", { centre: true });
     await r.tap(p, ".formbar .btn.primary", "4. Save");
@@ -175,7 +186,7 @@ export const RECORDINGS = {
     await r.tap(p, "#assistants .linkbox .btn.primary", "Copy the address. It is a key: keep it private", {
       isStill: true,
     });
-    await r.show(p, "In Claude: Settings → Connectors → Add custom connector. Paste it there", { ms: 3600 });
+    await r.show(p, "In Claude: Customize → Connectors → Add custom connector. Paste it there", { ms: 3600 });
     await press(p, "#back");
     await tripIsOpen(p);
     await r.show(p, "Ask Claude for coffee, a vegetarian lunch and a view at sunset", { ms: 3000 });

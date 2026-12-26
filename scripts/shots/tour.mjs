@@ -1,11 +1,11 @@
-// The tour: a film of one minute that shows what the app does, from the invitation to the way back online. It
-// is made of the real app with the invented trips, like every picture here. Its words are in docs/GUIDE.md too, for people
+// The tour: a film of a good minute that shows what the app does, from the invitation to a trip that Claude
+// makes. It is made of the real app with the invented trips, like every picture here. Its words are in docs/GUIDE.md too, for people
 // who can't see it: change both.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, sayAndStop } from "../demo/site.mjs";
-import { sendAsAssistant } from "./assistant.mjs";
-import { LAPTOP, LOW_PHONE, openPlace, press, still, touchOn, tripIsOpen } from "./stage.mjs";
+import { makeWholeTrip, sendAsAssistant } from "./assistant.mjs";
+import { LAPTOP, LOW_PHONE, connectClaude, openPlace, press, still, touchOn, tripIsOpen } from "./stage.mjs";
 import { Film, hasFfmpeg } from "./video.mjs";
 
 const PHONE_SIZE = LOW_PHONE.viewport;
@@ -38,12 +38,14 @@ export async function tour(stage, dir, name) {
     await joining(film, stage);
     const trip = await stage.ownTrip();
     await onePlace(film, stage, trip);
+    await planning(film, stage, trip);
     await filtering(film, stage, trip);
     await adding(film, stage, trip);
     await together(film, stage, trip);
     await offline(film, stage, trip);
     await assistant(film, stage, trip);
     await wide(film, stage, trip);
+    await fromOneSentence(film, stage);
     await film.card(
       readFileSync(join(ROOT, "static/tripo.svg")),
       "Run your own copy",
@@ -94,6 +96,16 @@ async function onePlace(film, { device, openTrip }, trip) {
       seconds: 3.4,
     },
   );
+}
+
+async function planning(film, { device, openTrip }, trip) {
+  const p = await openTrip(await device(LOW_PHONE), trip, "ben");
+  await tap(film, p, '#days [aria-current="date"]', "Day by day", "Give a place a day, and it is in the plan.");
+  await p.waitForSelector(".daystay");
+  await p.locator("#grab").click();
+  await film.show(await sceneOf(p)("Today’s plan", "By time, with the place where you sleep on top."), {
+    seconds: 3,
+  });
 }
 
 async function filtering(film, { device, openTrip }, trip) {
@@ -191,4 +203,21 @@ async function wide(film, { device, openTrip }, trip) {
   await film.show(await sceneOf(p)("Plan it at home on a laptop", "The same trip, with the list beside the map."), {
     seconds: 3.4,
   });
+}
+
+async function fromOneSentence(film, { site, host, device, keyDevice, signIn }) {
+  const computer = await device(LAPTOP);
+  await signIn(computer, host);
+  const link = await makeWholeTrip(site, await connectClaude(computer, site));
+  const p = await keyDevice(LOW_PHONE);
+  await p.goto(link);
+  await tap(film, p, "form button", "A trip from one sentence", "Ask Claude: “Lisbon, four friends, 10 to 15 April.”");
+  await p.locator(".pdialog .btn.primary").click();
+  await tripIsOpen(p);
+  await film.show(
+    await sceneOf(p)("The map, the days, the places", "Now change what you like, and invite the others."),
+    {
+      seconds: 3.6,
+    },
+  );
 }

@@ -30,7 +30,7 @@ these texts. A trip can also have its own copy of them, to be independent of lat
 node scripts/translations.mjs --batch sk > /tmp/sk-jobs.json
 node scripts/mcp.mjs https://<your site> ~/lisbon-token --batch /tmp/sk-jobs.json
 ```
-Each person then chooses the language under **Trip info**.
+Each person then chooses the language under **People**.
 
 **After a change of the app's texts:**
 ```sh

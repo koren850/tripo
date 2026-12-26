@@ -63,6 +63,12 @@ export const openPlace = async (p, id) => {
   await press(p, `[data-id="${id}"]`);
   await p.waitForSelector(".dtitle");
 };
+/** "Connect Claude" on the Admin page: the address stays on the screen, and is returned. The device is the host's. */
+export async function connectClaude(p, site) {
+  await p.goto(`${site.url}/#host/access`);
+  await p.locator("#siteAdd").click();
+  return (await p.locator("#siteAssistant .linkbox code").textContent()) || "";
+}
 /** Scroll the list or the open place until this is near the top. */
 export const scrollTo = (p, selector, above = 12) =>
   p.evaluate(
