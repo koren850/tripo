@@ -971,6 +971,20 @@ ok(
 );
 await H.ctx.unroute("**/api/host/passkeys");
 
+// The admin signs in where a code is asked for.
+await freshHost();
+await H.p.reload();
+await H.click("#addPasskey");
+await H.clickText(".people .rollbox button", /Create the passkey/);
+await H.until(() => document.querySelectorAll('[id^="passkey-"]').length === 2);
+const [hostKey] = await H.keys();
+const K = await keyDevice("the host's laptop", { model: "Desktop Chrome" });
+await K.bring(hostKey);
+await K.p.goto(`${BASE}/#join`);
+await K.clickText(".getin button", /Sign in with my passkey/);
+ok("signed in with the passkey at “Enter a code”, the trips are shown", await K.has(`${card(one.id)}`));
+await K.ctx.close();
+
 /* ---------- the owner: export, import key, import ---------- */
 const A = await keyDevice("anna", { model: "Desktop Chrome", acceptDownloads: true });
 A.trip = one;

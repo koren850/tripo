@@ -27,6 +27,8 @@ const open = (to: In) => {
   const here = location.pathname.split("/")[1];
   if (to.host && here) return location.assign(`/#open/${here}`);
   const path = to.slug ? `/${to.slug}/` : "/";
+  // (/#join asks for a code: loaded again, it would ask once more.)
+  if (path === "/" && location.hash === "#join") history.replaceState(null, "", path);
   if (location.pathname === path) location.reload();
   else location.assign(path);
 };
