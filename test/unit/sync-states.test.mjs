@@ -397,6 +397,22 @@ test("a tab that opens while another one sends an edit shows it from the start",
   }
 });
 
+test("a tab that opens while the sender still waits for the whole trip shows the edit, before and after it leaves the outbox", async () => {
+  const { w, anna, tab } = await setup();
+  tab.app.db.patchPlace("cafe", { notes: "typed" });
+  while (w.docs()["places/cafe"].notes !== "typed") await w.run(1);
+  w.replace(); // the sender may keep the edit only once it has everything again
+  await w.run(400);
+  assert.equal(waiting(anna).length, 1);
+  const second = anna.open(); // its copy is from before the edit
+  for (const s of w.sockets) s.cut = true;
+  anna.noLive = true; // so only the tabs themselves can tell each other
+  await w.run(5000, () => {
+    if (second.state.loaded) assert.equal(second.place("cafe").notes, "typed");
+  });
+  assert.equal(waiting(anna).length, 0);
+});
+
 test("a tab that hasn't heard that the trip was replaced doesn't put its older copy over the newer one", async () => {
   const { w, anna, tab } = await setup();
   const behind = anna.open();
