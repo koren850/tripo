@@ -225,6 +225,7 @@ const cookies = (jar) =>
       ),
     );
   }
+  await M.until(() => /** @type {any} */ (window).__frames.some(({ now }) => now.root)); // (what is there may not be drawn yet)
   const seen = (await frames(M)).filter((f) => f.root);
   none("in two trips: with the first picture", seen, (f) => f.cards !== 1 || f.lines !== 2);
   await M.ctx.close();
