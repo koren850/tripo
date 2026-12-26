@@ -206,7 +206,7 @@ const label = () =>
   });
 await G.has(".meetpin");
 const english = await label();
-await G.click("#tripBtn2");
+await G.click("#menuPeople");
 await G.clickText(".langsel button", /^Русский$/);
 await G.until(() => document.documentElement.lang === "ru");
 ok(

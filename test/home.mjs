@@ -208,11 +208,10 @@ const M = await open(one, "mia");
 await M.p.goto(`${BASE}/`);
 ok("someone with one trip goes straight there", (await until(() => path(M) === `/${one.slug}/`)) && (await M.loaded()));
 await M.toList();
-await M.click("#tripBtn2");
-await M.has('a[href="/#trips"]');
+await M.has('#tripMenu a[href="/#trips"]');
 await M.click('a[href="/#trips"]');
 ok(
-  "someone with one trip reaches the home screen from Trip info",
+  "someone with one trip reaches the home screen from the menu",
   (await M.has(card(one.id))) && !(await M.count("#newTrip")) && !(await M.count(".tmore")),
 );
 const link2 = await invite(two, "mia");
@@ -302,7 +301,7 @@ ok("what is only for the trip's people is not offered", (await H.has("#adminBtn"
 await H.click("#menuPeople");
 ok(
   "among the people: who the host is here, and neither a code for a phone nor passkeys",
-  (await H.has("#visiting")) && (await H.has("#invitePerson")) && !(await H.count("#showCode, #addPasskey")),
+  (await H.has("#visiting")) && (await H.has("#invitePerson")) && !(await H.count(".you, #showCode, #addPasskey")),
 );
 await H.p.goBack();
 await H.p.goto(`${BASE}/`);

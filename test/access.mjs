@@ -25,8 +25,7 @@ const api = async (m, u, b) => must(await t.api(t.owner, m, u, b));
 const role = (id, r) => api("PATCH", `people/${id}`, { role: r });
 const people = async (d) => {
   await d.toList();
-  await d.click("#tripBtn2");
-  await d.click("#peopleBtn");
+  await d.click("#menuPeople");
   await d.has(".people");
 };
 const kept = async (d) => (await waiting(d)).map(([k, v]) => `${k.slice(0, 3)}${v.error || v.kind}`).join();

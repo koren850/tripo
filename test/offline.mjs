@@ -302,7 +302,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await A.live();
   const shown = () => A.p.evaluate(() => document.documentElement.lang);
   const known = async () => (await A.api("GET", "docs?lang=en")).body.lang;
-  await A.click("#tripBtn2");
+  await A.click("#menuPeople");
   await A.ctx.setOffline(true);
   await A.click('#sheet button[lang="ru"]');
   await until(async () => (await shown()) === "ru");
@@ -333,7 +333,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await B.p.goto(page);
   await B.loaded();
   await B.live();
-  if (!(await A.count('#sheet button[lang="en"]'))) await A.click("#tripBtn2");
+  if (!(await A.count('#sheet button[lang="en"]'))) await A.click("#menuPeople");
   await A.ctx.setOffline(true);
   await A.click('#sheet button[lang="en"]');
   await until(async () => (await shown()) === "en");
@@ -350,7 +350,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await B.p.reload();
   await B.loaded();
   await B.live();
-  await B.click("#tripBtn2");
+  await B.click("#menuPeople");
   await A.ctx.setOffline(true);
   await B.click('#sheet button[lang="ru"]');
   await B.until(() => document.documentElement.lang === "ru");
@@ -383,7 +383,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
     return busy ? r.fulfill({ status: 503, body: "busy" }) : r.continue();
   });
   await start(A);
-  await A.click("#tripBtn2");
+  await A.click("#menuPeople");
   await A.click('#sheet button[lang="sk"]');
   await until(() => asked > 0);
   busy = false;
