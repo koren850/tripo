@@ -819,6 +819,14 @@ test("many places in one call, each on its own", async () => {
     /^place-[0-9a-f]{8}$/,
     "a name in another alphabet",
   );
+  const numbered = await call("upsert_places", {
+    places: ["קפה 24", "בר 24", "1881"].map((name) => ({ ...spot(name), short: "Open late" })),
+  });
+  assert.deepEqual(
+    numbered.results.map((x) => x.ok && x.id.replace(/[0-9a-f]{8}$/, "…")),
+    ["place-…", "place-…", "1881"],
+    "a number in a name of another alphabet is not the whole name",
+  );
   // the same call again (its answer was lost on the way) makes nothing twice, in any alphabet
   const twice = { places: [spot("東京の店"), spot("東京の店", { lat: 38.75 }), spot("Tasca Velha")] };
   const made = await call("upsert_places", twice);

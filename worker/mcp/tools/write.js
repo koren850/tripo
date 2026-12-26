@@ -37,10 +37,11 @@ function shortHash(text) {
   return hash.toString(16).padStart(8, "0");
 }
 /** An id made of the name ("Café Exemplo" → "cafe-exemplo"). A name in another alphabet gets one made of the name and the
- *  spot. Never a random one: a call that is sent again must find the place it made, not make a second. */
+ *  spot, also when a number is left of it ("קפה 24" is not "בר 24"). Never a random one: a call that is sent again must
+ *  find the place it made, not make a second. */
 function idFrom({ name, lat, lng }) {
   const slug = plainWords(name, 60);
-  if (slug) return slug;
+  if (/[a-z]/.test(slug) || (slug && !/\p{L}/u.test(name))) return slug;
   const sameName = String(name).normalize("NFC").trim().toLowerCase();
   return `place-${shortHash(`${sameName}|${lat.toFixed(4)}|${lng.toFixed(4)}`)}`;
 }
