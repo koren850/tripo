@@ -108,18 +108,18 @@ export function useSave() {
   ): Promise<Data | null> => {
     const { toast } = useApp.getState();
     const body = whole ? patch : changes(patch, from.data);
-    if (!whole && !Object.keys(body).length) {
-      toast(tt("No changes"));
+    const toSend = follows ? { ...body, ...changes(follows(from.data), from.data) } : body;
+    if (!whole && !Object.keys(toSend).length) {
+      const isOurs = from === base; // else the other person has saved the same
+      if (!isOurs) setBase(from);
+      setConflict(null);
+      toast(isOurs ? tt("No changes") : tt("Saved"));
       return from.data;
     }
     setBusy(true);
     setProblem(null);
     try {
-      const saved = await saveTripConfig(
-        follows ? { ...body, ...changes(follows(from.data), from.data) } : body,
-        whole,
-        from.version,
-      );
+      const saved = await saveTripConfig(toSend, whole, from.version);
       setBase({ data: saved.data, version: saved.version });
       setConflict(null);
       toast(tt("Saved"));
@@ -128,7 +128,8 @@ export function useSave() {
       if (e.code === "conflict" && e.current?.data) {
         const theirs = { data: e.current.data, version: e.current.version };
         const keys = clashes(body, from.data, theirs.data, whole);
-        if (follows && !keys.length) return await save(body, { whole, all, from: theirs, follows }); // only what follows was changed: worked out anew
+        // No setting that both changed differently: the same in both, or only what follows was changed. On from theirs.
+        if (!keys.length) return await save(body, { whole, all, from: theirs, follows });
         setConflict({ body, whole, all, follows, base: from.data, theirs, keys });
       } else setProblem(whyNotSaved(e));
       return null;

@@ -256,6 +256,24 @@ ok(
   (await A.toasts()).join(" | "),
 );
 
+// --- two owners who save the same ---
+for (const local of [null, { pt: { title: "Nome antigo" } }]) {
+  await setConfig({ title: "Old name", local });
+  await tab("trip");
+  await A.has("#tripSettings");
+  await p.fill("#tripSettings input", "Same name");
+  must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Same name" }));
+  await A.click("#tripSave");
+  ok(
+    `another owner has saved the same name${local ? ", and it has old ones in other languages" : ""}: no question, and nothing is left to save`,
+    (await A.gone("#tripSave", 5000)) &&
+      !(await A.count(".clash")) &&
+      (await config()).title === "Same name" &&
+      !(await config()).local,
+    await A.text("#tripSettings"),
+  );
+}
+
 // --- an archived trip ---
 must(
   await t.api(t.owner, "PUT", "doc/places/hut", {
