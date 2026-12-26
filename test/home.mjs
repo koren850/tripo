@@ -592,6 +592,7 @@ ok(
   await H.until(() => document.querySelectorAll("#starter .ok").length === 1),
   (await H.texts("#starter li")).join(" | "),
 );
+ok("with only a stay, the heading counts no places", !/place/.test(await H.text(".headtext .small")));
 for (const p of (await docsOf(H)).docs.filter((x) => x.col === "places"))
   must({ ...(await call(H, "DELETE", `${api}/doc/places/${p.id}`)), text: "" });
 await H.until(() => !document.querySelectorAll("#starter .ok").length);
@@ -635,6 +636,8 @@ ok(
   "looking at the people is not yet an invitation",
   (await H.count("#starter .ok")) === 2 && !/Invite/.test((await H.texts("#starter .ok")).join()),
 );
+await H.clickText("#starter button", /^Hide$/);
+ok("whoever hides the first steps isn't told how it works", (await H.gone("#starter")) && !(await H.count("#hint")));
 
 /* ---------- answers that get lost while a trip is made ---------- */
 const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);

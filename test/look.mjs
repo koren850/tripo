@@ -413,6 +413,17 @@ ok(
   }),
   (await sizes()).join(" and "),
 );
+await W.click("#at-area");
+const part = W.p.locator("#offsize");
+const values = await part.locator("option").evaluateAll((all) => all.map((x) => /** @type {any} */ (x).value));
+await part.selectOption(values.find((x) => /^\d+$/.test(x)));
+const promised = size(await part.locator("option:checked").innerText());
+await W.click("#areaSave");
+ok(
+  "the part that is chosen is as big as the panel then says",
+  !!promised && (await W.says("#areaForm", `About ${promised}`)),
+  `${promised}: ${await W.text("#areaForm")}`,
+);
 await W.toList();
 await L.click("#adminBtn");
 await L.click("#at-langs");

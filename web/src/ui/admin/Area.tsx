@@ -7,6 +7,7 @@ import type { Found } from "../../lib/geocode";
 import type { Place } from "../../lib/places";
 import { OfflinePanel } from "../../map/OfflinePanel";
 import { planAreas } from "../../map/offline";
+import { sizeOf, useSavedMap } from "../../map/savedMapState";
 import { field, t as tt, tn, useT } from "../../i18n";
 import { areaOf, around, boxAround, common, middle, offlineSize, outside, union } from "../home/area";
 import { Destination } from "../home/Destination";
@@ -27,13 +28,19 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Kilometres around the centre, for the offline part. */
 const RADII = [2, 4, 7, 12, 20, 35, 60];
 
+/** How big an offline part is, as the panel below says it. drawn: the map has been on screen, so the guess is a good one
+ *  (map/savedMapState.ts). */
+function sizeNow(bounds: Bounds, drawn: boolean) {
+  const { bytes, fits } = offlineSize(bounds);
+  return { fits, bytes: drawn ? sizeOf({ bounds, estBytes: bytes }) : bytes };
+}
 /** Choices for the offline part, as long as they may be saved: so many km around the centre, but not outside the area. */
-function offlineChoices({ bounds, center }: Area) {
+function offlineChoices({ bounds, center }: Area, drawn: boolean) {
   if (!bounds) return [];
   return RADII.flatMap((km) => {
     const box = common(boxAround(center, km), bounds);
     if (!box) return [];
-    const { fits, bytes } = offlineSize(box);
+    const { fits, bytes } = sizeNow(box, drawn);
     return fits ? [{ km, box, bytes }] : [];
   }).filter((choice, i, all) => !i || !same(choice.box, all[i - 1].box));
 }
@@ -54,8 +61,9 @@ export function AreaSettings() {
   const dirty = !same(area, read(saving.data));
   const left = area.bounds ? outside(places, area.bounds) : []; // places that the map would leave out
   useAskBeforeLeaving(dirty);
-  const saved = useMemo(() => planAreas(places, trip)[0], [places, trip]);
-  const sizes = useMemo(() => offlineChoices(area), [area.bounds, area.center]);
+  const drawn = useSavedMap((s) => s.drawn);
+  const saved = useMemo(() => planAreas(places, trip)[0], [places, trip, drawn]);
+  const sizes = useMemo(() => offlineChoices(area, drawn), [area.bounds, area.center, drawn]);
   const chosen = sizes.find((size) => same(size.box, area.offline));
   const name = (p: Place) => field(p, "name");
   /** Make the area as big as these places need. */
@@ -138,7 +146,7 @@ export function AreaSettings() {
             }}
           >
             <option value="">{t("Around the places")}</option>
-            {area.offline && !chosen && <option value="own">{sizeText(offlineSize(area.offline))}</option>}
+            {area.offline && !chosen && <option value="own">{sizeText(sizeNow(area.offline, drawn))}</option>}
             {sizes.map(({ km, bytes }) => (
               <option key={km} value={km}>
                 {t("{distance} around the centre · about {size}", {
