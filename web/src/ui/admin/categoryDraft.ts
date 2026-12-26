@@ -107,6 +107,17 @@ export function usedKeys(places: Iterable<Place>): UsedKeys {
   return used;
 }
 
+/** How many places each category of the draft has. Those of a category that is gone show under the first one (catOf in
+ *  lib/places.ts), so they count there. Stays aren't counted. */
+export function countPlaces(places: Iterable<Pick<Place, "cat">>, cats: Pick<Category, "key">[]) {
+  const counts: Record<string, number> = Object.fromEntries(cats.map(({ key }) => [key, 0]));
+  for (const { cat } of places) {
+    const key = Object.hasOwn(counts, cat) ? cat : cats[0]?.key;
+    if (key && cat !== "stay" && cat !== "trip") counts[key]++;
+  }
+  return counts;
+}
+
 /** A category to add at the end. */
 export function newCategory(cats: Category[], used: UsedKeys, name: string): Category {
   const taken = new Set([...cats.map((c) => c.key), "stay", "all", "trip", ...used.cats]);

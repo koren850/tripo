@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { HERE } from "../../data/here";
 import { useApp } from "../../data/store";
 import { people, type Stats } from "../../data/sync";
-import { catName } from "../../lib/places";
+import { catName, catOf } from "../../lib/places";
 import { locale, tn, useT } from "../../i18n";
 import { useOnline } from "../bits";
 import { Icon, type IconName } from "../icons";
@@ -20,6 +20,17 @@ const moment = (ms: number) =>
   );
 
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
+
+/** The numbers by category, as the app shows the places: those of a category that is gone are with the first one. */
+function byCategory(cats: Stats["cats"]) {
+  const sums = new Map<string, Stats["cats"][number]>();
+  for (const { cat, n, done } of cats) {
+    const key = catOf(cat);
+    const sum = sums.get(key) || { cat: key, n: 0, done: 0 };
+    sums.set(key, { cat: key, n: sum.n + n, done: sum.done + (done || 0) });
+  }
+  return [...sums.values()].sort((a, b) => b.n - a.n);
+}
 
 /** How many places there are, by what is said of them and by category. */
 function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
@@ -57,13 +68,13 @@ function PlaceNumbers({ stats: { places, cats } }: { stats: Stats }) {
             </tr>
           </thead>
           <tbody>
-            {cats.map(({ cat, n, done }) => (
+            {byCategory(cats).map(({ cat, n, done }) => (
               <tr key={cat}>
                 <td>
                   <bdi>{catName(cat)}</bdi>
                 </td>
                 <td className="n">{count(n)}</td>
-                <td className="n">{count(done || 0)}</td>
+                <td className="n">{count(done)}</td>
               </tr>
             ))}
           </tbody>

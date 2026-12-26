@@ -34,6 +34,7 @@ const { firstProblem, inputOf, slipIn } = await import("../../web/src/ui/add/che
 const { catFromName, fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
 const {
   changedConfig,
+  countPlaces,
   firstOptions,
   fromConfig,
   newCategory,
@@ -445,6 +446,12 @@ test("rows left empty aren't saved, nor a rule that says nothing or names a fiel
     { key: "q3", emoji: "⭐", label: "Near", field: { key: "f2", max: 3 } },
   ]);
   assert.deepEqual(saved.ideas, [["🍺", "beer"]]);
+});
+
+test("a category counts the places that show under it: the first one also those of a category that is gone", () => {
+  const places = ["a1", "b1", "b1", "gone", "stay", "trip"].map((cat) => ({ cat }));
+  assert.deepEqual(countPlaces(places, [{ key: "a1" }, { key: "b1" }]), { a1: 2, b1: 2 });
+  assert.deepEqual(countPlaces(places, [{ key: "a1" }]), { a1: 4 });
 });
 
 test("a field or rule that names what was removed says what the editor shows: for all, and nothing to find", () => {

@@ -1,6 +1,6 @@
 // The settings, the history and "Meet here" where something is typed letter by letter, taken back, removed and made again, or answered
 // too late.   test/local.sh settings-edges
-import { done, freshHost, get, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { docs, done, freshHost, get, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t, "anna", {
@@ -108,6 +108,20 @@ ok(
   caves[0] !== boats[0] && caves[1].subs[0][0] !== boats[1].subs[0][0],
   JSON.stringify([boats, caves]),
 );
+await A.gone("#catSave");
+const rows = await p.evaluate(() =>
+  [...document.querySelectorAll(".catrow small")].map((x) => Number(x.textContent?.match(/\d+/)?.[0])),
+);
+const all = (await docs(t)).filter((d) => d.col === "places" && !d.deleted && d.data.cat !== "stay").length;
+ok(
+  "the places of a category that is gone are counted where they show, with the first one",
+  rows.reduce((a, b) => a + b, 0) === all,
+  `${rows.join(" ")} of ${all}`,
+);
+await tab("stats");
+await A.has(".stats tbody td");
+const names = await A.texts(".stats tbody td:first-child");
+ok("the numbers name every category once", new Set(names).size === names.length, names.join());
 
 // --- a sub-category that is removed while its list is open ---
 await A.toList();
