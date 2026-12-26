@@ -129,9 +129,10 @@ export function SaveBar({ form: { dirty, isUploading, isGone, settle } }: { form
   );
 }
 
-/** Delete the place, for the trip's owner. */
+/** Delete the place, for who may. */
 export function DeletePlace({ name, onDelete }: { name: string; onDelete: () => void }) {
   const t = useT();
+  const isOwner = useApp((s) => s.role === "owner");
   const [asking, ask] = useState(false);
   const asker = useFocusBack(asking);
   if (!asking)
@@ -143,7 +144,9 @@ export function DeletePlace({ name, onDelete }: { name: string; onDelete: () => 
   return (
     <div id="f-confirm" className="note" role="group" aria-labelledby="f-confirm-q">
       <b id="f-confirm-q">{t("Delete “{name}”?", { name })}</b>{" "}
-      {t("This removes it for everyone. You can bring it back from the history (Settings → History).")}
+      {isOwner
+        ? t("This removes it for everyone. You can bring it back from the history (Settings → History).")
+        : t("This removes it for everyone. You can bring it back under Activity.")}
       <div className="row" style={{ marginTop: 8 }}>
         <button type="button" className="btn danger" id="f-del2" onClick={onDelete}>
           {t("Delete")}

@@ -38,7 +38,9 @@ function mayRestore(entry: Entry, role: string) {
   const isContent = col === "places" || (col === "trip" && entry.doc_id === "brief");
   if (!isContent) return role === "owner" && col !== "marks" && col !== "meet";
   if (role === "owner") return true;
-  return mayEdit(role) && action !== "delete" && (col === "trip" || !!placeOf(entry));
+  // (a deleted place: whoever took it away themselves)
+  if (action === "delete") return mayEdit(role) && !placeOf(entry) && entry.who_id === useApp.getState().meId;
+  return mayEdit(role) && (col === "trip" || !!placeOf(entry));
 }
 
 /** The trip's settings: one document, which the server has no name for. */

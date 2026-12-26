@@ -164,6 +164,7 @@ const RULES = {
   ],
   "DELETE doc/:col/:id": [
     { what: "a place", may: OWNER, at: (id) => `doc/places/${id}`, first: place },
+    { what: "a place that an editor added", may: WRITERS, at: (id) => `doc/places/${id}`, first: editorsPlace },
     {
       what: "own mark",
       may: JOINERS,
@@ -211,6 +212,26 @@ const RULES = {
       may: OWNER,
       body: (entry) => ({ entry }),
       first: async (t) => entry(t, await deleted(t), "delete"),
+    },
+    {
+      what: "a place that an editor added and deleted",
+      may: WRITERS,
+      body: (entry) => ({ entry }),
+      first: async (t) => {
+        const id = await editorsPlace(t);
+        ok(await t.as("editor", "DELETE", `doc/places/${id}`));
+        return entry(t, id, "delete");
+      },
+    },
+    {
+      what: "a place that an editor added and the owner deleted",
+      may: OWNER,
+      body: (entry) => ({ entry }),
+      first: async (t) => {
+        const id = await editorsPlace(t);
+        ok(await t.api(t.owner, "DELETE", `doc/places/${id}`));
+        return entry(t, id, "delete");
+      },
     },
     {
       what: "older settings",
@@ -399,6 +420,11 @@ const RULES = {
 async function place(t) {
   const id = `spot-${++n}`;
   ok(await t.api(t.owner, "PUT", `doc/places/${id}`, { ...spot, name: "Spot" }));
+  return id;
+}
+async function editorsPlace(t) {
+  const id = `spot-${++n}`;
+  ok(await t.as("editor", "PUT", `doc/places/${id}`, { ...spot, name: "Spot" }));
   return id;
 }
 async function deleted(t) {

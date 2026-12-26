@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
 import { byAssistant, gmapsUrl, type Place } from "../../lib/places";
-import { isVisitor, nameOf, useGroup } from "../../lib/roster";
+import { isVisitor, nameOf, useGroup, useMayDelete } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
 import { useBackStep } from "../../lib/nav";
 import { useFocusBack } from "../add/useFocusBack";
@@ -62,7 +62,7 @@ export function Address({ p, children }: { p: Place; children?: ReactNode }) {
 /** History and delete, at the end of the page. (Edit is in its heading.) */
 export function EditRow({ id, p }: { id: string; p: Place }) {
   const t = useT();
-  const owner = useApp((s) => s.role === "owner");
+  const mayDelete = useMayDelete(p);
   const group = useGroup();
   const addedBy = group && !byAssistant(p) ? nameOf(p.by) : ""; // (someone who is on the trip still)
   const name = field(p, "name");
@@ -75,7 +75,7 @@ export function EditRow({ id, p }: { id: string; p: Place }) {
         <button className="btn" id="hist" onClick={() => useApp.getState().openHistory(id)}>
           <Icon n="clock" size={16} /> {t("History")}
         </button>
-        {owner &&
+        {mayDelete &&
           (sure ? (
             <>
               <button className="btn danger" id="delYes" autoFocus onClick={() => removePlace(id, name)}>

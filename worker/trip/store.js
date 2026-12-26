@@ -150,7 +150,11 @@ function refusal(db, { actor, col, id, mode, sent, baseVersion, config, row, pre
   const current = { data: prev, version, seq: row?.seq || 0 };
   const langs = actor.role === "member" ? tripLangs(db) : null;
   const allow = /** @type {any} */ (config)?.assistant;
-  const refused = writeRefusal(actor, { col, id, mode, body: sent, deleted: !!row?.deleted, allow, langs });
+  const deleted = !!row?.deleted;
+  const asksWhose =
+    actor.role === "editor" && col === "places" && (mode === "delete" || (mode === "restore" && deleted));
+  const theirs = asksWhose && isTheirs(db, actor, id, deleted);
+  const refused = writeRefusal(actor, { col, id, mode, body: sent, deleted, theirs, allow, langs });
   if (refused) return refused;
   if (mode === "create" && prev) return fail("exists", undefined, { current });
   if (mode === "patch" && !prev && col === "places") return fail("not_found"); // an edit must not bring a deleted place back as a ghost
@@ -159,6 +163,17 @@ function refusal(db, { actor, col, id, mode, sent, baseVersion, config, row, pre
   return conflicts(col, id, { mode, body: sent, base, current: prev })
     ? fail("conflict", undefined, { current })
     : null;
+}
+/** Whether this person added the place, and if it is deleted, deleted it themselves. The history says so: the place's own
+ *  `by` is a field that anyone who edits can write. @param {DB} db */
+function isTheirs(db, actor, id, deleted) {
+  const lastWho = (action) =>
+    db.all(
+      "SELECT who_id FROM activity WHERE col = 'places' AND doc_id = ? AND action = ? ORDER BY id DESC LIMIT 1",
+      id,
+      action,
+    )[0]?.who_id;
+  return lastWho("create") === actor.id && (!deleted || lastWho("delete") === actor.id);
 }
 /** The languages of the trip: English and its own. @param {DB} db */
 const tripLangs = (db) => [
