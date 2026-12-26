@@ -99,11 +99,11 @@ It then opens like an app.
 <p align="center"><sub>One place</sub></p>
 
 ### Your language
-**⋯** → **Trip info**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
+**⋯** → **People**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
 it missing? An owner can add it ([how](HOW-TO.md#languages)).
 
 <p align="center">
-  <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner types he and the name of Hebrew, and presses Add language. A friend chooses Hebrew under Trip info. Then the list of places is in Hebrew and runs from right to left">
+  <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner types he and the name of Hebrew, and presses Add language. A friend chooses Hebrew. Then the list of places is in Hebrew and runs from right to left">
 </p>
 <p align="center"><sub>Adding a language, choosing it, and the app in Hebrew. Names and notes stay as they were written until someone translates them</sub></p>
 
@@ -133,7 +133,7 @@ button again to undo it.
 Everyone on the trip can read it.
 
 ### Say where to meet
-1. **⋯** → **Meet here**.
+1. **⋯** → **Share where to meet**.
 2. **Where I am now**, or **Pick on the map**.
 3. A note if you like, and how long to show it. **Share with everyone**.
 
@@ -160,7 +160,7 @@ trip refused a change: press it, your text is kept there.
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="shots/offline-still.webp">
-    <img src="shots/offline.webp" width="300" alt="On a phone: Save map offline, then Save, and the button gets a tick. Without a connection the map and the places are still there, and a place is marked as done. The badge says Offline: will sync, and back online it says Live">
+    <img src="shots/offline.webp" width="300" alt="On a phone: Save map offline, then Save, and the button gets a tick. Without a connection the map and the places are still there, and a place is marked as done. The badge says Offline: will sync, and back online it is sent">
   </picture>
 </p>
 <p align="center"><sub>Saving the map, and a change made without a connection</sub></p>
@@ -255,7 +255,7 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
 | They | can |
 |---|---|
 | **Can only view** | see everything, change nothing |
-| **Can join in** | also say where they want to go, tick off what is done, write notes, share where to meet |
+| **Can mark and write notes** | also say where they want to go, tick off what is done, write notes, share where to meet |
 | **Can edit** | also add and change places and the trip info |
 | **Owner** | also invite people, change the settings and delete places. Needs a passkey |
 

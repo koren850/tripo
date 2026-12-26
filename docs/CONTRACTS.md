@@ -30,7 +30,7 @@ tables](#database-tables) · [Read but no longer written](#read-but-no-longer-wr
 | host | Who runs the site. Has a sign-in of their own, apart from every trip |
 | trip | One shared map with its people. It has its own database (a Durable Object, called `Trip` in the code) |
 | Registry | The one object of a site that knows the list of trips, their addresses and the host |
-| owner, editor, member, viewer | The [roles](#roles) of people. The app calls the last three *Can edit*, *Can join in* and *Can only view* |
+| owner, editor, member, viewer | The [roles](#roles) of people. The app calls the last three *Can edit*, *Can mark and write notes* and *Can only view* |
 | assistant | A program such as Claude that an owner connected. It is a row in `people` with the role `assistant` |
 | document | One piece of a trip's data with an id: a place, the settings, a mark… Its kind is its *collection* (`col`) |
 | brief | The trip info: a long text with flights, bookings and to-dos |

@@ -70,8 +70,7 @@ export function AdminHead() {
   const from = useApp((s) => s.cameBy);
   /** The screen that Back leads to. */
   const before = () => {
-    if (tab === "menu" || from === "list") return t("Places");
-    return from === "trip" ? t("Trip info") : t("Settings");
+    return tab === "menu" || from === "list" ? t("Places") : t("Settings");
   };
   return (
     <>

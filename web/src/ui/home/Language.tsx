@@ -1,5 +1,5 @@
 // The language of the pages without a trip: chosen at the foot of the home page, also by someone who can't read the one
-// it came up in. (In a trip it is chosen in Trip info.)
+// it came up in. (In a trip it is chosen under People.)
 import { useApp } from "../../data/store";
 import { EN, ownName, setLang, useT } from "../../i18n";
 import { READY_MADE } from "../../i18n/packs";

@@ -167,7 +167,7 @@ export const STILLS = {
     await a.locator(".langs select").waitFor(); // it is there: anyone can choose it now
     const b = await openTrip(await device(LOW_PHONE), trip, "ben");
     await press(b, "#menuBtn");
-    await press(b, "#tripBtn2");
+    await press(b, "#menuPeople");
     await b.locator('button[lang="he"]').click();
     const chosen = await still(b);
     await press(b, "#back");

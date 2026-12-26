@@ -89,7 +89,7 @@ export const days = (n: number) => tn(n, "{n} day", "{n} days");
 export const ROLE: Record<Role, string> = {
   owner: tk("Owner"),
   editor: tk("Can edit"),
-  member: tk("Can join in"),
+  member: tk("Can mark and write notes"),
   viewer: tk("Can only view"),
   assistant: tk("Assistant"),
 };

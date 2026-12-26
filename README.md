@@ -165,7 +165,7 @@ most, so for a long route choose the part where you expect no signal.
 
 **Twenty friends for a birthday week.** Make one link for the group chat, with an end date. Everyone types a name and
 joins, as someone who can tick places off, write notes and say where to meet. Give two or three people **Can edit**. Set
-who sleeps in which house, and each person's distances start at their own door. **Meet here** puts a pin on everyone's
+who sleeps in which house, and each person's distances start at their own door. **Share where to meet** puts a pin on everyone's
 map for a few hours.
 
 ## You were invited?

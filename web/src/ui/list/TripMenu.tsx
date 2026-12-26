@@ -1,5 +1,5 @@
-// The trip's other screens, behind one button in the list's heading: where I stay, trip info, people, meeting points, the
-// history or (owners) the settings, and the way to the other trips.
+// The trip's other screens, behind one button in the list's heading: what is needed on the way (where I stay, trip info,
+// where to meet), then the people and the history or (owners) the settings, and the way to the other trips.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { SNAP, isWide } from "../../lib/layout";
@@ -28,6 +28,7 @@ export function TripMenu() {
   const role = useApp((s) => s.role);
   const canNote = useMayNote();
   const canEdit = useMayEdit();
+  const info = useApp((s) => !!s.brief?.text);
   const homeId = useApp((s) => s.homeId);
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
@@ -116,9 +117,11 @@ export function TripMenu() {
             if (!hasStart()) s().toast(t("Nobody has added where you stay yet."));
           }
         })}
-        {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
-        {group && !visiting && canNote && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
-        {item("menuPeople", "people", t("People"), () => s().openPeople("list"))}
+        {/* (nothing written, and nothing they could write: an empty page) */}
+        {(canEdit || info) && item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
+        {group && !visiting && canNote && item("meetBtn", "pin", t("Share where to meet"), () => s().openMeet(null))}
+        <hr />
+        {item("menuPeople", "people", t("People"), () => s().openPeople())}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner &&
           item(

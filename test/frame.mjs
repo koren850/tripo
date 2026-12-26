@@ -125,8 +125,32 @@ const box = (s) =>
     ).getBoundingClientRect();
     return { top, bottom, left, right, width, height };
   }, s);
-const [live, menu] = [await box(".sheethead .livedot"), await box("#menuBtn")];
-ok("“Live” stands in the row of the title", live.top >= menu.top && live.bottom <= menu.bottom, JSON.stringify(live));
+await d.live();
+const clipped = () => d.p.evaluate(() => getComputedStyle(document.querySelector(".livedot")).clipPath !== "none");
+ok(
+  "all is well and nobody else is there: nothing to see, and a screen reader hears “Live”",
+  (await clipped()) && (await d.p.locator(".sheethead [role=status].livedot").textContent()) === "Live",
+);
+const other = await open(t, "ben");
+await other.live();
+await d.click("#menuPeople"); // (only there the server says who is online)
+ok(
+  "who else is there is said",
+  (await d.says(".livedot", "Ben online")) && !(await clipped()),
+  await d.p.evaluate(() => document.querySelector(".livedot")?.outerHTML || ""),
+);
+const [live, back, title] = [await box(".sheethead .livedot"), await box("#back"), await box("#adminTitle")];
+ok(
+  "in the row of the title, beside it",
+  live.top >= back.top && live.bottom <= back.bottom && live.left >= back.right && title.left - live.right < 20,
+  JSON.stringify([live, title]),
+);
+await d.toList();
+await d.p.context().setOffline(true);
+ok("“Offline” is always shown", (await d.says(".livedot", "Offline")) && !(await clipped()));
+await d.p.context().setOffline(false);
+await d.live();
+await other.ctx.close();
 ok("no empty row over it", (await box("#sheethead")).top - (await box("#sheet")).top < 2);
 const over = ["#sOpen", "#fOpen", "#zoomIn", "#zoomOut", "#locBtn", "#addBtn"];
 const boxes = await Promise.all(over.map(box));

@@ -48,8 +48,7 @@ const dialog = async (d, re) => {
 /** People, from the trip's list. */
 const people = async (d) => {
   await d.toList();
-  await d.click("#tripBtn2");
-  await d.click("#peopleBtn");
+  await d.click("#menuPeople");
   await d.has(".people");
 };
 const lands = (d) => until(() => new URL(d.p.url()).pathname === `/${trip.slug}/`);

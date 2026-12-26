@@ -4,9 +4,19 @@
 .people .prow {
   border: 1px solid var(--line);
   border-radius: var(--r-2);
-  padding: 0 var(--s-3) var(--s-2); /* (its first line is 44px high, to press) */
+  padding: 0 var(--s-3); /* (its first line is 44px high, to press) */
   margin: var(--s-2) 0;
   background: var(--panel);
+}
+.people .prow:not(.ptop) > :last-child:not(.phead) {
+  margin-bottom: var(--s-2);
+}
+.people .prow.ptop {
+  min-height: 44px;
+  padding-block: var(--s-2);
+}
+.people .prow.ptop > * {
+  margin: 0;
 }
 .ptop {
   display: flex;
@@ -132,6 +142,56 @@
   cursor: pointer;
   min-height: 44px;
   align-content: center;
+}
+
+.people #findPerson {
+  width: 100%;
+}
+#allPeople {
+  width: 100%;
+}
+/* you: one card, with your row in it (You.tsx) */
+.you {
+  margin: var(--s-1) 0 var(--s-4);
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--panel);
+}
+.people .you h3 {
+  margin: var(--s-3) 0 0;
+}
+.people .you > h3:first-child {
+  margin: 0;
+}
+.people .you .prow {
+  margin: 0;
+  padding-inline: 0;
+  border: 0;
+}
+.people .you .langsel {
+  margin-bottom: 0;
+}
+/* each thing to do beside its button; what opens (a code, a question) has the whole width */
+.thisdevice {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--s-3);
+}
+.thisdevice > * {
+  grid-column: 1 / -1;
+}
+.thisdevice > :is(h3, p.small) {
+  grid-column: 1;
+}
+.thisdevice > .btn {
+  grid-column: 2;
+  max-width: 11rem;
+  margin: var(--s-2) 0 0;
+}
+#showCode {
+  grid-row: 1 / span 2;
 }
 
 /* inviting, on top of the people */

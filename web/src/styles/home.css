@@ -172,8 +172,7 @@
   margin: var(--s-4) 0 var(--s-1);
 }
 .homepage a.btn,
-.admin a.btn,
-.brief ~ .row a.btn {
+.admin a.btn {
   color: var(--ink);
   text-decoration: none;
 }

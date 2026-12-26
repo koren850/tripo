@@ -99,13 +99,17 @@ for (const [code, { strings }] of languages) {
     } else await sleep(60);
     bad.push(...(await wide(A)).map((x) => `${screen}: ${x}`));
   };
-  await A.click("#tripBtn2");
+  await A.click("#menuPeople");
   await A.click(`#sheet .langsel button[lang="${code}"]`);
   const there = await A.says("#sheet", strings.Language);
-  await look("1-trip-info");
-  await A.click("#peopleBtn");
-  await A.has(".prow");
-  await look("2-people");
+  await A.has(".people .pon");
+  await look("1-people");
+  await A.toList();
+  await A.click("#menuBtn");
+  await look("menu");
+  await A.click("#tripBtn2");
+  await A.has("#briefView");
+  await look("2-trip-info");
   await A.toList();
   await look("3-list");
   await A.click("#fOpen");
@@ -124,6 +128,7 @@ for (const [code, { strings }] of languages) {
   await A.click("#back");
   await A.click("#at-history");
   await A.has(".arow");
+  await A.click("#actFilter");
   await look("8-history");
   await A.toList();
   ok(`${code}: every screen of a trip fits`, there && !bad.length, bad.join(" · "));
@@ -135,7 +140,7 @@ for (const [code, { strings }] of languages) {
   await A.ctx.setOffline(true);
   await A.p.reload();
   await A.loaded();
-  await A.click("#tripBtn2");
+  await A.click("#menuPeople");
   ok(`${code}: also after a new start without a connection`, await A.says("#sheet", strings.Language));
   await A.ctx.setOffline(false);
 }

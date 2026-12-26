@@ -30,7 +30,7 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
   trip only if you trust the people in all of them. Otherwise leave it at the trips it made, or let an owner connect an
   assistant to one trip alone.
 
-| May | Owner | Can edit | Can join in | Can only view | Assistant |
+| May | Owner | Can edit | Can mark and write notes | Can only view | Assistant |
 |---|---|---|---|---|---|
 | Add and change places | yes | yes | done and notes | no | yes |
 | Delete a place, or bring one back | yes | no | no | no | if allowed |
