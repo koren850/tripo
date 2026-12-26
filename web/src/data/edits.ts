@@ -23,8 +23,10 @@ export function closedNow(): boolean {
   else return false;
   return true;
 }
-/** The version the text of an edit started from; undefined when it changes no guarded text (outbox.ts). */
+/** The version the text of an edit started from; undefined when it changes no guarded text (outbox.ts). A delete that is taken
+ *  back keeps it for the edits after it: when the delete is refused, that is what they started from. */
 function baseOf(edit: Edit, changed: boolean): number | undefined {
+  if (edit.kind === "restore") return docOf(edit.col, edit.id)?.version;
   if (!box.guards(edit).length) return undefined;
   if (changed) return box.CHANGED;
   // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).

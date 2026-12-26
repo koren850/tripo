@@ -491,6 +491,31 @@ test("a new place whose answer was lost: notes that someone else wrote on it sin
   );
 });
 
+test("a delete is refused that was taken back: the note written after that doesn't go over someone else's", async () => {
+  for (const theirs of [true, false]) {
+    const { w, anna, tab, notes } = await setup();
+    anna.role = "editor"; // who deletes only what they added
+    w.broadcast({ type: "people" });
+    await w.run(5000);
+    const place = tab.place("cafe");
+    anna.broken = true; // so the delete is on its way for a while
+    tab.app.db.deletePlace("cafe");
+    await w.run(500);
+    tab.app.db.undoDelete("cafe", place);
+    await w.run(500);
+    tab.app.db.patchPlace("cafe", { notes: "mine" });
+    if (theirs) w.write("cem", "patch", "places", "cafe", { notes: "theirs" });
+    await w.run(500);
+    anna.broken = false;
+    await w.run(90_000);
+    assert.deepEqual([notes(), waiting(anna)], [theirs ? "theirs" : "mine", []]);
+    assert.deepEqual(
+      refused(anna).map((x) => [x.error, x.body.notes]),
+      theirs ? [["conflict", "mine"]] : [],
+    );
+  }
+});
+
 test("a trip archived, or a role taken away, for a moment only: an edit is refused only while the phone itself knows of it", async () => {
   const off = {
     archive: ({ w }) => w.status("archived"),
