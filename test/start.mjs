@@ -296,7 +296,7 @@ const cookies = (jar) =>
   ok("one that takes longer: “Saving…”", await F.says(".syncdot.warn", "Saving…"));
   ok(
     "one that the server doesn't take: where it is meanwhile",
-    await F.says(".syncdot.warn", "Can’t reach the server. Saved on this device.", 12_000),
+    await F.says(".syncdot.warn", "No answer: will sync", 12_000),
     await said(),
   );
   ok(

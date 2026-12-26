@@ -634,7 +634,7 @@ ok(
   "a deleted trip: the phone says so, and that a change was not sent",
   await A.until(
     () =>
-      /was deleted/.test(document.querySelector(".signedout")?.textContent || "") &&
+      /is deleted/.test(document.querySelector(".signedout")?.textContent || "") &&
       /1 change was not sent/.test(document.querySelector(".signedout")?.textContent || ""),
     undefined,
     40_000,
