@@ -77,7 +77,7 @@ It then opens like an app.
 ### Find something
 - **A word:** the magnifying glass, then for example *coffee* or *view*.
 - **A kind:** the row at the top: **Food**, **Sights**, **Wishlist**, **Book ahead**.
-- **A filter:** the funnel. **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
+- **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
   **Clear filters** shows everything again.
 - **A day:** as soon as a place has one ([how](#the-day-a-booking-photos)), the days stand above the list. Press one, and the
   list and the map show only what is planned for it, by time, after the place where you sleep that night. **All** shows
@@ -149,7 +149,7 @@ connection.
 
 ### Take the trip with you
 Places and photos are kept on the phone by themselves. The map is not:
-1. **On Wi-Fi, before you leave,** press **Save map offline** on the map. (On an iPhone do it in the app from the home screen:
+1. **On Wi-Fi, before you leave,** press **Save map offline** on the map, or later **⋯** → **Offline map**. (On an iPhone do it in the app from the home screen:
    that one keeps its own copy.)
 2. Press **Save**, and keep the app open until the button shows a tick.
 3. Try it: turn on airplane mode, and open the app.

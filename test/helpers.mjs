@@ -142,7 +142,13 @@ function pageOf(p, who) {
     /** The ids of the places in the list, in order. */
     cards: () =>
       p.evaluate(() => [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id)),
-    loaded: (n = 100, ms = 60_000) => d.until((n) => document.querySelectorAll("#scroll .card").length >= n, n, ms),
+    /** Until the list has that many cards, and all of its portions are drawn (web/src/ui/list/Cards.tsx). */
+    loaded: (n = 100, ms = 60_000) =>
+      d.until(
+        (n) => document.querySelectorAll("#scroll .card").length >= n && !document.querySelector("#scroll [data-gap]"),
+        n,
+        ms,
+      ),
     live: () => d.has(".livedot.on", 30_000),
     /** From the list; a done place waits folded at its end. Found and pressed in one step: between two, a change that was
      *  made while the page was closed can arrive and fold the place away. */
@@ -163,6 +169,7 @@ function pageOf(p, who) {
         await d.back();
         await sleep(50);
       }
+      await d.gone("#scroll [data-gap]", 10_000); // (what was on the screen is there at once, the rest a moment later)
     },
     toast: () => d.text("#toast"),
     /** Until a message with this text has been shown, also one that is gone again: they stay for 4 to 10 s. Each counts once. */
@@ -539,9 +546,19 @@ export const savedMapFiles = (d) =>
     }
     return out;
   }, d.trip.id);
+/** Open the panel of the offline map: with the button on the map, or from the menu once that is gone. */
+export async function openMapPanel(d) {
+  if (await d.count("#offPanel")) return;
+  const pressed = await d.until(() => {
+    const button = /** @type {any} */ (document.querySelector("#offBtn, #offItem"));
+    button?.click();
+    return !!button;
+  });
+  if (!pressed || !(await d.has("#offPanel"))) throw new Error(`${d.who}: no way to the offline map at ${d.p.url()}`);
+}
 /** Save the map with the app's own button. */
 export async function saveMap(d) {
-  if (!(await d.count("#offPanel"))) await d.click("#offBtn");
+  await openMapPanel(d);
   await d.click("#mapSave");
   return (await d.has("#mapRemove", 120_000)) && d.gone("#mapStop", 120_000);
 }
