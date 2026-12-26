@@ -8,7 +8,6 @@ import {
   forWho,
   byAssistant,
   isStay,
-  linksOf,
   niceDate,
   safeUrl,
   stayLabel,
@@ -34,7 +33,7 @@ import { Gallery } from "./Gallery";
 import { Names } from "./Names";
 import { Notes } from "./Notes";
 import { HoursBlock, OpenNow } from "./Open";
-import { Address, EditRow, ReviewsLink, TextBlock } from "./parts";
+import { Address, EditRow, Links, ReviewsLink, TextBlock } from "./parts";
 import { RatingCrowd } from "./RatingCrowd";
 import { StayBody } from "./StayBody";
 import { Words } from "./Words";
@@ -249,25 +248,6 @@ function VegLine({ p }: { p: Place }) {
   return (
     <div className={`vegline v-${p.veg}`}>
       <Icon n="leaf" size={16} /> <span>{text()}</span>
-    </div>
-  );
-}
-
-/** The place's links, each opening in a new tab. */
-function Links({ p }: { p: Place }) {
-  const t = useT();
-  const links = linksOf(p);
-  if (!links.length) return null;
-  return (
-    <div className="block">
-      <h3>{t("Links")}</h3>
-      <div className="reels">
-        {links.map((link, i) => (
-          <a key={i} href={link.url} target="_blank" rel="noopener noreferrer">
-            <bdi>{link.title}</bdi> ↗
-          </a>
-        ))}
-      </div>
     </div>
   );
 }

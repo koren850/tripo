@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
-import { byAssistant, gmapsUrl, type Place } from "../../lib/places";
+import { byAssistant, gmapsUrl, linksOf, type Place } from "../../lib/places";
 import { isVisitor, nameOf, useGroup, useMayDelete } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
 import { useBackStep } from "../../lib/nav";
@@ -59,6 +59,25 @@ export function Address({ p, children }: { p: Place; children?: ReactNode }) {
     </div>
   );
 }
+/** The place's links, each opening in a new tab. */
+export function Links({ p }: { p: Place }) {
+  const t = useT();
+  const links = linksOf(p);
+  if (!links.length) return null;
+  return (
+    <div className="block">
+      <h3>{t("Links")}</h3>
+      <div className="reels">
+        {links.map((link, i) => (
+          <a key={i} href={link.url} target="_blank" rel="noopener noreferrer">
+            <bdi>{link.title}</bdi> ↗
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** History and delete, at the end of the page. (Edit is in its heading.) */
 export function EditRow({ id, p }: { id: string; p: Place }) {
   const t = useT();

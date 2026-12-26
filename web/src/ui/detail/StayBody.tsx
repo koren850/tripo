@@ -11,7 +11,7 @@ import { Actions } from "./Actions";
 import { Gallery } from "./Gallery";
 import { Notes } from "./Notes";
 import { keepRanges } from "./Open";
-import { Address, EditRow, TextBlock } from "./parts";
+import { Address, EditRow, Links, TextBlock } from "./parts";
 import { Words } from "./Words";
 
 /** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
@@ -68,6 +68,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
       )}
       {field(p, "tips") && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
       <Address p={p} />
+      <Links p={p} />
       <Notes key={`notes ${id}`} id={id} p={p} />
       <EditRow id={id} p={p} />
     </>

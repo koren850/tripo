@@ -1,0 +1,32 @@
+// A place's page where it was easy to lose something or to be told something wrong: the links of a stay, a question left
+// open, a booking without its tick, opening hours that were changed by hand.   test/local.sh place-edges
+import { done, get, must, ok, open, sampleTrip } from "./helpers.mjs";
+
+const t = await sampleTrip();
+const put = async (id, d) =>
+  must(await t.api(t.owner, "PUT", `doc/places/${id}`, { cat: "food", lat: 38.7111, lng: -9.1367, order: 1, ...d }));
+await put("e-stay", {
+  name: "Edge Flat",
+  cat: "stay",
+  links: [{ url: "https://flat.example/1", title: "The listing" }],
+});
+await put("e-one", { name: "Edge One" });
+await put("e-two", { name: "Edge Two" });
+const A = await open(t);
+const { p } = A;
+await A.live();
+const place = async (id) => (await get(t, "places", id)).data;
+const save = async () => {
+  await A.click('#f button[type="submit"]');
+  await A.has(".dtitle");
+};
+/** Open a place by its link, as from a chat. */
+const byLink = async (id, name) => {
+  await p.evaluate((x) => (location.hash = `#place/${x}`), id);
+  if (!(await A.says(".dtitle", name))) throw new Error(`${name} didn't open: ${await A.text(".dtitle")}`);
+};
+
+await byLink("e-stay", "Edge Flat");
+ok("the links of a stay are on its page", await A.has('#scroll a[href="https://flat.example/1"]', 3000));
+
+await done();
