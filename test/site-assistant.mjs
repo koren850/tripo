@@ -50,8 +50,11 @@ ok("a trip from one call", !made.isError, made.isError ? made.text : "");
 await H.p.reload();
 ok("the assistant says what it did", await H.says("#siteAssistant li", "1 trip made"));
 await shot(H, "3-made");
+await H.click('.adminnav a[href="/#host/trips"]');
+await H.has(".tlines");
+if (await H.count("#findTrip")) await H.p.fill("#findTrip", "Lisbon with friends"); // (when other tests have made many trips)
+ok("it is among the admin's trips", await H.says(".tlines", "Lisbon with friends"));
 await H.click('.adminnav a[href="/#host"]');
-ok("it is among the admin's trips", await H.says(".adminpart .tlines", "Lisbon with friends"));
 ok("the log too", await H.says(".loglines", "An assistant made a trip"));
 await H.click('.adminnav a[href="/#host/access"]');
 
