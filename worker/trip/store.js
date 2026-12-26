@@ -165,11 +165,12 @@ function refusal(db, { actor, col, id, mode, sent, baseVersion, config, row, pre
     : null;
 }
 /** Whether this person added the place, and if it is deleted, deleted it themselves. The history says so: the place's own
- *  `by` is a field that anyone who edits can write. @param {DB} db */
+ *  `by` is a field that anyone who edits can write. Rows without a version are of the time before an import: that place had
+ *  the same id, but is another one. @param {DB} db */
 function isTheirs(db, actor, id, deleted) {
   const lastWho = (action) =>
     db.all(
-      "SELECT who_id FROM activity WHERE col = 'places' AND doc_id = ? AND action = ? ORDER BY id DESC LIMIT 1",
+      "SELECT who_id FROM activity WHERE col = 'places' AND doc_id = ? AND action = ? AND version IS NOT NULL ORDER BY id DESC LIMIT 1",
       id,
       action,
     )[0]?.who_id;
