@@ -1,7 +1,9 @@
 # Ready-made translations
 
-The app speaks English. A trip can add any other language, and these files save the work for fourteen of them:
-what a trip hasn't translated itself, the app takes from here. Each phone fetches only the file of its own language, and keeps it for use offline.
+The app speaks English and the fourteen languages of these files: everyone chooses theirs, in every trip. A trip can add
+these and any other language as its own, to have its places translated too, or other words for the app: what a trip
+hasn't translated itself, the app takes from here. Each phone fetches only the file of its own language, and keeps it
+for use offline.
 
 | File | Language | State |
 |---|---|---|
@@ -23,14 +25,14 @@ what a trip hasn't translated itself, the app takes from here. Each phone fetche
 If you speak one of them, reading it through and sending corrections is a real help
 ([CONTRIBUTING.md](../CONTRIBUTING.md)). Say in the pull request what you read, and change the state above.
 
-**Use one.** Add the language to the trip (Settings → Languages → Add): that is all. What you translate there goes before
+**Use one.** Choose it under **People**: that is all. For places in that language too, add it to the trip (Settings →
+Languages → Add). What you translate there goes before
 these texts. A trip can also have its own copy of them, to be independent of later changes here. That needs an assistant that may change settings and translations
 ([docs/OPERATIONS.md](../docs/OPERATIONS.md#an-assistant-claude)), whose address you save in a file outside this folder:
 ```sh
 node scripts/translations.mjs --batch sk > /tmp/sk-jobs.json
 node scripts/mcp.mjs https://<your site> ~/lisbon-token --batch /tmp/sk-jobs.json
 ```
-Each person then chooses the language under **People**.
 
 **After a change of the app's texts:**
 ```sh

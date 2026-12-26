@@ -41,7 +41,11 @@ function LanguageList({
   }, [langs]);
   return (
     <div className="langs form">
-      <p className="small">{t("Each person chooses one of these under People.")}</p>
+      <p className="small">
+        {t(
+          "Everyone can use the app in their own language. In one you add here, names and notes can be translated too.",
+        )}
+      </p>
       <h3>{t("On this trip")}</h3>
       <ul className="langlist" id="langsHere">
         {langs.map(({ code, name }) => (

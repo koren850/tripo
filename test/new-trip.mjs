@@ -1,19 +1,6 @@
 // A new, empty trip works with no code changes, set up only through its connector: settings, a language, a place, then a
 // template, place fields, a dated stay and the map for trails.   test/local.sh new-trip
-import {
-  BASE,
-  addPerson,
-  device,
-  done,
-  emptyTrip,
-  invite,
-  mapDrawn,
-  must,
-  ok,
-  open,
-  press,
-  theHost,
-} from "./helpers.mjs";
+import { BASE, addPerson, device, done, emptyTrip, invite, mapDrawn, must, ok, open, theHost } from "./helpers.mjs";
 import { BRAND } from "../lib/brand.js";
 
 // made by the host with no settings at all
@@ -65,18 +52,20 @@ await D.toList();
 await D.click("#menuPeople");
 await D.has("#showCode");
 ok("somebody alone in a trip reads about nobody else", !(await D.texts(".people h3")).includes("The others"));
-ok("no language picker while the trip is English only", !(await D.count(".langsel")));
-{
-  const reads = await device({ locale: "he-IL" });
-  await press(reads, must(await t.api(t.owner, "POST", "people", { name: "Hila", role: "member" })).join);
-  await reads.click("#menuBtn");
-  ok("one language: none in the menu", !(await reads.count("#langBtn")));
-  await reads.click("#menuPeople");
-  ok("somebody with a browser in Hebrew reads that it can be added", await reads.says("#langHint", "עברית"));
-  await reads.ctx.close();
-  ok("nobody else does", !(await D.count("#langHint")));
-}
+ok(
+  "a trip in English only: the others are one press away",
+  (await D.texts(".langsel button")).join() === "English,More languages" && !(await D.count("#langHint")),
+);
+await D.click("#moreLangs");
+ok("which shows all that come with the app", (await D.count(".langsel button[lang]")) === 15);
+ok(
+  "and the keyboard is on the language in use",
+  await D.until(() => document.activeElement?.matches('.langsel [lang="en"][aria-pressed="true"]')),
+);
 await D.toList();
+await D.click("#menuBtn");
+ok("the menu of an English phone doesn't speak of languages", !(await D.count("#langBtn")));
+await D.p.keyboard.press("Escape");
 const intro = await mcp("get_instructions");
 ok(
   "the connector's instructions name this trip's people and no other trip",
@@ -160,7 +149,7 @@ ok(
 );
 await D.click("#menuPeople");
 await D.has(".langsel");
-ok("People offers the trip's languages", (await D.texts(".langsel button")).join() === "English,Italiano");
+ok("People offers the trip's languages", (await D.texts(".langsel button[lang]")).join() === "English,Italiano");
 
 // 4. Italian
 await D.clickText(".langsel button", /Italiano/);

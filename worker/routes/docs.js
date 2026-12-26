@@ -6,7 +6,6 @@ import { isLangCode } from "../../lib/shared.js";
 import { answer } from "../http.js";
 import { getMeta } from "../trip/db.js";
 import { langOf, passkeyNeed } from "../trip/people.js";
-import { read } from "../trip/store.js";
 
 const wholeNumber = (text) => (/^\d{1,15}$/.test(text || "") ? Number(text) : 0);
 
@@ -33,20 +32,19 @@ function docs(req, { db, actor, now }) {
   const roster = db.all(
     "SELECT id, name FROM people WHERE revoked_at IS NULL AND role != 'assistant' ORDER BY created_at, id",
   );
-  const ownLang = read(db, "i18n", saved) ? saved : "en"; // a language the trip no longer has → English
   const passkey = passkeyNeed(db, actor, now);
   // the app speaks of assistants only when one can read along
   const hasAssistant =
     db.all("SELECT 1 FROM people WHERE role = 'assistant' AND token_hash IS NOT NULL AND revoked_at IS NULL LIMIT 1")
       .length > 0;
-  const langs = [query.get("lang"), ownLang];
+  const langs = [query.get("lang"), saved];
   return answer({
     epoch,
     seq: Number(getMeta(db, "seq")) || 0,
     me: { id: actor.id, name: actor.name, role: actor.role, ...(passkey ? { passkey } : {}) },
     roster,
     ...(hasAssistant ? { assistant: true } : {}),
-    lang: ownLang,
+    lang: saved, // the trip may not have it: then the app has texts for it, or shows English
     status: getMeta(db, "status"),
     ...(getMeta(db, "importing") ? { importing: true } : {}),
     docs: rows.map((row) => {

@@ -388,8 +388,8 @@ test("people who joined or changed their name while the phone was closed are kno
   await ctx.close();
 });
 
-test("a person whose language the trip doesn't have: English, and the trip is fetched whole only once", async () => {
-  const who = ok(await A.api(A.owner, "POST", "people", { name: "Noa", role: "editor", lang: "he" }));
+test("a person in a language there are no texts for: English, and the trip is fetched whole only once", async () => {
+  const who = ok(await A.api(A.owner, "POST", "people", { name: "Noa", role: "editor", lang: "eo" }));
   const ctx = await device();
   const asked = [];
   ctx.on("request", (r) => {
@@ -410,9 +410,9 @@ test("a person whose language the trip doesn't have: English, and the trip is fe
     "ltr",
   ]);
   // Once the trip has it, the phone follows.
-  ok(await A.api(A.owner, "POST", "admin/strings", { lang: "he", name: "עברית", strings: { Places: "מקומות" } }));
+  ok(await A.api(A.owner, "POST", "admin/strings", { lang: "eo", name: "Esperanto", strings: { Places: "Lokoj" } }));
   await page.reload();
-  await until("the person's language", () => page.evaluate(() => document.documentElement.lang === "he"));
+  await until("the person's language", () => page.evaluate(() => document.documentElement.lang === "eo"));
   await ctx.close();
 });
 

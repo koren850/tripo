@@ -240,8 +240,8 @@ ok(
 await Z.click("#menuPeople");
 await Z.has("#showCode");
 ok(
-  "a trip in one language has no heading “Language”",
-  !(await Z.texts("#scroll h3")).includes("Language"),
+  "a trip in one language: the app's others are under “Language”",
+  (await Z.texts("#scroll h3")).includes("Language"),
   (await Z.texts("#scroll h3")).join(),
 );
 await Z.ctx.close();

@@ -5,7 +5,7 @@ import { cookieName, fail } from "../lib/schema.js";
 import { deviceSession } from "./auth.js";
 import { readForm } from "./http.js";
 import { COOKIES_BLOCKED, NAME_PROBLEMS, joinPage, keepsNoCookies, visitorLang } from "./join-page.js";
-import { packOf } from "./packs.js";
+import { packCodes, packOf } from "./packs.js";
 import { newToken, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
 import { liveInvite } from "./trip/invites.js";
 import { OWNER_MS, addPerson, isHost, personOf } from "./trip/people.js";
@@ -77,8 +77,11 @@ async function accept(visit) {
     hasOnce ? await secretFrom(`${secret} ${once}`) : undefined,
   );
 
+  const readyMade = await packCodes(visit.env);
+
   // From here nothing waits: the invitation is read again and used in one transaction.
-  const used = db.tx(() => useInvite(db, req, { inviteHash, sessionHash, here, name, now }));
+  const lang = visitorLang(db, req, readyMade);
+  const used = db.tx(() => useInvite(db, req, { inviteHash, sessionHash, here, name, lang, now }));
   switch (used.outcome) {
     case "dead":
       return deadLink(visit);
@@ -99,9 +102,10 @@ async function accept(visit) {
  * @param {Visit} visit @param {"invite" | "full" | "dead"} kind
  * @param {{invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} [o] what joinPage() takes
  */
-async function show({ req, db, env, tripId }, kind, o = {}) {
-  const isTranslated = db && o.known !== false;
-  return joinPage(req, db, kind, { ...o, tripId }, isTranslated ? await packOf(env, visitorLang(db, req)) : {});
+async function show({ req, db, env, tripId }, kind, { known = true, ...o } = {}) {
+  const trip = known ? db : null;
+  const lang = visitorLang(trip, req, await packCodes(env));
+  return joinPage(req, trip, kind, { ...o, tripId, lang, ready: await packOf(env, lang) });
 }
 /**
  * The link doesn't work, or not any more. People open it in their chat again, as if it were the trip's address: on a
@@ -133,10 +137,11 @@ const toTrip = (tripId, cookie) =>
  * - "again": show the page with the button once more. problem: what is wrong with the name.
  * - "full": no more devices for this person. "dead": the invitation doesn't work any more.
  * @param {DB} db @param {Request} req
- * @param {{inviteHash: string, sessionHash: string, here: SignedIn | null, name: unknown, now: number}} o
+ * @param {{inviteHash: string, sessionHash: string, here: SignedIn | null, name: unknown, lang: string, now: number}} o
+ *   lang: the one the page spoke
  * @returns {{outcome: "in" | "already" | "again" | "full" | "dead", ended?: string[], invite?: Invite, problem?: string}}
  */
-function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
+function useInvite(db, req, { inviteHash, sessionHash, here, name, lang, now }) {
   const invite = liveInvite(db, inviteHash, now);
   const sessionOfThisForm = /** @type {any} */ (db.all("SELECT id FROM sessions WHERE token_hash = ?", sessionHash)[0]);
   // The form was sent before, and the device is signed in with it: the answer is the same again.
@@ -147,7 +152,6 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
   const isForSomeone = !!invite.person_id;
   if (here && isInAlready(invite, here)) return { outcome: "already" };
 
-  const lang = visitorLang(db, req);
   const person = isForSomeone
     ? personOf(db, invite.person_id)
     : addPerson(db, { by: { id: "", name: "" }, now, name, role: invite.role, lang, action: "joined" });

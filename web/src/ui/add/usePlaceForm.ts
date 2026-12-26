@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { listAgain, useApp } from "../../data/store";
 import { closedNow, db, saySaved } from "../../data/sync";
-import { lang, useT } from "../../i18n";
+import { textLang, useT } from "../../i18n";
 import type { Place } from "../../lib/places";
 import { mayEdit, useRoster } from "../../lib/roster";
 import { firstProblem, inputOf, type DateField, type Problem } from "./check";
@@ -45,13 +45,14 @@ function useStart(id: string | null) {
   if (!start.current) {
     const { places, formCat, formName: sought, cat, filters } = useApp.getState();
     const draft = draftOf<Values>(id);
+    const place =
+      draft?.start || (id ? { ...places.get(id)! } : blankPlace(formCat, sought ? "" : cat, sought, filters.day));
     start.current = {
       draft,
-      place:
-        draft?.start || (id ? { ...places.get(id)! } : blankPlace(formCat, sought ? "" : cat, sought, filters.day)),
+      place,
       // The language of the texts in the form: that of its draft, or of the app when it was opened. Another one chosen since
       // (also on another device) must not turn what is here into a translation, or a translation into the original.
-      language: draft?.lang || lang(),
+      language: draft?.lang || textLang(languageOf(place)),
     };
   }
   return start.current;

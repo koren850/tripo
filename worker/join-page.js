@@ -80,7 +80,7 @@ const SET_TEST_COOKIE = `${TEST_COOKIE}=1; Max-Age=86400; Path=/join; Secure; Ht
  */
 export const keepsNoCookies = (req, form) => !!form?.get(TEST_FIELD) && !readCookie(req, TEST_COOKIE);
 
-/** The languages a server-made page can speak: English and the trip's own. */
+/** The languages of a trip: English and its own. */
 const tripLangs = (db) => [
   "en",
   ...db
@@ -89,13 +89,11 @@ const tripLangs = (db) => [
     .filter((lang) => isLangCode(lang) && lang !== "en"),
 ];
 /**
- * The best of them for this visitor.
- * @param {DB} db @param {Request} req
+ * The best language for this visitor: one of the trip's, or one that comes with the app.
+ * @param {DB | null} db null: nothing of a trip counts @param {Request} req @param {string[]} readyMade the app's codes
  */
-export function visitorLang(db, req) {
-  const header = req.headers.get("Accept-Language") || "";
-  return acceptedLangs(header).length ? bestLang(header, tripLangs(db)) : "en";
-}
+export const visitorLang = (db, req, readyMade) =>
+  bestLang(req.headers.get("Accept-Language"), [...(db ? tripLangs(db) : ["en"]), ...readyMade]);
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 /** What a document of the trip holds, {} when there is none. */
@@ -107,7 +105,7 @@ const docData = (db, col, id) =>
 
 /** Texts in a language, ready for HTML: t(English, {name: value}). First the trip's own words, then the app's ready-made. */
 function translator(db, lang, ready) {
-  const own = lang === "en" ? {} : docData(db, "i18n", lang).strings || {};
+  const own = lang === "en" || !db ? {} : docData(db, "i18n", lang).strings || {};
   return (english, values = {}) => {
     const text = (Object.hasOwn(own, english) && own[english]) || ready[english] || english;
     return escapeHtml(text).replace(/\{(\w+)\}/g, (placeholder, key) =>
@@ -192,13 +190,12 @@ function isLatin(lang) {
 
 /**
  * kind: "invite" (with the button), "full" or "dead". A dead link says the same whatever the reason; only one that was
- * once real (known) speaks the trip's languages, so an address tells nobody whether a trip exists.
+ * once real gets the trip (db), and with it the trip's own languages and words, so an address tells nobody whether a trip exists.
  * @param {Request} req @param {DB | null} db @param {"invite" | "full" | "dead"} kind
- * @param {{tripId: string, invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} o
- * @param {Record<string, string>} [ready] the app's ready-made texts in the visitor's language
+ * @param {{tripId: string, lang: string, ready: Record<string, string>, invite?: Invite, problem?: string, typed?: unknown}} o
+ *   lang: the visitor's language (visitorLang); ready: the app's ready-made texts in it
  */
-export function joinPage(req, db, kind, { tripId, invite, known = true, problem, typed }, ready = {}) {
-  const lang = db && known ? visitorLang(db, req) : "en";
+export function joinPage(req, db, kind, { tripId, lang, ready, invite, problem, typed }) {
   const t = translator(db, lang, ready);
   const bodies = {
     invite: () => inviteBody(db, lang, t, { locale: localeOf(req, lang), invite, problem, typed, tripId }),

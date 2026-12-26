@@ -107,8 +107,12 @@ It then opens like an app.
 <p align="center"><sub>One place</sub></p>
 
 ### Your language
-When the trip has more than one language, press the globe in **⋯**, or choose yours at the top of **People**. It follows you to all your devices. Is
-it missing? An owner adds it with one press ([how](HOW-TO.md#languages)): fourteen come with the app, besides English.
+The app speaks fifteen languages, in every trip. The invitation comes in the language of your browser, and so does the app
+from then on. For another one, press the globe in **⋯**, or go to **⋯** → **People**: it is at the top, with the others
+behind **More languages**. It follows you to all your devices.
+
+What people wrote stays in the language they wrote it in. An owner can add a language to the trip
+([how](HOW-TO.md#languages)): then names and notes can be translated too, and each person sees them in their own.
 
 <p align="center">
   <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner has added Hebrew, and below it are the languages that are ready to add. A friend chooses Hebrew. Then the list of places is in Hebrew and runs from right to left">

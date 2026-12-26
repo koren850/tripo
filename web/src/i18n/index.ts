@@ -11,7 +11,7 @@ import { hasPack, newPack, savedPack } from "./packs";
 import { TR_FIELDS, isLangCode, isRtl, ownName } from "../../../lib/shared.js";
 export { ownName };
 
-/** "en", or a language this trip has: two letters, some with a region ("pt-BR"). */
+/** "en", a language this trip has, or one that comes with the app: two letters, some with a region ("pt-BR"). */
 export type Lang = string;
 /** name: the language in itself, "Português". */
 export type LangInfo = { code: string; name: string };
@@ -170,7 +170,7 @@ export function bootLang(): Lang {
 /** The language they would rather read: the one chosen on this phone, else the browser's. */
 export const wishedLang = (): Lang => deviceLang() ?? browserLang();
 /** The first of the browser's languages that the app has texts for; English is one of them. */
-function browserLang(): Lang {
+export function browserLang(): Lang {
   for (const wanted of navigator.languages || []) {
     const [code] = wanted.toLowerCase().split("-"); // "he-IL" → "he"
     if (code === "en" || hasPack(code)) return code;
@@ -179,6 +179,10 @@ function browserLang(): Lang {
 }
 
 /* ---------- the texts of places ---------- */
+/** The language that what is written now is saved in: the current one, if the trip has it. In one that only comes with the
+ *  app nobody could see a translation, so it is the text itself that is changed. original: the language of that text. */
+export const textLang = (original: Lang = "en"): Lang =>
+  useApp.getState().langs.some((l) => l.code === current) ? current : original;
 /** A place, or the brief. */
 type WithTexts = Record<string, unknown> | null | undefined;
 type TextField = (typeof TR_FIELDS)[number];

@@ -150,7 +150,7 @@ const speaks = async (t, lang) => {
 ok("the language chosen on the home page is that of a trip that has it", await speaks(soon, "sk"));
 ok("“How it works” isn't told again in another trip", !(await M.count("#hint")));
 ok("also of one that was open in English before", await speaks(now, "sk"));
-ok("a trip that doesn't have it stays in English", await speaks(someday, "en"));
+ok("and of one that has only English", await speaks(someday, "sk"));
 await speaks(now, "sk");
 await M.click("#menuPeople");
 await M.click('#sheet .langsel button[lang="en"]');

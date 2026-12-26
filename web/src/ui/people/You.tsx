@@ -1,37 +1,37 @@
 // "You", on top of People: who you are here and what you may do, your language, another phone, and signing out.
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useApp } from "../../data/store";
 import { chooseLang } from "../../data/sync";
-import { ownName, tk, useT, wishedLang } from "../../i18n";
-import { hasPack } from "../../i18n/packs";
+import { browserLang, ownName, tk, useT, wishedLang } from "../../i18n";
+import { READY_MADE } from "../../i18n/packs";
 import type { Me, Role } from "./api";
 import { ThisDevice } from "./ThisDevice";
 
-/** For someone whose own language comes with the app and isn't one of the trip's: that it can be had. */
-function CanBeAdded() {
-  const t = useT();
-  const langs = useApp((s) => s.langs);
-  const wish = wishedLang();
-  const alone = (code: string) => code.split("-")[0]; // without its region
-  if (!hasPack(wish) || langs.some((l) => alone(l.code) === alone(wish))) return null;
-  return (
-    <p className="small" id="langHint">
-      {t("An owner can add {language}: Settings → Languages.", { language: ownName(wish) })}
-    </p>
-  );
-}
+const baseOf = (code: string) => code.split("-")[0]; // without its region
 
-/** Your language: saved to the person, so all their devices follow. No choice in a trip that has only one. */
+/** Your language: saved to the person, so all their devices follow. First those of the trip, and yours; behind a button all
+ *  the others that come with the app. */
 export function LangPicker() {
   const t = useT();
   const cur = useApp((s) => s.lang);
-  const langs = useApp((s) => s.langs);
-  if (langs.length < 2) return <CanBeAdded />;
+  const ofTrip = useApp((s) => s.langs);
+  const [all, showAll] = useState(false);
+  const list = useRef<HTMLElement>(null);
+  const others = READY_MADE.filter((code) => !ofTrip.some((l) => baseOf(l.code) === baseOf(code)));
+  const near = [cur, wishedLang(), browserLang()];
+  const shown = [
+    ...ofTrip,
+    ...others
+      .filter((code) => all || near.includes(code))
+      .map((code) => ({ code, name: ownName(code) }))
+      .sort((a, b) => a.name.localeCompare(b.name, "en")),
+  ];
+  const hidden = ofTrip.length + others.length - shown.length;
   return (
     <>
       <h3 className="langhead">{t("Language")}</h3>
-      <nav className="langsel" aria-label={t("Language")}>
-        {langs.map((l) => (
+      <nav className="langsel" aria-label={t("Language")} ref={list}>
+        {shown.map((l) => (
           <button
             key={l.code}
             type="button"
@@ -42,8 +42,26 @@ export function LangPicker() {
             {l.name}
           </button>
         ))}
+        {hidden > 0 && (
+          <button
+            type="button"
+            id="moreLangs"
+            className="more"
+            onClick={() => {
+              showAll(true);
+              // (the button goes: the keyboard is on the language in use then)
+              requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());
+            }}
+          >
+            {t("More languages")}
+          </button>
+        )}
       </nav>
-      <CanBeAdded />
+      {!ofTrip.some((l) => l.code === cur) && (
+        <p className="small" id="langHint">
+          {t("What people wrote stays in the language they wrote it in.")}
+        </p>
+      )}
     </>
   );
 }
