@@ -28,6 +28,9 @@ const tryGit = (...args) => spawnSync("git", args, { cwd, encoding: "utf8", maxB
 /** Where a release of the project is kept in this copy, apart from the copy's own tags. */
 const releaseRef = (tag) => `refs/upstream/${tag}`;
 
+/** Whether wrangler.jsonc is the only file that was changed: npm run setup writes the site's name into it. */
+const onlyNameChanged = () => /^M +wrangler\.jsonc$/.test(git("status", "--porcelain"));
+
 /** address: where a copy of the project comes from. */
 function refuseUnusableFolder(address) {
   if (tryGit("rev-parse", "--git-dir").status !== 0)
@@ -37,7 +40,7 @@ function refuseUnusableFolder(address) {
 
 Is your site online already? Then take the line "name" of wrangler.jsonc over from this folder: it is part of your site's
 address. From then on, npm run update works in the new folder.`);
-  if (git("status", "--porcelain"))
+  if (git("status", "--porcelain") && !onlyNameChanged())
     stop(
       'Some files here have changes that are not saved in git. Commit them first (git add -A && git commit -m "My changes"), or undo them.',
     );
@@ -86,28 +89,41 @@ function chooseRelease(releases, from, wanted) {
     console.log(`You have ${from}. ${wanted ? `${to} is not newer.` : "That is the newest."}`);
     process.exit(0);
   }
-  if (!releases.includes(from))
-    stop(`Your copy says it is ${from}, which is not a release, so what changed since can't be told.`);
   return to;
 }
 
-function fetchReleases(upstream, from, to) {
-  const refs = [from, to].map((tag) => `+refs/tags/${tag}:${releaseRef(tag)}`);
+function fetchReleases(upstream, tags) {
+  const refs = tags.map((tag) => `+refs/tags/${tag}:${releaseRef(tag)}`);
   const fetched = tryGit("fetch", "--no-tags", "--quiet", upstream, ...refs);
   if (fetched.status !== 0)
-    stop(`${to} could not be fetched. Nothing was changed. Try again later.\n${fetched.stderr.trim()}`);
+    stop(`${tags[0]} could not be fetched. Nothing was changed. Try again later.\n${fetched.stderr.trim()}`);
 }
 
 /* ---------- bringing it in ---------- */
-/** Put the release into the copy, as one commit. Gives git's answer to the step that decides. */
-function bringIn(from, to) {
+/** Whether git knows a commit that the copy and the release both come from. */
+const sharesHistory = (to) => tryGit("merge-base", "HEAD", releaseRef(to)).status === 0;
+
+/** What a copy without the project's history was made from: the commit of the project with the same files as the copy's first
+ *  one. It can be older than the release that its version names. Else that release; null: there is none. */
+function originOf(from, to, releases) {
+  const first = git("rev-list", "--max-parents=0", "HEAD").split("\n").at(-1);
+  const files = git("rev-parse", `${first}^{tree}`);
+  const same = git("log", "--format=%H %T", releaseRef(to))
+    .split("\n")
+    .find((line) => line.endsWith(` ${files}`));
+  if (same) return same.split(" ")[0];
+  return releases.includes(from) ? releaseRef(from) : null;
+}
+
+/** Put the release into the copy, as one commit. origin: what the copy was made from; null: it has the project's history.
+ *  Gives git's answer to the step that decides. */
+function bringIn(origin, to) {
   const message = `Update to ${to}`;
-  const sharesHistory = tryGit("merge-base", "--is-ancestor", releaseRef(from), "HEAD").status === 0;
-  if (sharesHistory) return tryGit("merge", "--no-edit", "-m", message, releaseRef(to));
+  if (!origin) return tryGit("merge", "--no-edit", "-m", message, releaseRef(to));
 
   // No history in common: put what changed between the two releases on top. diff-tree, as `git diff` writes it the way
   // this person likes to read it (diff.noprefix, colours, another tool), which `git apply` can't always read.
-  const patch = execFileSync("git", ["diff-tree", "-p", "--binary", "--full-index", releaseRef(from), releaseRef(to)], {
+  const patch = execFileSync("git", ["diff-tree", "-p", "--binary", "--full-index", origin, releaseRef(to)], {
     cwd,
     maxBuffer,
   });
@@ -148,12 +164,21 @@ function main() {
   refuseUnusableFolder(address);
 
   const upstream = process.env.UPSTREAM || address;
-  const to = chooseRelease(releasesOf(upstream), from, wanted);
-  fetchReleases(upstream, from, to);
+  const releases = releasesOf(upstream);
+  const to = chooseRelease(releases, from, wanted);
+  fetchReleases(upstream, releases.includes(from) ? [to, from] : [to]);
+  const origin = sharesHistory(to) ? null : originOf(from, to, releases);
+  if (!origin && !sharesHistory(to))
+    stop(`Your copy says it is ${from}, which is not a release, so what changed since can't be told.`);
 
-  const before = git("rev-parse", "HEAD");
   signAsThisScript();
-  const result = bringIn(from, to);
+  if (onlyNameChanged()) {
+    const saved = tryGit("commit", "--quiet", "-m", "The name of my site", "wrangler.jsonc");
+    if (saved.status !== 0)
+      stop(`Nothing was changed: git could not save wrangler.jsonc. It said:\n${saved.stderr.trim()}`);
+  }
+  const before = git("rev-parse", "HEAD");
+  const result = bringIn(origin, to);
   if (result.status !== 0) stopAfterFailure(result, { to, before, keep });
 
   console.log(`Updated from ${from} to ${to}. What changed: ${repository.url.replace(/^git\+|\.git$/g, "")}/releases

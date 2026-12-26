@@ -437,6 +437,55 @@ test("npm run update: how someone likes to see differences changes nothing, with
     }
 });
 
+test("npm run update: a copy made before its version was released gets everything since, also without the history", () => {
+  const late = join(temp, "late");
+  mkdirSync(late);
+  git(late, "init", "-qb", "main");
+  put(late, { "package.json": pkg("2.0.0"), "app.txt": LINES });
+  commit(late, "work");
+  const madeFrom = git(late, "rev-parse", "HEAD");
+  put(late, { "app.txt": LINES.replace("one", "ONE") });
+  commit(late, "more work on 2.0.0");
+  const whole = git(late, "rev-parse", "HEAD");
+  put(late, { "package.json": pkg("2.1.0"), "new.txt": "new\n" });
+  commit(late, "2.1.0");
+  git(late, "tag", "v2.1.0");
+  for (const isTagged of [false, true]) {
+    if (isTagged) git(late, "tag", "v2.0.0", whole);
+    for (const history of [true, false]) {
+      const dir = join(temp, `early-${isTagged}-${history}`);
+      git(temp, "clone", "-q", "--no-tags", late, dir);
+      git(dir, "reset", "-q", "--hard", madeFrom);
+      if (!history) {
+        rmSync(join(dir, ".git"), { recursive: true });
+        git(dir, "init", "-qb", "main");
+        commit(dir, "Initial commit");
+      }
+      put(dir, { "app.txt": LINES.replace("five", "mine") });
+      commit(dir, "mine");
+      const r = spawnSync(process.execPath, [script("update.mjs")], {
+        encoding: "utf8",
+        env: { ...env, UPDATE_DIR: dir, UPSTREAM: late },
+      });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE").replace("five", "mine"));
+      assert.ok(existsSync(join(dir, "new.txt")));
+    }
+  }
+});
+test("npm run update saves the name that npm run setup wrote, and nothing else that is not in git", () => {
+  const dir = copy("site-name", { history: true });
+  put(dir, { "wrangler.jsonc": '{ "name": "tripopotamus" }\n' });
+  commit(dir, "as it comes");
+  put(dir, { "wrangler.jsonc": '{ "name": "our-trips" }\n', "app.txt": LINES.replace("five", "mine") });
+  assert.match(update(dir).stderr, /Commit them first/);
+  put(dir, { "app.txt": LINES });
+  const r = update(dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(text(dir, "wrangler.jsonc"), /our-trips/);
+  assert.equal(git(dir, "status", "--porcelain"), "");
+});
+
 /* ---------- npm run check:repo ---------- */
 test("check-repo refuses a picture nobody listed, and pictures in docs/ that are too heavy together", () => {
   const dir = join(temp, "pictures");
