@@ -43,7 +43,22 @@ ok("inviting comes before the people", await A.has("#invitePerson ~ .prow"));
 await A.click("#invitePerson");
 await A.has("#addPerson");
 ok("the form to invite someone starts in the field for the name", await A.until(() => focused("#addPerson input")));
+await A.p.keyboard.press("Escape");
+ok("Escape closes the form, back to its button", await A.until(() => focused("#invitePerson")));
+await A.click("#invitePerson");
 await A.p.fill("#addPerson input", "Vera");
+await A.p.keyboard.press("Escape");
+ok(
+  "but a name that was typed doesn't go with one key",
+  (await A.p.inputValue("#addPerson input")) === "Vera" && (await A.until(() => !focused("#addPerson input"))),
+);
+ok(
+  "what they can do has the whole width",
+  await A.p.evaluate(() => {
+    const wide = (s) => document.querySelector(s).getBoundingClientRect().width;
+    return Math.abs(wide("#addPerson select") - wide("#addPerson input")) < 1;
+  }),
+);
 await A.p.locator("#addPerson select").first().selectOption("viewer");
 await A.click("#addPerson button.primary");
 await A.has(".linkbox code");
@@ -357,5 +372,9 @@ ok(
     !(await G.count("#scroll .card")) &&
     (await until(async () => !(await G.ctx.cookies()).some((c) => c.name.includes(t.id)))),
 ); // the socket may tell of it before the answer that takes the cookie away
-ok("and doesn't say that someone else did it", /You’re signed out/.test((await G.text(".getin h1")) || ""));
+ok(
+  "and says of which trip, not that someone else did it",
+  /^Signed out of “.+”$/.test((await G.text(".getin h1")) || ""),
+  await G.text(".getin h1"),
+);
 await done();

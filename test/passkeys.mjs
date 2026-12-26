@@ -71,7 +71,7 @@ await A.verified(false);
 await dialog(A, /Create my passkey/);
 ok(
   "without the person being verified no passkey is accepted",
-  (await A.has(".pwrong")) && (await me(A)).role === "viewer",
+  (await A.says(".pwrong", "No passkey was created")) && (await me(A)).role === "viewer",
   await A.text(".pwrong"),
 );
 await A.verified(true);

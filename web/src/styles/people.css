@@ -158,6 +158,9 @@
   border-radius: var(--r-2);
   background: var(--panel);
 }
+.pblock + .you {
+  margin-top: var(--s-4); /* (above it: the passkey that is still to be made) */
+}
 .people .you h3 {
   margin: var(--s-3) 0 0;
 }
@@ -310,6 +313,10 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: var(--s-2);
   margin: var(--s-2) 0;
+}
+/* what someone may do is said in some words: it has the whole width */
+.rolefirst > .pfield:first-child {
+  grid-column: 1 / -1;
 }
 .pfield {
   display: flex;

@@ -37,6 +37,11 @@ const TITLE = {
   trip: tk("This address doesn’t open anything here"),
   home: tk("Open your trip"),
 };
+/** The same with the trip's name, where it is known: someone can be in several. */
+const NAMED: Partial<Record<keyof typeof TITLE, string>> = {
+  "signed-out": tk("Signed out of “{title}”"),
+  removed: tk("You’re no longer in “{title}”"),
+};
 /** What stands under it. */
 const LEAD = {
   "signed-out": tk("One shared map for the whole trip."),
@@ -196,9 +201,7 @@ export function GetIn({
   const page = (
     <div className="getin ways">
       {!below && <Tripo big />}
-      <Title className="gettitle">
-        {reason === "removed" && name ? t("You’re no longer in “{title}”", { title: name }) : t(TITLE[reason])}
-      </Title>
+      <Title className="gettitle">{name && NAMED[reason] ? t(NAMED[reason], { title: name }) : t(TITLE[reason])}</Title>
       {!below && <p className="lead">{t(LEAD[reason])}</p>}
       {unsent > 0 && <p>{t("Changes not sent yet stay on this device and are sent after you sign in again.")}</p>}
       {others && (

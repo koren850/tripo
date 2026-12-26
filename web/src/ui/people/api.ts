@@ -162,6 +162,7 @@ export function why(e: unknown): string {
     case "offline":
       return t("No connection. Try again when you’re online.");
     case "cancelled":
+      if (message !== code) return message; // while one was being created (webauthn.ts)
       return t("Nothing happened: it was cancelled, or this device has no passkey for this.");
     case "no_passkeys":
       return t(
