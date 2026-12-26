@@ -101,7 +101,12 @@ function apply(db, { actor, col, id, mode, body = null, opId, baseVersion }, not
   const config = needsConfig ? read(db, "trip", "config")?.data : null;
   const checked = checkWrite(col, id, mode, body, col === "places" ? placeContext(config) : {});
   if (checked.error !== undefined) return /** @type {Failure} */ (checked);
-  const sent = /** @type {{body: Doc | null}} */ (checked).body;
+  let sent = /** @type {{body: Doc | null}} */ (checked).body;
+  // An old version of the settings also says what assistants were allowed then. One that puts it back leaves that as it is.
+  if (mode === "restore" && actor.role === "assistant" && col === "trip" && sent) {
+    const { assistant: _allowed, ...others } = sent;
+    sent = others;
+  }
 
   const row = rowOf(db, col, id);
   const prev = dataOf(row);
