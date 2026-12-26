@@ -826,7 +826,13 @@ ok(
 /* ---------- a copy that stops half-way ---------- */
 const importStep = (r, step) => (r.request().postData() || "").includes(`"step":"${step}"`);
 let stopped = 0;
-await H.ctx.route("**/api/import", (r) => (importStep(r, "finish") ? (stopped++, r.abort()) : r.continue()));
+let bar = 0; // how high the bar with the progress is, on the way
+await H.ctx.route("**/api/import", async (r) => {
+  if (!importStep(r, "finish")) return r.continue();
+  bar ||= await H.p.evaluate(() => document.querySelector("progress")?.getBoundingClientRect().height || 0);
+  stopped++;
+  await r.abort();
+});
 await H.p.goto(`${BASE}/#copy/${at.id}`);
 await H.p.reload();
 await H.has(".choices");
@@ -835,6 +841,7 @@ await H.clickText(".step .btn.big", /Copy the trip/);
 await H.has(".pkcard", 40_000);
 await H.clickText(".pkcard button", /Create my passkey/);
 await until(() => stopped, 60_000);
+ok("a bar shows how far the copy is", bar > 0, String(bar));
 H.p.once("dialog", (x) => x.accept().catch(() => {}));
 await H.p.goto("about:blank");
 await H.ctx.unroute("**/api/import"); // the phone closes the page
