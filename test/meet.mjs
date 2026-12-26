@@ -14,6 +14,19 @@ ok(
   "“where I am now” sets the point from GPS",
   await A.until(() => !(/** @type {any} */ (document.querySelector("#meetShare")).disabled)),
 );
+await A.click("#meetPick");
+await A.has(".crosshair");
+await A.p.locator("#pinCancel").click();
+await A.gone(".crosshair");
+ok(
+  "looking at the map without choosing there keeps the point, and says still where it came from",
+  await A.until(
+    () =>
+      !(/** @type {any} */ (document.querySelector("#meetShare")).disabled) &&
+      document.querySelector("#meetGps.primary") &&
+      !document.querySelector("#meetPick.primary"),
+  ),
+);
 await A.p.fill("#meetNote", "by the tram stop");
 await A.click("#meetShare");
 ok("shared: back on the list, with the banner", await A.says(".meetbar", "tram stop"));
