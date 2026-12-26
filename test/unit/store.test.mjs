@@ -422,11 +422,10 @@ test("archived, importing and deleted trips take no writes", () => {
 });
 
 /* ---------- who may ---------- */
-test("only the owner undoes a delete, in every mode; an assistant when the owner allows deleting", () => {
+test("only the owner undoes another's delete, in every mode; an assistant when the owner allows deleting", () => {
   const db = trip();
   ok(w(db, ben, "create", "places/cafe", { name: "Cafe" }));
   const made = activity(db)[0].id;
-  refused(w(db, ben, "delete", "places/cafe"), "owner_only", 403);
   ok(w(db, ann, "delete", "places/cafe"));
   const gone = activity(db)[0].id;
   for (const who of [ben, bot])
@@ -443,6 +442,22 @@ test("only the owner undoes a delete, in every mode; an assistant when the owner
     ["restore", "places", "cafe", 3, { name: "Cafe" }],
   );
   ok(restore(db, { actor: ben, entry: made })); // not deleted now: an editor may
+});
+
+test("an editor deletes only what they added, whatever the place says, and undoes only their own delete", () => {
+  const db = trip();
+  ok(w(db, ann, "create", "places/bar", { name: "Bar" }));
+  ok(w(db, ben, "patch", "places/bar", { by: ben.id }));
+  refused(w(db, ben, "delete", "places/bar"), "owner_only", 403);
+  refused(w(db, ben, "delete", "places/none"), "owner_only", 403);
+
+  ok(w(db, ben, "create", "places/cafe", { name: "Cafe" }));
+  ok(w(db, ann, "patch", "places/cafe", { rating: 4 }));
+  ok(w(db, ben, "delete", "places/cafe"));
+  for (const mode of ["create", "set"]) refused(w(db, ben, mode, "places/cafe", { name: "Cafe" }), "owner_only", 403);
+  assert.equal(ok(restore(db, { actor: ben, entry: activity(db)[0].id })).data.rating, 4);
+  ok(w(db, ann, "delete", "places/cafe"));
+  refused(restore(db, { actor: ben, entry: activity(db)[0].id }), "owner_only", 403);
 });
 
 test("settings are the owner's; an assistant with settings never touches its own permissions", () => {

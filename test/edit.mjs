@@ -167,6 +167,7 @@ ok("and finds no Delete on the page of someone else's place", await B.openPlace(
 await B.toList();
 await B.click("#addBtn");
 await B.p.fill("#f-name", "Ben's mistake");
+await B.click("#f-cat");
 await B.click('#f button[type="submit"]');
 await B.says(".dtitle", "Ben's mistake");
 const bens = await until(async () => (await docs(t)).find((d) => d.data?.name === "Ben's mistake" && !d.deleted));
