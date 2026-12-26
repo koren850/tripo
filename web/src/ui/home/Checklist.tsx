@@ -51,7 +51,7 @@ export function Checklist() {
       spots && spots < 3 ? t("Add three places ({n} so far)", { n: spots }) : t("Add three places"),
       () => s.openForm(null),
     ],
-    [others || invited, t("Invite the others"), () => s.openPeople("list")],
+    [others || invited, t("Invite the others"), () => s.openPeople()],
     ...(area && "caches" in window
       ? [[saved, t("Save the map on this device"), () => s.openAdmin("area", "list")] as [boolean, string, () => void]]
       : []),

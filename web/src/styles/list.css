@@ -609,6 +609,7 @@ img.came {
   inset-inline-end: 0;
   top: 50px;
   z-index: 20;
+  width: max-content; /* (its box is as wide as its button) */
   min-width: 210px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 16px - var(--home-bar));

@@ -481,6 +481,10 @@ summary::after,
 .livedot.on i {
   background: var(--ok);
 }
+/* all is well, and nobody else is here: nothing to see, but a screen reader hears of it */
+.livedot.quiet {
+  clip-path: inset(50%);
+}
 .notsaved {
   z-index: 2; /* over the larger area around the handle that can be pressed */
   min-height: 32px;
@@ -539,14 +543,16 @@ summary::after,
     order: 2;
     margin-inline-start: 0;
   }
-  /* over a screen of its own the title is short of room: a dot before it says that all is well, and in words only what is not */
+  .livedot.quiet {
+    position: absolute;
+  }
+  /* over a screen of its own the badge stands before the title, both at the end */
   .back ~ h2 {
     order: 2;
     flex: 0 1 auto;
   }
-  .back ~ .livedot.on span {
-    position: absolute;
-    clip-path: inset(50%);
+  .sheethead:not(:has(> :is(.livedot:not(.quiet), .syncdot:not([hidden]), .notsavedbox))) > .back ~ h2 {
+    margin-inline-start: auto;
   }
   .sheethead:has(.notsaved) :is(.livedot, .syncdot) {
     position: absolute;

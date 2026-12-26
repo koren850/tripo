@@ -109,7 +109,7 @@ type State = {
   fitTick: number; // bump to make the map fit the visible places
   actDoc: string | null; // activity view filtered to one place
   adminTab: AdminTab; // the owner's settings: which screen
-  cameBy: "menu" | "list" | "trip"; // where that screen, or People, was opened from, for Back: the settings' own list, the trip's list, the trip info
+  cameBy: "menu" | "list"; // where that screen was opened from, for Back: the settings' own list, the trip's list
   steps: number; // how many things lie over the screen or inside it that Back closes first (lib/nav.ts)
   unsaved: boolean; // the open screen holds something typed that is kept nowhere: leaving it asks (lib/unsaved.ts)
   leaving: (() => void) | null; // where to, once the person has agreed to lose them (ui/Leaving.tsx asks)
@@ -125,7 +125,7 @@ type State = {
   setView: (v: View) => void;
   openHistory: (id: string) => void;
   openAdmin: (tab?: AdminTab, cameBy?: State["cameBy"]) => void;
-  openPeople: (cameBy: "list" | "trip") => void;
+  openPeople: () => void;
   openMeet: (id: string | null) => void;
   toggleFilters: () => void;
   back: () => void;
@@ -238,8 +238,7 @@ export const useApp = create<State>((set, get) => {
   const backToOpener = () => {
     const { cameBy, view } = get();
     leave(() => {
-      if (cameBy === "list") set((s) => ({ ...listAgain(s), actDoc: null }));
-      else if (cameBy === "trip" || view === "people") set({ view: "trip", actDoc: null });
+      if (cameBy === "list" || view === "people") set((s) => ({ ...listAgain(s), actDoc: null }));
       else set({ adminTab: "menu", actDoc: null });
     });
   };
@@ -345,12 +344,9 @@ export const useApp = create<State>((set, get) => {
           snap: SNAP.full,
         })),
       ),
-    openPeople: (cameBy) => {
-      if (get().role === "owner") get().openAdmin("people", cameBy);
-      else {
-        set({ cameBy });
-        get().setView("people");
-      }
+    openPeople: () => {
+      if (get().role === "owner") get().openAdmin("people", "list");
+      else get().setView("people");
     },
     // (an open point is little text and its pin; the form to share one needs the room)
     openMeet: (id) =>

@@ -12,10 +12,9 @@ import type { Allow } from "./people/api";
 /** The heading of the people screen. */
 export const PeopleHead = () => {
   const t = useT();
-  const list = useApp((s) => s.cameBy === "list");
   return (
     <>
-      <BackBtn label={list ? t("Places") : t("Trip info")} />
+      <BackBtn label={t("Places")} />
       <h2>{t("People")}</h2>
     </>
   );

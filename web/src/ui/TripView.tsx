@@ -1,8 +1,7 @@
-// Trip info: the brief (flights, stays, to-dos: simple formatting, never raw HTML), the language picker, and links to
-// People and Activity.
+// Trip info: the brief (flights, stays, to-dos: simple formatting, never raw HTML), and its history.
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "../data/store";
-import { db, chooseLang } from "../data/sync";
+import { db } from "../data/sync";
 import { BackBtn } from "./detail/BackBtn";
 import { useMayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
@@ -20,26 +19,6 @@ export const TripHead = () => {
     </>
   );
 };
-
-/** Language picker: saved to the person, so all their devices follow. */
-export function LangPicker() {
-  const t = useT();
-  const cur = useApp((s) => s.lang);
-  const langs = useApp((s) => s.langs);
-  if (langs.length < 2) return null; // an English-only trip
-  return (
-    <>
-      <h3 className="langhead">{t("Language")}</h3>
-      <nav className="langsel" aria-label="Language">
-        {langs.map((l) => (
-          <button key={l.code} lang={l.code} aria-pressed={cur === l.code} onClick={() => chooseLang(l.code)}>
-            {l.name}
-          </button>
-        ))}
-      </nav>
-    </>
-  );
-}
 
 /** Tiny safe formatter for the brief: ## headings, - lists, **bold**, [text](https://…) and bare https links. Builds React nodes, never HTML. */
 function Brief({ text }: { text: string }) {
@@ -138,7 +117,7 @@ function BriefEditor({
   );
 }
 
-/** The trip info: language, the brief, and what is saved on this phone. */
+/** The trip info: the brief, or for who may write it what belongs here. */
 export function TripBody() {
   const t = useT();
   const assistant = useApp((s) => s.assistant);
@@ -152,37 +131,33 @@ export function TripBody() {
   useAsks(typed);
   if (editing) return <BriefEditor editing={editing} setEditing={setEditing} />;
   const text = field(brief as Record<string, unknown> | null, "text");
-  const nothing = loaded ? t("Nothing here yet.") : t("Loading…");
+  const edit = () => setEditing({ was: text, draft: text, lang: lang() });
+  if (!loaded) return <p className="small">{t("Loading…")}</p>;
   return (
     <>
-      <LangPicker />
-      <p className="small">
-        {t("Flights, stays, bookings and to-dos.")}
-        {assistant && ` ${t("An assistant reads this too, so keep it up to date.")}`}
-      </p>
+      {assistant && <p className="small">{t("An assistant reads this too, so keep it up to date.")}</p>}
       <div className="brief" id="briefView">
-        {text ? <Brief text={text} /> : nothing}
+        {text ? (
+          <Brief text={text} />
+        ) : (
+          <p>
+            {t("Nothing here yet.")}
+            {canEdit && ` ${t("Write down what everyone needs: flights, bookings, to-dos, links.")}`}
+          </p>
+        )}
       </div>
       <div className="row" style={{ marginTop: 10 }}>
         {canEdit && (
-          <button
-            className="btn"
-            id="briefEdit"
-            ref={editButton}
-            onClick={() => setEditing({ was: text, draft: text, lang: lang() })}
-          >
-            {t("Edit")}
+          <button type="button" className={text ? "btn" : "btn primary"} id="briefEdit" ref={editButton} onClick={edit}>
+            {text ? t("Edit") : t("Write it down")}
           </button>
         )}
-        <button className="btn" onClick={() => useApp.getState().openHistory("brief")}>
-          {t("History")}
-        </button>
-        <button className="btn" id="peopleBtn" onClick={() => useApp.getState().openPeople("trip")}>
-          {t("People")}
-        </button>
-        <a className="btn" href="/#trips">
-          {t("All your trips")}
-        </a>
+        {/* (never written: no history either) */}
+        {brief && (
+          <button type="button" className="btn" onClick={() => useApp.getState().openHistory("brief")}>
+            {t("History")}
+          </button>
+        )}
       </div>
     </>
   );

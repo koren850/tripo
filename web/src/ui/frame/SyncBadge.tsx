@@ -50,7 +50,9 @@ function Unsent({ failing }: { failing: boolean }) {
   );
 }
 
-/** The live connection, and who else is there. */
+/** The live connection: who else is there (the server says so only while a screen
+ *  shows people), or that there is none. When all is well and nobody else is here, only a screen
+ *  reader is told (and the tests: .livedot.on). */
 function Live() {
   const t = useT();
   const live = useApp((s) => s.live);
@@ -62,8 +64,9 @@ function Live() {
   const late = useLasts(live || lost ? null : "connecting", CONNECTING_MS);
   if (!live && !lost && !late) return null;
   const connected = others.length ? t("{names} online", { names: others.join(", ") }) : t("Live");
+  const look = live ? ` on${others.length ? "" : " quiet"}` : "";
   return (
-    <div className={`livedot${live ? " on" : ""}`} role="status" title={live ? connected : t("Reconnecting")}>
+    <div className={`livedot${look}`} role="status" title={live ? connected : t("Reconnecting")}>
       <i />
       <span>{live ? connected : t("Offline")}</span>
     </div>

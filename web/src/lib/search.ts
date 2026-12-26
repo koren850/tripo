@@ -18,7 +18,7 @@ import { own } from "./own";
 import { t } from "../i18n";
 
 /** Small letters without accents, so that "cafe" finds "Café". */
-const norm = (text?: string) => (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+export const norm = (text?: string) => (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 /** Other words that count as what was typed (the places' keywords are English). */
 const SYNONYMS: Record<string, string[]> = {
   coffee: ["coffee", "cafe", "espresso"],
