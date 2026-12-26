@@ -158,7 +158,8 @@ Follow the place schema and research protocol from `get_instructions`. In short:
 - Many places: `upsert_places`, up to 25 in one call.
 - Photos: `set_place_photo` with the page or address of a Wikimedia Commons file, ≤ 1.8 MB (other sites are refused). Up
   to 6 more per place with `add: true`. A trip may use 250 MB in all.
-- `list_places` returns the main fields incl. `short`, `extra`, `from` and `to`. `get_place` returns everything.
+- `list_places` returns the main fields incl. `short`, `from` and `to`; for others, such as `extra`, name them in
+  `fields`. `get_place` returns everything.
 
 ## 8. Languages
 English is built in. For each other language:
