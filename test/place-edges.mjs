@@ -35,4 +35,24 @@ await A.says("#delYes", "Edge One");
 await byLink("e-two", "Edge Two");
 ok("“Delete?” asked for one place is not asked for the next", !(await A.count("#delYes")), await A.text("#delYes"));
 
+/* ---------- a booking ---------- */
+await A.click("#edit");
+await more(A);
+await p.fill("#f-bookurl", "table.example/edge");
+await save();
+ok(
+  "a booking link shows without the tick “Book ahead”, and asks for nothing",
+  (await A.has('.bookbox a[href="https://table.example/edge"]', 3000)) && !(await A.count("#tBooked")),
+);
+await A.click("#edit");
+await more(A);
+await p.check("#f-booked");
+await p.fill("#f-bookref", "QX-7");
+await save();
+ok(
+  "“Booked” alone says so on the page, with its reference, once",
+  (await A.says(".bookbox.ok", "Booked", 3000)) && (await A.text("#scroll")).split("QX-7").length === 2,
+  await A.text("#scroll"),
+);
+
 await done();

@@ -144,9 +144,7 @@ export function DetailBody() {
           <Icon n="calendar" size={16} /> <span>{planned}</span>
         </button>
       )}
-      {p.bookRef && !(p.book && p.booked) && (
-        <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>
-      )}
+      {p.bookRef && !p.booked && <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <Actions id={id} p={p} name={name} />
       <WhoWants id={id} />
       {(needsCheck(p) || p.status === "closed") && (
@@ -180,7 +178,7 @@ export function DetailBody() {
         )}
         <AssistantBadge p={p} />
       </div>
-      {p.book && (p.booked || !p.done) && <Booking id={id} p={p} canEdit={canEdit} />}
+      <Booking id={id} p={p} canEdit={canEdit} />
       <HoursBlock p={p} />
       <Facts p={p} />
       <RatingCrowd p={p} />
@@ -204,14 +202,17 @@ export function DetailBody() {
   );
 }
 
-/** A place to book ahead: how, where, and whether it is done. */
+/** A place to book ahead: how, where, and whether it is done. For one that isn't, only what is known about booking it. */
 function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
   const t = useT();
   const bookUrl = safeUrl(p.bookUrl);
+  const isAsked = p.booked || (p.book && !p.done);
+  if (!isAsked && (p.book || (!bookUrl && !field(p, "bookHow")))) return null;
   return (
     <div className={`bookbox${p.booked ? " ok" : ""}`}>
       <h3>
-        <Icon n={p.booked ? "check" : "calendar"} size={18} /> {p.booked ? t("Booked") : t("Book before we go")}
+        <Icon n={p.booked ? "check" : "calendar"} size={18} />{" "}
+        {p.booked ? t("Booked") : isAsked ? t("Book before we go") : t("How to book")}
       </h3>
       {field(p, "bookHow") && <Words text={field(p, "bookHow")} />}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
@@ -221,7 +222,7 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
             {t("Book online")} ↗
           </a>
         )}
-        {canEdit && (
+        {canEdit && isAsked && (
           <button
             className={`btn${p.booked ? "" : " primary"}`}
             id="tBooked"
