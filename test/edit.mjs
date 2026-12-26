@@ -1,6 +1,6 @@
 // Editing on two phones (Anna, the owner, and Ben, an editor): a save sends only what was changed in the form, so it never
 // undoes what the other phone changed while the form was open.   test/local.sh edit
-import { done, get, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { done, get, more, ok, open, sampleTrip, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t);
@@ -69,6 +69,7 @@ ok(
 // --- keywords added on both phones ---
 await openForm(A);
 await benChanges({ $add: { tags: ["view"] } });
+await more(A);
 await A.p.fill("#f-tags", "terrace, wine");
 await save(A);
 await becomes((x) => x.tags?.includes("wine"));
@@ -180,6 +181,7 @@ ok(
 // --- a stored value the form can't save back can be cleared ---
 await benChanges({ bookUrl: "www.example.com" });
 await openForm(A);
+await more(A);
 await A.p.fill("#f-bookurl", "");
 await save(A);
 ok("clearing a stored link without http is saved", await becomes((x) => !x.bookUrl), JSON.stringify(A.sent));
@@ -198,6 +200,7 @@ await benChanges({ cat: "food" });
 await openForm(A);
 await A.p.fill("#f-day", "2027-04-13");
 await A.p.fill("#f-time", "20:30");
+await more(A);
 await A.p.fill("#f-bookref", " EX-42 ");
 await save(A);
 ok(

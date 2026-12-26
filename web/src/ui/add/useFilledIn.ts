@@ -1,4 +1,4 @@
-// What a search result, a pasted link, "Here" or a point on the map fills in. It gives way to what the next one says; what
+// What a search result, a pasted link, "I'm here" or a point on the map fills in. It gives way to what the next one says; what
 // the person typed or chose themselves stays.
 import { useEffect, useRef, useState } from "react";
 import { SUBS } from "../../lib/places";

@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { applyPatch } from "../../lib/merge.js";
 import { presetConfig } from "../../lib/presets.js";
 import { checkWrite, placeContext } from "../../lib/schema.js";
 import { checkTripConfig } from "../../lib/shared.js";
@@ -15,8 +16,19 @@ registerHooks({
 });
 await import("../../web/src/data/store.ts"); // first: it and i18n need each other
 const { setCategories } = await import("../../web/src/lib/places.ts");
-const { blankPlace, buildNewPlace, buildPatch, categoryForFile, formValues, hasTyped, linkOf, numberOf, unreadable } =
-  await import("../../web/src/ui/add/formValues.ts");
+const {
+  blankPlace,
+  buildAgain,
+  buildNewPlace,
+  buildPatch,
+  categoryForFile,
+  formValues,
+  hasTyped,
+  linkOf,
+  numberOf,
+  unreadable,
+} = await import("../../web/src/ui/add/formValues.ts");
+const { pageIn } = await import("../../web/src/ui/add/link.ts");
 const { firstProblem, inputOf, slipIn } = await import("../../web/src/ui/add/check.ts");
 const { catFromName, fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
 const { changedConfig, fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
@@ -75,6 +87,72 @@ test("a typed name that says what a place is chooses the category, until somethi
   assert.equal(catFromName(form, { ...nothing, catChosen: true }, "Café Azul"), null);
   const guessed = { ...nothing, catGuessed: true };
   assert.equal(catFromName({ ...form, cat: "sweets" }, guessed, "Azul")?.cat, "", "it goes with the word");
+});
+
+test("links: an address each, only what was changed is sent, and what isn't one is said", () => {
+  const links = [{ url: "https://a.example/one", title: "One" }, { url: "https://b.example/two" }];
+  const place = { ...CAFE, links };
+  assert.deepEqual(
+    patchOf(place, () => {}),
+    {},
+  );
+  const patch = patchOf(place, (now) => {
+    now.links = [now.links[0], " c.example/three ", "", "https://c.example/three"];
+  });
+  assert.deepEqual(patch, {
+    $add: { links: [{ url: "https://c.example/three" }] },
+    $remove: { links: ["https://b.example/two"] },
+  });
+  assert.equal(checkWrite("places", "p1", "patch", patch, placeContext({})).error, undefined);
+  assert.deepEqual(applyPatch(place, patch).links, [links[0], { url: "https://c.example/three" }], "the title stays");
+
+  const opened = formValues(CAFE, "p1", "en");
+  for (const typed of ["the bar", "https://a b.example", "javascript:alert(1)//x.example"]) {
+    const now = { ...structuredClone(opened), links: ["https://a.example", typed] };
+    assert.equal(unreadable(now, opened), "link-1", typed);
+    assert.equal(inputOf(firstProblem(now, opened, "editor")), "f-link-1");
+  }
+  const start = blankPlace("food", "all", "Tasca");
+  const blank = formValues(start, null, "en");
+  const made = (list) =>
+    buildNewPlace({ start, opened: blank, now: { ...blank, links: list }, language: "en", by: "anna" });
+  assert.deepEqual(made(["https://a.example"]).links, [{ url: "https://a.example" }]);
+  assert.equal(made([]).links, undefined);
+});
+
+test("a deleted place is added again as it last was, with what was typed", () => {
+  const last = { ...CAFE, rating: 4.5, by: "ben", order: 5, tr: { ru: { about: "Маленькая" } } };
+  const again = buildAgain(
+    last,
+    patchOf(last, (now) => {
+      now.f.notes = "Mine";
+    }),
+    "anna",
+  );
+  assert.equal(again.notes, "Mine");
+  assert.equal(again.rating, 4.5, "also what the form doesn't show");
+  assert.deepEqual(again.tr, last.tr);
+  assert.equal(again.by, "anna");
+  assert.ok(again.order > 5);
+  assert.equal(checkWrite("places", "u-1", "create", again, placeContext({})).error, undefined);
+});
+
+test("a pasted link: a map's says where, any other is a page about the place", () => {
+  assert.equal(
+    pageIn("https://www.instagram.com/p/Cxyz123/?igsh=abc"),
+    "https://www.instagram.com/p/Cxyz123/?igsh=abc",
+  );
+  assert.equal(pageIn("Look at this! https://vm.tiktok.com/ZMabc/."), "https://vm.tiktok.com/ZMabc/");
+  assert.equal(pageIn("https://tasca.example"), "https://tasca.example");
+  for (const map of [
+    "https://maps.app.goo.gl/abc",
+    "https://www.google.com/maps/place/Tasca",
+    "https://maps.apple.com/?q=Tasca",
+    "https://www.openstreetmap.org/node/1",
+    "Tasca Azul",
+    "javascript:alert(1)",
+  ])
+    assert.equal(pageIn(map), "", map);
 });
 
 test("a link gets its https://, a number may have a comma; anything else is neither", () => {

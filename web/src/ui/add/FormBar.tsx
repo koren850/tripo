@@ -3,7 +3,9 @@
 // button that asked.
 import { useState } from "react";
 import { locale, useT } from "../../i18n";
+import { useApp } from "../../data/store";
 import { goBack } from "../../lib/nav";
+import { useMayEdit } from "../../lib/roster";
 import { useFocusBack } from "./useFocusBack";
 import type { PlaceForm } from "./usePlaceForm";
 
@@ -55,6 +57,22 @@ export function DraftNotice({ form, startOver }: { form: PlaceForm; startOver: (
   );
 }
 
+/** Someone deleted the place while its form is open. */
+export function GoneNotice({ form: { id, isGone } }: { form: PlaceForm }) {
+  const t = useT();
+  const who = useApp((s) => (id ? s.deletedBy[id] : ""));
+  // (the region is there before its text: only then is the text read out)
+  return (
+    <div role="alert" className="gone">
+      {isGone && (
+        <p className="note" id="f-gone">
+          {who ? t("{who} deleted this place.", { who }) : t("This place was deleted.")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** What is typed in another language than the place's own is a translation. */
 export function TranslationNotice({ form }: { form: PlaceForm }) {
   const t = useT();
@@ -62,11 +80,14 @@ export function TranslationNotice({ form }: { form: PlaceForm }) {
   return <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>;
 }
 
-/** Save, and Discard once something was typed. Saving waits for a photo that is on its way. */
-export function SaveBar({ form: { dirty, isUploading, settle } }: { form: PlaceForm }) {
+/** Save, and Discard once something was typed. Saving waits for a photo that is on its way. A place that was deleted
+ *  meanwhile can be added again, by who may add places. */
+export function SaveBar({ form: { dirty, isUploading, isGone, settle } }: { form: PlaceForm }) {
   const t = useT();
+  const mayAdd = useMayEdit();
   const [asking, ask] = useState(false);
   const asker = useFocusBack(asking);
+  const save = isGone ? t("Add it again") : t("Save");
   if (asking)
     return (
       <div className="formbar" key="asking" /* a bar of its own, so that "Keep" gets the focus */>
@@ -94,14 +115,16 @@ export function SaveBar({ form: { dirty, isUploading, settle } }: { form: PlaceF
           {t("Discard")}
         </button>
       )}
-      <button
-        className="btn primary"
-        type="submit"
-        disabled={isUploading}
-        title={isUploading ? t("Uploading…") : undefined}
-      >
-        {isUploading ? t("Uploading…") : t("Save")}
-      </button>
+      {(!isGone || mayAdd) && (
+        <button
+          className="btn primary"
+          type="submit"
+          disabled={isUploading}
+          title={isUploading ? t("Uploading…") : undefined}
+        >
+          {isUploading ? t("Uploading…") : save}
+        </button>
+      )}
     </div>
   );
 }

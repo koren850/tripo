@@ -1,10 +1,10 @@
-// The form for a place that is on the map: all its fields at once, and Delete for the trip's owner. (Others read who can.)
+// The form for a place that is on the map: its fields, the rarely used ones folded, and Delete for the trip's owner. (Others read who can.)
 import { useApp } from "../../data/store";
 import { field, useT } from "../../i18n";
 import { CATS, catName } from "../../lib/places";
 import { removePlace } from "../detail/remove";
-import { DeletePlace, DraftNotice, SaveBar, TranslationNotice } from "./FormBar";
-import { MoreFields } from "./MoreFields";
+import { DeletePlace, DraftNotice, GoneNotice, SaveBar, TranslationNotice } from "./FormBar";
+import { MoreDetails, RareFields, UsualFields, rareFilled } from "./MoreFields";
 import { NameField } from "./parts";
 import { StayFields } from "./StayFields";
 import type { PlaceForm } from "./usePlaceForm";
@@ -14,10 +14,12 @@ import { Where } from "./Where";
 export function EditPlaceForm({ id, form, startOver }: { id: string; form: PlaceForm; startOver: () => void }) {
   const t = useT();
   const isOwner = useApp((s) => s.role === "owner");
-  const { values, filledIn } = form;
+  const { values, change, filledIn } = form;
+  const filled = rareFilled(values);
   const name = field(form.start, "name");
   return (
     <form className="form fill" id="f" onSubmit={form.submit} noValidate>
+      <GoneNotice form={form} />
       <DraftNotice form={form} startOver={startOver} />
       <TranslationNotice form={form} />
       <NameField form={form} />
@@ -35,12 +37,26 @@ export function EditPlaceForm({ id, form, startOver }: { id: string; form: Place
         at={values.ll}
         label={filledIn.spot}
         address={values.f.address}
+        links={values.links}
+        setLinks={(next) => change((now) => ({ links: next(now.links) }))}
+        hasName={!!values.f.name.trim()}
         onPick={filledIn.choose}
         onName={filledIn.nameIt}
       />
       {values.f.cat === "stay" && <StayFields form={form} />}
-      <MoreFields form={form} />
-      {isOwner ? (
+      <UsualFields form={form} />
+      {values.f.cat === "stay" ? (
+        <RareFields form={form} />
+      ) : (
+        <MoreDetails
+          form={form}
+          isOpen={!!form.draft && rareFilled(values) !== rareFilled(form.opened)}
+          hint={filled ? t("filled in: {n}", { n: filled }) : t("good for, keywords, booking…")}
+        >
+          <RareFields form={form} />
+        </MoreDetails>
+      )}
+      {form.isGone ? null : isOwner ? (
         <DeletePlace
           name={name}
           onDelete={() => {

@@ -403,7 +403,9 @@ export function typedTags(text: string, stored: string[]): string[] {
 }
 /** What changed in a place's lists, as the $add and $remove of a patch, so that two people's edits of one list both land.
  *  lists: {field: [before, after]}. {} when nothing changed. */
-export function listChanges(lists: Partial<Record<"tags" | "for" | "guests" | "imgs", [string[], string[]]>>) {
+export function listChanges(
+  lists: Partial<Record<"tags" | "for" | "guests" | "imgs" | "links", [string[], string[]]>>,
+) {
   const add: Record<string, string[]> = {};
   const remove: Record<string, string[]> = {};
   for (const [field, [was, now]] of Object.entries(lists)) {

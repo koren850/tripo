@@ -6,7 +6,7 @@ import { t } from "../../i18n";
 import { GeocodeError, search, type Found } from "../../lib/geocode";
 import { TRIP } from "../../lib/trip";
 import type { At } from "./DropPin";
-import { isLink, readLink, shortLink } from "./link";
+import { isLink, pageIn, readLink, shortLink } from "./link";
 
 /** What was chosen. label: how, when it has no name of its own. */
 export type Chosen = At & { name?: string; address?: string; tag?: string; label: string };
@@ -19,9 +19,9 @@ const rounded = (degrees: number) => Number(degrees.toFixed(6));
 /** Why a search found no answer, in words. */
 function searchProblem(e: unknown) {
   const code = e instanceof GeocodeError ? e.code : "failed";
-  if (code === "offline") return t("Search needs a connection. “Here” and “Drop pin” work without one.");
-  if (code === "busy") return t("The search service is busy. Try again in a minute, or use “Drop pin”.");
-  return t("The search didn’t answer. Try again, or use “Drop pin”.");
+  if (code === "offline") return t("Search needs a connection. “I’m here” and “Pick on the map” work without one.");
+  if (code === "busy") return t("The search service is busy. Try again in a minute, or use “Pick on the map”.");
+  return t("The search didn’t answer. Try again, or use “Pick on the map”.");
 }
 
 /** Which question was the last one. */
@@ -42,8 +42,19 @@ function useQuestions() {
   };
 }
 
-/** onPick: a point was found or chosen. onName: a link names a place, but not its position. */
-export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: string) => void) {
+/** onPick: a point was found or chosen. onName: a link names a place, but not its position. onPage: a link to a page about
+ *  it; it answers what to say, or null when there is no room for it. isSet: there is a point already. */
+export function useFindPlace({
+  onPick,
+  onName,
+  onPage,
+  isSet,
+}: {
+  onPick: (chosen: Chosen) => void;
+  onName: (name: string) => void;
+  onPage: (url: string) => string | null;
+  isSet: boolean;
+}) {
   const [q, setQ] = useState(""); // what is in the box
   const [results, setResults] = useState<{ asked: string; found: Found[] } | null>(null);
   const [busy, setBusy] = useState<"" | "search" | "link" | "here">("");
@@ -65,9 +76,16 @@ export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: st
   const openLink = async (text: string) => {
     const short = shortLink(text);
     let read = readLink(text);
+    const page = read.at ? "" : pageIn(text);
+    const said = page && onPage(page);
+    if (said) {
+      setQ("");
+      setResults(null);
+      return setMsg({ text: said });
+    }
     if (!read.at && short) {
       if (!navigator.onLine)
-        return fail(t("Opening a short link needs a connection. “Here” and “Drop pin” work without one."));
+        return fail(t("Opening a short link needs a connection. “I’m here” and “Pick on the map” work without one."));
       const counts = questions.ask();
       setBusy("link");
       setMsg({ text: t("Opening the link…") });
@@ -75,16 +93,18 @@ export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: st
       if (!counts()) return;
       setBusy("");
       if (!long)
-        return fail(t("That link didn’t open. Open it in a browser and copy the long address, or use “Drop pin”."));
+        return fail(
+          t("That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”."),
+        );
       read = readLink(long.url);
     }
     if (read.at) return choose({ ...read.at, name: read.name || undefined, label: read.name || t("From the link") });
     if (read.name) {
       onName(read.name);
       setQ(read.name);
-      return setMsg({ text: t("The link has a name but no position. Search for it, or use “Drop pin”.") });
+      return setMsg({ text: t("The link has a name but no position. Search for it, or use “Pick on the map”.") });
     }
-    fail(t("No pin in that link. Open it in a browser and copy the long address, or use “Drop pin”."));
+    fail(t("No pin in that link. Open it in a browser and copy the long address, or use “Pick on the map”."));
   };
 
   /** Something was typed or pasted into the box. */
@@ -102,10 +122,12 @@ export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: st
   /** Search was pressed. */
   const submit = async () => {
     const words = q.trim();
-    if (busy === "search") return;
+    if (busy === "search" || busy === "link") return; // (a pasted link is read at once)
+    if (!words && isSet) return setMsg(null); // nothing is missing
     if (isLink(words) || readLink(words).at) return openLink(words);
     if (words.length < 2) return fail(t("Type a name or an address first."));
-    if (!navigator.onLine) return fail(t("Search needs a connection. “Here” and “Drop pin” work without one."));
+    if (!navigator.onLine)
+      return fail(t("Search needs a connection. “I’m here” and “Pick on the map” work without one."));
     const counts = questions.ask();
     setBusy("search");
     setMsg(null);
@@ -143,15 +165,15 @@ export function useFindPlace(onPick: (chosen: Chosen) => void, onName: (name: st
       setBusy("");
       fail(
         e.code === e.PERMISSION_DENIED
-          ? t("Location is blocked. Allow it for this site in your device’s settings, or use “Drop pin”.")
-          : t("Couldn’t find your location. Try again outside, or use “Drop pin”."),
+          ? t("Location is blocked. Allow it for this site in your device’s settings, or use “Pick on the map”.")
+          : t("Couldn’t find your location. Try again outside, or use “Pick on the map”."),
       );
     };
     const options = { enableHighAccuracy: true, timeout: 15_000, maximumAge: 20_000 };
     navigator.geolocation.getCurrentPosition(found, failed, options);
   };
 
-  /** The person goes another way (Drop pin): nothing that is still on its way counts. */
+  /** The person goes another way (Pick on the map): nothing that is still on its way counts. */
   const stop = () => {
     questions.drop();
     setBusy("");

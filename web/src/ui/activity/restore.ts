@@ -2,7 +2,7 @@
 import { docOf } from "../../data/memory";
 import { useApp } from "../../data/store";
 import { db, fetchActivity, restoreEntry, type Entry } from "../../data/sync";
-import { t } from "../../i18n";
+import { field, t } from "../../i18n";
 import { byKeyboard } from "../detail/remove";
 import { isMissing, rowOfVersion } from "./versions";
 
@@ -38,7 +38,7 @@ async function undo({ col, doc_id }: Entry, name: string, version: number, goBac
   }
 }
 
-/** Put the version of a row back. name: of what it is about. rows: the history on the screen. */
+/** Put the version of a row back. name: of what it is about, as it is called now. rows: the history on the screen. */
 export async function bringBack(entry: Entry, name: string, rows: Entry[]) {
   const { toast } = useApp.getState();
   const byKey = byKeyboard();
@@ -46,12 +46,16 @@ export async function bringBack(entry: Entry, name: string, rows: Entry[]) {
   const wasMissing = isMissing(before);
   try {
     const goBack = await wayBack(entry, rows);
-    const { action, version } = await restoreEntry(entry.id);
+    const { action, version, data } = await restoreEntry(entry.id);
     if (action === "none") {
       toast(t("{name} is like that already", { name }));
       return;
     }
-    const text = wasMissing ? t("Brought back {name}", { name }) : t("Restored {name} to that version", { name });
+    // It may have had another name then.
+    const restored = (entry.col === "places" && field(data, "name")) || name;
+    const text = wasMissing
+      ? t("Brought back {name}", { name: restored })
+      : t("Restored {name} to that version", { name: restored });
     // More than one version further: someone else's change, not here yet, came first. Undo would take that back too.
     const isNext = !before || version === before.version + 1;
     if (goBack && isNext) useApp.setState({ undo: { text, byKey, run: () => undo(entry, name, version, goBack) } });

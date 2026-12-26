@@ -10,6 +10,7 @@
 //
 // This file is what the rest of the app imports.
 export { CHANGED, type Op, type Rejected } from "./outbox/op";
+export { isKept } from "./outbox/journal";
 export { openBox, sending } from "./outbox/storage";
 export { guardedText, guards } from "./outbox/guarded";
 export {

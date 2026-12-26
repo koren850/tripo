@@ -37,6 +37,7 @@ export type AdminTab =
   | "history"
   | "stats"
   | "export"
+  | "places"
   | "import"
   | "raw"
   | "danger"
@@ -80,7 +81,9 @@ type State = {
   gone: string; // what the trip was called, once the person is signed out of it
   error: string | null;
   pending: number; // edits waiting to be sent
+  unkept: boolean; // this phone could not store them (full, or not allowed): they are gone when the page is closed
   rejected: Rejected[]; // edits the server refused ("Not saved"), until retried or discarded
+  deletedBy: Record<string, string>; // who deleted a place while this page was open: place id → name
   live: boolean;
   lost: boolean; // it is not live because a connection failed or ended; false while the first one is being made
   online: string[]; // person ids
@@ -275,6 +278,8 @@ export const useApp = create<State>((set, get) => {
     gone: "",
     error: null,
     pending: 0,
+    unkept: false,
+    deletedBy: {},
     rejected: [],
     live: false,
     lost: false,
@@ -422,7 +427,9 @@ export const useApp = create<State>((set, get) => {
         return;
       }
       if (!m.by || mine || m.col !== "places") return;
-      const place = m.data as Record<string, any> | null;
+      // (a deletion comes without the place: what it was called is still on the screen)
+      const place = (m.data ?? get().places.get(m.id)) as Record<string, any> | undefined;
+      if (m.action === "delete") set((s) => ({ deletedBy: { ...s.deletedBy, [m.id]: m.by } }));
       const name = place?.tr?.[get().lang]?.name || place?.name || t("a place");
       const now = Date.now();
       burst = { by: m.by, n: burst.by === m.by && now - burst.at < BURST_MS ? burst.n + 1 : 1, at: now };
