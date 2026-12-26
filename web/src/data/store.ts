@@ -155,6 +155,18 @@ const CHANGED: Record<string, string> = {
   delete: tk("{who} deleted {name}"),
   restore: tk("{who} restored {name}"),
 };
+/** …unless this phone sees that it was only the tick, or only the notes. was: the place as it is on the screen. */
+function whatChanged(was: Place | undefined, now: Place | null, lang: string) {
+  const flat = (place: Place) => {
+    const { tr, updatedAt: _, updatedBy: __, ...rest } = place;
+    return { ...rest, notes: tr?.[lang]?.notes ?? rest.notes } as Record<string, unknown>;
+  };
+  const [a, b] = [was, now].map((place) => (place ? flat(place) : {}));
+  const fields = Object.keys({ ...a, ...b }).filter((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key]));
+  if (was && fields.length === 1 && b.done && fields[0] === "done") return tk("{who} marked {name} as done");
+  if (was && fields.length === 1 && b.notes && fields[0] === "notes") return tk("{who} wrote a note on {name}");
+  return tk("{who} updated {name}");
+}
 /** Screens that need the whole drawer. */
 const FULL: View[] = ["trip", "activity", "people", "admin", "meet"];
 
@@ -436,7 +448,9 @@ export const useApp = create<State>((set, get) => {
       const name = place?.tr?.[get().lang]?.name || place?.name || t("a place");
       const now = Date.now();
       burst = { by: m.by, n: burst.by === m.by && now - burst.at < BURST_MS ? burst.n + 1 : 1, at: now };
-      const text = Object.hasOwn(CHANGED, m.action) ? CHANGED[m.action] : tk("{who} updated {name}");
+      const text = Object.hasOwn(CHANGED, m.action)
+        ? CHANGED[m.action]
+        : whatChanged(get().places.get(m.id), m.data, get().lang);
       get().toast(
         burst.n > 1
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })

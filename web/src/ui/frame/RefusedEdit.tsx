@@ -1,6 +1,6 @@
 // One edit that the server refused, in the list "Not saved": what it was about, what it was, why it was refused, what was
 // typed, and what is there now after a conflict.
-import type { Rejected } from "../../data/outbox";
+import { keepBoth, type Rejected } from "../../data/outbox";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { t, tk, useT } from "../../i18n";
@@ -72,6 +72,9 @@ const Typed = ({ label, text }: { label: string; text: string }) => (
   </p>
 );
 
+/** How long a note may be (as in its field, detail/Notes.tsx). */
+const NOTE_MAX = 3000;
+
 /** Which place it was about. A wish is kept under "<place>.<person>". */
 const placeOf = ({ col, id }: Rejected) => (col === "marks" ? id.slice(0, id.lastIndexOf(".")) : id);
 
@@ -80,6 +83,7 @@ export function RefusedEdit({ edit }: { edit: Rejected }) {
   const t = useT();
   const place = useApp((s) => s.places.get(placeOf(edit)));
   const { key, col, status, error, body, theirs } = edit;
+  const both = error === "conflict" && col === "places" ? keepBoth(edit, NOTE_MAX) : null;
   return (
     <section className="refused">
       <b>{col === "trip" ? t("Trip info") : <bdi>{place?.name || edit.name || t("a place")}</bdi>}</b>
@@ -94,6 +98,11 @@ export function RefusedEdit({ edit }: { edit: Rejected }) {
         <Typed key={`t${i}`} label={`${t(TYPED[field])} (${t("on the map now")})`} text={text} />
       ))}
       <div className="row">
+        {both && (
+          <button type="button" className="btn" onClick={() => db.retry(key, both)}>
+            {t("Keep both")}
+          </button>
+        )}
         {status !== 404 && (
           <button type="button" className="btn" onClick={() => db.retry(key)}>
             {error === "conflict" ? t("Use mine instead") : t("Try again")}

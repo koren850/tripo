@@ -174,11 +174,12 @@ export const db = {
     return queue({ kind: "patch", col: "trip", id: "brief", body }, was !== now);
   },
   /* The "Not saved" list */
-  retry: (key: string) => {
+  /** body: in place of what was refused. */
+  retry: (key: string, body?: Data) => {
     const { rejected, meId } = useApp.getState();
     const refused = rejected.find((r) => r.key === key);
     box
-      .retry(key, meId || undefined, refused && mended(refused))
+      .retry(key, meId || undefined, body ?? (refused && mended(refused)))
       .then(boxChanged)
       .then(flush)
       .catch(() => {});
