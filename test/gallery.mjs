@@ -221,7 +221,9 @@ const shape = () =>
     const box = document.querySelector(".gpic").getBoundingClientRect();
     return box.width / box.height;
   });
-ok("a photo is no strip on a wide screen", Math.abs((await shape()) - 1.6) < 0.02, String(await shape()));
+// (not while the page is still opening: then its size changes)
+const isWide = await until(async () => Math.abs((await shape()) - 1.6) < 0.02);
+ok("a photo is no strip on a wide screen", isWide, String(await shape()));
 
 /* ---------- adding one on the page ---------- */
 must(await t.api(t.owner, "PUT", "doc/places/bare", { name: "No Picture", cat: "sight", lat: 38.713, lng: -9.1301 }));
