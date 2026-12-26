@@ -82,9 +82,10 @@ export const locale = () => (current === "en" ? "en-GB" : `${current}-u-nu-latn`
 let turns = 0;
 /** The next dictTick: the texts are others now, so what shows them is drawn again. */
 const nextTick = () => useApp.getState().dictTick + 1;
-/** Switch language. The dictionary comes from the trip's data (or this phone's saved copy, for an instant start). It is kept
- *  for the next trip, and for the pages without one. guess: nobody has chosen it (bootLang), so without a trip it isn't. */
-export async function setLang(chosen: Lang, guess = false) {
+/** Switch language. The dictionary comes from the trip's data (or this phone's saved copy, for an instant start). byPerson:
+ *  they chose it themselves, so this device keeps it: for the pages without a trip, and for the trips where they never chose
+ *  one (followLang in data/language.ts). */
+export async function setLang(chosen: Lang, byPerson = false) {
   let l = isLang(chosen) ? chosen : "en";
   const turn = ++turns;
   const kept = l === "en" ? null : await savedPack(l);
@@ -96,7 +97,7 @@ export async function setLang(chosen: Lang, guess = false) {
   plural = new Intl.PluralRules(l);
   dictionary = saved || {};
   markPage();
-  if (HERE.id || !guess)
+  if (byPerson)
     try {
       localStorage.setItem("pt.lang", l);
     } catch {}
@@ -145,14 +146,20 @@ export function dictChanged(strings: Record<string, string> | null) {
   local.set(`dict.${current}`, JSON.stringify(strings));
   useApp.setState({ dictTick: nextTick() });
 }
-/** The language to start with, before the trip's data is read: the one used last on this phone. When there is none yet, a
+/** The language that was chosen on this phone, in a trip or on the home page; null: none was. */
+export function deviceLang(): Lang | null {
+  try {
+    const kept = localStorage.getItem("pt.lang");
+    return isLang(kept) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+/** The language to start with, before the trip's data is read: the one chosen on this phone. When there is none, a
  *  trip starts in English (the person's language arrives with its data), and a page without a trip in the browser's. */
 export function bootLang(): Lang {
-  let kept: string | null = null;
-  try {
-    kept = localStorage.getItem("pt.lang");
-  } catch {}
-  if (isLang(kept)) return kept;
+  const chosen = deviceLang();
+  if (chosen) return chosen;
   return HERE.id ? "en" : browserLang();
 }
 /** The first of the browser's languages that the app has texts for; English is one of them. */

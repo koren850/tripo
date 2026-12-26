@@ -127,6 +127,13 @@
 .homepage.wide > * {
   max-width: 68rem;
 }
+/* there is no drawer and no panel here: a message stands at the lower edge */
+.homepage > .toast {
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  max-width: calc(100% - 24px);
+  margin-inline: 0;
+}
 .homebar {
   padding: var(--s-2) 0;
 }
@@ -682,7 +689,19 @@
 :is(.tcard, .tline)[aria-busy="true"] > a {
   opacity: 0.6;
 }
-.others {
+/* no connection, and no copy here: still there, but it can't be opened now */
+.away .scene {
+  opacity: 0.4;
+}
+.away b {
+  color: var(--muted);
+}
+.away .tbadge.now {
+  background: var(--soft);
+  color: var(--muted);
+}
+.others,
+.coming {
   margin-top: var(--s-5);
 }
 .others > p {
@@ -714,7 +733,7 @@
   background: var(--soft);
 }
 
-/* a trip as one line: other trips of the site, archived, deleted */
+/* a trip as one line: coming, past, deleted */
 .tline {
   display: flex;
   align-items: center;
@@ -733,6 +752,7 @@
   flex: 1;
   min-width: 0;
   min-height: 56px;
+  padding-block: var(--s-2);
   color: var(--ink);
   text-decoration: none;
 }
@@ -745,6 +765,13 @@
 .tline span {
   min-width: 0;
 }
+/* with large letters the name goes below the picture, and what stands at the end below the name */
+.tline > :is(a, div) {
+  flex-wrap: wrap;
+}
+.tline .scene + span {
+  flex: 1 1 7rem;
+}
 .tline b,
 .tline small {
   display: block;
@@ -754,9 +781,24 @@
   color: var(--muted);
   font-size: var(--t-12);
 }
+.tline .tend {
+  flex: none;
+  max-width: 40%;
+  margin-inline-start: auto;
+  padding-inline-end: var(--s-1);
+  font-size: var(--t-14);
+  font-weight: 600;
+  text-align: end;
+}
+.tfold .tend {
+  color: var(--muted);
+}
 .tline .small-btn {
   margin: 0;
   flex: none;
+}
+.coming .tlines {
+  margin-top: var(--s-1);
 }
 .tfold {
   margin-top: var(--s-3);

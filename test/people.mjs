@@ -247,7 +247,10 @@ ok(
   await A.p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) || ""),
 );
 ok("someone who is removed is out on every device", (await isOut(V, 15_000)) && (await isOut(F, 15_000)));
-ok("and reads that the owner can invite them again", /no longer have access/.test((await V.text(".getin h1")) || ""));
+ok(
+  "and reads that the owner can invite them again",
+  /^You’re no longer in “.+”$/.test((await V.text(".getin h1")) || ""),
+);
 ok(
   "the history shows it, and nothing about her devices any more",
   must(await t.api(t.owner, "GET", "activity?kind=access&limit=50")).some(

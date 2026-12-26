@@ -77,6 +77,7 @@ type State = {
   signedOut: boolean;
   removed: boolean; // …and not by this person here: an owner did it, or the sign-in ran out
   deleted: boolean; // the trip was deleted: this phone's copy is gone too
+  gone: string; // what the trip was called, once the person is signed out of it
   error: string | null;
   pending: number; // edits waiting to be sent
   rejected: Rejected[]; // edits the server refused ("Not saved"), until retried or discarded
@@ -272,6 +273,7 @@ export const useApp = create<State>((set, get) => {
     signedOut: false,
     removed: false,
     deleted: false,
+    gone: "",
     error: null,
     pending: 0,
     rejected: [],
@@ -454,13 +456,23 @@ export function useDraft(unsaved: boolean) {
   }, [unsaved]);
 }
 
+/* "How it works" is for the person, not for each of their trips: closed once, it stays closed on this phone. (Until 2026 it
+   was noted for each trip, as hint1: any of those counts.) */
+const HINT = "tm.hint";
+const knowsHint = () => {
+  try {
+    return !!localStorage.getItem(HINT) || Object.keys(localStorage).some((key) => /^tm\.[^.]+\.hint1$/.test(key));
+  } catch {
+    return false;
+  }
+};
 const SORTS: Sort[] = ["near", "rating", "want"];
 /** This phone's settings for the open trip (once it is known which one that is). */
 export const loadPrefs = () =>
   useApp.setState({
     sort: SORTS.find((x) => x === local.get("sort")) || "near",
     hideClaude: local.get("hideClaude") === "1",
-    hintOff: local.get("hint1") === "1",
+    hintOff: knowsHint(),
     assistant: local.get("assistant") === "1",
   });
 /** Change one of this phone's preferences, and remember it. */
@@ -474,7 +486,9 @@ export const prefs = {
     useApp.setState({ sort: v });
   },
   hintOff: () => {
-    local.set("hint1", "1");
+    try {
+      localStorage.setItem(HINT, "1");
+    } catch {}
     useApp.setState({ hintOff: true });
   },
 };

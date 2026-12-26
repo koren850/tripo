@@ -59,7 +59,7 @@ one is at the top of its file.
 |---|---|
 | `new-trip` | An empty trip set up only through the connector: settings, a language, a place. Then the nature template, place fields, a dated stay and the topo map. |
 | `pins` | The first look: every pin on the free part of the map (small city, road trip, one place; phones and a laptop), and a message never over the chips or a Save bar. |
-| `start` | The first moments after opening or loading again, every frame of them, with slow answers of the server: the host never sees the page for strangers or "first trip", someone in one trip only goes straight there, a trip that was open before shows once and whole; what is left after the host signs out. |
+| `start` | The first moments after opening or loading again, every frame of them, with slow answers of the server: the host never sees the page for strangers or "first trip", someone with one trip that isn't over goes straight there, a trip that was open before shows once and whole; what is left after the host signs out. |
 | `nav` | Into something and back: the map and the drawer as they were, the address of the open place, no chips above a form; a list with nothing in it; a finger beside a house. |
 | `home` | The home screen for a stranger (with the 3D toy), a friend and the host; making, copying, archiving, deleting and bringing back a trip; export, import and the import key. |
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
@@ -68,6 +68,7 @@ one is at the top of its file.
 | `days` | The plan, day by day: the row of days, one day in the list and on the map, together with categories, filters and the search, Back, a day that loses its last plan, midnight at the trip; by keyboard and right to left. |
 | `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |
 | `gallery` | A place's photos: buttons, keys, swipes and dots, over the whole screen, right to left, turning the phone, many photos, no connection. |
+| `several` | Someone in many trips: which one opens by itself, what is a card, a line or folded away, no connection, signing out of one or being removed from it, the language and the first hint in all of them, an invitation opened twice, the installed app. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
 | `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved or a trip is brought in, a screen that isn't on the phone yet, a language chosen offline. |
 | `look` | A trip of real size: the first look, a trip without an area, messages over the form, photos in the history, languages translated in part. |

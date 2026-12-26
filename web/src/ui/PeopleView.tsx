@@ -1,6 +1,6 @@
 // People, in the open trip: the screen itself is in ui/people/; here it gets who is signed in, and where everyone sleeps.
 import { useApp } from "../data/store";
-import { db, rawTripConfig, rawTripDoc, refresh, signedOut } from "../data/sync";
+import { db, rawTripConfig, rawTripDoc, refresh, leftTrip } from "../data/sync";
 import { HERE } from "../data/here";
 import { isStay, listChanges, stayLabel } from "../lib/places";
 import { useRoster } from "../lib/roster";
@@ -70,7 +70,7 @@ export default function PeopleBody() {
       me={{ id: id || "", name: name || "", role, ...(passkey ? { passkey } : {}) }}
       session={session}
       onAccess={refresh}
-      onLeft={signedOut}
+      onLeft={leftTrip}
       allow={JSON.parse(allow) as Allow}
       allowAt={allowAt}
       stays={

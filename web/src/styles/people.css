@@ -399,6 +399,15 @@
   min-height: 48px;
   justify-content: center;
 }
+.getin.ways > a.btn {
+  margin-top: var(--s-4);
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+/* on the way to the other trips, after signing out: only seen when that takes long */
+.lateCover {
+  animation: homewait 0.2s 1.5s both;
+}
 /* one card, a line between the ways */
 .waycard {
   margin-top: var(--s-4);

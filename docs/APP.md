@@ -67,11 +67,11 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 
 | Key | Holds |
 |---|---|
-| `lang` | The person's language here |
+| `lang`, `langChosen` | The person's language here; whether they chose it here |
 | `langOwed` | Who chose which language here, until the server has it |
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
-| `hint1`, `secSeen`, `invited`, `nowhere`, `start` | What was shown or done already: the first hint, the newest sign-in seen, a group link made, a trip made without a destination, the first steps of a new trip |
+| `secSeen`, `invited`, `nowhere`, `start` | What was shown or done already: the newest sign-in seen, a group link made, a trip made without a destination, the first steps of a new trip |
 | `assistant` | Whether an assistant is connected |
 | `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
@@ -87,7 +87,7 @@ the database refuses to write, for as long as it does. What is left is queued at
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose
 copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one
 day), `tm.home` (whether the site's host is signed in here, and the list of trips they saw: what the home page draws
-first, `web/src/ui/home/remembered.ts`; signing out as the host removes it), `pt.lang` (the language used last, for pages without a trip; before there is one they follow the browser). **sessionStorage:** `tm.starts` (how often the page loaded
+first, `web/src/ui/home/remembered.ts`; signing out as the host removes it), `pt.lang` (the language the person chose here last, for pages without a trip and for trips where they never chose one; before there is one the pages follow the browser), `tm.hint` ("How it works" was closed). **sessionStorage:** `tm.leftTrip` (the name of the trip just signed out of, which the home page says once), `tm.starts` (how often the page loaded
 itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing
 file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
 
@@ -99,7 +99,7 @@ can come back, and a week because this phone may hear of it late. The browser ke
 names of events.
 
 **The first picture.** A trip that was open here before is drawn when its copy is read (`showTrip` in
-`web/src/main.tsx`), so that it shows once. At `/` someone in one trip only gets that trip without a stop, and the others
+`web/src/main.tsx`), so that it shows once. At `/` someone with one trip under way, or only one that isn’t over, gets that trip without a stop, and the others
 see what `tm.home` and `tm.trips` say until the server has answered. What isn't known yet is a quiet page, never one that
 says "none". The server leaves the words for strangers out when the browser carries a sign-in cookie.
 

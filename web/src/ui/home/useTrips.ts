@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { why } from "../people/api";
 import type { Host } from "../people";
 import { loadTrips, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
-import { isStranger, recall } from "./remembered";
+import { isStranger, knowsDays, recall } from "./remembered";
 import { byDate } from "./when";
 
 /** A trip on the home screen. elsewhere: the host isn't one of its people on this device, though perhaps looking at it. */
@@ -40,10 +40,10 @@ function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
 /** answer: this phone's trips as the server says (or, offline, as saved), null until then. lists: before that, what this
  *  phone remembers. sure: enough is known to say which screen this is; a list that hasn't come is not an empty one.
  *  siteKnown: the host's list of all trips is there; siteFailed: why it can't be brought up to date. refresh: ask for
- *  everything again. */
-export function useTrips(host: Host, isHost: boolean) {
+ *  everything again. stays: the list was asked for, so none of its trips opens by itself (Home.tsx). */
+export function useTrips(host: Host, isHost: boolean, stays: boolean) {
   const [answer, setAnswer] = useState<{ online: boolean; trips: HomeTrip[] } | null>(null);
-  const [[here, remembered]] = useState(() => [isStranger() ? [] : tripsHere(), recall()] as const);
+  const [[here, remembered, known]] = useState(() => [isStranger() ? [] : tripsHere(), recall(), knowsDays()] as const);
   const [onSite, setOnSite] = useState<SiteTrip[] | null>(remembered?.trips ?? null);
   const [siteFailed, setSiteFailed] = useState<string | null>(null);
   const load = useCallback(async () => setAnswer(await loadTrips()), []);
@@ -73,12 +73,22 @@ export function useTrips(host: Host, isHost: boolean) {
   useEffect(() => {
     if (isHost) loadSite();
   }, [isHost, loadSite]);
+  // Back on this page, perhaps the next day: a trip may have been added or renamed, or have begun.
+  useEffect(() => {
+    const shown = () => {
+      if (document.visibilityState !== "visible") return;
+      load();
+      if (isHost) loadSite();
+    };
+    document.addEventListener("visibilitychange", shown);
+    return () => document.removeEventListener("visibilitychange", shown);
+  }, [load, isHost, loadSite]);
   const lists = useMemo(() => listsOf(answer?.trips ?? here, isHost ? onSite : null), [answer, here, onSite, isHost]);
   const settled = !!answer && (!answer.online || !host.loading);
   const offline = !!answer && !answer.online;
   const sure = isHost
     ? (!!onSite || !!siteFailed) && (!!remembered || !!answer)
-    : settled || remembered?.host === false || here.length > 1;
+    : settled || (known && (remembered?.host === false || (stays && here.length > 1)));
   return {
     answer,
     settled,

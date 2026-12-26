@@ -645,12 +645,14 @@ test("someone else's invitation ends the session that was there, only once the n
   d.cookie = old;
   assert.equal(await d.actor(), null);
   assert.ok(s.sent.some((m) => m.type === "kick" && m.sids.includes(annSession.id)));
-  // your own invitation on a device that is already yours changes nothing
+  // your own invitation on a device that is already yours changes nothing, and opens the trip without its page
   const e = await guest(s, o, "Cleo");
   const l = (await o.api("POST", "invites", { person: s.person("Cleo").id })).join;
   const cookie = e.cookie;
+  assert.equal((await e.join(l, { method: "GET" })).status, 303);
   assert.equal((await e.join(l)).status, 303);
   assert.equal(e.cookie, cookie);
+  assert.equal((await o.join(l, { method: "GET" })).status, 200, "someone else's is a question");
   assert.equal((await s.device().join(l)).status, 303);
 });
 
@@ -685,6 +687,20 @@ test("the group link: off until made, a role, a name, a cap, an expiry", async (
   assert.equal((await a.actor()).name, "Ann Lee");
   await a.join(l, { name: "Again" });
   assert.equal((await a.actor()).name, "Ann Lee", "someone already in stays who they are");
+  const before = JSON.stringify(
+    ["people", "sessions", "invites", "activity"].map((x) => s.db.all(`SELECT * FROM ${x}`)),
+  );
+  const opened = await a.join(l, { method: "GET" });
+  assert.deepEqual(
+    [opened.status, opened.headers.get("location")],
+    [303, `/t/${TRIP}/`],
+    "and goes straight to the trip",
+  );
+  const after = JSON.stringify(
+    ["people", "sessions", "invites", "activity"].map((x) => s.db.all(`SELECT * FROM ${x}`)),
+  );
+  assert.equal(after, before, "opening it changes nothing");
+  assert.equal((await b.join(l, { method: "GET" })).status, 200, "anyone else sees the page");
   assert.equal((await b.join(l, { name: "Ben" })).status, 303);
   assert.equal((await s.device().join(l, { name: "Cleo" })).status, 404, "the cap");
   assert.equal(s.db.all("SELECT * FROM people").length, 3);

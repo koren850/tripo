@@ -26,7 +26,7 @@ export function Language() {
         <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
       </svg>
       <span className="sr">{t("Language")}</span>
-      <select value={current} onChange={(e) => setLang(e.target.value)}>
+      <select value={current} onChange={(e) => setLang(e.target.value, true)}>
         {codes.map((code) => (
           <option key={code} value={code} lang={code}>
             {ownName(code)}

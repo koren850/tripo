@@ -181,7 +181,7 @@ export function TripBody() {
           {t("People")}
         </button>
         <a className="btn" href="/#trips">
-          {t("All your trips")}
+          {t("Your trips")}
         </a>
       </div>
     </>
