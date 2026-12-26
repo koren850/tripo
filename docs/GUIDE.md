@@ -14,6 +14,7 @@ as they are in the English app. **⋯** is the round button at the top of the li
 | **If you can edit:** | [A place](#add-a-place) · [Day, booking, photos](#the-day-a-booking-photos) · [Where you sleep](#where-you-sleep) · [Many places from a file](#many-places-from-a-file) · [Trip info](#flights-bookings-to-dos) |
 | **For owners:** | [Invite one person](#invite-one-person) · [Invite a group](#invite-a-group) · [Who may do what](#who-may-do-what) · [Bring something back](#bring-something-back) · [Connect Claude](#connect-claude) · [Settings](#make-it-fit) · [Keep a copy](#keep-a-copy) |
 | **For the host:** | [Sign in](#sign-in-as-the-host) · [Make a trip](#make-a-trip) · [Archive, delete, help an owner](#archive-delete-help-an-owner) |
+| **Good to know:** | [Four examples](#four-examples) · [Phones and browsers](#phones-and-browsers) |
 
 Something is wrong? [What you see, and what to do](NEW-TRIP.md#when-something-goes-wrong).
 
@@ -76,6 +77,17 @@ It then opens like an app.
   <img src="shots/map-phone.webp" width="240" alt="A phone with the map of a trip on top and the nearest places below it">
 </p>
 <p align="center"><sub>The map, and below it the nearest places</sub></p>
+
+<p align="center">
+  <img src="shots/list-phone.webp" width="240" alt="The list of places with pictures, how far each one is, and what is booked">
+  <img src="shots/map-phone-dark.webp" width="240" alt="The same map on a phone in dark mode">
+</p>
+<p align="center"><sub>The list, dragged up · the map on a phone in dark mode</sub></p>
+
+<p align="center">
+  <img src="shots/map-laptop.webp" width="760" alt="The same trip on a laptop, with the open place beside the map">
+</p>
+<p align="center"><sub>The same trip on a laptop</sub></p>
 
 ### Find something
 - **A word:** the magnifying glass, then for example *coffee* or *view*.
@@ -415,3 +427,41 @@ The ⋯ button beside a trip on the page with all trips, or the trip's page unde
   <img src="shots/host-menu-phone.webp" width="240" alt="The menu of a trip on the page with all trips: Settings, Copy as a new trip, Export as a file, Archive, Let the owner back in, Delete">
 </p>
 <p align="center"><sub>The ⋯ button beside a trip, as the host sees it</sub></p>
+
+## Four examples
+**A city weekend, two people.** Template *City trip*. Add your hotel and ten places. On the day, the list shows the
+nearest first, and **Indoor** in the filters keeps only what works in the rain. Tick places off as you go: they turn grey.
+
+**Five days of hiking, hut to hut.** Template *Nature & hiking*. Each trail is a pin at its start, with distance, ascent
+and difficulty, and a filter for "Under 10 km". Add each hut as a stay with its nights, and everyone's home on the map
+moves along. Save the map before you leave the valley. It shows paths and peaks, but no contour lines, and it does not
+draw your route: **take a real hiking map as well.**
+
+<p align="center">
+  <img src="shots/hike-phone.webp" width="30%" alt="The hiking template: a map with peaks, and one hut for each night">
+  <img src="shots/hike-place.webp" width="30%" alt="One trail with its difficulty, distance, ascent and duration">
+  <img src="shots/home-phone.webp" width="30%" alt="The page with all your trips: a hike and a city trip">
+</p>
+<p align="center"><sub>An invented hike: one hut for each night · one trail · the page with all your trips</sub></p>
+
+**A road trip.** Template *Road trip*. Distances are driving times, and there are categories for stops, scenic drives,
+fuel and charging. Add every place you sleep with its dates. The offline map covers one area of about 70 by 70 km at
+most, so for a long route choose the part where you expect no signal.
+
+**Twenty friends for a birthday week.** Make one link for the group chat, with an end date. Everyone types a name and
+joins, as someone who can tick places off, write notes and say where to meet. Give two or three people **Can edit**. Set
+who sleeps in which house, and each person's distances start at their own door. **Share where to meet** puts a pin on everyone's
+map for a few hours.
+
+## Phones and browsers
+Phones, tablets and computers, upright or on their side. On a phone the list is a panel over the map; from 744 pixels of
+width on it stands beside it.
+
+| For | You need, or newer |
+|---|---|
+| Using a trip | Safari or iOS 15.4, Chrome or Edge 98, Firefox 98 |
+| The drawn map | Safari or iOS 16.4. Without it the list and the pins still work |
+| `/setup`, for the host | Safari or iOS 18.4, Chrome or Edge 129, Firefox 119 |
+
+An older browser is told so. The tests run in Chromium and in WebKit, the engine of Safari. These minimums come from what the
+code uses, not from trying every old phone.

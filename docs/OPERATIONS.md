@@ -109,8 +109,29 @@ which asks for the passkey. It removes for good: deleted places, all older versi
 is on the map stays, and so does the list of who changed what. Export the trip first if you may want something back.
 
 ## Updates
-The commands are in the [README](../README.md#keep-it-up-to-date). `npm run update` keeps your own changes; if both touched the
-same lines, it changes nothing and says where.
+Your copy does not update itself. This needs git and Node.js on a computer. It keeps your own changes.
+
+**You used `npm run setup`:** in the folder of your copy,
+```sh
+npm run update
+npm ci
+npm run deploy
+```
+**You used the button:** the first time, get your copy with the address of the repository in *your* GitHub account:
+```sh
+git clone https://github.com/<you>/<name>.git
+cd <name>
+```
+Then, each time, in that folder:
+```sh
+npm run update
+npm ci
+git push
+```
+Cloudflare then builds the new version by itself. GitHub may offer you newer libraries once a month, as a *pull request* by
+Dependabot. You can close it: every release brings its own. To stop them, delete `.github/dependabot.yml` in your copy.
+
+If you and the new version changed the same lines, `npm run update` changes nothing and says where.
 
 Phones get the new version by themselves: they fetch it in the background and use it the next time the app opens. Tables
 are changed when a trip is first opened. For up to a minute after a deploy Cloudflare answers with files of the old and

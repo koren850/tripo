@@ -1,7 +1,7 @@
 # From nothing to a shared map
 
 Step by step, for someone who has never used Cloudflare. It takes about a quarter of an hour, and costs nothing.
-Only want to look first? `npm run demo` ([README](../README.md#try-it-on-your-computer-no-account)). The trip is there and you
+Only want to look first? `npm run demo` ([README](../README.md#look-at-it-first-on-your-computer)). The trip is there and you
 want to know how to use it? [GUIDE.md](GUIDE.md).
 
 **Three words.** The *host* runs the site and makes its trips. The app calls them the *admin*. The *owner* of a trip manages that trip. The first owner
@@ -11,7 +11,7 @@ is usually the host, but doesn't have to be. A *passkey* is your fingerprint, fa
 **Settle the address first.** The name you choose becomes part of it. Passkeys, sign-ins and apps on home screens belong to
 one address, so changing it later means signing everyone in again. Then choose one of two ways.
 
-**A. The button,** in the [README](../README.md#1-put-it-online-with-the-button-or-from-your-computer). You need a Cloudflare
+**A. The button,** in the [README](../README.md#1-put-it-online). You need a Cloudflare
 and a GitHub account, and no command line.
 - *Name:* part of your address for good.
 - *SETUP_SECRET:* a password of 20 characters or more from your password manager. Keep it there.
@@ -120,8 +120,8 @@ The list of first steps in the app leads you through it. Each is a section with 
 | "Setup is closed" on `/setup` | The page says why: no setup secret, or one shorter than 20 characters. [Set one](#a-new-setup-secret) |
 | It asks for a passkey a second time | That is right: one is for the site, and each trip has its own |
 | `/setup` works, but the app itself doesn't open | On `/setup`, under **If the app itself does not open**, you can make a trip with only a name |
-| `/setup`: "This browser is too old for passkeys" | It needs a [newer one](../README.md#phones-and-browsers) than the trips do. Any of your devices will do |
-| "This browser is too old for this page" | Update it, or open the link on another device ([what is needed](../README.md#phones-and-browsers)) |
+| `/setup`: "This browser is too old for passkeys" | It needs a [newer one](GUIDE.md#phones-and-browsers) than the trips do. Any of your devices will do |
+| "This browser is too old for this page" | Update it, or open the link on another device ([what is needed](GUIDE.md#phones-and-browsers)) |
 | "This link doesn’t work any more" | It was used or is too old. On a device that is signed in: **⋯** → **People** → **Show a code**. Otherwise the owner makes a new invitation |
 | "This browser doesn’t keep the sign-in" | Allow cookies for the site, or open the link in another browser. It still works |
 | The icon on an iPhone asks for a code | In the browser: **⋯** → **People** → **Show a code** |
