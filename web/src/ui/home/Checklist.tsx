@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { local } from "../../data/here";
 import { rawTripConfig } from "../../data/sync";
-import { useApp } from "../../data/store";
+import { prefs, useApp } from "../../data/store";
 import { isStay } from "../../lib/places";
 import { useSavedMap } from "../../map/savedMapState";
 import { t as tt, useT } from "../../i18n";
@@ -34,6 +34,8 @@ export function Checklist() {
   useEffect(() => {
     if (open) local.set("nowhere", "1");
   }, [open]);
+  // Whoever gets these steps needs no "How it works" when they are done or hidden.
+  useEffect(() => prefs.hintOff(), []);
   const list = [...places.values()];
   const spots = list.filter((p) => !isStay(p)).length;
   const s = useApp.getState();

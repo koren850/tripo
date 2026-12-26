@@ -78,9 +78,16 @@ ok(
 await patch("garden", { day: "2027-06-03" });
 ok("the first planned day brings the row, on a phone that is open", await D.has(tile("03")));
 ok(
-  "the row has all, the days with plans, and today by the trip's clock",
-  (await D.texts("#days button")).join("|") === "All|Thu3|Today8",
+  "the row has all, and every day of the trip, with today by the trip's clock",
+  (await D.texts("#days button")).join("|") ===
+    "All|Tue1|Wed2|Thu3|Fri4|Sat5|Sun6|Mon7|Today8|Wed9|Thu10|Fri11|Sat12|Sun13|Mon14",
   (await D.texts("#days button")).join("|"),
+);
+ok(
+  "the days without plans are paler, and say so to a screen reader",
+  (await D.count("#days .free")) === 13 &&
+    !(await D.count(`${tile("03")}.free`)) &&
+    (await D.p.getAttribute(tile("04"), "aria-description")) === "Nothing planned for this day.",
 );
 await patch("museum", { day: "2027-06-03", time: "12:30" });
 await patch("bakery", { day: "2027-06-03", time: "08:00", done: true });
@@ -196,11 +203,33 @@ await D.click(tile("11"));
 await shows("late");
 await patch("late", { day: null, time: null });
 ok(
-  "the last plan of the open day goes: the day too, and all places are there",
-  (await D.gone(tile("11"))) &&
-    (await D.until(() => document.querySelectorAll("#scroll .card").length > 10)) &&
-    (await pressed()) === "",
+  "the last plan of the open day goes: the day stays open, and offers to add a place",
+  (await D.says("#emptyList", "Nothing planned for this day.")) && (await pressed()) === "2027-06-11",
 );
+await D.click("#addToDay");
+ok(
+  "a new place gets the open day, where one sees it",
+  (await D.p.isVisible("#f-day")) && (await D.p.inputValue("#f-day")) === "2027-06-11",
+);
+await D.p.fill("#f-name", "River walk");
+await D.click('#f-cats label:has(input[value="sight"])');
+await D.click('#f button[type="submit"]');
+await D.has("#toDay");
+ok("it is planned for that day", await D.says("#toDay", "Friday, 11 June"));
+await D.click("#back");
+ok("and Back leads to the day, with the place in it", await D.says("#scroll .card", "River walk"));
+ok("then the day is no longer pale", !(await D.count(`${tile("11")}.free`)));
+await D.click("#sOpen");
+await D.p.fill("#tq", "hill");
+ok("a search in an open day finds the stay of that day", await shows("hill"));
+await D.p.fill("#tq", "harbour");
+ok("and not the stay of other days", await D.says("#emptyList", "Nothing matches"));
+await D.click("#tqx");
+await D.click(tile(""));
+await D.click("#sOpen");
+await D.p.fill("#tq", "harbour");
+ok("a search over all days finds any stay", await shows("harbour"));
+await D.click("#tqx");
 
 /* ---------- from a place to its day ---------- */
 await D.clickText("#chips .chip", /^Sights/);
@@ -223,8 +252,8 @@ await D.click(tile("08"));
 await D.p.clock.fastForward((20 * 60 - 1) * 60_000);
 await D.p.clock.runFor(3 * 60_000);
 ok(
-  "after midnight the next day is today, and the empty one is gone with its choice",
-  (await D.has(`${tile("09")}[aria-current]`)) && (await D.gone(tile("08"))) && (await pressed()) === "",
+  "after midnight the next day is today, and the open one stays open",
+  (await D.has(`${tile("09")}[aria-current]`)) && (await pressed()) === "2027-06-08",
 );
 await D.ctx.close();
 

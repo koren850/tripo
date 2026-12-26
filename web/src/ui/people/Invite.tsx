@@ -1,5 +1,5 @@
 // Letting people in, for owners: one person with an invitation of their own, or a group with one link and its QR code.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { local } from "../../data/here";
 import { useApp } from "../../data/store";
 import { tripTitle } from "../../lib/trip";
@@ -80,6 +80,7 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
   const { busy, problem, run } = useWork();
   const langs = useApp((s) => s.langs);
   const current = useApp((s) => s.lang);
+  const cancel = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("member");
   const [lang, setLang] = useState(current);
@@ -101,6 +102,13 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
     <form
       className="pblock"
       id="addPerson"
+      onKeyDown={(e) => {
+        // Escape closes it like Cancel. A name that was typed doesn't go with one key: the first Escape only leaves its field.
+        if (e.key !== "Escape" || e.nativeEvent.isComposing || busy) return;
+        e.preventDefault();
+        if (name.trim() && e.target instanceof HTMLInputElement) cancel.current?.focus();
+        else onClose();
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         add();
@@ -118,7 +126,7 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
           autoFocus
         />
       </label>
-      <div className="pfields">
+      <div className="pfields rolefirst">
         <Pick
           label={t("What they can do")}
           value={role}
@@ -147,7 +155,7 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
         <button className="btn primary" disabled={busy || !name.trim()}>
           {t("Make their invitation")}
         </button>
-        <button type="button" className="btn" onClick={onClose}>
+        <button type="button" className="btn" ref={cancel} onClick={onClose}>
           {t("Cancel")}
         </button>
       </div>
@@ -224,7 +232,7 @@ export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: num
           onNo={() => setMaking(false)}
           more={
             <>
-              <div className="pfields">
+              <div className="pfields rolefirst">
                 <Pick
                   label={t("What they can do")}
                   value={role}

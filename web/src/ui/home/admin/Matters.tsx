@@ -60,6 +60,12 @@ const HELPS: Partial<Record<Matter["kind"], string>> = {
   refused: tk("Among its people you can sign out an old device, or allow more of them."),
 };
 
+/** What helps, for this trip. The admin's own one has no owner until they make their passkey. */
+const helpFor = (matter: Matter) =>
+  matter.kind === "noOwner" && !matter.trip.elsewhere
+    ? tk("Open the trip and create your passkey: then you’re its owner.")
+    : HELPS[matter.kind];
+
 /** One thing to look at, with a way to do something about it. here: on the page of the trip, where a link to it would lead
  *  nowhere: it says what helps instead. */
 export function MatterLine({ matter, act, here }: { matter: Matter; act: Act; here?: boolean }) {
@@ -77,11 +83,12 @@ export function MatterLine({ matter, act, here }: { matter: Matter; act: Act; he
     );
   const { trip } = matter;
   const name = nameOf(trip);
+  const help = helpFor(matter);
   return (
     <li className={`m-${kind}`}>
       <span>
         {said(matter)}
-        {here && HELPS[kind] && <small>{t(HELPS[kind])}</small>}
+        {here && help && <small>{t(help)}</small>}
       </span>
       {kind === "over" ? (
         <button

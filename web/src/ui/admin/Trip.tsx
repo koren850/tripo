@@ -2,10 +2,10 @@
 // small form of its own (saving: save.tsx). What assistants may do is with them, under People (ui/people/Assistants.tsx).
 import { useState } from "react";
 import { okSlug, suggestSlug } from "../../../../lib/schema.js";
-import { HERE, remember, show } from "../../data/here";
+import { HERE, local, remember, show } from "../../data/here";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
-import { isStay, stayLabel } from "../../lib/places";
+import { isStay, stayLabel, type Place } from "../../lib/places";
 import { localWithout } from "../../lib/trip";
 import { field, locale, t as tt, tn, useT } from "../../i18n";
 import { Problem, call } from "../people/api";
@@ -36,6 +36,28 @@ const ZONES: string[] = (() => {
 /* ---------- name and dates ---------- */
 /** The names in other languages (trip/config.local), by language. */
 type LocalNames = Record<string, { title?: string; city?: string }>;
+
+type Days = { start?: string; end?: string };
+/** That day so many days later. */
+const movedDay = (day: string | undefined, by: number) => (day && by ? dayAfter(day, by) : day);
+/** The places whose day (of a stay: its first) isn't in the trip, if all of them moved by so many days. */
+const strays = (places: Map<string, Place>, { start, end }: Days, by = 0) =>
+  [...places]
+    .filter(([, p]) => {
+      const day = movedDay(isStay(p) ? p.from || p.to : p.day, by);
+      return !!day && ((!!start && day < start) || (!!end && day > end));
+    })
+    .map(([id]) => id);
+/** Whether moving everything along helps: something lies outside the trip, less does afterwards, and nothing that fits now
+ *  falls out of it. */
+function helps(places: Map<string, Place>, trip: Days, by: number) {
+  const now = strays(places, trip);
+  const then = strays(places, trip, by);
+  return then.length < now.length && then.every((id) => now.includes(id));
+}
+/** By how many days the trip's start has moved and its places not yet. On this phone, so that the offer is there again
+ *  after the page was left. */
+const SHIFT = "shift";
 
 /** Stays and planned days belong to the trip's dates: when the trip moves, offer to move them along. */
 function ShiftStays({ by, onDone }: { by: number; onDone: () => void }) {
@@ -156,7 +178,12 @@ export function Basics() {
   });
   const { form, setForm, sent, answered } = useFields(() => read(saving.data));
   const [stays, setStays] = useState(false); // another place was saved, and the map didn't go there
-  const [shift, setShift] = useState(0); // days that the trip's start has moved, and its stays not yet
+  const [shift, setShift] = useState(() => Number(local.get(SHIFT)) || 0);
+  const places = useApp((s) => s.places);
+  const noteShift = (days: number) => {
+    local.set(SHIFT, String(days));
+    setShift(days);
+  };
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm({ ...form, [key]: e.target.value });
   const endsTooEarly = !!form.start && !!form.end && form.end < form.start;
@@ -167,15 +194,19 @@ export function Basics() {
     title: orNull(form.title) !== orNull(str(saving.data.title)),
     city: orNull(form.city) !== orNull(str(saving.data.city)),
   };
-  const local = (saving.data.local || {}) as LocalNames;
-  const lostNames = Object.values(local).flatMap((names) => [gone.title && names?.title, gone.city && names?.city]);
+  const lostNames = Object.values((saving.data.local || {}) as LocalNames).flatMap((names) => [
+    gone.title && names?.title,
+    gone.city && names?.city,
+  ]);
   const old = [...new Set(lostNames.filter(Boolean))].join(", ");
-  /** Saved in place of `was`. Days not moved yet add up: a date corrected twice moves the stays by both steps. */
+  const days = (data: Data): Days => ({ start: str(data.start), end: str(data.end) });
+  /** Saved in place of `was`. Days not moved yet add up: a date corrected twice moves the stays by both steps. (Not when
+   *  everything did fit before: then what moved earlier is settled.) */
   const saved = (data: Data, was: Data) => {
     answered(read(data));
     const by = was.start && data.start ? daysBetween(str(was.start), str(data.start)) : 0;
-    if ([...useApp.getState().places.values()].some((p) => (isStay(p) ? p.from || p.to : p.day)))
-      setShift((n) => n + by);
+    const { places } = useApp.getState();
+    noteShift((strays(places, days(was)).length ? shift : 0) + by);
   };
   const save = async () => {
     sent();
@@ -247,7 +278,9 @@ export function Basics() {
           autoCorrect="off"
           spellCheck={false}
         />
-        <span className="small">{t("For the times in the history. Empty: that of each device.")}</span>
+        <span className="small">
+          {t("For what counts as today, and the times in the history. Empty: that of each device.")}
+        </span>
       </label>
       <datalist id="zones">
         {ZONES.map((zone) => (
@@ -255,7 +288,7 @@ export function Basics() {
         ))}
       </datalist>
       <Trouble saving={saving} onData={(data, over) => (over ? saved(data, over) : answered(merged(data)))} />
-      {shift !== 0 && <ShiftStays by={shift} onDone={() => setShift(0)} />}
+      {helps(places, days(saving.data), shift) && <ShiftStays by={shift} onDone={() => noteShift(0)} />}
       {dirty && <SaveBar id="tripSave" label={t("Save")} busy={saving.busy || endsTooEarly || !form.title.trim()} />}
     </form>
   );

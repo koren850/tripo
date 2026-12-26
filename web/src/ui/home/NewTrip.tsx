@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { PRESETS, presetConfig } from "../../../../lib/presets.js";
 import type { Found } from "../../lib/geocode";
-import { locale, tn, useT } from "../../i18n";
+import { lang, locale, tn, useT } from "../../i18n";
+import { hasPack } from "../../i18n/packs";
 import { Icon } from "../icons";
 import { Wrong } from "../people/ui";
 import { areaOf } from "./area";
@@ -57,7 +58,7 @@ export const STEPS = ["", "when", "style", "name"] as const;
 /** A name for the trip, from its place and year. */
 const suggested = (d: Draft) =>
   d.place ? [d.place.name.slice(0, 50), d.start.slice(0, 4)].filter(Boolean).join(" ") : "";
-/** The trip that the answers so far describe. */
+/** The trip that the answers so far describe. It speaks the language of this page, if that comes with the app. */
 export function planOf(d: Draft): Plan {
   const name = d.name.trim();
   const preset = Object.fromEntries(Object.entries(presetConfig(d.style) || {}).filter(([, v]) => v !== null));
@@ -66,6 +67,7 @@ export function planOf(d: Draft): Plan {
     trip: {
       name,
       owner: d.owner.trim(),
+      ...(lang() !== "en" && hasPack(lang()) ? { lang: lang() } : {}),
       config: {
         ...preset,
         color: d.color || colorFor(name), // a look of its own for each trip, without asking
@@ -129,9 +131,22 @@ type StepProps = {
   onBack: () => void;
 };
 
-/** One step of making a trip. */
-export function NewTrip({ step, go, onHome }: { step: string; go: (hash: string) => void; onHome: () => void }) {
-  const [draft, setDraft] = useState(read);
+/** One step of making a trip. known: what they are called in their other trips. */
+export function NewTrip({
+  step,
+  go,
+  onHome,
+  known = "",
+}: {
+  step: string;
+  go: (hash: string) => void;
+  onHome: () => void;
+  known?: string;
+}) {
+  const [draft, setDraft] = useState(() => {
+    const kept = read();
+    return kept.owner || kept.forOther ? kept : { ...kept, owner: known };
+  });
   const [plan, setPlan] = useState<Plan | null>(null);
   const typed = useRef(false);
   const set = (change: Partial<Draft>) => {
@@ -155,7 +170,7 @@ export function NewTrip({ step, go, onHome }: { step: string; go: (hash: string)
   const props: StepProps = { draft, set, next: (name) => go(`new/${name}`), onBack: () => history.back() };
   if (step === "when") return <WhenStep {...props} />;
   if (step === "style") return <StyleStep {...props} />;
-  if (step === "name") return <NameStep {...props} onReady={(final) => setPlan(planOf(final))} />;
+  if (step === "name") return <NameStep {...props} known={known} onReady={(final) => setPlan(planOf(final))} />;
   return <WhereStep {...props} onBack={onHome} />;
 }
 
@@ -299,7 +314,13 @@ function StyleStep({ draft, set, next, onBack }: StepProps) {
 }
 
 /** Step 4: what the trip is called, and whose it is. onReady: everything is there to make it. */
-function NameStep({ draft, set, onBack, onReady }: StepProps & { onReady: (final: Draft) => void }) {
+function NameStep({
+  draft,
+  set,
+  onBack,
+  onReady,
+  known,
+}: StepProps & { onReady: (final: Draft) => void; known: string }) {
   const t = useT();
   const name = draft.named ? draft.name : draft.name || suggested(draft);
   const ready = !!name.trim() && !!draft.owner.trim();
@@ -350,7 +371,7 @@ function NameStep({ draft, set, onBack, onReady }: StepProps & { onReady: (final
           <input
             type="checkbox"
             checked={!!draft.forOther}
-            onChange={(e) => set({ forOther: e.target.checked, owner: "" })}
+            onChange={(e) => set({ forOther: e.target.checked, owner: e.target.checked ? "" : known })}
           />{" "}
           {t("Someone else will own this trip")}
         </label>

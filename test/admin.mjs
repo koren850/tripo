@@ -83,6 +83,8 @@ ok(
   (await A.until(() => [...document.querySelectorAll(".arow")].some((x) => /It’s back/.test(x.textContent)))) &&
     !(await A.texts(".arow button")).includes("Bring it back"),
 );
+const back = A.p.locator(".arow", { hasText: "Brought back as it was" }).first();
+ok("its entry says from when, and lists no fields", (await back.count()) === 1 && !(await back.locator("li").count()));
 ok("Undo after bringing a place back", await A.says("#undo", "Brought back"));
 await A.click("#undoBtn");
 ok(
@@ -197,6 +199,15 @@ ok(
 // History: settings with many parts are named, not printed; the category editor sends only what was changed
 await tab("cats");
 await A.click(".catrow .catopen");
+const [firstName, secondName] = await A.texts(".catrow .catopen b");
+const removes = await A.text(".catbody > .row .danger");
+ok(
+  "removing a category says where its places go, the first one's to the second",
+  /^Remove category \((1 place moves|\d+ places move) to “.+”\)$/.test(removes) &&
+    removes.includes(secondName) &&
+    !removes.includes(firstName),
+  removes,
+);
 await A.p.locator(".catbody input").first().fill("Eating");
 const before = await config();
 await A.click("#catSave");
@@ -372,6 +383,9 @@ const start = async (day) => {
 };
 await start("2027-04-22");
 ok("the offer to move the stays says how far", await A.says("#shiftStays", "10 days later"));
+await tab("look");
+await tab("trip");
+ok("the offer is there again after the page was left", await A.says("#shiftStays", "10 days later"));
 await start("2027-04-23");
 ok(
   "how far the stays move adds up when the date is corrected",
@@ -388,6 +402,9 @@ await start("2027-04-25");
 await A.has("#shiftStays");
 await start("2027-04-23");
 ok("back to the old date: nothing to move", await A.gone("#shiftStays"));
+await start("2027-04-20");
+await sleep(500);
+ok("a trip that begins earlier, with all its stays still in it: no offer", !(await A.count("#shiftStays")));
 
 // the category editor: taking theirs keeps the other lists, and a stray Back asks
 await tab("cats");

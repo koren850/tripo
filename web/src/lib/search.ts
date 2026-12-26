@@ -15,6 +15,7 @@ import {
 } from "./places";
 import { namesOf } from "./roster";
 import { own } from "./own";
+import { isStay, stayKind } from "./stays";
 import { t } from "../i18n";
 
 /** Small letters without accents, so that "cafe" finds "Café". */
@@ -127,6 +128,7 @@ function searchable(p: Place): Searchable {
     isIndoor(p) ? "indoor rainy day " + t("Indoor") : "",
     isFree(p) ? "free " + t("Free") : "",
     ...namesOf(forWho(p)),
+    ...(isStay(p) ? [p.stayType, stayKind(p), ...namesOf(p.guests)] : []),
     ...FIELDS.map((f) => (f.type === "text" || f.type === "choice" ? fieldText(f, p.extra?.[f.key]) : "")),
   ];
   return {

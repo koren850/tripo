@@ -133,7 +133,7 @@ The list of first steps in the app leads you through it. Each is a section with 
 | What you see | What to do |
 |---|---|
 | The map is grey, but the list works | OpenFreeMap can't be reached. A map you saved keeps working |
-| "1 change not saved" | Someone changed the same text, or you may no longer edit. Press it. Your version is kept there: copy it, or press **Use mine instead** |
+| "1 change not saved" | Someone changed the same text, or you may no longer edit. Press it. Your version is kept there: copy it, or press **Keep both** or **Use mine instead** |
 | "Someone else changed this while you were editing" | Two owners changed the same setting. Nothing was overwritten: choose **Save mine** or **Take theirs** |
 | **This trip isn’t complete yet** | A copy or an import stopped half-way, and nothing can be changed until it is decided. Its owner finishes it, or presses **Start with an empty trip** ([more](OPERATIONS.md#backups)) |
 | "This trip has no space left" | An owner makes room: **Settings** → **Stats and storage** → **Make room…** ([what it removes](OPERATIONS.md#a-trip-that-is-full)) |

@@ -17,19 +17,31 @@ const { passesFilters } = await import("../../web/src/lib/visible.ts");
 const place = (/** @type {any} */ more) => ({ name: "Tasca Azul", cat: "food", ...more });
 const stay = (/** @type {any} */ more) => ({ name: "Casa Azul", cat: "stay", ...more });
 const TRIP = { start: "2027-04-10", end: "2027-04-15" };
+const LONG = { start: "2027-04-10", end: "2027-04-24" }; // 15 days: a day too many for a row of all of them
+const WHOLE = [10, 11, 12, 13, 14, 15].map((n) => `2027-04-${n}`);
 
 test("the days with plans, each once and in order", () => {
   const places = [{ day: "2027-04-14" }, { day: "2027-04-11" }, { day: "2027-04-14" }, {}].map(place);
-  assert.deepEqual(planDays(places, TRIP, "2027-04-01"), ["2027-04-11", "2027-04-14"]);
+  assert.deepEqual(planDays(places, LONG, "2027-04-01"), ["2027-04-11", "2027-04-14"]);
   assert.deepEqual(planDays(places, {}, "2027-04-12"), ["2027-04-11", "2027-04-14"], "a trip without dates");
+});
+
+test("with a plan, a trip of up to 14 days shows all of its days, the empty ones too", () => {
+  assert.deepEqual(planDays([place({ day: "2027-04-14" })], TRIP, "2027-04-01"), WHOLE);
+  assert.deepEqual(planDays([place({ day: "2027-04-18" })], TRIP, ""), [...WHOLE, "2027-04-18"], "one outside, too");
+  assert.equal(planDays([place({ day: "2027-04-14" })], { ...LONG, end: "2027-04-23" }, "").length, 14);
+  assert.deepEqual(planDays([place({ day: "2027-04-14" })], { start: "2027-04-15", end: "2027-04-10" }, ""), [
+    "2027-04-14",
+  ]);
+  assert.deepEqual(planDays([place({}), stay({ from: "2027-04-10" })], TRIP, "2027-04-12"), [], "nothing planned");
 });
 
 test("today is among them while the trip is under way, but not alone", () => {
   const places = [place({ day: "2027-04-14" })];
-  assert.deepEqual(planDays(places, TRIP, "2027-04-10"), ["2027-04-10", "2027-04-14"]);
-  assert.deepEqual(planDays(places, TRIP, "2027-04-14"), ["2027-04-14"]);
-  assert.deepEqual(planDays(places, TRIP, "2027-04-15"), ["2027-04-14", "2027-04-15"]);
-  assert.deepEqual(planDays(places, TRIP, "2027-04-16"), ["2027-04-14"]);
+  assert.deepEqual(planDays(places, LONG, "2027-04-10"), ["2027-04-10", "2027-04-14"]);
+  assert.deepEqual(planDays(places, LONG, "2027-04-14"), ["2027-04-14"]);
+  assert.deepEqual(planDays(places, LONG, "2027-04-24"), ["2027-04-14", "2027-04-24"]);
+  assert.deepEqual(planDays(places, LONG, "2027-04-25"), ["2027-04-14"]);
   assert.deepEqual(planDays(places, { start: "2027-04-10" }, "2027-04-11"), ["2027-04-14"], "no end: one day long");
   assert.deepEqual(planDays([place({})], TRIP, "2027-04-12"), [], "nothing planned: no days at all");
 });
@@ -80,6 +92,8 @@ test("a day is a filter like the others", () => {
   assert.equal(passesFilters(place({ day: "2027-04-12" }), f), true);
   assert.equal(passesFilters(place({ day: "2027-04-13" }), f), false);
   assert.equal(passesFilters(place({}), f), false);
+  assert.equal(passesFilters(stay({ from: "2027-04-10", to: "2027-04-12" }), f), true, "a stay of that day (searched)");
+  assert.equal(passesFilters(stay({ from: "2027-04-13" }), f), false);
   assert.equal(filterCount(f), 1);
   assert.equal(filterCount(NO_FILTERS), 0);
 });

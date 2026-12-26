@@ -73,9 +73,9 @@ export function tn(n: number, one: string, other: string, v?: Record<string, str
 }
 /** The language now. In a component use useT or useLangKey as well, so that it is drawn again when it changes. */
 export const lang = () => current;
-/** The same, for dates and numbers (Intl). Always with the digits 0-9: the texts, opening hours and typed numbers have those,
- *  and Bengali or Arabic would otherwise mix two kinds on one screen. */
-export const locale = () => (current === "en" ? "en-GB" : `${current}-u-nu-latn`);
+/** The same, for dates, times and numbers (Intl). Always with the digits 0-9 and a clock of 24 hours: the texts, opening hours
+ *  and typed numbers have those, and Bengali or Arabic would otherwise mix two kinds on one screen. */
+export const locale = () => (current === "en" ? "en-GB" : `${current}-u-hc-h23-nu-latn`);
 
 /* ---------- switching ---------- */
 /** Goes up with each switch, so that an answer for an earlier one is left aside. */
@@ -167,6 +167,8 @@ export function bootLang(): Lang {
   if (chosen) return chosen;
   return HERE.id ? "en" : browserLang();
 }
+/** The language they would rather read: the one chosen on this phone, else the browser's. */
+export const wishedLang = (): Lang => deviceLang() ?? browserLang();
 /** The first of the browser's languages that the app has texts for; English is one of them. */
 function browserLang(): Lang {
   for (const wanted of navigator.languages || []) {

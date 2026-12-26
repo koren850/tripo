@@ -21,7 +21,8 @@ service worker](#the-service-worker)
 5. No connection, or an error that says nothing about the edit: it stays and is sent later. It also stays while an
    import runs, and until an owner has used the passkey (`held` in `send.ts`).
 6. Refused: it goes to the list **Not saved** with its text, and the person can send it again or throw it away. After a
-   conflict, both texts are shown. After a 403 the app first asks what this person may do now. If it is allowed by then
+   conflict, both texts are shown, and both notes of a place can be kept. Only the text is refused then: whatever else
+   the edit changed takes its place in the queue, as an edit of its own (`reject` in `outbox/queue.ts`). After a 403 the app first asks what this person may do now. If it is allowed by then
    (a role or an archived trip changed while the request was on its way), the edit is sent once more, and only the
    second refusal is believed.
 
@@ -72,6 +73,7 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
 | `secSeen`, `invited`, `nowhere`, `start` | What was shown or done already: the newest sign-in seen, a group link made, a trip made without a destination, the first steps of a new trip |
+| `shift` | By how many days the trip's start was moved and its planned days and stays not yet: the offer to move them (`web/src/ui/admin/Trip.tsx`) |
 | `assistant` | Whether an assistant is connected |
 | `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |

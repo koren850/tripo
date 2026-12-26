@@ -24,9 +24,12 @@ import {
 import { useGroup, useRoster } from "./roster";
 import { parseQuery, score } from "./search";
 
+/** Whether it belongs to an open day: a place that is planned for it, or a stay of that day (one without dates: always). */
+const isOnDay = (p: Place, day: string) =>
+  isStay(p) ? (!p.from || p.from <= day) && (!p.to || day <= p.to) : p.day === day;
 /** All filters but "Open now". */
 const passesOthers = (p: Place, f: Filters) =>
-  (!f.who || forWho(p).includes(f.who)) && (!f.day || p.day === f.day) && QUICK.every((q) => !f[q.key] || q.test(p));
+  (!f.who || forWho(p).includes(f.who)) && (!f.day || isOnDay(p, f.day)) && QUICK.every((q) => !f[q.key] || q.test(p));
 /** Filters (who it suits, by person id, the day it is planned for, what is open now, + the quick filters): apply to the
  *  list, the map and search alike. */
 export const passesFilters = (p: Place, f: Filters) => passesOthers(p, f) && (!f.open || isOpenNow(p));
@@ -146,7 +149,7 @@ export function useComputeVisible(): Visible {
     const rows: Row[] = [];
     let unknown = 0;
     for (const [id, p] of places) {
-      if (isStay(p)) continue;
+      if (isStay(p) && !searching) continue; // (the list is of where to go; a search finds also where one sleeps)
       if (hideDone && p.done) continue;
       if (hideClaude && byAssistant(p) && cat !== "claude") continue;
       if (!passesOthers(p, filters)) continue;

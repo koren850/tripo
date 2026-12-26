@@ -4,6 +4,7 @@ import { field, useT } from "../../i18n";
 import { own } from "../../lib/own";
 import { fmtN } from "../list/badges";
 import { Icon } from "../icons";
+import { keepRanges } from "./Open";
 import { ReviewsLink } from "./parts";
 
 /** The rating, and how full it gets. */
@@ -45,7 +46,7 @@ export function RatingCrowd({ p }: { p: Place }) {
           </span>
           <b>{t(crowd[0])}</b>
           <span className="small est">{t("Estimate for the trip dates")}</span>
-          {p.crowdTimes && <span className="small">{field(p, "crowdTimes")}</span>}
+          {p.crowdTimes && <span className="small">{keepRanges(field(p, "crowdTimes"))}</span>}
         </div>
       )}
     </div>

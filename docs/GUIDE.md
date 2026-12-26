@@ -376,7 +376,7 @@ trip. Then you are one of its owners. Everybody sees you among the people, and y
 **Admin**, at the top of the page with all trips, is where you look after the site. It has four parts:
 - **Overview:** the site in numbers, and what needs your attention: a trip that nobody can manage, one that is almost
   full, a phone that was refused, or that you have only one passkey. Each comes with a button that leads to it.
-- **Trips:** all of them, also archived and deleted ones. From four trips on you can search by name, city or address, and put them in order by last
+- **Trips:** all of them, also archived ones; the deleted ones are under **Deleted**, and a search finds them too. From four trips on you can search by name, city or address, and put them in order by last
   use, name, size or dates.
 - **Log:** who signed in as the admin, and what was done with the trips. You can search it. What people do *in* a trip is in
   that trip's history.

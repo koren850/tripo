@@ -3,6 +3,7 @@
 import { useApp } from "../../data/store";
 import { EN, ownName, setLang, useT } from "../../i18n";
 import { READY_MADE } from "../../i18n/packs";
+import { Icon } from "../icons";
 
 /** English and the ready-made languages, each by its own name: English first, the others in the order of their names. */
 export function Language() {
@@ -13,18 +14,7 @@ export function Language() {
   if (!codes.includes(current)) codes.push(current); // that of a trip on this phone
   return (
     <label className="footlang">
-      <svg
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="9" />
-        <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
-      </svg>
+      <Icon n="globe" size={18} />
       <span className="sr">{t("Language")}</span>
       <select value={current} onChange={(e) => setLang(e.target.value, true)}>
         {codes.map((code) => (

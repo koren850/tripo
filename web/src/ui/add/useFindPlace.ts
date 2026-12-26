@@ -43,16 +43,18 @@ function useQuestions() {
 }
 
 /** onPick: a point was found or chosen. onName: a link names a place, but not its position. onPage: a link to a page about
- *  it; it answers what to say, or null when there is no room for it. isSet: there is a point already. */
+ *  it; it answers what to say, or null when there is no room for it. hasName: the place has a name already. isSet: there is a point already. */
 export function useFindPlace({
   onPick,
   onName,
   onPage,
+  hasName,
   isSet,
 }: {
   onPick: (chosen: Chosen) => void;
   onName: (name: string) => void;
   onPage: (url: string) => string | null;
+  hasName: boolean;
   isSet: boolean;
 }) {
   const [q, setQ] = useState(""); // what is in the box
@@ -60,10 +62,16 @@ export function useFindPlace({
   const [busy, setBusy] = useState<"" | "search" | "link" | "here">("");
   const [msg, setMsg] = useState<{ text: string; failed?: boolean } | null>(null);
   const questions = useQuestions();
+  const latest = useRef({ q, hasName }); // (a position comes later than the drawing that asked for it)
+  latest.current = { q, hasName };
   const fail = (text: string) => setMsg({ text, failed: true });
 
   /** A point was found or chosen. note: something to know about it. */
-  const choose = (chosen: Chosen, note?: string) => {
+  const choose = (point: Chosen, note?: string) => {
+    // A point has no name of its own: what was typed to search for it is one, as long as the place has none.
+    const typed = latest.current.q.trim();
+    const isName = !latest.current.hasName && /\p{L}/u.test(typed) && !isLink(typed) && !readLink(typed).at;
+    const chosen = point.name || !isName ? point : { ...point, name: typed };
     questions.drop();
     setBusy("");
     setResults(null);

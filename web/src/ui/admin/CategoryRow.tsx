@@ -2,7 +2,7 @@
 // is open, its name, colour, icon and sub-categories.
 import { useId } from "react";
 import { isEmoji, type Sub } from "../../../../lib/shared.js";
-import { lang, tn, useT } from "../../i18n";
+import { lang, t as tt, tn, useT } from "../../i18n";
 import { ICON_KEYS, iconSvg } from "../../lib/places";
 import { removeAt, type Category, type Edit } from "./categoryDraft";
 import { ICON_NAMES } from "./iconNames";
@@ -97,18 +97,21 @@ function SubRow({
 /** The name in the person's language, when it is not the one that is written here; else "". */
 const otherName = (name: string, shown: string) => (shown === name ? "" : shown);
 
+/** What the app calls it, in the person's language. */
+const shownName = ({ name, tr }: Category) => tr?.[lang()]?.name || tt(name);
+
 /** What is under the line of the open category. */
 function CategoryFields({
   category,
   places,
-  isOnly,
+  movesTo,
   onEdit,
   onAddSub,
   onRemove,
 }: {
   category: Category;
   places: number;
-  isOnly: boolean;
+  movesTo?: Category;
   onEdit: (edit: Edit<Category>) => void;
   onAddSub: () => void;
   onRemove: () => void;
@@ -190,9 +193,14 @@ function CategoryFields({
         )}
       </div>
       <div className="row">
-        <button type="button" className="btn danger" disabled={isOnly} onClick={onRemove}>
-          {places
-            ? t("Remove category ({n} places move to the first one)", { n: String(places) })
+        <button type="button" className="btn danger" disabled={!movesTo} onClick={onRemove}>
+          {places && movesTo
+            ? tn(
+                places,
+                "Remove category ({n} place moves to “{name}”)",
+                "Remove category ({n} places move to “{name}”)",
+                { name: shownName(movesTo) },
+              )
             : t("Remove category")}
         </button>
       </div>
@@ -200,10 +208,12 @@ function CategoryFields({
   );
 }
 
-/** A category. places: how many use it. onEdit: change a copy of it. onMove: one up (-1) or down (1). */
+/** A category. places: how many use it. movesTo: the category they get when this one is removed; none: it is the only one, and
+ *  stays. onEdit: change a copy of it. onMove: one up (-1) or down (1). */
 export function CategoryRow({
   category,
   places,
+  movesTo,
   isOpen,
   isFirst,
   isLast,
@@ -215,6 +225,7 @@ export function CategoryRow({
 }: {
   category: Category;
   places: number;
+  movesTo?: Category;
   isOpen: boolean;
   isFirst: boolean;
   isLast: boolean;
@@ -226,8 +237,8 @@ export function CategoryRow({
 }) {
   const t = useT();
   const id = useId();
-  const { name, color, icon, tr } = category;
-  const shownAs = otherName(name, tr?.[lang()]?.name || t(name));
+  const { name, color, icon } = category;
+  const shownAs = otherName(name, shownName(category));
   return (
     <div className={`catrow${isOpen ? " open" : ""}`}>
       <div className="cattop">
@@ -272,7 +283,7 @@ export function CategoryRow({
           <CategoryFields
             category={category}
             places={places}
-            isOnly={isFirst && isLast}
+            movesTo={movesTo}
             onEdit={onEdit}
             onAddSub={onAddSub}
             onRemove={onRemove}

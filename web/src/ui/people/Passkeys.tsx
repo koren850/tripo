@@ -13,7 +13,8 @@ export const makeKey = async (keys: KeyApi, options?: CreateOptions) => {
   const made = await createKey(options || (await keys.options("create")));
   await sure(keys, () => keys.create(made, deviceKind()));
 };
-type Need = { need: "create" | "confirm"; tripId: string; onDone: () => void };
+/** first: the trip was joined or made just now, so there can be no older passkey for it. */
+type Need = { need: "create" | "confirm"; tripId: string; onDone: () => void; first?: boolean };
 
 /** What `me.passkey` asks for. onDone: the person now has an owner's rights, so load the trip again. onUnsure: refused, or no
  *  answer, so look again what is needed; without it that is onDone too, for a page that only loads the trip again. */
@@ -23,6 +24,7 @@ export function PasskeyCard({
   onDone,
   onUnsure = onDone,
   later,
+  first,
 }: Need & { onUnsure?: () => void; later?: () => void }) {
   const t = useT();
   const keys = tripKeys(tripId);
@@ -54,8 +56,14 @@ export function PasskeyCard({
             )}
           </p>
           <p className="small">
-            {t(
-              "Your phone keeps the passkey and never sends your face or fingerprint. If you had a passkey for this trip before, the new one replaces it and your other devices are signed out.",
+            {t("This device keeps the passkey and never sends your face or fingerprint.")}
+            {!first && (
+              <>
+                {" "}
+                {t(
+                  "If you had a passkey for this trip before, the new one replaces it and your other devices are signed out.",
+                )}
+              </>
             )}
           </p>
         </>
@@ -84,14 +92,25 @@ export function PasskeyCard({
   );
 }
 
-const putOff = new Set<string>(); // trips where they said "not now", until the app is opened again
+const LATER = "tm-passkey-later"; // in sessionStorage: trips where they said "not now", until the app is opened again
+const putOff = new Set<string>();
+try {
+  for (const id of JSON.parse(sessionStorage.getItem(LATER) || "[]")) putOff.add(id);
+} catch {}
+/** They said "Not now" about this trip: don't ask again at once, also not on the page that is loaded next. */
+export function notNow(tripId: string) {
+  putOff.add(tripId);
+  try {
+    sessionStorage.setItem(LATER, JSON.stringify([...putOff]));
+  } catch {}
+}
 /** The same as a dialog, once per start. The card stays in People. */
 export function PasskeyPrompt(p: Need) {
   const t = useT();
   const [open, setOpen] = useState(!putOff.has(p.tripId));
   if (!open) return null;
   const later = () => {
-    putOff.add(p.tripId);
+    notNow(p.tripId);
     setOpen(false);
   };
   return (

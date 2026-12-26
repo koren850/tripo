@@ -392,6 +392,17 @@ a {
   color: var(--muted);
   font-size: var(--t-14);
 }
+/* the first stop of the Tab key, to be seen only then (ui/frame/SkipToList.tsx) */
+.skip {
+  position: fixed;
+  z-index: 700;
+  top: max(var(--s-2), env(safe-area-inset-top));
+  inset-inline-start: var(--s-2);
+}
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
 /* arrows point the reading direction */
 html[dir="rtl"] .back svg {
   transform: scaleX(-1);
@@ -543,14 +554,18 @@ summary::after,
   height: 44px;
   transform: translateY(-50%);
 }
-/* the row is then as high as what can be pressed; the connection is only told to a screen reader */
+/* The row is then as high as what can be pressed. That there is no connection stands at the other end of it, on a wide
+   screen before it; that there is one is only told to a screen reader. */
 .grab:has(.notsaved) {
   display: flex;
   align-items: center;
   min-height: 44px;
 }
-.grab:has(.notsaved) :is(.livedot, .syncdot) {
+.grab:has(.notsaved) .livedot.on {
   clip-path: inset(50%);
+}
+.grab:has(.notsaved) :is(.livedot, .syncdot) {
+  inset-inline: max(14px, env(safe-area-inset-left, 0px)) auto;
 }
 @media (min-width: 744px) {
   .grab {
@@ -596,7 +611,7 @@ summary::after,
   .sheethead:not(:has(> :is(.livedot:not(.quiet), .syncdot:not([hidden]), .notsavedbox))) > .back ~ h2 {
     margin-inline-start: auto;
   }
-  .sheethead:has(.notsaved) :is(.livedot, .syncdot) {
+  .sheethead:has(.notsaved) .livedot.on {
     position: absolute;
     clip-path: inset(50%);
   }

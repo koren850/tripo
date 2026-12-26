@@ -38,7 +38,11 @@ function needPasskeys() {
 async function makePasskey(options) {
   needPasskeys();
   const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options);
-  return (await navigator.credentials.create({ publicKey })).toJSON();
+  const made = await navigator.credentials.create({ publicKey }).catch((error) => {
+    if (error.name !== "NotAllowedError") throw error;
+    throw new Error("No passkey was created: it was cancelled, or this device has no screen lock.");
+  });
+  return made.toJSON();
 }
 /** Have the browser ask for a passkey it has: its answer, for the server to check. */
 async function usePasskey(options) {

@@ -1,6 +1,6 @@
 // The queue of the outbox: where a new edit goes, what is sent next, and what becomes of an edit after that.
 import { applyPatch, type Patch } from "../../../../lib/merge.js";
-import { guardedText, guards, sameDoc, writes } from "./guarded";
+import { disputed, guardedText, guards, sameDoc, undisputed, writes } from "./guarded";
 import { crossOut, noteDown, notesOf, pad, TAB } from "./journal";
 import { CHANGED, changed, type Data, type NewOp, type Op, type Rejected } from "./op";
 import { locked, PENDING, read, REFUSED, tabLock, write } from "./storage";
@@ -188,6 +188,13 @@ export const reject = (op: Op, why: Pick<Rejected, "status" | "error" | "message
       return false;
     }
     let refused: Rejected | null = { ...op, ...why };
+    // Only a text clashes with someone else's. What else the edit changes (the place is done) is sent by itself, in its turn.
+    const rest = why.error === "conflict" ? undisputed(op) : null;
+    if (rest) {
+      const { base: _, sent: __, ...others } = op;
+      refused.body = disputed(op);
+      await put(`${PENDING}${op.key}-rest`, { ...others, key: `${op.key}-rest`, op: crypto.randomUUID(), body: rest });
+    }
     const along: string[] = [];
     // The edits made to a new place meanwhile are part of it now; sent alone they would be about a place nobody has.
     if (op.kind === "create")

@@ -1,5 +1,6 @@
 // The plan, day by day: which days the list offers, the order of the places of one day, and where people sleep that night.
 import { locale } from "../i18n";
+import { dayAfter, daysBetween } from "../ui/home/when";
 import { dayName } from "./open";
 import { homeOf, isStay, niceDate } from "./stays";
 import type { Place } from "./places";
@@ -8,12 +9,21 @@ import type { Place } from "./places";
 export const isDate = (day: unknown): day is string =>
   typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`));
 
-/** The days that have plans, in order, and today while the trip is under way: that one also when nothing is planned for it.
+/** A trip of up to so many days shows all of them, a longer one only those with plans. */
+const ALL_DAYS = 14;
+/** Every day of the trip from its first to its last; none when that isn't known, or when they are too many for a row. */
+function tripDays({ start, end }: { start?: string; end?: string }): string[] {
+  if (!isDate(start) || !isDate(end)) return [];
+  const count = daysBetween(start, end) + 1;
+  return count > 0 && count <= ALL_DAYS ? Array.from({ length: count }, (_, n) => dayAfter(start, n)) : [];
+}
+/** The days that have plans, in order, with the empty ones of a short trip (ALL_DAYS), and today while the trip is under way.
  *  Without any plan there are no days at all. */
 export function planDays(places: Iterable<Place>, trip: { start?: string; end?: string }, today: string): string[] {
   const days = new Set<string>();
   for (const p of places) if (isDate(p.day) && !isStay(p)) days.add(p.day);
   if (!days.size) return [];
+  for (const day of tripDays(trip)) days.add(day);
   const { start, end } = trip;
   if (isDate(today) && isDate(start) && start <= today && today <= (isDate(end) ? end : start)) days.add(today);
   return [...days].sort();

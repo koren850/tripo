@@ -12,10 +12,10 @@ import type { MapParts, Pin } from "./parts";
 import { drawStays, noStays, stackStays } from "./stays";
 
 /** The visible places with a position, the most important first (the same order on every phone, whatever the list is
- *  sorted by). The open one has a pin of its own. */
+ *  sorted by). The open one has a pin of its own, and a stay that was searched for its house. */
 const pinsOf = (rows: Row[], open: string | null, wants: (id: string) => number | undefined): Pin[] =>
   rows
-    .filter(([id, place]) => hasPos(place) && id !== open)
+    .filter(([id, place]) => hasPos(place) && !isStay(place) && id !== open)
     .map(([id, place]) => ({ id, place, weight: importance(place, wants(id)) }))
     .sort((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : 1))
     .map(({ id, place }) => ({ id, place, at: L.latLng(place.lat as number, place.lng as number) }));
@@ -33,7 +33,7 @@ function addOpenPin(parts: MapParts, id: string, place: Place & { lat: number; l
   const looks = ["pin", place.must ? "must" : "", place.done ? "done" : "", "sel", fresh ? "fresh" : ""].join(" ");
   const icon = L.divIcon({
     className: "",
-    html: `<div class="${looks}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div><span class="pinname" aria-hidden="true"></span>${MORE_BADGE}`,
+    html: `<div class="${looks}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div><span class="pinname" dir="auto" aria-hidden="true"></span>${MORE_BADGE}`,
     iconSize: [30, 30],
     iconAnchor: [15, 30],
   });

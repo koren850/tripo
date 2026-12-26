@@ -383,6 +383,20 @@ ok(
 /* ---------- delete and Undo ---------- */
 await B.toList();
 await shows(B, "t-broken");
+for (const [what, back] of /** @type {[string, () => Promise<unknown>][]} */ ([
+  ["Escape", () => A.p.keyboard.press("Escape")],
+  ["the phone's Back", () => A.p.evaluate(() => history.back())],
+])) {
+  await A.click("#del");
+  await A.has("#delYes");
+  await back();
+  ok(
+    `${what} closes only the question whether to delete`,
+    (await A.gone("#delYes")) &&
+      (await A.count(".dtitle")) === 1 &&
+      (await A.until(() => document.activeElement?.id === "del")),
+  );
+}
 await A.click("#del");
 await A.click("#delYes");
 ok(

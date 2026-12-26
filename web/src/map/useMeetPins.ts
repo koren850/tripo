@@ -17,7 +17,7 @@ const PIN =
 export const meetIcon = (color: string, named = false) =>
   L.divIcon({
     className: "",
-    html: `<div class="meetpin" style="--pc:${color}">${PIN}${named ? "<span></span>" : ""}</div>`,
+    html: `<div class="meetpin" style="--pc:${color}">${PIN}${named ? '<span dir="auto"></span>' : ""}</div>`,
     iconSize: [36, 44],
     iconAnchor: [18, 40],
   });

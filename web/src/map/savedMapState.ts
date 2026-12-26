@@ -162,7 +162,10 @@ const sizes = new Map<string, number>(); // by area, as it was first said
  *  stays the same. */
 export function useSize(area: Area | undefined) {
   const drawn = useSavedMap((s) => s.drawn);
-  if (!area || !drawn) return null;
+  return area && drawn ? sizeOf(area) : null;
+}
+/** The same for any area, once the map has been drawn (`drawn`): wherever a size is said, it is this one. */
+export function sizeOf(area: Pick<Area, "bounds" | "estBytes">) {
   const key = JSON.stringify(area.bounds);
   if (!sizes.has(key)) sizes.set(key, area.estBytes);
   return sizes.get(key)!;

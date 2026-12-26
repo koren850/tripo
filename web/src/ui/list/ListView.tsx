@@ -58,15 +58,19 @@ export function ListHead() {
   const today = useApp((s) => s.today);
   const chosen = useApp((s) => s.filters.day);
   const whole = cat === "all" && !q;
-  // Under the trip's name: where today is in it. Under an open day: where that one is. Under a category: which day is open.
-  const at = chosen || today;
-  const inTime = !!at && (dayText(t, when(trip, at)) || (!chosen && endText(t, trip, today)));
+  // Under the trip's name: where today is in it. Under an open day: which of the trip's it is, and nothing for one before or
+  // after it ("In 6 days" counts from today). Under a category: which day is open.
+  const place = when(trip, chosen || today || undefined);
+  const inTime = chosen
+    ? place.kind === "now" && dayText(t, place)
+    : !!today && (dayText(t, place) || endText(t, trip, today));
   const whichDay = whole ? inTime : chosen && plannedFor({ day: chosen });
   // On a phone the open filters take all the room below: that they hide everything has to be said up here.
   const wide = useWide();
   const filtered = useIsFiltered();
   const panelOpen = useApp((s) => s.filtersOpen);
   const nothing = loaded && !rows.length && filtered && panelOpen && !q && !wide;
+  const isEmpty = whole && !rows.length && !filtered; // (the list says what there is instead)
   const count =
     cat === "book" && !query.words.length
       ? `${tn(rows.filter(([, p]) => !p.booked).length, "{n} to book", "{n} to book")}${chosen ? "" : ` · ${t("most urgent first")}`}`
@@ -78,7 +82,9 @@ export function ListHead() {
           {whole && !chosen ? tripTitle() : listTitle(t, q, cat, sub, chosen)}
         </h2>
         <span className="small">
-          {nothing ? t("Nothing matches these filters.") : [whichDay, loaded && count].filter(Boolean).join(" · ")}
+          {nothing
+            ? t("Nothing matches these filters.")
+            : [whichDay, loaded && !isEmpty && count].filter(Boolean).join(" · ")}
         </span>
       </div>
       {nothing && (
@@ -219,12 +225,14 @@ function useEmptyText() {
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
   const onlyDay = useOnlyDay();
+  const anyStay = useApp((s) => s.places.size > 0); // (nothing is hidden and nothing shows: then these are all stays)
   if (q) return t("Nothing matches “{q}”.", { q });
   if (onlyDay) return t("Nothing planned for this day.");
   if (filtered) return t("Nothing matches these filters.");
   if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
   if (cat === "book") return t("Nothing to book.");
   if (cat !== "all" || sub) return t("Nothing here yet.");
+  if (anyStay) return t("Nothing to visit yet.");
   return t("No places here yet.");
 }
 /** (A search, too, looks only at what the filters let through.) */
@@ -265,6 +273,7 @@ function Empty() {
     <div className="empty" id="emptyList">
       <Tripo />
       {why}
+      {onlyDay && mayAdd && add("addToDay", t("Add a place"), "")}
       {filtered && button(onlyDay ? t("Show all places") : t("Clear filters"), clearFilters)}
       {q && button(t("Clear the search"), useApp.getState().closeSearch)}
       {asksOpen && (

@@ -588,6 +588,11 @@ test("the join page: the trip, its place and days and who invites; a chat's prev
   assert.match(head, /<meta name="robots" content="noindex,nofollow">/);
   assert.doesNotMatch(head, /Ann|Olga|Olives|Granada|2027-|April|~/);
   assert.match(await look(hers, { "Accept-Language": "he" }), /dir="rtl" data-script="other".*גרנדה.*באפריל 2027/s);
+  // the dates as in the visitor's region, if its language is the page's
+  const datesFor = async (accept) => /10\s?–\s?15 April 2027/.test(await look(hers, { "Accept-Language": accept }));
+  assert.ok(await datesFor("en-GB,en;q=0.9"));
+  assert.ok(!(await datesFor("en-US,en;q=0.9")) && !(await datesFor("en-!!")));
+  assert.ok(await datesFor("fr-FR,en-GB;q=0.8"), "their second language");
   const { join: everyone } = await o.api("POST", "invites", { role: "member" });
   assert.match(await look(everyone), /"hello">Olga invited you</);
   // used up, it says nothing of all that

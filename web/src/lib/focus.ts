@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type L from "leaflet";
 import { useApp } from "../data/store";
 import { goBack } from "./nav";
-import { SNAP } from "./layout";
+import { SNAP, isWide } from "./layout";
 import { escapeWouldLoseWork } from "./unsaved";
 import { t } from "../i18n";
 
@@ -94,6 +94,15 @@ export const focusNext = (...selectors: string[]) =>
     if (!focusIsFree(document.activeElement)) return;
     const next = selectors.map((selector) => document.querySelector(selector)).find(shown);
     if (next) focusAfter(next);
+  });
+/** Give this the focus, and bring it into view, once the screen that is being opened shows it. */
+export const focusWhenThere = (selector: string) =>
+  retryEachFrame(() => {
+    const el = document.querySelector(selector);
+    if (!shown(el)) return false;
+    focusAfter(el);
+    el.scrollIntoView({ block: "center" });
+    return true;
   });
 /** What started choosing a point on the map, and how far the drawer was open then. */
 let chose: { by: HTMLElement | null; snap: number } | null = null;
@@ -204,8 +213,16 @@ function useKeys(sheet: RefObject<HTMLElement | null>) {
         useApp.setState({ picking: null, snap: chose?.snap ?? SNAP.full });
         return;
       }
-      if (view === "list") return;
       const at = e.target as HTMLElement | null;
+      if (view === "list") {
+        // Beside the map a search closes from everywhere, also from what it found. Its button gets the focus (TopBar.tsx).
+        const { searching, closeSearch } = useApp.getState();
+        if (!searching || !isWide()) return;
+        e.preventDefault();
+        at?.blur?.();
+        closeSearch();
+        return;
+      }
       const box = sheet.current;
       if (at?.matches(WRITING) && box?.contains(at)) {
         leaveField(at, box);

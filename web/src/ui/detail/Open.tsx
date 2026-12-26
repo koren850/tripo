@@ -29,18 +29,24 @@ export function OpenNow({ p }: { p: Place }) {
 }
 
 /** "09:00–12:00", "10-18", "9.30 am - 5 pm": from one time to another. */
-const RANGE = /(\d{1,2}(?:[:.]\d{2})?(?:\s?[ap]m)?\s?[–-]\s?\d{1,2}(?:[:.]\d{2})?(?:\s?[ap]m)?,?)/i;
-/** Opening hours as text, in which no line ends inside a time range. */
-export const keepRanges = (text: string): ReactNode[] =>
-  text.split(RANGE).map((part, i) =>
-    i % 2 ? (
-      <span key={i} className="range">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
-  );
+const RANGE = /(\d{1,2}(?:[:.]\d{2})?(?:\s?[ap]m)?\s?[–-]\s?\d{1,2}(?:[:.]\d{2})?(?:\s?[ap]m)?)(,?)/i;
+/** Opening hours as text, in which no line ends inside a time range, or before its comma. The range runs from left to right
+ *  in every language, the comma with the text around it. */
+export const keepRanges = (text: string): ReactNode[] => {
+  const out: ReactNode[] = [];
+  const parts = text.split(RANGE); // text, range, comma, text, …
+  for (let i = 0; i < parts.length; i += 3) {
+    out.push(parts[i]);
+    if (i + 1 < parts.length)
+      out.push(
+        <span key={i} className="range">
+          <bdi dir="ltr">{parts[i + 1]}</bdi>
+          {parts[i + 2]}
+        </span>,
+      );
+  }
+  return out;
+};
 
 /** For a place that is closed now. today: whether it has opening hours today. next: when it opens again, if that is known. */
 function closedText(t: ReturnType<typeof useT>, today: boolean, next: Extract<OpenState, { open: false }>["next"]) {

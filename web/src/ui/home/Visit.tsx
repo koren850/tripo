@@ -5,7 +5,7 @@ import { myTrips, remember } from "../../data/here";
 import { lang, t as tt, useT } from "../../i18n";
 import { Problem, call, hostKeys, why } from "../people/api";
 import { passkeySignIn } from "../people/GetIn";
-import { PasskeyCard } from "../people/Passkeys";
+import { PasskeyCard, notNow } from "../people/Passkeys";
 import { sure } from "../people/sure";
 import { Wrong, useWork } from "../people/ui";
 import { joinHere, noteVisit, site } from "./api";
@@ -120,11 +120,15 @@ export function JoinTrip({
     if (to) location.assign(pageOf(to));
   };
 
+  const later = () => {
+    notNow(trip.id);
+    open();
+  };
   if (joined)
     return (
       <Step title={t("You’re in “{title}”", { title })} onBack={open}>
         <p className="lead">{t("One last step: make your key to it.")}</p>
-        <PasskeyCard need="create" tripId={trip.id} onDone={open} later={open} />
+        <PasskeyCard need="create" tripId={trip.id} onDone={open} later={later} />
       </Step>
     );
   if (trip.status === "archived")

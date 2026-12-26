@@ -33,9 +33,9 @@ import { LiveSockets } from "./live-sockets.js";
 import { createTrip, openTrip } from "./migrations.js";
 import { addOwner, ownerInvite } from "./invites.js";
 import { isHost } from "./people.js";
-import { numbersOf, peopleForHost } from "./numbers.js";
+import { lookOf, numbersOf, peopleForHost } from "./numbers.js";
 import { RATES, Rates } from "./rates.js";
-import { fillNewTrip, siteAssistant } from "./site-assistant.js";
+import { addLanguages, fillNewTrip, otherLanguages, siteAssistant } from "./site-assistant.js";
 import { deviceName, endOldHostVisits, endSessions, openHostVisit } from "./sessions.js";
 import { purgeOps, read, write } from "./store.js";
 
@@ -208,7 +208,7 @@ export class Trip extends DurableObject {
     return manifestOf({ tripId: this.tripId, slug: listed?.slug, config: this.config() });
   }
 
-  /** Tell the open apps (LiveSockets.broadcast), and the Registry when the trip may have a new name.
+  /** Tell the open apps (LiveSockets.broadcast), and the Registry when the trip may have a new name or look.
    *  @type {Ctx["broadcast"]} */
   broadcast = (msg, filter) => {
     if (msg.type === "epoch" || (msg.type === "doc" && msg.col === "trip" && msg.id === "config")) this.tellName();
@@ -281,7 +281,9 @@ export class Trip extends DurableObject {
         createTrip(db);
         orUndo(write(db, { actor: host, col: "trip", id: "config", mode: "create", body }));
         const made = orUndo(addOwner(db, { now, name: owner, lang, tokenHash }));
-        if (start) orUndo(fillNewTrip(db, start, now) || {});
+        // The owner's language is one of the trip's, or it would open in English and so would its invitations.
+        const languages = otherLanguages([lang ?? "en"]) || []; // (addOwner has refused what is no language)
+        orUndo((start ? fillNewTrip(db, start, now) : addLanguages(db, host, languages)) || {});
         return made;
       });
     } catch (e) {
@@ -420,10 +422,13 @@ export class Trip extends DurableObject {
     const signedIn = await how({ db: this.db, tripId: this.tripId, now: Date.now(), broadcast: this.broadcast });
     return signedIn || fail("unauthorized");
   }
-  /** The trip list shows the title: the Registry has a copy. */
+  /** The site's list shows the title, the dates and a picture: the Registry has a copy. */
   tellName() {
-    const { title } = this.config();
-    if (title) this.ctx.waitUntil(this.registry.setName(this.tripId, title).catch((e) => console.error(e)));
+    const config = this.config();
+    if (config.title)
+      this.ctx.waitUntil(
+        this.registry.setName(this.tripId, config.title, lookOf(config)).catch((e) => console.error(e)),
+      );
   }
 
   /* ---------- the one alarm, once a day ---------- */
@@ -461,7 +466,8 @@ export class Trip extends DurableObject {
   /** The Registry's copy, in case one of our messages to it got lost. */
   async reportToRegistry() {
     const { db } = this;
-    const { title: name, city, start } = this.config();
+    const config = this.config();
+    const { title: name, city, start } = config;
     try {
       await this.registry.report(this.tripId, {
         name,
@@ -469,6 +475,7 @@ export class Trip extends DurableObject {
         start,
         status: getMeta(db, "status"),
         deletedAt: Number(getMeta(db, "deleted_at")) || null,
+        look: lookOf(config),
       });
     } catch (e) {
       console.error(e);

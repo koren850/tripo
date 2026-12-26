@@ -71,6 +71,8 @@ test("a new place starts in the category it was asked for, or that of the open l
   assert.equal(blankPlace("", "food").cat, "food");
   for (const open of ["stay", "all", "must", "gone"]) assert.equal(blankPlace("", open).cat, "");
   assert.equal(blankPlace("gone", "all").cat, "");
+  assert.equal(blankPlace("", "food", "", "2027-04-12").day, "2027-04-12", "the open day of the plan");
+  assert.equal("day" in blankPlace("stay", "food", "", "2027-04-12"), false, "a stay has none");
   assert.equal(blankPlace("", "all", "Tasca Azul").name, "Tasca Azul");
   assert.equal(categoryForFile("all"), "food", "the places of a file all need one");
   setCategories({ base: "none", categories: { walk: { name: "Walks", icon: "hike" } } });

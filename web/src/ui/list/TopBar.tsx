@@ -188,11 +188,16 @@ function typeAgain() {
   const { q, setQ } = useApp.getState();
   if (q.trim() && !isWide()) setQ(q);
 }
-/** Enter closes the keyboard, and on a phone the map shows again above the results. */
+/** Beside the map, Enter and the arrow down lead from the field to the first card of the list. (From there the arrow keys
+ *  go on: arrows.ts.) */
+const toFirstCard = () => document.querySelector<HTMLElement>("#scroll .card[data-id]")?.focus();
+/** Enter: beside the map to what was found, and without any one goes on typing. On a phone it closes the keyboard, and the
+ *  map shows again above the results. */
 function finishTyping(field: HTMLInputElement) {
+  if (isWide()) return field.value.trim() ? toFirstCard() : undefined;
   field.blur();
   const { q, setSnap } = useApp.getState();
-  if (q.trim() && !isWide()) setSnap(SNAP.half);
+  if (q.trim()) setSnap(SNAP.half);
 }
 
 /** Open or close the filters. They are above the cards, so the list goes to its top. By keyboard the focus goes along. */
@@ -258,7 +263,9 @@ export function TopBar() {
           aria-controls={filtersOpen ? "fpanel" : undefined}
           onClick={(e) => toggleFilters(e.detail === 0)}
           onKeyDown={(e) => {
-            if (e.key === "Escape" && filtersOpen) useApp.setState({ filtersOpen: false });
+            if (e.key !== "Escape" || !filtersOpen) return;
+            e.preventDefault(); // (it closes one thing at a time: a search stays)
+            useApp.setState({ filtersOpen: false });
           }}
         >
           <Icon n="filter" sw={2.2} />
@@ -276,8 +283,16 @@ export function TopBar() {
             onFocus={typeAgain}
             onChange={(e) => useApp.getState().setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) finishTyping(e.currentTarget);
               if (e.key === "Escape") closeSearch();
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Enter") {
+                e.preventDefault(); // (or the card that gets the focus is pressed with it)
+                finishTyping(e.currentTarget);
+              }
+              if (e.key === "ArrowDown" && isWide()) {
+                e.preventDefault(); // (or it also scrolls the list, and goes to the second card)
+                toFirstCard();
+              }
             }}
           />
           <button type="button" id="tqx" className="sx" onClick={closeSearch}>

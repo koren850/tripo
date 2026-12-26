@@ -1,6 +1,6 @@
 // People and devices through the screens: inviting (the page, one use, a new one ends the old), what a viewer and a member
 // may do, signing a device out, adding a phone with a code, the group link, removing someone.   test/local.sh people
-import { BASE, device, done, get, isOut, must, ok, open, press, sampleTrip, until } from "./helpers.mjs";
+import { BASE, device, done, get, isOut, must, ok, open, press, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t);
@@ -43,7 +43,22 @@ ok("inviting comes before the people", await A.has("#invitePerson ~ .prow"));
 await A.click("#invitePerson");
 await A.has("#addPerson");
 ok("the form to invite someone starts in the field for the name", await A.until(() => focused("#addPerson input")));
+await A.p.keyboard.press("Escape");
+ok("Escape closes the form, back to its button", await A.until(() => focused("#invitePerson")));
+await A.click("#invitePerson");
 await A.p.fill("#addPerson input", "Vera");
+await A.p.keyboard.press("Escape");
+ok(
+  "but a name that was typed doesn't go with one key",
+  (await A.p.inputValue("#addPerson input")) === "Vera" && (await A.until(() => !focused("#addPerson input"))),
+);
+ok(
+  "what they can do has the whole width",
+  await A.p.evaluate(() => {
+    const wide = (s) => document.querySelector(s).getBoundingClientRect().width;
+    return Math.abs(wide("#addPerson select") - wide("#addPerson input")) < 1;
+  }),
+);
 await A.p.locator("#addPerson select").first().selectOption("viewer");
 await A.click("#addPerson button.primary");
 await A.has(".linkbox code");
@@ -98,6 +113,12 @@ ok(
   "a viewer sees no buttons to edit or add",
   !(await V.count("#tDone")) && !(await V.count("#edit")) && !(await V.count("#addBtn")),
 );
+must(await t.api(t.owner, "PATCH", "doc/places/pastelaria", { done: true, book: true }));
+ok(
+  "a viewer sees that a place is done; then nothing says to book it",
+  (await V.says(".badge.b-done", "Done")) && !(await V.count(".bookbox")),
+);
+must(await t.api(t.owner, "PATCH", "doc/places/pastelaria", { done: null, book: null }));
 const asVera = (m, u, b) =>
   V.ctx.request.fetch(`${at}/${u}`, { method: m, headers: m === "GET" ? {} : { Origin: BASE }, data: b });
 ok(
@@ -261,13 +282,26 @@ await A.has("#groupLink .linkbox code");
 const group = await A.text("#groupLink .linkbox code");
 const G = await joinAs(group, {}, "Gus");
 ok("someone joins with the group link and a name", (await G.loaded()) && (await named("Gus")).role === "member");
+// Whoever is removed could come back with the group link: the question says so, with a button to turn it off.
+await openRow(A, "Gus").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+ok("while the group link is on, the question before removing says so", await A.says("#linkStillOn", "still on"));
+await row(A, "Gus").getByRole("button", { name: "Keep" }).click();
 const twin = await joinAs(group, {}, "Gus");
 ok("a name that is taken is refused, and can be changed", await twin.says("main", "already has this name"));
-await A.clickText("#groupLink button", /Turn it off/);
+await openRow(A, "Gus").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+await row(A, "Gus").getByRole("button", { name: "Turn it off" }).click();
+ok(
+  "it can be turned off right there, and the card of the link knows",
+  (await A.says("#linkStillOn", "The group link is off")) && (await A.says("#makeGroupLink", "Make a group link")),
+);
+await row(A, "Gus").getByRole("button", { name: "Keep" }).click();
+await row(A, "Gus").locator(".phead").click(); // folded again
 ok("switched off, it lets nobody in", await until(async () => (await again.p.goto(group)).status() === 404));
 
 // Removing someone. The question has the focus on "Keep", and gives it back.
 await openRow(A, "Vera").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
+await sleep(500);
+ok("without a group link there is nothing to say about it", !(await A.count("#linkStillOn")));
 ok(
   "the question before removing is a group with its text as its name, and the focus is on what changes nothing",
   (await A.until(() => document.activeElement?.textContent === "Keep")) &&
@@ -357,5 +391,9 @@ ok(
     !(await G.count("#scroll .card")) &&
     (await until(async () => !(await G.ctx.cookies()).some((c) => c.name.includes(t.id)))),
 ); // the socket may tell of it before the answer that takes the cookie away
-ok("and doesn't say that someone else did it", /You’re signed out/.test((await G.text(".getin h1")) || ""));
+ok(
+  "and says of which trip, not that someone else did it",
+  /^Signed out of “.+”$/.test((await G.text(".getin h1")) || ""),
+  await G.text(".getin h1"),
+);
 await done();

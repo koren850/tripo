@@ -68,6 +68,7 @@ const body = (used) => `
   <ul id="trips"></ul>
   <a id="newTrip" class="go" href="/#new">New trip</a>
   <a class="all" href="/">Your trips</a>
+  <a class="all" href="/#host">Admin: trips, log and access</a>
   <details>
     <summary>If the app itself does not open</summary>
     <form id="new">

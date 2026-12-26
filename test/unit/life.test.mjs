@@ -332,6 +332,61 @@ test("the host's overview: a trip that can't be reached keeps its last numbers, 
   }
 });
 
+test("the host's lists follow a trip: its look at once, and its numbers when the host was there", async () => {
+  const site = await install();
+  const config = { city: "Lisbon", start: "2027-04-10", local: { de: { title: "Lissabon" } } };
+  const made = await site.make("request-1", { config });
+  assert.equal(made.status, 200, made.message);
+  const { id } = made;
+  const look = async () => {
+    const [{ city, start, end, color, local }] = (await site.host("GET", "/api/trips")).trips;
+    return { city, start, end, color, local };
+  };
+  assert.deepEqual(
+    await look(),
+    { city: "Lisbon", start: "2027-04-10", end: undefined, color: undefined, local: { de: { title: "Lissabon" } } },
+    "known before anyone has opened it",
+  );
+  const patch = (body) => {
+    const trip = site.trip(id);
+    write(trip.db, { actor: OWNER, col: "trip", id: "config", mode: "patch", body });
+    trip.broadcast({ type: "doc", col: "trip", id: "config" });
+  };
+  patch({ start: "2027-05-01", end: "2027-05-04", color: "#123456", local: null });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    await look(),
+    { city: "Lisbon", start: "2027-05-01", end: "2027-05-04", color: "#123456", local: undefined },
+    "and as soon as it was changed",
+  );
+
+  const places = async () => (await site.host("GET", "/api/host/overview")).trips[id].places;
+  let n = 0;
+  const add = () =>
+    write(site.trip(id).db, {
+      actor: OWNER,
+      col: "places",
+      id: `p${++n}`,
+      mode: "create",
+      body: { name: "A", lat: 1, lng: 2, cat: "food" },
+    });
+  assert.equal(await places(), 0);
+  add();
+  assert.equal(await places(), 0, "for a few minutes the last answer counts");
+  assert.equal((await site.host("GET", `/api/trips/${id}`)).numbers.places, 1);
+  assert.equal(await places(), 1, "what the trip's page has heard, the lists say too");
+  for (const [way, body] of [
+    ["visit", {}],
+    ["join-link", { name: "Hana" }],
+    ["owner-link", {}],
+  ]) {
+    add();
+    const r = await site.host("POST", `/api/trips/${id}/${way}`, body);
+    assert.equal(r.status, 200, `${way}: ${r.error}`);
+    assert.equal(await places(), n, `asked again after ${way}`);
+  }
+});
+
 test("the host's overview of many trips: some in each answer, until all were asked", async () => {
   const site = await install();
   for (let i = 0; i < 45; i++) await site.make(`request-${i}`, { name: `Trip ${i}` });

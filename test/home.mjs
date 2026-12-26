@@ -359,6 +359,14 @@ ok(
 );
 await H.click('.adminnav a[href="/#host/trips"]');
 ok(
+  "a trip that was just joined isn't said to be empty",
+  await H.until(
+    (id) => /active just now/.test(document.querySelector(`.adminpart [data-trip="${id}"]`)?.textContent),
+    J.id,
+  ),
+  await H.text(`.adminpart ${card(J.id)}`),
+);
+ok(
   "its list has every trip, also the deleted ones, and Back goes to the overview",
   (await H.has(`.adminpart ${card(one.id)}`)) &&
     (await H.p.goBack(), await H.has(".figures")) &&
@@ -592,6 +600,7 @@ ok(
   await H.until(() => document.querySelectorAll("#starter .ok").length === 1),
   (await H.texts("#starter li")).join(" | "),
 );
+ok("with only a stay, the heading counts no places", !/place/.test(await H.text(".headtext .small")));
 for (const p of (await docsOf(H)).docs.filter((x) => x.col === "places"))
   must({ ...(await call(H, "DELETE", `${api}/doc/places/${p.id}`)), text: "" });
 await H.until(() => !document.querySelectorAll("#starter .ok").length);
@@ -635,6 +644,8 @@ ok(
   "looking at the people is not yet an invitation",
   (await H.count("#starter .ok")) === 2 && !/Invite/.test((await H.texts("#starter .ok")).join()),
 );
+await H.clickText("#starter button", /^Hide$/);
+ok("whoever hides the first steps isn't told how it works", (await H.gone("#starter")) && !(await H.count("#hint")));
 
 /* ---------- answers that get lost while a trip is made ---------- */
 const siteTrips = async (name) => must(await host.call("GET", "/api/trips")).trips.filter((x) => x.name === name);
@@ -707,6 +718,40 @@ ok(
 await H.ctx.unroute("**/join/**");
 for (const name of ["Lost answer", "Lost join", "Join never arrived"])
   must(await (await freshHost()).call("DELETE", `/api/trips/${(await siteTrips(name))[0].id}`));
+
+/* ---------- a trip made in Hebrew ---------- */
+await H.p.goto(`${BASE}/#`);
+await H.p.locator(".footlang select").selectOption("he");
+await H.until(() => document.documentElement.dir === "rtl");
+await H.p.goto(`${BASE}/#new`);
+await H.p.reload();
+await H.click(".step .linkish"); // (decide this later)
+await H.has("input[type=date]");
+await H.p.goto(`${BASE}/#new/name`);
+await H.has("#newname");
+await H.p.fill("#newname", "טיול לדוגמה");
+await H.p.fill("#newowner", "Nora");
+await H.click(".step .btn.big");
+await H.has(".pkcard");
+await H.p.goBack();
+ok(
+  "Back from “… is ready” goes to the trips, not into the used up steps",
+  await until(async () => hash(H) === "#trips" && !(await H.count(".pkcard"))),
+  H.p.url(),
+);
+const [inHebrew] = await siteTrips("טיול לדוגמה");
+const itsLanguages = (await docsOf(H, inHebrew.id)).docs.filter((x) => x.col === "i18n").map((x) => x.id);
+ok("a trip made on the page in Hebrew has Hebrew", itsLanguages.join() === "he", itsLanguages.join());
+await H.p.goto(`${BASE}/${inHebrew.slug}/`);
+await H.loaded(0);
+ok(
+  "and opens in it, from right to left",
+  await H.until(() => document.documentElement.lang === "he" && document.documentElement.dir === "rtl"),
+);
+must(await (await freshHost()).call("DELETE", `/api/trips/${inHebrew.id}`));
+await H.p.goto(`${BASE}/#`);
+await H.p.locator(".footlang select").selectOption("en");
+await H.until(() => document.documentElement.lang === "en");
 
 /* ---------- copy ---------- */
 await H.p.goto(`${BASE}/`);
@@ -1168,6 +1213,12 @@ must(await (await freshHost()).call("DELETE", `/api/trips/${emptyAt.id}`));
 ok(
   "a trip that is deleted closes on the open phone, with a way home",
   await H.has('.signedout a[href="/#trips"]', 30_000),
+);
+ok(
+  "it says which one, and who does that",
+  /^“.+” is deleted$/.test((await H.text(".signedout h1")) || "") &&
+    (await H.says(".signedout", "The site’s admin removed it")),
+  await H.text(".signedout"),
 );
 await H.p.goto(`${BASE}/`);
 await H.has(".tcard .tmore");

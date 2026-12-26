@@ -83,7 +83,7 @@
   direction: ltr;
 }
 /* on the left in every language: the other buttons are always on the right */
-html[dir="rtl"] :is(.offbtn, .offpanel) {
+html[dir="rtl"] :is(.offrow, .offpanel) {
   direction: rtl;
 }
 .sheet-dragging .mapfoot {

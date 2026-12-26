@@ -5,13 +5,18 @@ import { OP_ID, fail, okSlug } from "../../lib/schema.js";
 import { isObject } from "../../lib/util.js";
 import { answer, joinUrl, refuse } from "../http.js";
 import { tripObject } from "../router.js";
+import { askAgain, looks } from "./overview.js";
+import { lookOf } from "../trip/numbers.js";
 import { newToken, randomText, sha256 } from "../tokens.js";
 /** @typedef {import("../registry.js").Registry} Registry @typedef {import("../../lib/schema.js").Failure} Failure */
 /** @typedef {import("./handle.js").HostCtx} HostCtx @typedef {import("./handle.js").HostRoutes} HostRoutes */
 
 /** For the host, with a checked passkey. @type {HostRoutes} */
 export const routes = {
-  "GET api/trips": (_req, { registry }) => answer({ trips: registry.trips() }),
+  "GET api/trips": (_req, { registry }) => {
+    const known = looks(registry.db);
+    return answer({ trips: registry.trips().map((trip) => ({ ...known[trip.id], ...trip })) });
+  },
   "POST api/trips": createTrip,
   "PATCH api/trips/:id": (_req, ctx) =>
     ["active", "archived"].includes(ctx.body.status)
@@ -28,6 +33,7 @@ export const freshRoutes = {
     const { token, hash } = await newToken(id);
     const link = await tripObject(registry.vars, id).ownerLink({ person, tokenHash: hash });
     if ("error" in link) return answer(link);
+    askAgain(registry.db, id);
     registry.log(now, "owner's invitation made", `${trip.name}: ${link.person.name}`, id);
     return answer({ join: joinUrl(req, token), ...link });
   },
@@ -77,6 +83,7 @@ export async function makeTrip(registry, { id, title, slug, owner, lang, config,
   // listed, so that this request repeated, or the host, finds it.
   let made = await create().catch(create);
   const isNew = !("error" in made);
+  if (isNew) registry.setLook(id, lookOf(config));
   if ("error" in made && made.error !== "exists") {
     registry.forget(id, before); // nothing was made
     return made;

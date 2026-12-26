@@ -79,6 +79,18 @@ for (const e of /** @type {const} */ (["requestfinished", "requestfailed"]))
   K.ctx.on(e, (r) => {
     if (/\.pbf$/.test(r.url())) busy--;
   });
+const isPart = /\.pbf$/;
+await K.ctx.route(isPart, async (route) => {
+  await sleep(3000);
+  await route.fallback().catch(() => {});
+});
+await K.click("#mapSave");
+await until(() => busy > 0);
+await K.click("#mapStop");
+ok("stopped half-way: the button says to finish it", await K.says("#offBtn", "Finish saving the map"));
+await K.ctx.unroute(isPart);
+await K.click("#offBtn");
+await K.gone("#offPanel");
 ok("saved", await saveMap(K), await K.text("#offPanel"));
 ok(
   "after Save the keyboard is still in the panel",
@@ -162,4 +174,17 @@ await L.p.reload();
 ok("without the map service, the list and the places work", await L.loaded());
 await L.openPlace("tasca");
 ok("without the map service, a place opens", (await L.text(".dtitle")).includes("Tasca"));
+// The smallest phone: the panel takes the drawer's room, and gives it back.
+const S = await open(t, "anna", { worker: true, viewport: { width: 320, height: 560 } });
+const drawer = () => S.p.evaluate(() => document.querySelector("#sheet").getBoundingClientRect().top);
+await S.has("#offBtn");
+const stood = await drawer();
+await S.click("#offBtn");
+await S.has("#offPanel");
+ok("on a small phone the drawer makes room for the panel", await until(async () => (await drawer()) > stood + 100));
+await S.p.keyboard.press("Escape");
+ok(
+  "closed, the drawer stands where it was",
+  (await S.gone("#offPanel")) && (await until(async () => Math.abs((await drawer()) - stood) < 2)),
+);
 await done();

@@ -5,6 +5,8 @@ import { useApp } from "../../data/store";
 import { byAssistant, gmapsUrl, type Place } from "../../lib/places";
 import { isVisitor, nameOf, useGroup } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
+import { useBackStep } from "../../lib/nav";
+import { useFocusBack } from "../add/useFocusBack";
 import { Icon, named } from "../icons";
 import { removePlace } from "./remove";
 import { Words } from "./Words";
@@ -65,6 +67,8 @@ export function EditRow({ id, p }: { id: string; p: Place }) {
   const addedBy = group && !byAssistant(p) ? nameOf(p.by) : ""; // (someone who is on the trip still)
   const name = field(p, "name");
   const [sure, setSure] = useState(false);
+  const asker = useFocusBack(sure);
+  useBackStep(sure, () => setSure(false)); // (Escape, too, closes only the question)
   return (
     <>
       <div className="row lastrow">
@@ -82,7 +86,7 @@ export function EditRow({ id, p }: { id: string; p: Place }) {
               </button>
             </>
           ) : (
-            <button className="btn danger" id="del" onClick={() => setSure(true)}>
+            <button className="btn danger" id="del" ref={asker} onClick={() => setSure(true)}>
               <Icon n="trash" size={16} /> {t("Delete")}
             </button>
           ))}

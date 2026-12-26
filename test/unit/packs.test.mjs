@@ -45,7 +45,7 @@ const speaks = (/** @type {string[]} */ ...languages) =>
 speaks("en");
 await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
 const { newPack, savedPack } = await import("../../web/src/i18n/packs.ts");
-const { bootLang, deviceLang, lang, setLang } = await import("../../web/src/i18n/index.ts");
+const { bootLang, deviceLang, lang, locale, setLang } = await import("../../web/src/i18n/index.ts");
 const { HERE } = await import("../../web/src/data/here.ts");
 const OLD = "/assets/lang-he.json?v=old";
 const start = () => {
@@ -108,6 +108,16 @@ test("a page without a trip starts in the browser's language, if there are texts
   assert.equal(first("he-IL"), "en", "inside a trip the person's language arrives with its data");
   await setLang("en");
   assert.equal(shelf.get("pt.chosenLang"), undefined, "nor one that a trip came with");
+  HERE.id = "";
+});
+test("times are on a clock of 24 hours with the digits 0-9, as opening hours are", async () => {
+  HERE.id = "sample";
+  for (const l of ["en", "ar", "ur", "hi", "bn", "he"]) {
+    await setLang(l);
+    const time = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+    assert.deepEqual([time.format(0), time.format(17.5 * 3_600_000)], ["00:00", "17:30"], l);
+  }
+  await setLang("en");
   HERE.id = "";
 });
 test("a language that was chosen on such a page is kept, and wins", async () => {

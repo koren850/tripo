@@ -282,7 +282,8 @@ setting, the brief's `text`, a place's `notes`, and the translations of the last
 - If the history no longer has that version, the answer is also `conflict`: nobody can say what changed.
 - `x-base-version: 0` says: it has changed since I began. The app sends it when it saw the other change arrive while the
   person was still typing.
-- The app then keeps the text of a place or the trip info under *Not saved*, shows both, and the person chooses.
+- The app then keeps the text of a place or the trip info under *Not saved*, shows both, and the person chooses. What else the edit
+  changed is sent again without the text.
 - A form of the settings sends the version it was opened with, and only what was changed in it. After a conflict it
   shows both, and waits for the owner: save mine over theirs, or take theirs. Taking theirs concerns only what both
   changed (some settings go together: `TOGETHER` in `web/src/ui/admin/merge.ts`); the rest stays in the form, not saved
@@ -430,7 +431,9 @@ refused devices of the last seven days; when a device was last used and a docume
 not finished; and its city, dates, colour and titles, for its picture in the list. No names of people, and nothing of what is written in the trip.
 
 The Registry keeps each trip's last answer (`trips.numbers`) for three minutes and then asks again: at most 40 trips in one
-request, each for at most six seconds. A trip that doesn't answer keeps its last numbers, marked `failed`, so that one
+request, each for at most six seconds. It asks sooner when the host has opened or joined a trip, or made an invitation for its
+owner, and keeps what the page about one trip has just heard. The city, dates, colour and titles are newer still: a trip tells the
+Registry when its settings change. A trip that doesn't answer keeps its last numbers, marked `failed`, so that one
 broken trip never hides the others. Names of people are only in the answer about one trip, and are not kept.
 
 ### Who is asking, asked again
@@ -449,7 +452,7 @@ of code as the write, with no wait between them:
 ## Life of a trip
 `meta.status` is one of `active`, `archived` and `deleted`. The trip's object is the truth; the Registry keeps a copy
 for the list. So a change goes to the trip first, then to the Registry, and repeating it does no harm. Once a day the
-trip tells the Registry its name and status (`report`), so a message between them that got lost is put right. A trip
+trip tells the Registry its name, status and look (`report`), so a message between them that got lost is put right. A trip
 that is not on the list, and not in the trash, is put back on it then. A new trip is listed first and then made. When
 the making was cut off, the same request again (`x-op-id`) finishes it; or the host deletes it from the list.
 

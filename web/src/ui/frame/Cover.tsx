@@ -41,7 +41,7 @@ export function Cover() {
   return (
     <Page key={String(deleted)} late={late}>
       {deleted ? (
-        <TripGone unsent={unsent} />
+        <TripGone name={name || ""} unsent={unsent} />
       ) : (
         <GetIn reason={removed ? "removed" : "signed-out"} unsent={unsent} name={name} />
       )}

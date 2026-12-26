@@ -2,16 +2,31 @@
 import type { ReactNode } from "react";
 import { useApp } from "../../data/store";
 import { chooseLang } from "../../data/sync";
-import { tk, useT } from "../../i18n";
+import { ownName, tk, useT, wishedLang } from "../../i18n";
+import { hasPack } from "../../i18n/packs";
 import type { Me, Role } from "./api";
 import { ThisDevice } from "./ThisDevice";
 
-/** Your language: saved to the person, so all their devices follow. Nothing in a trip that has only one. */
+/** For someone whose own language comes with the app and isn't one of the trip's: that it can be had. */
+function CanBeAdded() {
+  const t = useT();
+  const langs = useApp((s) => s.langs);
+  const wish = wishedLang();
+  const alone = (code: string) => code.split("-")[0]; // without its region
+  if (!hasPack(wish) || langs.some((l) => alone(l.code) === alone(wish))) return null;
+  return (
+    <p className="small" id="langHint">
+      {t("An owner can add {language}: Settings → Languages.", { language: ownName(wish) })}
+    </p>
+  );
+}
+
+/** Your language: saved to the person, so all their devices follow. No choice in a trip that has only one. */
 export function LangPicker() {
   const t = useT();
   const cur = useApp((s) => s.lang);
   const langs = useApp((s) => s.langs);
-  if (langs.length < 2) return null;
+  if (langs.length < 2) return <CanBeAdded />;
   return (
     <>
       <h3 className="langhead">{t("Language")}</h3>
@@ -28,6 +43,7 @@ export function LangPicker() {
           </button>
         ))}
       </nav>
+      <CanBeAdded />
     </>
   );
 }

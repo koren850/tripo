@@ -10,7 +10,7 @@ const left = () => readdirSync(tmpdir()).filter((f) => f.startsWith("tripopotamu
 const before = left();
 const demo = spawn(process.execPath, [fileURLToPath(new URL("../../scripts/demo.mjs", import.meta.url)), "--no-open"], {
   stdio: ["ignore", "pipe", "pipe"],
-  env: { ...process.env, PORT: String(Number(process.env.TEST_PORT || 8788) + 60) },
+  env: { ...process.env, PORT: String(Number(process.env.TEST_PORT || 8788) + 60), STATE: "" }, // as in a terminal
 });
 let out = "";
 demo.stdout.on("data", (d) => {
@@ -32,6 +32,7 @@ assert.equal(
   true,
   out,
 );
+assert.doesNotMatch(out, /Warning/, "nothing on the way that a person needn't know");
 const links = out.match(/http:\/\/localhost:\d+\/join\/\S+/g);
 assert.equal(links?.length, 3, out);
 

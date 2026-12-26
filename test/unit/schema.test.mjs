@@ -477,6 +477,9 @@ test("a trip's address", () => {
   assert.equal(S.suggestSlug("Lisbon", "2027-04-10"), "lisbon-2027");
   assert.equal(S.suggestSlug("São João / Süd", null), "sao-joao-sud");
   assert.equal(S.suggestSlug("ירושלים", "2027-04-10"), "trip-2027", "no Latin letters");
+  assert.equal(S.suggestSlug("ליסבון 2027", "2027-04-10"), "trip-2027", "only the year is in digits");
+  assert.equal(S.suggestSlug("ליסבון 2027", null), "trip");
+  assert.equal(S.suggestSlug("Lisbon 2027", "2027-04-10"), "lisbon-2027", "the year once");
   assert.equal(S.suggestSlug("", ""), "trip");
   for (const city of ["x", "home", "Z".repeat(90), "a".repeat(29) + " b", "--"])
     assert.ok(S.okSlug(S.suggestSlug(city, "")), city);
