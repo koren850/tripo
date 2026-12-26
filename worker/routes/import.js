@@ -209,10 +209,12 @@ function markBegun(db, actor, { key, last, again, before, now }) {
   const moved = again ? 0 : Math.max(last, newest);
   const ownRowsEnd = again ? Math.max(last, newest) : moved + newest;
   const mark = ownRowsEnd + 1;
-  // The trip's own versions are not the archive's: without a number nobody's edit is compared with them, and they can
-  // still be restored. (The second time, that is left to do only for what happened since.)
-  if (again) db.run("UPDATE activity SET version = NULL WHERE id > ? AND col != 'people'", last);
-  else db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version END", moved);
+  // The trip's own versions are not the archive's: below zero nobody's edit is compared with them, and they can still be
+  // restored. finish() takes the numbers away, cancel() gives them back. (The second time, that is left to do only for
+  // what happened since.)
+  if (again) db.run("UPDATE activity SET version = -version WHERE id > ? AND col != 'people'", last);
+  else
+    db.run("UPDATE activity SET id = id + ?, version = CASE WHEN col = 'people' THEN version ELSE -version END", moved);
   const photos = numberOf(db, "SELECT COALESCE(MAX(rowid), 0) AS n FROM blobs");
   db.run(
     `INSERT INTO activity (id, at, who_id, who, action, col, doc_id)
@@ -270,6 +272,7 @@ function cancel(db, key) {
     if (!run.again) db.run("DELETE FROM activity WHERE id <= ?", run.last);
     // Back to its own ids: an archive that was imported before finds its history there when it comes again.
     if (run.moved) db.run("UPDATE activity SET id = id - ?1 WHERE id > ?1 AND id < ?2", run.moved, run.mark);
+    db.run("UPDATE activity SET version = -version WHERE version < 0");
     db.run("DELETE FROM activity WHERE id = ?", run.mark);
     db.run("DELETE FROM blobs WHERE rowid > ?", run.photos);
     setMeta(db, "importing", null);
@@ -453,6 +456,7 @@ function finish(db, actor, { key, people, docs, media, history }, now) {
   if (lost.length) return fail("invalid_argument", `not everything arrived: ${lost.join(", ")}`);
 
   return db.tx(() => {
+    db.run("UPDATE activity SET version = NULL WHERE version < 0"); // the trip's own from before (markBegun)
     const owner = takePeople(db, actor.id, run, people, now);
     setMeta(db, "bytes", countBytes(db));
     const countOf = (col) => count(db, "docs WHERE col = ? AND deleted = 0", col);
