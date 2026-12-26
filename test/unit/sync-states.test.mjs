@@ -397,6 +397,28 @@ test("a tab that opens while another one sends an edit shows it from the start",
   }
 });
 
+test("a tab that hasn't heard that the trip was replaced doesn't put its older copy over the newer one", async () => {
+  const { w, anna, tab } = await setup();
+  const behind = anna.open();
+  await w.run(20_000);
+  behind.show(false);
+  for (const s of w.sockets) if (s.tab === behind) s.cut = true;
+  w.replace();
+  await w.run(3000);
+  tab.app.db.patchPlace("cafe", { notes: "one" }); // the other tab is told of it, and saves
+  await w.run(3000);
+  tab.app.db.patchPlace("cafe", { notes: "two" });
+  await w.run(700);
+  assert.equal(w.docs()["places/cafe"].notes, "two");
+  assert.equal(waiting(anna).length, 0);
+  tab.close();
+  behind.close();
+  anna.line(false);
+  const again = anna.open();
+  await w.run(1000);
+  assert.equal(again.place("cafe").notes, "two");
+});
+
 test("a trip archived, or a role taken away, for a moment only: an edit is refused only while the phone itself knows of it", async () => {
   const off = {
     archive: ({ w }) => w.status("archived"),

@@ -12,7 +12,7 @@ import * as box from "./outbox";
 import type { Op } from "./outbox";
 import { publishSoon } from "./publish";
 import { useApp } from "./store";
-import { apply, persist, persistDoc, pull, sureWhoAmI } from "./sync";
+import { apply, persist, persistDoc, pull, refresh, sureWhoAmI } from "./sync";
 
 /* ---------- the outbox on screen, and other tabs ---------- */
 // Other tabs share the outbox: tell them when it changes. An answer goes to them first ({doc}): when the edit leaves the
@@ -46,6 +46,18 @@ export const boxChanged = () => {
   tabs?.postMessage(1);
   return reloadOutbox();
 };
+/** Tell the other tabs what a document is now. */
+const tellTabs = (doc: Doc | null) => {
+  if (doc) tabs?.postMessage({ doc, epoch: memory.epoch });
+};
+/** Another tab has a document from the server. If the two don't know the same life of the trip (`epoch`), it was replaced and
+ *  this tab may be the one that hasn't heard: what it has must not go over the newer copy on this phone. */
+function takeFromTab({ doc, epoch }: { doc: Doc; epoch?: string }) {
+  const isBehind = !!memory.epoch && epoch !== memory.epoch;
+  if (isBehind) memory.epoch = "";
+  if (apply(doc)) persist();
+  if (isBehind) refresh();
+}
 /** Take over what a closed tab left: at the start, and of the tabs open now when they close. */
 const recoverBox = () =>
   box
@@ -62,7 +74,7 @@ export function openOutbox() {
   if (!("BroadcastChannel" in window)) return;
   tabs = new BroadcastChannel(editsDb());
   tabs.onmessage = ({ data }) => {
-    if (data?.doc && !memory.over && apply(data.doc)) persist();
+    if (data?.doc && !memory.over) takeFromTab(data);
     if (data?.opened) recoverBox();
     reloadOutbox()
       .then(flush)
@@ -195,7 +207,7 @@ function keepCurrent(op: Op, now: Partial<Current> | undefined) {
   const doc: Doc = { col: op.col, id: op.id, version, seq, deleted: !data, data };
   apply(doc);
   persist();
-  tabs?.postMessage({ doc });
+  tellTabs(doc);
 }
 
 /** Whether this phone thinks that the person may edit now. */
