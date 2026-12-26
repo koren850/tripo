@@ -72,6 +72,7 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `dict.<lang>` | The texts of that language, for a quick start |
 | `sort`, `hideClaude` | How the list is sorted; whether an assistant's suggestions are hidden |
 | `secSeen`, `invited`, `nowhere`, `start` | What was shown or done already: the newest sign-in seen, a group link made, a trip made without a destination, the first steps of a new trip |
+| `shift` | By how many days the trip's start was moved and its planned days and stays not yet: the offer to move them (`web/src/ui/admin/Trip.tsx`) |
 | `assistant` | Whether an assistant is connected |
 | `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
