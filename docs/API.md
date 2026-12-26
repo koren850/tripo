@@ -230,7 +230,7 @@ An owner gets everyone, also assistants and removed people, with more fields:
 
 **`GET stats`**
 ```js
-{ people: [{ id, name, role, max_devices, devices, last_active }],      // devices: how many. Without removed people
+{ people: [{ id, name, role, max_devices, devices, last_active }],      // devices: how many. last_active: also on one signed out since. Without removed people
   edits: [{ who_id, who, changes, added, deleted, last }],              // per person, the most changes first
   places: { total, done, must, booked, to_book, assistant, photos },    // numbers, without stays. assistant: added by one
   cats: [{ cat, n, done }],

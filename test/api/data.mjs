@@ -750,6 +750,8 @@ test("signing everyone out: the owner with a fresh passkey check, and not from t
   );
   assert.deepEqual((await seen()).sent.find((m) => m.type === "kick").sids.sort(), ["s-ben", "s-cem", "s-vic"]);
   assert.equal((await sql("SELECT token_hash t FROM people WHERE id = 'p-bot'"))[0].t, "bot");
+  const { devices, last_active } = (await good(anna, "GET stats")).people.find((p) => p.name === "Ben");
+  assert.ok(devices === 0 && last_active, "they are signed out, but were here");
   await good(anna, "POST admin/lockdown", { assistants: true }, { now: T0 });
   assert.equal((await sql("SELECT token_hash t FROM people WHERE id = 'p-bot'"))[0].t, null);
   await bytesAreRight();
