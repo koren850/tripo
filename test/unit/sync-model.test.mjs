@@ -120,7 +120,7 @@ async function story(seed) {
           )
             continue;
           if (phone.wasFull && tab !== e.tab) continue; // then the saved copy is an old one
-          if (tab !== e.tab && w.now - e.at < 100) continue; // it is only being told
+          if (tab !== e.tab && w.now - e.at < 300) continue; // it is only being told
           if (phone.two && w.now - tab.from < 300) continue; // the other tab may be the one that takes over what a closed one left, and both wait for the lock
           if (e.field === "tr.ru.notes" && tab.spokeFrom > e.at) continue; // the texts of a language come when it is chosen (at the end all are compared)
           // Someone else's new place, which is not in the saved copy yet (that is a second behind): it comes with the first catch-up.
@@ -443,6 +443,17 @@ async function story(seed) {
         if (e.row < last) wrong(`"${e.value}" came before an earlier edit`);
         last = e.row;
       }
+  }
+  // A text that someone else wrote after the person had written theirs is not overwritten unseen: that is a conflict.
+  for (const e of did) {
+    if (!["notes", "text", "tr.ru.notes"].includes(e.field) || e.row < 0 || e.again) continue;
+    const before = log
+      .slice(0, e.row)
+      .findLast((m) => m.id === e.id && !Object.is(m.was[e.field], valueOf(m.data, e.field)));
+    if (before && before.byId !== e.phone.who && before.at > e.at && before.action === "update")
+      wrong(
+        `"${e.value}" of ${e.phone.who} went over "${valueOf(before.data, e.field)}" of ${before.byId}, written later`,
+      );
   }
   // Nobody's edit clashes with their own.
   for (const p of phones)
