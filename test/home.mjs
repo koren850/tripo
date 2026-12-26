@@ -1163,7 +1163,7 @@ await H.toList();
 const emptyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;
 await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`);
 ok(
-  "the host finds “Archive or delete” in the settings, and is asked once before it archives",
+  "“Archive or delete” is in the settings, and it is asked once before it archives",
   (await H.has(".rows #at-danger")) &&
     (await H.click("#at-danger"), await H.click("#archiveBtn"), await H.says(".admin .rollbox", "nobody can change")),
 );

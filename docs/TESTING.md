@@ -94,6 +94,7 @@ one is at the top of its file.
 | `form-edges`, `settings-edges` | The place form and the settings when something is slow, wrong or changed underneath: numbers and links that can't be saved, photos chosen twice, another language, categories and fields that are gone. The form on a phone that keeps a strip at the bottom, and text that runs the other way than the app. |
 | `map-states`, `late-answers` | The map, the phone's position and "Meet here" in the moments between: midnight, a check-in day, an area set late, a rough position, an answer after the person has gone on. |
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |
+| `fixing` | Putting things right: what needs the owner, undoing all that one person did, archiving one's own trip; the admin finds a person and what happened over several trips. `SHOTS=<folder>` keeps pictures. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. The day, time and booking reference of a place. |

@@ -6,17 +6,18 @@ import { field, t } from "../../i18n";
 import { byKeyboard } from "../detail/remove";
 import { isMissing, rowOfVersion } from "./versions";
 
+/** The row with this version of the document an entry is about. It may not be on the screen: older than the pages that are
+ *  loaded, or left out by a filter. */
+const findVersion = async (rows: Entry[], entry: Entry, version: number) =>
+  rowOfVersion(rows, entry, version) ||
+  rowOfVersion(await fetchActivity({ doc: entry.doc_id, limit: 20, imports: 1 }).catch(() => []), entry, version);
+
 /** How to take a restore back, or null when that can't be done: the version from before is in no row any more. */
 async function wayBack(entry: Entry, rows: Entry[]): Promise<(() => Promise<unknown>) | null> {
   const { col, doc_id } = entry;
   const now = docOf(col, doc_id);
   if (isMissing(now)) return col === "places" ? async () => db.deletePlace(doc_id) : null;
-  const { version } = now!;
-  const isLoaded = rowOfVersion(rows, entry, version);
-  // (not on the screen: older than the pages that are loaded, or left out by a filter)
-  const before =
-    isLoaded ||
-    rowOfVersion(await fetchActivity({ doc: doc_id, limit: 20, imports: 1 }).catch(() => []), entry, version);
+  const before = await findVersion(rows, entry, now!.version);
   return before ? () => restoreEntry(before.id) : null;
 }
 
@@ -63,4 +64,11 @@ export async function bringBack(entry: Entry, name: string, rows: Entry[]) {
   } catch {
     toast(t("Couldn’t restore"));
   }
+}
+
+/** Undo the newest change of something: the version before it comes back. */
+export async function undoChange(entry: Entry, name: string, rows: Entry[]) {
+  const before = await findVersion(rows, entry, entry.version! - 1);
+  if (before) await bringBack(before, name, rows);
+  else useApp.getState().toast(t("Couldn’t restore"));
 }

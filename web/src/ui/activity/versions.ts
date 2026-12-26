@@ -20,6 +20,12 @@ export function offerOf(entry: InHistory, now?: Doc): Offer {
   return !isMissing(now) && entry.version === now!.version ? "current" : "restore";
 }
 
+/** Whether this is the newest change of something, with a version before it to go back to. */
+export const isUndoable = (entry: InHistory & Pick<Entry, "changes">, now?: Doc) =>
+  offerOf(entry, now) === "current" &&
+  (entry.action === "update" || (entry.action === "restore" && !entry.changes?.undeleted)) &&
+  Number(entry.version) > 1;
+
 /** The row with this version of the same document, to go back to when a restore is undone. */
 export const rowOfVersion = <Row extends InHistory & Pick<Entry, "restorable">>(
   rows: Row[],

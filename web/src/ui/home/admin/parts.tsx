@@ -1,13 +1,16 @@
-// Small pieces that the admin's pages share: a trip as a line, a line of the log, a search field, and a notice that
+// Small pieces that the admin's pages share: a trip as a line, a person, what happened, the way into a trip, a search field, and a notice that
 // something didn't load.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { t as tt, tn, useT } from "../../../i18n";
+import { names, t as tt, tn, useT } from "../../../i18n";
 import { count } from "../../admin/numbers";
 import { focusBack, focusLost } from "../../people/focus";
-import { ago, until } from "../../people/ui";
-import { TripLine } from "../cards";
+import { isVisitor } from "../../../lib/roster";
+import { hasSubject, verbOf, wordFor } from "../../activity/words";
+import { ROLE, ago, until } from "../../people/ui";
+import { TripLine, nameOf } from "../cards";
 import type { HomeItem } from "../useTrips";
-import type { LogRow } from "./api";
+import type { Line, LogRow, TripPerson, TripRow } from "./api";
+import type { AdminProps } from "./props";
 import { daysLeft } from "../when";
 import { isKnown, type MaybeNumbers } from "./numbers";
 import { wordsOf } from "./words";
@@ -38,6 +41,12 @@ function noteOf(trip: HomeItem, numbers?: MaybeNumbers) {
     .join(" · ");
 }
 
+/** The names that two trips have, such as one that was copied or brought in from a file: their lines say the address too. */
+function sameNames(trips: HomeItem[]) {
+  const seen = new Set<string>();
+  return new Set(trips.map(nameOf).filter((name) => seen.has(name) || !seen.add(name)));
+}
+
 /** Trips as lines, each leading to its page here. onMore: opens the menu of one. */
 export function TripLines({
   trips,
@@ -48,6 +57,7 @@ export function TripLines({
   numbersOf: (id: string) => MaybeNumbers | undefined;
   onMore: (id: string) => void;
 }) {
+  const same = sameNames(trips);
   return (
     <ul className="tlines panel">
       {trips.map((trip) => (
@@ -55,7 +65,12 @@ export function TripLines({
           key={trip.id}
           trip={trip}
           href={pageOf(trip.id)}
-          note={noteOf(trip, numbersOf(trip.id))}
+          note={
+            <>
+              {same.has(nameOf(trip)) && <bdi dir="ltr">{`/${trip.slug}/ · `}</bdi>}
+              {noteOf(trip, numbersOf(trip.id))}
+            </>
+          }
           onMore={trip.status === "deleted" ? undefined : () => onMore(trip.id)}
         />
       ))}
@@ -86,47 +101,179 @@ function detailOf({ detail }: LogRow, about?: string) {
   return about && detail.startsWith(`${about}: `) ? detail.slice(about.length + 2) : detail;
 }
 
-/** Lines of the site's log. nameOf: what a trip is called now, for a link to its page; undefined for one that is gone.
- *  about: the name of the trip that all of them are about, which needn't be said again. */
+/** What someone did in a trip. The name of the trip leads to its history. */
+function InTrip({ row, more, trip, ways }: { row: TripRow; more: number; trip?: HomeItem; ways: Ways }) {
+  const t = useT();
+  const subject = wordFor(row) || row.name || row.doc_id;
+  const all = more ? names([subject, tn(more, "{n} more", "{n} more", { n: count(more) })]) : subject;
+  return (
+    <>
+      <b>
+        <bdi>{isVisitor(row.who_id) ? t("The site’s admin") : row.who}</bdi>
+      </b>{" "}
+      {t(verbOf(row))} {hasSubject(row) && <bdi>{all}</bdi>}
+      {trip && (
+        <>
+          {" · "}
+          <Door trip={trip} at="#history" {...ways} cls="linkish">
+            <bdi>{nameOf(trip)}</bdi>
+          </Door>
+        </>
+      )}
+    </>
+  );
+}
+/** What the admin did, or what happened to the site. */
+function OnSite({ row, trip, about }: { row: LogRow; trip?: HomeItem; about?: string }) {
+  const t = useT();
+  const detail = detailOf(row, about);
+  return (
+    <>
+      {t(wordsOf(row.action))}
+      {detail && (
+        <>
+          {" · "}
+          {trip ? (
+            <a href={pageOf(trip.id)}>
+              <bdi>{detail}</bdi>
+            </a>
+          ) : (
+            <bdi>{detail}</bdi>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+const TOGETHER_MS = 3_600_000;
+/** Whether these are parts of one piece of work: the same person did the same, in the same trip, within an hour. */
+const areAlike = (a: Line, b: Line) =>
+  "col" in a &&
+  "col" in b &&
+  a.trip_id === b.trip_id &&
+  a.who_id === b.who_id &&
+  verbOf(a) === verbOf(b) &&
+  a.col === b.col &&
+  a.col !== "people" &&
+  hasSubject(a) &&
+  a.at - b.at < TOGETHER_MS;
+/** Lines that follow each other and are alike become one: "Anna added Old bridge and 11 more". more: other things, each
+ *  counted once. */
+export function together(rows: Line[]) {
+  const groups: Line[][] = [];
+  for (const row of rows) {
+    const last = groups[groups.length - 1];
+    if (last && areAlike(last[0], row)) last.push(row);
+    else groups.push([row]);
+  }
+  return groups.map(([row, ...others]) => {
+    const things = new Set(others.map((other) => ("col" in other ? other.doc_id : "")));
+    if ("col" in row) things.delete(row.doc_id);
+    return { row, more: things.size };
+  });
+}
+
+/** The id of a line on the page. (Each trip counts its own.) */
+export const lineId = (row: Line) => `log-${"col" in row ? row.trip_id : "site"}-${row.id}`;
+/** What happened, a line each. trips: where the names lead. about: the trip that all of them are about, whose name needn't be said again. most:
+ *  so many lines at most. */
 export function LogLines({
   rows,
-  nameOf,
+  trips,
   about,
-}: {
-  rows: LogRow[];
-  nameOf?: (trip: string) => string | undefined;
-  about?: string;
-}) {
-  const t = useT();
+  most,
+  ...ways
+}: { rows: Line[]; trips?: HomeItem[]; about?: string; most?: number } & Ways) {
+  const byId = new Map(trips?.map((trip) => [trip.id, trip]));
   return (
     <ul className="devs loglines">
-      {rows.map((row) => {
-        const isThere = !!row.trip_id && !!nameOf?.(row.trip_id);
-        const detail = detailOf(row, about);
-        return (
-          <li key={row.id} id={`log-${row.id}`} tabIndex={-1}>
-            <span className="dname">
-              {t(wordsOf(row.action))}
-              {detail && (
-                <>
-                  {" · "}
-                  {isThere ? (
-                    <a href={pageOf(row.trip_id!)}>
-                      <bdi>{detail}</bdi>
-                    </a>
-                  ) : (
-                    <bdi>{detail}</bdi>
-                  )}
-                </>
-              )}
-            </span>
-            <time className="small" title={until(row.at)}>
-              {ago(row.at)}
-            </time>
-          </li>
-        );
-      })}
+      {together(rows)
+        .slice(0, most)
+        .map(({ row, more }) => {
+          const trip = byId.get(row.trip_id || "");
+          return (
+            <li key={lineId(row)} id={lineId(row)} tabIndex={-1}>
+              <span className="dname">
+                {"col" in row ? (
+                  <InTrip row={row} more={more} trip={trip} ways={ways} />
+                ) : (
+                  <OnSite row={row} trip={trip} about={about} />
+                )}
+              </span>
+              <time className="small" title={until(row.at)}>
+                {ago(row.at)}
+              </time>
+            </li>
+          );
+        })}
     </ul>
+  );
+}
+
+/** What opening a trip needs: AdminProps. */
+type Ways = Pick<AdminProps, "opening" | "onOpen">;
+/** A way into a trip. Their own opens like any link; one they aren't in is opened as the admin first. at: the screen in it, "#people". */
+export function Door({
+  trip,
+  at,
+  cls,
+  opening,
+  onOpen,
+  children,
+}: { trip: HomeItem; at: string; cls?: string; children: ReactNode } & Ways) {
+  return trip.elsewhere ? (
+    <button type="button" className={cls} disabled={opening === trip.id} onClick={() => onOpen(trip, at)}>
+      {children}
+    </button>
+  ) : (
+    <a className={cls} href={`/${trip.slug}/${at}`}>
+      {children}
+    </a>
+  );
+}
+/** Whether the admin can manage the people of this trip and see all of its history. */
+export const manages = (trip: HomeItem) => !!trip.elsewhere || trip.role === "owner";
+
+/** What an owner is told about one of the people, in one line. */
+function aboutPerson({ role, devices, active_at, passkey, will_own }: TripPerson) {
+  return [
+    will_own ? tt("Owner, once they’ve made their passkey") : tt(ROLE[role]),
+    role === "owner" && !passkey && tt("no passkey yet"),
+    role !== "assistant" && devices > 0 && tn(devices, "{n} device", "{n} devices", { n: count(devices) }),
+    role !== "assistant" && (active_at ? tt("active {when}", { when: ago(active_at) }) : tt("not signed in")),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+/** One person. A press leads to them in their trip, where their access, devices and name are changed. trip: said too, with inTrip. */
+export function PersonLine({
+  person,
+  trip,
+  inTrip,
+  ...ways
+}: { person: TripPerson; trip: HomeItem; inTrip?: boolean } & Ways) {
+  const body = (
+    <span>
+      <b>
+        <bdi>{person.name}</bdi>
+      </b>
+      {inTrip && (
+        <>
+          {" · "}
+          <bdi>{nameOf(trip)}</bdi>
+        </>
+      )}
+      <small>{aboutPerson(person)}</small>
+    </span>
+  );
+  if (!manages(trip)) return <li>{body}</li>;
+  return (
+    <li>
+      <Door trip={trip} at={`#people/${person.id}`} cls="whoopen" {...ways}>
+        {body}
+      </Door>
+    </li>
   );
 }
 
@@ -161,6 +308,9 @@ export function Failed({ text, onAgain }: { text: string; onAgain: () => void })
   );
 }
 
+/** What stands under the number of people: "people · 4 here this week". */
+export const peopleSaid = (people: number, here: number) =>
+  tn(people, "person", "people") + (here ? ` · ${tt("{n} here this week", { n: count(here) })}` : "");
 /** A number with what it counts. */
 export const Figure = ({ n, label }: { n: ReactNode; label: string }) => (
   <div>

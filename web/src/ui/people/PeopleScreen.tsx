@@ -70,7 +70,7 @@ const FIRST = 8;
 function Others({ people, row }: { people: Named[]; row: (p: Named) => ReactNode }) {
   const t = useT();
   const [typed, setTyped] = useState("");
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(() => people.some((p) => p.id === useApp.getState().personAsked)); // one of them is looked for
   if (!people.length) return null;
   const many = people.length > MANY;
   const wanted = norm(typed);

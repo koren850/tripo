@@ -131,7 +131,9 @@ type State = {
   setView: (v: View) => void;
   openHistory: (id: string) => void;
   openAdmin: (tab?: AdminTab, cameBy?: State["cameBy"]) => void;
-  openPeople: () => void;
+  /** asked: the id of the person whose row is to be open. */
+  openPeople: (asked?: string) => void;
+  personAsked: string | null;
   openMeet: (id: string | null) => void;
   toggleFilters: () => void;
   back: () => void;
@@ -329,6 +331,7 @@ export const useApp = create<State>((set, get) => {
     leaving: null,
     actKind: "",
     secUnseen: 0,
+    personAsked: null,
     toastMsg: null,
     noteTyped: false,
     undo: null,
@@ -366,7 +369,8 @@ export const useApp = create<State>((set, get) => {
           snap: SNAP.full,
         })),
       ),
-    openPeople: () => {
+    openPeople: (asked) => {
+      set({ personAsked: asked || null });
       if (get().role === "owner") get().openAdmin("people", "list");
       else get().setView("people");
     },

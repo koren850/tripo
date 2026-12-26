@@ -1,5 +1,6 @@
 // The words of the history: what the server's names for actions, fields and roles are called on screen.
 import { t, tk } from "../../i18n";
+import { own } from "../../lib/own";
 
 /** What was done, before the name of what it was done to: "changed", "gave access to". Any other action is "changed". */
 export const VERB: Record<string, string> = {
@@ -9,6 +10,8 @@ export const VERB: Record<string, string> = {
   restore: tk("restored"),
   import: tk("original version of"),
   cleanup: tk("made room in"),
+  archive: tk("archived"),
+  reopen: tk("made active again:"),
   invite: tk("gave access to"),
   revoke: tk("removed access for"),
   "new-link": tk("made a new link for"),
@@ -24,6 +27,28 @@ export const VERB: Record<string, string> = {
   passkey: tk("changed the passkeys of"),
   update: tk("changed"),
 };
+
+/** What of an entry the words are chosen by. */
+type Done = { action: string; col: string; doc_id: string };
+/** The trip's settings: one document, which the server has no name for. */
+export const isSettings = ({ col, doc_id }: Done) => col === "trip" && doc_id === "config";
+/** What was done, in English: t() translates it. */
+export function verbOf(entry: Done) {
+  const { col, action } = entry;
+  if (isSettings(entry) && action === "create") return tk("changed"); // the first setting that was ever saved
+  if (col !== "marks") return own(VERB, action) || tk("changed");
+  return action === "delete" ? tk("no longer wants to go to") : tk("wants to go to");
+}
+/** Whether the verb says it all: "uploaded a photo". */
+export const hasSubject = ({ action }: Done) => action !== "upload" && action !== "signin";
+/** What it was done to, where that is no place and no person: "the trip’s settings". "" for those. */
+export function wordFor(entry: Done) {
+  if (entry.col === "people")
+    return entry.doc_id === "group" ? t("the group link") : entry.doc_id === "all" ? t("everyone") : "";
+  if (isSettings(entry))
+    return ["cleanup", "archive", "reopen"].includes(entry.action) ? t("the trip") : t("the trip’s settings");
+  return entry.doc_id === "brief" ? t("Trip info") : "";
+}
 
 /** The fields that a change lists. A field that is not here shows its own name. */
 export const LABEL: Record<string, string> = {

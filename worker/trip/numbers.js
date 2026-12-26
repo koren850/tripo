@@ -23,9 +23,11 @@ export function numbersOf(db, now) {
   );
   // (the host's own visits have no row among the people, so they aren't counted)
   const devices = one(
-    `SELECT COUNT(*) n, MAX(COALESCE(s.last_seen, s.created_at)) last
+    `SELECT COUNT(*) n, MAX(COALESCE(s.last_seen, s.created_at)) last,
+       COUNT(DISTINCT CASE WHEN COALESCE(s.last_seen, s.created_at) > ? THEN s.person_id END) here
      FROM sessions s JOIN people p ON p.id = s.person_id AND p.revoked_at IS NULL
      WHERE s.revoked_at IS NULL`,
+    now - WEEK,
   );
   const changes = one(
     `SELECT COALESCE(SUM(col != 'people' AND action != 'import'), 0) week,
@@ -46,6 +48,7 @@ export function numbersOf(db, now) {
     owners: Number(people.owners), // with a passkey: they can manage the trip
     waiting: ownerIsInvited(db, now), // nobody can yet, but an owner's invitation still works
     devices: Number(devices.n),
+    here: Number(devices.here), // how many people used the trip in the last seven days
     active_at: Number(devices.last) || null,
     changed_at: Number(changed?.at) || null,
     changes: Number(changes.week), // in the last seven days, as are the refused devices

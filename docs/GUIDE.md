@@ -12,7 +12,7 @@ as they are in the English app. **⋯** is the round button at the top of the li
 | **Offline:** | [Take the trip with you](#take-the-trip-with-you) |
 | **Your devices:** | [Another phone or computer](#another-phone-or-computer) · [Sign out](#sign-out) |
 | **If you can edit:** | [A place](#add-a-place) · [Day, booking, photos](#the-day-a-booking-photos) · [Where you sleep](#where-you-sleep) · [Many places from a file](#many-places-from-a-file) · [Trip info](#flights-bookings-to-dos) |
-| **For owners:** | [Invite one person](#invite-one-person) · [Invite a group](#invite-a-group) · [Who may do what](#who-may-do-what) · [Bring something back](#bring-something-back) · [Connect Claude](#connect-claude) · [Settings](#make-it-fit) · [Keep a copy](#keep-a-copy) |
+| **For owners:** | [Invite one person](#invite-one-person) · [Invite a group](#invite-a-group) · [Who may do what](#who-may-do-what) · [Bring something back](#bring-something-back) · [When something goes wrong](#when-something-goes-wrong) · [Connect Claude](#connect-claude) · [Settings](#make-it-fit) · [Keep a copy](#keep-a-copy) |
 | **For the host:** | [Sign in](#sign-in-as-the-host) · [Make a trip](#make-a-trip) · [Archive, delete, help an owner](#archive-delete-help-an-owner) |
 | **Good to know:** | [Four examples](#four-examples) · [Phones and browsers](#phones-and-browsers) |
 
@@ -296,10 +296,14 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
 **Rename…** and **Remove…**. What a removed person added stays.
 
 ### Bring something back
-- **A place that was changed:** open it, **History** at the end of its page, **Restore this version**. People who can edit
-  can do this too.
+- **A place that was changed:** open it, **History** at the end of its page, **Undo this change**. An older one:
+  **Restore this version**. People who can edit can do this too.
 - **A place that was deleted:** **⋯** → **Settings** → **History**, then **Bring it back**. People who can edit find what
   they deleted themselves under **⋯** → **Activity**.
+
+- **Many things at once,** because someone deleted half the list or an assistant went too far: **⋯** → **Settings** →
+  **History** → **Undo many changes…**. Choose who, and since when. It says what would happen before you press **Undo all of
+  this**, and **Take it back** undoes that too. What somebody else has changed since stays as it is.
 
 Nothing is lost by it: restoring is a change of its own.
 
@@ -310,6 +314,26 @@ Nothing is lost by it: restoring is a change of its own.
   </picture>
 </p>
 <p align="center"><sub>Bringing back an earlier version of a place</sub></p>
+
+### When something goes wrong
+**⋯** → **Settings** says on top what needs you, under **Needs attention**: who can't get in, a phone that was refused, many
+deleted places, a trip that is nearly full, or that only one passkey can manage the trip. The button beside it leads to the
+right screen.
+
+| What happened | What to do |
+|---|---|
+| Someone lost their phone | **People** → their row → **Sign out** beside the old phone, then **New invitation…** |
+| Someone can't get in | **People** → their row → **New invitation…** |
+| "Too many devices" | **People** → their row: sign out an old one, or allow more under **Devices allowed** |
+| A link is in the wrong hands | **People**: **Turn it off** for the group link, or **Sign everyone out…** for all phones and links |
+| Places are gone or wrong | [Bring something back](#bring-something-back) |
+| An assistant does what it shouldn't | **People** → **Remove…** beside it, then **Undo many changes…** for what it did |
+| The trip is full | **Settings** → **Stats and storage** → **Make room…** |
+| You might lose your own phone | Make a second passkey, or make someone else an owner too |
+
+### When the trip is over
+**⋯** → **Settings** → **Archive or delete** → **Archive the trip**: everyone can still look at it, and nobody can change
+anything. An owner can make it active again at the same place. Deleting is for [the host](#archive-delete-help-an-owner).
 
 ### Connect Claude
 Claude can look up places, write about them and put them on the map. This connects it to one trip. Do you run the site? Then
@@ -402,15 +426,16 @@ trip. Then you are one of its owners. Everybody sees you among the people, and y
 **Admin**, at the top of the page with all trips, is where you look after the site. It has four parts:
 - **Overview:** the site in numbers, and what needs your attention: a trip that nobody can manage, one that is almost
   full, a phone that was refused, or that you have only one passkey. Each comes with a button that leads to it.
-- **Trips:** all of them, also archived ones; the deleted ones are under **Deleted**, and a search finds them too. From four trips on you can search by name, city or address, and put them in order by last
-  use, name, size or dates.
-- **Log:** who signed in as the admin, and what was done with the trips. You can search it. What people do *in* a trip is in
-  that trip's history.
+- **Trips:** all of them, also archived ones; the deleted ones are under **Deleted**, and a search finds them too. Search by
+  trip, city, address, or a person's name: press them, and their row opens in their trip. There you change what they
+  may do, sign out a phone or make a new invitation. The order is by last use, name, size or dates.
+- **Log:** what people do in all trips and what was done as the admin, in one list. **In the trips** and **Access** show
+  only a part of it, and you can search for a person or a place. A trip's name leads to its history, where you can undo.
 - **Access:** Claude, your passkeys, and every device where you are signed in as the admin. A device you don't know? **Sign
   out**, right there.
 
-Press a trip there for its own page: its numbers, its people and when each was last here, the way to its people, history
-and settings, and archiving, deleting or helping an owner.
+Press a trip there for its own page: its numbers, its people and when each was last here, what happened lately, the way to
+its people, history and settings, and archiving, deleting or helping an owner. Press a person there to change them.
 
 <p align="center">
   <img src="shots/admin-phone.webp" width="720" alt="Three phones: the overview with the site in numbers and what needs attention, the list of all trips, and the page of one trip with its numbers, people and actions">
@@ -419,7 +444,8 @@ and settings, and archiving, deleting or helping an owner.
 
 ### Archive, delete, help an owner
 The ⋯ button beside a trip on the page with all trips, or the trip's page under **Admin** → **Trips**.
-- **Archive: keep it, change nothing:** everyone can still look. **Make it active again** ends that.
+- **Archive: keep it, change nothing:** everyone can still look. **Make it active again** ends that. An owner can do both
+  too, in the trip's settings.
 - **Delete…** For 30 days you can **Bring back** the trip, at the end of the same page. Then it is erased for good.
 - **Let the owner back in** makes an invitation for an owner who lost their passkey.
 

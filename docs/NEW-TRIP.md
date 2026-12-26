@@ -95,8 +95,10 @@ The list of first steps in the app leads you through it. Each is a section with 
 
 ## 5. After the trip
 - **Keep it:** [Export](GUIDE.md#keep-a-copy) saves the whole trip as one file, photos included.
-- **Archive it, or delete it:** only the host can, [on the page with all trips](GUIDE.md#archive-delete-help-an-owner). An
-  archived trip can still be looked at. A deleted one can be brought back for 30 days.
+- **Archive it:** an owner, under **⋯** → **Settings** → **Archive or delete**. Everyone can still look at it, and an owner can
+  make it active again.
+- **Delete it:** only the host can, [on the page with all trips](GUIDE.md#archive-delete-help-an-owner). It can be brought
+  back for 30 days.
 
 ## When something goes wrong
 

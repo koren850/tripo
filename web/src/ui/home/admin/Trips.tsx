@@ -1,10 +1,12 @@
-// All trips of the site, for the admin: searching, choosing by state, and the order. A press leads to the trip's page here.
+// All trips of the site, for the admin: searching (also for the people in them), choosing by state, and the order. A press on
+// a trip leads to its page here, a press on a person to them in their trip.
 import { useEffect, useLayoutEffect, useState } from "react";
 import { tk, useT } from "../../../i18n";
 import { count } from "../../admin/numbers";
 import { Icon } from "../../icons";
 import { Pick } from "../../people/ui";
 import { findTrips, stateOf, type Order, type State } from "./find";
+import { FoundPeople } from "./FoundPeople";
 import { Failed, TripLines } from "./parts";
 import type { AdminProps } from "./props";
 
@@ -21,14 +23,14 @@ const ORDERS: Record<Order, string> = {
   size: tk("Size"),
 };
 const PAGE = 50; // lines before "Show more"
-const MANY = 4; // from so many trips on one searches instead of looking
+const MANY = 2; // from so many trips on there is a search
 
 /** How the list was left: whoever looks at one trip after the other comes back to the same place in it. scroll: how far
  *  down, only when they left it for the page of a trip. */
 const left = { query: "", state: "all" as State, order: "active" as Order, shown: PAGE, scroll: 0 };
 const page = () => document.querySelector(".homepage");
 
-export function TripsPart({ trips, listed, problem, overview, numbersOf, onMore }: AdminProps) {
+export function TripsPart({ trips, listed, problem, overview, numbersOf, onMore, opening, onOpen }: AdminProps) {
   const t = useT();
   const [query, setQuery] = useState(left.query);
   const [state, setState] = useState(left.state);
@@ -70,8 +72,8 @@ export function TripsPart({ trips, listed, problem, overview, numbersOf, onMore 
               setQuery(e.target.value);
               setShown(PAGE);
             }}
-            placeholder={t("Name, city or address…")}
-            aria-label={t("Search the trips")}
+            placeholder={t("Trip, city or person…")}
+            aria-label={t("Search the trips and their people")}
           />
           <Pick
             label={t("Order")}
@@ -110,6 +112,7 @@ export function TripsPart({ trips, listed, problem, overview, numbersOf, onMore 
           {t("Show more")}
         </button>
       )}
+      {query.trim() && <FoundPeople query={query.trim()} trips={trips} opening={opening} onOpen={onOpen} />}
     </section>
   );
 }

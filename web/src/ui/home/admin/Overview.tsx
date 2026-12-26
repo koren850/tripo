@@ -1,17 +1,17 @@
 // The admin's first page: the site in numbers, what needs them, the trips that were used last, and what happened lately.
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { tn, useT } from "../../../i18n";
 import { count, megabytes } from "../../admin/numbers";
-import type { Host } from "../../people";
 import { useFocusAfterRow } from "../../people/focus";
-import { nameOf } from "../cards";
 import type { Act } from "../TripActions";
-import type { HomeItem } from "../useTrips";
+import { useOnline } from "../../bits";
+import { why } from "../../people/api";
+import { adminApi, type Line } from "./api";
 import { isKnown, type Numbers } from "./numbers";
 import { mattersOf, type Matter } from "./attention";
 import { MatterLine } from "./Matters";
 import { findTrips } from "./find";
-import { Failed, Figure, LogLines, ShowAll, TripLines } from "./parts";
+import { Failed, Figure, LogLines, ShowAll, TripLines, peopleSaid } from "./parts";
 import type { AdminProps } from "./props";
 
 const FIRST = 5; // of each list here; the rest is one press away
@@ -34,11 +34,35 @@ function Matters({ matters, act }: { matters: Matter[]; act: Act }) {
   );
 }
 
-const sum = (known: Numbers[], key: "people" | "places" | "photos" | "bytes" | "changes") =>
-  known.reduce((all, numbers) => all + numbers[key], 0);
+const sum = (known: Numbers[], key: "people" | "places" | "photos" | "bytes" | "changes" | "here") =>
+  known.reduce((all, numbers) => all + (numbers[key] || 0), 0);
+
+/** The newest lines of the log: what people did in the trips, and what the admin did. */
+function Lately({ trips, opening, onOpen }: Pick<AdminProps, "trips" | "opening" | "onOpen">) {
+  const t = useT();
+  const [rows, setRows] = useState<Line[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const load = useCallback(() => {
+    adminApi.activity({}).then(
+      (got) => {
+        setRows(got.rows);
+        setFailed(null);
+      },
+      (e) => setFailed(why(e)),
+    );
+  }, []);
+  useEffect(load, [load]);
+  useOnline(load);
+  if (failed && !rows) return <Failed text={failed} onAgain={load} />;
+  if (!rows?.length) return <p className="allwell">{rows ? t("Nothing happened yet.") : t("Loading…")}</p>;
+  return (
+    <div className="pblock">
+      <LogLines rows={rows} most={2 * FIRST} trips={trips} opening={opening} onOpen={onOpen} />
+    </div>
+  );
+}
 
 export function OverviewPart({
-  host,
   trips,
   listed,
   problem,
@@ -46,13 +70,14 @@ export function OverviewPart({
   numbersOf,
   act,
   onMore,
-}: AdminProps & { host: Host }) {
+  opening,
+  onOpen,
+}: AdminProps) {
   const t = useT();
   const open = trips.filter((trip) => trip.status !== "deleted");
   const known = open.map((trip) => numbersOf(trip.id)).filter(isKnown);
   const [people, places, photos] = (["people", "places", "photos"] as const).map((key) => sum(known, key));
   const { answer, failed } = overview;
-  const byId = new Map(trips.map((trip) => [trip.id, trip]));
   const lately = findTrips(trips, numbersOf, { query: "", state: "active", order: "active" });
   /** While the trips are being asked, what is known so far; a dash before that. */
   const figure = (n: number | string) => (answer && listed ? n : "–");
@@ -63,7 +88,7 @@ export function OverviewPart({
       <section className="adminpart" aria-label={t("The site in numbers")}>
         <div className="figures" aria-busy={!answer || answer.waiting > 0}>
           <Figure n={listed ? count(open.length) : "–"} label={tn(open.length, "trip", "trips")} />
-          <Figure n={figure(count(people))} label={tn(people, "person", "people")} />
+          <Figure n={figure(count(people))} label={peopleSaid(people, answer && listed ? sum(known, "here") : 0)} />
           <Figure n={figure(count(places))} label={tn(places, "place", "places")} />
           <Figure n={figure(count(photos))} label={tn(photos, "photo", "photos")} />
           <Figure n={figure(count(sum(known, "changes")))} label={t("changes this week")} />
@@ -109,12 +134,7 @@ export function OverviewPart({
             <h2>{t("What happened lately")}</h2>
             <a href="/#host/log">{t("The whole log")}</a>
           </div>
-          <div className="pblock">
-            <LogLines
-              rows={host.log.slice(0, 2 * FIRST)}
-              nameOf={(id) => (byId.has(id) ? nameOf(byId.get(id) as HomeItem) : undefined)}
-            />
-          </div>
+          <Lately trips={trips} opening={opening} onOpen={onOpen} />
           {answer && (
             <p className="small">
               {tn(
