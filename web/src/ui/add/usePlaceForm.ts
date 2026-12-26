@@ -110,10 +110,19 @@ export function usePlaceForm(id: string | null) {
     closeForm(newId);
     saySaved(said);
   };
-  /** The deleted place as a new one, with what the form holds. */
-  const addAgain = (placeId: string) => {
+  /** The deleted place, with what the form holds. An owner takes the deletion back, so that marks, translations and history
+   *  are there too; an editor can't, and adds it as a new one. */
+  const addAgain = async (placeId: string) => {
     const stored = latest.current;
     const patch = buildPatch({ id: placeId, start, stored, opened, now: values, language });
+    if (role === "owner") {
+      if (!(await db.undoDelete(placeId, stored))) return;
+      if (Object.keys(patch).length) db.patchPlace(placeId, patch, start);
+      settle();
+      closeForm(placeId);
+      saySaved();
+      return;
+    }
     create(buildAgain(stored, patch, useApp.getState().meId));
   };
   const saveEdit = (placeId: string) => {

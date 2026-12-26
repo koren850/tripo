@@ -120,7 +120,8 @@ type State = {
   actKind: string; // History filter: "" (all) | access | deleted | places | settings
   secUnseen: number; // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
-  undo: { text: string; byKey: boolean; run: () => void } | null; // the last deletion, while it can be taken back with one tap
+  /** What can be taken back with one tap. inPlace: the screen it was done on is still there, and keeps the focus. */
+  undo: { text: string; byKey: boolean; inPlace?: boolean; run: () => void } | null;
   // actions
   toast: (t: string) => void;
   openDetail: (id: string) => void;

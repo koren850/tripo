@@ -1,6 +1,6 @@
 // For the app's tests (test/*.mjs, run by test/local.sh): a trip of the test's own, phones signed in the way people do
 // it, waiting instead of sleeping, and the outside map and search services answered here (test/stubs.mjs).
-import { existsSync, openAsBlob, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join as path } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, devices, webkit } from "playwright";
@@ -419,7 +419,8 @@ export async function sampleTrip(name = "Sample trip", more = /** @type {[string
         ...init,
         headers: { ...init.headers, Cookie: t.owner.cookie(), Origin: BASE },
       }),
-    await openArchive(STATE && !own ? await openAsBlob(file) : await sampleArchive(more, photos)),
+    // (read whole: a test that starts at the same moment may put its own copy in this one's place)
+    await openArchive(STATE && !own ? new Blob([readFileSync(file)]) : await sampleArchive(more, photos)),
   );
   for (const id of ["anna", "ben"]) must(await t.api(t.owner, "PATCH", `people/${id}`, { max_devices: 5 })); // the tests open several phones each
   return t;

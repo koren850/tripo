@@ -69,6 +69,9 @@ function leftFrom(el: HTMLElement | null): typeof from {
   return el && el !== document.body ? { el } : {};
 }
 
+/** The place whose card gets the focus when the list is back. */
+export const cardToFocus = () => from.id;
+
 /** So many frames are waited, for the drawer to open or close and for a screen to load: 10 seconds on most screens. */
 const FRAMES = 600;
 let turn = 0;

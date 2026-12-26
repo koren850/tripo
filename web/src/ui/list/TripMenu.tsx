@@ -24,7 +24,12 @@ function placeMenu(menu: HTMLElement) {
 export function TripMenu() {
   const t = useT();
   const open = useApp((s) => s.menuOpen);
-  const setOpen = (menuOpen: boolean) => useApp.setState({ menuOpen });
+  /** Where the menu stood when it was closed: what was chosen may bring another screen, with its button elsewhere. */
+  const stood = useRef<DOMRect | undefined>(undefined);
+  const setOpen = (menuOpen: boolean) => {
+    stood.current = menuOpen ? undefined : box.current?.querySelector(".menu")?.getBoundingClientRect();
+    useApp.setState({ menuOpen });
+  };
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role);
@@ -47,7 +52,7 @@ export function TripMenu() {
       removeEventListener("resize", place);
       const { hidden } = menu;
       menu.hidden = false; // (closed already, but not drawn yet: its picture is taken now)
-      fadeAway(menu, "tripmenu");
+      fadeAway(menu, "tripmenu", stood.current);
       menu.hidden = hidden;
     };
   }, [open]);

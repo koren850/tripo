@@ -88,6 +88,19 @@ export function useSort(): Sort {
 /** Whether the trip is over: what was done is no longer out of the way then, it is what the trip was. */
 export const useIsOver = () => useApp((s) => when(s.trip, s.today || undefined).kind === "past");
 
+/** The list in its two parts: what is still to do, and what is done, which waits folded at the end. A search shows what it
+ *  found and a day all of it, done or not; and nothing is folded away when the trip is over, or when there is nothing else.
+ *  over: useIsOver(). */
+export function inParts(rows: Row[], { q, day, over }: { q: string; day: unknown; over: boolean }) {
+  const isWhole = !!q || !!day || over;
+  const folds = !isWhole && rows.some(([, p]) => !p.done);
+  return {
+    open: folds ? rows.filter(([, p]) => !p.done) : rows,
+    done: folds ? rows.filter(([, p]) => p.done) : [],
+    allDone: !isWhole && !folds && rows.length > 0,
+  };
+}
+
 /** unknown: how many places "Open now" leaves out because nobody knows their hours. */
 type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery>; unknown: number };
 /** Filled in by App; read it with useVisible. */

@@ -130,7 +130,7 @@
 /* there is no drawer and no panel here: a message stands at the lower edge */
 .homepage > .toast {
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  --up: calc(env(safe-area-inset-bottom, 0px) + 16px);
   max-width: calc(100% - 24px);
   margin-inline: 0;
 }

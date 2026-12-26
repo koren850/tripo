@@ -65,7 +65,7 @@ export async function addPhoto(id: string, file: File) {
   }
   added.photo = photo;
   if (!db.patchPlace(id, room === "img" ? { img: photo } : { $add: { imgs: [photo] } })) return; // not allowed any more, and said so
-  useApp.setState({ undo: { text: t("Photo added"), byKey: false, run: () => takeBack(id, photo) } });
+  useApp.setState({ undo: { text: t("Photo added"), byKey: false, inPlace: true, run: () => takeBack(id, photo) } });
   // The button that was pressed may have gone with the first photo.
   if (isOpen(id)) focusNext(".gpic[tabindex='0']");
 }

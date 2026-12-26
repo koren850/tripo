@@ -65,8 +65,20 @@ test("dates, hours, prices and references are no phone numbers", () => {
     "Booking 1234567890123",
     "EX-0215550123",
     "room +12",
+    "+38.71110, -9.13670",
+    "+38.7111012 +9.1367045",
+    "0930 1200 1430",
+    "01/2027 1000",
+    "Bus 100 200 3000",
   ])
     assert.deepEqual(links(line), [], line);
+});
+
+test("a very long address takes no longer than its length", () => {
+  const start = performance.now();
+  const [link] = links(`https://example.org/${")".repeat(200_000)}`);
+  assert.equal(link, "https://example.org/");
+  assert.ok(performance.now() - start < 1000);
 });
 
 test("put together again, the pieces are the line", () => {

@@ -5,7 +5,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from 
 import { HERE } from "../../data/here";
 import { useApp, prefs, filterCount, NO_FILTERS, type Sort } from "../../data/store";
 import { pull, refresh } from "../../data/sync";
-import { useIsOver, useOrders, useSort, useVisible, type Row } from "../../lib/visible";
+import { inParts, useIsOver, useOrders, useSort, useVisible, type Row } from "../../lib/visible";
 import { isDate, shortDay } from "../../lib/days";
 import { focusNext } from "../../lib/focus";
 import { useOnTheWay } from "../../lib/now";
@@ -446,12 +446,7 @@ export function ListBody() {
       />
     );
   };
-  // Done places wait at the end, folded. A search shows what it found and a day all of it, done or not; and nothing is
-  // folded away when the trip is over, or when there is nothing else.
-  const fold = !q && !day && !over && rows.some(([, p]) => !p.done);
-  const allDone = !q && !day && !over && !fold && rows.length > 0;
-  const open = fold ? rows.filter(([, p]) => !p.done) : rows;
-  const done = fold ? rows.filter(([, p]) => p.done) : [];
+  const { open, done, allDone } = inParts(rows, { q, day, over });
   // Other words, other results: the best ones are at the top.
   const lastQ = useRef(q);
   useEffect(() => {

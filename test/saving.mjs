@@ -148,7 +148,45 @@ ok(
   "a member sees the note, and no button to add it",
   (await M.has("#f-gone")) && (await M.gone('#f button[type="submit"]')),
 );
+// …while a note is written on its page
+/** Write a note on the place's page, and delete the place meanwhile. */
+const underNote = async (d, id, words) => {
+  await d.toList();
+  await d.openPlace(id);
+  await d.click("#noteEdit");
+  await d.p.fill("#noteText", words);
+  must(await t.api(t.owner, "DELETE", `doc/places/${id}`));
+  await d.has("#f-gone");
+};
+await underNote(M, "sample-11", "Mia's words");
+ok("a note that was being written on the page is not lost", (await M.p.inputValue("#f-notes")) === "Mia's words");
 await M.ctx.close();
+
+// …and added again by an owner: the deletion is taken back, so it is the same place, with its marks and translations
+must(await t.api(t.owner, "PATCH", "doc/places/sample-10", { tr: { ru: { name: "Здесь" } } }));
+await underNote(A, "sample-10", "Anna's words");
+await save(A);
+await until(async () => (await place("sample-10"))?.notes === "Anna's words");
+const same = await place("sample-10");
+ok(
+  "an owner gets the same place back, with what was typed",
+  same?.notes === "Anna's words" && same.tr?.ru?.name === "Здесь" && (await A.gone("#f")) && (await A.has(".dtitle")),
+  JSON.stringify(same),
+);
+ok("and nothing was refused", !(await A.count("#notSaved")));
+
+// --- a note without a connection ---
+await A.click("#noteEdit");
+await A.p.fill("#noteText", "Written on the train");
+await A.ctx.setOffline(true);
+await forget(A);
+await A.click('#nf button[type="submit"]');
+ok("a note says where it is, too", await A.toasted("Saved on this device", 5000), JSON.stringify(await A.toasts()));
+await A.ctx.setOffline(false);
+ok(
+  "and is sent with the next connection",
+  await until(async () => (await place("sample-10")).notes === "Written on the train", 20_000),
+);
 
 // --- a link that leads to no map ---
 await B.toList();

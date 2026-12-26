@@ -17,8 +17,15 @@ export type DraftState = {
   typed: RefObject<boolean>;
 };
 
-/** Keep the form's values as a draft. busy: something is on its way (a photo), so Escape must not close the form either. */
-export function useFormDraft({ id, start, language }: Subject, values: Values, opened: Values, busy: boolean) {
+/** Keep the form's values as a draft. busy: something is on its way (a photo), so Escape must not close the form either.
+ *  whenGone: what to do when the place was deleted and took this form with it; else it is only said. */
+export function useFormDraft(
+  { id, start, language }: Subject,
+  values: Values,
+  opened: Values,
+  busy: boolean,
+  whenGone?: () => void,
+) {
   const dirty = hasTyped(values, opened, id);
   const settled = useRef(false);
   const typed = useRef(dirty);
@@ -32,8 +39,10 @@ export function useFormDraft({ id, start, language }: Subject, values: Values, o
     () => () => {
       const { places, signedOut, deleted, toast } = useApp.getState();
       if (!typed.current || settled.current || signedOut || deleted) return;
+      const isGone = !!id && !places.has(id);
+      if (isGone && whenGone) return whenGone();
       toast(
-        id && !places.has(id)
+        isGone
           ? t("That place was deleted on another phone, so your change wasn’t saved.") // (its draft can't be opened)
           : t("Kept as a draft"),
       );

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { isWide } from "../../lib/layout";
-import type { Row } from "../../lib/visible";
+import { inParts, useIsOver, type Row } from "../../lib/visible";
 
 /** What uses the arrow keys itself, or lies over the list. (What has handled one says so: defaultPrevented.) */
 const THEIRS = "input,select,textarea,[contenteditable],[role=radio],[role=tab],.menu,#map";
@@ -20,31 +20,31 @@ function nextCard(by: 1 | -1) {
   }
   return cards.length > 0;
 }
-/** The place before or after the open one, in the order of the list. (Done places are folded at its end.) */
-function nextPlace(rows: Row[], by: 1 | -1) {
+/** The place before or after the open one, in the order of the list. isHeld: the key is held down, and one press is one
+ *  place. Answers whether the open one is in the list: else the key does what it always does. */
+function nextPlace(rows: Row[], over: boolean, by: 1 | -1, isHeld: boolean) {
   const { sel, q, filters, doneOpen, openDetail } = useApp.getState();
-  const isDone = ([, place]: Row) => !!place.done;
-  const folds = !q && !filters.day;
-  const ids = (
-    folds ? [...rows.filter((row) => !isDone(row)), ...rows.filter((row) => doneOpen && isDone(row))] : rows
-  ).map(([id]) => id);
+  const { open, done } = inParts(rows, { q, day: filters.day, over });
+  const ids = [...open, ...(doneOpen ? done : [])].map(([id]) => id);
   const at = ids.indexOf(sel || "");
-  const next = at < 0 ? undefined : ids[at + by];
+  const next = at < 0 || isHeld ? undefined : ids[at + by];
   if (next) openDetail(next);
   return at >= 0;
 }
 
 /** rows: the places of the list. */
 export function useArrows(rows: Row[]) {
-  const now = useRef(rows);
-  now.current = rows;
+  const over = useIsOver();
+  const now = useRef({ rows, over });
+  now.current = { rows, over };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const by = ({ ArrowDown: 1, ArrowUp: -1 } as const)[e.key];
       if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !isWide()) return;
       const { view, picking } = useApp.getState();
       if (picking || (e.target as Element).closest?.(THEIRS) || document.querySelector("dialog[open]")) return;
-      const done = view === "list" ? nextCard(by) : view === "detail" && (e.repeat || nextPlace(now.current, by));
+      const { rows, over } = now.current;
+      const done = view === "list" ? nextCard(by) : view === "detail" && nextPlace(rows, over, by, e.repeat);
       if (done) e.preventDefault(); // (or the list scrolls as well)
     };
     addEventListener("keydown", onKey);

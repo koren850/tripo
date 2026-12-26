@@ -65,7 +65,8 @@ export function tellLang(meId: string): boolean {
 }
 const isOffered = (code: string) => code === "en" || !!docOf("i18n", code)?.data;
 /** The language to use, when the server says this one. English is also what it says of someone who never chose: then it is
- *  the one they chose on this device, in another trip or on the home page, if this trip has it. */
+ *  the one they chose on this device, in another trip or on the home page, if this trip has it. (So a device where another
+ *  language was chosen keeps it when they choose English on another one.) */
 function wanted(theirs: string): string {
   const onDevice = theirs === "en" && local.get("langChosen") !== "1" ? deviceLang() : null;
   return onDevice && isOffered(onDevice) ? onDevice : theirs;

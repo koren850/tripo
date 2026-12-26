@@ -99,7 +99,7 @@ export async function setLang(chosen: Lang, byPerson = false) {
   markPage();
   if (byPerson)
     try {
-      localStorage.setItem("pt.lang", l);
+      localStorage.setItem(CHOSEN, l);
     } catch {}
   useApp.setState({ lang: l, dictTick: nextTick() });
   if (l !== "en") getPack(l);
@@ -146,10 +146,15 @@ export function dictChanged(strings: Record<string, string> | null) {
   local.set(`dict.${current}`, JSON.stringify(strings));
   useApp.setState({ dictTick: nextTick() });
 }
+/** Where this phone keeps the language that the person chose on it. */
+const CHOSEN = "pt.chosenLang";
+/** Until December 2026 any language that a trip was shown in was kept, chosen or not: good for a start, but no wish of theirs. */
+const LAST = "pt.lang";
 /** The language that was chosen on this phone, in a trip or on the home page; null: none was. */
-export function deviceLang(): Lang | null {
+export const deviceLang = () => keptLang(CHOSEN);
+function keptLang(key: string): Lang | null {
   try {
-    const kept = localStorage.getItem("pt.lang");
+    const kept = localStorage.getItem(key);
     return isLang(kept) ? kept : null;
   } catch {
     return null;
@@ -158,7 +163,7 @@ export function deviceLang(): Lang | null {
 /** The language to start with, before the trip's data is read: the one chosen on this phone. When there is none, a
  *  trip starts in English (the person's language arrives with its data), and a page without a trip in the browser's. */
 export function bootLang(): Lang {
-  const chosen = deviceLang();
+  const chosen = deviceLang() ?? keptLang(LAST);
   if (chosen) return chosen;
   return HERE.id ? "en" : browserLang();
 }

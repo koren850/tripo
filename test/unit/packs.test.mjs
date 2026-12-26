@@ -45,7 +45,7 @@ const speaks = (/** @type {string[]} */ ...languages) =>
 speaks("en");
 await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
 const { newPack, savedPack } = await import("../../web/src/i18n/packs.ts");
-const { bootLang, lang, setLang } = await import("../../web/src/i18n/index.ts");
+const { bootLang, deviceLang, lang, setLang } = await import("../../web/src/i18n/index.ts");
 const { HERE } = await import("../../web/src/data/here.ts");
 const OLD = "/assets/lang-he.json?v=old";
 const start = () => {
@@ -103,17 +103,25 @@ test("a page without a trip starts in the browser's language, if there are texts
   assert.equal(first("de-DE"), "en");
   assert.equal(first(), "en");
   await setLang(first("he-IL"));
-  assert.deepEqual([lang(), shelf.get("pt.lang")], ["he", undefined], "a guess is not kept");
+  assert.deepEqual([lang(), shelf.get("pt.chosenLang")], ["he", undefined], "a guess is not kept");
   HERE.id = "sample";
   assert.equal(first("he-IL"), "en", "inside a trip the person's language arrives with its data");
   await setLang("en");
-  assert.equal(shelf.get("pt.lang"), undefined, "nor one that a trip came with");
+  assert.equal(shelf.get("pt.chosenLang"), undefined, "nor one that a trip came with");
   HERE.id = "";
 });
 test("a language that was chosen on such a page is kept, and wins", async () => {
   shelf.clear();
   speaks("he-IL");
   await setLang("en", true);
-  assert.equal(shelf.get("pt.lang"), "en");
+  assert.equal(shelf.get("pt.chosenLang"), "en");
   assert.equal(bootLang(), "en");
+});
+test("what an older version kept is only a start, not the person's choice", async () => {
+  shelf.clear();
+  speaks("en");
+  shelf.set("pt.lang", "he");
+  assert.deepEqual([bootLang(), deviceLang()], ["he", null]);
+  await setLang("en", true);
+  assert.deepEqual([bootLang(), deviceLang()], ["en", "en"]);
 });

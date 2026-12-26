@@ -11,9 +11,9 @@ export const MOVE_MS = 240;
 export const EASE = "cubic-bezier(0.2, 0.85, 0.25, 1)";
 
 /** Leaves a picture of this element where it stands, which fades away. within: the class of what it stands in, for one whose
- *  styles depend on that. Answers with the picture and its fading, for who wants to do more with them. */
-export function fadeAway(el: HTMLElement, within?: string) {
-  const { left, top, width, height } = el.getBoundingClientRect();
+ *  styles depend on that. at: where it stood, when what is around it may have changed already. Answers with the picture and its fading, for who wants to do more with them. */
+export function fadeAway(el: HTMLElement, within?: string, at = el.getBoundingClientRect()) {
+  const { left, top, width, height } = at;
   if (still() || document.hidden || !width) return null;
   // (A div, also for a dialog: other parts look for an open one.)
   const copy = document.createElement("div");

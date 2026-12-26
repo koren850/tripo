@@ -74,7 +74,7 @@ const has = (t, k) => keys.includes(`tm.${t.id}.${k}`);
 ok("only the first trip keeps an order after a new start", has(one, "sort") && !has(two, "sort"));
 // What belongs to the phone and not to a trip: the trips it knows, and the language of the pages before a trip is open.
 const shared = keys.filter(
-  (k) => ![one, two].some((t) => k.startsWith(`tm.${t.id}.`)) && !["tm.trips", "pt.lang", "tm.hint"].includes(k),
+  (k) => ![one, two].some((t) => k.startsWith(`tm.${t.id}.`)) && !["tm.trips", "pt.chosenLang", "tm.hint"].includes(k),
 );
 ok("every other setting has its trip in its name", !shared.length, shared.join());
 

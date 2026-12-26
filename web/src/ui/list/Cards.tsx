@@ -3,6 +3,7 @@
 // be done. Until then a gap of the same height stands for it. Back on the list, the cards that were on the screen are there
 // at once, where they were.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { cardToFocus } from "../../lib/focus";
 import type { Row } from "../../lib/visible";
 
 /** Cards in a portion: on a phone about two screens. */
@@ -46,7 +47,11 @@ export function Cards({
   const list = useRef<HTMLDivElement>(null);
   const first = (): { asked: string; drawn: Set<number> } => {
     const before = left.get(name);
-    return { asked, drawn: new Set(before?.asked === asked ? before.near : [0]) };
+    const drawn = new Set(before?.asked === asked ? before.near : [0]);
+    // (the arrow keys may have led to a place far from there: its card is about to get the focus)
+    const at = rows.findIndex(([place]) => place === cardToFocus());
+    if (at >= 0) drawn.add(Math.floor(at / SIZE));
+    return { asked, drawn };
   };
   const [state, setState] = useState(first);
   // Another question: from the start, in this same drawing.

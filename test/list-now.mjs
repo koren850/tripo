@@ -193,6 +193,11 @@ for (const options of [{}, { viewport: { width: 1280, height: 800 }, isMobile: f
         );
     });
   const before = await inSight();
+  await W.click("#sOpen");
+  await W.p.keyboard.type("Wine");
+  await W.gone("#further");
+  await W.p.keyboard.press("Escape");
+  ok(`${where}: after a search it says so again`, await W.says("#further", "2 places further away"));
   await W.click("#further");
   ok(
     `${where}: one press shows them all, and it is gone`,

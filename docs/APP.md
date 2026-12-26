@@ -87,7 +87,7 @@ the database refuses to write, for as long as it does. What is left is queued at
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose
 copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one
 day), `tm.home` (whether the site's host is signed in here, and the list of trips they saw: what the home page draws
-first, `web/src/ui/home/remembered.ts`; signing out as the host removes it), `pt.lang` (the language the person chose here last, for pages without a trip and for trips where they never chose one; before there is one the pages follow the browser), `tm.hint` ("How it works" was closed). **sessionStorage:** `tm.leftTrip` (the name of the trip just signed out of, which the home page says once), `tm.starts` (how often the page loaded
+first, `web/src/ui/home/remembered.ts`; signing out as the host removes it), `pt.chosenLang` (the language the person chose here last, for pages without a trip and for trips where they never chose one; before there is one the pages follow the browser, or `pt.lang` of an older version), `tm.hint` ("How it works" was closed). **sessionStorage:** `tm.leftTrip` (the name of the trip just signed out of, which the home page says once), `tm.starts` (how often the page loaded
 itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing
 file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
 

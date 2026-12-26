@@ -108,8 +108,9 @@ const BY_HAND = ["wheel", "touchmove", "dblclick", "keydown"];
 /** The keys that move it (Enter opens a house or a meeting point, and Tab goes on to the next). */
 const MOVING_KEY = /^(Arrow|[-+=_]$)/;
 
-/** How the map was when the list was left. moves: parts.moves then. places: the trip's places then. */
-type Left = { center: L.LatLng; zoom: number; moves: number; places: Map<string, Place> };
+/** How the map was when the list was left. moves: parts.moves then. places: the trip's places then.
+ *  away: those that "N places further away" spoke of, when a search has taken it off the map. */
+type Left = { center: L.LatLng; zoom: number; moves: number; places: Map<string, Place>; away?: string[] };
 /** Someone who comes back and opens the next place so soon meets the map still on its way: it is as good as there. */
 const ON_ITS_WAY_MS = 800;
 /** Back on the list, the map is where it was before a place (or anything else) was opened, and after a search where it was
@@ -135,14 +136,16 @@ function useLookAgain(parts: MapParts, firstLook: () => boolean) {
       if (useLoc.getState().centred) return; // it follows the phone
       if (sel && !left.places.has(sel)) return; // a new place: it stays in sight
       backAt = performance.now();
-      const { center, zoom } = left;
+      const { center, zoom, away } = left;
       const { map } = parts;
       let asked = false; // whatever led back wants to show something itself ("Show them on the map")
       const other = () => (asked = true);
       map.once("movestart", other);
       frame = requestAnimationFrame(() => {
         map.off("movestart", other);
-        if (!asked) go(map, center, zoom);
+        if (asked) return;
+        go(map, center, zoom);
+        if (away) useFurtherAway.setState({ ids: away });
       });
     };
     /** What the search showed is over: back to where the map was, or a place that is still open leads back there later. */
@@ -154,12 +157,13 @@ function useLookAgain(parts: MapParts, firstLook: () => boolean) {
       else {
         const now = headedFor(parts.map);
         if (!was.center.equals(now.center) || was.zoom !== now.zoom) go(parts.map, was.center, was.zoom);
+        useFurtherAway.setState({ ids: was.away ?? [] });
       }
     };
     const stop = useApp.subscribe((s, was) => {
       if (s.searching && !was.searching && s.loaded) {
         const { map, moves } = parts;
-        const now = { ...headedFor(map), moves, places: s.places };
+        const now = { ...headedFor(map), moves, places: s.places, away: useFurtherAway.getState().ids };
         beforeSearch = { ...((s.view !== "list" && left) || now), fitTick: s.fitTick };
       } else if (!s.searching && was.searching) searchOver(s);
       if (s.view === was.view || (s.view !== "list" && was.view !== "list")) return;

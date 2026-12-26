@@ -135,7 +135,7 @@ await M.click("#hintx");
 await M.gone("#hint");
 ok(
   "a trip that nobody chose a language for leaves the device's alone",
-  (await M.p.evaluate(() => localStorage.getItem("pt.lang"))) === null,
+  (await M.p.evaluate(() => localStorage.getItem("pt.chosenLang"))) === null,
 );
 await list(M);
 await M.p.locator(".footlang select").selectOption("sk");

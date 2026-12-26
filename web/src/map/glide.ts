@@ -11,10 +11,13 @@ const GLIDE_MS = 360;
 const MOST_LEVELS = 6;
 /** Fewer frames in a second than this look worse than none at all. */
 const LEAST_FRAMES = 25;
-/** A glide that took longer than this was held up by something else: it says nothing about the phone. */
-const HELD_UP_MS = 3000;
 
-/** This phone is too slow for it (measured at the first glides): until the page is loaded again the map jumps, with a short fade. */
+/** Longer than this between two frames is no slow drawing: the page was held up, or out of sight. */
+const PAUSE_MS = 200;
+
+/** Slow glides in a row. One alone may have met something else that kept the phone busy. */
+let slowOnes = 0;
+/** This phone is too slow for it (measured at the glides): until the page is loaded again the map jumps, with a short fade. */
 let slow = false;
 
 type View = { center: L.LatLng; zoom: number };
@@ -58,13 +61,20 @@ export function glides(map: L.Map) {
     const scaled = 1 - 2 ** (fromZoom - zoom);
     let start = 0;
     let frames = 0;
+    let last = 0;
+    let paused = false;
     const step = (now: number) => {
       start ||= now - 16; // (counted from the first frame: what the page did before it is not the map's time)
       frames++;
+      if (last && now - last > PAUSE_MS) paused = true;
+      last = now;
       const time = Math.min(1, Math.max(0, (now - start) / GLIDE_MS));
       if (time === 1) {
         const took = now - start;
-        if (!document.hidden && took < HELD_UP_MS && frames / took < LEAST_FRAMES / 1000) slow = true;
+        if (!document.hidden && !paused) {
+          slowOnes = frames / took < LEAST_FRAMES / 1000 ? slowOnes + 1 : 0;
+          slow = slowOnes > 1;
+        }
         inner._move(center, zoom);
         arrive();
         return;

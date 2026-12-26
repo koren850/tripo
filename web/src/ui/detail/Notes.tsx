@@ -3,7 +3,7 @@
 // them meanwhile, "Not saved" shows both texts.
 import { useRef, useState, type FormEvent } from "react";
 import { useApp } from "../../data/store";
-import { db } from "../../data/sync";
+import { db, saySaved } from "../../data/sync";
 import { field, lang, textDir, useT } from "../../i18n";
 import { isWide } from "../../lib/layout";
 import type { Place } from "../../lib/places";
@@ -85,7 +85,9 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
   const cancel = useFocusBack(asking);
   const isFirst = useRef(true);
   const values = { ...opened, f: { ...opened.f, notes: text } };
-  const { dirty, settle } = useFormDraft({ id, start, language }, values, opened, false);
+  const { dirty, settle } = useFormDraft({ id, start, language }, values, opened, false, () =>
+    useApp.getState().openForm(id),
+  ); // (there it can be added again)
   useFieldInView();
   const close = () => {
     settle();
@@ -98,7 +100,8 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
     const isEmpty = !Object.keys(patch).length;
     if (!isEmpty && !db.patchPlace(id, patch, start)) return; // not allowed (any more), and said so: the text stays
     close();
-    toast(isEmpty ? t("No changes") : t("Saved"));
+    if (isEmpty) toast(t("No changes"));
+    else saySaved();
   };
   return (
     <form className="form block notebox" id="nf" onSubmit={save}>
