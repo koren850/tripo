@@ -194,6 +194,7 @@ for (const options of [{}, { viewport: { width: 1280, height: 800 }, isMobile: f
     });
   const before = await inSight();
   await W.click("#sOpen");
+  await W.has("#tq:focus"); // (it gets the keyboard a moment later)
   await W.p.keyboard.type("Wine");
   await W.gone("#further");
   await W.p.keyboard.press("Escape");
