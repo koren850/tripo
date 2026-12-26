@@ -15,8 +15,8 @@ import { SNAP, isWide, leastForPlace } from "../lib/layout";
 export type Filters = { who: string; day: string; [quick: string]: string | boolean };
 /** No filter is on. */
 export const NO_FILTERS: Filters = { who: "", day: "" };
-/** How many filters are on. */
-export const filterCount = (f: Filters) => +!!f.who + +!!f.day + QUICK.filter((q) => f[q.key]).length;
+/** How many filters are on. (open: "Open now", lib/now.ts) */
+export const filterCount = (f: Filters) => +!!f.who + +!!f.day + +!!f.open + QUICK.filter((q) => f[q.key]).length;
 /** The screens in the drawer. */
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */

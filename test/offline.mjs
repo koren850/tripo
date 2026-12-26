@@ -15,6 +15,7 @@ import {
   must,
   ok,
   open,
+  openMapPanel,
   press,
   sampleTrip,
   savedMapFiles,
@@ -66,7 +67,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
     `${await savedPhotos(A)}`,
   );
   await sleep(1000);
-  await A.click("#offBtn");
+  await openMapPanel(A);
   ok(
     "with only a part of the photos, nothing says that they are saved",
     (await A.has("#offPanel")) && !/Photos saved/.test(await A.text("#offPanel")),
@@ -135,7 +136,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
     n.asked <= 2 && !(await A.toasts()).some((x) => /Photos/.test(x)) && (await A.count(".card")) > 0,
     `${n.asked} requests`,
   );
-  await A.click("#offBtn");
+  await openMapPanel(A);
   await A.click("#mapSave");
   ok(
     "a full phone: the map says why it isn't saved",
@@ -444,7 +445,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   hold();
   await A.p.touchscreen.tap(200, 200);
   await A.toList(); // (that may have been a pin, and the new version would come back to its place)
-  if (!(await A.count("#offPanel"))) await A.click("#offBtn");
+  await openMapPanel(A);
   await A.click("#mapSave");
   await sleep(800);
   await A.p.evaluate(() => {
@@ -463,10 +464,10 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
       (await A.loaded()) &&
       (await savedMapFiles(A)).some((f) => /"state":"saved"/.test(f)),
   );
-  await B.click("#offBtn");
+  await openMapPanel(B);
   await B.click("#mapRemove");
   await until(async () => !(await savedMapFiles(B)).length);
-  await A.click("#offBtn");
+  await openMapPanel(A);
   ok(
     "removed in another tab: this one offers to save it again",
     (await A.has("#mapSave")) && (await A.gone("#mapRemove")),
@@ -478,7 +479,7 @@ const HOTEL = { status: 200, contentType: "text/html", body: "<h1>Welcome to the
   await A.click("#mapSave");
   await A.has("#mapStop");
   await sleep(500);
-  await B.click("#offBtn");
+  await openMapPanel(B);
   await B.click("#mapRemove");
   await until(async () => !(await savedMapFiles(B)).length);
   come();

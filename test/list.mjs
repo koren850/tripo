@@ -43,6 +43,7 @@ const SECONDS = {
   address: 14,
   passkeys: 14,
   days: 25,
+  "list-now": 30,
   edit: 11,
   pinch: 30,
   admin: 9,

@@ -1,9 +1,10 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
 import { useMemo, useRef, type ReactNode } from "react";
 import { useApp, prefs, filterCount, NO_FILTERS } from "../../data/store";
-import { QUICK, byAssistant, quickLabel, forWho, type Quick } from "../../lib/places";
+import { QUICK, byAssistant, isStay, quickLabel, forWho, type Quick } from "../../lib/places";
 import { nameOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { focusNext } from "../../lib/focus";
+import { OPEN, useOffersOpen } from "../../lib/now";
 import { FadesAway } from "../../lib/motion";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -15,7 +16,7 @@ export function useQuick() {
   const trip = useApp((s) => s.trip);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(
-    () => QUICK.filter((q) => filters[q.key] || [...places.values()].some((p) => q.test(p))),
+    () => QUICK.filter((q) => filters[q.key] || [...places.values()].some((p) => !isStay(p) && q.test(p))),
     [places, filters, trip],
   );
 }
@@ -49,6 +50,7 @@ export function FilterPanel() {
   const group = useGroup();
   const assistant = useApp((s) => s.assistant);
   const quick = useQuick();
+  const offersOpen = useOffersOpen();
   const picks = useMemo(() => assistant && [...places.values()].some(byAssistant), [places, assistant]);
   // The people some place suits: the viewer first, the others by name.
   const people = useMemo(() => {
@@ -57,16 +59,21 @@ export function FilterPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, me, roster]);
   const set = useApp.getState().setFilters;
-  const tog = (q: Quick) => (
+  const chip = (key: string, icon: ReactNode, label: string) => (
     <button
-      key={q.key}
+      key={key}
       className="chip sm"
-      aria-pressed={!!filters[q.key]}
-      onClick={() => set({ [q.key]: !filters[q.key] })}
+      data-only={key}
+      aria-pressed={!!filters[key]}
+      onClick={() => set({ [key]: !filters[key] })}
     >
-      {q.icon ? <Icon n={q.icon} size={16} /> : q.emoji} {quickLabel(q)}
+      {icon} {label}
     </button>
   );
+  const only = [
+    ...(offersOpen || filters[OPEN] ? [chip(OPEN, <Icon n="clock" size={16} />, t("Open now"))] : []),
+    ...quick.map((q: Quick) => chip(q.key, q.icon ? <Icon n={q.icon} size={16} /> : q.emoji, quickLabel(q))),
+  ];
   return (
     <div
       ref={panel}
@@ -93,7 +100,7 @@ export function FilterPanel() {
           ))}
         </Group>
       )}
-      {quick.length > 0 && <Group name={t("Only")}>{quick.map(tog)}</Group>}
+      {only.length > 0 && <Group name={t("Only")}>{only}</Group>}
       <Group name={t("Hide")}>
         <button
           className="chip sm"

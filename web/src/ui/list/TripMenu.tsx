@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { SNAP, isWide } from "../../lib/layout";
 import { hasStart } from "../../lib/places";
+import { OPEN_PANEL, useOfflineArea } from "../../map/savedMapState";
 import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
 import { useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
@@ -33,6 +34,7 @@ export function TripMenu() {
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
   const visiting = useVisiting();
+  const offline = useOfflineArea();
   const owner = role === "owner";
   useLayoutEffect(() => {
     if (!open) return;
@@ -120,6 +122,7 @@ export function TripMenu() {
         {/* (nothing written, and nothing they could write: an empty page) */}
         {(canEdit || info) && item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
         {group && !visiting && canNote && item("meetBtn", "pin", t("Share where to meet"), () => s().openMeet(null))}
+        {offline && item("offItem", "map", t("Offline map"), () => dispatchEvent(new Event(OPEN_PANEL)))}
         <hr />
         {item("menuPeople", "people", t("People"), () => s().openPeople())}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}

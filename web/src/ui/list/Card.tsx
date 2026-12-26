@@ -2,7 +2,8 @@
 import { memo } from "react";
 import { useApp } from "../../data/store";
 import { matchedTags, type Query } from "../../lib/search";
-import { subName, walkingDistance, distanceText, type Place } from "../../lib/places";
+import { hoursNow, isOpenNow, useNow } from "../../lib/now";
+import { hasPos, subName, walkingDistance, distanceText, type Place } from "../../lib/places";
 import { field, tn, useT } from "../../i18n";
 import { CatDot, Photo } from "../bits";
 import { Icon } from "../icons";
@@ -10,7 +11,7 @@ import { Facts, Stars } from "./badges";
 import { statusOf } from "./status";
 
 /** wants: how many people want to go there; mine: the person here is one of them. wide: beside the map. inDay: a day of the plan is
- *  open: the card has the time in front, and needn't say the day. lang, from: only to draw it again. */
+ *  open: the card has the time in front, and needn't say the day. now: it says whether the place is open now. lang, from: only to draw it again. */
 export const Card = memo(function Card({
   id,
   p,
@@ -20,6 +21,7 @@ export const Card = memo(function Card({
   mine,
   wide,
   inDay,
+  now,
 }: {
   id: string;
   p: Place;
@@ -29,12 +31,14 @@ export const Card = memo(function Card({
   mine: boolean;
   wide: boolean;
   inDay: boolean;
+  now: boolean;
   lang: string;
   from: string;
 }) {
   const t = useT();
   const w = distanceText(walkingDistance(p));
   const status = statusOf(p);
+  const hours = useNow(() => (now && !p.done ? hoursNow(p) : ""));
   const time = inDay && p.time;
   const tags = matchedTags(p, q);
   const line = bookMode && !p.booked && p.bookHow ? field(p, "bookHow") : field(p, "short") || field(p, "about");
@@ -76,13 +80,18 @@ export const Card = memo(function Card({
                   <bdi>{w}</bdi>
                 </span>
               )}
+              {!hasPos(p) && (
+                <span className="far">
+                  <span className="nopin">{t("No pin")}</span>
+                </span>
+              )}
               <CatDot c={p.cat} />
             </span>
             {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
           </div>
           {wide && hearts}
         </div>
-        <Facts p={p} short inDay={inDay} />
+        <Facts p={p} short inDay={inDay} hours={hours} open={!!hours && isOpenNow(p)} />
         {(status || (hearts && !wide) || typeof p.rating === "number" || tags.length > 0) && (
           <div className="meta end">
             {status && <span className={`badge ${status.cls}`}>{t(status.label)}</span>}

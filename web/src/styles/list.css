@@ -255,8 +255,6 @@ html[dir="rtl"] .chips {
   cursor: pointer;
   text-align: start;
   width: 100%;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 90px;
 }
 @media (hover: hover) {
   .card:hover {
@@ -496,6 +494,23 @@ img.came {
 }
 .card .dotted::before {
   margin-inline: 5px;
+}
+/* a place that is not on the map */
+.nopin {
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.facts .hours {
+  font-weight: 600;
+}
+.facts .hours.on {
+  color: var(--ok);
+}
+#noHours {
+  margin: 0 0 var(--s-3);
 }
 /* beside the map the hearts are at the end of that line, and don't need one of their own */
 .metaline {

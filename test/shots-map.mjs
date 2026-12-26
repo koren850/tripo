@@ -1,7 +1,7 @@
 // Pictures of the map with 1,000 places, the drawer by keyboard and a road trip without a connection, for looking at.
 //   SHOTS=<folder> test/local.sh shots-map   (never committed)
 import { mkdirSync } from "node:fs";
-import { done, emptyTrip, mapDrawn, must, open, sampleTrip, saveMap, sleep } from "./helpers.mjs";
+import { done, emptyTrip, mapDrawn, must, open, openMapPanel, sampleTrip, saveMap, sleep } from "./helpers.mjs";
 
 const dir = process.env.SHOTS || "test/shots";
 mkdirSync(dir, { recursive: true });
@@ -122,7 +122,7 @@ for (const [tag, o] of /** @type {[string, any][]} */ ([
     const W = await open(R, "owner", { ...options, cards: 4, worker: true });
     await sleep(1500);
     await saveMap(W);
-    await W.click("#offBtn");
+    await openMapPanel(W);
     await W.until(() => !!navigator.serviceWorker.controller, undefined, 60_000);
     await W.ctx.setOffline(true);
     W.outside.down = true;

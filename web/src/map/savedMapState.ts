@@ -1,17 +1,22 @@
 // What this phone has saved of the trip's map, and saving, stopping and removing it. The panel (OfflinePanel.tsx) and the
 // button on the map (MapFoot.tsx) show it; the files themselves are offline.ts. Saving starts only when the person asks.
+import { useMemo } from "react";
 import { create } from "zustand";
+import { local } from "../data/here";
 import { laterIsNow } from "../data/later";
 import { useApp } from "../data/store";
 import { lang, t, tk } from "../i18n";
 import { holdDraft } from "../lib/editing";
-import { SaveError, removeMap, saveArea, savedMap, type Area, type Progress, type Saved } from "./offline";
+import { SaveError, planAreas, removeMap, saveArea, savedMap, type Area, type Progress, type Saved } from "./offline";
 import { OFFLINE_RULES } from "./provider";
 
 type SavedMap = {
   saved: Saved | null;
   progress: Progress | null; // of a save that is running; it goes on when the panel is closed
   error: string | null; // why the last one didn't work, in English (a key for t)
+  looked: boolean; // it is known whether there is one
+  drawable: boolean | null; // whether this phone can draw the map at all; null: not known yet
+  dismissed: boolean; // the button on the map was closed: from then on it is in the menu
   drawn: boolean; // the map has been on screen once, which makes the size a better guess
   opens: boolean | null; // whether the app itself opens without a connection; null: not known yet
 };
@@ -20,6 +25,9 @@ export const useSavedMap = create<SavedMap>(() => ({
   saved: null,
   progress: null,
   error: null,
+  looked: false,
+  drawable: null,
+  dismissed: false,
   drawn: false,
   opens: null,
 }));
@@ -30,8 +38,27 @@ let looks = 0;
 export async function lookAgain() {
   const mine = ++looks;
   const saved = await savedMap();
-  if (mine === looks) useSavedMap.setState({ saved });
+  if (mine === looks) useSavedMap.setState({ saved, looked: true, dismissed: local.get(DISMISSED) === "1" });
 }
+const DISMISSED = "offlineOff";
+/** The button on the map is closed, for this trip on this phone. */
+export function dismissButton() {
+  local.set(DISMISSED, "1");
+  useSavedMap.setState({ dismissed: true });
+}
+
+/** The part of the map that this phone could save; nothing when it can't, or while there is none. */
+export function useOfflineArea(): Area | undefined {
+  const places = useApp((s) => s.places);
+  const trip = useApp((s) => s.trip);
+  const loaded = useApp((s) => s.loaded);
+  const drawn = useSavedMap((s) => s.drawn); // (its size is guessed better then)
+  const drawable = useSavedMap((s) => s.drawable !== false || !!s.saved);
+  const area = useMemo(() => planAreas(places.values(), trip)[0], [places, trip, drawn]);
+  return loaded && drawable && OFFLINE_RULES.allowed && "caches" in window ? area : undefined;
+}
+/** Opens the panel of the offline map, from the menu (MapFoot.tsx). */
+export const OPEN_PANEL = "map:offline";
 
 const pageLoaded = () =>
   new Promise<void>((done) => {
