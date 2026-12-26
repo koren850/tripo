@@ -7,7 +7,7 @@ import { isStranger, recall } from "./remembered";
 import { byDate } from "./when";
 
 /** A trip on the home screen. elsewhere: the host isn't one of its people on this device, though perhaps looking at it. */
-export type HomeItem = HomeTrip & { deleted_at?: number | null; elsewhere?: boolean };
+export type HomeItem = HomeTrip & { created_at?: number; deleted_at?: number | null; elsewhere?: boolean };
 
 /** A trip that is on this phone and also in the site's list: what this phone knows, and the rest from the site. */
 const withSite = (mine: HomeItem, onSite: SiteTrip): HomeItem => ({
@@ -15,6 +15,7 @@ const withSite = (mine: HomeItem, onSite: SiteTrip): HomeItem => ({
   name: mine.name || onSite.name,
   slug: mine.slug || onSite.slug,
   status: mine.status === "unavailable" ? mine.status : onSite.status,
+  created_at: onSite.created_at,
 });
 
 /** The lists of the screen. onSite: the host's, null for anyone else. */

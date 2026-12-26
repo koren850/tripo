@@ -32,9 +32,11 @@ export function findTrips(
     const numbers = numbersOf(trip.id);
     return (isKnown(numbers) && numbers[key]) || 0;
   };
+  /** A trip that was just made counts as used then: nobody has opened it yet, but it is what the admin looks for. */
+  const lastUse = (trip: HomeItem) => Math.max(number(trip, "active_at"), trip.created_at || 0);
   const byName = (a: HomeItem, b: HomeItem) => (a.name || "").localeCompare(b.name || "");
   const compare: Record<Order, (a: HomeItem, b: HomeItem) => number> = {
-    active: (a, b) => number(b, "active_at") - number(a, "active_at"),
+    active: (a, b) => lastUse(b) - lastUse(a),
     name: byName,
     date: (a, b) => (b.start || "").localeCompare(a.start || ""), // (without dates: last)
     size: (a, b) => number(b, "bytes") - number(a, "bytes"),

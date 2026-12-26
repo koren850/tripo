@@ -98,6 +98,14 @@ test("finding a trip: without accents, in any language, every word; the state an
   assert.deepEqual(find({ state: "active" }), ["alps", "down", "spain"]);
   assert.deepEqual(find({ state: "deleted" }), ["bin"]);
   assert.deepEqual(find({ order: "active" }), ["alps", "spain", "down", "old"]);
+  const made = [...trips, trip("new", { created_at: 7 })]; // by an assistant, a moment ago
+  assert.deepEqual(
+    findTrips(made, (id) => numbers[id], { query: "", state: "all", order: "active" })
+      .map((x) => x.id)
+      .slice(0, 3),
+    ["alps", "new", "spain"],
+    "a trip that nobody has opened yet stands where it was made",
+  );
   assert.deepEqual(find({ order: "size" }).slice(0, 2), ["alps", "spain"]);
   assert.deepEqual(find({ order: "date" }).slice(0, 2), ["alps", "spain"]);
 });

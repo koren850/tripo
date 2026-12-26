@@ -13,6 +13,7 @@ export type SiteTrip = {
   slug: string;
   name: string;
   status: string;
+  created_at?: number; // not in a list that was remembered
   deleted_at: number | null;
 };
 export { TRASH_DAYS } from "./when";
