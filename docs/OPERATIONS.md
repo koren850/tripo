@@ -9,7 +9,7 @@ The passkey is on the devices you made one on, and wherever your password manage
 The page at your site's address then shows all trips. Press one to open it: you can look at it and manage it like an owner,
 and its people don't see you there. What you change stands in its history, as *The site's admin*. Going along? Press **Join the
 trip** in it, and create a passkey for that trip: then you are one of its owners. On the same page you make, copy, archive and delete trips, bring one in from a
-file, and help an owner who can't get in. **Admin**, at the top, has every trip, your passkeys and the log in one place. `/setup` does the most important of these too, in English only, and works even
+file, and help an owner who can't get in. **Admin**, at the top, has the site in numbers, what needs your attention, every trip, the log, and who has access ([what is where](GUIDE.md#the-admin-pages)). `/setup` does the most important of these too, in English only, and works even
 when nothing else does.
 - **A deleted trip:** it can be brought back for 30 days. **Deleted**, at the end of the page → **Bring back**. Then it is erased,
   photos and history included.
@@ -17,8 +17,13 @@ when nothing else does.
   it they make a new passkey, and the old ones stop working. The trip's history shows that you did it.
 - **You lost yours, or somebody else may have it:** [set a new setup secret](NEW-TRIP.md#a-new-setup-secret) and use it on
   `/setup`. The new passkey replaces all older ones, and ends the host's other sessions.
-- **Your passkeys, and what happened lately:** **Admin**, at the top of the page. Have two passkeys, on
-  two devices. Removing one signs out the host's other devices.
+- **Your passkeys and devices:** **Admin** → **Access**. Have two passkeys, on two devices. Removing one signs out the host's
+  other devices. A device you no longer have: **Sign out** beside it. That also closes the trips you opened as the admin.
+- **What happened:** **Admin** → **Log** keeps the last 5,000 things done as the host. When a trip is erased, its name and
+  those of its people go from the log too. (Lines from before December 2026 were kept by the trip's name: if it was renamed
+  before the site was updated, the old name stays in them.)
+- **Overview** gets its numbers from the trips themselves. They can be 3 minutes old. A trip that doesn't answer is shown with what it
+  said last.
 
 ## People, invitations and devices
 How to invite, change what someone may do, and sign out a phone: [GUIDE.md](GUIDE.md#for-owners). What each role may do
@@ -35,7 +40,7 @@ How to connect one: [GUIDE.md](GUIDE.md#connect-claude). Its address is `https:/
 - It can read the trip and add and change places and the trip info. An owner can also allow it to delete places, and to
   change settings and translations. It never manages people, invitations or passkeys.
 - It works on one trip. Its changes are in the history under its name, and can be undone.
-- One for the whole site makes trips too. The host connects it: **Admin** → **Connect Claude**. By itself it sees only the
+- One for the whole site makes trips too. The host connects it: **Admin** → **Access** → **Connect Claude**. By itself it sees only the
   trips it made; **Also the trips it didn’t make** lets it work on all of them. In each trip it is one of the assistants
   under **People**, where the owner can remove it. Setting a new setup secret ends all of these.
 - **People** shows when its address was last used. Leaked? **New address…**: the old one stops working at once.

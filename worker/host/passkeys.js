@@ -46,7 +46,9 @@ export const sessionRoutes = {
     const session = currentSession();
     const passkey = passkeyNeed(session);
     return answer({
-      ...(passkey ? { passkey } : { log: db.all("SELECT at, action, detail FROM log ORDER BY id DESC LIMIT 50") }),
+      ...(passkey
+        ? { passkey }
+        : { log: db.all("SELECT id, at, action, detail, trip_id FROM log ORDER BY id DESC LIMIT 50") }),
       fresh: isFresh(session, now),
     });
   },

@@ -323,7 +323,7 @@ one called *Admin* (*Host*, if you made it before that name changed); the others
 
 ### Make a trip with Claude
 Claude can make a whole trip from one sentence: the map, the days and the places.
-1. **Admin** → **Connect Claude**, then **Copy**. You do this once for the site.
+1. **Admin** → **Access** → **Connect Claude**, then **Copy**. You do this once for the site.
 2. In Claude: [*Customize* → *Connectors*](https://claude.ai/customize/connectors) → *Add custom connector*, and paste it. If
    it asks how to sign in, choose *No sign-in*.
 3. In a new chat with that connector on, say where, when, who and what you like:
@@ -356,10 +356,27 @@ people don't see you there. What you change stands in its history, as *The site'
 **Going along?** Press **Join the trip** on top of its list, type your name, and create a passkey for this
 trip. Then you are one of its owners. Everybody sees you among the people, and you can say where you want to go. Nobody loses anything.
 
-**Admin**, at the top of the page with all trips, is your own page: every trip, your passkeys, and what happened lately.
+### The Admin pages
+**Admin**, at the top of the page with all trips, is where you look after the site. It has four parts:
+- **Overview:** the site in numbers, and what needs your attention: a trip that nobody can manage, one that is almost
+  full, a phone that was refused, or that you have only one passkey. Each comes with a button that leads to it.
+- **Trips:** all of them, also archived and deleted ones. From four trips on you can search by name, city or address, and put them in order by last
+  use, name, size or dates.
+- **Log:** who signed in as the admin, and what was done with the trips. You can search it. What people do *in* a trip is in
+  that trip's history.
+- **Access:** Claude, your passkeys, and every device where you are signed in as the admin. A device you don't know? **Sign
+  out**, right there.
+
+Press a trip there for its own page: its numbers, its people and when each was last here, the way to its people, history
+and settings, and archiving, deleting or helping an owner.
+
+<p align="center">
+  <img src="shots/admin-phone.webp" width="720" alt="Three phones: the overview with the site in numbers and what needs attention, the list of all trips, and the page of one trip with its numbers, people and actions">
+</p>
+<p align="center"><sub>The Admin pages: the overview, all trips, and one of them</sub></p>
 
 ### Archive, delete, help an owner
-The ⋯ button beside a trip on the page with all trips.
+The ⋯ button beside a trip on the page with all trips, or the trip's page under **Admin** → **Trips**.
 - **Archive: keep it, change nothing:** everyone can still look. **Make it active again** ends that.
 - **Delete…** For 30 days you can **Bring back** the trip, at the end of the same page. Then it is erased for good.
 - **Let the owner back in** makes an invitation for an owner who lost their passkey.

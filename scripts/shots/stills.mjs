@@ -118,6 +118,25 @@ export const STILLS = {
     await p.waitForSelector(".tmenu");
     return p;
   },
+  "admin-phone": async ({ site, lisbon, hike, host, device, openTrip, signIn }) => {
+    const size = LOW_PHONE.viewport;
+    const p = await openTrip(await device(LOW_PHONE), lisbon, "anna");
+    await openTrip(await device(LOW_PHONE), hike, "anna"); // the second trip of the site
+    await signIn(p, host);
+    const part = async (hash, there, name) => {
+      await p.goto(`${site.url}/#host${hash}`);
+      await p.locator(there).first().waitFor();
+      await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+      return { png: await still(p), ...size, name };
+    };
+    return frame({
+      screens: [
+        await part("", ".figures", "What needs attention"),
+        await part("/trips", ".adminpart .tline", "All trips"),
+        await part(`/trip/${lisbon.trip.id}`, ".whodid", "One of them"),
+      ],
+    });
+  },
   "shape-phone": async ({ hike, device, openTrip }) => {
     const size = LOW_PHONE.viewport;
     const p = await openTrip(await device(LOW_PHONE), hike, "anna");

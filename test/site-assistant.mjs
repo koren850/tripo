@@ -18,7 +18,7 @@ await H.ctx.addCookies(
     httpOnly: true,
   })),
 );
-await H.p.goto(`${BASE}/#host`);
+await H.p.goto(`${BASE}/#host/access`);
 ok("nobody connected: one button", (await H.has("#siteAdd")) && (await H.count("#siteAssistant li")) === 0);
 await shot(H, "1-start");
 await H.click("#siteAdd");
@@ -48,10 +48,15 @@ const made = await rpc("create_trip", {
 });
 ok("a trip from one call", !made.isError, made.isError ? made.text : "");
 await H.p.reload();
-ok("it is among the admin's trips", await H.says(".adminpart .tlines", "Lisbon with friends"));
 ok("the assistant says what it did", await H.says("#siteAssistant li", "1 trip made"));
-ok("the log too", await H.says(".adminpart:has(#addPasskey)", "An assistant made a trip"));
 await shot(H, "3-made");
+await H.click('.adminnav a[href="/#host/trips"]');
+await H.has(".tlines");
+if (await H.count("#findTrip")) await H.p.fill("#findTrip", "Lisbon with friends"); // (when other tests have made many trips)
+ok("it is among the admin's trips", await H.says(".tlines", "Lisbon with friends"));
+await H.click('.adminnav a[href="/#host"]');
+ok("the log too", await H.says(".loglines", "An assistant made a trip"));
+await H.click('.adminnav a[href="/#host/access"]');
 
 const all = H.p.getByRole("checkbox", { name: "Also the trips it didn’t make" });
 ok("by itself it can't use a trip that is there already", (await rpc("list_places", { trip: other.slug })).isError);

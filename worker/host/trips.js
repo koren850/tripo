@@ -28,7 +28,7 @@ export const freshRoutes = {
     const { token, hash } = await newToken(id);
     const link = await tripObject(registry.vars, id).ownerLink({ person, tokenHash: hash });
     if ("error" in link) return answer(link);
-    registry.log(now, "owner's invitation made", `${trip.name}: ${link.person.name}`);
+    registry.log(now, "owner's invitation made", `${trip.name}: ${link.person.name}`, id);
     return answer({ join: joinUrl(req, token), ...link });
   },
 };
@@ -83,8 +83,8 @@ export async function makeTrip(registry, { id, title, slug, owner, lang, config,
   }
   if ("error" in made)
     made = await tripObject(registry.vars, id).firstLink({ tokenHash: hash }); // it was made before: a new invitation
-  else if (start) registry.log(now, "assistant made a trip", `${title}: ${start.assistant.name}`);
-  else registry.log(now, "trip created", title);
+  else if (start) registry.log(now, "assistant made a trip", `${title}: ${start.assistant.name}`, id);
+  else registry.log(now, "trip created", title, id);
   if ("error" in made) {
     if (!wasListed && made.error === "trip_deleted") registry.forget(id, before); // in the trash or being erased: not back on the list
     return made;
@@ -122,7 +122,7 @@ async function setStatus({ registry, now, params: { id } }, status) {
   }
   if (listed && (listed.status !== status || listed.deleted_at !== result.deleted_at)) {
     registry.setStatus(id, status, result.deleted_at);
-    registry.log(now, `trip ${status}`, listed.name);
+    registry.log(now, `trip ${status}`, listed.name, id);
   }
   return answer({ ok: true, status });
 }

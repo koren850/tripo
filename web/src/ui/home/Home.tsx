@@ -1,10 +1,11 @@
 // The page at "/": the trips of this phone, and for the host all trips of the site. Someone who is in one trip only goes
 // straight there; someone who is in none sees how to get in, the same for everybody. The screens behind it are named in
-// the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host, about, trips, and
-// for the host open/<id> and join/<id>, about a trip they aren't in (Visit.tsx).
+// the address after "#", so that the phone's back button works: new, import, copy/<id>, join, host (and its parts:
+// Admin.tsx), about, trips, and for the host open/<id> and join/<id>, about a trip they aren't in (Visit.tsx).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { known } from "../../data/here";
 import { useApp } from "../../data/store";
+import { stepBack } from "../../lib/nav";
 import { tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Logo } from "../Tripo";
@@ -55,6 +56,36 @@ const go = (to: string) => {
   location.hash = to;
 };
 
+/** The phone's Back closes what is open over the page (a menu, a question, an invitation that is shown once) instead of
+ *  leaving the screen: while something is open there is one more entry in the browser's history, marked `over`. */
+function useBackCloses() {
+  const open = useApp((s) => s.steps > 0);
+  useEffect(() => {
+    if (open) {
+      if (!history.state?.over) history.pushState({ over: 1 }, "");
+      return;
+    }
+    // Closed by a button: take the entry away. Not when that button leads somewhere: then a newer entry is on its way.
+    const id = window.setTimeout(() => {
+      if (history.state?.over) history.back();
+    });
+    return () => clearTimeout(id);
+  }, [open]);
+  useEffect(() => {
+    const onPop = () => {
+      const isOpen = useApp.getState().steps > 0;
+      if (history.state?.over) {
+        if (!isOpen) history.back(); // left behind by a button that led somewhere
+      } else if (isOpen) {
+        stepBack();
+        if (useApp.getState().steps > 1) history.pushState({ over: 1 }, ""); // one more is open below it
+      }
+    };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, []);
+}
+
 /** The page scrolls inside .homepage, and the keys only scroll what has the focus: so it gets it, when it is loaded and
  *  after each change of the screen, unless something on the screen has taken it. */
 function useKeysScroll(screen: string) {
@@ -75,6 +106,7 @@ export default function Home() {
   const { answer, settled, lists } = trips;
   const hash = useHash();
   useKeysScroll(hash);
+  useBackCloses();
   const [menu, setMenu] = useState<string | null>(null); // the trip whose actions are open
   const first = useRef(hash === ""); // just arrived, and not by a link to a screen of this page
   const act: Act = async (work, done) => {
@@ -91,11 +123,11 @@ export default function Home() {
   };
 
   const [opening, setOpening] = useState<string | null>(null); // the trip that the host opens without being in it
-  const openAsHost = (trip: HomeItem) => {
+  const openAsHost = (trip: HomeItem, at = "") => {
     if (opening) return;
     setOpening(trip.id);
     visit(trip.id).then(
-      (opened) => location.assign(`/${opened.slug}/`),
+      (opened) => location.assign(`/${opened.slug}/${at}`),
       (e) => {
         setOpening(null);
         useApp.getState().toast(why(e));
@@ -118,7 +150,7 @@ export default function Home() {
     if (leave) location.replace(`/${only!.slug}/`);
   }, [leave]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [screen, detail = ""] = hash.split("/");
+  const [screen, detail = "", more = ""] = hash.split("/");
   const page = (body: ReactNode, look?: "wide" | "welcome") => (
     <Page
       look={look}
@@ -131,7 +163,10 @@ export default function Home() {
     </Page>
   );
   // (a stranger gets no page for the host: they sign in with their passkey like every owner, or on /setup)
-  const isForHost = screen === "host" && !host.loading && !host.failed && host.need === "signin";
+  // Someone who was the host a moment ago isn't a stranger: they are asked to sign in again, right there.
+  const wasHost = useRef(false);
+  if (isHost) wasHost.current = true;
+  const isForHost = screen === "host" && !host.loading && !host.failed && host.need === "signin" && !wasHost.current;
   const chosen = menu ? lists.byId.get(menu) : undefined;
   const actions = chosen && (
     <TripActions key={chosen.id} trip={chosen} isHost={isHost} onClose={() => setMenu(null)} go={go} act={act} />
@@ -140,7 +175,17 @@ export default function Home() {
   if (SCREENS.includes(screen) && !isForHost)
     return page(
       <>
-        <NamedScreen screen={screen} detail={detail} host={host} isHost={isHost} trips={trips} {...ways} />
+        <NamedScreen
+          screen={screen}
+          detail={detail}
+          more={more}
+          host={host}
+          isHost={isHost}
+          wasHost={wasHost.current}
+          trips={trips}
+          act={act}
+          {...ways}
+        />
         {actions}
       </>,
       screen === "host" && isHost ? "wide" : undefined,
@@ -248,24 +293,31 @@ const TITLES: Record<string, string> = {
 const SCREENS = Object.keys(TITLES);
 const toTrips = () => go("trips");
 
-/** One of SCREENS. detail: what comes after its name in the address (new/when, copy/<id>). */
+/** One of SCREENS. detail: what comes after its name in the address (new/when, copy/<id>); more: after that
+ *  (host/trip/<id>). */
 function NamedScreen({
   screen,
   detail,
+  more,
   host,
   isHost,
+  wasHost,
   trips,
+  act,
   opening,
   onOpen,
   onMore,
 }: {
   screen: string;
   detail: string;
+  more: string;
   host: Host;
   isHost: boolean;
+  wasHost: boolean;
   trips: Trips;
+  act: Act;
   opening: string | null;
-  onOpen: (trip: HomeItem) => void;
+  onOpen: (trip: HomeItem, at?: string) => void;
   onMore: (id: string) => void;
 }) {
   const t = useT();
@@ -290,17 +342,21 @@ function NamedScreen({
   if (screen === "host") {
     if (!isHost)
       return (
-        <Step title={t("For the admin")} onBack={toTrips}>
+        <Step title={wasHost ? t("You’re signed out as the admin") : t("For the admin")} onBack={toTrips}>
           <HostSignIn host={host} />
         </Step>
       );
     const { mine, others, archived, deleted } = trips.lists;
     return (
       <Admin
+        part={detail}
+        trip={more}
         host={host}
-        trips={[...mine, ...others, ...archived]}
-        deleted={deleted.length}
-        problem={<SiteProblem trips={trips} />}
+        trips={[...mine, ...others, ...archived, ...deleted]}
+        listed={trips.siteKnown}
+        go={go}
+        act={act}
+        problem={trips.siteFailed ? <SiteProblem trips={trips} /> : null}
         opening={opening}
         onOpen={onOpen}
         onMore={onMore}

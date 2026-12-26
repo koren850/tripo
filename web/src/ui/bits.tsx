@@ -18,9 +18,12 @@ export const CatDot = ({ c }: { c: string }) => {
 
 /** With the next connection: what didn't come is worth another try. */
 export function useOnline(again: () => void) {
+  const now = useRef(again);
+  now.current = again;
   useEffect(() => {
-    addEventListener("online", again);
-    return () => removeEventListener("online", again);
+    const online = () => now.current();
+    addEventListener("online", online);
+    return () => removeEventListener("online", online);
   }, []);
 }
 

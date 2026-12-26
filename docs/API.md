@@ -63,13 +63,19 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `POST /api/code` | anyone | `{code}` from *Add a phone* → `{id, slug}` and the session. 401 for a wrong code; 403 `forbidden` when the person has no device left ([the code is used up then](CONTRACTS.md#add-a-phone)). Installed iPhone apps need it, because a link opens in the browser and not in them |
 | `POST /api/passkey/options` | anyone | The challenge for signing in with only a passkey. The same for everyone |
 | `POST /api/passkey` | anyone | `{response, host?}` → `{id, slug}`, or `{host: true}`, and the session. With `host: true` only the host's passkey will do: 403 for a trip's |
-| `GET /api/host` | any host session | `{log, fresh}`: the host's newest 50 log rows. Or `{passkey: "create"}` or `{passkey: "confirm"}`, plus `fresh`, when that must come first |
+| `GET /api/host` | any host session | `{log, fresh}`: the newest 50 rows of the host's log, as in `GET /api/host/log`. Or `{passkey: "create"}` or `{passkey: "confirm"}`, plus `fresh`, when that must come first |
 | `DELETE /api/host` | any host session | Sign out. Ends the host's visits in all trips, on every device |
 | `POST /api/host/passkeys/options` | any host session | `{purpose: "create"}` or `{purpose: "confirm"}` → what the browser needs |
 | `POST /api/host/passkeys` | after the setup secret, or fresh | `{response, label?}` → `{ok, id}` |
 | `POST /api/host/passkeys/confirm` | any host session | `{response}` → `{ok}` |
 | `GET /api/host/passkeys` | host | `{passkeys: [{id, label, created_at, last_used}]}`. (In a trip the same route answers a bare list) |
 | `DELETE /api/host/passkeys/:id` | host, fresh | Never the last one. Signs out every other device of the host, and ends the host's visits in all trips |
+| `GET /api/host/sessions` | host | `{sessions: [{id, device, created_at, last_seen, here}]}`: where the host is signed in, the one used last first. `here`: this device |
+| `DELETE /api/host/sessions/:id` | host | Signs one of the host's other devices out → `{ok, signedOut}`. Ends the host's visits in all trips |
+| `DELETE /api/host/sessions` | host | The same for all others |
+| `GET /api/host/log` | host | `?kind=access` or `trips`, `trip=<id>`, `q`, `before=<id of a row>` → `{log: [{id, at, action, detail, trip_id}], more}`: 50 rows, the newest first |
+| `GET /api/host/overview` | host | `{trips: {<id>: numbers}, waiting, passkeys, devices}`. [The numbers](CONTRACTS.md#what-the-host-sees-of-all-trips) of all trips. `waiting`: how many trips are still to be asked; ask again while it isn't 0 |
+| `GET /api/trips/:id` | host | `{trip, addresses, numbers, people: [{id, name, role, devices, active_at, passkey, will_own}]}`. `addresses`: old ones that still lead to it. `will_own`: becomes an owner by creating a passkey. `people` is `null` for a deleted trip, and when the trip can't be reached: then `numbers` are the last known ones |
 | `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at}]}` |
 | `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. [Repeating it](#making-a-trip-twice) is safe |
 | `PATCH /api/trips/:id` | host | `{status: "active"}` or `{status: "archived"}` → `{ok, status}`. `active` also brings back a deleted trip; 410 when it is being erased already |

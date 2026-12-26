@@ -6,6 +6,7 @@ import { refresh } from "./data/sync";
 import { HERE } from "./data/here";
 import { VisibleContext, useComputeVisible } from "./lib/visible";
 import { stepBack } from "./lib/nav";
+import { own } from "./lib/own";
 import { tripTitle } from "./lib/trip";
 import MapView from "./map/MapView";
 import Sheet from "./ui/Sheet";
@@ -133,16 +134,23 @@ function useBackButton() {
   }, []);
 }
 
-/** From the home screen: /<slug>/#settings opens the settings, once it is known that this is the owner. */
-function useSettingsLink() {
+/** From the home screen and the admin's pages: /<slug>/#settings, #people and #history open these screens, once it is known
+ *  that this is an owner. */
+function useScreenLink() {
   const owner = useApp((s) => s.role === "owner" && s.loaded);
   useEffect(() => {
     if (!owner) return;
     const look = () => {
-      if (location.hash === "#settings") {
-        history.replaceState(history.state, "", location.pathname + location.search);
-        useApp.getState().openAdmin();
-      }
+      const { openAdmin, openPeople, setView } = useApp.getState();
+      const screens: Record<string, () => void> = {
+        "#settings": () => openAdmin(),
+        "#people": () => openPeople("list"),
+        "#history": () => setView("activity"),
+      };
+      const open = own(screens, location.hash);
+      if (!open) return;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      open();
     };
     look();
     addEventListener("hashchange", look);
@@ -193,7 +201,7 @@ export default function App() {
   const visible = useComputeVisible();
   useBackButton();
   usePlaceLink();
-  useSettingsLink();
+  useScreenLink();
   useScreensAhead();
 
   if (over)

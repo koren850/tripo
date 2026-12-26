@@ -347,12 +347,99 @@ await H.p.goto(`${BASE}/#open/no-such-trip`);
 ok("an address without a trip says so", await H.says("h1", "There is no trip"));
 await H.p.goto(`${BASE}/#host`);
 ok(
-  "Admin has every trip, the passkeys and the log, on one page",
-  (await H.has(`.adminpart ${card(J.id)}`)) &&
-    (await H.has(`.adminpart ${card(one.id)}`)) &&
-    (await H.has("#addPasskey")) &&
-    (await H.says(".adminpart:has(#addPasskey)", "Joined a trip")),
+  "Admin opens with the site in numbers, what needs attention, the trips and what happened",
+  (await H.says(".figures", "places")) &&
+    (await H.says(".matters .m-onePasskey", "You have one passkey")) &&
+    (await H.has(`.adminpart ${card(J.id)}`)) &&
+    (await H.says(".loglines", "Joined a trip")),
 );
+await H.click('.adminnav a[href="/#host/trips"]');
+ok(
+  "its list has every trip, also the deleted ones, and Back goes to the overview",
+  (await H.has(`.adminpart ${card(one.id)}`)) &&
+    (await H.p.goBack(), await H.has(".figures")) &&
+    (await H.p.goForward(), await H.has(".adminseg")),
+);
+await H.clickText(".adminseg button", /^Deleted/);
+ok("the deleted trips are one press away", await H.gone(`.adminpart ${card(one.id)}`));
+await H.clickText(".adminseg button", /^All/);
+await H.p.fill("#findTrip", "no trip is called this");
+ok("a search among the trips that finds nothing says so", await H.says(".adminpart [role=status]", "No trip fits"));
+await H.p.fill("#findTrip", J.slug);
+ok("a trip is found by its address", await H.says(".adminpart [role=status]", "Found: 1"));
+await H.click(`${card(J.id)} > a`);
+ok(
+  "a trip's page has its numbers, its people and what can be done",
+  (await H.says(".figures", "places")) &&
+    (await H.says(".whodid", "Owner")) &&
+    (await H.has(".tmenu .bad")) &&
+    (await H.says(".loglines", "Joined a trip")),
+);
+await H.p.goto(`${BASE}/#host/trip/${one.id}`);
+await H.clickText(".tmenu button", /Invite, change and remove people/);
+ok(
+  "from a trip's page the admin manages its people without being in it",
+  (await H.has("#invitePerson")) && path(H) === `/${one.slug}/` && hash(H) === "",
+);
+await H.p.goto(`${BASE}/#host/trip/${one.id}`);
+await H.clickText(".tmenu button", /The history/);
+ok("and opens its history", (await H.has(".arow")) && path(H) === `/${one.slug}/`);
+await H.p.goto(`${BASE}/#host/trip/${one.id}`);
+await H.click(".tmenu .bad");
+await H.has(".pdialog");
+await H.p.goBack();
+ok(
+  "the phone's Back closes a question and stays on the trip's page",
+  (await H.gone(".pdialog")) && hash(H) === `#host/trip/${one.id}` && (await H.has(".tmenu .bad")),
+);
+await H.click(".step .back");
+ok("and Back at the top leads to where one came from", await H.has(".adminnav"));
+await H.p.goto(`${BASE}/#host/trip/no-such-trip`);
+ok("a trip that isn't there is said to be gone", await H.says("h1", "There is no such trip"));
+await H.p.goto(`${BASE}/#host/log`);
+await H.has(".loglines li");
+await H.clickText(".adminseg button", /^Access/);
+ok(
+  "the log shows only who had access, when asked for that",
+  await H.until(
+    () => !/Joined a trip|Trip created/.test(document.querySelector(".loglines")?.textContent || "Trip created"),
+  ),
+);
+await H.p.goto(`${BASE}/#host/access`);
+ok("the devices where one is the admin are listed, this one named", await H.says("#hostDevices", "this device"));
+let away = false; // the other device was signed out
+const signedIn = (id, here) => ({
+  id,
+  device: here ? "Mac · Safari" : "Android · Chrome",
+  created_at: 1,
+  last_seen: 2,
+  here,
+});
+await H.ctx.route("**/api/host/sessions", (r) =>
+  r.fulfill({ json: { sessions: [signedIn("a", true), ...(away ? [] : [signedIn("b", false)])] } }),
+);
+await H.ctx.route("**/api/host/sessions/b", (r) => {
+  away = r.request().method() === "DELETE";
+  return r.fulfill({ json: { ok: true, signedOut: 1 } });
+});
+await H.p.reload();
+await H.click("#hostDevices button");
+ok("another device can be signed out", (await until(() => away)) && (await H.gone("#hostDevices button")));
+await H.ctx.unroute("**/api/host/sessions");
+await H.ctx.unroute("**/api/host/sessions/b");
+// The admin's session ends while the page is open (it comes back after this).
+await H.p.goto(`${BASE}/#host/trips`);
+await H.has(".adminseg");
+const cookies = await H.ctx.cookies();
+await H.ctx.clearCookies();
+await H.click('.adminnav a[href="/#host/log"]');
+ok(
+  "signed out meanwhile: the page says so and offers to sign in again, right there",
+  (await H.says("h1", "You’re signed out as the admin")) && hash(H) === "#host/log",
+);
+await H.ctx.addCookies(cookies);
+await H.p.reload();
+ok("signed in again, the page goes on where it was", await H.has(".adminnav"));
 must(await (await freshHost()).call("DELETE", `/api/trips/${J.id}`));
 await forgetKeys(H);
 await H.p.goto(`${BASE}/`);
@@ -807,12 +894,8 @@ ok(
   await H.has(".pdialog .linkbox .qr"),
   await errorText(H),
 );
-await H.p.goto(`${BASE}/#host`);
-ok(
-  "the host's passkeys and log are there",
-  (await H.has(".adminpart:has(#addPasskey) .devs li")) &&
-    /What happened lately/.test(await H.text(".adminpart:has(#addPasskey)")),
-);
+await H.p.goto(`${BASE}/#host/access`);
+ok("the host's passkeys are there", await H.has(".people .devs li"));
 
 const invented = (id) => ({ id, label: `Phone ${id}`, created_at: 1, last_used: null });
 await H.ctx.route("**/api/host/passkeys", (r) => r.fulfill({ json: { passkeys: [invented("a"), invented("b")] } }));
@@ -1101,7 +1184,7 @@ const visits = () =>
     return ids.concat((await indexedDB.databases()).map((db) => db.name || ""));
   });
 const visited = (await visits()).filter((name) => !name.startsWith("tm-"));
-await H.p.goto(`${BASE}/#host`);
+await H.p.goto(`${BASE}/#host/access`);
 // (The tests after this one share this host's session: it goes from this device, not from the server.)
 await H.ctx.route(`${BASE}/api/host`, async (r) => {
   if (r.request().method() !== "DELETE") return r.fallback();

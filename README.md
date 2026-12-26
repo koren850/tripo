@@ -177,7 +177,7 @@ map for a few hours.
 Everything else, with pictures: [Using a trip](docs/GUIDE.md).
 
 ## With Claude
-**A whole trip from one sentence.** Do you run the site? Press **Admin** → **Connect Claude** once, and paste the address into
+**A whole trip from one sentence.** Do you run the site? Press **Admin** → **Access** → **Connect Claude** once, and paste the address into
 Claude as a custom connector ([step by step](docs/GUIDE.md#make-a-trip-with-claude)). Then ask:
 
 > Make a trip to Lisbon for four friends, 10 to 15 April. We like good food and viewpoints.

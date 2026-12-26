@@ -1,6 +1,11 @@
 // Trip dates on the home screen: "in 12 days", "day 3 of 6", which trip comes first. Dates are "YYYY-MM-DD" and compared
 // with today on this phone.
 const DAY = 86_400_000;
+/** A deleted trip can be brought back for so many days (TRASH_DAYS in worker/trip/object.js). */
+export const TRASH_DAYS = 30;
+/** How many days a trip deleted at this moment can still be brought back. 0: it is being erased. */
+export const daysLeft = (deletedAt: number | null | undefined, now = Date.now()) =>
+  Math.max(0, Math.ceil(((deletedAt ?? now) - now) / DAY + TRASH_DAYS));
 /** A date as a moment, in milliseconds. All dates are taken at midnight UTC, so days are always of the same length. */
 const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
 /** Whether it is a date at all. */

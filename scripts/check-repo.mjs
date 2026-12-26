@@ -23,6 +23,7 @@ const IMAGES = new Set([
   // removed again, and their address is replaced by an invented one
   "docs/shots/add-place-still.webp 17651458710fe761704909162334622a52a9c725",
   "docs/shots/add-place.webp 5fa94a37d0ca237790c37dfaa9cdb9001c2f4324",
+  "docs/shots/admin-phone.webp 779785cd7fbd0b0e7e0386a4f66b26dcadc5a315",
   "docs/shots/claude-still.webp adc2586d1730e2dc6a3834ea63c54e30c65edfed",
   "docs/shots/claude.webp 5075fb2ef5acb4f184048b19428c6d9a43babec2",
   "docs/shots/code-phone.webp dc3ecbdc477b16c498995dd4bf25d34baed37e8c",

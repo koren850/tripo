@@ -130,7 +130,7 @@ const cookies = (jar) =>
   await H.ctx.setOffline(false);
 
   // Signed out as the host: a device that others use too must not go on showing the site's trips.
-  await H.p.goto(`${BASE}/#host`);
+  await H.p.goto(`${BASE}/#host/access`);
   const kept = () => H.p.evaluate(() => JSON.stringify(Object.entries(localStorage)));
   ok("before the host signs out, the device remembers the list", (await kept()).includes("Another trip"));
   const T = await H.ctx.newPage();
@@ -142,7 +142,7 @@ const cookies = (jar) =>
     await H.ctx.clearCookies();
     await r.fulfill({ contentType: "application/json", body: '{"ok":true}' });
   });
-  await H.clickText(".people .btn", /Sign out as admin/);
+  await H.clickText(".btn", /Sign out as admin/);
   ok(
     "after it nothing of the list is left on the device",
     await until(async () => !/Another trip|Only trip/.test(await kept())),

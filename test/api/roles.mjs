@@ -15,6 +15,7 @@ import {
   ok,
   passkey as newKey,
   phone,
+  signIn,
 } from "./helpers.mjs";
 
 const { ROUTES: TRIP } = await import("../../worker/trip/object.js");
@@ -505,6 +506,33 @@ const HOST_RULES = {
         hosts.setup = null; // the next test signs it in again
       },
     },
+  ],
+  "GET api/host/sessions": [{ may: "host", see: (b) => assert.equal(b.sessions.filter((s) => s.here).length, 1) }],
+  "DELETE api/host/sessions/:id": [
+    {
+      may: "host",
+      at: (id) => `api/host/sessions/${id}`,
+      first: async () => {
+        await signIn(phone(), host.key);
+        return ok(await host.get("/api/host/sessions")).sessions.find((s) => !s.here).id;
+      },
+    },
+  ],
+  "DELETE api/host/sessions": [
+    {
+      may: "host",
+      see: async () => {
+        assert.equal((await hosts.setup.get("/api/host")).status, 401, "every other device of the host is signed out");
+        hosts.setup = null;
+      },
+    },
+  ],
+  "GET api/host/log": [{ may: "host" }],
+  "GET api/host/overview": [
+    { may: "host", see: (b) => assert.ok(!JSON.stringify(b).includes("Anna"), "no names of people") },
+  ],
+  "GET api/trips/:id": [
+    { may: "host", at: (id) => `api/trips/${id}`, first: extra, see: (b) => assert.ok(b.people.length) },
   ],
   "GET api/trips": [{ may: "host" }],
   "POST api/trips": [{ may: "host", body: () => ({ name: `Extra ${++n}` }) }],

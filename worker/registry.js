@@ -5,22 +5,44 @@
 import { DurableObject } from "cloudflare:workers";
 import { REGISTRY_SQL, fail, okSlug, suggestSlug } from "../lib/schema.js";
 import { handle } from "./host/handle.js";
+import { ACCESS_ACTIONS } from "./host/log.js";
 import { siteMcp } from "./mcp/site.js";
 import { doDb, setMeta } from "./trip/db.js";
 import { runMigrations } from "./trip/migrations.js";
 import { Rates } from "./trip/rates.js";
 
-/** Migration n is MIGRATIONS[n - 1]. Add new ones at the end; never edit an old one. */
-const MIGRATIONS = [REGISTRY_SQL];
+/** Migration n is MIGRATIONS[n - 1]. Add new ones at the end; never edit an old one.
+ *  @type {import("./trip/migrations.js").Migration[]} */
+export const MIGRATIONS = [
+  REGISTRY_SQL,
+  // The host's page: which devices are signed in, what each trip last said about itself, and which trip a log line is
+  // about. The code of version 1 names the columns that it writes, and leaves these empty.
+  {
+    worksFrom: 1,
+    sql: [
+      "ALTER TABLE sessions ADD COLUMN device TEXT",
+      "ALTER TABLE trips ADD COLUMN numbers TEXT",
+      "ALTER TABLE trips ADD COLUMN numbers_at INTEGER",
+      "ALTER TABLE log ADD COLUMN trip_id TEXT",
+      // The lines so far have only a name. They get the id of the trip that is called so, unless several could be meant.
+      `UPDATE log SET trip_id = (
+         SELECT iif(count(*) = 1, min(t.id), NULL) FROM trips t
+         WHERE t.created_at <= log.at AND (log.detail = t.name OR instr(log.detail, t.name || ': ') = 1))
+       WHERE action IN ('trip created', 'trip active', 'trip archived', 'trip deleted', 'trip opened as the host',
+         'host joined a trip', 'owner''s invitation made', 'assistant made a trip')`,
+    ],
+  },
+];
 /** @typedef {{id: string, slug: string, name: string, status: string, created_at: number, deleted_at: number | null, made_by: string | null}} TripRow made_by: the id of the site's assistant that made it */
 const MADE_BY = "made_by:"; // meta: made_by:<trip id> → the id of the assistant of the site that made it
 /** The start of a query for TripRows. */
 const TRIPS = `SELECT t.id, s.slug, t.name, t.status, t.created_at, t.deleted_at,
     (SELECT v FROM meta WHERE k = '${MADE_BY}' || t.id) AS made_by
   FROM trips t JOIN slugs s ON s.trip_id = t.id AND s.current = 1`;
-const LOG_ROWS = 500; // of the host's log are kept
+const LOG_ROWS = 5000; // of the host's log are kept
 
-/** The one object of a site that knows all trips: their addresses, the host and the codes. It holds nothing of what is in a trip. */
+/** The one object of a site that knows all trips: their addresses, the host and the codes. It holds no
+ *  place, note or person of a trip, only what the host's page says about each (name, city, dates, counts) and the host's log. */
 export class Registry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -162,8 +184,20 @@ export class Registry extends DurableObject {
    */
   forget(id, before) {
     const { db } = this;
-    const slug = before && this.trip(id)?.slug;
+    const trip = this.trip(id);
+    const slug = before && trip?.slug;
     db.tx(() => {
+      // Erased means its name too, and those of its people. (Lines from before they had the trip's id: by the name.
+      // Not those about access: they are never about a trip, and one that is called like a device must not empty them.)
+      if (trip?.status === "deleted")
+        db.run(
+          `UPDATE log SET detail = NULL
+           WHERE trip_id = ?1 OR (trip_id IS NULL AND (detail = ?2 OR instr(detail, ?2 || ': ') = 1)
+             AND action NOT IN (${ACCESS_ACTIONS.map(() => "?").join(", ")}))`,
+          id,
+          trip.name,
+          ...ACCESS_ACTIONS,
+        );
       db.run("DELETE FROM slugs WHERE trip_id = ?", id);
       setMeta(db, MADE_BY + id, null);
       db.run("DELETE FROM trips WHERE id = ?", id);
@@ -203,11 +237,12 @@ export class Registry extends DurableObject {
 
   /* ---------- the host's log, and limits on guessing ---------- */
   /**
-   * Note what the host did.
-   * @param {number} now @param {string} action @param {string | null} [detail]
+   * Note what the host did. A new action also needs its words in web/src/ui/home/admin/words.ts, and if it is about who can
+   * manage the site its name in worker/host/log.js.
+   * @param {number} now @param {string} action @param {string | null} [detail] @param {string | null} [tripId]
    */
-  log(now, action, detail = null) {
-    this.db.run("INSERT INTO log (at, action, detail) VALUES (?, ?, ?)", now, action, detail);
+  log(now, action, detail = null, tripId = null) {
+    this.db.run("INSERT INTO log (at, action, detail, trip_id) VALUES (?, ?, ?, ?)", now, action, detail, tripId);
     this.db.run(`DELETE FROM log WHERE id <= (SELECT MAX(id) FROM log) - ${LOG_ROWS}`);
   }
   /**

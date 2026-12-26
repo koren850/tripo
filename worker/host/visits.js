@@ -30,7 +30,7 @@ export const routes = {
     const { as, isNew } = visit;
     const result = { id, slug: trip.slug, as };
     if (!isNew) return answer(result);
-    registry.log(now, "trip opened as the host", trip.name);
+    registry.log(now, "trip opened as the host", trip.name, id);
     return answerWithCookie(result, setCookie(cookieName(id), token));
   },
 };
@@ -46,7 +46,7 @@ export const freshRoutes = {
     if (!currentSession()) return refuse("unauthorized");
     const link = await tripObject(registry.vars, id).hostJoins({ name, lang, tokenHash: hash });
     if ("error" in link) return answer(link);
-    registry.log(now, "host joined a trip", `${trip.name}: ${link.person.name}`);
+    registry.log(now, "host joined a trip", `${trip.name}: ${link.person.name}`, id);
     return answer({ join: joinUrl(req, token), ...link });
   },
 };

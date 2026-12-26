@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SITE, install } from "./two-objects.mjs";
+import { memoryStorage } from "./workers-stub.mjs";
+const { Registry } = await import("../../worker/registry.js");
 const { TRASH_DAYS } = await import("../../worker/trip/object.js");
 const { getMeta, setMeta } = await import("../../worker/trip/db.js");
 const { hasTables } = await import("../../worker/trip/migrations.js");
@@ -280,4 +282,149 @@ test("any order of making, archiving, deleting, bringing back, renaming, sleepin
   } finally {
     console.error = quiet;
   }
+});
+
+test("the host's overview: a trip that can't be reached keeps its last numbers, and is asked again later", async () => {
+  const site = await install();
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const { id } = await site.make("request-1", { config: { city: "Lisbon", start: "2027-04-10" } });
+    const gone = await site.make("request-2", { name: "Gone" });
+    assert.ok((await site.host("DELETE", `/api/trips/${gone.id}`)).ok);
+    const numbers = async () => {
+      const r = await site.host("GET", "/api/host/overview");
+      assert.equal(r.status, 200, r.error);
+      return r.trips;
+    };
+    const old = () => site.reg.db.run("UPDATE trips SET numbers_at = numbers_at - 600000");
+    let now = await numbers();
+    assert.deepEqual(Object.keys(now), [id], "a deleted trip isn't asked");
+    assert.deepEqual(
+      [now[id].people, now[id].owners, now[id].waiting, now[id].places, now[id].city, now[id].failed],
+      [1, 0, true, 0, "Lisbon", undefined],
+    );
+    assert.ok(!JSON.stringify(now).includes("Anna"), "no names of people are kept in the Registry");
+    write(site.trip(id).db, {
+      actor: OWNER,
+      col: "places",
+      id: "a",
+      mode: "create",
+      body: { name: "A", lat: 1, lng: 2, cat: "food" },
+    });
+    assert.equal((await numbers())[id].places, 0, "for a few minutes the last answer counts");
+    old();
+    next(site, "numbers", "there");
+    now = await numbers();
+    assert.deepEqual([now[id].places, now[id].city, now[id].failed], [0, "Lisbon", true]);
+    old();
+    now = await numbers();
+    assert.deepEqual([now[id].places, now[id].failed], [1, undefined]);
+
+    const about = await site.host("GET", `/api/trips/${id}`);
+    assert.deepEqual([about.people.map((p) => p.name), about.numbers.places], [["Anna"], 1]);
+    next(site, "details", "back");
+    const last = await site.host("GET", `/api/trips/${id}`);
+    assert.deepEqual([last.status, last.people, last.numbers.places, last.numbers.failed], [200, null, 1, true]);
+    assert.equal((await site.host("GET", "/api/trips/nosuchtrip")).status, 404);
+  } finally {
+    console.error = quiet;
+  }
+});
+
+test("the host's overview of many trips: some in each answer, until all were asked", async () => {
+  const site = await install();
+  for (let i = 0; i < 45; i++) await site.make(`request-${i}`, { name: `Trip ${i}` });
+  const first = await site.host("GET", "/api/host/overview");
+  assert.deepEqual([Object.keys(first.trips).length, first.waiting], [40, 5]);
+  const then = await site.host("GET", "/api/host/overview");
+  assert.deepEqual([Object.keys(then.trips).length, then.waiting], [45, 0]);
+});
+
+test("the host's log: by kind, by trip, searched, and page after page without a gap", async () => {
+  const site = await install();
+  const { id } = await site.make("request-1", { name: "Málaga" });
+  for (let i = 0; i < 60; i++) site.reg.log(i, "host signed in");
+  const get = async (query) => (await site.host("GET", `/api/host/log?${query}`)).log;
+  assert.deepEqual(
+    (await get("kind=trips")).map((row) => [row.action, row.trip_id]),
+    [["trip created", id]],
+  );
+  assert.equal((await get(`trip=${id}`)).length, 1);
+  assert.equal((await get("q=m%C3%A1laga")).length, 0 + (await get("q=laga")).length);
+  assert.equal((await get("q=M%C3%A1laga")).length, 1);
+  assert.equal((await get("q=100%25")).length, 0);
+  const first = await site.host("GET", "/api/host/log");
+  assert.deepEqual([first.log.length, first.more], [50, true]);
+  const rest = await site.host("GET", `/api/host/log?before=${first.log[49].id}`);
+  assert.equal(rest.more, false);
+  assert.deepEqual(
+    [...first.log, ...rest.log].map((row) => row.id),
+    site.reg.db.all("SELECT id FROM log ORDER BY id DESC").map((row) => row.id),
+  );
+  for (const wrong of ["kind=other", "before=x", "before=-1"])
+    assert.equal((await site.host("GET", `/api/host/log?${wrong}`)).status, 400, wrong);
+});
+
+test("a site from before the admin's pages: its trips and log stay, and each line finds its trip", async () => {
+  const { REGISTRY_SQL } = await import("../../lib/schema.js");
+  const storage = memoryStorage();
+  const run = (sql, ...values) => storage.sql.exec(sql, ...values).toArray();
+  for (const sql of REGISTRY_SQL) run(sql);
+  run("INSERT INTO meta VALUES ('schema_version', '1')");
+  for (const [id, name, created] of [
+    ["a", "Lisbon", 5],
+    ["b", "Twice", 5],
+    ["c", "Twice", 6],
+    ["d", "Claude", 5],
+  ])
+    run("INSERT INTO trips VALUES (?, ?, 'active', ?, NULL)", id, name, created);
+  run("INSERT INTO slugs VALUES ('lisbon', 'a', 1)");
+  for (const line of [
+    [5, "trip created", "Lisbon", "a"],
+    [6, "owner's invitation made", "Lisbon: Anna", "a"],
+    [7, "trip archived", "Lisbon with friends", null], // another trip, which is gone or was renamed
+    [4, "trip created", "Lisbon", null], // an earlier one of the same name
+    [7, "trip archived", "Twice", null], // which of the two?
+    [7, "assistant connected", "Claude", null], // not a trip
+    [7, "host signed in", null, null],
+  ])
+    run("INSERT INTO log (at, action, detail) VALUES (?, ?, ?)", ...line.slice(0, 3));
+  const reg = new Registry({ storage }, {});
+  assert.equal(reg.trip("a").name, "Lisbon");
+  assert.deepEqual(
+    reg.db.all("SELECT detail, trip_id FROM log ORDER BY id").map((row) => [row.detail, row.trip_id]),
+    [
+      ["Lisbon", "a"],
+      ["Lisbon: Anna", "a"],
+      ["Lisbon with friends", null],
+      ["Lisbon", null],
+      ["Twice", null],
+      ["Claude", null],
+      [null, null],
+    ],
+  );
+});
+
+test("erasing a trip takes its name from the log, but nothing from the lines about access", async () => {
+  const site = await install();
+  const { reg } = site;
+  const { id } = await site.make("request-1", { name: "Claude" });
+  const name = reg.trip(id).name;
+  reg.log(1, "assistant connected", name);
+  reg.log(2, "host devices signed out", name);
+  reg.log(3, "host passkey added", `${name}: phone`);
+  reg.log(4, "trip archived", name); // a line from before they had the trip's id
+  reg.log(5, "host joined a trip", `${name}: Anna`, id);
+  await site.host("DELETE", `/api/trips/${id}`);
+  reg.forget(id);
+  const left = reg.db.all("SELECT action, detail FROM log").filter((row) => row.detail);
+  assert.deepEqual(
+    left.map((row) => [row.action, row.detail]),
+    [
+      ["assistant connected", name],
+      ["host devices signed out", name],
+      ["host passkey added", `${name}: phone`],
+    ],
+  );
 });
