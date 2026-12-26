@@ -37,9 +37,9 @@ const IMAGES = new Set([
   "docs/shots/host-menu-phone.webp 332821fa7db50bddccea9f4aa305a0db710d4bfb",
   "docs/shots/import-phone.webp d3cd2c29e687461c60531f753e6a15f25fcbb6ea",
   "docs/shots/invite-still.webp d4059040ffd1f5fa3b87f9f338d30b9ca41e0c8b",
-  "docs/shots/invite.webp 5fb136be4a47ff3ffeb9becc5b0b55efc33cfacd",
+  "docs/shots/invite.webp 86fa84fc0c6d6599776c23c084eda26c953ef9da",
   "docs/shots/join-phone.webp 50a56111639e37962b3e7d7abe2272732c5a429a",
-  "docs/shots/language-phone.webp edb9233fc3a4b4b8798d96260c6072c826941f33",
+  "docs/shots/language-phone.webp 74dc67ef86fbed84b8d1d60fda66800129f8e266",
   "docs/shots/list-phone.webp feb8979b37cccf7fdb12c51aa795ef8eeb2e8343",
   "docs/shots/live-still.webp 5d57e6c6de8e8cbc67f0dbc5b27ea6639b66efc6",
   "docs/shots/live.webp 161c868aa3094e6012e3e470903530b6b4435a39",
@@ -73,6 +73,8 @@ const IMAGES = new Set([
   "static/icon-maskable-512.png 954070361df81a9e97e9505970c3d78a05c66a3c",
   "test/fixtures/photo-s.jpg d9d1aef3ba363ca8f8daf62dcf996119f3b6357d", // a generated colour card
   // earlier ones, still in the history
+  "docs/shots/invite.webp 5fb136be4a47ff3ffeb9becc5b0b55efc33cfacd",
+  "docs/shots/language-phone.webp edb9233fc3a4b4b8798d96260c6072c826941f33",
   "docs/shots/add-place-still.webp a66486833af50502560a511b0a8dc28f668420be",
   "docs/shots/add-place.webp 2be2012aee69876c42759b729cb97c6985bf6811",
   "docs/shots/claude.webp f26253279f8f78a0257cf3ca7ea9ae51c1ca0819",
