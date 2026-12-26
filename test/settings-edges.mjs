@@ -166,6 +166,35 @@ await A.click("#leaveUnsaved");
 ok("the list of languages then opens", await A.has("#langsHere"));
 await A.click("#langOther");
 ok("a language that isn't ready-made can be added", await A.says(".langs", "Add a language"));
+// what the server says about texts and languages, in words
+await p.locator(".langs input").nth(0).fill("it");
+await p.locator(".langs input").nth(1).fill("Italiano");
+await A.ctx.setOffline(true);
+await A.click(".langs button.primary");
+ok(
+  "without a connection it isn't the language's code that is blamed",
+  await A.says(".langs .pwrong", "needs a connection"),
+  await A.text(".langs .pwrong"),
+);
+await A.ctx.setOffline(false);
+await A.click(".langs button.primary");
+await A.has(first);
+await p.fill(first, "Ciao");
+for (const [error, status, words] of /** @type {const} */ ([
+  ["read_only", 403, "This trip is archived"],
+  ["quota", 507, "no space left"],
+])) {
+  await p.route("**/api/admin/strings", (r) => r.fulfill({ status, json: { error } }));
+  await A.click("#langSave");
+  ok(
+    `why translations weren't saved is said in words: ${error}`,
+    await A.says(".savebar .pwrong", words, 5000),
+    await A.text(".savebar .pwrong"),
+  );
+  await p.unroute("**/api/admin/strings");
+}
+await A.click("#langSave");
+await A.gone("#langSave");
 
 // --- the history: older rows while something new comes in ---
 await A.toList();

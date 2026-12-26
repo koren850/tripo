@@ -80,7 +80,10 @@ export function useFields<F>(first: () => F) {
 }
 
 /** Why settings weren't saved, in words. detail: what the server says is wrong with them. */
-function whyNotSaved({ code, detail }: { code?: string; detail?: string }) {
+export function whyNotSaved({ code, detail }: { code?: string; detail?: string }) {
+  if (code === "read_only" && useApp.getState().importing)
+    return tt("Places are still being brought into this trip, so nothing can be changed yet.");
+  if (code === "quota") return tt("This trip has no space left. An owner can make room: Settings → Stats and storage.");
   if (code === "read_only") return tt("This trip is archived, so nothing can be changed.");
   if (code === "owner_only") return tt("Only an owner can change this. Check your passkey under People.");
   if (detail) return tt("Not saved: {why}", { why: detail });
