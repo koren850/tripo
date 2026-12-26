@@ -18,7 +18,7 @@ export function UndoBar() {
   useEffect(() => {
     setHeld(false);
     if (undo?.byKey) button.current?.focus();
-    else if (undo) toHeading();
+    else if (undo && !document.activeElement?.matches("input, textarea")) toHeading(); // (a photo came: they write already)
   }, [undo]);
   useEffect(() => {
     if (!undo || held) return;

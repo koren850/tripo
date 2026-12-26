@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "../data/store";
 import { db } from "../data/sync";
 import { BackBtn } from "./detail/BackBtn";
+import { Linked } from "./detail/Words";
 import { useMayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
 import { field, lang, textDir, useT } from "../i18n";
@@ -20,7 +21,7 @@ export const TripHead = () => {
   );
 };
 
-/** Tiny safe formatter for the brief: ## headings, - lists, **bold**, [text](https://…) and bare https links. Builds React nodes, never HTML. */
+/** Tiny safe formatter for the brief: ## headings, - lists, **bold**, [text](https://…) and bare addresses and phone numbers. Builds React nodes, never HTML. */
 function Brief({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   let items: ReactNode[] = []; // of the list that is open
@@ -45,21 +46,21 @@ function Brief({ text }: { text: string }) {
 /** The links and bold words within one line. */
 function inline(line: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  const link = (url: string, label: string) => (
-    <a key={parts.length} href={url} target="_blank" rel="noopener noreferrer">
-      {label}
-    </a>
-  );
+  const plain = (text: string) => <Linked key={parts.length} line={text} />;
   let last = 0;
-  for (const match of line.matchAll(/\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/[^\s<)]+)|\*\*([^*]+)\*\*/g)) {
-    const [all, label, url, bareUrl, bold] = match;
-    if (match.index > last) parts.push(line.slice(last, match.index));
-    if (label) parts.push(link(url, label));
-    else if (bareUrl) parts.push(link(bareUrl, "↗"));
+  for (const match of line.matchAll(/\[([^\]]+)\]\((https?:[^)\s]+)\)|\*\*([^*]+)\*\*/g)) {
+    const [all, label, url, bold] = match;
+    if (match.index > last) parts.push(plain(line.slice(last, match.index)));
+    if (label)
+      parts.push(
+        <a key={parts.length} href={url} target="_blank" rel="noopener noreferrer">
+          {label}
+        </a>,
+      );
     else parts.push(<b key={parts.length}>{bold}</b>);
     last = match.index + all.length;
   }
-  if (last < line.length) parts.push(line.slice(last));
+  if (last < line.length) parts.push(plain(line.slice(last)));
   return parts;
 }
 

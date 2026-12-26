@@ -144,7 +144,7 @@ function useScreenLink() {
       const { openAdmin, openPeople, setView } = useApp.getState();
       const screens: Record<string, () => void> = {
         "#settings": () => openAdmin(),
-        "#people": () => openPeople("list"),
+        "#people": () => openPeople(),
         "#history": () => setView("activity"),
       };
       const open = own(screens, location.hash);

@@ -1,4 +1,5 @@
-// The form of a member of the trip, who may change only the notes of a place and whether it is done.
+// The form of a member of the trip, who may change only the notes of a place and whether it is done. They write notes on the
+// place's page (ui/detail/Notes.tsx); this is for who had the form open when they became a member: what they typed stays.
 import { DraftNotice, SaveBar, TranslationNotice } from "./FormBar";
 import { DoneBox, NotesField } from "./parts";
 import type { PlaceForm } from "./usePlaceForm";

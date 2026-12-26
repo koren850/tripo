@@ -89,7 +89,7 @@ It then opens like an app.
 <p align="center"><sub>The filters. Here only what is indoors</sub></p>
 
 ### Read a place
-- **Directions** opens your maps app.
+- **Directions** opens your maps app. **Reviews on Google Maps** stands with the rating or the address.
 - **Share** sends a link to this place. It opens only for people on the trip.
 - Tap the photo to see it large, and swipe for more.
 
@@ -127,10 +127,10 @@ button again to undo it.
 <p align="center"><sub>Ben marks a place as done. Mia’s phone shows it without a touch</sub></p>
 
 ### Leave a note
-1. Open the place, press **Edit**.
-2. Write under **Our notes**, press **Save**.
+1. Open the place, press **Add a note**, or the pencil beside **Our notes**.
+2. Write, press **Save**.
 
-Everyone on the trip can read it.
+Everyone on the trip can read it. Web addresses and phone numbers in it can be pressed.
 
 ### Say where to meet
 1. **⋯** → **Share where to meet**.
@@ -203,7 +203,8 @@ invitation, or as an owner your passkey.
 Open the place and press **Edit**. For a new place they are under **More details**.
 - **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
-- **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone.
+- **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone. Quicker for one
+  photo: **Add a photo** on the place itself, or the **+** on its photos. Photos need a connection.
 
 ### Where you sleep
 1. **+**, then the category **Stay**.

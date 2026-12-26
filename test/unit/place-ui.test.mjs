@@ -12,7 +12,8 @@ registerHooks({
       : next(s, c),
 });
 await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
-const { openState, tripClock, dayName, hoursText, weekOf, allDay } = await import("../../web/src/lib/open.ts");
+const { openState, tripClock, dayName, hoursText, weekOf, allDay, saysMore } =
+  await import("../../web/src/lib/open.ts");
 const { statusOf } = await import("../../web/src/ui/list/status.ts");
 const { ORDER } = await import("../../web/src/lib/visible.ts");
 const { creditOf, photosSaid } = await import("../../web/src/lib/places.ts");
@@ -120,6 +121,32 @@ test("the week in few lines: the same hours in a row are one, an unknown day bre
     ["wed", "wed", h],
   ]);
   assert.deepEqual([allDay([["00:00", "24:00"]]), allDay(h), allDay([])], [true, false, false]);
+});
+
+test("hours in words are left out beside the week when they say the same", () => {
+  const h = [
+    ["12:00", "15:00"],
+    ["19:00", "00:00"],
+  ];
+  const open = { mon: [], tue: h, wed: h, thu: h, fri: h, sat: h, sun: h };
+  const more = (text, week = open, locale = "en") => saysMore(text, week, [locale, "en"], ["Closed", "All day"]);
+  for (const text of [
+    "Tue–Sun 12:00–15:00, 19:00–24:00",
+    "Tuesday to Sunday 12-15 & 19-00, closed Mon",
+    "Tue–Sun: 12 pm – 3 p.m., 7pm–12am",
+  ])
+    assert.equal(more(text), false, text);
+  assert.equal(more("mar.–dim. 12:00–15:00, 19:00–24:00", open, "fr"), false);
+  for (const text of [
+    "Tue–Sun 12:00–15:00, last entry 14:30",
+    "Tue–Sun 12:00–14:00",
+    "Tue–Sun 12:00–15:00, ring the bell",
+    "Closed 25 December",
+    "Tue–Sun 12:00–15:00 (?)",
+  ])
+    assert.equal(more(text), true, text);
+  assert.equal(more("Closed Mondays", { ...open, mon: h }), true, "the week says something else");
+  assert.equal(more("Tue–Sun 12:00–15:00", { tue: h }), true, "days that aren't known");
 });
 
 test("a card says one thing at most, the most important", () => {

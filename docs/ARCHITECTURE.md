@@ -81,7 +81,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 ## I want to change… where do I look?
 | I want to change… | Look at |
 |---|---|
-| what a place can hold | `PLACE_FIELDS` in `lib/place-fields.js`; the form `web/src/ui/PlaceForm.tsx`, which opens one of three (`NewPlaceForm.tsx`, `EditPlaceForm.tsx`, `NotesOnlyForm.tsx` in `web/src/ui/add/`), what they share `web/src/ui/add/usePlaceForm.ts`, the longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/` |
+| what a place can hold | `PLACE_FIELDS` in `lib/place-fields.js`; the form `web/src/ui/PlaceForm.tsx`, which opens one of three (`NewPlaceForm.tsx`, `EditPlaceForm.tsx`, `NotesOnlyForm.tsx` in `web/src/ui/add/`), what they share `web/src/ui/add/usePlaceForm.ts`, the longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/`, where notes (`Notes.tsx`) and photos (`addPhoto.ts`) are also added in place |
 | who may do what | `writeRefusal` in `lib/permissions.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
 | a setting of a trip | `checkTripConfig` in `lib/trip-config.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
 | categories, templates, icons | `lib/categories.js`, `lib/presets.js`, `web/src/lib/places.ts`; the screen `web/src/ui/CategoryEditor.tsx`, its sections in `web/src/ui/admin/` (`CategoryList.tsx`, `PlaceFieldList.tsx`, `FilterList.tsx`, `IdeaList.tsx`, `Templates.tsx`); [from the settings to the pin](#from-a-new-category-to-its-pins) |

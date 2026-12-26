@@ -24,8 +24,8 @@ assistants may also do**.
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
 | Plan a day | Edit → **Day**, **Time** and **Booking reference** (under *More details* for a new place). The card shows the day | `update_place {id, fields: {day: "2027-04-13", time: "20:30", bookRef: "…"}}` |
-| Photo | Edit → **Upload photo**, or **Replace** when it has one (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
-| Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
+| Photo | **Add a photo** on its page, or Edit → **Upload photo**, or **Replace** when it has one (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
+| Up to 6 more photos | **+** on its photos, or Edit → **More photos** | `set_place_photo {id, url, add: true}` |
 | Delete | open it → **Delete** (owners); **Undo** shows for a moment | `delete_place {id}` |
 | Undo anything | the place's **History** → **Restore this version**; a deleted one: **Settings** → **History** (owners) → **Bring it back** | `get_history {id}`, then `restore_version {entry}` |
 | Find | search | `search_places {query}`, `list_places` |

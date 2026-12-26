@@ -7,7 +7,19 @@ import { goBack } from "../../lib/nav";
 import { useFocusBack } from "./useFocusBack";
 import type { PlaceForm } from "./usePlaceForm";
 
-/** "This is your draft from …", with a way to start over. Nothing for a form without a draft. */
+/** "This is your draft from …" */
+export function DraftLine({ at }: { at: number }) {
+  const t = useT();
+  const when = new Intl.DateTimeFormat(locale(), {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(at);
+  return <span>{t("This is your draft from {when}.", { when })}</span>;
+}
+
+/** That line, with a way to start over. Nothing for a form without a draft. */
 export function DraftNotice({ form, startOver }: { form: PlaceForm; startOver: () => void }) {
   const t = useT();
   const [asking, ask] = useState(false);
@@ -33,15 +45,9 @@ export function DraftNotice({ form, startOver }: { form: PlaceForm; startOver: (
         </button>
       </p>
     );
-  const when = new Intl.DateTimeFormat(locale(), {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(form.draft.at);
   return (
     <p className="hint draft" id="f-draft">
-      <span>{t("This is your draft from {when}.", { when })}</span>{" "}
+      <DraftLine at={form.draft.at} />{" "}
       <button type="button" className="btn" id="f-over" ref={asker} onClick={() => ask(true)}>
         {t("Start over")}
       </button>

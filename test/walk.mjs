@@ -42,6 +42,9 @@ const TAPS = [
   "#adminBtn",
   "#addBtn",
   "#edit",
+  "#noteEdit",
+  "#noteCancel",
+  "#noteDiscard",
   "#hist",
   "#briefEdit",
   "#bc",
@@ -77,7 +80,7 @@ const TAPS = [
   ".meetrow",
   ".alink",
 ];
-const FIELDS = ["#bt", "#f-name", "#f-notes", "#meetNote", "#tq", "#tripSettings input"];
+const FIELDS = ["#bt", "#f-name", "#f-notes", "#noteText", "#meetNote", "#tq", "#tripSettings input"];
 /** What the page looks like, in one look. */
 const look = (d) =>
   d.p.evaluate(() => {
