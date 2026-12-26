@@ -1,11 +1,11 @@
 // The filter panel at the top of the list, and which quick filters this trip offers.
-import { useMemo, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useApp, prefs, filterCount, NO_FILTERS } from "../../data/store";
 import { QUICK, byAssistant, isStay, quickLabel, forWho, type Quick } from "../../lib/places";
 import { nameOf, present, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { focusNext } from "../../lib/focus";
 import { OPEN, useOffersOpen } from "../../lib/now";
-import { FadesAway } from "../../lib/motion";
+import { FadesAway, makeRoom } from "../../lib/motion";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
 
@@ -58,6 +58,13 @@ export function FilterPanel() {
     return ids.sort((a, b) => +(b === me) - +(a === me) || nameOf(a)!.localeCompare(nameOf(b)!));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, me, roster]);
+  useLayoutEffect(() => {
+    const el = panel.current!;
+    makeRoom(el, true);
+    return () => {
+      if (!useApp.getState().q) makeRoom(el, false); // (typing never moves the results)
+    };
+  }, []);
   const set = useApp.getState().setFilters;
   const chip = (key: string, icon: ReactNode, label: string) => (
     <button

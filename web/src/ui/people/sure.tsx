@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { focusHeading } from "../../lib/focus";
-import { FadesAway } from "../../lib/motion";
+import { fadeAway } from "../../lib/motion";
 import { useBackStep } from "../../lib/nav";
 import { Problem, type KeyApi } from "./api";
 import { focusLost } from "./focus";
@@ -14,17 +14,20 @@ import { askKey } from "./webauthn";
 
 /** A dialog over everything. The browser keeps the focus inside and closes it with Escape; the phone's Back closes it too.
  *  step: for one whose content changes. The pressed button goes with the old content, so the new one's title gets the
- *  focus, unless something in it has taken it. at: where it stands, for a menu at its button; a press beside it closes it. */
+ *  focus, unless something in it has taken it. at: where it stands, for a menu at its button; a press beside it closes it.
+ *  leaves: how it goes, if not just fading. */
 export function Dialog({
   title,
   step,
   at,
+  leaves = fadeAway,
   onClose,
   children,
 }: {
   title: string;
   step?: string | null;
   at?: CSSProperties;
+  leaves?: (dialog: HTMLDialogElement) => void;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -34,7 +37,10 @@ export function Dialog({
   useLayoutEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
-    return () => d.close();
+    return () => {
+      leaves(d); // (first: closed, there is nothing to see any more)
+      d.close();
+    };
   }, []);
   useEffect(() => {
     const heading = ref.current?.querySelector("h2");
@@ -54,7 +60,6 @@ export function Dialog({
         onClose();
       }}
     >
-      <FadesAway of={ref} />
       <h2>{title}</h2>
       {children}
     </dialog>

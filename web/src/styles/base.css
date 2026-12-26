@@ -75,6 +75,34 @@ a {
     scroll-behavior: auto !important;
   }
 }
+/* A trip's page before the app is there (static/start.js marks it): the map's ground and the list on it, empty, where they
+   will be a moment later. Else the page is white in between. */
+.trip-page #root:empty {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+}
+.trip-page #root:empty::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 -20px;
+  border-radius: var(--r-3);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+@media (min-width: 744px) {
+  .trip-page #root:empty::before {
+    inset: calc(env(safe-area-inset-top, 0px) + 64px) auto 12px var(--panel-gap);
+    width: var(--panel-w);
+  }
+}
+@media (min-width: 744px) and (max-height: 480px) {
+  .trip-page #root:empty::before {
+    top: max(8px, env(safe-area-inset-top, 0px));
+    bottom: 8px;
+  }
+}
 #app {
   position: fixed;
   inset: 0;
@@ -292,6 +320,12 @@ a {
     padding-bottom: var(--s-5);
   }
 }
+/* without the search over it the panel takes that room too (.top.away in list.css) */
+@media (min-width: 744px) and (min-height: 481px) {
+  #app:has(.top.away) .sheet {
+    top: max(12px, env(safe-area-inset-top, 0px));
+  }
+}
 /* a phone on its side: the panel takes the whole height, and its heading little of it */
 @media (min-width: 744px) and (max-height: 480px) {
   .sheet {
@@ -370,8 +404,9 @@ html[dir="rtl"] .back svg {
   position: fixed;
   z-index: 900;
   left: 50%;
-  bottom: calc(var(--vis, 40vh) + var(--foot, 104px) + 8px);
-  transform: translateX(-50%);
+  bottom: 0;
+  --up: calc(var(--vis, 40vh) + var(--foot, 104px) + 8px); /* how far above the edge of the screen */
+  transform: translate(-50%, calc(-1 * var(--up)));
   width: max-content;
   max-width: calc(100% - 24px);
   border-radius: var(--r-3);
@@ -383,13 +418,20 @@ html[dir="rtl"] .back svg {
 }
 .toast {
   padding: var(--s-2) var(--s-4);
-  margin-bottom: var(--undo, 0px);
+  transform: translate(-50%, calc(-1 * (var(--up) + var(--undo, 0px))));
   pointer-events: none;
   overflow-wrap: anywhere;
 }
+/* they ride on the drawer like the buttons, and make room for each other. (Not before they stand somewhere: Messages.tsx) */
+.rides {
+  transition: transform var(--slide) var(--ease);
+}
+.sheet-dragging .rides {
+  transition: none;
+}
 @media (max-width: 743px) {
   :is(.sheet-high, .msg-low) :is(.toast, .undobar) {
-    bottom: calc(max(var(--home-bar), var(--keyboard, 0px)) + var(--savebar, 0px) + 12px);
+    --up: calc(max(var(--home-bar), var(--keyboard, 0px)) + var(--savebar, 0px) + 12px);
   }
 }
 @media (min-width: 744px) {
@@ -397,7 +439,7 @@ html[dir="rtl"] .back svg {
   .undobar {
     left: var(--free-middle);
     max-width: calc(100% - var(--panel-end) - 120px);
-    bottom: calc(var(--foot, 76px) + 8px);
+    --up: calc(var(--foot, 76px) + 8px);
   }
 }
 
@@ -630,34 +672,35 @@ summary::after,
 .toast,
 .undobar,
 .pdialog[open] {
-  animation: comes 0.16s ease-out;
+  animation: comes var(--state) ease-out;
 }
 .pdialog::backdrop,
 .offpanel,
 .fpanel {
-  animation: shows 0.14s ease-out;
+  animation: shows var(--state) ease-out;
 }
 /* a copy of what was just closed */
 .going {
-  position: fixed;
-  z-index: 3000;
-  right: auto;
-  bottom: auto;
-  margin: 0;
-  max-width: none;
-  max-height: none;
+  position: fixed !important;
+  z-index: 3000 !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
   overflow: hidden;
-  transform: none;
-  animation: none;
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
   pointer-events: none;
 }
 /* (with the shade around it, which the dialog itself takes away at once) */
-.pdialog.going {
+.pdialog.going:not(.at) {
   box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.45);
 }
 /* “Loading…” is worth saying only when it takes a while */
 .status.late {
-  animation: shows 0.12s 0.3s both;
+  animation: shows var(--state) 0.3s both;
 }
 
 /* a whole page with one message */
@@ -751,7 +794,7 @@ html[dir="rtl"] select:not([multiple]) {
 
 /* Pressed, by a finger too: a little smaller and darker, at once. (scale and filter are used for nothing else on them.) */
 :where(button, summary, a:is(.btn, .act), .tripmenu .menu a, .reels a) {
-  transition: scale 0.1s;
+  transition: scale var(--press);
 }
 :is(button, summary, a:is(.btn, .act), .tripmenu .menu a, .reels a):not(
     :disabled,

@@ -9,6 +9,7 @@ import { HOME } from "../lib/places";
 import { DEFAULT_CFG, TRIP, type TripCfg } from "../lib/trip";
 import { onThemeChange, startDrawnMap } from "./drawnMap";
 import { useSavedMap } from "./savedMapState";
+import { glides } from "./glide";
 import type { MapParts } from "./parts";
 import { addPinLayer, type PinLayer } from "./pinLayer";
 import { pointBothWays, openOnTap } from "./pointer";
@@ -43,6 +44,7 @@ function newMap(box: HTMLElement, trip: TripCfg) {
     inertia: !still(),
   });
   wallAroundFreePart(map);
+  glides(map);
   lookAtStart(map, trip, HOME);
   return map;
 }
@@ -102,12 +104,6 @@ function redrawAfterLoss(box: HTMLElement, pinLayer: PinLayer) {
   };
 }
 
-/** Takes the map away, also in the middle of a zoom: Leaflet would finish that a moment later, on a map that is gone. */
-function removeMap(map: L.Map) {
-  (map as any)._animatingZoom = false;
-  map.remove();
-}
-
 /** What others reach the map by. window.__map: the map, for choosing a point on it (lib/focus.ts, ui/add/DropPin.tsx) and
  *  for the tests. window.__pinPts(): the middle of every pin and dot on the screen, only for the tests. */
 function showToOthers(parts: MapParts) {
@@ -154,7 +150,7 @@ export function useLeafletMap(parts: MapParts) {
       stopTheme();
       stopSize();
       stopRedraw();
-      removeMap(map);
+      map.remove();
     };
   }, []);
   return { box, noMap, tooFar };

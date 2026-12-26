@@ -971,6 +971,7 @@ html[dir="rtl"] .gnav.before svg {
   overflow: hidden;
   background: #0b1517;
   color: #fff;
+  animation-name: shows; /* (its photo grows: PhotoViewer.tsx) */
 }
 .pdialog:has(.viewer) > h2 {
   position: absolute;

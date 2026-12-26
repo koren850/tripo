@@ -98,6 +98,8 @@ function Photos({ p, name, all, children }: { p: Place; name: string; all: strin
     added.photo = "";
     go(at);
   }, [all.join()]);
+  /** The picture of this one here, out of which the large one grows. */
+  const small = (i: number) => strip.current?.children[i]?.querySelector("img");
 
   const onKey = (e: KeyboardEvent) => {
     const to = keyTo(e);
@@ -160,7 +162,7 @@ function Photos({ p, name, all, children }: { p: Place; name: string; all: strin
           <CreditText p={p} a={all[shown]} />
         </figcaption>
       )}
-      {open && <PhotoViewer p={p} name={name} all={all} start={shown} onClose={onClose} />}
+      {open && <PhotoViewer p={p} name={name} all={all} start={shown} small={small} onClose={onClose} />}
     </figure>
   );
 }

@@ -70,6 +70,7 @@ one is at the top of its file.
 | `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |
 | `several` | Someone in many trips: which one opens by itself, what is a card, a line or folded away, no connection, signing out of one or being removed from it, the language and the first hint in all of them, an invitation opened twice, the installed app. |
 | `gallery` | A place's photos: adding one on its page, with Undo; buttons, keys, swipes and dots, over the whole screen, right to left, turning the phone, many photos, no connection. |
+| `motion` | How things move: the map glides as a whole, stops under a finger and jumps on a slow phone or with less motion; a search leaves the map as it was; a photo grows out of its small one; what closes fades and leaves the focus right; a trip's page is never white; the arrow keys in the list beside the map. |
 | `two-trips`, `offline-map` | Two trips on one phone stay apart, also when one is deleted while a tab has it open; the map saved for offline. |
 | `offline` | What a phone keeps, and the moments when that goes wrong: a part of the photos, mobile data refused, a full phone, a hotel's sign-in page, a new version while the map is being saved or a trip is brought in, a screen that isn't on the phone yet, a language chosen offline. |
 | `look` | A trip of real size: the first look, a trip without an area, messages over the form, photos in the history, languages translated in part. |
