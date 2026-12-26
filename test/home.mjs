@@ -969,6 +969,24 @@ ok(
   "before the host's passkey is removed it says that the other devices are signed out",
   await H.says(".people .rollbox", "Your other devices are signed out as admin."),
 );
+await H.ctx.route("**/api/host/sessions", (r) =>
+  r.fulfill({ json: { sessions: [signedIn("a", true), ...(away ? [] : [signedIn("b", false)])] } }),
+);
+away = false;
+await H.p.reload();
+await H.has("#hostDevices button");
+await H.ctx.route("**/api/host/passkeys/a", (r) => {
+  away = true; // (the server signs the other devices out)
+  return r.fulfill({ json: { ok: true } });
+});
+await H.click("#passkey-a");
+await H.clickText(".people .rollbox button", /^Remove it$/);
+ok(
+  "and then they are gone from the list of devices",
+  (await until(() => away)) && (await H.gone("#hostDevices button")),
+);
+await H.ctx.unroute("**/api/host/passkeys/a");
+await H.ctx.unroute("**/api/host/sessions");
 await H.ctx.unroute("**/api/host/passkeys");
 
 // The admin signs in where a code is asked for.
