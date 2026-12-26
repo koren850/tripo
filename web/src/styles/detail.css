@@ -148,12 +148,12 @@ html[dir="rtl"] .dtitle ~ .meta.what {
 .card :is(h3, .short),
 .dtitle,
 .dshort,
-.block p,
+:is(.block, .bookbox) p,
 .brief :is(p, li) {
   unicode-bidi: plaintext;
   text-align: left;
 }
-html[dir="rtl"] :is(.card :is(h3, .short), .dtitle, .dshort, .block p, .brief :is(p, li)) {
+html[dir="rtl"] :is(.card :is(h3, .short), .dtitle, .dshort, :is(.block, .bookbox) p, .brief :is(p, li)) {
   text-align: right;
 }
 /* what to do with it: in reach however far the page is scrolled */

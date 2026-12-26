@@ -134,6 +134,72 @@ for (const [code, { strings }] of languages) {
   ok(`${code}: every screen of a trip fits`, there && !bad.length, bad.join(" · "));
 }
 
+/* ---------- from right to left ---------- */
+{
+  await t.api(t.owner, "PATCH", "doc/places/tasca", {
+    name: "The invented tavern of the three grey cats",
+    book: true,
+    bookHow: "Call the day before",
+    open: { mon: [["17:00", "00:00"]] },
+  });
+  const R = await open(t, "ben", { ...PHONE, locale: "en-GB" });
+  await R.click("#hintx").catch(() => {});
+  await R.click("#menuBtn");
+  ok("the menu has the language by its own name", (await R.text("#langBtn")).trim() === "English");
+  await R.click("#langBtn");
+  ok(
+    "and leads straight to the choice",
+    await R.until(() => {
+      const at = document.activeElement;
+      const { top, bottom } = at.getBoundingClientRect();
+      return at.matches('.langsel [aria-pressed="true"]') && top > 0 && bottom < innerHeight;
+    }),
+  );
+  await R.click('#sheet .langsel button[lang="he"]');
+  await R.until(() => document.documentElement.dir === "rtl");
+  await R.toList();
+  const corners = await R.until(() => {
+    const [save, close] = ["#offBtn", "#offClose"].map((id) => document.querySelector(id));
+    if (!save || !close) return false;
+    const [a, b] = [save, close].map((x) => x.getBoundingClientRect());
+    const [right, left] = [save, close].map((x) => getComputedStyle(x));
+    return (
+      Math.abs(a.left - b.right) < 1 &&
+      [right.borderTopLeftRadius, left.borderTopRightRadius].every((r) => r === "0px") &&
+      [right.borderTopRightRadius, left.borderTopLeftRadius].every((r) => r !== "0px")
+    );
+  });
+  ok("the offline button and what closes it look like one, round at both ends", corners);
+  await R.openPlace("tasca");
+  /** Where some letters of a text stand: [left, right]. */
+  const at = (selector, from, to) =>
+    R.p.evaluate(
+      ([s, a, b]) => {
+        const walk = document.createTreeWalker(document.querySelector(s), NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        const text = walk.nextNode();
+        range.setStart(text, Number(a));
+        range.setEnd(text, Number(b));
+        const { left, right } = range.getBoundingClientRect();
+        return [left, right];
+      },
+      [selector, from, to],
+    );
+  await R.has(".pinname");
+  const edge = await R.p.evaluate(() => document.querySelector(".pinname").getBoundingClientRect().left);
+  ok("a long Latin name on the map keeps its beginning", (await at(".pinname", 0, 1))[0] >= edge);
+  const hours = "#sheet .week .range bdi";
+  ok("opening hours run from left to right", (await at(hours, 0, 5))[1] < (await at(hours, 6, 11))[0]);
+  const gap = await R.p.evaluate(() => {
+    const range = document.createRange();
+    const p = document.querySelector(".bookbox p");
+    range.selectNodeContents(p);
+    return p.getBoundingClientRect().right - range.getBoundingClientRect().right;
+  });
+  ok("English words about booking stand on the right, like the Hebrew ones", gap < 2, `${gap}`);
+  await R.ctx.close();
+}
+
 /* ---------- without a connection ---------- */
 {
   const [code, { strings }] = languages.at(-1);

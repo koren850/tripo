@@ -1,6 +1,19 @@
 // A new, empty trip works with no code changes, set up only through its connector: settings, a language, a place, then a
 // template, place fields, a dated stay and the map for trails.   test/local.sh new-trip
-import { BASE, addPerson, device, done, emptyTrip, invite, mapDrawn, must, ok, open, theHost } from "./helpers.mjs";
+import {
+  BASE,
+  addPerson,
+  device,
+  done,
+  emptyTrip,
+  invite,
+  mapDrawn,
+  must,
+  ok,
+  open,
+  press,
+  theHost,
+} from "./helpers.mjs";
 import { BRAND } from "../lib/brand.js";
 
 // made by the host with no settings at all
@@ -53,6 +66,16 @@ await D.click("#menuPeople");
 await D.has("#showCode");
 ok("somebody alone in a trip reads about nobody else", !(await D.texts(".people h3")).includes("The others"));
 ok("no language picker while the trip is English only", !(await D.count(".langsel")));
+{
+  const reads = await device({ locale: "he-IL" });
+  await press(reads, must(await t.api(t.owner, "POST", "people", { name: "Hila", role: "member" })).join);
+  await reads.click("#menuBtn");
+  ok("one language: none in the menu", !(await reads.count("#langBtn")));
+  await reads.click("#menuPeople");
+  ok("somebody with a browser in Hebrew reads that it can be added", await reads.says("#langHint", "עברית"));
+  await reads.ctx.close();
+  ok("nobody else does", !(await D.count("#langHint")));
+}
 await D.toList();
 const intro = await mcp("get_instructions");
 ok(
