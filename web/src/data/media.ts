@@ -43,10 +43,13 @@ async function encode(src: ImageBitmap | HTMLImageElement, max: number, quality:
   if (!blob) throw new Error("encode");
   return blob;
 }
-/** Send a photo; answers its id. Needs a connection. Error code: "offline", or the server's ("too_large", "quota"…). */
+/** Send a photo; answers its id. Needs a connection. Error code: "offline", "unreadable" (HEIC, in most browsers), or the
+ *  server's ("too_large", "quota"…). */
 export async function uploadPhoto(file: File): Promise<string> {
   if (!navigator.onLine) throw Object.assign(new Error("offline"), { code: "offline" });
-  const img = await decode(file); // decoded once, drawn twice (less memory on iPhones)
+  const img = await decode(file).catch(() => {
+    throw Object.assign(new Error("unreadable"), { code: "unreadable" });
+  }); // decoded once, drawn twice (less memory on iPhones)
   const full = await encode(img, 1600, 0.82);
   const small = await encode(img, 256, 0.75);
   if ("close" in img) img.close();

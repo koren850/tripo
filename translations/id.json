@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "Itu bukan JSON yang valid.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "Tautan itu tidak terbuka. Buka di browser dan salin alamat panjangnya, atau pakai “Pilih di peta”.",
   "That photo is too large": "Foto itu terlalu besar",
+  "The text was too long for this field: its end is missing.": "Teksnya terlalu panjang untuk kolom ini: bagian akhirnya terpotong.",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "Foto ini tidak bisa dibuka di sini. Coba JPEG atau PNG.",
   "That place isn’t on this map any more.": "Tempat itu sudah tidak ada di peta ini.",
   "That place was deleted on another phone, so your change wasn’t saved.": "Tempat itu dihapus di ponsel lain, jadi perubahan Anda tidak disimpan.",
   "That place was deleted on another phone.": "Tempat itu dihapus di ponsel lain.",

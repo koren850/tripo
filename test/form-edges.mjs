@@ -128,11 +128,15 @@ ok(
 await p.setInputFiles(photos, file("broken.jpg", Buffer.from("not a picture")));
 ok(
   "a broken photo is said, and the one before stays",
-  await A.says("#f-photo", "Upload failed"),
+  await A.says("#f-photo", "can’t be opened here"),
   await A.text("#f-photo"),
 );
 await p.setInputFiles(photos, file("IMG_1.HEIC", Buffer.from("....ftypheic"), "image/heic"));
-ok("a photo this browser can't read is said", await A.says("#f-photo", "Upload failed"), await A.text("#f-photo"));
+ok(
+  "a photo this browser can't read is said",
+  await A.says("#f-photo", "can’t be opened here"),
+  await A.text("#f-photo"),
+);
 // the first upload is slow, the second quick: the photo is the one that was chosen last
 let n = 0;
 let letGo = () => {};

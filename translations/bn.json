@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "এটি সঠিক JSON নয়।",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "লিংকটি খোলা যায়নি। ব্রাউজারে খুলে লম্বা ঠিকানাটি কপি করুন, অথবা “মানচিত্রে বেছে নিন” ব্যবহার করুন।",
   "That photo is too large": "ছবিটি বেশি বড়",
+  "The text was too long for this field: its end is missing.": "লেখাটি এই ঘরের জন্য বেশি বড় ছিল: শেষের অংশ নেই।",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "এই ছবিটি এখানে খোলা যাচ্ছে না। JPEG বা PNG দিয়ে চেষ্টা করুন।",
   "That place isn’t on this map any more.": "জায়গাটি আর এই মানচিত্রে নেই।",
   "That place was deleted on another phone, so your change wasn’t saved.": "জায়গাটি অন্য ফোনে মোছা হয়েছে, তাই আপনার পরিবর্তন সেভ হয়নি।",
   "That place was deleted on another phone.": "জায়গাটি অন্য ফোনে মোছা হয়েছে।",

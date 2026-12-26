@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "Toto nie je platný JSON.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "Odkaz sa nepodarilo otvoriť. Otvorte ho v prehliadači a skopírujte dlhú adresu alebo použite „Vybrať na mape“.",
   "That photo is too large": "Táto fotka je príliš veľká",
+  "The text was too long for this field: its end is missing.": "Text bol pre toto pole príliš dlhý: jeho koniec chýba.",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "Táto fotka sa tu nedá otvoriť. Skús JPEG alebo PNG.",
   "That place isn’t on this map any more.": "Toto miesto už na mape nie je.",
   "That place was deleted on another phone, so your change wasn’t saved.": "Toto miesto bolo odstránené v inom telefóne, preto sa vaša zmena neuložila.",
   "That place was deleted on another phone.": "Toto miesto bolo odstránené v inom telefóne.",

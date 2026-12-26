@@ -12,6 +12,7 @@ import { later, laterIsNow } from "./data/later";
 import { keepPhotos } from "./data/media";
 import { loadPrefs } from "./data/store";
 import { start } from "./data/sync";
+import { watchPastes } from "./lib/paste";
 import { setPhotoBase } from "./lib/places";
 import { setNameHere, tripTitle } from "./lib/trip";
 import { setMapTrip } from "./map/offline";
@@ -112,6 +113,7 @@ async function showTrip() {
       <App />
     </LastBoundary>,
   );
+  watchPastes();
   fetchMapCode();
   laterAfterMap();
   later(keepPhotos);

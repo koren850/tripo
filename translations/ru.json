@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "Это не корректный JSON.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "Ссылка не открылась. Откройте её в браузере и скопируйте длинный адрес или нажмите «Выбрать на карте».",
   "That photo is too large": "Фото слишком большое",
+  "The text was too long for this field: its end is missing.": "Текст слишком длинный для этого поля: его конец не поместился.",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "Это фото здесь не открывается. Попробуйте JPEG или PNG.",
   "That place isn’t on this map any more.": "Этого места на карте больше нет.",
   "That place was deleted on another phone, so your change wasn’t saved.": "Это место удалили на другом телефоне, поэтому изменение не сохранено.",
   "That place was deleted on another phone.": "Это место удалили на другом телефоне.",

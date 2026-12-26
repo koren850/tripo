@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "这不是有效的 JSON。",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "无法打开该链接。请在浏览器中打开并复制完整地址，或使用“在地图上选择”。",
   "That photo is too large": "该照片太大",
+  "The text was too long for this field: its end is missing.": "文本超出了此字段的长度：末尾部分缺失。",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "此处无法打开这张照片。请试试 JPEG 或 PNG。",
   "That place isn’t on this map any more.": "该地点已不在这张地图上。",
   "That place was deleted on another phone, so your change wasn’t saved.": "该地点已在另一部手机上删除，所以你的更改没有保存。",
   "That place was deleted on another phone.": "该地点已在另一部手机上删除。",

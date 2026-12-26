@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "Ce n’est pas du JSON valide.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "Ce lien ne s’est pas ouvert. Ouvrez-le dans un navigateur et copiez l’adresse longue, ou utilisez « Choisir sur la carte ».",
   "That photo is too large": "Cette photo est trop grande",
+  "The text was too long for this field: its end is missing.": "Le texte était trop long pour ce champ : il manque la fin.",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "Impossible d’ouvrir cette photo ici. Essaie en JPEG ou PNG.",
   "That place isn’t on this map any more.": "Ce lieu n’est plus sur cette carte.",
   "That place was deleted on another phone, so your change wasn’t saved.": "Ce lieu a été supprimé sur un autre téléphone : votre modification n’a pas été enregistrée.",
   "That place was deleted on another phone.": "Ce lieu a été supprimé sur un autre téléphone.",

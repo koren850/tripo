@@ -1,6 +1,6 @@
 // A place's page where it was easy to lose something or to be told something wrong: the links of a stay, a question left
 // open, a booking without its tick, opening hours that were changed by hand.   test/local.sh place-edges
-import { docs, done, emptyTrip, more, must, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { docs, done, emptyTrip, more, must, ok, open, openMapPanel, sampleTrip, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const put = async (id, d) =>
@@ -158,5 +158,25 @@ await W.click("#f-cats input");
 await W.click('#f button[type="submit"]');
 const island = await until(async () => (await docs(world, "places")).find((x) => x.data.name === "Edge Island"), 5000);
 ok("a pin put beyond the date line is saved where it stands", island?.data.lng < -160, JSON.stringify(island));
+
+/* ---------- more pasted than a field takes, and the box of the offline map on a wide screen ---------- */
+const L = await open(t, "anna", { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+await openMapPanel(L);
+await L.p.evaluate(() => (location.hash = "#place/e-two"));
+await L.says(".dtitle", "Edge Two");
+ok("a place that is opened closes the box of the offline map", await L.gone("#offPanel", 3000));
+await L.click("#noteEdit");
+await L.has("#noteText");
+const paste = (letters) =>
+  L.p.evaluate((n) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "a".repeat(n));
+    const field = /** @type {any} */ (document.querySelector("#noteText"));
+    field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
+  }, letters);
+await paste(100);
+ok("a text that fits is pasted without a word", !(await L.toasted("too long", 500)));
+await paste(9000);
+ok("one that doesn't fit is said to be cut", await L.toasted("too long", 3000));
 
 await done();

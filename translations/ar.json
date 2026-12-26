@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "ذلك ليس JSON صالحًا.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "لم يُفتح ذلك الرابط. افتحه في متصفح وانسخ العنوان الطويل، أو استخدم “اختر على الخريطة”.",
   "That photo is too large": "تلك الصورة كبيرة جدًا",
+  "The text was too long for this field: its end is missing.": "كان النص أطول من أن يتسع له هذا الحقل: نهايته ناقصة.",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "لا يمكن فتح هذه الصورة هنا. جرّب JPEG أو PNG.",
   "That place isn’t on this map any more.": "لم يعد ذلك المكان على هذه الخريطة.",
   "That place was deleted on another phone, so your change wasn’t saved.": "حُذف ذلك المكان على هاتف آخر، لذلك لم يُحفظ تغييرك.",
   "That place was deleted on another phone.": "حُذف ذلك المكان على هاتف آخر.",

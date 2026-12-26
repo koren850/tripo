@@ -270,7 +270,7 @@ ok(
   (await until(async () => (await bareNow()).imgs?.length === 1)) && (await shows(E, PAGE, 2)),
 );
 await E.p.setInputFiles("#photoFile", { name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no picture") });
-ok("a file that is no photo: said there", await E.says("#addPhotoMsg", "Upload failed"));
+ok("a file that is no photo: said there", await E.says("#addPhotoMsg", "can’t be opened here"));
 await E.ctx.setOffline(true);
 await E.click("#addPhoto");
 ok("no connection: said plainly", await E.says("#addPhotoMsg", "You’re offline. Add the photo later."));

@@ -26,6 +26,7 @@ const NOTHING: Said = { text: "" };
 /** Why a photo didn't arrive, in words. */
 export function photoProblem(code?: string): Said {
   if (code === "too_large") return { text: t("That photo is too large"), failed: true };
+  if (code === "unreadable") return { text: t("This photo can’t be opened here. Try a JPEG or PNG."), failed: true };
   if (code === "offline") return { text: t("You’re offline. Add the photo later."), failed: true };
   if (code === "quota")
     return {

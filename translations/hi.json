@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "वह मान्य JSON नहीं है।",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "वह लिंक नहीं खुला। उसे ब्राउज़र में खोलकर लंबा पता कॉपी करें, या “नक्शे पर चुनें” का उपयोग करें।",
   "That photo is too large": "वह फ़ोटो बहुत बड़ी है",
+  "The text was too long for this field: its end is missing.": "टेक्स्ट इस फ़ील्ड के लिए बहुत लंबा था: उसका आखिरी हिस्सा छूट गया।",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "यह फ़ोटो यहाँ नहीं खुल सकती। JPEG या PNG आज़माएँ।",
   "That place isn’t on this map any more.": "वह जगह अब इस नक्शे पर नहीं है।",
   "That place was deleted on another phone, so your change wasn’t saved.": "वह जगह किसी दूसरे फ़ोन पर हटा दी गई, इसलिए आपका बदलाव सेव नहीं हुआ।",
   "That place was deleted on another phone.": "वह जगह किसी दूसरे फ़ोन पर हटा दी गई।",

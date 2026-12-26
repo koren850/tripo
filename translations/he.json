@@ -1073,6 +1073,8 @@
   "That isn’t valid JSON.": "זה לא JSON תקין.",
   "That link didn’t open. Open it in a browser and copy the long address, or use “Pick on the map”.": "הקישור לא נפתח. פתחו אותו בדפדפן והעתיקו את הכתובת הארוכה, או השתמשו ב״בחירה על המפה״.",
   "That photo is too large": "התמונה הזאת גדולה מדי",
+  "The text was too long for this field: its end is missing.": "הטקסט היה ארוך מדי לשדה הזה: הסוף שלו חסר.",
+  "This photo can’t be opened here. Try a JPEG or PNG.": "אי אפשר לפתוח כאן את התמונה הזאת. כדאי לנסות JPEG או PNG.",
   "That place isn’t on this map any more.": "המקום הזה כבר לא על המפה.",
   "That place was deleted on another phone, so your change wasn’t saved.": "המקום הזה נמחק בטלפון אחר, ולכן השינוי שלכם לא נשמר.",
   "That place was deleted on another phone.": "המקום הזה נמחק בטלפון אחר.",
