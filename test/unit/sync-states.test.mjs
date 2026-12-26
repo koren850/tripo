@@ -435,6 +435,27 @@ test("a tab that hasn't heard that the trip was replaced doesn't put its older c
   assert.equal(again.place("cafe").notes, "two");
 });
 
+test("two tabs: a place is brought back, but the answer is lost: it stays on both screens, and a note doesn't clash with it", async () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const { w, anna, tab } = await setup(seed);
+    const place = tab.place("cafe");
+    tab.app.db.deletePlace("cafe");
+    await w.run(20_000);
+    const second = anna.open();
+    await w.run(20_000);
+    for (const s of w.sockets) s.cut = true; // so only the tabs themselves can tell each other
+    anna.loseNext = 1; // the server does it, and is asked again after that
+    tab.app.db.undoDelete("cafe", place);
+    await w.run(100);
+    while (waiting(anna).length) await w.run(1);
+    await w.run(50);
+    assert.ok(tab.place("cafe") && second.place("cafe"), `seed ${seed}`);
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(10_000);
+    assert.deepEqual([w.docs()["places/cafe"].notes, refused(anna)], ["typed", []]);
+  }
+});
+
 test("a trip archived, or a role taken away, for a moment only: an edit is refused only while the phone itself knows of it", async () => {
   const off = {
     archive: ({ w }) => w.status("archived"),

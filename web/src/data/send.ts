@@ -160,6 +160,7 @@ async function nothingToRestore(op: Op, why: "back" | "never") {
   await pull();
   const now = docOf(op.col, op.id);
   await persistDoc(op.col, op.id);
+  tellTabs(now ?? null);
   await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
 }
 /** What to send for an edit; or how it ended, when there is nothing to send. */
