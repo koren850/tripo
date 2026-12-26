@@ -32,8 +32,18 @@ const {
 const { pageIn } = await import("../../web/src/ui/add/link.ts");
 const { firstProblem, inputOf, slipIn } = await import("../../web/src/ui/add/check.ts");
 const { catFromName, fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
-const { changedConfig, fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
-  await import("../../web/src/ui/admin/categoryDraft.ts");
+const {
+  changedConfig,
+  firstOptions,
+  fromConfig,
+  newCategory,
+  newField,
+  newFilter,
+  newOption,
+  newSub,
+  toConfig,
+  usedKeys,
+} = await import("../../web/src/ui/admin/categoryDraft.ts");
 
 const FIELDS = [
   { key: "km", label: "Distance", type: "number" },
@@ -447,4 +457,16 @@ test("what is added gets a key that nothing uses, also not a place whose categor
   const choice = { key: "x1", label: "", type: "choice", options: [["a", ""]] };
   assert.deepEqual(newOption(choice, used), ["o3_2", ""]);
   assert.equal(newFilter([]).key, "f1");
+});
+
+test("a new choice field, with the options it starts with and one more, is taken by the server", () => {
+  const none = usedKeys([]);
+  const draft = fromConfig({});
+  const field = { ...newField([], none), label: "Level", type: "choice", options: firstOptions() };
+  field.options.push(newOption(field, none));
+  field.options.forEach((option, i) => (option[1] = ["Easy", "Middle", "Hard"][i]));
+  draft.fields.push(field);
+  const saved = changedConfig(draft, {});
+  assert.equal(saved.fields[0].options.length, 3);
+  assert.equal(checkTripConfig(saved), null);
 });

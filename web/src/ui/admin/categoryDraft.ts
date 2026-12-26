@@ -129,6 +129,11 @@ export function newField(fields: TripField[], used: UsedKeys): TripField {
   const taken = new Set([...fields.map((f) => f.key), ...used.fields]);
   return { key: freeKey(`x${taken.size + 1}`, taken), label: "", type: "number" };
 }
+/** The options a field starts with when it becomes a choice. (A key has at least two characters: KEY in lib/trip-config.js.) */
+export const firstOptions = (): [string, string][] => [
+  ["o1", ""],
+  ["o2", ""],
+];
 /** An option to add to a choice field. */
 export function newOption(field: TripField, used: UsedKeys): [string, string] {
   const taken = new Set([...(field.options || []).map(([key]) => key), ...(used.options[field.key] || [])]);
