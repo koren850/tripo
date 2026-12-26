@@ -598,3 +598,37 @@ test("place search (no network: fetch is replaced)", async () => {
     globalThis.fetch = real;
   }
 });
+
+test("a list of one text is not a text: a key that is missing, and a time in a list, are refused", () => {
+  const label = "Distance";
+  const emoji = "🌊";
+  for (const config of [
+    { fields: [{ label, type: "number" }] },
+    { fields: [{ key: ["km"], label, type: "number" }] },
+    {
+      fields: [
+        {
+          key: "km",
+          label,
+          type: "choice",
+          options: [
+            ["easy", "Easy"],
+            [null, "Hard"],
+          ],
+        },
+      ],
+    },
+    { filters: [{ emoji, label, tags: ["sea"] }] },
+    { filters: [{ key: "sea", emoji, label, field: { eq: true } }] },
+    { categories: { food: { subs: [[null, "Local"]] } } },
+    { tz: ["Europe/Lisbon"] },
+  ])
+    bad(S.checkWrite("trip", "config", "set", config), /invalid_config/);
+  // the app would split it, and end with an error on every phone
+  for (const open of [{ mon: [[["09:00"], "12:00"]] }, { except: { "2027-04-12": [["09:00", ["12:00"]]] } }]) {
+    bad(S.checkWrite("places", "a", "set", { name: "A", open }), /open/);
+    const { body } = S.checkWrite("places", "a", "restore", { name: "A", open: { tue: [], ...open } });
+    assert.deepEqual(body.open.tue, []);
+    assert.equal(JSON.stringify(body.open).includes("09:00"), false);
+  }
+});
