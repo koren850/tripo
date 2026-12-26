@@ -1,6 +1,6 @@
 // A place's page where it was easy to lose something or to be told something wrong: the links of a stay, a question left
 // open, a booking without its tick, opening hours that were changed by hand.   test/local.sh place-edges
-import { done, more, must, ok, open, sampleTrip } from "./helpers.mjs";
+import { docs, done, emptyTrip, more, must, ok, open, sampleTrip, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const put = async (id, d) =>
@@ -138,5 +138,25 @@ ok(
   await A.text("#f"),
 );
 await p.unroute("**/api/upload");
+
+/* ---------- beyond the date line ---------- */
+const world = await emptyTrip({ name: "World", owner: "Me" });
+const W = await open(world, "owner", {
+  cards: 0,
+  viewport: { width: 1600, height: 900 },
+  isMobile: false,
+  hasTouch: false,
+});
+await W.until(() => !!(/** @type {any} */ (window).__map));
+await W.click("#addBtn");
+await W.click("#f-pick");
+await W.has("#pinHere");
+await W.p.evaluate(() => /** @type {any} */ (window).__map.setView([-17, 190], 4, { animate: false }));
+await W.click("#pinHere");
+await W.p.fill("#f-name", "Edge Island");
+await W.click("#f-cats input");
+await W.click('#f button[type="submit"]');
+const island = await until(async () => (await docs(world, "places")).find((x) => x.data.name === "Edge Island"), 5000);
+ok("a pin put beyond the date line is saved where it stands", island?.data.lng < -160, JSON.stringify(island));
 
 await done();

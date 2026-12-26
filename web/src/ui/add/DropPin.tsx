@@ -30,6 +30,9 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
   const done = useRef({ onDone, onCancel });
   done.current = { onDone, onCancel };
   useBackStep(true, onCancel);
+  /** The chosen point. The map goes on beyond the date line, where a longitude would be more than 180. */
+  const take = ({ lat, lng }: At) =>
+    done.current.onDone({ lat, lng: Math.abs(lng) > 180 ? L.latLng(lat, lng).wrap().lng : lng });
   /** Where the crosshair stands, from the map's top left corner. */
   const crosshair = () => {
     const box = cross.current?.getBoundingClientRect();
@@ -40,8 +43,7 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
   const middle = () => {
     const spot = crosshair();
     if (!spot) return;
-    const { lat, lng } = theMap()!.containerPointToLatLng(spot);
-    done.current.onDone({ lat, lng });
+    take(theMap()!.containerPointToLatLng(spot));
   };
   useEffect(() => {
     const map = theMap();
@@ -50,7 +52,7 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
     const wasClosed = s.view === "form" && heightBeforeForm(s) === 0;
     const free = () => middleAbove(wasClosed ? 0 : visFor(1, innerHeight, 0));
     const looked = map?.containerPointToLatLng(free());
-    useApp.setState({ snap: 0, picking: (p) => done.current.onDone({ lat: p.lat, lng: p.lng }) });
+    useApp.setState({ snap: 0, picking: take });
     let aimed = free();
     const aim = () => {
       aimed = crosshair() ?? free();
