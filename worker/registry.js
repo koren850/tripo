@@ -100,11 +100,22 @@ export class Registry extends DurableObject {
     return /** @type {any} */ (row) || null;
   }
   /**
-   * Note a trip's new name.
-   * @param {string} id @param {string} name
+   * Note a trip's new name, and how it looks.
+   * @param {string} id @param {string} name @param {Parameters<Registry["setLook"]>[1]} look
    */
-  setName(id, name) {
+  setName(id, name, look) {
     this.db.run("UPDATE trips SET name = ?2 WHERE id = ?1 AND name != ?2", id, name);
+    this.setLook(id, look);
+  }
+  /**
+   * Note how a trip looks now: its city, dates, colour, kind and titles. They are kept with its numbers.
+   * @param {string} id @param {ReturnType<typeof import("./trip/numbers.js").lookOf>} look
+   */
+  setLook(id, look) {
+    const row = this.db.all("SELECT numbers FROM trips WHERE id = ?", id)[0];
+    if (!row) return;
+    const numbers = JSON.stringify({ ...JSON.parse(String(row.numbers ?? "{}")), ...look });
+    if (numbers !== row.numbers) this.db.run("UPDATE trips SET numbers = ? WHERE id = ?", numbers, id);
   }
   /**
    * Note whether a trip is active, archived or deleted.
@@ -117,14 +128,14 @@ export class Registry extends DurableObject {
    * What a trip says about itself once a day: it puts right a message that got lost. One that is not on the list (its
    * host deleted it in the moment it was made) comes back on it; one in the trash doesn't, it will be erased.
    * @param {string} id
-   * @param {{name?: string, city?: string, start?: string, status: string, deletedAt: number | null}} o
+   * @param {{name?: string, city?: string, start?: string, status: string, deletedAt: number | null, look: Parameters<Registry["setLook"]>[1]}} o
    */
-  report(id, { name, city, start, status, deletedAt }) {
+  report(id, { name, city, start, status, deletedAt, look }) {
     if (!this.trip(id) && status !== "deleted")
       this.add({ id, slug: this.freeSlug(city || name, start), name: name || "", now: Date.now() });
     const trip = this.trip(id);
     if (!trip) return;
-    if (name) this.setName(id, name);
+    if (name) this.setName(id, name, look);
     if (trip.status !== status || trip.deleted_at !== deletedAt) this.setStatus(id, status, deletedAt);
   }
   /**

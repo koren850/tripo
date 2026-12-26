@@ -62,10 +62,17 @@ const NAME_LINE = /^(\s*"name":\s*")([^"]*)(")/m;
 const SITE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /** Ask for the name and write it into wrangler.jsonc. Passkeys belong to the address it becomes a part of, so it has to be
- *  right before the first one is made. Not asked: without a terminal, and when the name was changed already. */
+ *  right before the first one is made. Not asked: without a terminal, and when the name was changed already. That one is
+ *  said again, with how to change it: once there are passkeys it is too late. */
 async function chooseName() {
   const config = readFileSync(CONFIG_FILE, "utf8");
-  if (!process.stdin.isTTY || NAME_LINE.exec(config)?.[2] !== DEFAULT_NAME) return;
+  const chosen = NAME_LINE.exec(config)?.[2];
+  if (chosen !== DEFAULT_NAME) {
+    console.log(`The name of your site is "${chosen}": it becomes part of its address, and passkeys belong to the address.
+Another one? Press Ctrl+C, change "name" in wrangler.jsonc, and run npm run setup again.\n`);
+    return;
+  }
+  if (!process.stdin.isTTY) return;
   console.log(
     "The name becomes part of your site's address. Choose one you will keep: passkeys belong to the address.",
   );

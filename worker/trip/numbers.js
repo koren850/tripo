@@ -16,7 +16,6 @@ const MOST_LANGUAGES = 40; // of a title: a trip can have as many as fit into it
  */
 export function numbersOf(db, now) {
   const one = (sql, ...values) => /** @type {any} */ (db.all(sql, ...values)[0]);
-  const { city, start, end, color, preset, local } = /** @type {any} */ (read(db, "trip", "config")?.data || {});
   const people = one(
     `SELECT COALESCE(SUM(role != 'assistant'), 0) people, COALESCE(SUM(role = 'assistant'), 0) assistants,
        COALESCE(SUM(role = 'owner' AND id IN (SELECT person_id FROM passkeys)), 0) owners
@@ -41,12 +40,7 @@ export function numbersOf(db, now) {
   );
   const photos = one("SELECT COUNT(*) n FROM blobs WHERE id NOT LIKE '%-s'"); // (…-s: the small copy of one)
   return {
-    city,
-    start,
-    end,
-    color,
-    preset,
-    local: titlesOf(local),
+    ...lookOf(read(db, "trip", "config")?.data || {}),
     people: Number(people.people),
     assistants: Number(people.assistants),
     owners: Number(people.owners), // with a passkey: they can manage the trip
@@ -64,6 +58,15 @@ export function numbersOf(db, now) {
   };
 }
 
+/** How the trip looks in a list: its city, dates, colour, kind and titles. @param {any} config its settings */
+export const lookOf = ({ city, start, end, color, preset, local }) => ({
+  city,
+  start,
+  end,
+  color,
+  preset,
+  local: titlesOf(local),
+});
 /** The trip's title and city in its other languages, and nothing else of what is translated. */
 function titlesOf(local) {
   if (!local) return undefined;

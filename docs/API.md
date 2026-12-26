@@ -76,7 +76,7 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `GET /api/host/log` | host | `?kind=access` or `trips`, `trip=<id>`, `q`, `before=<id of a row>` → `{log: [{id, at, action, detail, trip_id}], more}`: 50 rows, the newest first |
 | `GET /api/host/overview` | host | `{trips: {<id>: numbers}, waiting, passkeys, devices}`. [The numbers](CONTRACTS.md#what-the-host-sees-of-all-trips) of all trips. `waiting`: how many trips are still to be asked; ask again while it isn't 0 |
 | `GET /api/trips/:id` | host | `{trip, addresses, numbers, people: [{id, name, role, devices, active_at, passkey, will_own}]}`. `addresses`: old ones that still lead to it. `will_own`: becomes an owner by creating a passkey. `people` is `null` for a deleted trip, and when the trip can't be reached: then `numbers` are the last known ones |
-| `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at}]}` |
+| `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at, city, start, end, color, preset, local}]}`. From `city` on: as the trip last said it ([the numbers](CONTRACTS.md#what-the-host-sees-of-all-trips)) |
 | `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. [Repeating it](#making-a-trip-twice) is safe |
 | `PATCH /api/trips/:id` | host | `{status: "active"}` or `{status: "archived"}` → `{ok, status}`. `active` also brings back a deleted trip; 410 when it is being erased already |
 | `DELETE /api/trips/:id` | host, fresh | Deletes a trip. It can be brought back for 30 days |

@@ -162,7 +162,13 @@ async function open() {
       </LastBoundary>,
     );
   } else if (found === "not_found") root.render(<GetIn reason="trip" />);
-  else if (found === "trip_deleted") root.render(<Door title={t("This trip was deleted")} />);
+  else if (found === "trip_deleted")
+    root.render(
+      <Door
+        title={t("This trip was deleted")}
+        text={t("The site’s admin removed it, and this device’s copy is gone too.")}
+      />,
+    );
   else
     root.render(
       <Door

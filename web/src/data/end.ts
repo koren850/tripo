@@ -78,7 +78,7 @@ export async function leftTrip() {
  *  may be brought back (deleted-trips.ts). Other trips on this phone are not touched. */
 export async function tripDeleted() {
   if (memory.over) return;
-  stop({ deleted: true, error: t("This trip was deleted") });
+  stop({ deleted: true, gone: nameHere(), error: t("This trip was deleted") });
   await clearCopy().catch(() => {});
   await wipeDeleted(HERE.id);
 }

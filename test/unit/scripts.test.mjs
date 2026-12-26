@@ -256,6 +256,8 @@ test("npm run setup asks for the site's name in a terminal, and writes it down w
   const later = run("");
   assert.equal(later.status, 0, later.stderr);
   assert.ok(!isAsked(later), "a name that was chosen stays");
+  assert.match(later.stdout, /The name of your site is "1st-trips"/, "and is said again");
+  assert.match(later.stdout, /change "name" in wrangler\.jsonc/, "with how to change it");
 });
 test("everything that explains the setup secret says that it works once", () => {
   const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");

@@ -37,6 +37,9 @@ await Y.p.goto(`${BASE}/${two.slug}/`);
 await Y.loaded();
 await X.live();
 await Y.live();
+await Y.openPlace("tasca");
+ok("with two trips on a phone, the way back from a place says which one it is", await Y.says("#back", "Second trip"));
+await Y.toList();
 ok(
   "both trips are open, each with its own places and name",
   /Tasca Exemplo/.test(await X.text('[data-id="tasca"]')) &&

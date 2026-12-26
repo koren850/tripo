@@ -359,6 +359,14 @@ ok(
 );
 await H.click('.adminnav a[href="/#host/trips"]');
 ok(
+  "a trip that was just joined isn't said to be empty",
+  await H.until(
+    (id) => /active just now/.test(document.querySelector(`.adminpart [data-trip="${id}"]`)?.textContent),
+    J.id,
+  ),
+  await H.text(`.adminpart ${card(J.id)}`),
+);
+ok(
   "its list has every trip, also the deleted ones, and Back goes to the overview",
   (await H.has(`.adminpart ${card(one.id)}`)) &&
     (await H.p.goBack(), await H.has(".figures")) &&
@@ -1163,6 +1171,12 @@ must(await (await freshHost()).call("DELETE", `/api/trips/${emptyAt.id}`));
 ok(
   "a trip that is deleted closes on the open phone, with a way home",
   await H.has('.signedout a[href="/#trips"]', 30_000),
+);
+ok(
+  "it says which one, and who does that",
+  /^“.+” is deleted$/.test((await H.text(".signedout h1")) || "") &&
+    (await H.says(".signedout", "The site’s admin removed it")),
+  await H.text(".signedout"),
 );
 await H.p.goto(`${BASE}/`);
 await H.has(".tcard .tmore");

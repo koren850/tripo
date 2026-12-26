@@ -1,5 +1,6 @@
 // The browser's side of passkeys: from the server's options to an answer it can check, both as JSON. Written out by hand,
 // because PublicKeyCredential.parseCreationOptionsFromJSON() and toJSON() are missing in iPhones before iOS 18.4.
+import { t } from "../../i18n";
 import { Problem } from "./api";
 
 type Descriptor = { type: "public-key"; id: string };
@@ -27,8 +28,9 @@ const list = (l: Descriptor[]) => l.map((d) => ({ ...d, id: bytes(d.id) }));
 /** Whether this browser knows passkeys. */
 export const canUsePasskeys = () => typeof PublicKeyCredential === "function" && !!navigator.credentials;
 
-/** Ask the browser. Call it from a press of a button: Safari refuses otherwise. */
-async function ask(work: () => Promise<Credential | null>): Promise<PublicKeyCredential> {
+/** Ask the browser. Call it from a press of a button: Safari refuses otherwise. cancelled: what to say when nothing comes
+ *  of it, where that isn't what why() in api.ts says. */
+async function ask(work: () => Promise<Credential | null>, cancelled?: string): Promise<PublicKeyCredential> {
   if (!canUsePasskeys()) throw new Problem("no_passkeys");
   try {
     const c = await work();
@@ -39,7 +41,7 @@ async function ask(work: () => Promise<Credential | null>): Promise<PublicKeyCre
     if (name === "NotSupportedError" || name === "SecurityError") throw new Problem("no_passkeys");
     if (name !== "NotAllowedError" && name !== "AbortError") throw e;
   }
-  throw new Problem("cancelled");
+  throw new Problem("cancelled", cancelled);
 }
 const answer = (c: PublicKeyCredential, response: Record<string, unknown>) => ({
   id: c.id,
@@ -52,15 +54,17 @@ const answer = (c: PublicKeyCredential, response: Record<string, unknown>) => ({
 
 /** The browser makes a passkey. → what the server checks. */
 export async function createKey(o: CreateOptions) {
-  const c = await ask(() =>
-    navigator.credentials.create({
-      publicKey: {
-        ...o,
-        challenge: bytes(o.challenge),
-        user: { ...o.user, id: bytes(o.user.id) },
-        excludeCredentials: list(o.excludeCredentials),
-      },
-    }),
+  const c = await ask(
+    () =>
+      navigator.credentials.create({
+        publicKey: {
+          ...o,
+          challenge: bytes(o.challenge),
+          user: { ...o.user, id: bytes(o.user.id) },
+          excludeCredentials: list(o.excludeCredentials),
+        },
+      }),
+    t("No passkey was created: it was cancelled, or this device has no screen lock."),
   );
   const r = c.response as AuthenticatorAttestationResponse;
   return answer(c, {

@@ -45,8 +45,14 @@ export const adminApi = {
   signOutOthers: () => call("DELETE", "/api/host/sessions"),
 };
 
-/** The trips in numbers. answer: null until the first one came; trips that weren't asked yet are missing in it. */
-export type Overview = { answer: Answer | null; failed: string | null; load: () => void };
+/** The trips in numbers. answer: null until the first one came; trips that weren't asked yet are missing in it. heard: takes
+ *  what a trip has just told the page about it, so that the lists say the same. */
+export type Overview = {
+  answer: Answer | null;
+  failed: string | null;
+  load: () => void;
+  heard: (id: string, numbers: MaybeNumbers) => void;
+};
 /** Asks at once, and again while the server still has trips to ask. tick: another value asks again. */
 export function useOverview(tick: unknown): Overview {
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -74,5 +80,10 @@ export function useOverview(tick: unknown): Overview {
     };
   }, [load, tick]);
   useOnline(load);
-  return { answer, failed, load };
+  const heard = useCallback(
+    (id: string, numbers: MaybeNumbers) =>
+      setAnswer((was) => was && { ...was, trips: { ...was.trips, [id]: numbers } }),
+    [],
+  );
+  return { answer, failed, load, heard };
 }

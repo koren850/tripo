@@ -299,8 +299,45 @@ ok("and Back leads to the card of that one", await until(async () => (await focu
 await press("/");
 await D.until(() => document.activeElement?.id === "tq");
 await press("ArrowDown");
-ok("not from a field", await D.p.evaluate(() => document.activeElement?.id === "tq"));
+ok("from the search they lead to the first card", (await focused()) === ids[0], await focused());
+const inSearch = () => D.p.evaluate(() => document.activeElement?.id === "tq");
+await press("/");
+await D.until(() => document.activeElement?.id === "tq");
+await D.p.keyboard.type("nothing is called this");
+await press("Enter");
+ok("Enter goes on typing when nothing was found", await inSearch());
+await D.p.fill("#tq", one || "");
+await press("Enter");
+ok("else it goes to the first of what was found", (await focused()) === ids[0], await focused());
 await press("Escape");
+const isClosed = () => D.until(() => !document.querySelector(".searching") && document.activeElement?.id === "sOpen");
+ok("Escape there closes the search, and its button has the focus", await isClosed());
+await press("/");
+await D.p.keyboard.type("a");
+await D.p.focus("#chips .chip");
+await press("Escape");
+ok("and so it does on a chip", await isClosed());
+
+// The first stop of the Tab key leads past the map and the chips.
+await D.p.evaluate(() => {
+  const first = document.body.insertBefore(document.createElement("button"), document.body.firstChild);
+  first.focus();
+  first.remove();
+});
+const focusedId = () => D.p.evaluate(() => document.activeElement?.id);
+await press("Tab");
+ok("the first stop of the Tab key is the way to the list", (await focusedId()) === "skip", await focusedId());
+await press("Tab");
+ok("the next is the map", (await focusedId()) === "map", await focusedId());
+await press("Shift+Tab");
+await press("Enter");
+ok(
+  "it leads to the list's heading",
+  await D.until(() => document.activeElement?.id === "listTitle"),
+  await focusedId(),
+);
+await press("Tab");
+ok("and on to the menu", (await focusedId()) === "menuBtn", await focusedId());
 await D.p.focus("#sortNear");
 await press("ArrowDown");
 ok(

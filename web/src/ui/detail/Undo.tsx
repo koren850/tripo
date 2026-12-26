@@ -38,6 +38,7 @@ export function UndoBar() {
       onBlur={() => setHeld(false)}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          e.preventDefault(); // (it closes one thing at a time)
           useApp.setState({ undo: null });
           toHeading();
         }

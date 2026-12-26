@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { why } from "../people/api";
 import type { Host } from "../people";
-import { loadTrips, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
+import { loadTrips, lookOf, site, tripsHere, type HomeTrip, type SiteTrip } from "./api";
 import { isStranger, knowsDays, recall } from "./remembered";
 import { byDate } from "./when";
 
@@ -24,7 +24,8 @@ function listsOf(onPhone: HomeTrip[], onSite: SiteTrip[] | null) {
   const byId = new Map<string, HomeItem>(onPhone.filter((trip) => !trip.visiting).map((trip) => [trip.id, trip]));
   for (const trip of onSite || []) {
     const mine = byId.get(trip.id);
-    const elsewhere = { ...visits.get(trip.id), ...trip, elsewhere: true }; // (of a visit more is known than its name)
+    const visit = visits.get(trip.id); // (says more, and how the trip looks now)
+    const elsewhere = { ...visit, ...trip, ...lookOf(visit ?? trip), elsewhere: true };
     byId.set(trip.id, mine && trip.status !== "deleted" ? withSite(mine, trip) : elsewhere);
   }
   const all = [...byId.values()];
