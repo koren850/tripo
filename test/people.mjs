@@ -16,8 +16,7 @@ const named = async (n) => (await list()).find((p) => p.name === n);
 /** Open the People screen, and (row) someone's part of it. */
 const people = async (d) => {
   await d.toList();
-  await d.click("#tripBtn2");
-  await d.click("#peopleBtn");
+  await d.click("#menuPeople");
   await d.has(".people");
 };
 const row = (d, name) =>
@@ -112,6 +111,48 @@ ok(
     (await asVera("POST", "people", { name: "Sneaky", role: "editor" })).status() === 403 &&
     (await asVera("GET", "invites")).status() === 403,
 );
+
+// What she reads about herself, on top of People.
+await V.toList();
+await V.click("#menuPeople");
+await V.has(".you");
+ok(
+  "People begins with you: what you may do in plain words, and who can change your name",
+  (await V.p.evaluate(() => document.querySelector(".people").firstElementChild.className)) === "you" &&
+    /^You\s*Vera\s*Can only view\s*You can look at everything, but not change it\. To change your name, ask an owner\./.test(
+      await V.text(".you"),
+    ),
+  await V.text(".you"),
+);
+ok(
+  "with another phone, and signing out; and the others without her",
+  (await V.count(".you #showCode")) === 1 &&
+    (await V.count(".you #leaveTrip")) === 1 &&
+    (await V.has(".people > .prow")) &&
+    !(await V.texts(".people > .prow bdi")).includes("Vera"),
+);
+/** How far each row's name is from its middle. */
+const offCentre = (d) =>
+  d.p.evaluate(() =>
+    [...document.querySelectorAll(".people .prow.ptop")].map((row) => {
+      const [first, ...rest] = [row, ...row.children].map((x) => x.getBoundingClientRect());
+      const top = Math.min(...rest.map((r) => r.top));
+      const bottom = Math.max(...rest.map((r) => r.bottom));
+      return Math.abs((top + bottom - first.top - first.bottom) / 2);
+    }),
+  );
+ok(
+  "names stand in the middle of their rows",
+  (await offCentre(V)).every((off) => off < 1),
+  (await offCentre(V)).join(),
+);
+await V.toList();
+// Nothing written: no empty page in the menu of who can't write it.
+const info = (await get(t, "trip", "brief")).data.text;
+must(await t.api(t.owner, "PATCH", "doc/trip/brief", { text: "" }));
+ok("no Trip info for a viewer while it is empty", await V.gone("#tripBtn2"));
+must(await t.api(t.owner, "PATCH", "doc/trip/brief", { text: info || "Trams are slow." }));
+ok("it is there as soon as something is written", await V.has("#tripBtn2"));
 
 // A member: marks done, writes notes, adds nothing.
 const M = await open(t, "mia");
@@ -247,7 +288,10 @@ ok(
   await A.p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) || ""),
 );
 ok("someone who is removed is out on every device", (await isOut(V, 15_000)) && (await isOut(F, 15_000)));
-ok("and reads that the owner can invite them again", /no longer have access/.test((await V.text(".getin h1")) || ""));
+ok(
+  "and reads that the owner can invite them again",
+  /^You’re no longer in “.+”$/.test((await V.text(".getin h1")) || ""),
+);
 ok(
   "the history shows it, and nothing about her devices any more",
   must(await t.api(t.owner, "GET", "activity?kind=access&limit=50")).some(
@@ -257,6 +301,34 @@ ok(
       (e) => e.name === "Vera" && e.changes.device,
     ),
 );
+// A large group: the first few, a search, and a button for all.
+const long = "Maximiliane-Alexandra Oberwiesenthaler";
+for (const name of [...Array.from({ length: 13 }, (_, i) => `Guest ${String.fromCharCode(65 + i)}`), long])
+  must(await t.api(t.owner, "POST", "people", { name, role: "viewer" }));
+await A.p.reload();
+await A.loaded();
+await people(A);
+await A.has("#allPeople");
+ok("of a large group only the first are shown", (await A.count(".people > .prow")) === 8);
+await A.p.fill("#findPerson", "maxim");
+ok("a name is found among all of them", await A.until(() => document.querySelectorAll(".people > .prow").length === 1));
+await A.p.fill("#findPerson", "nobody");
+ok("and nobody of that name says so", await A.says(".people [role=status]", "nobody"));
+await A.p.fill("#findPerson", "");
+await A.click("#allPeople");
+ok("or all are shown", await A.until(() => document.querySelectorAll(".people > .prow").length > 13));
+await people(G);
+await G.click("#allPeople");
+ok(
+  "a long name too stands in the middle of its row, inside it",
+  (await G.until((x) => document.querySelector(".people").textContent.includes(x), long)) &&
+    (await offCentre(G)).every((off) => off < 1) &&
+    (await G.p.evaluate(() =>
+      [...document.querySelectorAll(".people .prow")].every((x) => x.scrollWidth <= x.clientWidth + 1),
+    )),
+);
+await G.toList();
+
 ok("an owner can't remove themselves", (await t.api(t.owner, "DELETE", "people/anna")).status === 400);
 
 // A device that doesn't say what it is (the owner's here signed in without a browser) has its name in the app's language.

@@ -2,12 +2,12 @@
 // single element instead of ~180. Which places get a full pin where many lie close together is worked out in declutter.ts,
 // how a pin looks in sprites.ts.
 import L from "leaflet";
-import { still } from "../lib/layout";
+import { fadeIn } from "../lib/motion";
 import { catOf } from "../lib/places";
 import { arrange, hit, nearer, type Mark, type Spot, type Taken } from "./declutter";
 import { FAR_BELOW } from "./markers";
 import type { Fixed, MapParts, Pin } from "./parts";
-import { BIG, DONE_GREY, SMALL, drawDot, palette, sprite } from "./sprites";
+import { BIG, DONE_GREY, SMALL, drawDot, palette, sprite, type PinLook } from "./sprites";
 
 /** What the rest of the map may ask of the canvas. */
 export type PinLayer = {
@@ -67,37 +67,31 @@ function fitCanvas(canvas: HTMLCanvasElement, size: L.Point, ratio: number) {
 
 /** How everything is drawn in one go. repaint: asks for another one, when a pin's picture is ready. */
 type Style = { small: boolean; colors: ReturnType<typeof palette>; repaint: () => void };
-/** Draws one pin or dot, whose middle is at x, y. */
-function drawMark(ctx: CanvasRenderingContext2D, { place }: Pin, mark: Mark, x: number, y: number, style: Style) {
-  const { gold, byCategory } = style.colors;
+/** What a place looks like here. */
+function lookOf({ place }: Pin, { small, colors }: Style): PinLook {
   const cat = catOf(place.cat);
   // Done: still there, but small and grey, so what's left to do stands out.
   const done = !!place.done;
-  const must = !!place.must && !done;
-  const color = done ? DONE_GREY : byCategory[cat];
+  const color = done ? DONE_GREY : colors.byCategory[cat];
+  return { cat, small: small || done, must: !!place.must && !done, color, gold: colors.gold };
+}
+/** Draws one pin or dot, whose middle is at x, y. */
+function drawMark(ctx: CanvasRenderingContext2D, pin: Pin, mark: Mark, x: number, y: number, style: Style) {
+  const look = lookOf(pin, style);
+  const { must, color, gold } = look;
+  const done = !!pin.place.done;
   ctx.globalAlpha = done ? 0.8 : 1;
   if (mark.dot) {
     drawDot(ctx, x, y, mark.r, color, must ? gold : "#fff");
     return;
   }
-  const { image, size, ready } = sprite({ cat, small: style.small || done, must, color, gold }, style.repaint);
+  const { image, size, ready } = sprite(look, style.repaint);
   if (ready) ctx.drawImage(image, Math.round(x - size / 2), Math.round(y - size / 2), size, size);
 }
 
-/** How Leaflet moves everything else while the map goes to another zoom (.leaflet-zoom-anim in its styles). */
-const ZOOM_MS = 250;
-/** Its timing, cubic-bezier(0, 0, 0.25, 1): how much of the way is done after this part of the time. */
-function wayDone(time: number) {
-  if (time >= 1) return 1;
-  let from = 0;
-  let to = 1;
-  for (let i = 0; i < 20; i++) {
-    const u = (from + to) / 2;
-    if (0.75 * (1 - u) * u * u + u ** 3 < time) from = u;
-    else to = u;
-  }
-  return (3 - 2 * from) * from * from;
-}
+/** At the start all pins and dots come together, once every picture is there: a dot that is alone for a moment looks like a
+ *  place without a pin. But never later than this: one that can't be made must not hide the others. */
+const PICTURES_MS = 1000;
 
 /** Puts the canvas on the map. */
 export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
@@ -106,6 +100,19 @@ export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
   /** While the zoom changes, pins and dots stay as they were and keep their size, and only their places move: stretching
    *  the canvas, as Leaflet does, blows them up. at: where a place is on the canvas now. */
   let moving: { made: Made; at: (i: number) => L.Point } | null = null;
+  let shown = false;
+  let waitsSince = 0;
+  /** Whether they may show. The first time each picture that is needed is asked for. */
+  const mayShow = ({ pins, marks }: Made, style: Style, canvas: HTMLElement) => {
+    if (shown || !pins.length) return true;
+    if (!waitsSince) setTimeout(style.repaint, PICTURES_MS);
+    waitsSince ||= performance.now();
+    const wanted = pins.filter((_, i) => !marks[i].dot).map((pin) => sprite(lookOf(pin, style), style.repaint));
+    if (wanted.some(({ ready }) => !ready) && performance.now() - waitsSince < PICTURES_MS) return false;
+    shown = true;
+    fadeIn(canvas);
+    return true;
+  };
 
   // Leaflet's own canvas layer, for its place on the map and its moving with it. It has none of Leaflet's shapes on it.
   const Layer = (L.Canvas as any).extend({
@@ -114,13 +121,8 @@ export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
       (L.Canvas.prototype as any).onAdd.call(this);
       this._container.style.pointerEvents = "none";
     },
-    onRemove(this: any) {
-      cancelAnimationFrame(this._zoomFrame);
-      (L.Canvas.prototype as any).onRemove.call(this);
-    },
-    // Two fingers: where the map is at this moment.
+    // Two fingers, or a glide (glide.ts): where the map is at this moment.
     _onZoom(this: any) {
-      if (this._map._animatingZoom) return;
       const made = moving?.made ?? this._before;
       if (!made) return;
       const origin = map.getPixelOrigin();
@@ -128,26 +130,7 @@ export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
       moving = { made, at: (i) => L.point(made.spots[i].x * grown, made.spots[i].y * grown).subtract(origin) };
       this.paint();
     },
-    // A button, a double tap or a filter: the same way in the same time as the map under them.
-    _onAnimZoom(this: any, { center, zoom }: { center: L.LatLng; zoom: number }) {
-      const made: Made = moving?.made ?? work();
-      const from = made.spots.map((spot, i) => moving?.at(i) ?? L.point(spot.x, spot.y).subtract(map.getPixelOrigin()));
-      const origin = (map as any)._getNewPixelOrigin(center, zoom);
-      const grown = map.getZoomScale(zoom, made.zoom);
-      const to = made.spots.map(({ x, y }) => L.point(x * grown, y * grown).subtract(origin));
-      const start = performance.now();
-      const step = () => {
-        const done = still() ? 1 : wayDone((performance.now() - start) / ZOOM_MS);
-        moving = { made, at: (i) => from[i].add(to[i].subtract(from[i]).multiplyBy(done)) };
-        this.paint();
-        this._zoomFrame = requestAnimationFrame(step);
-      };
-      cancelAnimationFrame(this._zoomFrame);
-      step();
-    },
     _update(this: any) {
-      if (this._map._animatingZoom && this._bounds) return;
-      cancelAnimationFrame(this._zoomFrame);
       moving = null;
       (L.Renderer.prototype as any)._update.call(this);
       L.DomUtil.setPosition(this._container, this._bounds.min);
@@ -168,6 +151,7 @@ export function addPinLayer(map: L.Map, parts: MapParts): PinLayer {
         colors: palette(),
         repaint: () => this.paintSoon(),
       };
+      if (!mayShow(made, style, canvas)) return;
       const origin = map.getPixelOrigin();
       const all = made.marks;
       const draw = (dots: boolean) => {

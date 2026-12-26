@@ -67,7 +67,7 @@ const body = (used) => `
   <p id="first" hidden>Your passkey works. Now make your first trip. Each trip has a passkey of its own, so you are asked to create one more.</p>
   <ul id="trips"></ul>
   <a id="newTrip" class="go" href="/#new">New trip</a>
-  <a class="all" href="/">All your trips</a>
+  <a class="all" href="/">Your trips</a>
   <details>
     <summary>If the app itself does not open</summary>
     <form id="new">

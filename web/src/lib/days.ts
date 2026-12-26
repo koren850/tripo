@@ -38,6 +38,13 @@ export function stayOn(places: Map<string, Place>, me: string | null, day: strin
 
 /** "Monday, 12 April", in the person's language. */
 export const longDay = (day: string) => `${dayName(day, locale())}, ${niceDate(day)}`;
+/** "11 Dec", and with the year when that is not this one. */
+export const shortDay = (day: string, today: string) => {
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric";
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year, timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+};
 /** A day as two short lines, like a calendar has it: "Mon", "12". */
 export const dayTile = (day: string): [weekday: string, date: string] => {
   const at = new Date(`${day}T00:00:00Z`);

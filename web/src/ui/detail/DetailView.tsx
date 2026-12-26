@@ -7,7 +7,6 @@ import {
   subName,
   forWho,
   byAssistant,
-  gmapsUrl,
   isStay,
   linksOf,
   niceDate,
@@ -18,7 +17,7 @@ import {
 } from "../../lib/places";
 import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
-import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
+import { useMayEdit, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
 import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -31,10 +30,12 @@ import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
 import { Gallery } from "./Gallery";
 import { Names } from "./Names";
+import { Notes } from "./Notes";
 import { HoursBlock, OpenNow } from "./Open";
-import { Address, EditRow, TextBlock } from "./parts";
+import { Address, EditRow, ReviewsLink, TextBlock } from "./parts";
 import { RatingCrowd } from "./RatingCrowd";
 import { StayBody } from "./StayBody";
+import { Words } from "./Words";
 
 /** Whether the name in the page has scrolled out of sight. */
 function useTitleGone(id: string | null) {
@@ -62,7 +63,7 @@ export function DetailHead() {
   const id = useApp((s) => s.sel);
   const place = useApp((s) => s.places.get(s.sel || ""));
   const there = !!place;
-  const canNote = useMayNote();
+  const canEdit = useMayEdit();
   const me = useMyId();
   const titleGone = useTitleGone(there ? id : null);
   const wide = useWide();
@@ -74,7 +75,7 @@ export function DetailHead() {
           <bdi>{isStay(place) ? stayLabel(place, me) : field(place, "name")}</bdi>
         </span>
       )}
-      {there && canNote && (
+      {there && canEdit && (
         <button className="btn editbtn" id="edit" onClick={() => useApp.getState().openForm(id)}>
           <Icon n="edit" size={16} /> {t("Edit")}
         </button>
@@ -147,14 +148,12 @@ export function DetailBody() {
           {field(p, "note") || t("Not everything about this place is confirmed.")}
         </div>
       )}
-      <Gallery key={id} p={p} name={name} onAdd={canEdit ? () => useApp.getState().openForm(id) : undefined} />
-      <div className="row under">
-        {group && canEdit && <Wish id={id} p={p} cls="btn" />}
-        <a className="btn" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer">
-          <Icon n="map" size={18} />
-          Google Maps
-        </a>
-      </div>
+      <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
+      {group && canEdit && (
+        <div className="row under">
+          <Wish id={id} p={p} cls="btn" />
+        </div>
+      )}
       <div className="meta tight">
         <VegBadge p={p} />
         {suits.length > 0 && (
@@ -175,7 +174,7 @@ export function DetailBody() {
       <RatingCrowd p={p} />
       <VegLine p={p} />
       {p.tips && <TextBlock title={t("Tips")} text={field(p, "tips")} />}
-      {p.notes && <TextBlock title={group ? t("Our notes") : t("My notes")} text={field(p, "notes")} />}
+      <Notes key={`notes ${id}`} id={id} p={p} />
       {p.about && <TextBlock title={t("About")} text={field(p, "about")} />}
       {p.why && (
         <TextBlock title={t("Why go")} text={field(p, "why")}>
@@ -184,7 +183,7 @@ export function DetailBody() {
           )}
         </TextBlock>
       )}
-      <Address p={p} />
+      <Address p={p}>{typeof p.rating !== "number" && <ReviewsLink p={p} />}</Address>
       <Links p={p} />
       <Keywords p={p} />
       <Sources p={p} />
@@ -202,7 +201,7 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
       <h3>
         <Icon n={p.booked ? "check" : "calendar"} size={18} /> {p.booked ? t("Booked") : t("Book before we go")}
       </h3>
-      {p.bookHow && <p>{field(p, "bookHow")}</p>}
+      {p.bookHow && <Words text={field(p, "bookHow")} />}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">
         {bookUrl && (

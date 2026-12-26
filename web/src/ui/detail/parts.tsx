@@ -2,25 +2,36 @@
 import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
-import { byAssistant, type Place } from "../../lib/places";
+import { byAssistant, gmapsUrl, type Place } from "../../lib/places";
 import { isVisitor, nameOf, useGroup } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
 import { Icon, named } from "../icons";
 import { removePlace } from "./remove";
+import { Words } from "./Words";
 
 /** A text under a heading, and what else belongs to it. */
 export const TextBlock = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => (
   <div className="block">
     <h3>{title}</h3>
-    <p>{text}</p>
+    <Words text={text} />
     {children}
   </div>
 );
 
-/** The address. */
-export function Address({ p }: { p: Place }) {
+/** The place in Google Maps: for its reviews, so it stands with the rating or the address. */
+export function ReviewsLink({ p }: { p: Place }) {
   const t = useT();
-  if (!p.address) return null;
+  return (
+    <a className="reviews" id="gmaps" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer">
+      {t("Reviews on Google Maps")} ↗
+    </a>
+  );
+}
+
+/** The address. children: what else belongs to it, also without one. */
+export function Address({ p, children }: { p: Place; children?: ReactNode }) {
+  const t = useT();
+  if (!p.address) return children ? <div className="block">{children}</div> : null;
   return (
     <div className="block">
       <h3>{t("Address")}</h3>
@@ -42,6 +53,7 @@ export function Address({ p }: { p: Place }) {
           <Icon n="copy" size={16} />
         </button>
       </div>
+      {children}
     </div>
   );
 }

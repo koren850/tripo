@@ -63,7 +63,7 @@ const A = await open(t, "anna", PHONE);
 await rest(A);
 await A.p.evaluate(() => /** @type {any} */ (window).__map.setZoom(13.5, { animate: false }));
 await A.p.evaluate(click, '[data-id="tasca"]');
-await A.until(() => !!(/** @type {any} */ (window).__map._animatingZoom));
+await A.until(() => /** @type {any} */ (window).__map.getZoom() !== 13.5);
 await A.p.evaluate(() => {
   location.hash = "#place/pastelaria";
 });
@@ -206,7 +206,7 @@ const label = () =>
   });
 await G.has(".meetpin");
 const english = await label();
-await G.click("#tripBtn2");
+await G.click("#menuPeople");
 await G.clickText(".langsel button", /^Русский$/);
 await G.until(() => document.documentElement.lang === "ru");
 ok(

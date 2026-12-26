@@ -77,7 +77,7 @@ ok(
 
 // Anna switches language; it is saved to the person, so her other devices follow
 const saves = (lang) => until(async () => (await K.api("GET", "docs?since=999999999")).body.lang === lang);
-await K.click("#tripBtn2");
+await K.click("#menuPeople");
 await K.clickText(".langsel button", /^Slovenčina$/);
 ok("a language switch applies at once", await K.until(() => document.documentElement.lang === "sk"));
 ok("the language that was chosen is saved to the person", await saves("sk"));

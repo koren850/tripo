@@ -62,7 +62,7 @@ export function ThisDevice({ tripId, me, onLeft }: { tripId: string; me: Me; onL
   }, [code]);
   const owner = me.role === "owner" || me.passkey === "confirm";
   return (
-    <section className="pblock" aria-label={t("This device")}>
+    <section className="thisdevice" aria-label={t("This device")}>
       <h3>{t("Add a phone")}</h3>
       {code ? (
         <CodeBox code={code} name={me.name} owner={owner} onClose={() => setCode(null)} />

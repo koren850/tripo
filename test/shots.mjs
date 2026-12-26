@@ -2,7 +2,7 @@
 //   test/local.sh shots   → test/shots/*.png (never committed), or the folder in SHOTS
 // The map in them is the tests' stand-in (test/stubs.mjs: half water, one street per tile), not a real one.
 import { mkdirSync } from "node:fs";
-import { BASE, device, done, mapDrawn, ok, open, sampleTrip, sleep } from "./helpers.mjs";
+import { BASE, device, done, mapDrawn, ok, open, openMapPanel, sampleTrip, sleep } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const dir = process.env.SHOTS || "test/shots";
@@ -29,7 +29,8 @@ async function shots(tag, options) {
   await D.toList();
   await D.click("#tripBtn2");
   await shot("04-trip-info");
-  await D.click("#peopleBtn");
+  await D.toList();
+  await D.click("#menuPeople");
   await D.has(".prow");
   await shot("05-people");
   await D.p.locator(".phead", { hasText: "Ben" }).click();
@@ -56,7 +57,7 @@ async function shots(tag, options) {
   await shot("11-search");
   await D.p.fill("#tq", "");
   await D.loaded();
-  await D.click("#offBtn");
+  await openMapPanel(D);
   await D.has("#offPanel");
   await shot("12-save-the-map");
   await D.ctx.close();

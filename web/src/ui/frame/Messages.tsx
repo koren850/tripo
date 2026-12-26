@@ -50,6 +50,12 @@ function place() {
   set("--savebar", saveBar());
   set("--keyboard", keyboard());
   set("--undo", undo && undo + GAP);
+  // One that has just come is where it belongs at once; only from then on it moves there.
+  requestAnimationFrame(() => {
+    for (const el of [one("#toast"), one(".undobar")]) {
+      if (el?.offsetHeight) el.classList.add("rides"); // (asking for its height puts it there first)
+    }
+  });
 }
 
 function Toast({ text }: { text: string }) {
@@ -77,7 +83,7 @@ export function Messages() {
   return (
     // always there, so that a new message is read out
     <div id="messages" role="status">
-      {text && <Toast text={text} />}
+      {text && <Toast key={text} text={text} />}
     </div>
   );
 }

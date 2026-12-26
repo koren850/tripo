@@ -7,7 +7,7 @@ import { unreadable, type Values } from "./formValues";
 /** The fields for a day or a time. */
 export type DateField = Slip["at"];
 /** What is wrong, and in which field. "unreadable": one of the trip's own fields (by its key) that isn't a number, or
- *  "bookurl", which isn't a link. */
+ *  "bookurl" or "link-<n>", which isn't a link. */
 export type Problem =
   | { field: "name" | "cat"; why: "missing" }
   | { field: DateField; why: Slip["why"] }
@@ -35,7 +35,7 @@ export function firstProblem(now: Values, opened: Values, role: string, half: Da
 
 /** The id of the field that a problem is about. */
 export const inputOf = ({ field, why }: Problem) =>
-  why === "unreadable" && field !== "bookurl" ? `f-x-${field}` : `f-${field}`;
+  why === "unreadable" && !/^(bookurl|link-\d+)$/.test(field) ? `f-x-${field}` : `f-${field}`;
 
 /** The problem, if it is about one of these dates or times. */
 export function slipIn(problem: Problem | null, ...fields: DateField[]): Slip | null {

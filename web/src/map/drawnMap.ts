@@ -52,7 +52,9 @@ export function startDrawnMap(map: L.Map, onMissing: (missing: boolean) => void)
 
   const load = async (tries = 0) => {
     try {
-      if (!canDraw()) throw new Error("no WebGL 2"); // (before fetching a megabyte for nothing)
+      const drawable = canDraw();
+      useSavedMap.setState({ drawable });
+      if (!drawable) throw new Error("no WebGL 2"); // (before fetching a megabyte for nothing)
       const { addBaseMap } = await import("./base");
       if (stopped) return;
       base = addBaseMap(map, currentLook());

@@ -5,17 +5,20 @@ import { useEffect, useRef } from "react";
 import type L from "leaflet";
 import { filterCount, useApp } from "../data/store";
 import { stayOn } from "../lib/days";
-import { edges, still, useOnItsSide, useWide } from "../lib/layout";
+import { edges, isWide, useOnItsSide, useWide } from "../lib/layout";
 import { letGo, useLoc } from "../lib/locate";
 import { linkedPlace } from "../lib/placelink";
 import { HOME, hasPos, hasStart, type Place } from "../lib/places";
-import { TRIP } from "../lib/trip";
+import { TRIP, inArea } from "../lib/trip";
 import { useVisible, type Row } from "../lib/visible";
+import { SHOW_ALL, useFurtherAway } from "./FurtherAway";
 import { firstLook } from "./firstlook";
+import { headedFor } from "./glide";
 import type { MapParts } from "./parts";
 import { forgetPalette } from "./sprites";
 import { staysNear } from "./stays";
-import { STREETS, centreFor, freeMiddle, go, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
+import { lookAtStart } from "./useLeafletMap";
+import { STREETS, centreFor, freeMiddle, go, isWorld, lookAt, lookAtAll, minZoomFor, pinAt } from "./view";
 
 /** Centres the open place, or the open meeting point, above the drawer; a place again, as close as it is, when the screen is turned, and when the list goes
  *  beside the map or back under it. */
@@ -64,12 +67,32 @@ function lookAround(map: L.Map, rows: Row[], stay: Place | null | undefined, atO
     min: minZoomFor(TRIP),
     max: 15, // with the streets around it
   });
-  if (look) go(map, centreFor(map, look, look.zoom, freeMiddle(free)), look.zoom, atOnce);
+  if (!look) return;
+  const centre = centreFor(map, look, look.zoom, freeMiddle(free));
+  go(map, centre, look.zoom, atOnce);
+  useFurtherAway.setState({ ids: leftOut(map, rows, centre, look.zoom) });
 }
+
+/** The places that are off the screen when the map looks there. (One outside of the trip's area is on no view of it.) */
+function leftOut(map: L.Map, rows: Row[], centre: L.LatLng, zoom: number) {
+  const { left, bottom } = edges();
+  const size = map.getSize();
+  const corner = map.project(centre, zoom).subtract(size.divideBy(2));
+  const start = isWide() ? left : 0;
+  const end = size.y - (isWide() ? 0 : bottom - BUTTONS);
+  return rows.flatMap(([id, place]) => {
+    if (!hasPos(place) || !inArea(place.lat, place.lng)) return [];
+    const { x, y } = map.project([place.lat, place.lng], zoom).subtract(corner);
+    return x >= start && x <= size.x && y >= 0 && y <= end ? [] : [id];
+  });
+}
+/** The room for the buttons above the drawer, in what edges() gives for its bottom. */
+const BUTTONS = 84;
 
 /** Shows all of these places, where distances start, and the stays among them, which show whatever the filters say. Of an
  *  open day: where one sleeps that night, which may be another town than today's. */
 function showAll(map: L.Map, rows: Row[], places: Map<string, Place>, homeId: string | null) {
+  useFurtherAway.setState({ ids: [] });
   const { filters, meId } = useApp.getState();
   const pins = rows.flatMap(([, place]) => (hasPos(place) ? [pinAt(place)] : []));
   if (!pins.length) return;
@@ -85,11 +108,13 @@ const BY_HAND = ["wheel", "touchmove", "dblclick", "keydown"];
 /** The keys that move it (Enter opens a house or a meeting point, and Tab goes on to the next). */
 const MOVING_KEY = /^(Arrow|[-+=_]$)/;
 
-/** How the map was when the list was left. moves: parts.moves then. places: the trip's places then. */
-type Left = { center: L.LatLng; zoom: number; moves: number; places: Map<string, Place> };
+/** How the map was when the list was left. moves: parts.moves then. places: the trip's places then.
+ *  away: those that "N places further away" spoke of, when a search has taken it off the map. */
+type Left = { center: L.LatLng; zoom: number; moves: number; places: Map<string, Place>; away?: string[] };
 /** Someone who comes back and opens the next place so soon meets the map still on its way: it is as good as there. */
 const ON_ITS_WAY_MS = 800;
-/** Back on the list, the map is where it was before a place (or anything else) was opened, unless the person has moved it
+/** Back on the list, the map is where it was before a place (or anything else) was opened, and after a search where it was
+ *  before that, unless the person has moved it
  *  since, or the list shows other places now. firstLook: the look at the places that a place opened by a link came before;
  *  it answers whether it was still to come. */
 function useLookAgain(parts: MapParts, firstLook: () => boolean) {
@@ -97,29 +122,50 @@ function useLookAgain(parts: MapParts, firstLook: () => boolean) {
   later.current = firstLook;
   useEffect(() => {
     let left: Left | null = null;
+    /** The map before the search was opened, while it is. fitTick: the category and the filters then. */
+    let beforeSearch: (Left & { fitTick: number }) | null = null;
     let backAt = -Infinity;
     let frame = 0;
     const leave = (places: Map<string, Place>) => {
       const { map, moves } = parts;
       const same = left?.moves === moves && performance.now() - backAt < ON_ITS_WAY_MS;
-      left = same ? { ...left!, places } : { center: map.getCenter(), zoom: map.getZoom(), moves, places };
+      left = same ? { ...left!, places } : { ...headedFor(map), moves, places };
     };
     const comeBack = (sel: string | null) => {
       if (later.current() || !left || left.moves !== parts.moves) return;
       if (useLoc.getState().centred) return; // it follows the phone
       if (sel && !left.places.has(sel)) return; // a new place: it stays in sight
       backAt = performance.now();
-      const { center, zoom } = left;
+      const { center, zoom, away } = left;
       const { map } = parts;
       let asked = false; // whatever led back wants to show something itself ("Show them on the map")
       const other = () => (asked = true);
       map.once("movestart", other);
       frame = requestAnimationFrame(() => {
         map.off("movestart", other);
-        if (!asked) go(map, center, zoom);
+        if (asked) return;
+        go(map, center, zoom);
+        if (away) useFurtherAway.setState({ ids: away });
       });
     };
+    /** What the search showed is over: back to where the map was, or a place that is still open leads back there later. */
+    const searchOver = (s: ReturnType<typeof useApp.getState>) => {
+      const was = beforeSearch;
+      beforeSearch = null;
+      if (!was || was.moves !== parts.moves || was.fitTick !== s.fitTick || useLoc.getState().centred) return;
+      if (s.view !== "list") left = was;
+      else {
+        const now = headedFor(parts.map);
+        if (!was.center.equals(now.center) || was.zoom !== now.zoom) go(parts.map, was.center, was.zoom);
+        useFurtherAway.setState({ ids: was.away ?? [] });
+      }
+    };
     const stop = useApp.subscribe((s, was) => {
+      if (s.searching && !was.searching && s.loaded) {
+        const { map, moves } = parts;
+        const now = { ...headedFor(map), moves, places: s.places, away: useFurtherAway.getState().ids };
+        beforeSearch = { ...((s.view !== "list" && left) || now), fitTick: s.fitTick };
+      } else if (!s.searching && was.searching) searchOver(s);
       if (s.view === was.view || (s.view !== "list" && was.view !== "list")) return;
       cancelAnimationFrame(frame);
       if (was.view === "list") leave(was.places);
@@ -162,6 +208,38 @@ export function useShowPlaces(parts: MapParts) {
     for (const event of BY_HAND) box.addEventListener(event, byHand, { passive: true });
     return () => {
       for (const event of BY_HAND) box.removeEventListener(event, byHand);
+    };
+  }, []);
+  // The pill "4 places further away" was pressed: all of them, as asked for as by a finger.
+  const everyPlace = useRef(() => {});
+  everyPlace.current = () => {
+    letGo();
+    parts.moves++;
+    parts.movedByHand = true;
+    showAll(parts.map, rows, places, homeId);
+  };
+  useEffect(() => {
+    const all = () => everyPlace.current();
+    addEventListener(SHOW_ALL, all);
+    return () => removeEventListener(SHOW_ALL, all);
+  }, []);
+  // It goes also when the person has found them alone.
+  useEffect(() => {
+    const { map } = parts;
+    const look = () => {
+      const { ids } = useFurtherAway.getState();
+      if (!ids.length) return;
+      const { places } = useApp.getState();
+      const view = map.getBounds();
+      const seen = ids.every((id) => {
+        const place = places.get(id);
+        return !hasPos(place) || view.contains([place.lat, place.lng]);
+      });
+      if (seen) useFurtherAway.setState({ ids: [] });
+    };
+    map.on("moveend", look);
+    return () => {
+      map.off("moveend", look);
     };
   }, []);
   const looked = useRef(false);
@@ -229,8 +307,7 @@ export function useFlyTo(parts: MapParts) {
       useApp.setState({ snap: 1 });
       const { map } = parts;
       const zoom = Math.max(map.getZoom(), STREETS);
-      if (still()) lookAt(map, spot, zoom);
-      else map.flyTo(centreFor(map, spot, zoom), zoom);
+      lookAt(map, spot, zoom);
     };
     addEventListener("map:fly", fly);
     return () => removeEventListener("map:fly", fly);
@@ -253,7 +330,7 @@ export function useTripArea(parts: MapParts) {
     if (area === shown.current) return;
     shown.current = area;
     const noPlaces = ![...useApp.getState().places.values()].some(hasPos);
-    if (noPlaces && !parts.movedByHand) map.setView([trip.center.lat, trip.center.lng], startZoom(trip));
+    if (noPlaces && !parts.movedByHand) lookAtStart(map, trip);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area]);
 }

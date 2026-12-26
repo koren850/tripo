@@ -88,8 +88,7 @@ ok(
   "the open apps go on",
   (await Promise.all([A, B, E].map(same))).every(Boolean) && (await A.live()) && (await B.live()) && (await E.live()),
 );
-await A.click("#tripBtn2");
-await A.click("#peopleBtn");
+await A.click("#menuPeople");
 ok(
   "a screen not opened before opens, from the version the phone has",
   (await A.has(".prow")) && (await same(A)) && (await code(A)) === old,

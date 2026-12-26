@@ -24,6 +24,8 @@ const UNWRITTEN = "0-"; // sorts before the notes of new edits
 type Unwritten = [string, Op | null][];
 let hasUnwritten = false; // whether localStorage has such records of this tab
 let allIsKept = true; // everything here outlives the app: it is in the database or in localStorage
+/** Whether closing the app now would lose nothing. (The person is told when it would: `unkept` in store.ts.) */
+export const isKept = () => allIsKept;
 /** Keep what the database still refuses: always all of it, in one record. */
 export function keepUnwritten(unwritten: ReadonlyMap<string, Op | null>) {
   allIsKept = true;

@@ -42,7 +42,16 @@ ok(
   await D.p.title(),
 );
 await D.click("#tripBtn2");
-await D.has("#peopleBtn");
+ok(
+  "Trip info with nothing in it: its owner reads what belongs there, and there is no history yet",
+  (await D.says("#briefView", "Write down what everyone needs")) &&
+    (await D.count("#briefEdit.primary")) === 1 &&
+    (await D.count("#briefView ~ .row button")) === 1,
+);
+await D.toList();
+await D.click("#menuPeople");
+await D.has("#showCode");
+ok("somebody alone in a trip reads about nobody else", !(await D.texts(".people h3")).includes("The others"));
 ok("no language picker while the trip is English only", !(await D.count(".langsel")));
 await D.toList();
 const intro = await mcp("get_instructions");
@@ -126,9 +135,9 @@ ok(
     return c && Math.abs(c.lat - 38.71) < 0.1 && Math.abs(c.lng + 9.14) < 0.15;
   })) && (await mapDrawn(D, 60_000)),
 );
-await D.click("#tripBtn2");
+await D.click("#menuPeople");
 await D.has(".langsel");
-ok("Trip info offers the trip's languages", (await D.texts(".langsel button")).join() === "English,Italiano");
+ok("People offers the trip's languages", (await D.texts(".langsel button")).join() === "English,Italiano");
 
 // 4. Italian
 await D.clickText(".langsel button", /Italiano/);

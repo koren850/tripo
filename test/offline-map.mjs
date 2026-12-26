@@ -1,7 +1,18 @@
 // The map without a connection: saved only when the person asks, drawn from the phone's own copy, removed on request, and
 // the list works even if there is no map at all.   test/local.sh offline-map
 import { OFFLINE } from "../lib/geo.js";
-import { done, mapDrawn, ok, open, sampleTrip, saveMap, savedMapFiles, sleep, until } from "./helpers.mjs";
+import {
+  done,
+  mapDrawn,
+  ok,
+  open,
+  openMapPanel,
+  sampleTrip,
+  saveMap,
+  savedMapFiles,
+  sleep,
+  until,
+} from "./helpers.mjs";
 
 const t = await sampleTrip();
 const K = await open(t, "anna", { worker: true });
@@ -32,7 +43,7 @@ ok("looking at the map saves nothing", !(await kept()).length);
 
 // Only what the browser had asked for so far, then the save.
 const before = K.outside.tiles.length;
-await K.click("#offBtn");
+await openMapPanel(K);
 await K.has("#offPanel");
 ok("the panel's title has the focus", await K.until(() => document.activeElement?.id === "offTitle"));
 ok(
@@ -75,8 +86,8 @@ ok(
 );
 await K.p.keyboard.press("Escape");
 ok(
-  "Escape closes the panel also then, and its button has the focus",
-  (await K.gone("#offPanel", 3000)) && (await K.until(() => document.activeElement?.id === "offBtn")),
+  "Escape closes the panel also then; its button is gone with it, so the focus is on the menu, where the panel is now",
+  (await K.gone("#offPanel, #offBtn", 3000)) && (await K.until(() => document.activeElement?.id === "menuBtn")),
 );
 const files = await kept();
 const asked = K.outside.tiles.slice(before);
@@ -118,7 +129,7 @@ await K.p.evaluate(() => {
     return r;
   };
 });
-await K.click("#offBtn");
+await openMapPanel(K);
 await K.click("#mapRemove");
 ok("removed on request", (await until(async () => !(await kept()).length)) && (await K.has("#mapSave")));
 await sleep(1500);
@@ -131,7 +142,7 @@ await K.ctx.close();
 
 // A browser without a service worker (inside another app): the page itself could not open without a connection.
 const N = await open(t, "mia");
-await N.click("#offBtn");
+await openMapPanel(N);
 ok(
   "a browser that can't open the app offline says so, and offers no save",
   (await N.says("#offPanel", "can’t open the trip without a connection")) && (await N.gone("#mapSave")),
@@ -140,7 +151,7 @@ ok(
 await N.ctx.close();
 // An iPhone in the browser: the app on its home screen has a store of its own.
 const I = await open(t, "ben", { model: "iPhone 15", worker: true });
-await I.click("#offBtn");
+await openMapPanel(I);
 ok("on an iPhone in the browser: first the home screen", await I.says("#offPanel", "home screen"));
 await I.ctx.close();
 

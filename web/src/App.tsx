@@ -14,6 +14,7 @@ import { Tripo } from "./ui/Tripo";
 import { BackBtn } from "./ui/detail/BackBtn";
 import { DetailBody, DetailHead } from "./ui/detail/DetailView";
 import { Fab } from "./ui/list/Fab";
+import { useArrows } from "./ui/list/arrows";
 import { ListBody, ListHead } from "./ui/list/ListView";
 import { TopBar } from "./ui/list/TopBar";
 import { UndoBar } from "./ui/detail/Undo";
@@ -144,7 +145,7 @@ function useScreenLink() {
       const { openAdmin, openPeople, setView } = useApp.getState();
       const screens: Record<string, () => void> = {
         "#settings": () => openAdmin(),
-        "#people": () => openPeople("list"),
+        "#people": () => openPeople(),
         "#history": () => setView("activity"),
       };
       const open = own(screens, location.hash);
@@ -203,6 +204,7 @@ export default function App() {
   usePlaceLink();
   useScreenLink();
   useScreensAhead();
+  useArrows(visible.rows);
 
   if (over)
     return (

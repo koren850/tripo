@@ -26,7 +26,7 @@ function openings(times, sessionStorage) {
     };
     run({
       sessionStorage,
-      location: { href: "/", reload: () => byItself++ },
+      location: { href: "/", pathname: "/", reload: () => byItself++ },
       document: { getElementById: (id) => (id === "root" ? root : null), createElement: element, body: {} },
       addEventListener: (type, listener) => (listeners[type] = listener),
       setTimeout: (run) => run(),
@@ -57,6 +57,7 @@ function openedIn(browser, words) {
   const part = { firstChild: words, insertBefore: (text, before) => said.push([text.textContent, before]) };
   const heard = {};
   const page = {
+    location: { pathname: "/" },
     document: {
       getElementById: (id) => (id === "root" || (words && id === "before-app") ? part : null),
       createElement: element,
@@ -120,4 +121,15 @@ test("what older browsers lack: a time limit for requests, and whether something
   assert.equal(shows(box({}, box({}, box({ opacity: "0" })))), false, "inside something that is faded out");
   assert.equal(shows(box({}, box({ opacity: "0.5" }))), true);
   assert.equal(shows(box({ opacity: "0" }), {}), true, "only what is asked for");
+});
+
+test("a trip's page is marked from the start, for the colours of its map and list, and the home page is not", () => {
+  const marks = (pathname) => {
+    const classes = [];
+    const document = { documentElement: { classList: { add: (name) => classes.push(name) } } };
+    run({ location: { pathname }, document, addEventListener() {} });
+    return classes;
+  };
+  assert.deepEqual(marks("/lisbon/"), ["trip-page"]);
+  assert.deepEqual(marks("/"), []);
 });

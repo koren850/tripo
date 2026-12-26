@@ -144,8 +144,7 @@ ok(
 
 // Signing out takes the trip off the phone.
 await B.toList();
-await B.click("#tripBtn2");
-await B.click("#peopleBtn");
+await B.click("#menuPeople");
 await B.clickText(".people button", /^Sign out…/);
 await B.clickText(".people .rollbox button", /^Sign out$/);
 ok("signing out removes the trip from the phone", (await isOut(B)) && !(await B.count("#scroll .card")));

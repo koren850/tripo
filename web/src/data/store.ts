@@ -15,8 +15,8 @@ import { SNAP, isWide, leastForPlace } from "../lib/layout";
 export type Filters = { who: string; day: string; [quick: string]: string | boolean };
 /** No filter is on. */
 export const NO_FILTERS: Filters = { who: "", day: "" };
-/** How many filters are on. */
-export const filterCount = (f: Filters) => +!!f.who + +!!f.day + QUICK.filter((q) => f[q.key]).length;
+/** How many filters are on. (open: "Open now", lib/now.ts) */
+export const filterCount = (f: Filters) => +!!f.who + +!!f.day + +!!f.open + QUICK.filter((q) => f[q.key]).length;
 /** The screens in the drawer. */
 export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
@@ -37,6 +37,7 @@ export type AdminTab =
   | "history"
   | "stats"
   | "export"
+  | "places"
   | "import"
   | "raw"
   | "danger"
@@ -77,9 +78,12 @@ type State = {
   signedOut: boolean;
   removed: boolean; // …and not by this person here: an owner did it, or the sign-in ran out
   deleted: boolean; // the trip was deleted: this phone's copy is gone too
+  gone: string; // what the trip was called, once the person is signed out of it
   error: string | null;
   pending: number; // edits waiting to be sent
+  unkept: boolean; // this phone could not store them (full, or not allowed): they are gone when the page is closed
   rejected: Rejected[]; // edits the server refused ("Not saved"), until retried or discarded
+  deletedBy: Record<string, string>; // who deleted a place while this page was open: place id → name
   live: boolean;
   lost: boolean; // it is not live because a connection failed or ended; false while the first one is being made
   online: string[]; // person ids
@@ -109,14 +113,16 @@ type State = {
   fitTick: number; // bump to make the map fit the visible places
   actDoc: string | null; // activity view filtered to one place
   adminTab: AdminTab; // the owner's settings: which screen
-  cameBy: "menu" | "list" | "trip"; // where that screen, or People, was opened from, for Back: the settings' own list, the trip's list, the trip info
+  cameBy: "menu" | "list"; // where that screen was opened from, for Back: the settings' own list, the trip's list
   steps: number; // how many things lie over the screen or inside it that Back closes first (lib/nav.ts)
   unsaved: boolean; // the open screen holds something typed that is kept nowhere: leaving it asks (lib/unsaved.ts)
   leaving: (() => void) | null; // where to, once the person has agreed to lose them (ui/Leaving.tsx asks)
   actKind: string; // History filter: "" (all) | access | deleted | places | settings
   secUnseen: number; // refused sign-ins the owner hasn't looked at yet (badge on the admin button)
   toastMsg: string | null;
-  undo: { text: string; byKey: boolean; run: () => void } | null; // the last deletion, while it can be taken back with one tap
+  noteTyped: boolean; // a note is being written on the open place's page, and not saved yet
+  /** What can be taken back with one tap. inPlace: the screen it was done on is still there, and keeps the focus. */
+  undo: { text: string; byKey: boolean; inPlace?: boolean; run: () => void } | null;
   // actions
   toast: (t: string) => void;
   openDetail: (id: string) => void;
@@ -125,7 +131,7 @@ type State = {
   setView: (v: View) => void;
   openHistory: (id: string) => void;
   openAdmin: (tab?: AdminTab, cameBy?: State["cameBy"]) => void;
-  openPeople: (cameBy: "list" | "trip") => void;
+  openPeople: () => void;
   openMeet: (id: string | null) => void;
   toggleFilters: () => void;
   back: () => void;
@@ -238,8 +244,7 @@ export const useApp = create<State>((set, get) => {
   const backToOpener = () => {
     const { cameBy, view } = get();
     leave(() => {
-      if (cameBy === "list") set((s) => ({ ...listAgain(s), actDoc: null }));
-      else if (cameBy === "trip" || view === "people") set({ view: "trip", actDoc: null });
+      if (cameBy === "list" || view === "people") set((s) => ({ ...listAgain(s), actDoc: null }));
       else set({ adminTab: "menu", actDoc: null });
     });
   };
@@ -272,8 +277,11 @@ export const useApp = create<State>((set, get) => {
     signedOut: false,
     removed: false,
     deleted: false,
+    gone: "",
     error: null,
     pending: 0,
+    unkept: false,
+    deletedBy: {},
     rejected: [],
     live: false,
     lost: false,
@@ -310,6 +318,7 @@ export const useApp = create<State>((set, get) => {
     actKind: "",
     secUnseen: 0,
     toastMsg: null,
+    noteTyped: false,
     undo: null,
 
     toast: (t) => {
@@ -345,12 +354,9 @@ export const useApp = create<State>((set, get) => {
           snap: SNAP.full,
         })),
       ),
-    openPeople: (cameBy) => {
-      if (get().role === "owner") get().openAdmin("people", cameBy);
-      else {
-        set({ cameBy });
-        get().setView("people");
-      }
+    openPeople: () => {
+      if (get().role === "owner") get().openAdmin("people", "list");
+      else get().setView("people");
     },
     // (an open point is little text and its pin; the form to share one needs the room)
     openMeet: (id) =>
@@ -424,7 +430,9 @@ export const useApp = create<State>((set, get) => {
         return;
       }
       if (!m.by || mine || m.col !== "places") return;
-      const place = m.data as Record<string, any> | null;
+      // (a deletion comes without the place: what it was called is still on the screen)
+      const place = (m.data ?? get().places.get(m.id)) as Record<string, any> | undefined;
+      if (m.action === "delete") set((s) => ({ deletedBy: { ...s.deletedBy, [m.id]: m.by } }));
       const name = place?.tr?.[get().lang]?.name || place?.name || t("a place");
       const now = Date.now();
       burst = { by: m.by, n: burst.by === m.by && now - burst.at < BURST_MS ? burst.n + 1 : 1, at: now };
@@ -434,7 +442,10 @@ export const useApp = create<State>((set, get) => {
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
           : t(text, { who: m.by, name }),
       );
-      if (m.action === "delete" && get().sel === m.id && get().view !== "form") set(listAgain);
+      if (m.action !== "delete" || get().sel !== m.id || get().view === "form") return;
+      if (get().noteTyped)
+        get().openForm(m.id); // (which keeps the words, and offers to add the place again)
+      else set(listAgain);
     },
   };
 });
@@ -454,13 +465,23 @@ export function useDraft(unsaved: boolean) {
   }, [unsaved]);
 }
 
+/* "How it works" is for the person, not for each of their trips: closed once, it stays closed on this phone. (Until 2026 it
+   was noted for each trip, as hint1: any of those counts.) */
+const HINT = "tm.hint";
+const knowsHint = () => {
+  try {
+    return !!localStorage.getItem(HINT) || Object.keys(localStorage).some((key) => /^tm\.[^.]+\.hint1$/.test(key));
+  } catch {
+    return false;
+  }
+};
 const SORTS: Sort[] = ["near", "rating", "want"];
 /** This phone's settings for the open trip (once it is known which one that is). */
 export const loadPrefs = () =>
   useApp.setState({
     sort: SORTS.find((x) => x === local.get("sort")) || "near",
     hideClaude: local.get("hideClaude") === "1",
-    hintOff: local.get("hint1") === "1",
+    hintOff: knowsHint(),
     assistant: local.get("assistant") === "1",
   });
 /** Change one of this phone's preferences, and remember it. */
@@ -474,7 +495,9 @@ export const prefs = {
     useApp.setState({ sort: v });
   },
   hintOff: () => {
-    local.set("hint1", "1");
+    try {
+      localStorage.setItem(HINT, "1");
+    } catch {}
     useApp.setState({ hintOff: true });
   },
 };

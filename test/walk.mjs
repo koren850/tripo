@@ -42,10 +42,14 @@ const TAPS = [
   "#adminBtn",
   "#addBtn",
   "#edit",
+  "#noteEdit",
+  "#noteCancel",
+  "#noteDiscard",
   "#hist",
   "#briefEdit",
   "#bc",
-  "#peopleBtn",
+  "#actBtn",
+  "#actFilter",
   "#meetPick",
   "#f-pick",
   "#pinHere",
@@ -66,7 +70,8 @@ const TAPS = [
   "#f-discard",
   "#f-discard2",
   "#f-over",
-  "#f-import",
+  "#importPlaces",
+  "#at-places",
   "#undoBtn",
   "#scroll .card",
   "#chips .chip",
@@ -76,7 +81,7 @@ const TAPS = [
   ".meetrow",
   ".alink",
 ];
-const FIELDS = ["#bt", "#f-name", "#f-notes", "#meetNote", "#tq", "#tripSettings input"];
+const FIELDS = ["#bt", "#f-name", "#f-notes", "#noteText", "#meetNote", "#tq", "#tripSettings input"];
 /** What the page looks like, in one look. */
 const look = (d) =>
   d.p.evaluate(() => {

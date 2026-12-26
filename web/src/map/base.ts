@@ -5,6 +5,7 @@ import { addProtocol, setWorkerUrl, type Map as GLMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MaplibreGL } from "@maplibre/maplibre-gl-leaflet";
+import { fadeIn } from "../lib/motion";
 import { mapFile } from "./offline";
 import { SOURCE } from "./source";
 
@@ -33,6 +34,9 @@ const Together = (MaplibreGL as any).extend({
   },
 });
 
+/** So long nothing shows, until all of the first look is there. */
+const PARTS_MS = 800;
+
 /** Draws the map under everything else. Throws when this phone can't. */
 export function addBaseMap(map: L.Map, first: Look) {
   const make = ({ dark, topo, lang }: Look) => SOURCE.style(dark, topo, lang);
@@ -52,6 +56,17 @@ export function addBaseMap(map: L.Map, first: Look) {
     throw e;
   }
   const gl: GLMap = layer.getMaplibreMap();
+
+  // It comes softly, as a whole. (Its ground has the colour that is there already.) On a slow connection with what there is.
+  const canvas = layer.getContainer() as HTMLElement;
+  canvas.style.opacity = "0";
+  const show = () => {
+    if (!canvas.style.opacity) return;
+    canvas.style.opacity = "";
+    fadeIn(canvas);
+  };
+  gl.once("load", show);
+  const showAnyway = setTimeout(show, PARTS_MS);
 
   // Tiles that didn't come (no network, and not saved) are asked for again: soon while the phone says it is online, and
   // when it comes back online. MapLibre alone would leave the gap until the map moves.
@@ -95,6 +110,7 @@ export function addBaseMap(map: L.Map, first: Look) {
     stop() {
       stopped = true;
       clearTimeout(timer);
+      clearTimeout(showAnyway);
       removeEventListener("online", online);
     },
   };

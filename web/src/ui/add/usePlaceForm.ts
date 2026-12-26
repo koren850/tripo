@@ -2,15 +2,24 @@
 // NewPlaceForm.tsx, EditPlaceForm.tsx and NotesOnlyForm.tsx show it.
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { listAgain, useApp } from "../../data/store";
-import { closedNow, db } from "../../data/sync";
+import { closedNow, db, saySaved } from "../../data/sync";
 import { lang, useT } from "../../i18n";
 import type { Place } from "../../lib/places";
-import { useRoster } from "../../lib/roster";
+import { mayEdit, useRoster } from "../../lib/roster";
 import { firstProblem, inputOf, type DateField, type Problem } from "./check";
 import { usePinOnMap } from "./DropPin";
 import { draftOf } from "./drafts";
 import { finder } from "./dupes";
-import { blankPlace, buildNewPlace, buildPatch, formValues, languageOf, same, type Values } from "./formValues";
+import {
+  blankPlace,
+  buildAgain,
+  buildNewPlace,
+  buildPatch,
+  formValues,
+  languageOf,
+  same,
+  type Values,
+} from "./formValues";
 import { useFilledIn } from "./useFilledIn";
 import { useFormDraft } from "./useFormDraft";
 import { usePhotoUploads } from "./usePhotoUploads";
@@ -88,12 +97,41 @@ export function usePlaceForm(id: string | null) {
   const clearProblem = (...fields: string[]) => setProblem((now) => (now && fields.includes(now.field) ? null : now));
 
   const { toast, closeForm } = useApp.getState();
+  // Someone deleted the place meanwhile. (A new one that was refused isn't there either: it is under "Not saved".)
+  const isRefused = useApp((s) => s.rejected.some((r) => r.kind === "create" && r.id === id));
+  const isGone = !!id && !places.has(id) && !isRefused;
+  const latest = useRef(start); // the place as it last was
+  if (id) latest.current = places.get(id) ?? latest.current;
+  /** Put a new place on the map, and open it. */
+  const create = (place: Record<string, unknown>, said?: string) => {
+    const newId = "u-" + crypto.randomUUID();
+    if (!db.createPlace(newId, place)) return;
+    settle();
+    closeForm(newId);
+    saySaved(said);
+  };
+  /** The deleted place, with what the form holds. An owner takes the deletion back, so that marks, translations and history
+   *  are there too; an editor can't, and adds it as a new one. */
+  const addAgain = async (placeId: string) => {
+    const stored = latest.current;
+    const patch = buildPatch({ id: placeId, start, stored, opened, now: values, language });
+    if (role === "owner") {
+      if (!(await db.undoDelete(placeId, stored))) return;
+      if (Object.keys(patch).length) db.patchPlace(placeId, patch, start);
+      settle();
+      closeForm(placeId);
+      saySaved();
+      return;
+    }
+    create(buildAgain(stored, patch, useApp.getState().meId));
+  };
   const saveEdit = (placeId: string) => {
     const stored = useApp.getState().places.get(placeId);
-    // A place that isn't there: a new one that was refused takes the change along to "Not saved"; for one that was deleted, the form keeps it.
+    // A new place that was refused takes the change along to "Not saved".
     const refused = useApp.getState().rejected.some((r) => r.kind === "create" && r.id === placeId);
+    // Deleted: "Add it again". (Deleted this very moment: the form says so first.)
     if (!stored && !refused) {
-      toast(t("That place was deleted on another phone, so your change wasn’t saved."));
+      if (isGone && mayEdit(role)) addAgain(placeId);
       return;
     }
     const patch = buildPatch({ id: placeId, start, stored, opened, now: values, language });
@@ -103,15 +141,15 @@ export function usePlaceForm(id: string | null) {
     if (refused) useApp.setState(listAgain);
     else closeForm(placeId);
     if (isEmpty) toast(t("No changes"));
-    else toast(refused ? t("A change couldn’t be saved.") : t("Saved"));
+    else if (refused) toast(t("A change couldn’t be saved."));
+    else saySaved();
   };
   const saveNew = () => {
-    const newId = "u-" + crypto.randomUUID();
     const by = useApp.getState().meId;
-    if (!db.createPlace(newId, buildNewPlace({ start, opened, now: values, language, by }))) return;
-    settle();
-    closeForm(newId);
-    toast(position ? t("Saved") : t("Saved. Add a pin so it shows on the map"));
+    create(
+      buildNewPlace({ start, opened, now: values, language, by }),
+      position ? undefined : t("Saved. Add a pin so it shows on the map"),
+    );
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -127,6 +165,7 @@ export function usePlaceForm(id: string | null) {
   return {
     id,
     start,
+    opened,
     draft,
     isTranslation: !!id && language !== languageOf(start),
     values,
@@ -138,6 +177,7 @@ export function usePlaceForm(id: string | null) {
     photos,
     isUploading: uploading > 0,
     dirty,
+    isGone,
     settle,
     problem,
     clearProblem,

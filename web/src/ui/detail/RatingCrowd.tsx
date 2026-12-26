@@ -4,6 +4,7 @@ import { field, useT } from "../../i18n";
 import { own } from "../../lib/own";
 import { fmtN } from "../list/badges";
 import { Icon } from "../icons";
+import { ReviewsLink } from "./parts";
 
 /** The rating, and how full it gets. */
 export function RatingCrowd({ p }: { p: Place }) {
@@ -32,6 +33,7 @@ export function RatingCrowd({ p }: { p: Place }) {
             {p.ratingCount ? t("{n} reviews", { n: fmtN(p.ratingCount) }) : ""}
             {p.ratingSrc ? ` · ${p.ratingSrc}` : ""}
           </span>
+          <ReviewsLink p={p} />
         </div>
       )}
       {crowd && (

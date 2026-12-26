@@ -228,7 +228,111 @@ ok(
   }),
 );
 
+/* ---------- what people wrote: lines, links, numbers ---------- */
+await A.toList();
+await put("t-words", {
+  name: "Test Words",
+  cat: "food",
+  lat: 38.7115,
+  lng: -9.1301,
+  rating: 4.4,
+  hours: "Daily 0:00–24:00",
+  open: always,
+  notes: `First line\nשורה שנייה\n\nMenu: https://example.org/${"long-".repeat(30)}end, call +351 21 555 01 23. <b>bold</b>`,
+});
+await put("t-nopin", { name: "Test No Pin", cat: "food", hours: "Daily, ring the bell", open: always });
+await A.openPlace("t-words");
+await A.has("#notes p");
+const wrote = await A.p.evaluate(() => ({
+  lines: [...document.querySelectorAll("#notes p")].map((p) => [p.getAttribute("dir"), p.className, p.textContent]),
+  links: [...document.querySelectorAll("#notes p a")].map((a) => [
+    a.getAttribute("href"),
+    a.getAttribute("rel"),
+    a.getAttribute("target"),
+  ]),
+  bold: document.querySelectorAll("#notes b").length,
+  wide: document.querySelector("#scroll").scrollWidth - document.querySelector("#scroll").clientWidth,
+  high: document.querySelector("#notes .weblink").getBoundingClientRect().height,
+}));
+ok(
+  "notes keep their lines, each in its own direction",
+  wrote.lines.length === 3 && wrote.lines.every(([dir]) => dir === "auto") && wrote.lines[2][1] === "gap",
+  JSON.stringify(wrote.lines).slice(0, 120),
+);
+ok(
+  "the address and the number in them can be pressed, and text is only text",
+  wrote.links.length === 2 &&
+    /^https:\/\/example\.org\/[^,]*end$/.test(wrote.links[0][0]) &&
+    wrote.links[0][1] === "noopener noreferrer" &&
+    wrote.links[0][2] === "_blank" &&
+    wrote.links[1][0] === "tel:+351215550123" &&
+    !wrote.bold,
+  JSON.stringify(wrote.links).slice(-120),
+);
+ok("a long address takes one line", wrote.wide <= 1 && wrote.high < 40, `${wrote.wide} ${wrote.high}`);
+ok(
+  "hours in words that only repeat the week are left out",
+  (await A.count(".week")) === 1 && !/0:00–24:00/.test(await A.text("#scroll")),
+);
+ok(
+  "Google Maps is a link beside the rating",
+  (await A.says(".rc #gmaps", "Reviews on Google Maps")) && (await A.count("#gmaps")) === 1,
+);
+const lowWords = await small(A, "#scroll button, #scroll a:not(p *), #sheethead button");
+ok("the pencil and that link are easy to tap", !lowWords.length, JSON.stringify(lowWords));
+
+/* ---------- a place without a position ---------- */
+await A.toList();
+await A.openPlace("t-nopin");
+ok(
+  "no position: the main button adds a pin, and there are no directions",
+  (await A.says(".actbar .primary", "Add a pin")) && !(await A.count("#tDir")),
+);
+ok("hours in words that say more stay beside the week", /ring the bell/.test(await A.text("#scroll")));
+await A.click("#tPin");
+ok(
+  "it opens the form where the point is asked for",
+  await A.until(() => document.activeElement?.id === "f-where"),
+  await A.p.evaluate(() => document.activeElement?.id || ""),
+);
+await A.toList();
+
+/* ---------- a member ---------- */
+const M = await open(t, "mia");
+await M.openPlace("t-nopin");
+ok(
+  "a member reads that it isn't on the map yet",
+  (await M.says("#noPin", "Not on the map yet")) && !(await M.count("#tPin")) && !(await M.count("#tDir")),
+);
+ok("a member has no Edit, and may add no photo", !(await M.count("#edit")) && !(await M.count("#addPhoto")));
+await M.click("#noteEdit");
+await M.has("#noteText");
+ok("the note's field has the focus", await M.until(() => document.activeElement?.id === "noteText"));
+await M.p.fill("#noteText", "Knock twice");
+await M.click('#nf button[type="submit"]');
+ok(
+  "a member writes a note in place",
+  (await M.says("#notes p", "Knock twice")) &&
+    (await until(async () => (await get(t, "places", "t-nopin")).data.notes === "Knock twice")),
+);
+ok("after that its pencil has the focus", await M.until(() => document.activeElement?.id === "noteEdit"));
+/** The movements of an icon that a press starts. */
+const moves = (d, sel) =>
+  d.p.evaluate((sel) => {
+    const button = /** @type {any} */ (document.querySelector(sel));
+    button.click();
+    return button.querySelector("svg").getAnimations().length;
+  }, sel);
+ok("“Mark done” answers with its icon", (await moves(M, "#tDone")) === 1);
+await M.says("#tDone", "Done");
+await sleep(400);
+ok("switched off again it doesn't", (await moves(M, "#tDone")) === 0);
+await M.p.emulateMedia({ reducedMotion: "reduce" });
+ok("nor for who wants less motion", (await moves(M, "#tWant")) === 0);
+await M.ctx.close();
+
 /* ---------- a link to one place ---------- */
+await A.openPlace("t-bare");
 await A.p.evaluate(() => {
   Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
 });
@@ -398,7 +502,7 @@ await A.has("#undoBtn");
 await A.click("#addBtn");
 await A.has(".formbar");
 ok("Undo doesn't cover Save", await until(async () => !(await overlap("#undo", ".formbar")), 3000));
-await A.clickText("button", /Drop pin/);
+await A.clickText("button", /Pick on the map/);
 await A.has(".pickbar");
 ok("nor the buttons for a pin", await until(async () => !(await overlap("#undo", ".pickbar")), 3000));
 await A.click("#pinCancel");

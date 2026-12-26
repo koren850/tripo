@@ -5,6 +5,7 @@ import { t, tk } from "../i18n";
 import type { Entry } from "./calls";
 import type { Data, Doc } from "./copy";
 import { endsTrip } from "./end";
+import { holdDraft } from "../lib/editing";
 import { api, editsDb } from "./here";
 import { docOf, memory } from "./memory";
 import * as box from "./outbox";
@@ -17,11 +18,27 @@ import { apply, persist, persistDoc, pull, sureWhoAmI } from "./sync";
 // Other tabs share the outbox: tell them when it changes. An answer goes to them first ({doc}): when the edit leaves the
 // outbox it leaves their screens too, and without the answer they would show the text from before it.
 let tabs: BroadcastChannel | null = null;
+let release: (() => void) | null = null;
+/** Edits that this phone could not store are only in this page: it must not be loaded again, or closed without a warning. */
+function holdPage(yes: boolean) {
+  if (yes) release ??= holdDraft();
+  else {
+    release?.();
+    release = null;
+  }
+}
+const warn = (e: BeforeUnloadEvent) => {
+  if (!release || memory.over) return;
+  e.preventDefault();
+  e.returnValue = ""; // (older browsers)
+};
 async function reloadOutbox() {
   const { ops, rejected } = await box.snapshot();
   if (memory.over) return;
   memory.waiting = [...ops, ...memory.adding];
-  useApp.setState({ pending: memory.waiting.length, rejected });
+  const unkept = !box.isKept() && memory.waiting.length > 0;
+  holdPage(unkept);
+  useApp.setState({ pending: memory.waiting.length, unkept, rejected });
   publishSoon();
 }
 /** The outbox was changed here: show it, in the other tabs too. */
@@ -41,6 +58,7 @@ const recoverBox = () =>
 /** At the start, before anything else here. */
 export function openOutbox() {
   box.openBox(editsDb());
+  addEventListener("beforeunload", warn);
   if (!("BroadcastChannel" in window)) return;
   tabs = new BroadcastChannel(editsDb());
   tabs.onmessage = ({ data }) => {

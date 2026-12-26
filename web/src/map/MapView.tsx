@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { useApp } from "../data/store";
 import { useT } from "../i18n";
 import { tripCity } from "../lib/trip";
+import { FurtherAway } from "./FurtherAway";
 import MapFoot from "./MapFoot";
 import { noParts } from "./parts";
 import { useLeafletMap } from "./useLeafletMap";
@@ -68,6 +69,7 @@ export default function MapView() {
           {t("The map can’t be shown here. The list and the pins still work.")}
         </p>
       )}
+      <FurtherAway />
       <ZoomButtons parts={parts} />
       <MapFoot />
     </>

@@ -1,7 +1,7 @@
 // The screens as a machine of states: nothing typed goes without a word, answers that come too late change nothing, the
 // phone's Back closes what lies on top, and a link to a place opens it over whatever is open. (The same rules on random
 // paths: test/walk.mjs, and without a browser test/unit/screens.test.mjs.)   test/local.sh screens
-import { BASE, checkedAgo, done, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { BASE, checkedAgo, done, must, ok, open, openMapPanel, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const PHONE = { viewport: { width: 390, height: 844 } };
@@ -225,7 +225,7 @@ await A.toList();
 await sleep(300);
 if ((await A.p.getAttribute("#handle", "aria-label")) !== "Panel half open: make it full") await A.click("#handle"); // (a full drawer covers the button)
 await sleep(300);
-await A.click("#offBtn");
+await openMapPanel(A);
 await A.has("#offPanel");
 await phoneBack(A);
 ok("Back closes the panel of the offline map", there(A) && (await A.gone("#offPanel", 3000)), A.p.url());
@@ -334,11 +334,9 @@ ok(
   "a place deleted elsewhere leaves its open form alone",
   (await sleep(300).then(() => A.p.inputValue("#f-notes"))) === "Long words about it",
 );
-await A.click('#f button[type="submit"]');
 ok(
-  "saving the form of a place deleted elsewhere says so, with the text still there",
-  (await A.toasted("was deleted on another phone", 5000)) &&
-    (await A.p.inputValue("#f-notes")) === "Long words about it",
+  "the form of a place deleted elsewhere says so, with the text still there",
+  (await A.has("#f-gone", 5000)) && (await A.p.inputValue("#f-notes")) === "Long words about it",
 );
 await A.toList();
 await A.gone("#toast"); // (the same words again would not count as a new message)

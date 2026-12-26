@@ -9,8 +9,10 @@ import { Facts } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
 import { Actions } from "./Actions";
 import { Gallery } from "./Gallery";
+import { Notes } from "./Notes";
 import { keepRanges } from "./Open";
 import { Address, EditRow, TextBlock } from "./parts";
+import { Words } from "./Words";
 
 /** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
 export function StayBody({ id, p }: { id: string; p: Place }) {
@@ -34,7 +36,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
         {distance && <span className="dotted">{distance}</span>}
       </div>
       <Actions id={id} p={p} name={name} />
-      <Gallery key={id} p={p} name={name} onAdd={canEdit ? () => useApp.getState().openForm(id) : undefined} />
+      <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
       <div className="staybox">
         {name !== label && (
           <p>
@@ -61,12 +63,12 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
       <Facts p={p} />
       {p.about && (
         <div className="block">
-          <p>{field(p, "about")}</p>
+          <Words text={field(p, "about")} />
         </div>
       )}
       {p.tips && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
       <Address p={p} />
-      {p.notes && <TextBlock title={group ? t("Our notes") : t("My notes")} text={field(p, "notes")} />}
+      <Notes key={`notes ${id}`} id={id} p={p} />
       <EditRow id={id} p={p} />
     </>
   );

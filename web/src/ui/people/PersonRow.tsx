@@ -96,10 +96,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed
           <bdi className="achip" style={{ background: personColor(p.id) || undefined }}>
             {p.name}
           </bdi>
-          <span className="small">
-            {t(ROLE[p.role])}
-            {mine ? ` · ${t("you")}` : ""}
-          </span>
+          <span className="small">{t(ROLE[p.role])}</span>
           <span className={`pon${onlineNow ? " on" : ""}`}>{presenceOf(p, onlineNow)}</span>
         </span>
       </button>
@@ -161,6 +158,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed
           <Access
             p={p}
             role={waiting ? "owner" : p.role}
+            mine={mine}
             asked={isRole(ask) ? ask : null}
             lastOwner={lastOwner}
             busy={busy}
@@ -260,6 +258,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed
 function Access({
   p,
   role,
+  mine,
   asked,
   lastOwner,
   busy,
@@ -268,6 +267,7 @@ function Access({
 }: {
   p: Person;
   role: Role;
+  mine: boolean; // their own language is chosen in "You"
   asked: Role | null;
   lastOwner: boolean;
   busy: boolean;
@@ -300,7 +300,7 @@ function Access({
           options={DEVICES.map((n) => [n, String(n)])}
           onChange={(n) => change({ max_devices: n })}
         />
-        {langs.length > 1 && (
+        {!mine && langs.length > 1 && (
           <Pick
             label={t("Language")}
             value={p.lang}

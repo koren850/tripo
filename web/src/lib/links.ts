@@ -25,7 +25,7 @@ export const gmapsUrl = (p: Place) => {
 };
 
 /** "example.com" */
-const siteOf = (url: string) => {
+export const siteOf = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
   } catch {

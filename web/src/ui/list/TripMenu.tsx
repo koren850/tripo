@@ -1,10 +1,12 @@
-// The trip's other screens, behind one button in the list's heading: where I stay, trip info, people, meeting points, the
-// history or (owners) the settings, and the way to the other trips.
+// The trip's other screens, behind one button in the list's heading: what is needed on the way (where I stay, trip info,
+// where to meet), then the people and the history or (owners) the settings, and the way to the other trips.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { SNAP, isWide } from "../../lib/layout";
 import { hasStart } from "../../lib/places";
+import { OPEN_PANEL, useOfflineArea } from "../../map/savedMapState";
 import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
+import { fadeAway } from "../../lib/motion";
 import { useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
 
@@ -22,23 +24,37 @@ function placeMenu(menu: HTMLElement) {
 export function TripMenu() {
   const t = useT();
   const open = useApp((s) => s.menuOpen);
-  const setOpen = (menuOpen: boolean) => useApp.setState({ menuOpen });
+  /** Where the menu stood when it was closed: what was chosen may bring another screen, with its button elsewhere. */
+  const stood = useRef<DOMRect | undefined>(undefined);
+  const setOpen = (menuOpen: boolean) => {
+    stood.current = menuOpen ? undefined : box.current?.querySelector(".menu")?.getBoundingClientRect();
+    useApp.setState({ menuOpen });
+  };
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const role = useApp((s) => s.role);
   const canNote = useMayNote();
   const canEdit = useMayEdit();
+  const info = useApp((s) => !!s.brief?.text);
   const homeId = useApp((s) => s.homeId);
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
   const visiting = useVisiting();
+  const offline = useOfflineArea();
   const owner = role === "owner";
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => placeMenu(box.current!.querySelector<HTMLElement>(".menu")!);
+    const menu = box.current!.querySelector<HTMLElement>(".menu")!;
     place();
     addEventListener("resize", place);
-    return () => removeEventListener("resize", place);
+    return () => {
+      removeEventListener("resize", place);
+      const { hidden } = menu;
+      menu.hidden = false; // (closed already, but not drawn yet: its picture is taken now)
+      fadeAway(menu, "tripmenu", stood.current);
+      menu.hidden = hidden;
+    };
   }, [open]);
   useEffect(() => () => useApp.setState({ menuOpen: false }), []); // another screen: its menu is gone
   useEffect(() => {
@@ -116,9 +132,12 @@ export function TripMenu() {
             if (!hasStart()) s().toast(t("Nobody has added where you stay yet."));
           }
         })}
-        {item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
-        {group && !visiting && canNote && item("meetBtn", "pin", t("Meet here"), () => s().openMeet(null))}
-        {item("menuPeople", "people", t("People"), () => s().openPeople("list"))}
+        {/* (nothing written, and nothing they could write: an empty page) */}
+        {(canEdit || info) && item("tripBtn2", "bag", t("Trip info"), () => s().setView("trip"))}
+        {group && !visiting && canNote && item("meetBtn", "pin", t("Share where to meet"), () => s().openMeet(null))}
+        {offline && item("offItem", "map", t("Offline map"), () => dispatchEvent(new Event(OPEN_PANEL)))}
+        <hr />
+        {item("menuPeople", "people", t("People"), () => s().openPeople())}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner &&
           item(
@@ -135,7 +154,7 @@ export function TripMenu() {
         <hr />
         <a href="/#trips">
           <Icon n="map" size={20} />
-          <span>{t("All your trips")}</span>
+          <span>{t("Your trips")}</span>
         </a>
       </div>
     </div>
