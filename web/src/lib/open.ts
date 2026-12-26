@@ -87,10 +87,10 @@ export function tripClock(now = new Date(), tz = TRIP.tz): Clock {
   return { day: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
 }
 /** "Tuesday", in a language. day: a date, or a key of the week. */
-export function dayName(day: string, locale: string) {
+export function dayName(day: string, locale: string, weekday: "long" | "short" = "long") {
   const i = (DAYS as readonly string[]).indexOf(day);
   const date = i < 0 ? day : `2024-01-0${i + 1}`; // (1 January 2024 was a Monday)
-  return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  return new Intl.DateTimeFormat(locale, { weekday, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 /** The week, with days in a row that have the same hours as one: [first day, last day, hours]. */
 export function weekOf(open: OpenHours): [string, string, Hours][] {
@@ -109,3 +109,29 @@ export const allDay = (h: Hours) =>
   h.length === 1 && h[0][0] === "00:00" && (h[0][1] === "24:00" || h[0][1] === "00:00");
 /** "09:00–12:00, 14:00–18:00" */
 export const hoursText = (h: Hours) => h.map(([a, b]) => `${a}–${b}`).join(", ");
+
+/** Words that say nothing the week doesn't. */
+const PLAIN = ["open", "closed", "daily", "every", "day", "everyday", "from", "to", "until", "and"];
+const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{M}]+/gu) || [];
+const TIME = /(\d{1,2})(?:[:.](\d{2}))?(?:\s?([ap])\.?m\b\.?)?/g;
+/** Whether opening hours in words say something that the week in `open` doesn't: "last entry 17:15", "ring the bell".
+ *  When in doubt they do. locales: for the names of the days. closed: how "closed" and "all day" are said here. */
+export function saysMore(text: string, open: OpenHours, locales: string[], [closed, whole]: string[]): boolean {
+  const week = DAYS.map((d) => open[d]);
+  if (!week.every(Array.isArray)) return true; // a day that isn't known: the words may name it
+  const known = new Set((week as Hours[]).flat(2).map((time) => minutes(time) % FULL));
+  let more = false;
+  const rest = text.toLowerCase().replace(TIME, (_, h, m, half) => {
+    const hour = half ? (Number(h) % 12) + (half === "p" ? 12 : 0) : Number(h);
+    if (!known.has((hour * 60 + Number(m || 0)) % FULL)) more = true;
+    return " ";
+  });
+  const names = locales.flatMap((locale) =>
+    DAYS.flatMap((d) => [dayName(d, locale), dayName(d, locale, "short")].flatMap(wordsOf)),
+  );
+  const plain = new Set([...PLAIN, ...names, ...wordsOf(closed), ...wordsOf(whole)]);
+  const words = wordsOf(rest);
+  const isClosed = words.some((word) => word === "closed" || wordsOf(closed).includes(word));
+  if (isClosed && !(week as Hours[]).some((hours) => !hours.length)) return true;
+  return more || words.some((word) => !plain.has(word)) || /[^\p{L}\p{M}\s.,;:&()|·–—~-]/u.test(rest);
+}

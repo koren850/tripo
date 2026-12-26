@@ -1,9 +1,10 @@
-// What people do with a place, in one row that stays at the top of its page: directions, want, done, share.
-import { useEffect, useRef } from "react";
+// What people do with a place, in one row that stays at the top of its page: directions (or its pin, as long as it has
+// none), want, done, share.
+import { useEffect, useRef, type MouseEvent } from "react";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
-import { dirUrl, gmapsUrl, hasPos, isStay, type Place } from "../../lib/places";
-import { isWide, sheetVisible } from "../../lib/layout";
+import { dirUrl, hasPos, isStay, type Place } from "../../lib/places";
+import { isWide, sheetVisible, still } from "../../lib/layout";
 import { isVisitor, namesOf, present, useGroup, useMayEdit, useMayNote, useMyId, useRoster } from "../../lib/roster";
 import { sharePlace } from "../../lib/placelink";
 import { useT } from "../../i18n";
@@ -13,6 +14,33 @@ import { raiseDrawer } from "./raise";
 
 const NOBODY: string[] = [];
 const useWants = (id: string) => present(useApp((s) => s.marks.get(id)) || NOBODY);
+
+/** What was switched on answers with its icon. For the click of a button; on: whether it is on now. */
+const pop = ({ currentTarget }: MouseEvent, on: boolean) => {
+  if (!on || still()) return;
+  currentTarget
+    .querySelector("svg")
+    ?.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], {
+      duration: 240,
+      easing: "ease-out",
+    });
+};
+
+/** So many frames are waited for the form, whose file may have to come first: 10 seconds on most screens. */
+const FRAMES = 600;
+/** Open the place's form where it asks for the point: by a search, a link, here, or on the map (add/Where.tsx). */
+function askForPoint(id: string) {
+  useApp.getState().openForm(id);
+  let frames = 0;
+  const look = () => {
+    const { view, formId } = useApp.getState();
+    if (view !== "form" || formId !== id) return;
+    const search = document.getElementById("f-where");
+    if (search) search.focus({ preventScroll: true });
+    else if (frames++ < FRAMES) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
 
 /** Alone on the trip, the star of the wishlist takes the place of "want": the same wish, with nobody to count. */
 export function Actions({ id, p, name }: { id: string; p: Place; name: string }) {
@@ -38,27 +66,45 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
     }, 250);
     return () => clearTimeout(timer);
   }, [id]);
-  return (
+  const onMap = hasPos(p);
+  const row = (
     <div className="actbar" ref={bar} role="group" aria-label={t("Actions")}>
-      <a
-        className="act primary"
-        id="tDir"
-        href={hasPos(p) ? dirUrl(p) : gmapsUrl(p)}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <Icon n="nav" />
-        <span>{t("Directions")}</span>
-      </a>
+      {onMap && (
+        <a className="act primary" id="tDir" href={dirUrl(p)} target="_blank" rel="noopener noreferrer">
+          <Icon n="nav" />
+          <span>{t("Directions")}</span>
+        </a>
+      )}
+      {!onMap && canEdit && (
+        <button className="act primary" id="tPin" onClick={() => askForPoint(id)}>
+          <Icon n="pin" />
+          <span>{t("Add a pin")}</span>
+        </button>
+      )}
       {place && group && !isVisitor(me) && canNote && (
-        <button className={`act${mine ? " on" : ""}`} id="tWant" aria-pressed={mine} onClick={() => db.want(id, !mine)}>
+        <button
+          className={`act${mine ? " on" : ""}`}
+          id="tWant"
+          aria-pressed={mine}
+          onClick={(e) => {
+            pop(e, !mine);
+            db.want(id, !mine);
+          }}
+        >
           <Icon n="heart" />
           <span>{t("Want to go")}</span>
         </button>
       )}
       {place && !group && canEdit && <Wish id={id} p={p} cls="act" />}
       {place && canNote && (
-        <button className={`act${p.done ? " on" : ""}`} id="tDone" onClick={() => db.patchPlace(id, { done: !p.done })}>
+        <button
+          className={`act${p.done ? " on" : ""}`}
+          id="tDone"
+          onClick={(e) => {
+            pop(e, !p.done);
+            db.patchPlace(id, { done: !p.done });
+          }}
+        >
           <Icon n="check" />
           <span>{p.done ? t("Done") : t("Mark done")}</span>
         </button>
@@ -69,13 +115,29 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
       </button>
     </div>
   );
+  if (onMap || canEdit) return row;
+  return (
+    <>
+      <p className="planned" id="noPin">
+        <Icon n="pin" size={16} /> {t("Not on the map yet")}
+      </p>
+      {row}
+    </>
+  );
 }
 
 /** The trip's wishlist, one for everybody. */
 export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" }) {
   const t = useT();
   return (
-    <button className={`${cls}${p.must ? " on" : ""}`} id="tMust" onClick={() => db.patchPlace(id, { must: !p.must })}>
+    <button
+      className={`${cls}${p.must ? " on" : ""}`}
+      id="tMust"
+      onClick={(e) => {
+        pop(e, !p.must);
+        db.patchPlace(id, { must: !p.must });
+      }}
+    >
       <Icon n="star" size={cls === "btn" ? 18 : undefined} />
       <span>{p.must ? t("On wishlist") : t("Wishlist")}</span>
     </button>

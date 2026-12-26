@@ -33,6 +33,7 @@
   --base: #0d0d0d;
   --base-ink: #ffd500;
   --base-ring: #ffffff;
+  --ground: #f8f4f0; /* the map's own ground (GROUND in map/source.ts) */
   --c-stay: #0d0d0d;
   --done: #6b7280;
   /* what lies over the small dots of the categories: some white, so that also brown and purple show on the dark panel */
@@ -65,9 +66,13 @@
   /* two shadows: raised controls, and floating surfaces */
   --shadow-low: 0 1px 8px rgba(11, 40, 44, 0.16);
   --shadow: 0 2px 24px rgba(11, 40, 44, 0.2);
-  /* motion: state changes and the sheet */
-  --state: 0.15s;
-  --slide: 0.3s;
+  /* motion: what is pressed; what changes, comes (and leaves); what moves; the drawer. The same in lib/motion.tsx, and
+     the map's own way in map/glide.ts. Only opacity and position move, and nothing waits for it */
+  --press: 100ms;
+  --state: 160ms;
+  --leave: 100ms;
+  --move: 240ms;
+  --slide: 300ms;
   --pressed: 0.93; /* how much darker a button is under a finger; in the dark, lighter */
   --ease: cubic-bezier(0.2, 0.85, 0.25, 1);
 }
@@ -94,6 +99,7 @@
     --base: #ffd500;
     --base-ink: #0d0d0d;
     --base-ring: #0d0d0d;
+    --ground: #2c3a52;
     --c-stay: #eef5f5;
     --dot-lift: rgba(255, 255, 255, 0.25);
     --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
@@ -123,6 +129,7 @@
   --base: #ffd500;
   --base-ink: #0d0d0d;
   --base-ring: #0d0d0d;
+  --ground: #2c3a52;
   --c-stay: #eef5f5;
   --dot-lift: rgba(255, 255, 255, 0.25);
   --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);

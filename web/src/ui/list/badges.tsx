@@ -29,8 +29,20 @@ export const Stars = ({ p }: { p: Place }) =>
   ) : null;
 /** The trip's own fields of a place (distance, ascent, difficulty…). short, for a card: the day it is planned for and the
  *  first values, three in all. On its page: all of them. Each value stands by itself (<bdi>): in Hebrew "3.1 km · 60 m"
- *  would else have its numbers and units mixed up. inDay: the card is in the list of that day, which needn't be said. */
-export function Facts({ p, short, inDay }: { p: Place; short?: boolean; inDay?: boolean }) {
+ *  would else have its numbers and units mixed up. inDay: the card is in the list of that day, which needn't be said. hours: whether it is open now, in words, to go first; open: it is. */
+export function Facts({
+  p,
+  short,
+  inDay,
+  hours,
+  open,
+}: {
+  p: Place;
+  short?: boolean;
+  inDay?: boolean;
+  hours?: string;
+  open?: boolean;
+}) {
   const t = useT();
   useLangKey();
   const facts = fieldsFor(p.cat)
@@ -40,6 +52,7 @@ export function Facts({ p, short, inDay }: { p: Place; short?: boolean; inDay?: 
   if (dates) facts.unshift(["_dates", t("Dates"), dates]);
   const plan = short && !inDay && !isStay(p) ? plannedFor(p) : "";
   if (plan) facts.unshift(["_plan", t("Day"), plan]);
+  if (hours) facts.unshift(["_hours", t("Hours"), hours]);
   if (!facts.length) return null;
   if (short)
     return (
@@ -47,7 +60,7 @@ export function Facts({ p, short, inDay }: { p: Place; short?: boolean; inDay?: 
         {facts.slice(0, 3).map(([key, , value], i) => (
           <Fragment key={key}>
             {i > 0 && " · "}
-            <bdi>{value}</bdi>
+            <bdi className={key === "_hours" ? `hours${open ? " on" : ""}` : undefined}>{value}</bdi>
           </Fragment>
         ))}
       </div>

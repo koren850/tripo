@@ -50,6 +50,27 @@ export function byDate<T extends { start?: string; end?: string; name?: string }
     )
     .map((x) => x.trip);
 }
+type Dated = { start?: string; end?: string; status?: string };
+/** Whether a trip lies behind: it is archived, or its last day is over. */
+const isOver = (trip: Dated, now?: string) => trip.status === "archived" || when(trip, now).kind === "past";
+/** The trip that "/" opens by itself: the only one under way, else the only one that isn't over; null: the list. The days
+ *  are those of the calendar on this phone, no day more at either end. */
+export function tripToOpen<T extends Dated>(trips: T[], now = today()): T | null {
+  const ahead = trips.filter((trip) => !isOver(trip, now));
+  const current = ahead.filter((trip) => when(trip, now).kind === "now");
+  const chosen = current.length ? current : ahead;
+  return chosen.length === 1 ? chosen[0] : null;
+}
+/** The trips of the list, as byDate sorts them, in three parts. big: those under way, else the next one, else the first
+ *  without dates; a trip that is the only one is always big, unless it is archived. coming: the others to come, and then those without dates. */
+export function inParts<T extends Dated>(trips: T[], now = today()): { big: T[]; coming: T[]; over: T[] } {
+  if (trips.length === 1 && trips[0].status !== "archived") return { big: trips, coming: [], over: [] };
+  const over = trips.filter((trip) => isOver(trip, now));
+  const ahead = trips.filter((trip) => !isOver(trip, now));
+  const current = ahead.filter((trip) => when(trip, now).kind === "now").length;
+  const cut = Math.max(1, current);
+  return { big: ahead.slice(0, cut), coming: ahead.slice(cut), over };
+}
 /** "10–15 April 2027", in the language of the page. */
 export function dates(trip: { start?: string; end?: string }, locale: string): string {
   const { start, end } = trip;

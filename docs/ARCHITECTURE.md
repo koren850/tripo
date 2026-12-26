@@ -81,7 +81,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 ## I want to change… where do I look?
 | I want to change… | Look at |
 |---|---|
-| what a place can hold | `PLACE_FIELDS` in `lib/place-fields.js`; the form `web/src/ui/PlaceForm.tsx`, which opens one of three (`NewPlaceForm.tsx`, `EditPlaceForm.tsx`, `NotesOnlyForm.tsx` in `web/src/ui/add/`), what they share `web/src/ui/add/usePlaceForm.ts`, the longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/` |
+| what a place can hold | `PLACE_FIELDS` in `lib/place-fields.js`; the form `web/src/ui/PlaceForm.tsx`, which opens one of three (`NewPlaceForm.tsx`, `EditPlaceForm.tsx`, `NotesOnlyForm.tsx` in `web/src/ui/add/`), what they share `web/src/ui/add/usePlaceForm.ts`, the longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/`, where notes (`Notes.tsx`) and photos (`addPhoto.ts`) are also added in place |
 | who may do what | `writeRefusal` in `lib/permissions.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
 | a setting of a trip | `checkTripConfig` in `lib/trip-config.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
 | categories, templates, icons | `lib/categories.js`, `lib/presets.js`, `web/src/lib/places.ts`; the screen `web/src/ui/CategoryEditor.tsx`, its sections in `web/src/ui/admin/` (`CategoryList.tsx`, `PlaceFieldList.tsx`, `FilterList.tsx`, `IdeaList.tsx`, `Templates.tsx`); [from the settings to the pin](#from-a-new-category-to-its-pins) |
@@ -93,7 +93,8 @@ to look for what](#i-want-to-change-where-do-i-look).
 | the database tables | `TABLES_SQL` in `lib/tables.js` says what is there; a change is a new entry in `worker/trip/migrations.js`; [the tables](CONTRACTS.md#database-tables) |
 | what is sent live | `worker/routes/live.js`, `broadcast` in `worker/trip/live-sockets.js`, `connect` in `web/src/data/live.ts` |
 | edits without a connection | `web/src/data/outbox.ts` and `web/src/data/outbox/`, `web/src/data/send.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
-| the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts`; the days of the plan: `web/src/lib/days.ts` |
+| the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts`; the days of the plan: `web/src/lib/days.ts`; what is open now: `web/src/lib/now.ts` |
+| how things move | the times and the curve in `web/src/styles/tokens.css`; `web/src/lib/motion.tsx` (what closes fades as a copy of itself, what makes room), `web/src/map/glide.ts` (the map goes to a place, or jumps on a slow phone) |
 | the pins | `web/src/map/usePins.ts` (which and in what order), `web/src/map/pinLayer.ts` (drawing them), `web/src/map/declutter.ts` (close together; places that were searched for keep their full pin), `web/src/map/sprites.ts` (their looks) |
 | the look of the map, or its service | `web/src/map/source.ts`, `web/src/map/provider.ts`, `lib/geo.js` |
 | colours, spacing, fonts | `web/src/styles/` |

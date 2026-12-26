@@ -1,5 +1,5 @@
 // Categories, sub-categories, quick filters and search help.   test/local.sh categories
-import { done, get, ok, open, sampleTrip } from "./helpers.mjs";
+import { done, get, more, ok, open, sampleTrip } from "./helpers.mjs";
 
 const t = await sampleTrip();
 for (const [id, d] of [
@@ -174,6 +174,7 @@ await K.click("#tqx");
 await K.openPlace("t-ramen");
 await K.click("#edit");
 await K.has("#f-sub");
+await more(K);
 ok(
   "the form has sub-category, good-for and vegetarian fields",
   await K.p.evaluate(

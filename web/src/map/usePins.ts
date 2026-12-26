@@ -7,7 +7,7 @@ import { catSvg, categoryColor, hasPos, isStay, type Place } from "../lib/places
 import { useMyId, useRoster } from "../lib/roster";
 import { useVisible, type Row } from "../lib/visible";
 import { importance } from "./declutter";
-import { FAR_BELOW, MORE_BADGE, ONE_SPOT, after, press, showMore } from "./markers";
+import { FAR_BELOW, MORE_BADGE, ONE_SPOT, after, labelWidth, press, showMore } from "./markers";
 import type { MapParts, Pin } from "./parts";
 import { drawStays, noStays, stackStays } from "./stays";
 
@@ -23,13 +23,17 @@ const pinsOf = (rows: Row[], open: string | null, wants: (id: string) => number 
 /** Up to so many places each get a full pin first, also right beside a stay or a meeting point. */
 const FEW_PINS = 10;
 
-/** The open place's pin: a marker, on top of all others. */
-function addOpenPin(parts: MapParts, id: string, place: Place & { lat: number; lng: number }) {
+/** What the open place's pin keeps free: its head, and the name under its tip (map.css: .pin.sel and .pinname). */
+const OPEN_PIN = { r: 26, dy: -25, labelY: 8 };
+
+/** The open place's pin: a marker, on top of all others, larger than they are and with its name. fresh: it has just been
+ *  opened, and its pin grows. */
+function addOpenPin(parts: MapParts, id: string, place: Place & { lat: number; lng: number }, fresh: boolean) {
   const { map } = parts;
-  const looks = ["pin", place.must ? "must" : "", place.done ? "done" : "", "sel"].join(" ");
+  const looks = ["pin", place.must ? "must" : "", place.done ? "done" : "", "sel", fresh ? "fresh" : ""].join(" ");
   const icon = L.divIcon({
     className: "",
-    html: `<div class="${looks}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div>${MORE_BADGE}`,
+    html: `<div class="${looks}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div><span class="pinname" aria-hidden="true"></span>${MORE_BADGE}`,
     iconSize: [30, 30],
     iconAnchor: [15, 30],
   });
@@ -40,6 +44,7 @@ function addOpenPin(parts: MapParts, id: string, place: Place & { lat: number; l
     title: field(place, "name"),
     keyboard: false,
   }).addTo(map);
+  marker.getElement()!.querySelector(".pinname")!.textContent = field(place, "name"); // text, never HTML
   // Several places in one building: zooming in can't part them, so the pin says how many more and a tap opens the next.
   const others = () => {
     const at = map.project(marker.getLatLng());
@@ -69,6 +74,7 @@ export function usePins(parts: MapParts) {
   const people = useRoster();
   const langKey = useLangKey();
   const openPin = useRef<L.Marker | null>(null);
+  const opened = useRef<string | null>(null);
   const stays = useRef(noStays()).current;
 
   useEffect(() => {
@@ -79,7 +85,8 @@ export function usePins(parts: MapParts) {
     openPin.current?.remove();
     openPin.current = null;
     const open = sel ? places.get(sel) : null;
-    if (sel && hasPos(open) && !isStay(open)) openPin.current = addOpenPin(parts, sel, open);
+    if (sel && hasPos(open) && !isStay(open)) openPin.current = addOpenPin(parts, sel, open, opened.current !== sel);
+    opened.current = sel;
 
     const viewer = { sel, homeId, me };
     const houses = drawStays(parts, stays, places, viewer);
@@ -92,7 +99,7 @@ export function usePins(parts: MapParts) {
     map.on("zoomend", zoomed);
 
     const openAt = openPin.current?.getLatLng();
-    parts.fixed = openAt ? [{ at: openAt, r: 19, dy: -15 }, ...houses] : houses;
+    parts.fixed = openAt ? [{ at: openAt, ...OPEN_PIN, label: labelWidth(field(open!, "name")) }, ...houses] : houses;
     parts.pinLayer.paint();
     return () => {
       map.off("zoomend", zoomed);

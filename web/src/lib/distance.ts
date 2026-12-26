@@ -47,6 +47,8 @@ export const walkingDistance = (p: Place) => {
   return TRIP.travel === "hike" ? straight : straight * DETOUR;
 };
 const WALKABLE = 2800; // metres: about 35 minutes
+/** From here on nobody takes a tram: only how far it is. */
+const FAR = 100_000;
 /** Too far to walk. */
 export const tooFarToWalk = (p: Place) => TRIP.travel === "walk" && (walkingDistance(p) ?? 0) > WALKABLE;
 /** Too near for a number. */
@@ -71,7 +73,7 @@ const inUnits = (metres: number) => {
 /** Minutes by car: about 30 km/h in town, and 65 km/h from 15 km on. */
 const drivingMinutes = (metres: number) =>
   Math.max(1, Math.round(metres < 15_000 ? metres / 500 : 30 + (metres - 15_000) / 1100));
-/** How far, the trip's way: walking minutes (and transport beyond ~35 min), or by car. */
+/** How far, the trip's way: walking minutes (and transport beyond ~35 min, up to 100 km), or by car. */
 export const distanceText = (metres: number | null) => {
   if (metres == null) return "";
   if (isNextDoor(metres)) return t("next door");
@@ -83,5 +85,5 @@ export const distanceText = (metres: number | null) => {
   }
   if (TRIP.travel === "hike") return t("{dist} away", { dist }); // the straight line (walkingDistance)
   if (metres < WALKABLE) return t("{n} min walk", { n: Math.round(metres / 80) });
-  return t("{dist} · public transport", { dist });
+  return metres > FAR ? dist : t("{dist} · public transport", { dist });
 };

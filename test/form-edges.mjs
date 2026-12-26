@@ -2,7 +2,7 @@
 // replaced while it uploads, an upload that never ends, another language chosen while something is typed, a strip at the bottom of
 // the phone, and text that runs the other way than the app.   test/local.sh form-edges
 import sharp from "sharp";
-import { done, docs, get, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
+import { done, docs, get, more, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t);
@@ -70,6 +70,7 @@ ok(
   JSON.stringify((await place("tasca")).extra),
 );
 await edit("tasca");
+await more(A);
 await p.fill("#f-bookurl", "www.example.com/table");
 await save();
 ok(
@@ -78,6 +79,7 @@ ok(
   JSON.stringify((await place("tasca")).bookUrl),
 );
 await edit("tasca");
+await more(A);
 await p.fill("#f-bookurl", "ask at the bar");
 await save();
 ok(
@@ -339,19 +341,12 @@ await edit("sample-5");
 await p.fill("#f-notes", "Typed for nothing?");
 await t.api(t.owner, "DELETE", "doc/places/sample-5");
 await A.until(() => !document.querySelector('[data-id="sample-5"]'));
-await sleep(1500);
-await A.toasts();
-await p.evaluate(() => {
-  /** @type {any} */ (window).__toasts.length = 0;
-});
-await save();
-await sleep(1500);
 ok(
-  "saving a place that was deleted meanwhile says so, never “Saved”, and keeps what was typed",
-  !(await A.toasts()).includes("Saved") &&
-    (await A.toasts()).some((x) => x.includes("deleted on another phone")) &&
+  "a place that was deleted meanwhile: the form says so, keeps what was typed, and offers to add it again",
+  (await A.has("#f-gone")) &&
+    (await A.says('#f button[type="submit"]', "Add it again")) &&
     (await val("#f-notes")) === "Typed for nothing?",
-  (await A.toasts()).join(" | "),
+  await A.text("#f"),
 );
 await drop();
 
@@ -495,6 +490,7 @@ await F.p.evaluate(() => {
 await F.openPlace("tasca");
 await F.click("#edit");
 await F.has("#f-about");
+await more(F);
 const directions = () =>
   F.p.evaluate(() =>
     Object.fromEntries(

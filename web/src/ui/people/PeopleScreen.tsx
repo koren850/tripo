@@ -1,17 +1,18 @@
-// People: who is on the trip, letting others in, and this device. Owners manage it all; everyone else sees names, adds
-// their own phones and can sign out. Contract: docs/CONTRACTS.md, "Signing in".
-import { useCallback, useEffect, useMemo, useState } from "react";
+// People: you and this device (You.tsx), who else is on the trip, and letting others in. Owners manage it all; everyone
+// else sees names. Contract: docs/CONTRACTS.md, "Signing in".
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../../data/store";
+import { norm } from "../../lib/search";
 import { personColor } from "../../lib/places";
 import { isVisitor, useRoster } from "../../lib/roster";
 import { Visiting } from "./Visiting";
 import { t as tt, tn, useT } from "../../i18n";
-import { peopleApi, tripKeys, type Allow, type Me, type Person } from "./api";
+import { peopleApi, tripKeys, type Allow, type Me, type Person, type Role } from "./api";
 import { Assistants } from "./Assistants";
 import { AddPerson, GroupLink, PersonLink } from "./Invite";
 import { PasskeyCard, Passkeys } from "./Passkeys";
 import { PersonRow, type Shown, type Stays } from "./PersonRow";
-import { ThisDevice } from "./ThisDevice";
+import { LangPicker, You } from "./You";
 import { useFocusAfterRow } from "./focus";
 import { sure } from "./sure";
 import { ConfirmBox, ROLE, Wrong, ago, useList, useWork } from "./ui";
@@ -32,33 +33,72 @@ export type PeopleProps = {
 /** The list as it was when this screen was last open: shown until the new one is here. */
 let lastSeen: { tripId: string; owner: boolean; list: Person[] } | null = null;
 
-/** Until there is a list: the people whose names the app knows anyway, as high as their rows will be. */
-function Known({ me, owner, stays }: { me: Me; owner: boolean; stays?: Stays }) {
+type Named = { id: string; name: string; role?: Role };
+/** A person as everyone sees them: a name, and what they may do once that is known. */
+const Row = ({ p }: { p: Named }) => {
   const t = useT();
-  const people = useRoster();
-  return people.map(({ id, name }) => {
-    const top = (
-      <>
-        <bdi className="achip" style={{ background: personColor(id) || undefined }}>
-          {name}
-        </bdi>
-        <span className="small">{id === me.id ? t(ROLE[me.role as keyof typeof ROLE]) : ""}</span>
-      </>
-    );
-    const sleepsAt = owner && stays?.nameOf(id);
-    return owner ? (
-      <div key={id} className="prow">
-        <div className="phead">
-          <span className="ptop">{top}</span>
-        </div>
-        {sleepsAt && <p className="small pstayline">{sleepsAt}</p>}
+  return (
+    <div className="prow ptop">
+      <bdi className="achip" style={{ background: personColor(p.id) || undefined }}>
+        {p.name}
+      </bdi>
+      <span className="small">{p.role ? t(ROLE[p.role]) : ""}</span>
+    </div>
+  );
+};
+/** Until an owner has the list: someone whose name the app knows anyway, as high as their row will be. */
+const Known = ({ p, stays }: { p: Named; stays?: Stays }) => {
+  const sleepsAt = stays?.nameOf(p.id);
+  return (
+    <div className="prow">
+      <div className="phead">
+        <span className="ptop">
+          <bdi className="achip" style={{ background: personColor(p.id) || undefined }}>
+            {p.name}
+          </bdi>
+        </span>
       </div>
-    ) : (
-      <div key={id} className="prow ptop">
-        {top}
-      </div>
-    );
-  });
+      {sleepsAt && <p className="small pstayline">{sleepsAt}</p>}
+    </div>
+  );
+};
+
+/** In a group larger than this, only the first are shown, with a search for a name and a button for all of them. */
+const MANY = 12;
+const FIRST = 8;
+/** The others on the trip. */
+function Others({ people, row }: { people: Named[]; row: (p: Named) => ReactNode }) {
+  const t = useT();
+  const [typed, setTyped] = useState("");
+  const [all, setAll] = useState(false);
+  if (!people.length) return null;
+  const many = people.length > MANY;
+  const wanted = norm(typed);
+  const found = many && wanted ? people.filter((p) => norm(p.name).includes(wanted)) : people;
+  const shown = many && !all && !wanted ? found.slice(0, FIRST) : found;
+  return (
+    <>
+      <h3>{t("The others")}</h3>
+      {many && (
+        <input
+          type="search"
+          className="asearch"
+          id="findPerson"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={t("Find someone…")}
+          aria-label={t("Find someone…")}
+        />
+      )}
+      {shown.map(row)}
+      {!shown.length && <p role="status">{t("Nothing matches “{q}”.", { q: typed.trim() })}</p>}
+      {shown.length < found.length && (
+        <button type="button" className="btn" id="allPeople" onClick={() => setAll(true)}>
+          {t("Show all")}
+        </button>
+      )}
+    </>
+  );
 }
 
 /** The people of a trip, with what each viewer may see and do. */
@@ -89,8 +129,30 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
     return load();
   };
 
+  const roster = useRoster();
   const here = list?.filter((p) => !p.revoked_at) || [];
   const people = here.filter((p) => p.role !== "assistant");
+  // Until there is a list: the names the app knows anyway. (An owner before the passkey acts as a viewer: `me.role`.)
+  const myRole = people.find((p) => p.id === me.id)?.role ?? (me.passkey === "confirm" ? "owner" : (me.role as Role));
+  const everyone: Named[] = list ? people : roster;
+  const row = (known: Named) => {
+    const p = people.find((x) => x.id === known.id);
+    if (!owner) return <Row key={known.id} p={known} />;
+    if (!p?.devices) return <Known key={known.id} p={known} stays={stays} />;
+    return (
+      <PersonRow
+        key={p.id}
+        tripId={tripId}
+        p={p}
+        mine={p.id === me.id}
+        session={session}
+        stays={stays}
+        changed={changed}
+        onLink={onLink}
+        otherOwner={people.some((x) => x.id !== p.id && x.role === "owner" && !!x.passkeys)}
+      />
+    );
+  };
   const gone = list?.filter((p) => p.revoked_at) || [];
   // The link shown, until a list asked for after it was made says that this invitation was used, cancelled or replaced.
   const invited = link && list?.find((p) => p.id === link.person.id);
@@ -103,7 +165,16 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
           <PasskeyCard need={me.passkey} tripId={tripId} onDone={changed} />
         </section>
       )}
-      {visiting && <Visiting />}
+      {visiting ? (
+        <>
+          <Visiting />
+          <LangPicker />
+        </>
+      ) : (
+        <You tripId={tripId} me={me} role={myRole} onLeft={onLeft}>
+          {row({ id: me.id, name: me.name, role: myRole })}
+        </You>
+      )}
       {failed && (
         <div className="row pfailed">
           <Wrong text={failed} />
@@ -119,36 +190,10 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
           onDone={() => setLink(null)}
         />
       )}
-      {!list && <Known me={me} owner={owner} stays={stays} />}
-      {people.map((p) =>
-        owner && p.devices ? (
-          <PersonRow
-            key={p.id}
-            tripId={tripId}
-            p={p}
-            mine={p.id === me.id}
-            session={session}
-            stays={stays}
-            changed={changed}
-            onLink={onLink}
-            otherOwner={people.some((x) => x.id !== p.id && x.role === "owner" && !!x.passkeys)}
-          />
-        ) : (
-          <div key={p.id} className="prow ptop">
-            <bdi className="achip" style={{ background: personColor(p.id) || undefined }}>
-              {p.name}
-            </bdi>
-            <span className="small">
-              {t(ROLE[p.role])}
-              {p.id === me.id ? ` · ${t("you")}` : ""}
-            </span>
-          </div>
-        ),
-      )}
+      <Others people={everyone.filter((p) => p.id !== me.id)} row={row} />
       {list && !owner && <p className="small">{t("Only owners can invite people and change what they can do.")}</p>}
       {list && !visiting && <p className="small">{t("Whoever runs this site can open this trip too.")}</p>}
       {owner && list && <GroupLink tripId={tripId} tick={got} changed={changed} />}
-      {!visiting && (list || failed) && <ThisDevice tripId={tripId} me={me} onLeft={onLeft} />}
       {owner && list && (
         <>
           {!visiting && <Passkeys keys={keys} />}

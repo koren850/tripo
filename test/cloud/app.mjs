@@ -51,8 +51,7 @@ const api = (d, method, path, body) =>
   );
 const people = async (d) => {
   await d.toList();
-  await d.click("#tripBtn2");
-  await d.click("#peopleBtn");
+  await d.click("#menuPeople");
   await d.has(".people");
 };
 const picture = (color) =>

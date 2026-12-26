@@ -66,8 +66,7 @@ const EVENTS = {
   menu: [() => s().view === "list", () => useApp.setState({ menuOpen: !s().menuOpen })],
   trip: [() => s().view === "list", () => s().setView("trip")],
   activity: [() => s().view === "list" && s().role !== "owner", () => s().setView("activity")],
-  people: [() => s().view === "list", () => s().openPeople("list")],
-  peopleOfTrip: [() => s().view === "trip" && !s().unsaved, () => s().openPeople("trip")],
+  people: [() => s().view === "list", () => s().openPeople()],
   settings: [() => s().view === "list" && s().role === "owner", () => s().openAdmin()],
   row: [
     () => s().view === "admin" && s().adminTab === "menu",

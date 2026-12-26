@@ -77,7 +77,7 @@ It then opens like an app.
 ### Find something
 - **A word:** the magnifying glass, then for example *coffee* or *view*.
 - **A kind:** the row at the top: **Food**, **Sights**, **Wishlist**, **Book ahead**.
-- **A filter:** the funnel. **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
+- **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
   **Clear filters** shows everything again.
 - **A day:** as soon as a place has one ([how](#the-day-a-booking-photos)), the days stand above the list. Press one, and the
   list and the map show only what is planned for it, by time, after the place where you sleep that night. **All** shows
@@ -89,7 +89,7 @@ It then opens like an app.
 <p align="center"><sub>The filters. Here only what is indoors</sub></p>
 
 ### Read a place
-- **Directions** opens your maps app.
+- **Directions** opens your maps app. **Reviews on Google Maps** stands with the rating or the address.
 - **Share** sends a link to this place. It opens only for people on the trip.
 - Tap the photo to see it large, and swipe for more.
 
@@ -99,11 +99,11 @@ It then opens like an app.
 <p align="center"><sub>One place</sub></p>
 
 ### Your language
-**⋯** → **Trip info**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
+**⋯** → **People**: when the trip has more than one language, choose yours at the top. It follows you to all your devices. Is
 it missing? An owner can add it ([how](HOW-TO.md#languages)).
 
 <p align="center">
-  <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner types he and the name of Hebrew, and presses Add language. A friend chooses Hebrew under Trip info. Then the list of places is in Hebrew and runs from right to left">
+  <img src="shots/language-phone.webp" width="760" alt="Three phones. The owner types he and the name of Hebrew, and presses Add language. A friend chooses Hebrew. Then the list of places is in Hebrew and runs from right to left">
 </p>
 <p align="center"><sub>Adding a language, choosing it, and the app in Hebrew. Names and notes stay as they were written until someone translates them</sub></p>
 
@@ -127,13 +127,13 @@ button again to undo it.
 <p align="center"><sub>Ben marks a place as done. Mia’s phone shows it without a touch</sub></p>
 
 ### Leave a note
-1. Open the place, press **Edit**.
-2. Write under **Our notes**, press **Save**.
+1. Open the place, press **Add a note**, or the pencil beside **Our notes**.
+2. Write, press **Save**.
 
-Everyone on the trip can read it.
+Everyone on the trip can read it. Web addresses and phone numbers in it can be pressed.
 
 ### Say where to meet
-1. **⋯** → **Meet here**.
+1. **⋯** → **Share where to meet**.
 2. **Where I am now**, or **Pick on the map**.
 3. A note if you like, and how long to show it. **Share with everyone**.
 
@@ -149,18 +149,19 @@ connection.
 
 ### Take the trip with you
 Places and photos are kept on the phone by themselves. The map is not:
-1. **On Wi-Fi, before you leave,** press **Save map offline** on the map. (On an iPhone do it in the app from the home screen:
+1. **On Wi-Fi, before you leave,** press **Save map offline** on the map, or later **⋯** → **Offline map**. (On an iPhone do it in the app from the home screen:
    that one keeps its own copy.)
 2. Press **Save**, and keep the app open until the button shows a tick.
 3. Try it: turn on airplane mode, and open the app.
 
 What you change without a connection is sent when you are back. **Offline: will sync** means it is waiting. *1 change not saved* means the
-trip refused a change: press it, your text is kept there.
+trip refused a change: press it, your text is kept there. *Not sent yet: keep this page open* means the device is full or stores
+nothing, so the change is lost if you close the page before you are back online.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="shots/offline-still.webp">
-    <img src="shots/offline.webp" width="300" alt="On a phone: Save map offline, then Save, and the button gets a tick. Without a connection the map and the places are still there, and a place is marked as done. The badge says Offline: will sync, and back online it says Live">
+    <img src="shots/offline.webp" width="300" alt="On a phone: Save map offline, then Save, and the button gets a tick. Without a connection the map and the places are still there, and a place is marked as done. The badge says Offline: will sync, and back online it is sent">
   </picture>
 </p>
 <p align="center"><sub>Saving the map, and a change made without a connection</sub></p>
@@ -187,8 +188,8 @@ invitation, or as an owner your passkey.
 
 ### Add a place
 1. Press **+** on the map.
-2. Say where it is: type its name and press **Search**, or paste a Google Maps link into the same field. Or press **Here** if
-   you stand there, or **Drop pin** to choose the spot.
+2. Say where it is: type its name and press **Search**, or paste a Google Maps link into the same field. Or press **I’m
+   here** if you stand there, or **Pick on the map** to choose the spot. A link to a post or a website is kept with the place.
 3. Choose a category, press **Save**.
 
 <p align="center">
@@ -200,10 +201,12 @@ invitation, or as an owner your passkey.
 <p align="center"><sub>Adding a place</sub></p>
 
 ### The day, a booking, photos
-Open the place and press **Edit**. For a new place they are under **More details**.
+Open the place and press **Edit**. For a new place they are under **More details**, where keywords,
+the booking reference and links always are.
 - **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
-- **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone.
+- **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone. Quicker for one
+  photo: **Add a photo** on the place itself, or the **+** on its photos. Photos need a connection.
 
 ### Where you sleep
 1. **+**, then the category **Stay**.
@@ -213,8 +216,8 @@ Open the place and press **Edit**. For a new place they are under **More details
 Each person's distances start at their own door. Leave out door codes: everyone on the trip can read this.
 
 ### Many places from a file
-1. **+** → **Import places from a file** → **Choose a file**. It takes GeoJSON, KML, KMZ, GPX waypoints, or a spreadsheet saved
-   as CSV. From Google My Maps: the map's menu, *Export to KML/KMZ*.
+1. **⋯** → **Trip info** → **Import places from a file**, or as an owner **⋯** → **Settings** → **Import places**. Then
+   **Choose a file**. It takes GeoJSON, KML, KMZ, GPX waypoints, or a spreadsheet saved as CSV. From Google My Maps: the map's menu, *Export to KML/KMZ*.
 2. Look through the list, choose categories, and take out what you don't want. Nothing is added before you press the button
    at the end.
 
@@ -255,7 +258,7 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
 | They | can |
 |---|---|
 | **Can only view** | see everything, change nothing |
-| **Can join in** | also say where they want to go, tick off what is done, write notes, share where to meet |
+| **Can mark and write notes** | also say where they want to go, tick off what is done, write notes, share where to meet |
 | **Can edit** | also add and change places and the trip info |
 | **Owner** | also invite people, change the settings and delete places. Needs a passkey |
 

@@ -210,16 +210,23 @@ const cookies = (jar) =>
   await sleep(1500);
   ok("and stays", path(M) === "/" && (await M.count(".tcard")) === 1);
 
-  // A second trip: the list, at the first picture from the next time on.
+  // A second trip that isn't over either: the list, at the first picture from the next time on.
   await press(M, must(await two.api(two.owner, "POST", "people", { name: "Mia", role: "member" })).join);
   await until(() => path(M) === `/${two.slug}/`);
   await M.has("#emptyList, #starter, .card");
   for (let i = 0; i < 2; i++) {
     await M.p.goto(`${BASE}/`);
-    ok("in two trips: the list", await M.until(() => document.querySelectorAll(".tcard:not(.ghost)").length === 2));
+    ok(
+      "in two trips: the list, the next one as a card and the other as a line",
+      await M.until(
+        () =>
+          document.querySelectorAll(".tcard:not(.ghost)").length === 1 &&
+          document.querySelectorAll(".coming .tline").length === 1,
+      ),
+    );
   }
   const seen = (await frames(M)).filter((f) => f.root);
-  none("in two trips: with the first picture", seen, (f) => f.cards !== 2);
+  none("in two trips: with the first picture", seen, (f) => f.cards !== 1 || f.lines !== 2);
   await M.ctx.close();
 }
 

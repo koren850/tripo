@@ -14,7 +14,7 @@ const screen = (d) =>
         ? "form"
         : document.querySelector(".meet")
           ? "meet"
-          : document.querySelector("#peopleBtn")
+          : document.querySelector("#briefView")
             ? "trip"
             : document.querySelector("#scroll .card")
               ? "list"
@@ -73,10 +73,7 @@ ok(
   `${A.p.url()} ${await screen(A)}`,
 );
 await A.click("#tripBtn2");
-await A.click("#peopleBtn");
-await A.has(".people");
-await A.p.goBack();
-ok("from People it goes back to the trip's page", at(A) === page && (await opens(A, "trip")), await screen(A));
+await opens(A, "trip");
 await A.p.goBack();
 ok("from the trip's page Back goes to the list", at(A) === page && (await opens(A, "list")), await screen(A));
 await A.click("#tripBtn2");

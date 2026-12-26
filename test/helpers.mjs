@@ -1,6 +1,6 @@
 // For the app's tests (test/*.mjs, run by test/local.sh): a trip of the test's own, phones signed in the way people do
 // it, waiting instead of sleeping, and the outside map and search services answered here (test/stubs.mjs).
-import { existsSync, openAsBlob, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join as path } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, devices, webkit } from "playwright";
@@ -142,7 +142,13 @@ function pageOf(p, who) {
     /** The ids of the places in the list, in order. */
     cards: () =>
       p.evaluate(() => [...document.querySelectorAll("#scroll .card")].map((x) => /** @type {any} */ (x).dataset.id)),
-    loaded: (n = 100, ms = 60_000) => d.until((n) => document.querySelectorAll("#scroll .card").length >= n, n, ms),
+    /** Until the list has that many cards, and all of its portions are drawn (web/src/ui/list/Cards.tsx). */
+    loaded: (n = 100, ms = 60_000) =>
+      d.until(
+        (n) => document.querySelectorAll("#scroll .card").length >= n && !document.querySelector("#scroll [data-gap]"),
+        n,
+        ms,
+      ),
     live: () => d.has(".livedot.on", 30_000),
     /** From the list; a done place waits folded at its end. Found and pressed in one step: between two, a change that was
      *  made while the page was closed can arrive and fold the place away. */
@@ -163,6 +169,7 @@ function pageOf(p, who) {
         await d.back();
         await sleep(50);
       }
+      await d.gone("#scroll [data-gap]", 10_000); // (what was on the screen is there at once, the rest a moment later)
     },
     toast: () => d.text("#toast"),
     /** Until a message with this text has been shown, also one that is gone again: they stay for 4 to 10 s. Each counts once. */
@@ -412,7 +419,8 @@ export async function sampleTrip(name = "Sample trip", more = /** @type {[string
         ...init,
         headers: { ...init.headers, Cookie: t.owner.cookie(), Origin: BASE },
       }),
-    await openArchive(STATE && !own ? await openAsBlob(file) : await sampleArchive(more, photos)),
+    // (read whole: a test that starts at the same moment may put its own copy in this one's place)
+    await openArchive(STATE && !own ? new Blob([readFileSync(file)]) : await sampleArchive(more, photos)),
   );
   for (const id of ["anna", "ben"]) must(await t.api(t.owner, "PATCH", `people/${id}`, { max_devices: 5 })); // the tests open several phones each
   return t;
@@ -493,6 +501,14 @@ export async function signInAs(d, who) {
   } else await press(d, await invite(d.trip, who));
 }
 /** Whether this phone soon shows that it is signed out. */
+/** Unfold "More details" of the open form. */
+export const more = async (d) => {
+  await d.until(() => {
+    const fold = /** @type {any} */ (document.querySelector("#f details.more"));
+    if (fold && !fold.open) fold.querySelector("summary").click();
+    return !!document.querySelector("#f .morefields");
+  });
+};
 export const isOut = (d, ms) => d.has(".signedout, .getin", ms);
 /** The trip's queue of unsent edits on this phone, as [[key, record]]. They have a database of their own (web/src/data/here.ts). */
 export const waiting = (d) =>
@@ -539,9 +555,19 @@ export const savedMapFiles = (d) =>
     }
     return out;
   }, d.trip.id);
+/** Open the panel of the offline map: with the button on the map, or from the menu once that is gone. */
+export async function openMapPanel(d) {
+  if (await d.count("#offPanel")) return;
+  const pressed = await d.until(() => {
+    const button = /** @type {any} */ (document.querySelector("#offBtn, #offItem"));
+    button?.click();
+    return !!button;
+  });
+  if (!pressed || !(await d.has("#offPanel"))) throw new Error(`${d.who}: no way to the offline map at ${d.p.url()}`);
+}
 /** Save the map with the app's own button. */
 export async function saveMap(d) {
-  if (!(await d.count("#offPanel"))) await d.click("#offBtn");
+  await openMapPanel(d);
   await d.click("#mapSave");
   return (await d.has("#mapRemove", 120_000)) && d.gone("#mapStop", 120_000);
 }

@@ -192,7 +192,7 @@ export function Build({
   /** Beside "Try again": where else to go from here. */
   const wayOut = () => {
     if (!made.current) return { label: t("Back"), to: onBack };
-    return filling ? { label: t("Open the trip"), to: go } : { label: t("All your trips"), to: onHome };
+    return filling ? { label: t("Open the trip"), to: go } : { label: t("Your trips"), to: onHome };
   };
   return (
     <Screen

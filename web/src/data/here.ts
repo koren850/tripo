@@ -55,6 +55,24 @@ export const leftHere = (session: string | null) => {
   }
 };
 
+/* The name of the trip that was signed out of a moment ago: the home page, where the person comes next, says it once. */
+const LEFT_TRIP = "tm.leftTrip";
+export const noteLeftTrip = (name: string) => {
+  if (!name) return;
+  try {
+    sessionStorage.setItem(LEFT_TRIP, name);
+  } catch {}
+};
+export const takeLeftTrip = () => {
+  try {
+    const name = sessionStorage.getItem(LEFT_TRIP);
+    sessionStorage.removeItem(LEFT_TRIP);
+    return name;
+  } catch {
+    return null;
+  }
+};
+
 /* ---------- the trips this phone knows: their addresses, for a start without a connection ---------- */
 // old: earlier addresses. They keep leading to the trip, also offline, until another trip takes them.
 // out: the server doesn't list it for this device any more, so the home page doesn't show it before it has asked.

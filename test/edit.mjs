@@ -1,6 +1,6 @@
 // Editing on two phones (Anna, the owner, and Ben, an editor): a save sends only what was changed in the form, so it never
 // undoes what the other phone changed while the form was open.   test/local.sh edit
-import { done, get, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { done, get, more, ok, open, sampleTrip, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t);
@@ -69,6 +69,7 @@ ok(
 // --- keywords added on both phones ---
 await openForm(A);
 await benChanges({ $add: { tags: ["view"] } });
+await more(A);
 await A.p.fill("#f-tags", "terrace, wine");
 await save(A);
 await becomes((x) => x.tags?.includes("wine"));
@@ -112,6 +113,57 @@ ok(
   (await becomes((x) => x.notes === "Anna's words")) && (await A.gone("#notSaved")),
 );
 
+// --- the notes, written on the page itself ---
+const openNote = async (d) => {
+  await d.toList();
+  await d.openPlace(id);
+  await d.click("#noteEdit");
+  await d.has("#noteText");
+  d.sent.length = 0;
+};
+await openNote(A);
+await A.p.fill("#noteText", "On the page\nin two lines");
+await benChanges({ hours: "8-20" });
+await A.click('#nf button[type="submit"]');
+ok(
+  "a note written on the page sends only the note",
+  (await becomes((x) => x.notes === "On the page\nin two lines" && x.hours === "8-20")) &&
+    Object.keys(A.sent[0] || {}).join() === "notes",
+  JSON.stringify(A.sent),
+);
+await openNote(A);
+await A.p.fill("#noteText", "Anna on the page");
+await benChanges({ notes: "Ben at the same time" });
+ok("an open note keeps its text when someone else's comes", (await A.p.inputValue("#noteText")) === "Anna on the page");
+await A.click('#nf button[type="submit"]');
+ok(
+  "a note that someone else changed meanwhile is not replaced unseen",
+  (await A.has("#notSaved")) && (await place()).notes === "Ben at the same time",
+);
+await A.click("#notSaved");
+await A.clickText("#notSavedList button", /Use mine/);
+ok("…and mine can be chosen", (await becomes((x) => x.notes === "Anna on the page")) && (await A.gone("#notSaved")));
+await openNote(A);
+await A.click("#noteCancel");
+ok("nothing typed: Cancel just closes", (await A.gone("#nf")) && (await A.has("#notes")));
+await A.click("#noteEdit");
+await A.p.fill("#noteText", "Half a thought");
+await A.click("#noteCancel");
+ok("something typed: Cancel asks", await A.says("#nf [role=alert]", "Throw away what you typed?"));
+await A.clickText("#nf button", /^Keep$/);
+await A.toList();
+ok("left with something typed: kept as a draft", await A.toasted("Kept as a draft"));
+await A.openPlace(id);
+ok("the draft is there again", (await A.has("#noteText")) && (await A.p.inputValue("#noteText")) === "Half a thought");
+await A.click("#noteCancel");
+await A.click("#noteDiscard");
+ok("thrown away, the note is as it was", await A.says("#notes p", "Anna on the page"));
+
+// --- who may delete ---
+await openForm(B);
+ok("an editor reads who can delete", (await B.says("#f-nodel", "Only an owner")) && !(await B.count("#f-del")));
+await B.toList();
+
 // --- unticking and clearing are changes ---
 await openForm(A);
 await A.p.uncheck("#f-must");
@@ -129,6 +181,7 @@ ok(
 // --- a stored value the form can't save back can be cleared ---
 await benChanges({ bookUrl: "www.example.com" });
 await openForm(A);
+await more(A);
 await A.p.fill("#f-bookurl", "");
 await save(A);
 ok("clearing a stored link without http is saved", await becomes((x) => !x.bookUrl), JSON.stringify(A.sent));
@@ -147,6 +200,7 @@ await benChanges({ cat: "food" });
 await openForm(A);
 await A.p.fill("#f-day", "2027-04-13");
 await A.p.fill("#f-time", "20:30");
+await more(A);
 await A.p.fill("#f-bookref", " EX-42 ");
 await save(A);
 ok(

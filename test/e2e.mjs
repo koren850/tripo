@@ -113,6 +113,20 @@ ok(
 );
 await T.click("#actBtn");
 ok("the activity screen lists the changes", await T.has(".arow"));
+ok(
+  "its filters are folded behind one button",
+  (await T.text("#actFilter")).trim() === "Filters" && !(await T.count(".activity :is(.seg, input)")),
+);
+await T.click("#actFilter");
+await T.has("#actFilters");
+ok(
+  "and offer nothing that is only for owners",
+  (await T.texts("#actFilters .seg:first-of-type button")).join() === "All,Places,Deleted",
+  (await T.texts("#actFilters .seg button")).join(),
+);
+await T.clickText("#actFilters button", /^Deleted$/);
+ok("folded again, the button says how many are on", await T.says("#actFilter", "Filters (1 on)"));
+await T.clickText("#actFilters button", /^All$/);
 await T.toList();
 
 // --- offline: the app, every place and the photos (the map: test/offline-map.mjs) ---

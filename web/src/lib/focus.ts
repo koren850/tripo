@@ -54,8 +54,11 @@ export function focusHeading(el: HTMLElement) {
 
 /** What had the focus when the list was left: a card by its place (the list is drawn anew), or the button itself (for
  *  a row of the menu, which closes and is drawn anew: the menu's button). */
-let from: { id?: string; el?: HTMLElement; menu?: boolean } = {};
+let from: { id?: string; el?: HTMLElement; menu?: boolean; moved?: boolean } = {};
 useApp.subscribe((s, was) => {
+  // From one place on to the next (ui/list/arrows.ts): its card is the one to come back to.
+  if (was.view === "detail" && s.view === "detail" && s.sel !== was.sel && from.id && s.sel)
+    from = { id: s.sel, moved: true };
   if (was.view !== "list" || s.view === "list") return;
   from = leftFrom(document.activeElement as HTMLElement | null);
 });
@@ -65,6 +68,9 @@ function leftFrom(el: HTMLElement | null): typeof from {
   if (el?.closest(".tripmenu")) return { menu: true };
   return el && el !== document.body ? { el } : {};
 }
+
+/** The place whose card gets the focus when the list is back. */
+export const cardToFocus = () => from.id;
 
 /** So many frames are waited, for the drawer to open or close and for a screen to load: 10 seconds on most screens. */
 const FRAMES = 600;
@@ -129,6 +135,7 @@ function focusList(sheet: HTMLElement) {
   if (!to) return;
   if (to.matches("h2")) focusHeading(to);
   else focus(to);
+  if (to === card && from.moved) card.scrollIntoView({ block: "nearest" });
 }
 /** A screen that has opened gets the focus on its heading. key: which screen is open ("list", or anything else). */
 function useFocusOnHeading(key: string, sheet: RefObject<HTMLElement | null>) {

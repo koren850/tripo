@@ -237,8 +237,8 @@ ok(
     return `${m.getCenter()} ${m.getZoom()}`;
   }),
 );
-await Z.click("#tripBtn2");
-await Z.has("#peopleBtn");
+await Z.click("#menuPeople");
+await Z.has("#showCode");
 ok(
   "a trip in one language has no heading “Language”",
   !(await Z.texts("#scroll h3")).includes("Language"),
@@ -449,15 +449,14 @@ const screens = /** @type {[string, (d: any) => Promise<any>][]} */ ([
     async (d) => {
       await d.toList();
       await d.click("#tripBtn2");
-      await d.has(".langsel");
+      await d.has("#briefView");
     },
   ],
   [
     "people",
     async (d) => {
       await d.toList();
-      await d.click("#tripBtn2");
-      await d.click("#peopleBtn");
+      await d.click("#menuPeople");
       await d.has(".people");
     },
   ],
@@ -531,6 +530,7 @@ if (process.env.SHOTS) {
       await d.toList();
       await d.click("#adminBtn");
       await d.click("#at-history");
+      await d.click("#actFilter");
       await d.clickText(".seg button", /^Places$/);
       await d.until(
         () =>

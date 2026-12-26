@@ -36,4 +36,10 @@ export const readLink = (text: string): FromLink => ({
 /** The kind of link that says nothing by itself: the server has to ask where it leads. */
 export const shortLink = (text: string) =>
   /https:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\/[^\s]+/i.exec(text)?.[0] || "";
+/** Links that ought to say where something is. */
+const isMapLink = (text: string) =>
+  /goo\.gl\/|maps\.google\.|google\.[a-z.]+\/maps|maps\.apple\b|openstreetmap\.org/i.test(text);
+/** The page in a pasted link that leads to no map (a post, a restaurant's own site): it is kept with the place. "": none. */
+export const pageIn = (text: string) =>
+  isMapLink(text) ? "" : (/https?:\/\/[^\s<>"]+/i.exec(text)?.[0].replace(/[).,;:!?'’”»\]]+$/, "") ?? "");
 export { isLink };

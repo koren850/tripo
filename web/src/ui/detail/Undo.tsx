@@ -18,7 +18,7 @@ export function UndoBar() {
   useEffect(() => {
     setHeld(false);
     if (undo?.byKey) button.current?.focus();
-    else if (undo) toHeading();
+    else if (undo && !undo.inPlace) toHeading();
   }, [undo]);
   useEffect(() => {
     if (!undo || held) return;

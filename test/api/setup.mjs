@@ -70,7 +70,7 @@ test("from a new install to a trip, and back in", async () => {
     await page.locator("#trips a", { hasText: "Lisbon with friends" }).getAttribute("href"),
     `/#open/${ok(await owner.get("/api/at/lisbon-2027")).id}`,
   );
-  assert.equal(await page.locator("#home a", { hasText: "All your trips" }).getAttribute("href"), "/");
+  assert.equal(await page.locator("#home a", { hasText: "Your trips" }).getAttribute("href"), "/");
   assert.match(await page.locator("#trips li").innerText(), /The owner can't get in\s+Makes an invitation .* replaces/);
   assert.equal(await heading.innerText(), "Admin");
 

@@ -5,8 +5,10 @@ import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from 
 import { HERE } from "../../data/here";
 import { useApp, prefs, filterCount, NO_FILTERS, type Sort } from "../../data/store";
 import { pull, refresh } from "../../data/sync";
-import { useRated, useSort, useVisible, type Row } from "../../lib/visible";
+import { inParts, useIsOver, useOrders, useSort, useVisible, type Row } from "../../lib/visible";
+import { isDate, shortDay } from "../../lib/days";
 import { focusNext } from "../../lib/focus";
+import { useOnTheWay } from "../../lib/now";
 import { useWide } from "../../lib/layout";
 import { hasStart, origin, plannedFor } from "../../lib/places";
 import { liveMeets } from "../../lib/meets";
@@ -18,10 +20,13 @@ import { tn, useT, useLangKey } from "../../i18n";
 import { when, type When } from "../home/when";
 import { Checklist, useStarting, useUnfinished } from "../home/Checklist";
 import { MeetRow } from "../MeetRow";
+import { Icon } from "../icons";
 import { Card } from "./Card";
+import { Cards } from "./Cards";
 import { DayRow, DayStay } from "./DayRow";
 import { FilterPanel } from "./FilterPanel";
 import { useFrom } from "./from";
+import { showOpen, useAsksForOpen } from "./SearchHelp";
 import { listTitle } from "./title";
 import { TripMenu } from "./TripMenu";
 
@@ -29,11 +34,16 @@ const Unfinished = lazy(() => import("../home/Unfinished"));
 
 type Translate = ReturnType<typeof useT>;
 
-/** Where the trip is in time: "In 12 days", "Day 3 of 6". Nothing once it is over, or without dates. */
+/** Where the trip is in time: "In 12 days", "Day 3 of 6". Nothing without dates, or for a day after it. */
 function dayText(t: Translate, trip: When) {
   if (trip.kind === "now") return trip.of ? t("Day {n} of {total}", { n: trip.day, total: trip.of }) : t("Now");
   if (trip.kind === "soon") return trip.days === 1 ? t("Tomorrow") : tn(trip.days, "In {n} day", "In {n} days");
   return "";
+}
+/** "Ended 11 Dec": the trip is over. */
+function endText(t: Translate, { start, end }: { start?: string; end?: string }, today: string) {
+  const last = isDate(end) ? end : start;
+  return isDate(last) && last < today ? t("Ended {date}", { date: shortDay(last, today) }) : "";
 }
 
 /** The list's title, the day of the trip and how many places it shows. */
@@ -50,7 +60,8 @@ export function ListHead() {
   const whole = cat === "all" && !q;
   // Under the trip's name: where today is in it. Under an open day: where that one is. Under a category: which day is open.
   const at = chosen || today;
-  const whichDay = whole && at ? dayText(t, when(trip, at)) : chosen && plannedFor({ day: chosen });
+  const inTime = !!at && (dayText(t, when(trip, at)) || (!chosen && endText(t, trip, today)));
+  const whichDay = whole ? inTime : chosen && plannedFor({ day: chosen });
   // On a phone the open filters take all the room below: that they hide everything has to be said up here.
   const wide = useWide();
   const filtered = useIsFiltered();
@@ -120,18 +131,21 @@ function distanceText(t: Translate, { phone, stay }: ReturnType<typeof useFrom>,
 function SortLine() {
   const t = useT();
   const from = useFrom();
-  const group = useGroup();
-  const rated = useRated();
+  const can = useOrders();
   const cat = useApp((s) => s.cat);
   const q = useApp((s) => s.q);
   const day = useApp((s) => s.filters.day);
   const sort = useSort();
-  const orders: [Sort, string, string][] = [
+  const all: [Sort, string, string][] = [
     ["near", "sortNear", t("Nearest")],
-    ...(rated ? [["rating", "sortBtn", t("Top rated")] as [Sort, string, string]] : []),
-    ...(group ? [["want", "sortWant", t("Most wanted")] as [Sort, string, string]] : []),
+    ["rating", "sortBtn", t("Top rated")],
+    ["want", "sortWant", t("Most wanted")],
   ];
-  const choose = orders.length > 1 && !q && !day && cat !== "book"; // a search, a day and "Book ahead" have an order of their own
+  const orders = all.filter(([key]) => can.includes(key));
+  const byChoice = !q && !day && cat !== "book"; // a search, a day and "Book ahead" have an order of their own
+  const choose = orders.length > 1 && byChoice;
+  // (With one order there is nothing to choose. Which one it is, is said all the same.)
+  const only = byChoice && orders.length === 1 && sort !== "near" && orders[0][2];
   const arrows = (e: KeyboardEvent<HTMLElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
@@ -160,11 +174,26 @@ function SortLine() {
         </div>
       )}
       <span className="small" id="distFrom">
-        {[q && t("Best match first"), distanceText(t, from, !q && !day && cat !== "book" && sort === "near")]
+        {[q && t("Best match first"), only, can.includes("near") && distanceText(t, from, byChoice && sort === "near")]
           .filter(Boolean)
           .join(" · ")}
       </span>
     </div>
+  );
+}
+
+/** While "Open now" is on: how many places it can say nothing about. */
+function UnknownHours() {
+  const { unknown } = useVisible();
+  if (!unknown) return null;
+  return (
+    <p className="small" id="noHours">
+      {tn(
+        unknown,
+        "{n} place without known opening hours is left out.",
+        "{n} places without known opening hours are left out.",
+      )}
+    </p>
   );
 }
 
@@ -231,13 +260,21 @@ function Empty() {
     </p>
   );
   const name = q.trim();
+  const asksOpen = useAsksForOpen(q);
   return (
     <div className="empty" id="emptyList">
       <Tripo />
       {why}
       {filtered && button(onlyDay ? t("Show all places") : t("Clear filters"), clearFilters)}
       {q && button(t("Clear the search"), useApp.getState().closeSearch)}
-      {name && mayAdd && add("addSought", t("Add “{name}” as a new place", { name }), name)}
+      {asksOpen && (
+        <p>
+          <button className="btn primary" id="showOpen" onClick={showOpen}>
+            <Icon n="clock" size={18} /> {t("Open now")}
+          </button>
+        </p>
+      )}
+      {name && mayAdd && !asksOpen && add("addSought", t("Add “{name}” as a new place", { name }), name)}
       {!q && !filtered && cat === "all" && !elsewhere && mayAdd && add("addFirst", t("Add the first place"), "")}
       {!q && !filtered && elsewhere && button(t("Show all places"), () => useApp.setState({ cat: "all", sub: "" }))}
     </div>
@@ -383,6 +420,11 @@ export function ListBody() {
   const me = useMyId();
   const starting = useStarting();
   const unfinished = useUnfinished();
+  const over = useIsOver();
+  const onTheWay = useOnTheWay();
+  const now = useApp((s) => onTheWay && (!day || day === s.today)); // (an open day says nothing about now, unless it is today)
+  const sort = useSort();
+  const asked = useApp((s) => JSON.stringify([s.q, s.filters, s.cat, s.sub, s.hideDone, s.hideClaude, sort]));
   const at = origin();
   const atKey = `${at.lat},${at.lng}`;
   const card = ([id, p]: Row) => {
@@ -400,13 +442,11 @@ export function ListBody() {
         lang={lang}
         from={atKey}
         inDay={!!day}
+        now={now}
       />
     );
   };
-  // Done places wait at the end, folded; a search shows what it found and a day all of it, done or not.
-  const fold = !q && !day;
-  const open = fold ? rows.filter(([, p]) => !p.done) : rows;
-  const done = fold ? rows.filter(([, p]) => p.done) : [];
+  const { open, done, allDone } = inParts(rows, { q, day, over });
   // Other words, other results: the best ones are at the top.
   const lastQ = useRef(q);
   useEffect(() => {
@@ -427,10 +467,11 @@ export function ListBody() {
         <>
           {!q && <DayRow />}
           {rows.length > 0 && <SortLine />}
+          <UnknownHours />
           {!q && <Welcome starting={starting} unfinished={unfinished} />}
-          {!open.length && done.length > 0 && <p className="status">{t("Everything here is done.")}</p>}
+          {allDone && <p className="status">{t("Everything here is done.")}</p>}
           {day && !q && cat === "all" && <DayStay day={day} />}
-          <div className="list">{open.map(card)}</div>
+          <Cards name="open" asked={asked} rows={open} card={card} />
           {done.length > 0 && (
             <section className="donefold">
               <button
@@ -441,11 +482,7 @@ export function ListBody() {
               >
                 {t("Done ({n})", { n: done.length })}
               </button>
-              {doneOpen && (
-                <div className="list" id="doneList">
-                  {done.map(card)}
-                </div>
-              )}
+              {doneOpen && <Cards name="done" id="doneList" asked={asked} rows={done} card={card} />}
             </section>
           )}
           {!rows.length && !((starting || unfinished) && !anyPlace) && <Empty />}

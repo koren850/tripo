@@ -65,8 +65,8 @@ export const STILLS = {
   },
   "import-phone": async ({ lisbon, device, openTrip }) => {
     const p = await openTrip(await device(), lisbon, "ben");
-    await press(p, "#addBtn");
-    await p.locator("#f-import").click();
+    await press(p, "#tripBtn2");
+    await press(p, "#importPlaces");
     await p.locator("#i-file").setInputFiles(FILE);
     await p.waitForSelector("#i-rows");
     return p;
@@ -167,7 +167,7 @@ export const STILLS = {
     await a.locator(".langs select").waitFor(); // it is there: anyone can choose it now
     const b = await openTrip(await device(LOW_PHONE), trip, "ben");
     await press(b, "#menuBtn");
-    await press(b, "#tripBtn2");
+    await press(b, "#menuPeople");
     await b.locator('button[lang="he"]').click();
     const chosen = await still(b);
     await press(b, "#back");

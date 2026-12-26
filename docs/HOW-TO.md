@@ -19,13 +19,13 @@ assistants may also do**.
 ## Places
 | Task | In the app | Connector tool |
 |---|---|---|
-| Add one | **+**: search, **Here**, **Drop pin**, or paste a map link; name, category, Save | `create_place {id, place: {name, cat, lat, lng, …}}` |
-| Add many | **+** → **Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
+| Add one | **+**: search, **I’m here**, **Pick on the map**, or paste a map link; name, category, Save | `create_place {id, place: {name, cat, lat, lng, …}}` |
+| Add many | Owner: **Settings** → **Import places**; editor: **Trip info** → **Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
 | Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
 | Plan a day | Edit → **Day**, **Time** and **Booking reference** (under *More details* for a new place). The card shows the day | `update_place {id, fields: {day: "2027-04-13", time: "20:30", bookRef: "…"}}` |
-| Photo | Edit → **Upload photo**, or **Replace** when it has one (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
-| Up to 6 more photos | Edit → **More photos** | `set_place_photo {id, url, add: true}` |
+| Photo | **Add a photo** on its page, or Edit → **Upload photo**, or **Replace** when it has one (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
+| Up to 6 more photos | **+** on its photos, or Edit → **More photos** | `set_place_photo {id, url, add: true}` |
 | Delete | open it → **Delete** (owners); **Undo** shows for a moment | `delete_place {id}` |
 | Undo anything | the place's **History** → **Restore this version**; a deleted one: **Settings** → **History** (owners) → **Bring it back** | `get_history {id}`, then `restore_version {entry}` |
 | Find | search | `search_places {query}`, `list_places` |
@@ -134,7 +134,7 @@ translations; `append` keeps them (the added line comes in English where `tr` do
 **In the app:** **Settings** → **Languages**. Fourteen come with the app and are in the list
 (Arabic, Bengali, Chinese, French, German, Hebrew, Hindi, Indonesian, Portuguese, Russian, Slovak, Spanish, Ukrainian and
 Urdu): press **Add**, and that is enough. For any other, press **Other language…**, type its **Code** (like `de`) and the **Name of the language**, press **Add language**, and
-translate the texts there, or let Claude do it. Each person then chooses theirs under **Trip info**.
+translate the texts there, or let Claude do it. Each person then chooses theirs under **People**.
 
 **By connector:**
 - **Add a language:** `get_ui_strings {lang: "he", missing: true}` returns the English texts still missing (over a

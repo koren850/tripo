@@ -6,6 +6,7 @@ import { isVisitor, nameOf, useRoster } from "../lib/roster";
 import { useApp } from "../data/store";
 import { markSecuritySeen, people, type Entry } from "../data/sync";
 import { BackBtn } from "./detail/BackBtn";
+import { Icon } from "./icons";
 import { EntryRow, subjectOf, type Authors } from "./activity/EntryRow";
 import { allEntries, csvOf, saveCsv } from "./activity/csv";
 import { bringBack } from "./activity/restore";
@@ -117,6 +118,9 @@ function PersonFilter({
   );
 }
 
+/** Kinds of entries that say nothing to somebody who isn't an owner. */
+const OWNERS_KINDS = ["access", "settings"];
+
 /** The history of the trip, or of one place. */
 export default function ActivityBody() {
   const t = useT();
@@ -128,6 +132,9 @@ export default function ActivityBody() {
   const [typed, setTyped] = useState("");
   const [restoring, setRestoring] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
+  // Folded, unless something is filtered already (the badge for refused sign-ins leads here with one).
+  const [filtering, setFiltering] = useState(!!kind);
+  const filtersOn = [who, kind, typed.trim()].filter(Boolean).length;
   const [asking, setAsking] = useState(false); // for older rows
   const q = useAfterPause(typed);
   const roster = useRoster();
@@ -174,36 +181,51 @@ export default function ActivityBody() {
     <div className="activity">
       {!doc && (
         <div className="afilters">
-          <nav className="seg wide" aria-label={t("Filter by kind")}>
-            {KINDS.filter(([key]) => key !== "access" || owner).map(([key, label]) => (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={kind === key}
-                onClick={() => useApp.setState({ actKind: key })}
-              >
-                {t(label)}
-              </button>
-            ))}
-          </nav>
           <div className="row">
-            <input
-              type="search"
-              className="asearch"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={t("Search the history…")}
-              aria-label={t("Search the history…")}
-            />
+            <button
+              type="button"
+              className="btn"
+              id="actFilter"
+              aria-expanded={filtering}
+              aria-controls={filtering ? "actFilters" : undefined}
+              onClick={() => setFiltering(!filtering)}
+            >
+              <Icon n="filter" size={18} sw={2.2} />
+              {filtersOn ? t("Filters ({n} on)", { n: String(filtersOn) }) : t("Filters")}
+            </button>
             {owner && (
               <button type="button" className="btn" disabled={exporting} onClick={exportCsv}>
                 {exporting ? t("Collecting…") : t("Export")}
               </button>
             )}
           </div>
+          {filtering && (
+            <div className="afilters" id="actFilters">
+              <input
+                type="search"
+                className="asearch"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder={t("Search the history…")}
+                aria-label={t("Search the history…")}
+              />
+              <nav className="seg wide" aria-label={t("Filter by kind")}>
+                {KINDS.filter(([key]) => owner || !OWNERS_KINDS.includes(key)).map(([key, label]) => (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={kind === key}
+                    onClick={() => useApp.setState({ actKind: key })}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
+              </nav>
+              {filterBy.length > 1 && <PersonFilter who={who} people={filterBy} onChoose={setWho} />}
+            </div>
+          )}
         </div>
       )}
-      {!doc && <PersonFilter who={who} people={filterBy} onChoose={setWho} />}
       {error && <div className="status">{error}</div>}
       {rows && !rows.length && (
         <div className="empty">{q ? t("Nothing matches “{q}”.", { q }) : t("No changes yet.")}</div>

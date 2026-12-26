@@ -19,7 +19,7 @@ many people, places and photos it has, how much space it takes, and when it was 
 host did, such as letting an owner back in, with that person's name. When a trip is erased, both go.
 
 ## Your location
-"Where am I" is worked out on the phone and stays there. Two buttons share a place because you ask them to: **Here**,
+"Where am I" is worked out on the phone and stays there. Two buttons share a place because you ask them to: **I’m here**,
 when you add a place, saves that spot, and **Meet here** shows a pin to everyone on the trip for the hours you choose.
 Then it is no longer shown; within a day it is wiped, and it is never kept in the history.
 

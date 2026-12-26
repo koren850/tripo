@@ -99,7 +99,7 @@ export function DropPin({ at, onDone, onCancel }: { at: At | null; onDone: (p: A
           : t("Move the map under the crosshair, or tap the spot")}
       </p>
       <div className="crosshair" ref={cross} aria-hidden="true" />
-      <div className="pickbar" role="group" aria-label={t("Drop pin")}>
+      <div className="pickbar" role="group" aria-label={t("Pick on the map")}>
         <button type="button" className="btn" id="pinCancel" onClick={onCancel}>
           {t("Cancel")}
         </button>

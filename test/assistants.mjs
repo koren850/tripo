@@ -12,8 +12,7 @@ for (const d of places) must(await t.api(t.owner, "PATCH", `doc/places/${d.id}`,
 const A = await open(t, "anna", { viewport: { width: 390, height: 844 } });
 const people = async (d) => {
   await d.toList();
-  await d.click("#tripBtn2");
-  await d.click("#peopleBtn");
+  await d.click("#menuPeople");
   await d.has(".people .pblock");
 };
 const words = (d) => d.p.evaluate(() => document.body.innerText);

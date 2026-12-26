@@ -1,6 +1,7 @@
 // Opening hours on a place's page: open now or not, and the week.
 import { useEffect, useState, type ReactNode } from "react";
-import { allDay, dayName, hoursText, openState, tripClock, weekOf, type Hours, type OpenState } from "../../lib/open";
+import { allDay, dayName, hoursText, saysMore, tripClock, weekOf, type Hours, type OpenState } from "../../lib/open";
+import { stateNow } from "../../lib/now";
 import { niceDate, type Place } from "../../lib/places";
 import { field, locale, useT } from "../../i18n";
 
@@ -12,7 +13,7 @@ export function OpenNow({ p }: { p: Place }) {
     const i = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(i);
   }, []);
-  const s = p.status === "closed" ? null : openState(p.open, tripClock());
+  const s = stateNow(p);
   if (!s) return null;
   if (s.open)
     return (
@@ -49,7 +50,7 @@ function closedText(t: ReturnType<typeof useT>, today: boolean, next: Extract<Op
   return today ? t("Closed now, opens {day} at {time}", at) : t("Closed today, opens {day} at {time}", at);
 }
 
-/** The opening hours, and whether it is open now. */
+/** The opening hours: the week, and what is known only in words. */
 export function HoursBlock({ p }: { p: Place }) {
   const t = useT();
   const open = p.open && typeof p.open === "object" ? p.open : {};
@@ -67,10 +68,13 @@ export function HoursBlock({ p }: { p: Place }) {
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .slice(0, 6);
   if (!p.hours && !week.length && !other.length) return null;
+  // Beside the week, words that say the same are left out.
+  const words = field(p, "hours");
+  const showsWords = !!p.hours && saysMore(words, open, [locale(), "en"], [t("Closed"), t("All day")]);
   return (
     <div className="block">
       <h3>{t("Hours")}</h3>
-      {p.hours && <p>{keepRanges(field(p, "hours"))}</p>}
+      {showsWords && <p>{keepRanges(words)}</p>}
       {week.length + other.length > 0 && (
         <dl className="week">
           {week.map(([d, name, h]) => (

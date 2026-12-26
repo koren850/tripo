@@ -32,8 +32,18 @@ export async function join(req, trip) {
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD, POST" } });
   /** @type {Visit} */ const visit = { ...trip, req, inviteHash: await sha256(trip.secret) };
   if (!visit.db) return deadLink(visit);
-  return req.method === "POST" ? accept(visit) : showInvitation(visit);
+  if (req.method === "POST") return accept(visit);
+  const invite = liveInvite(visit.db, visit.inviteHash, visit.now);
+  const here = invite && (await deviceSession(visit.db, req, visit));
+  return here && isInAlready(invite, here) ? toTrip(visit.tripId) : showInvitation(visit);
 }
+/**
+ * The device is in the trip, and this invitation is nothing new for it: a group link, or the person's own. (Not for the
+ * host, who only looks at the trip, nor for an owner who comes to make a new passkey.)
+ * @param {Invite} invite @param {SignedIn} here
+ */
+const isInAlready = (invite, here) =>
+  !isHost(here.person) && (invite.person_id ? invite.person_id === here.person.id && !invite.enroll : true);
 
 /**
  * The page with the button: when it is opened, when a chat makes a preview of it, and again when the browser keeps no
@@ -135,8 +145,7 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, now }) {
   // The form was sent before, and the device was signed out since: it takes a new form.
   if (sessionOfThisForm) return { outcome: "again", invite };
   const isForSomeone = !!invite.person_id;
-  const isForWhoIsHere = isForSomeone ? invite.person_id === here?.person.id && !invite.enroll : true;
-  if (here && !isHost(here.person) && isForWhoIsHere) return { outcome: "already" };
+  if (here && isInAlready(invite, here)) return { outcome: "already" };
 
   const lang = visitorLang(db, req);
   const person = isForSomeone

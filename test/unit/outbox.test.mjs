@@ -116,6 +116,33 @@ test("a failed write keeps the edit and is stored later", async () => {
   assert.equal(stored(), "ab");
   await empty();
 });
+test("what neither the database nor localStorage takes is known, until it is stored or sent", async () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const full = {
+    setItem() {
+      throw new Error("full");
+    },
+    getItem: () => null,
+    removeItem() {},
+  };
+  Object.defineProperty(globalThis, "localStorage", { value: full, configurable: true });
+  try {
+    await add("a");
+    assert.ok(box.isKept(), "the database has it");
+    ctl.set = Infinity;
+    await add("b");
+    assert.equal(box.isKept(), false);
+    assert.equal(await queued(), "ab", "still to be sent");
+    ctl.set = 0;
+    await box.snapshot();
+    assert.ok(box.isKept(), "there is room again");
+    await empty();
+  } finally {
+    ctl.set = 0;
+    if (before) Object.defineProperty(globalThis, "localStorage", before);
+    else delete globalThis.localStorage;
+  }
+});
 test("a failed delete does not send the edit again", async () => {
   await add("a");
   await add("b");

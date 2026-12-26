@@ -1,6 +1,7 @@
 // What the place form holds, and what is saved from it, without a screen: the values a form starts with, reading a number
 // or a link as it was typed, and the document of a new place or the patch of a changed one. Only what the person changed is
 // sent, so an edit never overwrites what someone else changed meanwhile. The form itself is ui/PlaceForm.tsx.
+import { applyPatch } from "../../../../lib/merge.js";
 import type { TripField } from "../../../../lib/shared.js";
 import { useApp } from "../../data/store";
 import { fieldIn } from "../../i18n";
@@ -101,6 +102,8 @@ export const formValues = (place: Place, id: string | null, language: string) =>
       .filter(([, value]) => value != null)
       .map(([key, value]) => [key, fieldAsTyped(value)]),
   ) as Record<string, string>,
+  // Pages about it, by their addresses.
+  links: (Array.isArray(place.links) ? place.links : []).map((link) => link?.url).filter(Boolean) as string[],
 });
 /** Everything the form holds. */
 export type Values = ReturnType<typeof formValues>;
@@ -120,6 +123,12 @@ export function linkOf(typed: string) {
   return /^[^\s/:@?#]+\.[^\s/:.@?#]{2,}(:\d+)?([/?#]\S*)?$/.test(link) ? `https://${link}` : null;
 }
 
+/** A link of a place, as it is saved. null: it isn't one. */
+const pageOf = (typed: string) => {
+  const link = linkOf(typed);
+  return link === null || /\s/.test(link) ? null : link;
+};
+
 /** A number as it is typed, also with a comma. NaN: it isn't one. */
 export function numberOf(typed: string) {
   const number = Number(typed.trim().replace(",", "."));
@@ -134,8 +143,8 @@ const orNull = (value: unknown) => {
 /** Whether two values mean the same for a place. */
 export const same = (a: unknown, b: unknown) => JSON.stringify(orNull(a)) === JSON.stringify(orNull(b));
 
-/** What was typed newly and can't be saved: the key of one of the trip's own fields (not a number), or "bookurl" (not a
- *  link). What was stored like that before doesn't stand in the way. */
+/** What was typed newly and can't be saved: the key of one of the trip's own fields (not a number), or "bookurl" or
+ *  "link-<n>" (not a link). What was stored like that before doesn't stand in the way. */
 export function unreadable(now: Values, opened: Values): string | undefined {
   const isStay = now.f.cat === "stay";
   const badNumber = fieldsFor(now.f.cat).find(
@@ -143,7 +152,9 @@ export function unreadable(now: Values, opened: Values): string | undefined {
       type === "number" && now.extra[key] !== opened.extra[key] && Number.isNaN(numberOf(now.extra[key] ?? "")),
   );
   if (badNumber) return badNumber.key;
-  return !isStay && now.f.bookUrl !== opened.f.bookUrl && linkOf(now.f.bookUrl) === null ? "bookurl" : undefined;
+  if (!isStay && now.f.bookUrl !== opened.f.bookUrl && linkOf(now.f.bookUrl) === null) return "bookurl";
+  const badLink = now.links.findIndex((link) => !opened.links.includes(link) && pageOf(link) === null);
+  return badLink < 0 ? undefined : `link-${badLink}`;
 }
 
 /** One of the trip's own fields as it is saved. null: nothing, or not a value it can have. */
@@ -204,14 +215,23 @@ function toSave({ f: form, ll: position, img, extra }: Values, id: string | null
 /** The lists, each [as stored, as wanted]. */
 function listsOf(place: Place, opened: Values, now: Values) {
   const stored = tagsOf(place);
-  const lists: Partial<Record<"tags" | "imgs" | "guests" | "for", [string[], string[]]>> = {
+  const lists: Partial<Record<"tags" | "imgs" | "links" | "guests" | "for", [string[], string[]]>> = {
     tags: [stored, now.f.tags === opened.f.tags ? stored : typedTags(now.f.tags, stored)],
     imgs: [opened.imgs, now.imgs],
+    links: [
+      opened.links,
+      [...new Set(now.links.map((link) => (opened.links.includes(link) ? link : pageOf(link))))].filter(
+        (link) => !!link,
+      ) as string[],
+    ],
   };
   if (now.f.cat === "stay") lists.guests = [opened.guests, now.guests];
   else lists.for = [opened.forList, now.forList];
   return lists;
 }
+
+/** Links as a place holds them. */
+const asLinks = (urls: string[]) => urls.map((url) => ({ url }));
 
 /** The fields of `after` that differ from `before`. */
 const changed = (before: Doc, after: Doc): Doc =>
@@ -265,11 +285,23 @@ export function buildPatch({
     if (translated.length)
       patch.tr = { [language]: Object.fromEntries(translated.map((key) => [key, after.texts[key]])) };
   }
-  return Object.assign(patch, listChanges(listsOf(start, opened, now)));
+  const lists = listChanges(listsOf(start, opened, now));
+  const { links, ...added } = lists.$add ?? {};
+  return Object.assign(patch, lists, links && { $add: { ...added, links: asLinks(links) } });
 }
 
-/** The document of a new place, without what is empty. by: the id of the person who adds it, which its page names
- *  (ui/detail/parts.tsx). */
+/** Who adds a place, as its page names them (ui/detail/parts.tsx). */
+const adder = (by: string | null) => (by && by.length <= BY_MAX ? by : "");
+
+/** The document of a place that was deleted while its form was open, to add it again: as it last was, with what the person
+ *  changed. */
+export const buildAgain = (last: Place, patch: Doc, by: string | null): Doc => ({
+  ...applyPatch(last, patch),
+  order: Date.now(),
+  by: adder(by),
+});
+
+/** The document of a new place, without what is empty. by: the id of the person who adds it. */
 export function buildNewPlace({
   start,
   opened,
@@ -286,7 +318,10 @@ export function buildNewPlace({
   const { texts, body, own } = toSave(now, null);
   const isStay = now.f.cat === "stay";
   const filled = Object.fromEntries(Object.entries(own).filter(([, value]) => value != null));
-  const lists = Object.entries(listsOf(start, opened, now)).map(([key, [, wanted]]) => [key, wanted]);
+  const lists = Object.entries(listsOf(start, opened, now)).map(([key, [, wanted]]) => [
+    key,
+    key === "links" ? asLinks(wanted) : wanted,
+  ]);
   const all: Doc = {
     ...body,
     ...texts,
@@ -295,7 +330,7 @@ export function buildNewPlace({
     ...(language !== "en" ? { srcLang: language } : {}),
     order: Date.now(),
     ...(isStay ? { status: "ok" } : {}),
-    by: by && by.length <= BY_MAX ? by : "",
+    by: adder(by),
   };
   return Object.fromEntries(Object.entries(all).filter(([, value]) => orNull(value) !== null));
 }

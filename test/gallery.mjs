@@ -1,6 +1,7 @@
-// The photos on a place's page and over the whole screen: with a mouse, the keyboard and a finger, from right to left, and
+// The photos on a place's page and over the whole screen: adding one there, with a mouse, the keyboard and a finger, from right to left, and
 // without a connection.   test/local.sh gallery
-import { done, must, ok, open, sampleTrip, sleep } from "./helpers.mjs";
+import sharp from "sharp";
+import { done, get, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const photo = (i) => `asset:${i.toString(16).padStart(32, "a")}`;
@@ -221,6 +222,67 @@ const shape = () =>
     return box.width / box.height;
   });
 ok("a photo is no strip on a wide screen", Math.abs((await shape()) - 1.6) < 0.02, String(await shape()));
+
+/* ---------- adding one on the page ---------- */
+must(await t.api(t.owner, "PUT", "doc/places/bare", { name: "No Picture", cat: "sight", lat: 38.713, lng: -9.1301 }));
+const E = await open(t, "ben");
+const bareNow = async () => (await get(t, "places", "bare")).data;
+const file = async (background, name = "photo.jpg") => ({
+  name,
+  mimeType: "image/jpeg",
+  buffer: await sharp({ create: { width: 640, height: 480, channels: 3, background } })
+    .jpeg()
+    .toBuffer(),
+});
+await E.openPlace("bare");
+const [chooser] = await Promise.all([E.p.waitForEvent("filechooser"), E.p.locator("#addPhoto").tap()]);
+ok("“Add a photo” opens the phone's own list", !chooser.isMultiple() && (await E.count("#f")) === 0);
+let letGo = () => {};
+const held = new Promise((yes) => {
+  letGo = () => yes(null);
+});
+await E.ctx.route("**/api/upload", async (r) => {
+  await held;
+  await r.continue();
+});
+await chooser.setFiles(await file("#cc6666"));
+ok(
+  "on its way: it shows where it will be, and that it is uploading",
+  (await E.has(".gcoming img")) && (await E.says("#addPhotoMsg", "Uploading…")),
+);
+letGo();
+ok("the photo is there, with Undo", (await E.has(".gpic")) && (await E.says("#undo", "Photo added")));
+ok("it is the place's main photo", await until(async () => /^asset:/.test((await bareNow()).img)));
+await E.click("#undoBtn");
+ok(
+  "Undo takes it away again",
+  (await until(async () => !(await bareNow()).img)) && (await E.gone(".gpic")) && (await E.has(".addphoto")),
+);
+await E.ctx.unroute("**/api/upload");
+await E.p.setInputFiles("#photoFile", await file("#cc6666"));
+await until(async () => (await bareNow()).img);
+await E.has(".gadd");
+await E.p.setInputFiles("#photoFile", await file("#66cc66"));
+ok(
+  "the + on the photos adds one more, and it shows",
+  (await until(async () => (await bareNow()).imgs?.length === 1)) && (await shows(E, PAGE, 2)),
+);
+await E.p.setInputFiles("#photoFile", { name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no picture") });
+ok("a file that is no photo: said there", await E.says("#addPhotoMsg", "Upload failed"));
+await E.ctx.setOffline(true);
+await E.click("#addPhoto");
+ok("no connection: said plainly", await E.says("#addPhotoMsg", "You’re offline. Add the photo later."));
+await E.ctx.setOffline(false);
+await E.p.setInputFiles("#photoFile", await file("#6666cc"));
+await E.toList();
+ok(
+  "left meanwhile: the photo still gets to its place, with Undo",
+  (await until(async () => (await bareNow()).imgs?.length === 2)) && (await E.says("#undo", "Photo added")),
+);
+await E.ctx.close();
+must(await t.api(t.owner, "PATCH", "doc/places/pics", { imgs: [2, 3, 4, 5, 6, 7].map(photo) }));
+await L.until(() => document.querySelectorAll(".gdots button").length === 7);
+ok("seven photos: that is all there can be", (await L.count("#addPhoto")) === 0);
 
 /* ---------- right to left ---------- */
 must(await t.api(t.owner, "POST", "admin/strings", { lang: "he", name: "עברית", strings: { Trip: "טיול" } }));
