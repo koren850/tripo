@@ -357,6 +357,29 @@ test("the first trip info of a new trip, written twice before the first is saved
   }
 });
 
+test("the first trip info is the original, in whatever language it is written, and so is a change of it", async () => {
+  const { w, anna, tab } = await setup();
+  anna.langs.anna = "ru";
+  await tab.app.chooseLang("ru");
+  await w.run(3000);
+  const written = () => {
+    const { text, tr } = w.docs()["trip/brief"];
+    return [text, tr?.ru?.text];
+  };
+  tab.app.db.setBrief("В девять", "ru", "");
+  await w.run(5000);
+  assert.deepEqual(written(), ["В девять", "В девять"]);
+  tab.app.db.setBrief("В десять", "ru", "В девять");
+  await w.run(5000);
+  assert.deepEqual(written(), ["В десять", "В десять"]);
+  // once someone has written it in English, Russian is a translation of that
+  w.write("cem", "patch", "trip", "brief", { text: "At ten" });
+  await w.run(5000);
+  tab.app.db.setBrief("В одиннадцать", "ru", "At ten");
+  await w.run(5000);
+  assert.deepEqual(written(), ["At ten", "В одиннадцать"]);
+});
+
 test("the database refuses an edit and there is no room for all that waits: the edit's own note stays, and is queued at the next start", async () => {
   const { w, anna, tab, notes } = await setup();
   anna.line(false);

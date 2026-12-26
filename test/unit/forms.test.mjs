@@ -221,6 +221,23 @@ test("in another language the texts become a translation, and the original stays
   });
 });
 
+test("a text that nobody has written yet is the original, in whatever language, and stays one when it is changed", () => {
+  const note = (text) => (now) => {
+    now.f.notes = text;
+  };
+  const first = patchOf(CAFE, note("Hier war es schön"), { language: "de" });
+  assert.deepEqual(first, { notes: "Hier war es schön", tr: { de: { notes: "Hier war es schön" } } });
+  const place = applyPatch(CAFE, first);
+  const second = applyPatch(place, patchOf(place, note("Hier war es laut"), { language: "de" }));
+  assert.equal(second.notes, "Hier war es laut", "who reads English sees the change too");
+  const none = applyPatch(second, patchOf(second, note(""), { language: "de" }));
+  assert.equal(none.notes || none.tr, undefined, "cleared, it is gone in every language");
+  // someone else has written it meanwhile: then it is a translation of that
+  const stored = { ...CAFE, notes: "Lovely" };
+  assert.deepEqual(patchOf(CAFE, note("Schön"), { language: "de", stored }), { tr: { de: { notes: "Schön" } } });
+  assert.equal(checkWrite("places", "p1", "patch", first, placeContext({})).error, undefined);
+});
+
 test("a new name or address drops the stored map link; a translated name doesn't", () => {
   const stored = { ...CAFE, gmaps: "https://maps.example.com/1" };
   const rename = (now) => {

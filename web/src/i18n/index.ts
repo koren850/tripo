@@ -198,6 +198,14 @@ export function fieldIn(p: WithTexts, name: TextField, l: Lang): string {
   return typeof original === "string" ? original : "";
 }
 
+/** Whether a text, seen in a language that isn't the place's own, is itself the original: nobody has written it in another
+ *  one. It is saved as the original and as the translation, so that everybody sees it, and the two being the same says
+ *  what language it is in when it is changed later. */
+export function isOriginalIn(p: WithTexts, name: TextField, l: Lang) {
+  const original = p?.[name];
+  return !original || (p?.tr as Record<string, Record<string, unknown>> | undefined)?.[l]?.[name] === original;
+}
+
 /* ---------- for components ---------- */
 
 /** Re-render on language change. Use in components: const t = useT(); */

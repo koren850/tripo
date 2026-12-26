@@ -73,10 +73,10 @@ export function HoursBlock({ p }: { p: Place }) {
     .filter(([d]) => d >= now)
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .slice(0, 6);
-  if (!p.hours && !week.length && !other.length) return null;
-  // Beside the week, words that say the same are left out.
   const words = field(p, "hours");
-  const showsWords = !!p.hours && saysMore(words, open, [locale(), "en"], [t("Closed"), t("All day")]);
+  if (!words && !week.length && !other.length) return null;
+  // Beside the week, words that say the same are left out.
+  const showsWords = !!words && saysMore(words, open, [locale(), "en"], [t("Closed"), t("All day")]);
   return (
     <div className="block">
       <h3>{t("Hours")}</h3>

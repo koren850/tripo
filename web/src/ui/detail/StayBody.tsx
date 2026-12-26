@@ -52,7 +52,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
               : t("No one is linked to this stay yet.")}
           </p>
         )}
-        {p.hours && <p>{keepRanges(field(p, "hours"))}</p>}
+        {field(p, "hours") && <p>{keepRanges(field(p, "hours"))}</p>}
         <p>
           <a className="btn" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer">
             <Icon n="map" size={18} />
@@ -61,12 +61,12 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
         </p>
       </div>
       <Facts p={p} />
-      {p.about && (
+      {field(p, "about") && (
         <div className="block">
           <Words text={field(p, "about")} />
         </div>
       )}
-      {p.tips && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
+      {field(p, "tips") && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
       <Address p={p} />
       <Notes key={`notes ${id}`} id={id} p={p} />
       <EditRow id={id} p={p} />

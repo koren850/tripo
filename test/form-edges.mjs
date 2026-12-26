@@ -280,6 +280,21 @@ ok(
   brief.text === "English plan" && !brief.tr?.ru,
   JSON.stringify(brief).slice(0, 200),
 );
+// a note that nobody has written yet, by someone who reads Russian in a trip that began in English
+await A.api("PUT", "doc/places/t-first", { name: "First note", cat: "food", lat: 38.7111, lng: -9.1367, order: 1 });
+await lang("ru");
+await A.openPlace("t-first");
+await A.click("#noteEdit");
+await p.fill("#noteText", "Вход со двора");
+await A.click("#nf .primary");
+const noted = await A.says("#notes", "Вход со двора", 5000);
+await lang("en");
+await A.openPlace("t-first");
+ok(
+  "the first note on a place shows to everyone, whatever language it is written in",
+  noted && (await A.says("#notes", "Вход со двора", 5000)),
+  JSON.stringify(await place("t-first")),
+);
 await lang("en");
 
 // --- double taps ---

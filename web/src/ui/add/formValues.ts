@@ -4,7 +4,7 @@
 import { applyPatch } from "../../../../lib/merge.js";
 import type { TripField } from "../../../../lib/shared.js";
 import { useApp } from "../../data/store";
-import { fieldIn } from "../../i18n";
+import { fieldIn, isOriginalIn } from "../../i18n";
 import {
   CATS,
   SUBS,
@@ -282,8 +282,10 @@ export function buildPatch({
   );
   if (own.length) patch.extra = Object.fromEntries(own);
   if (!isOriginal) {
-    // Editing in another language: save what changed as this language's translation; the original stays.
+    // Editing in another language: save what changed as this language's translation; the original stays. One that was
+    // first written in this language is changed itself, or whoever reads another language would not see it.
     const translated = TEXTS.filter((key) => after.texts[key] !== before.texts[key]);
+    for (const key of translated) if (isOriginalIn(stored ?? start, key, language)) patch[key] = after.texts[key];
     if (translated.length)
       patch.tr = { [language]: Object.fromEntries(translated.map((key) => [key, after.texts[key]])) };
   }

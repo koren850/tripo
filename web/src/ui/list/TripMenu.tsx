@@ -8,7 +8,7 @@ import { hasStart } from "../../lib/places";
 import { OPEN_PANEL, useOfflineArea } from "../../map/savedMapState";
 import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
 import { fadeAway } from "../../lib/motion";
-import { browserLang, ownName, useT } from "../../i18n";
+import { browserLang, field, ownName, useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
 
 /** Under its button there is often too little room for the menu, on a small phone with the drawer half open. It then starts
@@ -36,7 +36,7 @@ export function TripMenu() {
   const role = useApp((s) => s.role);
   const canNote = useMayNote();
   const canEdit = useMayEdit();
-  const info = useApp((s) => !!s.brief?.text);
+  const info = useApp((s) => !!field(s.brief, "text"));
   const homeId = useApp((s) => s.homeId);
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();

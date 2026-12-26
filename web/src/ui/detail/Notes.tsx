@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "../../data/store";
 import { db, saySaved } from "../../data/sync";
-import { field, textDir, textLang, useT } from "../../i18n";
+import { field, isOriginalIn, textDir, textLang, useT } from "../../i18n";
 import { isWide } from "../../lib/layout";
 import type { Place } from "../../lib/places";
 import { useGroup, useMayEdit, useMayNote } from "../../lib/roster";
@@ -48,7 +48,8 @@ export function Notes({ id, p }: { id: string; p: Place }) {
     setPressed(true);
     setWriting(true);
   };
-  if (!p.notes)
+  const notes = field(p, "notes"); // (it may be there only in this language)
+  if (!notes)
     return canNote ? (
       <button type="button" className="btn addnote" id="noteEdit" ref={button} onClick={write}>
         <Icon n="edit" size={16} /> {t("Add a note")}
@@ -64,7 +65,7 @@ export function Notes({ id, p }: { id: string; p: Place }) {
           </button>
         )}
       </div>
-      <Words text={field(p, "notes")} />
+      <Words text={notes} />
     </div>
   );
 }
@@ -112,7 +113,7 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
   return (
     <form className="form block notebox" id="nf" onSubmit={save}>
       {draft && <DraftLine at={draft.at} />}
-      {language !== languageOf(start) && (
+      {language !== languageOf(start) && !isOriginalIn(start, "notes", language) && (
         <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>
       )}
       <label>

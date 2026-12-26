@@ -8,7 +8,7 @@ import { Linked } from "./detail/Words";
 import { useBackStep } from "../lib/nav";
 import { useMayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
-import { field, textDir, textLang, useT } from "../i18n";
+import { field, isOriginalIn, textDir, textLang, useT } from "../i18n";
 import { closePage, turnTo, usePage } from "./add/page";
 import { useFieldInView } from "./add/useFieldInView";
 import { useFocusBack } from "./add/useFocusBack";
@@ -93,6 +93,7 @@ function BriefEditor({
 }) {
   const t = useT();
   const isTranslation = editing.lang !== "en";
+  const hasOriginal = useApp((s) => !isOriginalIn(s.brief, "text", editing.lang));
   useFieldInView();
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -105,7 +106,7 @@ function BriefEditor({
   };
   return (
     <form className="form fill" id="bf" onSubmit={save}>
-      {isTranslation && (
+      {isTranslation && hasOriginal && (
         <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>
       )}
       <div className="lbl briefedit">

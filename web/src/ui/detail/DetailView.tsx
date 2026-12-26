@@ -128,7 +128,7 @@ export function DetailBody() {
   return (
     <>
       <h2 className={`dtitle${name.length > 60 ? " long" : ""}`}>{name}</h2>
-      {p.short && <p className="dshort">{field(p, "short")}</p>}
+      {field(p, "short") && <p className="dshort">{field(p, "short")}</p>}
       <div className="meta what">
         <CatDot c={p.cat} />
         {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
@@ -186,10 +186,10 @@ export function DetailBody() {
       <Facts p={p} />
       <RatingCrowd p={p} />
       <VegLine p={p} />
-      {p.tips && <TextBlock title={t("Tips")} text={field(p, "tips")} />}
+      {field(p, "tips") && <TextBlock title={t("Tips")} text={field(p, "tips")} />}
       <Notes key={`notes ${id}`} id={id} p={p} />
-      {p.about && <TextBlock title={t("About")} text={field(p, "about")} />}
-      {p.why && (
+      {field(p, "about") && <TextBlock title={t("About")} text={field(p, "about")} />}
+      {field(p, "why") && (
         <TextBlock title={t("Why go")} text={field(p, "why")}>
           {assistant && byAssistant(p) && p.whyFrom && (
             <p className="small">{t("Found via: {src}", { src: field(p, "whyFrom") })}</p>
@@ -214,7 +214,7 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
       <h3>
         <Icon n={p.booked ? "check" : "calendar"} size={18} /> {p.booked ? t("Booked") : t("Book before we go")}
       </h3>
-      {p.bookHow && <Words text={field(p, "bookHow")} />}
+      {field(p, "bookHow") && <Words text={field(p, "bookHow")} />}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">
         {bookUrl && (
