@@ -70,7 +70,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
       <Address p={p} />
       <Links p={p} />
       <Notes key={`notes ${id}`} id={id} p={p} />
-      <EditRow id={id} p={p} />
+      <EditRow key={`edit ${id}`} id={id} p={p} />
     </>
   );
 }

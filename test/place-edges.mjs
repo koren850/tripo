@@ -1,6 +1,6 @@
 // A place's page where it was easy to lose something or to be told something wrong: the links of a stay, a question left
 // open, a booking without its tick, opening hours that were changed by hand.   test/local.sh place-edges
-import { done, get, must, ok, open, sampleTrip } from "./helpers.mjs";
+import { done, get, more, must, ok, open, sampleTrip, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const put = async (id, d) =>
@@ -28,5 +28,11 @@ const byLink = async (id, name) => {
 
 await byLink("e-stay", "Edge Flat");
 ok("the links of a stay are on its page", await A.has('#scroll a[href="https://flat.example/1"]', 3000));
+
+await byLink("e-one", "Edge One");
+await A.click("#del");
+await A.says("#delYes", "Edge One");
+await byLink("e-two", "Edge Two");
+ok("“Delete?” asked for one place is not asked for the next", !(await A.count("#delYes")), await A.text("#delYes"));
 
 await done();

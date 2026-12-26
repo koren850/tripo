@@ -199,7 +199,7 @@ export function DetailBody() {
       <Links p={p} />
       <Keywords p={p} />
       <Sources p={p} />
-      <EditRow id={id} p={p} />
+      <EditRow key={`edit ${id}`} id={id} p={p} />
     </>
   );
 }
