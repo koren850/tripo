@@ -43,7 +43,7 @@ another.
 
 | Name | Holds | Code |
 |---|---|---|
-| `tm-<id>` | The copy of the trip: the records `copy` (documents, `seq`, `epoch`), `doc:…` (single documents that changed since `copy` was written) and `me` (who is signed in) | `web/src/data/copy.ts`, `web/src/data/sync.ts` |
+| `tm-<id>` | The copy of the trip: the records `copy` (documents, `seq`, `epoch`), `epoch` (that of `copy`, once more), `doc:…` (single documents that changed since `copy` was written) and `me` (who is signed in) | `web/src/data/copy.ts`, `web/src/data/sync.ts` |
 | `tm-edits-<id>` | Edits: `op:…` wait to be sent, `no:…` were refused | `web/src/data/outbox.ts` |
 | `tm-gone` | Deleted trips with edits that still wait here, and since when | `web/src/data/deleted-trips.ts` |
 
@@ -63,6 +63,7 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `tm-media-<id>` | The trip's photos. Also a lock: one tab at a time fetches them | `web/src/data/media.ts`, `web/sw.template.js` |
 | `tm-map-<id>` | The map saved for offline use, under `/__map/…`, and a note of what it is, `/__map/saved` | `web/src/map/mapFiles.ts` |
 | `tm-shell-<version>` | The app itself | `web/sw.template.js` |
+| `tm-lang` | The ready-made texts of the person's language | `web/src/i18n/packs.ts` |
 
 **localStorage, for one trip:** `tm.<id>.<key>`, read and written with `local` in `web/src/data/here.ts`
 
@@ -77,6 +78,7 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `assistant` | Whether an assistant is connected |
 | `session` | The device session signed in here. A tab that hears late that its own has ended sees by it that another tab has signed in since, and leaves the stored trip alone |
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
+| `offlineOff` | The offer to save the map was closed |
 | `locOn` | "Where am I" was on |
 | `drafts` | What was typed in the place form and not saved, by person and place. Only the person who wrote it gets it back. At most 8 each, for 30 days |
 | `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
@@ -89,9 +91,9 @@ the database refuses to write, for as long as it does. What is left is queued at
 **localStorage, for the whole phone:** `tm.trips` (the addresses of the known trips), `tm.wiping` (deleted trips whose
 copy is not all removed yet: the next start goes on), `tm.place` (a place whose link was opened before signing in; one
 day), `tm.home` (whether the site's host is signed in here, and the list of trips they saw: what the home page draws
-first, `web/src/ui/home/remembered.ts`; signing out as the host removes it), `pt.chosenLang` (the language the person chose here last, for pages without a trip and for trips where they never chose one; before there is one the pages follow the browser, or `pt.lang` of an older version), `tm.hint` ("How it works" was closed). **sessionStorage:** `tm.leftTrip` (the name of the trip just signed out of, which the home page says once), `tm.starts` (how often the page loaded
+first, `web/src/ui/home/remembered.ts`; signing out as the host removes it), `pt.chosenLang` (the language the person chose here last, for pages without a trip and for trips where they never chose one; before there is one the pages follow the browser, or `pt.lang` of an older version), `tm.hint` ("How it works" was closed), `tm.left` (the last sign-in that the person ended here: the trip's other tabs then don't say that somebody removed them). **sessionStorage:** `tm.leftTrip` (the name of the trip just signed out of, which the home page says once), `tm.starts` (how often the page loaded
 itself again because the app didn't start, `static/start.js`), `tm.reloaded` (the page was loaded again after a missing
-file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one).
+file, so not a second time), `tm-new` (the form of a new trip), `tm-making` (the id of the request that makes one), `tm-passkey-later` (the trips where an owner said "not now" to the passkey).
 
 **When it goes.** Signing out, or a deleted trip (410), removes everything of the trip, also its name and drafts, **but
 not edits that were not sent**, because they are nowhere else. Those of a deleted trip go after 37 days: 30 in which it
@@ -106,7 +108,8 @@ see what `tm.home` and `tm.trips` say until the server has answered. What isn't 
 says "none". The server leaves the words for strangers out when the browser carries a sign-in cookie.
 
 **At the start** the outbox is read before the saved copy: an edit that another tab saves in that moment is then in one
-of the two. A document that another tab has told of meanwhile is not replaced by an older one from the copy. Neither is
+of the two. A document that another tab has told of meanwhile is not replaced by an older one from the copy. Tabs tell each other the
+`epoch` too: one that hasn't heard that the trip was replaced fetches everything before it saves its copy again. Neither is
 waited for longer than three seconds (`inTime` in `sync.ts`), because a tab that sleeps can hold the lock or the
 database. What comes later is still used.
 
@@ -133,13 +136,15 @@ these values must also use the matching one from the store (for texts: `useT()` 
 `tm:failed` when a part of the app didn't come. It then loads the page again. In a browser that is too old for the app it
 says so instead, and sets `window.tmTooOld`: then `main.tsx` does not start.
 
-Two events on `window` reach the map from screens that don't know it. The map (`web/src/map/useMapMoves.ts`) listens to
-both.
+Four events on `window` reach the map from screens that don't know it. `web/src/map/useMapMoves.ts` listens to them, and
+`web/src/map/MapFoot.tsx` to `map:offline`.
 
 | Event | Sent by | The map |
 |---|---|---|
 | `map:home` | "Where I stay" in `web/src/ui/list/TripMenu.tsx`, when there is no stay to open and this person can't add one | goes to where distances start |
 | `map:fly` with `{lat, lng}` | "Show on map" in `web/src/ui/MeetView.tsx` | goes there |
+| `map:all` | `web/src/map/FurtherAway.tsx`, about places outside the picture | shows all of them |
+| `map:offline` | "Offline map" in `web/src/ui/list/TripMenu.tsx` | opens the panel for saving the map |
 
 ## The page address
 | Address | Opens |
