@@ -64,16 +64,26 @@ function usePanel(seen: boolean) {
   useEffect(() => {
     if (!open) return;
     foot.current?.querySelector<HTMLElement>(`#${PANEL_TITLE}`)?.focus({ preventScroll: true });
-    // On a low screen, or with large letters, the panel needs the room of the drawer as well.
+    // On a low screen, or with large letters, the panel needs the room of the drawer as well: at once, or when more is said in
+    // it (how big the map is comes a moment later).
     const panel = foot.current?.querySelector(".offpanel");
-    if (!isWide() && panel && panel.scrollHeight > panel.clientHeight) {
+    if (isWide() || !panel) return;
+    let before: number | null = null; // how far the drawer was open
+    const makeRoom = () => {
+      if (before !== null || panel.scrollHeight <= panel.clientHeight) return;
       const { snap, setSnap } = useApp.getState();
+      before = snap;
       setSnap(SNAP.closed);
+    };
+    makeRoom();
+    const grows = new MutationObserver(makeRoom);
+    grows.observe(panel, { childList: true, characterData: true, subtree: true });
+    return () => {
+      grows.disconnect();
       // …and gives it back, unless the person has moved it meanwhile.
-      return () => {
-        if (useApp.getState().snap === SNAP.closed) setSnap(snap);
-      };
-    }
+      const { snap, setSnap } = useApp.getState();
+      if (before !== null && snap === SNAP.closed) setSnap(before);
+    };
   }, [open]);
   useEffect(() => {
     if (!open) return;

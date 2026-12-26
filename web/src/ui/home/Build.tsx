@@ -138,8 +138,9 @@ export function Build({
   // brought in: only this page has it.)
   useEffect(() => {
     if (step !== "passkey" || plan.fill) return;
-    addEventListener("hashchange", onHome);
-    return () => removeEventListener("hashchange", onHome);
+    const leave = () => location.hash !== "#new" && onHome(); // (that is another new trip)
+    addEventListener("hashchange", leave);
+    return () => removeEventListener("hashchange", leave);
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     head.current?.focus();
