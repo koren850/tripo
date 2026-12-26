@@ -46,5 +46,16 @@ export function storeOf(db: string, name: string): UseStore {
         yes(d);
       };
     }));
-  return (mode, use) => get().then((d) => use(d.transaction(name, mode).objectStore(name)));
+  return (mode, use) =>
+    get().then((d) => {
+      let transaction: IDBTransaction;
+      try {
+        transaction = d.transaction(name, mode);
+      } catch (e) {
+        if ((e as Error)?.name !== "InvalidStateError") throw e;
+        open = undefined; // it is closed, and nobody said so (Safari, after the app was in the background)
+        return get().then((again) => use(again.transaction(name, mode).objectStore(name)));
+      }
+      return use(transaction.objectStore(name));
+    });
 }
