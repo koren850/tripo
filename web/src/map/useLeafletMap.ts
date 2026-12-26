@@ -6,14 +6,24 @@ import "leaflet/dist/leaflet.css";
 import { useApp } from "../data/store";
 import { still } from "../lib/layout";
 import { HOME } from "../lib/places";
-import { TRIP, type TripCfg } from "../lib/trip";
+import { DEFAULT_CFG, TRIP, type TripCfg } from "../lib/trip";
 import { onThemeChange, startDrawnMap } from "./drawnMap";
 import { useSavedMap } from "./savedMapState";
 import type { MapParts } from "./parts";
 import { addPinLayer, type PinLayer } from "./pinLayer";
 import { pointBothWays, openOnTap } from "./pointer";
 import { forgetPalette, forgetSprites, spritesLost } from "./sprites";
-import { SAVED_FROM, minZoomFor, startZoom, wallAroundFreePart } from "./view";
+import { SAVED_FROM, centreFor, minZoomFor, startZoom, wallAroundFreePart } from "./view";
+
+/** The world for a trip that has no area yet: around here most people live, and its far north, which a flat map draws so
+ *  large, stays out of sight. */
+const WORLD = { lat: 25, lng: 10 };
+/** Where the map looks before there is a place to look at: at the middle of the trip (or `at`), or at the world. */
+export function lookAtStart(map: L.Map, trip: TripCfg, at = trip.center) {
+  const zoom = startZoom(trip);
+  if (trip.center !== DEFAULT_CFG.center) map.setView([at.lat, at.lng], zoom);
+  else map.setView(centreFor(map, WORLD, zoom), zoom, { animate: false });
+}
 
 /** The empty Leaflet map, with the trip's limits, looking at home. */
 function newMap(box: HTMLElement, trip: TripCfg) {
@@ -33,7 +43,7 @@ function newMap(box: HTMLElement, trip: TripCfg) {
     inertia: !still(),
   });
   wallAroundFreePart(map);
-  map.setView([HOME.lat, HOME.lng], startZoom(trip));
+  lookAtStart(map, trip, HOME);
   return map;
 }
 

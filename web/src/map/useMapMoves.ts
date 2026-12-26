@@ -5,17 +5,19 @@ import { useEffect, useRef } from "react";
 import type L from "leaflet";
 import { filterCount, useApp } from "../data/store";
 import { stayOn } from "../lib/days";
-import { edges, still, useOnItsSide, useWide } from "../lib/layout";
+import { edges, isWide, still, useOnItsSide, useWide } from "../lib/layout";
 import { letGo, useLoc } from "../lib/locate";
 import { linkedPlace } from "../lib/placelink";
 import { HOME, hasPos, hasStart, type Place } from "../lib/places";
-import { TRIP } from "../lib/trip";
+import { TRIP, inArea } from "../lib/trip";
 import { useVisible, type Row } from "../lib/visible";
+import { SHOW_ALL, useFurtherAway } from "./FurtherAway";
 import { firstLook } from "./firstlook";
 import type { MapParts } from "./parts";
 import { forgetPalette } from "./sprites";
 import { staysNear } from "./stays";
-import { STREETS, centreFor, freeMiddle, go, isWorld, lookAt, lookAtAll, minZoomFor, pinAt, startZoom } from "./view";
+import { lookAtStart } from "./useLeafletMap";
+import { STREETS, centreFor, freeMiddle, go, isWorld, lookAt, lookAtAll, minZoomFor, pinAt } from "./view";
 
 /** Centres the open place, or the open meeting point, above the drawer; a place again, as close as it is, when the screen is turned, and when the list goes
  *  beside the map or back under it. */
@@ -64,12 +66,32 @@ function lookAround(map: L.Map, rows: Row[], stay: Place | null | undefined, atO
     min: minZoomFor(TRIP),
     max: 15, // with the streets around it
   });
-  if (look) go(map, centreFor(map, look, look.zoom, freeMiddle(free)), look.zoom, atOnce);
+  if (!look) return;
+  const centre = centreFor(map, look, look.zoom, freeMiddle(free));
+  go(map, centre, look.zoom, atOnce);
+  useFurtherAway.setState({ ids: leftOut(map, rows, centre, look.zoom) });
 }
+
+/** The places that are off the screen when the map looks there. (One outside of the trip's area is on no view of it.) */
+function leftOut(map: L.Map, rows: Row[], centre: L.LatLng, zoom: number) {
+  const { left, bottom } = edges();
+  const size = map.getSize();
+  const corner = map.project(centre, zoom).subtract(size.divideBy(2));
+  const start = isWide() ? left : 0;
+  const end = size.y - (isWide() ? 0 : bottom - BUTTONS);
+  return rows.flatMap(([id, place]) => {
+    if (!hasPos(place) || !inArea(place.lat, place.lng)) return [];
+    const { x, y } = map.project([place.lat, place.lng], zoom).subtract(corner);
+    return x >= start && x <= size.x && y >= 0 && y <= end ? [] : [id];
+  });
+}
+/** The room for the buttons above the drawer, in what edges() gives for its bottom. */
+const BUTTONS = 84;
 
 /** Shows all of these places, where distances start, and the stays among them, which show whatever the filters say. Of an
  *  open day: where one sleeps that night, which may be another town than today's. */
 function showAll(map: L.Map, rows: Row[], places: Map<string, Place>, homeId: string | null) {
+  useFurtherAway.setState({ ids: [] });
   const { filters, meId } = useApp.getState();
   const pins = rows.flatMap(([, place]) => (hasPos(place) ? [pinAt(place)] : []));
   if (!pins.length) return;
@@ -164,6 +186,38 @@ export function useShowPlaces(parts: MapParts) {
       for (const event of BY_HAND) box.removeEventListener(event, byHand);
     };
   }, []);
+  // The pill "4 places further away" was pressed: all of them, as asked for as by a finger.
+  const everyPlace = useRef(() => {});
+  everyPlace.current = () => {
+    letGo();
+    parts.moves++;
+    parts.movedByHand = true;
+    showAll(parts.map, rows, places, homeId);
+  };
+  useEffect(() => {
+    const all = () => everyPlace.current();
+    addEventListener(SHOW_ALL, all);
+    return () => removeEventListener(SHOW_ALL, all);
+  }, []);
+  // It goes also when the person has found them alone.
+  useEffect(() => {
+    const { map } = parts;
+    const look = () => {
+      const { ids } = useFurtherAway.getState();
+      if (!ids.length) return;
+      const { places } = useApp.getState();
+      const view = map.getBounds();
+      const seen = ids.every((id) => {
+        const place = places.get(id);
+        return !hasPos(place) || view.contains([place.lat, place.lng]);
+      });
+      if (seen) useFurtherAway.setState({ ids: [] });
+    };
+    map.on("moveend", look);
+    return () => {
+      map.off("moveend", look);
+    };
+  }, []);
   const looked = useRef(false);
   const due = useRef(false); // …and a place was opened before it
   useEffect(() => {
@@ -253,7 +307,7 @@ export function useTripArea(parts: MapParts) {
     if (area === shown.current) return;
     shown.current = area;
     const noPlaces = ![...useApp.getState().places.values()].some(hasPos);
-    if (noPlaces && !parts.movedByHand) map.setView([trip.center.lat, trip.center.lng], startZoom(trip));
+    if (noPlaces && !parts.movedByHand) lookAtStart(map, trip);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area]);
 }
