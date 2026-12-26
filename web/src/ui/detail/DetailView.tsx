@@ -121,6 +121,7 @@ export function DetailBody() {
   if (isStay(p)) return <StayBody id={id} p={p} />;
   const distance = fromText(t, p, from);
   const name = field(p, "name");
+  const sub = subName(p.cat, p.sub); // ("" also for one that the trip no longer has)
   const suits = group ? namesOf(forWho(p)) : [];
   const day = isDate(p.day) ? p.day : "";
   const planned = [day && longDay(day), p.time].filter(Boolean).join(", ");
@@ -130,7 +131,7 @@ export function DetailBody() {
       {field(p, "short") && <p className="dshort">{field(p, "short")}</p>}
       <div className="meta what">
         <CatDot c={p.cat} />
-        {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
+        {sub && <span className="dotted">{sub}</span>}
         {distance && <span className="dotted">{distance}</span>}
       </div>
       <OpenNow p={p} />

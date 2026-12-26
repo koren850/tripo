@@ -43,6 +43,7 @@ export const Card = memo(function Card({
   const time = inDay && p.time;
   const tags = matchedTags(p, q);
   const line = bookMode && !p.booked && p.bookHow ? field(p, "bookHow") : field(p, "short") || field(p, "about");
+  const sub = subName(p.cat, p.sub); // ("" also for one that the trip no longer has)
   const hearts = wants > 0 && (
     <span
       className={`wants${mine ? " mine" : ""}`}
@@ -88,7 +89,7 @@ export const Card = memo(function Card({
               )}
               <CatDot c={p.cat} />
             </span>
-            {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
+            {sub && <span className="dotted">{sub}</span>}
           </div>
           {wide && hearts}
         </div>

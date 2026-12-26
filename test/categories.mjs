@@ -65,7 +65,25 @@ for (const [id, d] of [
   ],
 ])
   await t.api(t.owner, "PUT", `doc/places/${id}`, { ...d, by: "assistant" });
+await t.api(t.owner, "PUT", "doc/places/t-gone", {
+  name: "Test Gone",
+  cat: "sight",
+  sub: "gone",
+  lat: 38.71,
+  lng: -9.13,
+});
 const K = await open(t, "anna", { model: "iPhone 15" });
+/** The parts of a line with dots between them ("Sights · Landmarks · 5 min walk"). */
+const parts = (sel) => K.texts(`${sel} .what .dotted`);
+const onCard = await parts('[data-id="t-gone"]');
+await K.openPlace("t-gone");
+const onPage = await parts("#app .sheet");
+ok(
+  "a sub-category that the trip no longer has leaves no empty part, on the card or the page",
+  onPage.length > 0 && [...onCard, ...onPage].every(Boolean),
+  JSON.stringify([onCard, onPage]),
+);
+await K.toList();
 const cat = (re) => K.clickText("#chips .chip", re);
 const filter = (re) => K.clickText("#fpanel .chip", re);
 const title = () => K.text(".sheet h2");
