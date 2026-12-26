@@ -5,7 +5,7 @@ import { applyPatch } from "../../../../lib/merge.js";
 import { PLACE_FIELDS } from "../../../../lib/schema.js";
 import type { TripField } from "../../../../lib/shared.js";
 import { useApp } from "../../data/store";
-import { fieldIn, isOriginalIn } from "../../i18n";
+import { fieldIn, isOriginalIn, locale } from "../../i18n";
 import {
   CATS,
   SUBS,
@@ -63,10 +63,11 @@ export const blankPlace = (asked: string, open: string, name = "", day = ""): Pl
   done: false,
 });
 
-/** One of the trip's own fields as the form shows it: numbers as text, yes/no and choices by key. */
+/** One of the trip's own fields as the form shows it: numbers as text with the person's decimal mark, yes/no and choices by
+ *  key. */
 function fieldAsTyped(value: unknown) {
   if (typeof value === "boolean") return value ? "yes" : "no";
-  return String(value);
+  return typeof value === "number" ? String(value).replace(".", numberMarks().decimal) : String(value);
 }
 
 /** What the form shows for a place. id null: a new one. Drafts on people's phones hold this object (drafts.ts), so the
@@ -136,9 +137,21 @@ const pageOf = (typed: string) => {
   return link === null || /\s/.test(link) ? null : link;
 };
 
-/** A number as it is typed, also with a comma. NaN: it isn't one. */
+/** The person's marks in a number: between the thousands, and before the decimals. */
+function numberMarks() {
+  const parts = new Intl.NumberFormat(locale()).formatToParts(1234567.5);
+  const mark = (type: string, usual: string) => parts.find((part) => part.type === type)?.value ?? usual;
+  return { group: mark("group", ","), decimal: mark("decimal", ".") };
+}
+/** A number as it is typed, also with a comma, and with its thousands apart ("1,200") as the place's page shows it. NaN: it
+ *  isn't one. */
 export function numberOf(typed: string) {
-  const number = Number(typed.trim().replace(",", "."));
+  const { group, decimal } = numberMarks();
+  const [whole, ...decimals] = typed.trim().replace(/\s/g, " ").split(decimal);
+  const thousands = whole.split(group.replace(/\s/, " "));
+  const isApart = /^-?[1-9]\d{0,2}$/.test(thousands[0]) && thousands.slice(1).every((part) => /^\d{3}$/.test(part));
+  const plain = thousands.length > 1 && isApart ? [thousands.join(""), ...decimals].join(".") : typed.trim();
+  const number = Number(plain.replace(",", "."));
   return Number.isFinite(number) ? number : NaN;
 }
 

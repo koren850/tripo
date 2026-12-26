@@ -15,6 +15,7 @@ registerHooks({
       : next(s, c),
 });
 await import("../../web/src/data/store.ts"); // first: it and i18n need each other
+const { dictSource, setLang } = await import("../../web/src/i18n/index.ts");
 const { setCategories } = await import("../../web/src/lib/places.ts");
 const {
   blankPlace,
@@ -164,6 +165,28 @@ test("a link gets its https://, a number may have a comma; anything else is neit
   assert.equal(linkOf("ask at the bar"), null);
   assert.equal(numberOf(" 7,5 "), 7.5);
   assert.ok(Number.isNaN(numberOf("seven")));
+});
+
+test("a number with its thousands apart is that number, as the person's language writes it", async (t) => {
+  const root = { lang: "en", dir: "ltr", dataset: {} };
+  Object.assign(globalThis, { document: { documentElement: root, title: "", querySelector: () => null } });
+  t.after(() => Reflect.deleteProperty(globalThis, "document"));
+  dictSource(() => ({ Save: "…" })); // (a language without any texts isn't switched to)
+  assert.equal(numberOf("1,200"), 1200);
+  assert.equal(numberOf("1,234,567.5"), 1234567.5);
+  assert.equal(numberOf("0,125"), 0.125);
+  assert.equal(numberOf("1.25"), 1.25);
+  const shown = (km) => formValues({ ...CAFE, extra: { km } }, "p1", "en").extra.km;
+  await setLang("de");
+  assert.equal(numberOf("1.200"), 1200);
+  assert.equal(numberOf("1.200,5"), 1200.5);
+  assert.equal(numberOf("7.5"), 7.5);
+  assert.equal(shown(1.234), "1,234");
+  assert.equal(numberOf(shown(1.234)), 1.234, "what the form shows is read as the same number");
+  await setLang("fr");
+  assert.equal(numberOf("1 200"), 1200);
+  await setLang("en");
+  assert.equal(numberOf(shown(1.234)), 1.234);
 });
 
 test("the category alone is nothing to keep for a new place, but it is a change of one that is there", () => {
