@@ -145,7 +145,7 @@
   margin: 0;
 }
 /* what is in it stands among the fields around it, and takes no room when it says nothing */
-.progress {
+div.progress {
   display: contents;
 }
 .form input[aria-invalid="true"] {

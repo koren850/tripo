@@ -72,11 +72,11 @@ const inRow = (day, d = D) =>
 
 /* ---------- the row ---------- */
 ok(
-  "without a planned day there is no row of days",
-  (await D.count("#days")) === 0 && (await D.count("#scroll .card")) === 4,
+  "without a planned day, who can plan sees the days all the same, all of them empty",
+  (await D.has(tile("03"))) && (await D.count("#days .free")) === 14 && (await D.count("#scroll .card")) === 4,
 );
 await patch("garden", { day: "2027-06-03" });
-ok("the first planned day brings the row, on a phone that is open", await D.has(tile("03")));
+ok("the first planned day fills in, on a phone that is open", await D.has(`${tile("03")}:not(.free)`));
 ok(
   "the row has all, and every day of the trip, with today by the trip's clock",
   (await D.texts("#days button")).join("|") ===
@@ -144,9 +144,16 @@ const inSight = (d = D) =>
   );
 ok("the map moves so that all of them are in sight", await inSight());
 ok(
-  "a day is no second row over the map either, but the filter button counts it",
-  !(await D.count("#subchips")) && (await D.says("#fOpen .fn", "1")),
+  "a day is no second row over the map either, and the filter button doesn't count it",
+  !(await D.count("#subchips")) && !(await D.count("#fOpen .fn")),
 );
+await D.clickText("#chips .chip", /^All/);
+ok(
+  "All at the top shows all days again",
+  (await D.until(() => document.querySelectorAll("#scroll .card").length > 10)) && (await pressed()) === "",
+);
+await D.click(tile("03"));
+await shows("bakery,museum,garden");
 
 await D.openPlace("museum");
 ok("the way back from a place names the day", await D.says("#back", "Thursday, 3 June"));
@@ -187,7 +194,9 @@ await D.clickText("#chips .chip", /^All/);
 await D.click(tile("03"));
 await D.click("#sOpen");
 await D.p.fill("#tq", "museum");
-ok("a search looks in the open day", (await shows("museum")) && (await count()).includes("Thu 3 June"), await count());
+ok("a search finds a place of the open day", (await shows("museum")) && (await count()) === "1 place", await count());
+await D.p.fill("#tq", "night market");
+ok("and one of another day, so nobody adds it twice", (await shows("late")) && !(await D.count("#addSought")));
 await D.click("#tqx");
 ok("after the search the day is still open", await shows("bakery,museum,garden"));
 
@@ -223,13 +232,57 @@ await D.click("#sOpen");
 await D.p.fill("#tq", "hill");
 ok("a search in an open day finds the stay of that day", await shows("hill"));
 await D.p.fill("#tq", "harbour");
-ok("and not the stay of other days", await D.says("#emptyList", "Nothing matches"));
+ok("and the stay of other days", await shows("harbour"));
 await D.click("#tqx");
+ok("the day is open still", (await pressed()) === "2027-06-11");
+
+/* ---------- planning ---------- */
+await put("cellar", { name: "Cider cellar", lat: -41.3, lng: 174.78, open: { fri: [], sat: [["10:00", "18:00"]] } });
 await D.click(tile(""));
-await D.click("#sOpen");
-await D.p.fill("#tq", "harbour");
-ok("a search over all days finds any stay", await shows("harbour"));
-await D.click("#tqx");
+await D.has('.card[data-id="cellar"]'); // it has arrived
+await D.click(tile("11"));
+await D.click("#fillDay");
+ok(
+  "an open day offers the places that have none, and says which are closed",
+  (await D.says('[data-fill="cellar"]', "Closed on that day")) && (await D.count("#fillList li")) === 3,
+  (await D.texts("#fillList li")).join("|"),
+);
+await D.click('[data-fill="cellar"]');
+ok(
+  "one press plans it",
+  (await D.has('.card[data-id="cellar"]')) && (await D.has('[data-fill="cellar"][aria-pressed="true"]')),
+);
+await D.click('[data-fill="cellar"]');
+ok("another takes it out again", await D.gone('.card[data-id="cellar"]'));
+await D.click(tile(""));
+await D.openPlace("cellar");
+await D.click("#planDay");
+ok(
+  "a place offers every day of the trip, those it is closed on crossed out",
+  (await D.count("#planDays button")) === 14 && (await D.texts("#planDays .shut")).join() === "Fri4,Fri11",
+  (await D.texts("#planDays .shut")).join(),
+);
+await D.click('#planDays [data-day="2027-06-04"]');
+ok(
+  "a press plans it, and the page says that it is closed then",
+  (await D.says("#toDay", "Friday, 4 June")) && (await D.says("#closedDay", "Closed on that day")),
+);
+await D.click("#planDay");
+await D.click('#planDays [data-day="2027-06-05"]');
+ok("another day, and it is open", (await D.says("#toDay", "Saturday, 5 June")) && !(await D.count("#closedDay")));
+await D.click("#edit");
+await D.p.fill("#f-day", "2028-06-05");
+ok("the form says when a day is outside the trip", await D.says("#f-dayhint", "5 Jun 2028 is outside the dates"));
+await D.p.fill("#f-day", "2027-06-04");
+ok("or one on which it is closed", await D.says("#f-dayhint", "Closed on that day"));
+await D.p.fill("#f-day", "2027-06-05");
+await D.click("#back");
+await D.has("#planDay");
+await D.click("#planDay");
+await D.click('#planDays [aria-pressed="true"]');
+ok("a press on its day takes it out of the plan", await D.gone("#toDay"));
+must(await t.api(t.owner, "DELETE", "doc/places/cellar"));
+await D.toList();
 
 /* ---------- from a place to its day ---------- */
 await D.clickText("#chips .chip", /^Sights/);

@@ -296,6 +296,23 @@ button.planned span {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* planned for a day on which it is closed, or one outside the trip */
+.closedday {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--warn);
+}
+/* from the place to a day of the trip */
+.planday {
+  margin: var(--s-3) 0;
+}
+.planday .dayrow {
+  margin: var(--s-2) 0 0;
+}
 .week {
   margin: var(--s-1) 0 0;
   font-size: var(--t-14);

@@ -21,6 +21,8 @@ const ACTIONS: Record<string, string> = {
   "assistant made a trip": tk("An assistant made a trip"),
   "trip active": tk("Trip brought back"),
   "trip archived": tk("Trip archived"),
+  "owner set trip active": tk("Trip made active again by an owner"),
+  "owner set trip archived": tk("Trip archived by an owner"),
   "trip deleted": tk("Trip deleted"),
 };
 /** What happened, in English for t(). One that this version doesn't know is shown as it was written. */

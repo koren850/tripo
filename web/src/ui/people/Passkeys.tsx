@@ -122,8 +122,9 @@ export function PasskeyPrompt(p: Need) {
 
 /** A passkey that is being added: the server's options for it, and when they came. */
 type Adding = { at: number; options: CreateOptions };
-/** Your passkeys: listed, one more, removed (never the last one). host: they are the host's, not those of a trip's owner. */
-export function Passkeys({ keys, host }: { keys: KeyApi; host?: boolean }) {
+/** Your passkeys: listed, one more, removed (never the last one). host: they are the host's, not those of a trip's owner.
+ *  onRemoved: one was removed, which signs the host's other devices out. */
+export function Passkeys({ keys, host, onRemoved }: { keys: KeyApi; host?: boolean; onRemoved?: () => void }) {
   const t = useT();
   const { busy, problem, run } = useWork();
   const [list, setList] = useState<PasskeyRow[] | null>(null);
@@ -159,7 +160,10 @@ export function Passkeys({ keys, host }: { keys: KeyApi; host?: boolean }) {
     load();
   };
   const remove = async (k: PasskeyRow) => {
-    if (await run(() => sure(keys, () => keys.remove(k.id)), t("Passkey removed"))) setRemoving(null);
+    if (await run(() => sure(keys, () => keys.remove(k.id)), t("Passkey removed"))) {
+      setRemoving(null);
+      onRemoved?.();
+    }
     load();
   };
   const name = (k: PasskeyRow) => k.label || tt("Passkey");

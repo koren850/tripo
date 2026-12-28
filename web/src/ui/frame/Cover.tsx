@@ -5,6 +5,7 @@ import { memory } from "../../data/memory";
 import { useApp } from "../../data/store";
 import { useLangKey } from "../../i18n";
 import { focusHeading } from "../../lib/focus";
+import { isVisitor } from "../../lib/roster";
 import { hasTrips } from "../home/remembered";
 import { GetIn } from "../people/GetIn";
 import { TripGone } from "./TripGone";
@@ -37,13 +38,14 @@ export function Cover() {
   const removed = useApp((s) => s.removed);
   const unsent = useApp((s) => s.pending);
   const name = useApp((s) => s.gone);
+  const owner = useApp((s) => s.role === "owner" && !isVisitor(s.meId));
   const [late] = useState(goesOn);
   return (
     <Page key={String(deleted)} late={late}>
       {deleted ? (
         <TripGone name={name || ""} unsent={unsent} />
       ) : (
-        <GetIn reason={removed ? "removed" : "signed-out"} unsent={unsent} name={name} />
+        <GetIn reason={removed ? "removed" : "signed-out"} unsent={unsent} name={name} owner={owner} />
       )}
     </Page>
   );

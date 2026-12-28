@@ -187,6 +187,8 @@ test("a big file: only so many come in, and the rest is counted; long texts are 
     `name,lat,lng,notes\n${Array.from({ length: MAX_PLACES + 3 }, (_, i) => `P${i},38.${i},-9,${i ? "" : "x".repeat(9000)}`).join("\n")}`,
   );
   assert.deepEqual([r.places.length, r.more, r.places[0].notes.length], [MAX_PLACES, 3, 6000]);
+  const cutName = read(`name,lat,lng\n${"🌊".repeat(150)},38.7,-9.1\n`).places[0].name;
+  assert.equal(cutName, `${"🌊".repeat(99)}…`); // no half of one at the end
   fails(new Uint8Array(10_000_001), "too_large");
 });
 
@@ -362,7 +364,7 @@ test("an import: what is ticked, groups, documents the server takes, and finding
   const list = toSave(
     rows.filter((r) => r.on),
     cats,
-    { batch: "abcde12345", note: "n", lang: "sk", config: {}, at: 1000 },
+    { batch: "abcde12345", note: "n", lang: "sk", config: {}, by: "ben", at: 1000 },
   );
   assert.deepEqual(list, [
     [
@@ -377,9 +379,13 @@ test("an import: what is ticked, groups, documents the server takes, and finding
         note: "n",
         srcLang: "sk",
         order: 1001,
+        by: "ben",
       },
     ],
-    ["imp-abcde12345-4-2", { name: "Mar", cat: "sight", status: "check", note: "n", srcLang: "sk", order: 1003 }],
+    [
+      "imp-abcde12345-4-2",
+      { name: "Mar", cat: "sight", status: "check", note: "n", srcLang: "sk", order: 1003, by: "ben" },
+    ],
   ]);
   for (const [id, body] of list) assert.equal(checkWrite("places", id, "create", body).error, undefined);
   assert.deepEqual(imports(new Map([...here, ...list])), [

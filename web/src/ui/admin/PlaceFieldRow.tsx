@@ -1,7 +1,7 @@
 // One of the trip's own place fields in the category editor ("Distance, a number in km, for hikes").
 import type { TripField } from "../../../../lib/shared.js";
 import { tk, useT } from "../../i18n";
-import { removeAt, type Category, type Edit } from "./categoryDraft";
+import { firstOptions, removeAt, type Category, type Edit } from "./categoryDraft";
 import { RemoveButton } from "./RemoveButton";
 import { Typed } from "./Typed";
 
@@ -95,11 +95,7 @@ export function PlaceFieldRow({
           onChange={(e) =>
             onEdit((copy) => {
               copy.type = e.target.value as TripField["type"];
-              if (copy.type === "choice" && !copy.options?.length)
-                copy.options = [
-                  ["a", ""],
-                  ["b", ""],
-                ];
+              if (copy.type === "choice" && !copy.options?.length) copy.options = firstOptions();
             })
           }
         >

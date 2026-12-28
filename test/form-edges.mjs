@@ -128,11 +128,15 @@ ok(
 await p.setInputFiles(photos, file("broken.jpg", Buffer.from("not a picture")));
 ok(
   "a broken photo is said, and the one before stays",
-  await A.says("#f-photo", "Upload failed"),
+  await A.says("#f-photo", "can’t be opened here"),
   await A.text("#f-photo"),
 );
 await p.setInputFiles(photos, file("IMG_1.HEIC", Buffer.from("....ftypheic"), "image/heic"));
-ok("a photo this browser can't read is said", await A.says("#f-photo", "Upload failed"), await A.text("#f-photo"));
+ok(
+  "a photo this browser can't read is said",
+  await A.says("#f-photo", "can’t be opened here"),
+  await A.text("#f-photo"),
+);
 // the first upload is slow, the second quick: the photo is the one that was chosen last
 let n = 0;
 let letGo = () => {};
@@ -196,6 +200,7 @@ await A.until(
     !(/** @type {any} */ (document.querySelector('#f button[type="submit"]')).disabled) &&
     document.querySelectorAll("#f-gallery .galthumb").length > 0,
 );
+ok("and it says that three had no room", await A.says("#f", "No room for more than 6 photos here. Not added: 3"));
 await save();
 ok(
   "of nine photos chosen at once six are kept",
@@ -279,6 +284,21 @@ ok(
   "trip info that was opened in English saves English, whatever language the app is in by then",
   brief.text === "English plan" && !brief.tr?.ru,
   JSON.stringify(brief).slice(0, 200),
+);
+// a note that nobody has written yet, by someone who reads Russian in a trip that began in English
+await A.api("PUT", "doc/places/t-first", { name: "First note", cat: "food", lat: 38.7111, lng: -9.1367, order: 1 });
+await lang("ru");
+await A.openPlace("t-first");
+await A.click("#noteEdit");
+await p.fill("#noteText", "Вход со двора");
+await A.click("#nf .primary");
+const noted = await A.says("#notes", "Вход со двора", 5000);
+await lang("en");
+await A.openPlace("t-first");
+ok(
+  "the first note on a place shows to everyone, whatever language it is written in",
+  noted && (await A.says("#notes", "Вход со двора", 5000)),
+  JSON.stringify(await place("t-first")),
 );
 await lang("en");
 

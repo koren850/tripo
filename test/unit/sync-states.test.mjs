@@ -357,6 +357,29 @@ test("the first trip info of a new trip, written twice before the first is saved
   }
 });
 
+test("the first trip info is the original, in whatever language it is written, and so is a change of it", async () => {
+  const { w, anna, tab } = await setup();
+  anna.langs.anna = "ru";
+  await tab.app.chooseLang("ru");
+  await w.run(3000);
+  const written = () => {
+    const { text, tr } = w.docs()["trip/brief"];
+    return [text, tr?.ru?.text];
+  };
+  tab.app.db.setBrief("В девять", "ru", "");
+  await w.run(5000);
+  assert.deepEqual(written(), ["В девять", "В девять"]);
+  tab.app.db.setBrief("В десять", "ru", "В девять");
+  await w.run(5000);
+  assert.deepEqual(written(), ["В десять", "В десять"]);
+  // once someone has written it in English, Russian is a translation of that
+  w.write("cem", "patch", "trip", "brief", { text: "At ten" });
+  await w.run(5000);
+  tab.app.db.setBrief("В одиннадцать", "ru", "At ten");
+  await w.run(5000);
+  assert.deepEqual(written(), ["At ten", "В одиннадцать"]);
+});
+
 test("the database refuses an edit and there is no room for all that waits: the edit's own note stays, and is queued at the next start", async () => {
   const { w, anna, tab, notes } = await setup();
   anna.line(false);
@@ -394,6 +417,125 @@ test("a tab that opens while another one sends an edit shows it from the start",
     await w.run(3000, () => {
       if (second.state.loaded) assert.equal(second.place("cafe").notes, "typed", `seed ${seed}`);
     });
+  }
+});
+
+test("a tab that opens while the sender still waits for the whole trip shows the edit, before and after it leaves the outbox", async () => {
+  const { w, anna, tab } = await setup();
+  tab.app.db.patchPlace("cafe", { notes: "typed" });
+  while (w.docs()["places/cafe"].notes !== "typed") await w.run(1);
+  w.replace(); // the sender may keep the edit only once it has everything again
+  await w.run(400);
+  assert.equal(waiting(anna).length, 1);
+  const second = anna.open(); // its copy is from before the edit
+  for (const s of w.sockets) s.cut = true;
+  anna.noLive = true; // so only the tabs themselves can tell each other
+  await w.run(5000, () => {
+    if (second.state.loaded) assert.equal(second.place("cafe").notes, "typed");
+  });
+  assert.equal(waiting(anna).length, 0);
+});
+
+test("a tab that hasn't heard that the trip was replaced doesn't put its older copy over the newer one", async () => {
+  const { w, anna, tab } = await setup();
+  const behind = anna.open();
+  await w.run(20_000);
+  behind.show(false);
+  for (const s of w.sockets) if (s.tab === behind) s.cut = true;
+  w.replace();
+  await w.run(3000);
+  tab.app.db.patchPlace("cafe", { notes: "one" }); // the other tab is told of it, and saves
+  await w.run(3000);
+  tab.app.db.patchPlace("cafe", { notes: "two" });
+  await w.run(700);
+  assert.equal(w.docs()["places/cafe"].notes, "two");
+  assert.equal(waiting(anna).length, 0);
+  tab.close();
+  behind.close();
+  anna.line(false);
+  const again = anna.open();
+  await w.run(1000);
+  assert.equal(again.place("cafe").notes, "two");
+});
+
+test("the trip was replaced and another tab has saved it: an edit of a tab that hasn't heard is in the saved copy too when it leaves the outbox", async () => {
+  const { w, anna, tab } = await setup();
+  const behind = anna.open();
+  await w.run(20_000);
+  for (const s of w.sockets) if (s.tab === behind) s.cut = true;
+  w.replace();
+  await w.run(3000); // the first tab has saved all of it anew
+  behind.app.db.patchPlace("cafe", { notes: "typed" });
+  while (!waiting(anna).length) await w.run(1);
+  tab.close();
+  while (waiting(anna).length) await w.run(1);
+  behind.close();
+  anna.line(false);
+  const again = anna.open();
+  await w.run(1000);
+  assert.equal(again.place("cafe").notes, "typed");
+});
+
+test("two tabs: a place is brought back, but the answer is lost: it stays on both screens, and a note doesn't clash with it", async () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const { w, anna, tab } = await setup(seed);
+    const place = tab.place("cafe");
+    tab.app.db.deletePlace("cafe");
+    await w.run(20_000);
+    const second = anna.open();
+    await w.run(20_000);
+    for (const s of w.sockets) s.cut = true; // so only the tabs themselves can tell each other
+    anna.loseNext = 1; // the server does it, and is asked again after that
+    tab.app.db.undoDelete("cafe", place);
+    await w.run(100);
+    while (waiting(anna).length) await w.run(1);
+    await w.run(50);
+    assert.ok(tab.place("cafe") && second.place("cafe"), `seed ${seed}`);
+    tab.app.db.patchPlace("cafe", { notes: "typed" });
+    await w.run(10_000);
+    assert.deepEqual([w.docs()["places/cafe"].notes, refused(anna)], ["typed", []]);
+  }
+});
+
+test("a new place whose answer was lost: notes that someone else wrote on it since are not overwritten unseen", async () => {
+  const { w, anna, tab } = await setup();
+  anna.noLive = true; // no other way to hear of it
+  for (const s of [...w.sockets]) s.end();
+  anna.loseNext = 1;
+  tab.app.db.createPlace("bar", { name: "Bar", cat: "food", notes: "mine" });
+  while (!w.docs()["places/bar"]) await w.run(1);
+  tab.app.db.patchPlace("bar", { notes: "mine, and more" });
+  w.write("cem", "patch", "places", "bar", { notes: "theirs" });
+  await w.run(90_000);
+  assert.equal(w.docs()["places/bar"].notes, "theirs");
+  assert.deepEqual(
+    refused(anna).map((x) => [x.error, x.body, x.theirs.notes]),
+    [["conflict", { notes: "mine, and more" }, "theirs"]],
+  );
+});
+
+test("a delete is refused that was taken back: the note written after that doesn't go over someone else's", async () => {
+  for (const theirs of [true, false]) {
+    const { w, anna, tab, notes } = await setup();
+    anna.role = "editor"; // who deletes only what they added
+    w.broadcast({ type: "people" });
+    await w.run(5000);
+    const place = tab.place("cafe");
+    anna.broken = true; // so the delete is on its way for a while
+    tab.app.db.deletePlace("cafe");
+    await w.run(500);
+    tab.app.db.undoDelete("cafe", place);
+    await w.run(500);
+    tab.app.db.patchPlace("cafe", { notes: "mine" });
+    if (theirs) w.write("cem", "patch", "places", "cafe", { notes: "theirs" });
+    await w.run(500);
+    anna.broken = false;
+    await w.run(90_000);
+    assert.deepEqual([notes(), waiting(anna)], [theirs ? "theirs" : "mine", []]);
+    assert.deepEqual(
+      refused(anna).map((x) => [x.error, x.body.notes]),
+      theirs ? [["conflict", "mine"]] : [],
+    );
   }
 });
 

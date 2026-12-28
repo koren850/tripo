@@ -54,7 +54,9 @@ const plain = (text: string) =>
     .trim();
 const cut = (text: string, max: number) => {
   const words = plain(text);
-  return words.length > max ? `${words.slice(0, max - 1).trimEnd()}…` : words;
+  if (words.length <= max) return words;
+  const start = words.slice(0, max - 1).replace(/[\ud800-\udbff]$/, ""); // (never half of an emoji)
+  return `${start.trimEnd()}…`;
 };
 const oneLine = (text: string, max: number) => cut(plain(text).replace(/\s+/g, " "), max);
 

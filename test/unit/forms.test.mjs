@@ -15,6 +15,7 @@ registerHooks({
       : next(s, c),
 });
 await import("../../web/src/data/store.ts"); // first: it and i18n need each other
+const { dictSource, fieldIn, setLang } = await import("../../web/src/i18n/index.ts");
 const { setCategories } = await import("../../web/src/lib/places.ts");
 const {
   blankPlace,
@@ -31,8 +32,19 @@ const {
 const { pageIn } = await import("../../web/src/ui/add/link.ts");
 const { firstProblem, inputOf, slipIn } = await import("../../web/src/ui/add/check.ts");
 const { catFromName, fillIn } = await import("../../web/src/ui/add/useFilledIn.ts");
-const { changedConfig, fromConfig, newCategory, newField, newFilter, newOption, newSub, toConfig, usedKeys } =
-  await import("../../web/src/ui/admin/categoryDraft.ts");
+const {
+  changedConfig,
+  countPlaces,
+  firstOptions,
+  fromConfig,
+  newCategory,
+  newField,
+  newFilter,
+  newOption,
+  newSub,
+  toConfig,
+  usedKeys,
+} = await import("../../web/src/ui/admin/categoryDraft.ts");
 
 const FIELDS = [
   { key: "km", label: "Distance", type: "number" },
@@ -166,6 +178,28 @@ test("a link gets its https://, a number may have a comma; anything else is neit
   assert.ok(Number.isNaN(numberOf("seven")));
 });
 
+test("a number with its thousands apart is that number, as the person's language writes it", async (t) => {
+  const root = { lang: "en", dir: "ltr", dataset: {} };
+  Object.assign(globalThis, { document: { documentElement: root, title: "", querySelector: () => null } });
+  t.after(() => Reflect.deleteProperty(globalThis, "document"));
+  dictSource(() => ({ Save: "…" })); // (a language without any texts isn't switched to)
+  assert.equal(numberOf("1,200"), 1200);
+  assert.equal(numberOf("1,234,567.5"), 1234567.5);
+  assert.equal(numberOf("0,125"), 0.125);
+  assert.equal(numberOf("1.25"), 1.25);
+  const shown = (km) => formValues({ ...CAFE, extra: { km } }, "p1", "en").extra.km;
+  await setLang("de");
+  assert.equal(numberOf("1.200"), 1200);
+  assert.equal(numberOf("1.200,5"), 1200.5);
+  assert.equal(numberOf("7.5"), 7.5);
+  assert.equal(shown(1.234), "1,234");
+  assert.equal(numberOf(shown(1.234)), 1.234, "what the form shows is read as the same number");
+  await setLang("fr");
+  assert.equal(numberOf("1 200"), 1200);
+  await setLang("en");
+  assert.equal(numberOf(shown(1.234)), 1.234);
+});
+
 test("the category alone is nothing to keep for a new place, but it is a change of one that is there", () => {
   const opened = formValues(blankPlace("", "food"), null, "en");
   const moved = { ...opened, f: { ...opened.f, cat: "sight" } };
@@ -221,6 +255,33 @@ test("in another language the texts become a translation, and the original stays
   });
 });
 
+test("a text that nobody has written yet is the original, in whatever language, and stays one when it is changed", () => {
+  const note = (text) => (now) => {
+    now.f.notes = text;
+  };
+  const first = patchOf(CAFE, note("Hier war es schön"), { language: "de" });
+  assert.deepEqual(first, { notes: "Hier war es schön", tr: { de: { notes: "Hier war es schön" } } });
+  const place = applyPatch(CAFE, first);
+  const second = applyPatch(place, patchOf(place, note("Hier war es laut"), { language: "de" }));
+  assert.equal(second.notes, "Hier war es laut", "who reads English sees the change too");
+  const none = applyPatch(second, patchOf(second, note(""), { language: "de" }));
+  assert.equal(none.notes || none.tr, undefined, "cleared, it is gone in every language");
+  // someone else has written it meanwhile: then it is a translation of that
+  const stored = { ...CAFE, notes: "Lovely" };
+  assert.deepEqual(patchOf(CAFE, note("Schön"), { language: "de", stored }), { tr: { de: { notes: "Schön" } } });
+  assert.equal(checkWrite("places", "p1", "patch", first, placeContext({})).error, undefined);
+});
+
+test("a text that is there only as a translation shows to everyone, until it is taken away", () => {
+  const old = { ...CAFE, tr: { de: { notes: "Hier war es schön" } } };
+  delete old.notes;
+  assert.equal(fieldIn(old, "notes", "en"), "Hier war es schön");
+  assert.equal(fieldIn(old, "notes", "ru"), "Hier war es schön");
+  assert.equal(fieldIn({ ...old, notes: "" }, "notes", "en"), "");
+  assert.equal(fieldIn({ ...old, notes: "Lovely" }, "notes", "en"), "Lovely");
+  assert.equal(fieldIn(CAFE, "bookHow", "de"), CAFE.bookHow ?? "");
+});
+
 test("a new name or address drops the stored map link; a translated name doesn't", () => {
   const stored = { ...CAFE, gmaps: "https://maps.example.com/1" };
   const rename = (now) => {
@@ -228,6 +289,20 @@ test("a new name or address drops the stored map link; a translated name doesn't
   };
   assert.equal(patchOf(CAFE, rename, { stored }).gmaps, null);
   assert.equal("gmaps" in patchOf(CAFE, rename, { stored, language: "de" }), false);
+});
+
+test("other opening hours in words, or none, drop the ones that the app reckons with; a translation of them doesn't", () => {
+  const stored = { ...CAFE, hours: "9-18", open: { mon: [["09:00", "18:00"]] } };
+  const write = (hours) => (now) => {
+    now.f.hours = hours;
+  };
+  assert.deepEqual(patchOf(stored, write("10-16")), { hours: "10-16", open: null });
+  const cleared = applyPatch(stored, patchOf(stored, write("")));
+  assert.equal(cleared.hours || cleared.open, undefined);
+  assert.deepEqual(patchOf(stored, write("9 bis 18 Uhr"), { language: "de" }), {
+    tr: { de: { hours: "9 bis 18 Uhr" } },
+  });
+  assert.equal("open" in patchOf(CAFE, write("10-16")), false);
 });
 
 test("the trip's own fields: read by type, null to remove one, and “no” is not nothing", () => {
@@ -383,6 +458,57 @@ test("rows left empty aren't saved, nor a rule that says nothing or names a fiel
   assert.deepEqual(saved.ideas, [["🍺", "beer"]]);
 });
 
+test("a category counts the places that show under it: the first one also those of a category that is gone", () => {
+  const places = ["a1", "b1", "b1", "gone", "stay", "trip"].map((cat) => ({ cat }));
+  assert.deepEqual(countPlaces(places, [{ key: "a1" }, { key: "b1" }]), { a1: 2, b1: 2 });
+  assert.deepEqual(countPlaces(places, [{ key: "a1" }]), { a1: 4 });
+});
+
+test("a field or rule that names what was removed says what the editor shows: for all, and nothing to find", () => {
+  const settings = {
+    base: "none",
+    categories: { a1: { name: "A", icon: "star" }, b1: { name: "B", icon: "star" } },
+    fields: [
+      { key: "km", label: "Km", type: "number", cats: ["b1"] },
+      { key: "up", label: "Up", type: "number", cats: ["b1", "stay"] },
+      {
+        key: "level",
+        label: "Level",
+        type: "choice",
+        options: [
+          ["o1", "Easy"],
+          ["o2", "Hard"],
+          ["o3", "Mad"],
+        ],
+      },
+    ],
+    filters: [
+      { key: "q1", emoji: "⭐", label: "Easy", tags: ["x"], field: { key: "level", eq: "o1" } },
+      { key: "q2", emoji: "⭐", label: "Hard", field: { key: "level", eq: "o2" } },
+      { key: "q3", emoji: "⭐", label: "Short", tags: ["x"], field: { key: "km", max: 3 } },
+    ],
+  };
+  const draft = fromConfig(settings);
+  assert.deepEqual(changedConfig(draft, settings), {});
+  draft.cats.pop(); // B
+  draft.fields[2].options.shift(); // Easy
+  draft.fields[0].type = "yesno";
+  const saved = changedConfig(draft, settings);
+  assert.deepEqual(
+    saved.fields.map((field) => field.cats),
+    [undefined, ["stay"], undefined],
+  );
+  assert.deepEqual(
+    saved.filters.map((filter) => [filter.label, filter.field]),
+    [
+      ["Easy", undefined],
+      ["Hard", { key: "level", eq: "o2" }],
+      ["Short", undefined],
+    ],
+  );
+  assert.equal(checkTripConfig(saved), null);
+});
+
 test("what is added gets a key that nothing uses, also not a place whose category or field was removed", () => {
   const used = usedKeys([{ cat: "cat2", name: "A", sub: "sub2", extra: { x1: "o3", x2: 4 } }]);
   assert.deepEqual(used, { cats: ["cat2"], subs: ["sub2"], fields: ["x1", "x2"], options: { x1: ["o3"] } });
@@ -393,4 +519,16 @@ test("what is added gets a key that nothing uses, also not a place whose categor
   const choice = { key: "x1", label: "", type: "choice", options: [["a", ""]] };
   assert.deepEqual(newOption(choice, used), ["o3_2", ""]);
   assert.equal(newFilter([]).key, "f1");
+});
+
+test("a new choice field, with the options it starts with and one more, is taken by the server", () => {
+  const none = usedKeys([]);
+  const draft = fromConfig({});
+  const field = { ...newField([], none), label: "Level", type: "choice", options: firstOptions() };
+  field.options.push(newOption(field, none));
+  field.options.forEach((option, i) => (option[1] = ["Easy", "Middle", "Hard"][i]));
+  draft.fields.push(field);
+  const saved = changedConfig(draft, {});
+  assert.equal(saved.fields[0].options.length, 3);
+  assert.equal(checkTripConfig(saved), null);
 });

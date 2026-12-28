@@ -8,11 +8,13 @@
 //   assistants.js assistants of the whole site and their addresses
 //   sessions.js   which device is signed in as the host, and signing one out
 //   overview.js   all trips in numbers, and one trip with its people
-//   log.js        what happened: searching the host's log
+//   log.js        what the host did: searching their log
+//   activity.js   what happens in all trips, with that log in one list, and finding a person by name
 // What each takes and answers: docs/API.md, "Routes of the site". The rules: docs/CONTRACTS.md, "Signing in".
 import { isFresh } from "../../lib/schema.js";
 import { readJson, refuse } from "../http.js";
 import { match, table } from "../router.js";
+import * as activity from "./activity.js";
 import * as assistants from "./assistants.js";
 import * as log from "./log.js";
 import * as overview from "./overview.js";
@@ -44,6 +46,7 @@ export const ROUTES = table(
     ...visits.routes,
     ...overview.routes,
     ...log.routes,
+    ...activity.routes,
     ...assistants.routes,
   }),
   needing(NEEDS.freshPasskey, {
@@ -76,7 +79,9 @@ export async function handle(req, registry) {
   // After the body: a request held open must not outlive the session it started with.
   const { need, run } = found.handler;
   const session = currentSession();
-  if (need >= NEEDS.session && !session) return refuse("unauthorized");
+  // "setup": nobody has made the first passkey, so the home page can say where that is done. (/setup shows it to anyone.)
+  if (need >= NEEDS.session && !session)
+    return refuse("unauthorized", passkeys.isUnclaimed(registry) ? "setup" : undefined);
   if (need >= NEEDS.passkey && !session.passkey_at) return refuse("passkey_needed");
   if (need >= NEEDS.freshPasskey && !isFresh(session, now)) return refuse("passkey_needed");
   const isDue = sessions.touch(req, db, session, now);

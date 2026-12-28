@@ -12,7 +12,7 @@ import * as box from "./outbox";
 import type { Op } from "./outbox";
 import { publishSoon } from "./publish";
 import { useApp } from "./store";
-import { apply, persist, persistDoc, pull, sureWhoAmI } from "./sync";
+import { apply, persist, persistDoc, pull, refresh, sureWhoAmI } from "./sync";
 
 /* ---------- the outbox on screen, and other tabs ---------- */
 // Other tabs share the outbox: tell them when it changes. An answer goes to them first ({doc}): when the edit leaves the
@@ -46,6 +46,18 @@ export const boxChanged = () => {
   tabs?.postMessage(1);
   return reloadOutbox();
 };
+/** Tell the other tabs what a document is now. */
+const tellTabs = (doc: Doc | null) => {
+  if (doc) tabs?.postMessage({ doc, epoch: memory.epoch });
+};
+/** Another tab has a document from the server. If the two don't know the same life of the trip (`epoch`), it was replaced and
+ *  this tab may be the one that hasn't heard: what it has must not go over the newer copy on this phone. */
+function takeFromTab({ doc, epoch }: { doc: Doc; epoch?: string }) {
+  const isBehind = !!memory.epoch && epoch !== memory.epoch;
+  if (isBehind) memory.epoch = "";
+  if (apply(doc)) persist();
+  if (isBehind) refresh();
+}
 /** Take over what a closed tab left: at the start, and of the tabs open now when they close. */
 const recoverBox = () =>
   box
@@ -62,7 +74,7 @@ export function openOutbox() {
   if (!("BroadcastChannel" in window)) return;
   tabs = new BroadcastChannel(editsDb());
   tabs.onmessage = ({ data }) => {
-    if (data?.doc && !memory.over && apply(data.doc)) persist();
+    if (data?.doc && !memory.over) takeFromTab(data);
     if (data?.opened) recoverBox();
     reloadOutbox()
       .then(flush)
@@ -91,7 +103,7 @@ const WHY: Record<string, string> = {
   not_found: tk("That place was deleted on another phone, so your change wasn’t saved."),
   read_only: tk("You can only view this map, so your change wasn’t saved."),
   archived: tk("This trip is archived, so nothing can be changed."),
-  conflict: tk("Someone else changed the same text. Yours is under “not saved”."),
+  conflict: tk("The same text was changed meanwhile. Yours is under “not saved”."),
 };
 /** The error a refusal is kept under: the server's, or what this phone knows better. */
 function errorOf(op: Op, status: number, answer: Answer): string {
@@ -148,6 +160,7 @@ async function nothingToRestore(op: Op, why: "back" | "never") {
   await pull();
   const now = docOf(op.col, op.id);
   await persistDoc(op.col, op.id);
+  tellTabs(now ?? null);
   await box.sent(op.key, now && { version: now.version, data: now.data, replayed: true });
 }
 /** What to send for an edit; or how it ended, when there is nothing to send. */
@@ -189,13 +202,14 @@ export function isAnswer({ ok, status }: Response, answer: Answer | null): answe
 }
 
 /** What the answer says the document is now: into memory, the copy and the other tabs. */
-function keepCurrent(op: Op, now: Partial<Current> | undefined) {
-  if (!now?.seq || now.data === undefined) return;
+function keepCurrent(op: Op, now: Partial<Current> | undefined): Doc | null {
+  if (!now?.seq || now.data === undefined) return null;
   const { version, seq, data } = now as Current;
   const doc: Doc = { col: op.col, id: op.id, version, seq, deleted: !data, data };
   apply(doc);
   persist();
-  tabs?.postMessage({ doc });
+  tellTabs(doc);
+  return doc;
 }
 
 /** Whether this phone thinks that the person may edit now. */
@@ -230,7 +244,7 @@ async function refusalStands(op: Op, status: number): Promise<boolean> {
   return false;
 }
 /** The server has it. It leaves the queue once what it became is kept on this phone. */
-async function finishSaved(op: Op, answer: Answer): Promise<Outcome> {
+async function finishSaved(op: Op, answer: Answer, doc: Doc | null): Promise<Outcome> {
   // While the whole trip is on its way again, there is no copy to save the edit in: first that, else it is sent once more.
   try {
     while (!memory.over && !memory.epoch) await pull();
@@ -239,6 +253,7 @@ async function finishSaved(op: Op, answer: Answer): Promise<Outcome> {
   }
   if (memory.over) return "later";
   await persistDoc(op.col, op.id);
+  tellTabs(doc); // once more: a tab that has opened meanwhile has it from here, or from the copy that it reads next
   await box.sent(op.key, answer);
   return "done";
 }
@@ -273,8 +288,8 @@ async function send(op: Op): Promise<Outcome> {
   if (!isAnswer(response, answer)) return "later";
   const { ok, status } = response;
   if (!ok && !(await refusalStands(op, status))) return "later";
-  keepCurrent(op, ok ? answer : answer.current);
-  return ok ? finishSaved(op, answer) : finishRefused(op, status, answer);
+  const doc = keepCurrent(op, ok ? answer : answer.current);
+  return ok ? finishSaved(op, answer, doc) : finishRefused(op, status, answer);
 }
 
 /* ---------- all that wait ---------- */

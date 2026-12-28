@@ -7,6 +7,7 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { OFFLINE } from "../../../lib/geo.js";
 import { CREDITS } from "./provider";
+import { nameKey } from "./tileLetters";
 import liberty from "./styles/liberty.json" with { type: "json" };
 import fiord from "./styles/fiord.json" with { type: "json" };
 
@@ -113,7 +114,7 @@ const outdoors = (dark: boolean, name: unknown): Layer[] => [
 ];
 
 /** Names in the reader's language, else in Latin letters, else as written there: one line, not two languages at once. */
-const nameIn = (lang: string) => ["coalesce", ["get", `name:${lang}`], ["get", "name:latin"], ["get", "name"]];
+const nameIn = (lang: string) => ["coalesce", ["get", nameKey(lang)], ["get", "name:latin"], ["get", "name"]];
 
 /** What of the stock styles isn't drawn: the world's relief picture (only below zoom 7), and 3D buildings: this map never
  *  tilts, and drawing every house in 3D costs a phone a lot for nothing. */

@@ -101,7 +101,12 @@ function apply(db, { actor, col, id, mode, body = null, opId, baseVersion }, not
   const config = needsConfig ? read(db, "trip", "config")?.data : null;
   const checked = checkWrite(col, id, mode, body, col === "places" ? placeContext(config) : {});
   if (checked.error !== undefined) return /** @type {Failure} */ (checked);
-  const sent = /** @type {{body: Doc | null}} */ (checked).body;
+  let sent = /** @type {{body: Doc | null}} */ (checked).body;
+  // An old version of the settings also says what assistants were allowed then. One that puts it back leaves that as it is.
+  if (mode === "restore" && actor.role === "assistant" && col === "trip" && sent) {
+    const { assistant: _allowed, ...others } = sent;
+    sent = others;
+  }
 
   const row = rowOf(db, col, id);
   const prev = dataOf(row);
@@ -301,6 +306,15 @@ export function restore(db, { actor, entry, opId }) {
   return "error" in written ? written : { ...written, col, id };
 }
 
+/** What to look for in a text that went through SQLite's lower(), which only changes A to Z: "кафе" is also "Кафе" and
+ *  "КАФЕ". @param {string} words */
+function spellings(words) {
+  const small = words.toLowerCase();
+  const start = (text, pattern) => text.replace(pattern, (letter) => letter.toUpperCase());
+  const all = [words, small, start(small, /^\p{L}/u), start(small, /(?<![\p{L}\p{M}])\p{L}/gu), words.toUpperCase()];
+  return [...new Set(all.map((text) => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())))];
+}
+
 /** The kinds of rows activity() can be asked for, and the condition for each. "access" is for owners only. */
 export const HISTORY_KINDS = {
   places: "col = 'places'",
@@ -329,8 +343,9 @@ export function activity(db, { limit, who, doc, before, withImports = false, kin
   if (Number.isSafeInteger(Number(before)) && Number(before) > 0) and("id < ?", Number(before));
   const words = typeof q === "string" ? q.trim().slice(0, 100) : "";
   // instr, not LIKE: Cloudflare allows 50 bytes in a LIKE pattern
-  const has = (column) => `instr(lower(${column}), lower(?)) > 0`;
-  if (words) and(`(${has("name")} OR ${has("who")} OR ${has("doc_id")})`, words, words, words);
+  const spelled = spellings(words);
+  const has = (column) => spelled.map(() => `instr(lower(${column}), ?) > 0`).join(" OR ");
+  if (words) and(`(${has("name")} OR ${has("who")} OR ${has("doc_id")})`, ...spelled, ...spelled, ...spelled);
   const rows = /** @type {any[]} */ (
     db.all(
       `SELECT id, at, who_id, who, action, col, doc_id, name, changes, version, data IS NOT NULL AS restorable
@@ -340,6 +355,21 @@ export function activity(db, { limit, who, doc, before, withImports = false, kin
     )
   );
   return rows.map((row) => ({ ...row, restorable: !!row.restorable, changes: JSON.parse(row.changes || "{}") }));
+}
+
+/** The history's row for a trip that an owner archived or opened again. It has no version and nothing to put back.
+ *  @param {DB} db @param {{actor: Actor, status: "active" | "archived", now: number}} o */
+export function logStatus(db, { actor, status, now }) {
+  const action = status === "archived" ? "archive" : "reopen";
+  db.run(
+    `INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes)
+     VALUES (?, ?, ?, ?, 'trip', 'config', 'config', '{}')`,
+    now,
+    actor.id,
+    actor.name,
+    action,
+  );
+  addBytes(db, byteLength("{}"), { always: true });
 }
 
 /** Forget writes too old to be sent again (part of the object's daily purge). @param {DB} db @param {number} now */

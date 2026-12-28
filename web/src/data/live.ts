@@ -84,7 +84,8 @@ function onOpen(s: WebSocket) {
   opened = true;
   clearTimeout(timers.connect);
   reconnectWait = FIRST_WAIT;
-  useApp.setState({ live: true, lost: false });
+  // (news about people comes only over the socket: after a break, the screens that show such lists ask again)
+  useApp.setState((s) => ({ live: true, lost: false, peopleTick: s.lost ? s.peopleTick + 1 : s.peopleTick }));
   // Fill any gap while we were disconnected: the server's "hello" says whether there is one.
   clearTimeout(timers.hello);
   timers.hello = window.setTimeout(refresh, HELLO_WITHIN);

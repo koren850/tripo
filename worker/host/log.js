@@ -1,5 +1,5 @@
 // GET api/host/log?kind=access|trips&trip=<id>&q&before=<id> → {log, more}: what the host did and what happened to the site,
-// newest first. What the people of a trip do is in that trip's own history.
+// newest first. What the people of a trip do is in that trip's own history; activity.js puts both in one list.
 import { answer, refuse } from "../http.js";
 /** @typedef {import("./handle.js").HostRoutes} HostRoutes */
 
@@ -19,6 +19,35 @@ export const ACCESS_ACTIONS = [
   "assistant may use its own trips",
 ];
 
+/**
+ * Rows of the log, newest first. kind: access, trips or all. skip: actions to leave out. belowId: only older rows than this one. before: the same by time.
+ * @param {import("../../lib/schema.js").DB} db
+ * @param {{kind?: string, skip?: string[], trip?: string, q?: string, belowId?: number, before?: {at: number, id: number}, limit: number}} o
+ * @returns {any[]}
+ */
+export function siteLog(db, { kind, skip = [], trip, q, belowId, before, limit }) {
+  /** @type {string[]} */ const where = [];
+  /** @type {(string | number)[]} */ const values = [];
+  const only = (sql, ...some) => {
+    where.push(sql);
+    values.push(...some);
+  };
+  if (kind) only(`action ${kind === "access" ? "IN" : "NOT IN"} (${marks(ACCESS_ACTIONS)})`, ...ACCESS_ACTIONS);
+  if (skip.length) only(`action NOT IN (${marks(skip)})`, ...skip);
+  if (belowId) only("id < ?", belowId);
+  if (before) only("(at < ? OR (at = ? AND id < ?))", before.at, before.at, before.id);
+  if (trip) only("trip_id = ?", trip);
+  // instr, not LIKE: Cloudflare allows only 50 bytes in a pattern. lower() knows only a to z, so the text as typed counts too
+  if (q) only("(instr(detail, ?) OR instr(lower(detail), ?))", q, q.toLowerCase());
+  return db.all(
+    `SELECT id, at, action, detail, trip_id FROM log ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+     ORDER BY id DESC LIMIT ?`,
+    ...values,
+    limit,
+  );
+}
+const marks = (list) => list.map(() => "?").join(", ");
+
 /** For the host, with a checked passkey. @type {HostRoutes} */
 export const routes = {
   "GET api/host/log": (req, { db }) => {
@@ -27,25 +56,9 @@ export const routes = {
     if (kind && kind !== "access" && kind !== "trips") return refuse("invalid_argument", "kind: access or trips");
     const before = query.get("before") || "";
     if (before && !/^\d{1,15}$/.test(before)) return refuse("invalid_argument", "before: the id of a row");
-    /** @type {string[]} */ const where = [];
-    /** @type {(string | number)[]} */ const values = [];
-    const only = (sql, ...some) => {
-      where.push(sql);
-      values.push(...some);
-    };
-    if (kind) only(`action ${kind === "access" ? "IN" : "NOT IN"} (${marks(ACCESS_ACTIONS)})`, ...ACCESS_ACTIONS);
-    if (before) only("id < ?", Number(before));
-    const trip = query.get("trip");
-    if (trip) only("trip_id = ?", trip);
-    const text = query.get("q")?.trim().slice(0, 100);
-    // instr, not LIKE: Cloudflare allows only 50 bytes in a pattern. lower() knows only a to z, so the text as typed counts too
-    if (text) only("(instr(detail, ?) OR instr(lower(detail), ?))", text, text.toLowerCase());
-    const rows = db.all(
-      `SELECT id, at, action, detail, trip_id FROM log ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-       ORDER BY id DESC LIMIT ${ROWS + 1}`,
-      ...values,
-    );
+    const trip = query.get("trip") || "";
+    const q = query.get("q")?.trim().slice(0, 100);
+    const rows = siteLog(db, { kind, trip, q, belowId: Number(before) || undefined, limit: ROWS + 1 });
     return answer({ log: rows.slice(0, ROWS), more: rows.length > ROWS });
   },
 };
-const marks = (list) => list.map(() => "?").join(", ");

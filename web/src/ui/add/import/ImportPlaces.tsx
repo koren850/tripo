@@ -158,7 +158,13 @@ export default function ImportPlaces() {
     const list = toSave(
       open.rows.filter((r) => r.on),
       cats,
-      { batch, note: tt("Imported from a file, not verified yet."), lang: textLang(), config: rawTripConfig() },
+      {
+        batch,
+        note: tt("Imported from a file, not verified yet."),
+        lang: textLang(),
+        config: rawTripConfig(),
+        by: useApp.getState().meId,
+      },
     );
     if (!list.length || !db.createPlaces(list)) return;
     setOpen(null);

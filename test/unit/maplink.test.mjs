@@ -48,6 +48,19 @@ test("a point in the path wins over the screen centre; in directions, the last s
   assert.deepEqual(pinFromLink(`${G}/dir//38.7101%2C-9.1402/@38.6,-9.3,12z`), pin(38.7101, -9.1402));
   assert.deepEqual(pinFromLink(`${G}/dir/38.5,-9.5/Cafe+Exemplo/@38.7,-9.1,12z`), pin(38.7, -9.1)); // never the start
 });
+test("directions to a place that only has a name: never where they start, or a stop on the way", () => {
+  for (const s of [
+    `${G}/dir/?api=1&origin=38.51234,-9.51234&destination=Cafe+Exemplo`,
+    `${G}/dir/?api=1&destination=Cafe+Exemplo&waypoints=38.51234%2C-9.51234`,
+    `${G}/dir/38.51234,-9.51234/Cafe+Exemplo/`,
+    "https://maps.google.com/?saddr=38.51234,-9.51234&daddr=Cafe+Exemplo",
+  ])
+    assert.equal(pinFromLink(s), null, s);
+  assert.deepEqual(
+    pinFromLink("https://maps.google.com/?saddr=38.51234,-9.51234&daddr=38.71,-9.14"),
+    pin(38.71, -9.14),
+  );
+});
 test("southern and eastern hemispheres", () => {
   assert.deepEqual(pinFromLink(`${G}/place/x/data=!3d-33.8568!4d151.2153`), pin(-33.8568, 151.2153));
 });

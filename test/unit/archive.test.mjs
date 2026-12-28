@@ -605,7 +605,7 @@ test("a damaged photo or too little space is found before the trip is closed; an
   const state = (db) => [
     docsOf(db),
     db.all("SELECT id, type, size FROM blobs ORDER BY id"),
-    db.all("SELECT at, who, action, col, doc_id, data FROM activity ORDER BY at, id"),
+    db.all("SELECT at, who, action, col, doc_id, version, data FROM activity ORDER BY at, id"),
     Number(getMeta(db, "bytes")),
     db.all("SELECT k FROM meta ORDER BY k"),
   ];
@@ -757,7 +757,7 @@ test("another file, begun and given up, moves nothing: the first one still finds
   const b = trip("target");
   await importTrip(b.request, archive);
   for (const d of list(b.db, "places")) b.write(`places/${d.id}`, null, "delete");
-  const rows = () => b.db.all("SELECT id, at, action, col, doc_id, data FROM activity ORDER BY id");
+  const rows = () => b.db.all("SELECT id, at, action, col, doc_id, version, data FROM activity ORDER BY id");
   const had = rows();
   assert.equal((await b.post({ key: other.key, step: "begin", last: other.last, bytes: 0 })).ok, true);
   assert.equal(await cancelImport(b.request), true);

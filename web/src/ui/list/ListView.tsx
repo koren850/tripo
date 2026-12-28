@@ -24,6 +24,7 @@ import { Icon } from "../icons";
 import { Card } from "./Card";
 import { Cards } from "./Cards";
 import { DayRow, DayStay } from "./DayRow";
+import { FillDay } from "./FillDay";
 import { FilterPanel } from "./FilterPanel";
 import { useFrom } from "./from";
 import { showOpen, useAsksForOpen } from "./SearchHelp";
@@ -56,7 +57,7 @@ export function ListHead() {
   const trip = useApp((s) => s.trip);
   const loaded = useApp((s) => s.loaded);
   const today = useApp((s) => s.today);
-  const chosen = useApp((s) => s.filters.day);
+  const chosen = useApp((s) => (s.q ? "" : s.filters.day)); // (a search looks at all days)
   const whole = cat === "all" && !q;
   // Under the trip's name: where today is in it. Under an open day: which of the trip's it is, and nothing for one before or
   // after it ("In 6 days" counts from today). Under a category: which day is open.
@@ -205,7 +206,11 @@ function UnknownHours() {
 
 /** Whether something hides places: a filter, or "Hide" in the filter panel. */
 const useIsFiltered = () =>
-  useApp((s) => filterCount(s.filters) > 0 || ((s.hideDone || (s.hideClaude && s.assistant)) && s.places.size > 0));
+  useApp(
+    (s) =>
+      filterCount(s.q ? { ...s.filters, day: "" } : s.filters) > 0 ||
+      ((s.hideDone || (s.hideClaude && s.assistant)) && s.places.size > 0),
+  );
 /** Whether an open day is all that hides places. */
 const useOnlyDay = () =>
   useApp(
@@ -229,14 +234,19 @@ function useEmptyText() {
   if (q) return t("Nothing matches “{q}”.", { q });
   if (onlyDay) return t("Nothing planned for this day.");
   if (filtered) return t("Nothing matches these filters.");
-  if (cat === "must") return t("The wishlist is empty. Open a place and tap the star.");
+  if (cat === "must") return t("No picks yet. Open a place and tap the star.");
   if (cat === "book") return t("Nothing to book.");
   if (cat !== "all" || sub) return t("Nothing here yet.");
   if (anyStay) return t("Nothing to visit yet.");
   return t("No places here yet.");
 }
-/** (A search, too, looks only at what the filters let through.) */
-const clearFilters = () => useApp.setState({ filters: NO_FILTERS, hideDone: false, hideClaude: false });
+/** (A search, too, looks only at what the filters let through; but at every day, so the open one stays.) */
+const clearFilters = () =>
+  useApp.setState((s) => ({
+    filters: s.q ? { ...NO_FILTERS, day: s.filters.day } : NO_FILTERS,
+    hideDone: false,
+    hideClaude: false,
+  }));
 /** …and what helps. */
 function Empty() {
   const t = useT();
@@ -247,6 +257,7 @@ function Empty() {
   const elsewhere = useApp((s) => !["all", "must", "book"].includes(s.cat) || (s.cat === "all" && !!s.sub));
   const cat = useApp((s) => s.cat);
   const mayAdd = useMayEdit();
+  const active = useApp((s) => s.status === "active" && !!s.meId);
   const button = (label: string, press: () => void) => (
     <p>
       <button
@@ -284,6 +295,11 @@ function Empty() {
         </p>
       )}
       {name && mayAdd && !asksOpen && add("addSought", t("Add “{name}” as a new place", { name }), name)}
+      {name && !mayAdd && active && !asksOpen && (
+        <p className="small" id="cantAdd">
+          {t("Is a place missing? You can’t add places to this trip. An owner can let you, under People.")}
+        </p>
+      )}
       {!q && !filtered && cat === "all" && !elsewhere && mayAdd && add("addFirst", t("Add the first place"), "")}
       {!q && !filtered && elsewhere && button(t("Show all places"), () => useApp.setState({ cat: "all", sub: "" }))}
     </div>
@@ -417,7 +433,8 @@ export function ListBody() {
   const { rows, query } = useVisible();
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
-  const day = useApp((s) => s.filters.day);
+  const day = useApp((s) => (s.q ? "" : s.filters.day)); // (a search looks at all days)
+  const mayAdd = useMayEdit();
   const filtersOpen = useApp((s) => s.filtersOpen);
   const doneOpen = useApp((s) => s.doneOpen);
   const wide = useWide();
@@ -495,6 +512,7 @@ export function ListBody() {
             </section>
           )}
           {!rows.length && !((starting || unfinished) && !anyPlace) && <Empty />}
+          {day && cat === "all" && mayAdd && <FillDay key={day} day={day} />}
         </>
       )}
     </>

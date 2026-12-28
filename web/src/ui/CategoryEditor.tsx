@@ -8,8 +8,7 @@ import { useMemo, useState } from "react";
 import { presetConfig } from "../../../lib/presets.js";
 import { useApp } from "../data/store";
 import { useT } from "../i18n";
-import type { Place } from "../lib/places";
-import { changedConfig, fromConfig, usedKeys, type Draft, type Edit } from "./admin/categoryDraft";
+import { changedConfig, countPlaces, fromConfig, usedKeys, type Draft, type Edit } from "./admin/categoryDraft";
 import { CategoryList } from "./admin/CategoryList";
 import { FilterList } from "./admin/FilterList";
 import { IdeaList } from "./admin/IdeaList";
@@ -20,16 +19,6 @@ import { SaveBar } from "./admin/SaveBar";
 import { Templates } from "./admin/Templates";
 
 const differ = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-/** How many places each category has. */
-function countPlaces(places: Iterable<Place>) {
-  const counts: Record<string, number> = {};
-  for (const place of places) {
-    const key = place.cat === "trip" ? "stay" : place.cat;
-    counts[key] = (counts[key] || 0) + 1;
-  }
-  return counts;
-}
-
 /** Settings → Categories and filters. */
 export default function CategoryEditor() {
   const t = useT();
@@ -40,7 +29,7 @@ export default function CategoryEditor() {
   const [template, setTemplate] = useState<string | null>(null);
   const [triedTemplate, setTriedTemplate] = useState(false); // the last save was a template, so what went wrong is said there
   useAskBeforeLeaving(dirty);
-  const counts = useMemo(() => countPlaces(places.values()), [places]);
+  const counts = useMemo(() => countPlaces(places.values(), draft.cats), [places, draft.cats]);
   const used = useMemo(() => usedKeys(places.values()), [places]);
 
   const change = (edit: Edit<Draft>) => {

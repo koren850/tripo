@@ -1,7 +1,7 @@
 // The edits a screen can make: `db` puts each into the queue. It shows at once (publish.ts), is stored in outbox.ts, and
 // goes to the server when there is a connection (send.ts).
 import { checkExtra } from "../../../lib/shared.js";
-import { fieldIn, t } from "../i18n";
+import { fieldIn, isOriginalIn, t } from "../i18n";
 import { catOf, FIELDS, type Place } from "../lib/places";
 import type { Data } from "./copy";
 import { docOf, memory } from "./memory";
@@ -23,8 +23,10 @@ export function closedNow(): boolean {
   else return false;
   return true;
 }
-/** The version the text of an edit started from; undefined when it changes no guarded text (outbox.ts). */
+/** The version the text of an edit started from; undefined when it changes no guarded text (outbox.ts). A delete that is taken
+ *  back keeps it for the edits after it: when the delete is refused, that is what they started from. */
 function baseOf(edit: Edit, changed: boolean): number | undefined {
+  if (edit.kind === "restore") return docOf(edit.col, edit.id)?.version;
   if (!box.guards(edit).length) return undefined;
   if (changed) return box.CHANGED;
   // The brief starts at version 0; a new place has no version until it is saved (outbox.ts then fills it in).
@@ -169,8 +171,12 @@ export const db = {
    *  else has changed it since, theirs is not overwritten. false: not allowed (any more), and said so. */
   setBrief: (text: string, code: string | null, was: string) => {
     publish();
-    const now = fieldIn(useApp.getState().brief as Data | null, "text", code || "en");
-    const body = code ? { tr: { [code]: { text } } } : { text };
+    const brief = useApp.getState().brief as Data | null;
+    const now = fieldIn(brief, "text", code || "en");
+    const body = {
+      ...(code && { tr: { [code]: { text } } }),
+      ...((!code || isOriginalIn(brief, "text", code)) && { text }),
+    };
     return queue({ kind: "patch", col: "trip", id: "brief", body }, was !== now);
   },
   /* The "Not saved" list */

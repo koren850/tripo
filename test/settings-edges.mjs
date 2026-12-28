@@ -1,6 +1,6 @@
 // The settings, the history and "Meet here" where something is typed letter by letter, taken back, removed and made again, or answered
 // too late.   test/local.sh settings-edges
-import { done, freshHost, get, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
+import { docs, done, freshHost, get, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t, "anna", {
@@ -108,6 +108,20 @@ ok(
   caves[0] !== boats[0] && caves[1].subs[0][0] !== boats[1].subs[0][0],
   JSON.stringify([boats, caves]),
 );
+await A.gone("#catSave");
+const rows = await p.evaluate(() =>
+  [...document.querySelectorAll(".catrow small")].map((x) => Number(x.textContent?.match(/\d+/)?.[0])),
+);
+const all = (await docs(t)).filter((d) => d.col === "places" && !d.deleted && d.data.cat !== "stay").length;
+ok(
+  "the places of a category that is gone are counted where they show, with the first one",
+  rows.reduce((a, b) => a + b, 0) === all,
+  `${rows.join(" ")} of ${all}`,
+);
+await tab("stats");
+await A.has(".stats tbody td");
+const names = await A.texts(".stats tbody td:first-child");
+ok("the numbers name every category once", new Set(names).size === names.length, names.join());
 
 // --- a sub-category that is removed while its list is open ---
 await A.toList();
@@ -166,6 +180,35 @@ await A.click("#leaveUnsaved");
 ok("the list of languages then opens", await A.has("#langsHere"));
 await A.click("#langOther");
 ok("a language that isn't ready-made can be added", await A.says(".langs", "Add a language"));
+// what the server says about texts and languages, in words
+await p.locator(".langs input").nth(0).fill("it");
+await p.locator(".langs input").nth(1).fill("Italiano");
+await A.ctx.setOffline(true);
+await A.click(".langs button.primary");
+ok(
+  "without a connection it isn't the language's code that is blamed",
+  await A.says(".langs .pwrong", "needs a connection"),
+  await A.text(".langs .pwrong"),
+);
+await A.ctx.setOffline(false);
+await A.click(".langs button.primary");
+await A.has(first);
+await p.fill(first, "Ciao");
+for (const [error, status, words] of /** @type {const} */ ([
+  ["read_only", 403, "This trip is archived"],
+  ["quota", 507, "no space left"],
+])) {
+  await p.route("**/api/admin/strings", (r) => r.fulfill({ status, json: { error } }));
+  await A.click("#langSave");
+  ok(
+    `why translations weren't saved is said in words: ${error}`,
+    await A.says(".savebar .pwrong", words, 5000),
+    await A.text(".savebar .pwrong"),
+  );
+  await p.unroute("**/api/admin/strings");
+}
+await A.click("#langSave");
+await A.gone("#langSave");
 
 // --- the history: older rows while something new comes in ---
 await A.toList();
@@ -255,6 +298,55 @@ ok(
   !(await A.toasts()).some((x) => x.includes("didn’t work")),
   (await A.toasts()).join(" | "),
 );
+
+// --- after how many days an unused device is signed out ---
+await tab("online");
+await A.has("#idleForm");
+await p.selectOption("#idleForm select", "90");
+await A.click("#back");
+ok("a choice with a Save button asks before it is lost", await A.has(".pdialog", 4000));
+await A.click("#leaveUnsaved");
+await A.gone(".pdialog");
+
+// --- the trip info: links with brackets, and in bold words ---
+const info = must(
+  await t.api(t.owner, "PUT", "doc/trip/brief", {
+    text: "[Old town](https://example.org/wiki/Alfama_(Lisbon)), [map](https://example.org/a).\n**Read [this](https://example.org/b) first**",
+  }),
+);
+await A.heard("trip", "brief", info.version);
+await A.toList();
+await p.evaluate(() => /** @type {any} */ (document.querySelector("#menuBtn")).click());
+await A.click("#tripBtn2");
+await A.has("#briefView a");
+const links = await p.evaluate(() =>
+  [...document.querySelectorAll("#briefView a")].map((a) => `${a.textContent} ${a.getAttribute("href")}`),
+);
+ok(
+  "links in the trip info lead where they say, and show in bold words too",
+  links.join() ===
+    "Old town https://example.org/wiki/Alfama_(Lisbon),map https://example.org/a,this https://example.org/b" &&
+    (await A.text("#briefView")) === "Old town, map.Read this first",
+  `${links.join()} | ${await A.text("#briefView")}`,
+);
+
+// --- two owners who save the same ---
+for (const local of [null, { pt: { title: "Nome antigo" } }]) {
+  await setConfig({ title: "Old name", local });
+  await tab("trip");
+  await A.has("#tripSettings");
+  await p.fill("#tripSettings input", "Same name");
+  must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Same name" }));
+  await A.click("#tripSave");
+  ok(
+    `another owner has saved the same name${local ? ", and it has old ones in other languages" : ""}: no question, and nothing is left to save`,
+    (await A.gone("#tripSave", 5000)) &&
+      !(await A.count(".clash")) &&
+      (await config()).title === "Same name" &&
+      !(await config()).local,
+    await A.text("#tripSettings"),
+  );
+}
 
 // --- an archived trip ---
 must(

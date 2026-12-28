@@ -13,13 +13,28 @@ import {
   vegOk,
   type Place,
 } from "./places";
+import { pickName } from "./picks";
 import { namesOf } from "./roster";
 import { own } from "./own";
 import { isStay, stayKind } from "./stays";
 import { t } from "../i18n";
 
-/** Small letters without accents, so that "cafe" finds "Café". */
-export const norm = (text?: string) => (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+/** Letters that a phone's keyboard may lack and that don't come apart into a plain one and a mark; and the apostrophes,
+ *  which phones write in several ways. */
+const PLAIN = Object.fromEntries(
+  "ø=o ł=l đ=d ð=d ı=i ß=ss æ=ae œ=oe ’=' ‘=' ʼ=' `=' ´=' ׳=' “=\" ”=\" ״=\"".split(" ").map((pair) => pair.split("=")),
+) as Record<string, string>;
+const NOT_PLAIN = new RegExp(`[${Object.keys(PLAIN).join("")}]`, "g");
+/** Accents, the points of Hebrew, and the vowel signs, hamzas and stretching line of Arabic. (Not every mark: those of Hindi
+ *  or Bengali are vowels that belong to the word.) */
+const MARKS = /[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0640\u064b-\u0655\u0670]/g;
+/** Small letters without accents, so that "cafe" finds "Café", "lodz" finds "Łódź" and "احمد" finds "أَحمد". */
+export const norm = (text?: string) =>
+  (text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(MARKS, "")
+    .replace(NOT_PLAIN, (letter) => PLAIN[letter]);
 /** Other words that count as what was typed (the places' keywords are English). */
 const SYNONYMS: Record<string, string[]> = {
   coffee: ["coffee", "cafe", "espresso"],
@@ -118,7 +133,7 @@ function searchable(p: Place): Searchable {
     category,
     category && t(category),
     p.cat,
-    p.must ? "wishlist " + t("Wishlist") : "",
+    p.must ? `wishlist must-see ${pickName()}` : "",
     p.book ? "book booking reserve tickets " + t("Book ahead") : "",
     subName(p.cat, p.sub),
     p.sub,

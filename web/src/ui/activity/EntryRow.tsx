@@ -10,8 +10,8 @@ import type { Entry } from "../../data/sync";
 import { settingName } from "../admin/save";
 import { Icon } from "../icons";
 import { field, lang, names, t as tt, tk, tn, useT } from "../../i18n";
-import { offerOf } from "./versions";
-import { ACCESS, LABEL, VERB, deviceText } from "./words";
+import { isUndoable, offerOf } from "./versions";
+import { ACCESS, ADDS_TO, LABEL, deviceText, hasSubject, isSettings, verbOf, wordFor, wordOf } from "./words";
 import { when } from "./when";
 
 /** Who is behind the ids in an entry. nameNow: undefined for someone the app knows nothing of. */
@@ -43,28 +43,12 @@ function mayRestore(entry: Entry, role: string) {
   return mayEdit(role) && (col === "trip" || !!placeOf(entry));
 }
 
-/** The trip's settings: one document, which the server has no name for. */
-const isSettings = ({ col, doc_id }: Entry) => col === "trip" && doc_id === "config";
-
-/** What was done, in English: t() translates it. */
-function verbOf(entry: Entry) {
-  const { col, action } = entry;
-  if (isSettings(entry) && action === "create") return tk("changed"); // the first setting that was ever saved
-  if (col !== "marks") return own(VERB, action) || tk("changed");
-  return action === "delete" ? tk("no longer wants to go to") : tk("wants to go to");
-}
-
 /** What it was done to: the name it has now, or the one written down at the time. */
 export function subjectOf(entry: Entry, nameNow: Authors["nameNow"]) {
-  if (entry.col === "people") {
-    if (entry.doc_id === "group") return tt("the group link");
-    if (entry.doc_id === "all") return tt("everyone");
-    return nameNow(entry.doc_id) || entry.name;
-  }
+  if (entry.col === "people") return wordFor(entry) || nameNow(entry.doc_id) || entry.name;
   const place = useApp.getState().places.get(placeOf(entry));
   if (place) return field(place, "name");
-  if (isSettings(entry)) return entry.action === "cleanup" ? tt("the trip") : tt("the trip’s settings");
-  return entry.doc_id === "brief" ? tt("Trip info") : entry.name || entry.doc_id;
+  return wordFor(entry) || entry.name || entry.doc_id;
 }
 
 /** A value before or after a change, cut short when it is long. */
@@ -107,13 +91,19 @@ function updated(key: string, value: unknown) {
   return tt("updated, {n} now", { n });
 }
 
-/** One field of a change: what it was, and what it became. */
-function changeOf(key: string, was: unknown, is: unknown, nameNow: Authors["nameNow"]) {
+/** One field of a change: what it was, and what it became. cats: the category of the place before and after. */
+function changeOf(
+  key: string,
+  was: unknown,
+  is: unknown,
+  { nameNow, cats }: { nameNow: Authors["nameNow"]; cats: (string | undefined)[] },
+) {
   if (key === "tr" || key === "credits") return tt("updated"); // too long to show
-  if (key === "lat" || key === "lng") return tt("updated"); // (numbers that say nothing to anyone)
+  if (["lat", "lng", "confidence", "sources", "bookedAt"].includes(key)) return tt("updated"); // (what says nothing to anyone)
   if (key === "img" || key === "imgs") return photosSaid(was, is);
   const holdsPeople = key === "for" || key === "guests"; // (their ids become names in valueOf)
-  const [before, after] = holdsPeople ? [was, is] : [readable(was), readable(is)];
+  const inWords = (value: unknown, cat?: string) => wordOf(key, value, cat) ?? readable(value);
+  const [before, after] = holdsPeople ? [was, is] : [inWords(was, cats[0]), inWords(is, cats[1])];
   if (!holdsPeople && (isMany(before) || isMany(after))) return updated(key, after);
   return <FromTo before={valueOf(key, before, nameNow)} after={valueOf(key, after, nameNow)} />;
 }
@@ -164,11 +154,14 @@ function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"]
   const keys = changes.map(([key]) => key);
   /** Said once: by another one with the same name (the categories, the quick filters, the position), which comes with it. */
   const isSaid = (key: string) => {
-    if (!isSettings(entry)) return key === "lng" && keys.includes("lat");
+    if (!isSettings(entry))
+      return (key === "lng" && keys.includes("lat")) || !!own(ADDS_TO, key)?.some((other) => keys.includes(other));
     return (key === "base" && keys.includes("categories")) || (key === "quick" && keys.includes("filters"));
   };
   const shown = changes.filter(([key]) => !NOT_SHOWN.includes(key) && !isSaid(key));
   if (!shown.length) return null;
+  const catNow = useApp.getState().places.get(placeOf(entry))?.cat;
+  const cats = [0, 1].map((i) => (entry.changes.cat ? String(entry.changes.cat[i]) : catNow));
   return (
     <ul>
       {shown.map(([key, [before, after]]) => (
@@ -176,7 +169,7 @@ function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"]
           <b>{isSettings(entry) ? settingName(key) : t(own(LABEL, key) || key)}</b>:{" "}
           {isSettings(entry) && (key === "base" || key === "quick")
             ? tt("updated") // its values are words of the app's own
-            : changeOf(key, before, after, nameNow)}
+            : changeOf(key, before, after, { nameNow, cats })}
         </li>
       ))}
     </ul>
@@ -196,9 +189,11 @@ function Restore({
   onRestore: () => void;
 }) {
   const t = useT();
-  const offer = offerOf(entry, docOf(entry.col, entry.doc_id));
+  const now = docOf(entry.col, entry.doc_id);
+  const offer = offerOf(entry, now);
+  const undoable = isUndoable(entry, now);
   if (offer === "is back") return <p className="small anote">{t("It’s back")}</p>;
-  if (offer === "current") return <p className="small anote">{t("Current version")}</p>;
+  if (offer === "current" && !undoable) return <p className="small anote">{t("Current version")}</p>;
   const isDeleted = offer === "bring back";
   // In a list of the same buttons a screen reader has to hear which one this is. The name starts with the words on the
   // button, because that is what people say who control their phone by voice.
@@ -209,11 +204,16 @@ function Restore({
       className="btn small-btn"
       disabled={busy}
       aria-label={
-        isDeleted ? t("Bring it back: {name}, deleted {when}", what) : t("Restore this version: {name}, {when}", what)
+        undoable
+          ? t("Undo this change: {name}, {when}", what)
+          : isDeleted
+            ? t("Bring it back: {name}, deleted {when}", what)
+            : t("Restore this version: {name}, {when}", what)
       }
       onClick={onRestore}
     >
-      <Icon n="undo" size={15} /> {isDeleted ? t("Bring it back") : t("Restore this version")}
+      <Icon n="undo" size={15} />{" "}
+      {undoable ? t("Undo this change") : isDeleted ? t("Bring it back") : t("Restore this version")}
     </button>
   );
 }
@@ -247,8 +247,7 @@ export function EntryRow({
         </span>
         <span className="awhat">
           {t(verbOf(entry))}{" "}
-          {entry.action !== "upload" &&
-            entry.action !== "signin" &&
+          {hasSubject(entry) &&
             (place ? (
               <button type="button" className="alink" onClick={() => useApp.getState().openDetail(place)}>
                 <bdi>{subject}</bdi>

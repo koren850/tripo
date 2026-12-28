@@ -188,6 +188,14 @@ ok(
 // The owner sees Vera's device, online, and signs it out.
 let vera = await openRow(A, "Vera");
 ok(
+  "in someone's row too, what they can do has the whole width",
+  await A.p.evaluate(() => {
+    const pick = document.querySelector('.pbody [id^="role-"]');
+    const { left, right } = pick.closest(".pfields").getBoundingClientRect();
+    return Math.abs(right - left - pick.getBoundingClientRect().width) < 1;
+  }),
+);
+ok(
   "the owner sees her device, online, with its type",
   await until(async () => /iPhone/.test(await vera.innerText()) && (await vera.locator(".dot.on").count()) === 1),
   (await vera.innerText()).slice(0, 160).replace(/\n/g, " "),
@@ -281,7 +289,10 @@ await A.clickText("#groupLink button", /Make the link/);
 await A.has("#groupLink .linkbox code");
 const group = await A.text("#groupLink .linkbox code");
 const G = await joinAs(group, {}, "Gus");
-ok("someone joins with the group link and a name", (await G.loaded()) && (await named("Gus")).role === "member");
+ok(
+  "someone joins with the group link and a name, and may add places",
+  (await G.loaded()) && (await named("Gus")).role === "editor",
+);
 // Whoever is removed could come back with the group link: the question says so, with a button to turn it off.
 await openRow(A, "Gus").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
 ok("while the group link is on, the question before removing says so", await A.says("#linkStillOn", "still on"));

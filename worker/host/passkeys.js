@@ -15,6 +15,7 @@ import {
 import { clearCookie, sha256 } from "../tokens.js";
 import { endAssistants } from "./assistants.js";
 import { answerWithCookie } from "./sessions.js";
+import { MIN_SECRET } from "./page.js";
 import { endVisits } from "./visits.js";
 /** @typedef {import("./handle.js").HostCtx} HostCtx @typedef {import("./handle.js").HostRoutes} HostRoutes @typedef {import("./sessions.js").HostSession} HostSession */
 
@@ -39,6 +40,13 @@ function passkeyNeed({ enroll, passkey_at }) {
   if (enroll) return "create";
   return passkey_at ? undefined : "confirm";
 }
+
+/**
+ * Whether this site waits for its first passkey: it has a setup secret, and nobody runs it yet.
+ * @param {import("../registry.js").Registry} registry
+ */
+export const isUnclaimed = ({ db, vars }) =>
+  (vars.SETUP_SECRET || "").length >= MIN_SECRET && !passkeysOf(db, HOST_ACCOUNT.id).length;
 
 /** For any host session, also one that has only used the setup secret. @type {HostRoutes} */
 export const sessionRoutes = {

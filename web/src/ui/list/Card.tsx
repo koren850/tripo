@@ -1,6 +1,7 @@
 // One place in the list: its photo, name, one line about it, where and how far, and at most one status.
 import { memo } from "react";
 import { useApp } from "../../data/store";
+import { pickName } from "../../lib/picks";
 import { matchedTags, type Query } from "../../lib/search";
 import { hoursNow, isOpenNow, useNow } from "../../lib/now";
 import { hasPos, isStay, subName, walkingDistance, distanceText, type Place } from "../../lib/places";
@@ -43,6 +44,7 @@ export const Card = memo(function Card({
   const time = inDay && p.time;
   const tags = matchedTags(p, q);
   const line = bookMode && !p.booked && p.bookHow ? field(p, "bookHow") : field(p, "short") || field(p, "about");
+  const sub = subName(p.cat, p.sub); // ("" also for one that the trip no longer has)
   const hearts = wants > 0 && (
     <span
       className={`wants${mine ? " mine" : ""}`}
@@ -57,7 +59,7 @@ export const Card = memo(function Card({
       <span className="pic">
         <Photo p={p} cls="thumb" small />
         {p.must && (
-          <span className="wish" role="img" aria-label={t("Wishlist")}>
+          <span className="wish" role="img" aria-label={pickName()}>
             <Icon n="star" size={13} solid />
           </span>
         )}
@@ -88,7 +90,7 @@ export const Card = memo(function Card({
               )}
               <CatDot c={p.cat} />
             </span>
-            {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
+            {sub && <span className="dotted">{sub}</span>}
           </div>
           {wide && hearts}
         </div>

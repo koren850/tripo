@@ -73,3 +73,27 @@ test("invented cookies wake no trip: only those the Registry knows are asked", a
   const r = await list(cards, async () => ({ triptrue: "at-triptrue" }));
   assert.deepEqual([asked, r.body.trips.map((t) => t.id)], [["triptrue"], ["triptrue"]]);
 });
+
+test("a device with more trips than are listed at once still opens each of them", async () => {
+  const ids = Array.from({ length: 120 }, (_, i) => `tripnumber${i}`);
+  const env = {
+    TRIP: { idFromName: (id) => id, get: (id) => ({ card: card(id) }) },
+    REGISTRY: { idFromName: () => 1, get: () => ({ find: async (slug) => ({ id: slug.slice(3), slug }) }) },
+  };
+  const cookie = ids.map((id) => `__Host-tm_${id}=${id}~${secret}`).join("; ");
+  const at = async (id) => {
+    const req = new Request(`https://trips.example/api/at/at-${id}`, { headers: { Cookie: cookie } });
+    return (await worker.fetch(req, /** @type {any} */ (env))).status;
+  };
+  assert.deepEqual([await at("tripnumber0"), await at("tripnumber119"), await at("tripanother")], [200, 200, 404]);
+});
+
+test("cookies of trips that are gone take no place in the list from those that are there", async () => {
+  const gone = Array.from({ length: 40 }, (_, i) => [`tripgone${i}`, async () => null]);
+  const cards = { ...Object.fromEntries(gone), tripthere: card("tripthere") };
+  const r = await list(cards, async (ids) => (ids.includes("tripthere") ? { tripthere: "at-tripthere" } : {}));
+  assert.deepEqual(
+    r.body.trips.map((t) => t.id),
+    ["tripthere"],
+  );
+});

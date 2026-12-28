@@ -26,7 +26,13 @@ const NOTHING: Said = { text: "" };
 /** Why a photo didn't arrive, in words. */
 export function photoProblem(code?: string): Said {
   if (code === "too_large") return { text: t("That photo is too large"), failed: true };
+  if (code === "unreadable") return { text: t("This photo can’t be opened here. Try a JPEG or PNG."), failed: true };
   if (code === "offline") return { text: t("You’re offline. Add the photo later."), failed: true };
+  if (code === "quota")
+    return {
+      text: t("This trip has no space left. An owner can make room: Settings → Stats and storage."),
+      failed: true,
+    };
   return { text: t("Upload failed"), failed: true };
 }
 
@@ -135,7 +141,9 @@ export function usePhotoUploads({
 
   /** One after the other; the first that fails ends it. */
   const onGalleryPhotos = async () => {
-    const files = [...(galleryInput.current?.files || [])].slice(0, MAX_GALLERY - values.imgs.length);
+    const chosen = [...(galleryInput.current?.files || [])];
+    const files = chosen.slice(0, MAX_GALLERY - values.imgs.length);
+    const left = chosen.length - files.length;
     if (galleryInput.current) galleryInput.current.value = "";
     setUploading((running) => running + 1);
     try {
@@ -152,7 +160,14 @@ export function usePhotoUploads({
           return;
         }
       }
-      setGallery(NOTHING);
+      setGallery(
+        left > 0
+          ? {
+              text: t("No room for more than {max} photos here. Not added: {n}", { max: MAX_GALLERY, n: left }),
+              failed: true,
+            }
+          : NOTHING,
+      );
     } finally {
       setUploading((running) => running - 1);
     }

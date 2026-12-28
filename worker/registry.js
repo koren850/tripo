@@ -125,6 +125,16 @@ export class Registry extends DurableObject {
     this.db.run("UPDATE trips SET status = ?, deleted_at = ? WHERE id = ?", status, deletedAt, id);
   }
   /**
+   * An owner archived the trip, or opened it again. (One that the host deleted meanwhile stays deleted.)
+   * @param {string} id @param {"active" | "archived"} status
+   */
+  ownerSetStatus(id, status) {
+    const trip = this.trip(id);
+    if (!trip || trip.status === "deleted" || trip.status === status) return;
+    this.setStatus(id, status, null);
+    this.log(Date.now(), `owner set trip ${status}`, trip.name, id);
+  }
+  /**
    * What a trip says about itself once a day: it puts right a message that got lost. One that is not on the list (its
    * host deleted it in the moment it was made) comes back on it; one in the trash doesn't, it will be erased.
    * @param {string} id

@@ -35,6 +35,8 @@ export const SERVER_KEYS = [
   "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works.",
   "This browser doesn’t keep the sign-in. Allow cookies for this site, or open the link in another browser. The link still works.",
   "Whoever runs this site can open this trip too.",
+  "“{title}” is archived",
+  "Nobody new can join it now. Ask the trip’s owner to make it active again, then open this link once more.",
 ];
 const [
   JOIN,
@@ -60,6 +62,8 @@ const [
   FULL_HOW,
   COOKIES_BLOCKED,
   HOST_SEES,
+  ARCHIVED,
+  ARCHIVED_HOW,
 ] = SERVER_KEYS;
 /** What can be wrong with the name that was typed. */
 export const NAME_PROBLEMS = { taken: TAKEN, bad: BAD_NAME };
@@ -129,12 +133,17 @@ function dates({ start, end }, locale) {
   return day ? format.format(day) : "";
 }
 
-/** The page with the button. problem: one of NAME_PROBLEMS, or COOKIES_BLOCKED; typed: the name as it was sent. */
-function inviteBody(db, lang, t, { locale, invite, problem, typed, tripId }) {
+/** The trip's settings, and what it is called in this language: its title, else its place. */
+function namesOf(db, lang) {
   const config = docData(db, "trip", "config");
   const local = config.local?.[lang];
   const city = local?.city || config.city;
-  const title = local?.title || config.title || city;
+  return { config, city, title: local?.title || config.title || city };
+}
+
+/** The page with the button. problem: one of NAME_PROBLEMS, or COOKIES_BLOCKED; typed: the name as it was sent. */
+function inviteBody(db, lang, t, { locale, invite, problem, typed, tripId }) {
+  const { config, city, title } = namesOf(db, lang);
   // (a name in other letters must not turn the words around it)
   const facts = [city !== title && city, dates(config, locale)].filter(Boolean);
   const person = invite.person_id && personOf(db, invite.person_id);
@@ -189,9 +198,9 @@ function isLatin(lang) {
 }
 
 /**
- * kind: "invite" (with the button), "full" or "dead". A dead link says the same whatever the reason; only one that was
+ * kind: "invite" (with the button), "full", "archived" (a group link brings nobody in then) or "dead". A dead link says the same whatever the reason; only one that was
  * once real gets the trip (db), and with it the trip's own languages and words, so an address tells nobody whether a trip exists.
- * @param {Request} req @param {DB | null} db @param {"invite" | "full" | "dead"} kind
+ * @param {Request} req @param {DB | null} db @param {"invite" | "full" | "archived" | "dead"} kind
  * @param {{tripId: string, lang: string, ready: Record<string, string>, invite?: Invite, problem?: string, typed?: unknown}} o
  *   lang: the visitor's language (visitorLang); ready: the app's ready-made texts in it
  */
@@ -200,6 +209,11 @@ export function joinPage(req, db, kind, { tripId, lang, ready, invite, problem, 
   const bodies = {
     invite: () => inviteBody(db, lang, t, { locale: localeOf(req, lang), invite, problem, typed, tripId }),
     full: () => `<h1>${t(FULL)}</h1><p>${t(FULL_HOW)}</p>`,
+    archived: () =>
+      [
+        `<h1>${t(ARCHIVED, { title: namesOf(db, lang).title || BRAND.name })}</h1><p>${t(ARCHIVED_HOW)}</p>`,
+        `<p>${t(CODE_HOW)}</p><a class="go" href="/#join">${t(CODE)}</a>`,
+      ].join(""),
     // (the same link for everyone: it says nothing about any trip)
     dead: () =>
       [
@@ -207,7 +221,7 @@ export function joinPage(req, db, kind, { tripId, lang, ready, invite, problem, 
         `<a class="go" href="/#join">${t(CODE)}</a><a class="all" href="/">${t(TRIPS)}</a>`,
       ].join(""),
   };
-  const statuses = { invite: problem ? 400 : 200, full: 403, dead: 404 };
+  const statuses = { invite: problem ? 400 : 200, full: 403, archived: 403, dead: 404 };
   const title = kind === "invite" ? `${t(PREVIEW)} · ${BRAND.name}` : BRAND.name;
   const top = head(req, { title, preview: { title: t(PREVIEW), text: t(WHAT) }, style: PAGE_STYLE });
   const html = `<!doctype html><html lang="${lang}"${isRtl(lang) ? ' dir="rtl"' : ""}${isLatin(lang) ? "" : ' data-script="other"'}>${top}<main>${LOGO}<div class="card">${bodies[kind]()}</div></main></html>`;

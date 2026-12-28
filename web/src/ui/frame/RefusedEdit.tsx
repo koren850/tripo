@@ -1,5 +1,6 @@
 // One edit that the server refused, in the list "Not saved": what it was about, what it was, why it was refused, what was
 // typed, and what is there now after a conflict.
+import { PLACE_FIELDS } from "../../../../lib/schema.js";
 import { keepBoth, type Rejected } from "../../data/outbox";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
@@ -28,7 +29,7 @@ function typedIn(body: Record<string, unknown> | undefined): [string, string][] 
 /** What a press on a switch meant: [on, off]. */
 const SWITCHES: Record<string, [on: string, off: string]> = {
   done: [tk("Mark done"), tk("Mark as not done")],
-  must: [tk("Put on the wishlist"), tk("Take off the wishlist")],
+  must: [tk("Make it a group pick"), tk("Take it off the group picks")],
   booked: [tk("Mark as booked"), tk("Undo booked")],
   want: [tk("Want to go"), tk("No longer want to go")],
 };
@@ -54,7 +55,8 @@ function whyNot(edit: Rejected) {
       ? t("Made while {who} was signed in on this device.", { who })
       : t("Made while someone else was signed in on this device.");
   }
-  if (edit.error === "conflict") return t("Someone else changed the same text after you started.");
+  if (edit.error === "conflict")
+    return t("The same text was changed after you started: by someone else, or by you on another screen.");
   if (edit.error === "never_saved") return t("This place was never saved, so there is nothing to change.");
   if (edit.error === "quota")
     return t("This trip has no space left. An owner can make room: Settings → Stats and storage.");
@@ -73,7 +75,7 @@ const Typed = ({ label, text }: { label: string; text: string }) => (
 );
 
 /** How long a note may be (as in its field, detail/Notes.tsx). */
-const NOTE_MAX = 3000;
+const NOTE_MAX = PLACE_FIELDS.notes.max!;
 
 /** Which place it was about. A wish is kept under "<place>.<person>". */
 const placeOf = ({ col, id }: Rejected) => (col === "marks" ? id.slice(0, id.lastIndexOf(".")) : id);

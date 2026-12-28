@@ -107,6 +107,17 @@ export function usedKeys(places: Iterable<Place>): UsedKeys {
   return used;
 }
 
+/** How many places each category of the draft has. Those of a category that is gone show under the first one (catOf in
+ *  lib/places.ts), so they count there. Stays aren't counted. */
+export function countPlaces(places: Iterable<Pick<Place, "cat">>, cats: Pick<Category, "key">[]) {
+  const counts: Record<string, number> = Object.fromEntries(cats.map(({ key }) => [key, 0]));
+  for (const { cat } of places) {
+    const key = Object.hasOwn(counts, cat) ? cat : cats[0]?.key;
+    if (key && cat !== "stay" && cat !== "trip") counts[key]++;
+  }
+  return counts;
+}
+
 /** A category to add at the end. */
 export function newCategory(cats: Category[], used: UsedKeys, name: string): Category {
   const taken = new Set([...cats.map((c) => c.key), "stay", "all", "trip", ...used.cats]);
@@ -129,6 +140,11 @@ export function newField(fields: TripField[], used: UsedKeys): TripField {
   const taken = new Set([...fields.map((f) => f.key), ...used.fields]);
   return { key: freeKey(`x${taken.size + 1}`, taken), label: "", type: "number" };
 }
+/** The options a field starts with when it becomes a choice. (A key has at least two characters: KEY in lib/trip-config.js.) */
+export const firstOptions = (): [string, string][] => [
+  ["o1", ""],
+  ["o2", ""],
+];
 /** An option to add to a choice field. */
 export function newOption(field: TripField, used: UsedKeys): [string, string] {
   const taken = new Set([...(field.options || []).map(([key]) => key), ...(used.options[field.key] || [])]);
@@ -166,8 +182,14 @@ export function fromConfig(raw: Data): Draft {
   };
 }
 
-const saysNothing = ({ eq, min, max }: FieldRule) =>
-  (eq === undefined || eq === "") && min === undefined && max === undefined;
+/** Whether a rule can find anything in this field: a choice may have lost the option it names, or the field become one of
+ *  another type. */
+function canFind({ eq, min, max }: FieldRule, field?: Pick<TripField, "type" | "options">) {
+  if (field?.type === "number") return min !== undefined || max !== undefined;
+  if (field?.type === "yesno") return typeof eq === "boolean";
+  if (field?.type === "choice") return !!field.options?.some(([key]) => key === eq);
+  return !!field && !!eq;
+}
 /** Without the parts that are undefined, as the server will store it. */
 const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -188,8 +210,9 @@ function categoriesToSave(cats: Category[], raw: Data): Data {
   if (stay) out.stay = stay;
   return out;
 }
-/** The fields that have a name, each only with what its type can have. */
-const fieldsToSave = (fields: TripField[]) =>
+/** The fields that have a name, each only with what its type can have. A category that was removed goes from its list too:
+ *  with nothing else in it the field is for all, as the editor shows it, and not for none. */
+const fieldsToSave = (fields: TripField[], categories: Category[]) =>
   fields
     .filter((field) => field.label.trim())
     .map((field) => ({
@@ -197,14 +220,20 @@ const fieldsToSave = (fields: TripField[]) =>
       label: field.label.trim(),
       options: field.type === "choice" ? (field.options || []).filter(([, label]) => label.trim()) : undefined,
       unit: field.type === "number" ? field.unit : undefined,
-      cats: field.cats?.length ? field.cats : undefined,
-    }));
+      cats: field.cats?.filter((cat) => cat === "stay" || categories.some(({ key }) => key === cat)),
+    }))
+    .map((field) => (field.cats?.length ? field : { ...field, cats: undefined }));
 /** The filters that have a name and can find something. fields: those that are saved with them. */
-function filtersToSave(filters: Filter[], fields: { key: string }[]) {
-  const there = new Set(fields.map((field) => field.key));
+function filtersToSave(filters: Filter[], fields: Pick<TripField, "key" | "type" | "options">[]) {
   return filters
     .map((filter) => {
-      const useless = filter.field && (!there.has(filter.field.key) || saysNothing(filter.field));
+      const { field: rule } = filter;
+      const useless =
+        rule &&
+        !canFind(
+          rule,
+          fields.find(({ key }) => key === rule.key),
+        );
       return useless ? { ...filter, field: undefined } : filter;
     })
     .filter((filter) => filter.label.trim() && (filter.tags?.length || filter.subs?.length || filter.field));
@@ -212,7 +241,7 @@ function filtersToSave(filters: Filter[], fields: { key: string }[]) {
 
 /** The draft as settings, without rows that were left empty. raw: the settings it was made from. */
 export function toConfig(draft: Draft, raw: Data): Data {
-  const fields = fieldsToSave(draft.fields);
+  const fields = fieldsToSave(draft.fields, draft.cats);
   return {
     base: "none",
     categories: categoriesToSave(draft.cats, raw),

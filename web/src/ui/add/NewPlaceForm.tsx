@@ -70,7 +70,7 @@ export function NewPlaceForm({ form, startOver }: { form: PlaceForm; startOver: 
       <MoreDetails
         form={form}
         isOpen={!!form.draft && hasDetails(form)}
-        hint={t("day, address, notes, photos, booking…")}
+        hint={form.hasDay ? t("address, notes, photos, booking…") : t("day, address, notes, photos, booking…")}
       >
         <UsualFields form={form} />
         <RareFields form={form} />

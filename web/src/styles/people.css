@@ -468,8 +468,10 @@
 }
 .getin.ways > a.btn {
   margin-top: var(--s-4);
-  color: var(--accent-ink);
   text-decoration: none;
+}
+.getin.ways > a.btn.primary {
+  color: var(--accent-ink);
 }
 /* on the way to the other trips, after signing out: only seen when that takes long */
 .lateCover {

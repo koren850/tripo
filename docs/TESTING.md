@@ -65,7 +65,7 @@ one is at the top of its file.
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `access` | Access that changes under open screens: a role given or taken away, a second press on *Join*, one of two tabs signed out, waiting edits of someone who was removed and came back. |
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours, lines and links in notes, a place without a pin, a member's note; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
-| `days` | The plan, day by day: the row of days, one day in the list and on the map, together with categories, filters and the search, Back, a day that loses its last plan, midnight at the trip; by keyboard and right to left. |
+| `days` | The plan, day by day: the row of days, one day in the list and on the map, together with categories, filters and the search, Back, a day that loses its last plan, planning from a place and from a day, closed days, midnight at the trip; by keyboard and right to left. |
 | `list-now` | The list by the time and the size of the trip: what is open now, on the cards and as a filter; orders and filters that would do nothing; before, during and after the trip; places far away or without a position; the button for the offline map; a long list drawn in portions, and Back on it. |
 | `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |
 | `several` | Someone in many trips: which one opens by itself, what is a card, a line or folded away, no connection, signing out of one or being removed from it, the language and the first hint in all of them, an invitation opened twice, the installed app. |
@@ -91,9 +91,11 @@ one is at the top of its file.
 | `locate`, `stays-lang` | "Where am I", stays and homes, languages. |
 | `owners` | Two owners change the settings at once; a draft outlives a new version of the app; making room; cancelling an import; odd history rows. |
 | `screens`, `walk` | What closes what: the phone's Back over questions, lists and steps inside a screen, text that is not saved, answers that come after their screen was left. `walk` goes through the app at random (`SEED`, `STEPS`). |
+| `place-edges` | A place's page: the links of a stay, "Delete?" left open, a booking without its tick, opening hours that were changed by hand, a long text, a photo when the trip is full, a pin beyond the date line. |
 | `form-edges`, `settings-edges` | The place form and the settings when something is slow, wrong or changed underneath: numbers and links that can't be saved, photos chosen twice, another language, categories and fields that are gone. The form on a phone that keeps a strip at the bottom, and text that runs the other way than the app. |
 | `map-states`, `late-answers` | The map, the phone's position and "Meet here" in the moments between: midnight, a check-in day, an area set late, a rough position, an answer after the person has gone on. |
 | `people`, `admin` | Access, links, devices, roles, every screen of the settings, two people changing one setting. |
+| `fixing` | Putting things right: what needs the owner, undoing all that one person did, archiving one's own trip; the admin finds a person and what happened over several trips. `SHOTS=<folder>` keeps pictures. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. The day, time and booking reference of a place. |

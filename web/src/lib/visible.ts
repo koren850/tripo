@@ -28,10 +28,12 @@ import { parseQuery, score } from "./search";
 const isOnDay = (p: Place, day: string) =>
   isStay(p) ? (!p.from || p.from <= day) && (!p.to || day <= p.to) : p.day === day;
 /** All filters but "Open now". */
-const passesOthers = (p: Place, f: Filters) =>
-  (!f.who || forWho(p).includes(f.who)) && (!f.day || isOnDay(p, f.day)) && QUICK.every((q) => !f[q.key] || q.test(p));
+const passesOthers = (p: Place, f: Filters, anyDay = false) =>
+  (!f.who || forWho(p).includes(f.who)) &&
+  (anyDay || !f.day || isOnDay(p, f.day)) &&
+  QUICK.every((q) => !f[q.key] || q.test(p));
 /** Filters (who it suits, by person id, the day it is planned for, what is open now, + the quick filters): apply to the
- *  list, the map and search alike. */
+ *  list, the map and search alike; only the day not to a search, which looks at all days. */
 export const passesFilters = (p: Place, f: Filters) => passesOthers(p, f) && (!f.open || isOpenNow(p));
 
 /** [id, place] */
@@ -152,7 +154,7 @@ export function useComputeVisible(): Visible {
       if (isStay(p) && !searching) continue; // (the list is of where to go; a search finds also where one sleeps)
       if (hideDone && p.done) continue;
       if (hideClaude && byAssistant(p) && cat !== "claude") continue;
-      if (!passesOthers(p, filters)) continue;
+      if (!passesOthers(p, filters, searching)) continue;
       if (searching) {
         // (a search looks in all categories)
         const points = score(p, query);
@@ -171,7 +173,7 @@ export function useComputeVisible(): Visible {
     const points = ([id]: Row) => scores.get(id) || 0; // all 0 without a search
     // Done places sink; those of an open day stay where they were in it, and after the trip they are as good as the others.
     const first = (a: Row, b: Row) => {
-      if (filters.day) return byTime(a[1], b[1]);
+      if (filters.day && !searching) return byTime(a[1], b[1]);
       return over ? 0 : yesLast(a[1].done, b[1].done);
     };
     rows.sort((a, b) => points(b) - points(a) || first(a, b) || order(a, b));

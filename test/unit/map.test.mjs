@@ -129,6 +129,9 @@ test("every style is valid, and asks nobody but tm://", () => {
 test("names: the reader's language, then Latin, then the local one", () => {
   const f = SOURCE.style(false, false, "he").layers.find((l) => l.id === "label_city").layout["text-field"];
   assert.deepEqual(f, ["coalesce", ["get", "name:he"], ["get", "name:latin"], ["get", "name"]]);
+  // the tiles know no regions: a trip in Brazil's Portuguese gets the Portuguese names
+  const br = SOURCE.style(false, false, "pt-BR").layers.find((l) => l.id === "label_city").layout["text-field"];
+  assert.deepEqual(br[1], ["get", "name:pt"]);
 });
 test("dark: every label can be read on the ground", () => {
   const s = SOURCE.style(true, true, "en");
@@ -188,7 +191,7 @@ test("letters: only of the names that are shown", () => {
   const t = tile({ name: "Wien", "name:ru": "Вена", "name:he": "וינה", "name:ar": "فيينا" });
   scanTile(t, s, "he");
   assert.deepEqual([...s].sort(), [0, 5]);
-  scanTile(t, s, "ru");
+  scanTile(t, s, "ru-RU");
   assert.deepEqual([...s].sort(), [0, 4, 5]);
 });
 

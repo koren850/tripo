@@ -140,20 +140,21 @@ function useBackButton() {
   }, []);
 }
 
-/** From the home screen and the admin's pages: /<slug>/#settings, #people and #history open these screens, once it is known
- *  that this is an owner. */
+/** From the home screen and the admin's pages: /<slug>/#settings, #people, #people/<id of a person> and #history open these
+ *  screens, once it is known that this is an owner. */
 function useScreenLink() {
   const owner = useApp((s) => s.role === "owner" && s.loaded);
   useEffect(() => {
     if (!owner) return;
     const look = () => {
       const { openAdmin, openPeople, setView } = useApp.getState();
+      const [screen, person] = location.hash.split("/");
       const screens: Record<string, () => void> = {
         "#settings": () => openAdmin(),
-        "#people": () => openPeople(),
+        "#people": () => openPeople(person),
         "#history": () => setView("activity"),
       };
-      const open = own(screens, location.hash);
+      const open = own(screens, screen);
       if (!open) return;
       history.replaceState(history.state, "", location.pathname + location.search);
       open();

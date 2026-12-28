@@ -469,8 +469,14 @@ test("settings are the owner's; an assistant with settings never touches its own
     delete: false,
     settings: true,
   });
+  // every version since the owner allowed it says what they allow: it can be put back, and that stays as it is now
+  const [now, before] = activity(db);
+  ok(w(db, ann, "patch", "trip/config", { assistant: { delete: true } }));
+  const back = ok(restore(db, { actor: bot, entry: before.id })).data;
+  assert.deepEqual([back.city, back.assistant], ["Exampleton", { delete: true, settings: true }]);
   ok(w(db, ann, "patch", "trip/config", { assistant: null }));
   refused(w(db, bot, "patch", "trip/config", { city: "y" }), "owner_only", 403);
+  refused(restore(db, { actor: bot, entry: now.id }), "owner_only", 403);
   refused(w(db, vic, "patch", "places/cafe", { done: true }), "read_only", 403);
 });
 
@@ -680,6 +686,12 @@ test("history: filters, pages, search, and sign-in rows only when asked for", ()
   assert.deepEqual(acts({ q: long }), ["create cafe"]);
   assert.deepEqual(acts({ q: " BAR " }), ["delete bar", "create bar"]);
   assert.deepEqual(acts({ q: "%" }), ["create cafe"], "% is only a character");
+  // SQLite's lower() knows only a to z
+  const other = trip();
+  ok(w(other, ann, "create", "places/kafe", { name: "Кафе Élan" }));
+  for (const q of ["кафе", "Кафе", "КАФЕ", "élan", "Élan", "кафе élan", "ÉLAN"])
+    assert.equal(activity(other, { q }).length, 1, q);
+  assert.equal(activity(other, { q: "чай" }).length, 0);
   const first = activity(db, { limit: 2 });
   assert.deepEqual(
     first.map((r) => r.id),

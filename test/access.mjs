@@ -76,6 +76,7 @@ ok(
     !(await B.toasts()).includes("Saved"),
 );
 await B.clickText("#bf button", /^Cancel$/);
+await B.click("#leaveUnsaved");
 await B.toList();
 await role("ben", "editor");
 ok("a role given reaches it too", await B.has("#addBtn"));

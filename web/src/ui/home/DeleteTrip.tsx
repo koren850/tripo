@@ -49,7 +49,8 @@ export function DeleteTrip({
           {t("Type the trip’s name to delete it:")}{" "}
           <bdi>
             <b>{trip.name}</b>
-          </bdi>
+          </bdi>{" "}
+          {trip.slug && <bdi dir="ltr" className="small">{`/${trip.slug}/`}</bdi>}
         </span>
         <input
           ref={box}

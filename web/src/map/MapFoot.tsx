@@ -51,6 +51,11 @@ function usePanel(seen: boolean) {
     if (open) focusNext("#offBtn", "#menuBtn"); // (the same here)
   };
   useBackStep(open && seen, close);
+  // Beside the list, on a wide screen, it would stay over the pins while a place is read.
+  const isElsewhere = useApp((s) => s.view !== "list");
+  useEffect(() => {
+    if (isElsewhere) setOpen(false);
+  }, [isElsewhere]);
   useEffect(() => {
     const show = () => {
       lookAgain();

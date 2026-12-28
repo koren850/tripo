@@ -97,7 +97,7 @@ export const ROLE: Record<Role, string> = {
 export const ROLE_MEANS: Record<Role, string> = {
   owner: tk("Everything, also people and settings. Needs a passkey."),
   editor: tk("Adds and changes places and the trip info."),
-  member: tk("Marks what they want to see and what is done, writes notes, and shares where to meet."),
+  member: tk("Marks what they want to see and what is done, writes notes, and shares where to meet. Can’t add places."),
   viewer: tk("Looks at the map and changes nothing."),
   assistant: tk("Reads the trip, and adds and changes places."),
 };

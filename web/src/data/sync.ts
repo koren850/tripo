@@ -104,7 +104,9 @@ export const stopSaving = () => clearTimeout(saveTimer);
 export async function persistDoc(col: string, id: string) {
   const doc = docOf(col, id);
   if (memory.over || !memory.epoch || !doc) return;
-  if (!(await saveDoc(memory.epoch, doc).catch(() => false))) await persistNow();
+  if (await saveDoc(memory.epoch, doc).catch(() => false)) return;
+  unsaved = true;
+  await persistNow();
 }
 
 /* ---------- who this device is: from a catch-up or the live connection's hello ---------- */

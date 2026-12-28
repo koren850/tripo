@@ -36,7 +36,7 @@ tables](#database-tables) · [Read but no longer written](#read-but-no-longer-wr
 | brief | The trip info: a long text with flights, bookings and to-dos |
 | stay | A place where people sleep (`cat: "stay"`). Each person's distances start at their own stay |
 | mark | One person's "I want to go here" on one place |
-| `must` | A place's field: it is on the wishlist of the trip |
+| `must` | A place's field: it is a group pick (★) |
 | pin, `meet` | "Meet here": where someone wants to meet, for some hours. The points of places on the map are also called pins |
 | patch | A change that holds only the fields that were touched |
 | version | Counts the changes of one document |
@@ -114,14 +114,14 @@ The table is `PLACE_FIELDS` in `lib/place-fields.js`. The checks and the connect
 | `confidence` | `high`, `medium`, `low` | How sure the research is |
 | `verified` | text, 40 | The date when address and hours were checked |
 | `sources` | list, up to 20: `{title, url}` | Where the facts come from |
-| `must` | true or false | On the wishlist |
+| `must` | true or false | A group pick (★). To someone alone on the trip the app says "My pick" |
 | `done` | true or false | Somebody went there |
 | `book` | true or false | Needs a booking |
 | `booked` | true or false | Is booked |
 | `bookPri` | whole number, 1 to 9 | How urgent the booking is: 1 is now, 4 is optional |
 | `bookHow` | text, 1,000 | **Translated.** Where and when to book |
 | `bookUrl` | text, 2,000 | The page to book on |
-| `by` | text, 40 | `assistant` when an assistant suggested it; the id of the person who added it by hand |
+| `by` | text, 40 | `assistant` when an assistant suggested it; the id of the person who added it, by hand or from a file |
 | `why` | text, 1,000 | **Translated.** Why it fits this group |
 | `whyFrom` | text, 500 | **Translated.** Where it was found |
 | `tags` | list, up to 40: text, 40 | Keywords, for the search and the quick filters |
@@ -271,6 +271,18 @@ All in one transaction. Whatever refuses does so before anything is changed.
 
 The history row holds each changed field before and after (long values are cut, lists of people are not) and a snapshot
 of the whole document. To *restore* is to write such a snapshot again, as a new change.
+
+### Undoing many changes
+An owner can undo everything that one person or assistant changed since some time, or that everyone did
+(`worker/trip/undo.js`). It is for a list that was deleted by mistake, a link in the wrong hands, or an assistant that
+misunderstood.
+- It works on places, the trip info, the settings and languages. Marks and pins are each person's own, and stay.
+- Each document goes back to the last version that isn't meant: usually the one from before. A place that was added goes
+  away, one that was deleted comes back.
+- **What someone else changed later stays as it is,** and the answer names it. So does a document whose earlier version is no
+  longer kept.
+- It is all or nothing, in one transaction. Each document goes back through `write()`, so it stands in the history as a
+  change of the owner, who can undo it in the same way.
 
 ### Two people change the same text
 Two people who change different fields both win, because a patch holds only what was touched. For long texts and
@@ -430,7 +442,7 @@ brings a file in becomes its owner.
 
 ### What the host sees of all trips
 The host's overview shows every trip in numbers without opening it. Each trip's object works them out
-(`worker/trip/numbers.js`): how many people, owners with a passkey, devices, places, photos and bytes; the changes and
+(`worker/trip/numbers.js`): how many people, how many of them used it in the last seven days, owners with a passkey, devices, places, photos and bytes; the changes and
 refused devices of the last seven days; when a device was last used and a document last changed; whether an import has
 not finished; and its city, dates, colour and titles, for its picture in the list. No names of people, and nothing of what is written in the trip.
 
@@ -438,7 +450,15 @@ The Registry keeps each trip's last answer (`trips.numbers`) for three minutes a
 request, each for at most six seconds. It asks sooner when the host has opened or joined a trip, or made an invitation for its
 owner, and keeps what the page about one trip has just heard. The city, dates, colour and titles are newer still: a trip tells the
 Registry when its settings change. A trip that doesn't answer keeps its last numbers, marked `failed`, so that one
-broken trip never hides the others. Names of people are only in the answer about one trip, and are not kept.
+broken trip never hides the others. No name of a person is in what the Registry keeps.
+
+Names come only straight from the trips, each time the host asks (`worker/trip/lately.js`), and nothing of it is kept:
+- **the page about one trip:** its people;
+- **what happened:** the newest rows of the history of the 40 trips used last, and the host's own log, in one list. Who did
+  what to what, and when. What a change was, and which device it came from, is only in the trip's own history;
+- **a search for a person:** those with that name, in all trips.
+
+A deleted trip answers none of these.
 
 ### Who is asking, asked again
 Reading a request's body takes as long as the sender likes. Meanwhile the person may have been removed, signed out, or
@@ -462,8 +482,10 @@ the making was cut off, the same request again (`x-op-id`) finishes it; or the h
 
 - **Archived:** everything can be read, no document can be changed (403 `read_only`). People can still leave, choose
   their language, add a phone, use passkeys and fetch photos, and owners can still take access away: sign out a device,
-  remove a person, cancel an invitation, sign everyone out. Giving access waits until the trip is active again. The
-  exact list is `WORKS_WHEN_LOCKED` in `worker/trip/object.js`.
+  remove a person, cancel an invitation, sign everyone out. Giving access waits until the trip is active again:
+  a group link says so and brings nobody new in, while an invitation of someone who is among the people already works. The
+  exact list is `WORKS_WHEN_LOCKED` in `worker/trip/object.js`. An owner can archive the trip and make it active again
+  (`POST status`), and so can the host; deleting is the host's alone.
 - **An import is running:** the same, plus the import itself.
 - **Deleted:** the API answers 410 `trip_deleted`, and phones remove their copy. `/join` answers its usual "doesn't
   work" page, and `/t/<id>/` leads to `/`. The host can bring the trip back for `TRASH_DAYS`. After that the daily
@@ -586,7 +608,7 @@ All are stored as text.
 | `oldest_schema` | number | The oldest version of the code that still works with this data. Written with `schema_version` |
 | `epoch` | random id | Made with the trip. New when an import finishes or is cancelled |
 | `host_lang` | language code | The language the host chose in this trip, who has no row in `people` |
-| `status` | `active`, `archived` or `deleted` | The host |
+| `status` | `active`, `archived` or `deleted` | The host; an owner all but `deleted` |
 | `deleted_at` | time | Set when the trip is deleted, removed when it is brought back |
 | `erasing` | time | Set just before the trip is erased for good. From then on it can't be brought back |
 | `seq` | number | The last change of a document. Uploads and sign-ins don't count |
@@ -605,7 +627,7 @@ A row says who (`who_id`, `who`) did what (`action`) to which document (`col`, `
 | `col` | `action` |
 |---|---|
 | `places`, `trip`, `marks`, `i18n`, `meet` | `create`, `update`, `delete`, `restore`. A pin's rows have no coordinates and no snapshot |
-| `trip` | `import`: an import began. `cleanup`: an owner made room |
+| `trip` | `import`: an import began. `cleanup`: an owner made room. `archive`, `reopen`: an owner archived it, or made it active again |
 | `blobs` | `upload` |
 | `people` (only owners see these) | `invite` (someone was added), `joined`, `rename`, `update`, `role`, `passkey`, `new-link`, `end-link`, `revoke`, `unrevoke`, `signin`, `signout`, `blocked` (too many devices), `lockdown` (everyone signed out) |
 

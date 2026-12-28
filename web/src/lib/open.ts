@@ -32,6 +32,9 @@ function hoursOn(open: OpenHours, day: string): [number, number][] | null {
     })
     .sort((a, b) => a[0] - b[0]);
 }
+/** Whether known hours say that it stays closed all of that day. */
+export const closedOn = (open: OpenHours | undefined, day: string) =>
+  !!open && typeof open === "object" && hoursOn(open, day)?.length === 0;
 const text = (min: number) =>
   `${String(Math.floor((min % FULL) / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
@@ -39,7 +42,7 @@ const text = (min: number) =>
 export type OpenState =
   | { open: true; until: string | null }
   | { open: false; today: boolean; next: { day: string; inDays: number; at: string } | null };
-/** null: nothing is known about now. until: null when it stays open past tomorrow's first hours. today: it opens at some
+/** null: nothing is known about now. until: null when it stays open for a day or longer. today: it opens at some
  *  time today, or was open. next: when it opens again, if that is known. */
 export function openState(open: OpenHours | undefined, now: Clock): OpenState | null {
   if (!open || typeof open !== "object") return null;
@@ -56,7 +59,8 @@ export function openState(open: OpenHours | undefined, now: Clock): OpenState | 
     ];
     let end = Math.max(...running.map(([, b]) => b));
     for (const [a, b] of later) if (a <= end && b > end) end = b;
-    return { open: true, until: end >= 2 * FULL ? null : text(end) };
+    // (Longer than a day: "until 18:00" would read as today's.)
+    return { open: true, until: end - now.min >= FULL ? null : text(end) };
   }
   if (!today) return null;
   for (let inDays = 0; inDays <= 7; inDays++) {

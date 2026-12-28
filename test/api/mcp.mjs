@@ -329,6 +329,22 @@ test("scripts/mcp.mjs", async () => {
     ),
   );
   assert.equal(JSON.parse(String(out)).name, "Cafe Exemplo");
+
+  // a list of jobs: a place that was refused counts and is named, also when others of the same call were saved
+  const jobs = join(dir, "jobs.json");
+  const places = [
+    { ...cafe, id: "batch-good" },
+    { ...cafe, id: "batch-bad", cat: "nope" },
+  ];
+  writeFileSync(jobs, JSON.stringify([{ tool: "upsert_places", args: { places } }, { tool: "list_languages" }]));
+  const batch = await new Promise((ok) =>
+    execFile(process.execPath, ["scripts/mcp.mjs", base, tokenFile, "--batch", jobs], (e, stdout, stderr) =>
+      ok({ code: e?.code ?? 0, stdout, stderr }),
+    ),
+  );
+  assert.deepEqual([batch.code, batch.stdout], [1, "1 ok, 1 failed\n"]);
+  assert.match(batch.stderr, /upsert_places batch-bad: .*cat: one of/);
+  await call("delete_place", { id: "batch-good" });
 });
 
 test("photos: main, gallery, limits", only, async () => {
@@ -802,6 +818,14 @@ test("many places in one call, each on its own", async () => {
     (await call("create_place", { place: spot("Плаж") })).id,
     /^place-[0-9a-f]{8}$/,
     "a name in another alphabet",
+  );
+  const numbered = await call("upsert_places", {
+    places: ["קפה 24", "בר 24", "1881"].map((name) => ({ ...spot(name), short: "Open late" })),
+  });
+  assert.deepEqual(
+    numbered.results.map((x) => x.ok && x.id.replace(/[0-9a-f]{8}$/, "…")),
+    ["place-…", "place-…", "1881"],
+    "a number in a name of another alphabet is not the whole name",
   );
   // the same call again (its answer was lost on the way) makes nothing twice, in any alphabet
   const twice = { places: [spot("東京の店"), spot("東京の店", { lat: 38.75 }), spot("Tasca Velha")] };

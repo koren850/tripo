@@ -140,8 +140,11 @@ export type Ctx = {
   broadcast(msg: Message, filter?: (client: Client) => boolean): void;
   /** The Worker's files and variables: the app's texts, more sites for photos. */
   env: { ASSETS?: { fetch(req: Request): Promise<Response> }; PHOTO_HOSTS?: string; PHOTON_URL?: string };
-  /** The object that keeps the page addresses. */
-  registry: { setSlug(tripId: string, slug: string): Promise<{ slug: string } | Failure> };
+  /** The object that keeps the list of trips and their addresses. */
+  registry: {
+    setSlug(tripId: string, slug: string): Promise<{ slug: string } | Failure>;
+    ownerSetStatus(tripId: string, status: "active" | "archived"): Promise<void>;
+  };
   /** Answer with the live socket. watches: this app shows people. */
   accept(hello: Omit<Extract<LiveMessage, { type: "hello" }>, "type">, watches: boolean): Response;
   /** Keep the hash of an "add this phone" code in the Registry. */

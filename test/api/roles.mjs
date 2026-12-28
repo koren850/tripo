@@ -243,6 +243,29 @@ const RULES = {
       },
     },
   ],
+  "GET undo": [{ may: OWNER, at: () => "undo?hours=1" }],
+  "POST undo": [
+    {
+      may: OWNER,
+      body: ({ after, to }) => ({ after, to }),
+      first: async (t) => {
+        const { to: after } = ok(await t.api(t.owner, "GET", "undo?hours=1"));
+        await place(t);
+        return { after, to: ok(await t.api(t.owner, "GET", "undo?hours=1")).to };
+      },
+      see: (r) => assert.equal(r.added, 1),
+    },
+  ],
+  "POST status": [
+    {
+      what: "archive, and open again",
+      may: OWNER,
+      apart: true,
+      body: () => ({ status: "archived" }),
+      see: (r) => assert.equal(r.status, "archived"),
+    },
+  ],
+  "GET attention": [{ may: OWNER }],
   "POST upload": [{ may: WRITERS, body: photo }],
   "GET blob/:id": [{ may: ALL, at: (_x, _r, t) => `blob/${t.photo}` }],
   "POST pack": [{ may: ALL, body: (_x, _r, t) => ({ ids: [t.photo] }) }],
@@ -554,6 +577,10 @@ const HOST_RULES = {
     },
   ],
   "GET api/host/log": [{ may: "host" }],
+  "GET api/host/activity": [{ may: "host", see: (b) => assert.ok(b.rows.some((row) => row.col)) }],
+  "GET api/host/people": [
+    { may: "host", at: () => "api/host/people?q=anna", see: (b) => assert.equal(b.people[0].name, "Anna") },
+  ],
   "GET api/host/overview": [
     { may: "host", see: (b) => assert.ok(!JSON.stringify(b).includes("Anna"), "no names of people") },
   ],

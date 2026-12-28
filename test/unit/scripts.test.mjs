@@ -376,7 +376,7 @@ test("npm run update: nothing released yet is no error, and a folder without git
     });
   const newest = run(copy("newest", { history: true }));
   assert.equal(newest.status, 0, newest.stderr);
-  assert.match(newest.stdout, /Nothing newer has been released yet\. You are up to date\./);
+  assert.match(newest.stdout, /There is no release yet, so there is nothing to update to\./);
   const unzipped = join(temp, "unzipped");
   mkdirSync(unzipped);
   put(unzipped, { "package.json": pkg("2.0.0") });
@@ -419,6 +419,71 @@ test("npm run update works where git knows no name, and says what git says when 
     assert.equal(git(dir, "status", "--porcelain"), "");
     assert.equal(git(dir, "log", "-1", "--format=%an, %s"), "npm run update, Update to v2.0.10");
   }
+});
+
+test("npm run update: how someone likes to see differences changes nothing, with or without the history", () => {
+  for (const [key, value] of [
+    ["diff.noprefix", "true"],
+    ["diff.mnemonicPrefix", "true"],
+    ["color.ui", "always"],
+    ["diff.external", "echo"],
+  ])
+    for (const history of [true, false]) {
+      const dir = copy(`likes-${key}-${history}`, { history });
+      git(dir, "config", key, value);
+      const r = update(dir);
+      assert.equal(r.status, 0, `${key}: ${r.stderr}`);
+      assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE").replace("nine", "NINE"), key);
+    }
+});
+
+test("npm run update: a copy made before its version was released gets everything since, also without the history", () => {
+  const late = join(temp, "late");
+  mkdirSync(late);
+  git(late, "init", "-qb", "main");
+  put(late, { "package.json": pkg("2.0.0"), "app.txt": LINES });
+  commit(late, "work");
+  const madeFrom = git(late, "rev-parse", "HEAD");
+  put(late, { "app.txt": LINES.replace("one", "ONE") });
+  commit(late, "more work on 2.0.0");
+  const whole = git(late, "rev-parse", "HEAD");
+  put(late, { "package.json": pkg("2.1.0"), "new.txt": "new\n" });
+  commit(late, "2.1.0");
+  git(late, "tag", "v2.1.0");
+  for (const isTagged of [false, true]) {
+    if (isTagged) git(late, "tag", "v2.0.0", whole);
+    for (const history of [true, false]) {
+      const dir = join(temp, `early-${isTagged}-${history}`);
+      git(temp, "clone", "-q", "--no-tags", late, dir);
+      git(dir, "reset", "-q", "--hard", madeFrom);
+      if (!history) {
+        rmSync(join(dir, ".git"), { recursive: true });
+        git(dir, "init", "-qb", "main");
+        commit(dir, "Initial commit");
+      }
+      put(dir, { "app.txt": LINES.replace("five", "mine") });
+      commit(dir, "mine");
+      const r = spawnSync(process.execPath, [script("update.mjs")], {
+        encoding: "utf8",
+        env: { ...env, UPDATE_DIR: dir, UPSTREAM: late },
+      });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE").replace("five", "mine"));
+      assert.ok(existsSync(join(dir, "new.txt")));
+    }
+  }
+});
+test("npm run update saves the name that npm run setup wrote, and nothing else that is not in git", () => {
+  const dir = copy("site-name", { history: true });
+  put(dir, { "wrangler.jsonc": '{ "name": "tripopotamus" }\n' });
+  commit(dir, "as it comes");
+  put(dir, { "wrangler.jsonc": '{ "name": "our-trips" }\n', "app.txt": LINES.replace("five", "mine") });
+  assert.match(update(dir).stderr, /Commit them first/);
+  put(dir, { "app.txt": LINES });
+  const r = update(dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(text(dir, "wrangler.jsonc"), /our-trips/);
+  assert.equal(git(dir, "status", "--porcelain"), "");
 });
 
 /* ---------- npm run check:repo ---------- */

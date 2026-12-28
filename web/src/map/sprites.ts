@@ -18,7 +18,7 @@ const pinPath = (offset: number, size: number, tip: number) => {
   return `M${mid} ${offset}A${r} ${r} 0 0 1 ${end} ${mid}A${r} ${r} 0 0 1 ${mid} ${end}L${offset + tip} ${end}A${tip} ${tip} 0 0 1 ${offset} ${end - tip}L${offset} ${mid}A${r} ${r} 0 0 1 ${mid} ${offset}Z`;
 };
 
-/** How a pin looks. must: on the wishlist, with a gold edge instead of a white one. */
+/** How a pin looks. must: a group pick, with a gold edge instead of a white one. */
 export type PinLook = { cat: string; small: boolean; must: boolean; color: string; gold: string };
 /** size: of the whole picture, with room for the shadow. ready: it can be drawn. */
 export type Sprite = { image: HTMLImageElement | HTMLCanvasElement; size: number; ready: boolean };
@@ -88,7 +88,7 @@ export function drawDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: 
 
 type Palette = { gold: string; byCategory: Record<string, string> };
 let known: Palette | null = null;
-/** The colours of the categories, and the wishlist's gold. A canvas knows no CSS variables, so they are looked up, once. */
+/** The colours of the categories, and the gold of the group's picks. A canvas knows no CSS variables, so they are looked up, once. */
 export function palette(): Palette {
   if (known) return known;
   const css = getComputedStyle(document.documentElement);

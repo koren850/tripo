@@ -38,10 +38,10 @@ to look for what](#i-want-to-change-where-do-i-look).
 | Path | What |
 |---|---|
 | `worker/index.js` | The front door: routes a request to a trip's object or the Registry |
-| `worker/trip/` | The trip's object: `object.js` (requests, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, roles, assistants), `sessions.js` (their devices), `invites.js`, `access-log.js` (the history of access), `photos.js`, `live-sockets.js` (who is told of a change), `rates.js` (limits on requests), `space.js` (making room), `migrations.js` (the tables) |
+| `worker/trip/` | The trip's object: `object.js` (requests, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, roles, assistants), `sessions.js` (their devices), `invites.js`, `access-log.js` (the history of access), `undo.js` (undoing many changes), `attention.js` (what needs the owner), `numbers.js` and `lately.js` (what the trip tells the host), `photos.js`, `live-sockets.js` (who is told of a change), `rates.js` (limits on requests), `space.js` (making room), `migrations.js` (the tables) |
 | `worker/router.js` | Finds the handler for a method and path |
 | `worker/routes/` | The API of a trip, one file per subject |
-| `worker/host/` | The host's part: the page `/setup`, signing in, passkeys, the host's devices (`sessions.js`), the trips of the site, all of them in numbers (`overview.js`), the log (`log.js`), its assistants (`assistants.js`) |
+| `worker/host/` | The host's part: the page `/setup`, signing in, passkeys, the host's devices (`sessions.js`), the trips of the site, all of them in numbers (`overview.js`), the host's log (`log.js`), what happens in all trips and finding a person (`activity.js`), its assistants (`assistants.js`) |
 | `worker/mcp/` | The connector for assistants: its tools and instructions. `server.js` runs in a trip's object, `site.js` in the Registry |
 | `worker/find.js` | Looks places up for assistants |
 | `worker/http.js` | What the routes share: answers, reading a body, who is asking now, the shape of an owner's change |
@@ -174,7 +174,7 @@ Leaflet handles touches and pins (all pins are one canvas). Under it, MapLibre d
 labels can be in the reader's language. The map loads after the list. If it can't be shown, the list and pins still
 work. Another map service means changing `web/src/map/provider.ts`, the styles, and `TILE_HOST` in `lib/geo.js`.
 - **Close together:** where pins would lie on each other, on a stay or on the open place, the less important ones are
-  dots (`web/src/map/declutter.ts`: wishlist, booked, planned, wanted, rating; done ones last). It works in pixels per
+  dots (`web/src/map/declutter.ts`: group picks, booked, planned, wanted, rating; done ones last). It works in pixels per
   zoom, so only zooming changes it, and a tap is matched with what is drawn.
 - **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it.
   Escape goes back, unless the screen holds something unsaved (a form says so with `useUnsaved`,

@@ -92,6 +92,10 @@ test("hours past midnight belong to the day before; round the clock has no end",
     open: true,
     until: "03:00",
   });
+  // open until tomorrow evening: in the morning "until 18:00" would mean today, in the evening it can't
+  const untilTomorrow = { mon: [["00:00", "24:00"]], tue: [["00:00", "18:00"]] };
+  assert.deepEqual(openState(untilTomorrow, at(MON, "10:00")), { open: true, until: null });
+  assert.deepEqual(openState(untilTomorrow, at(MON, "18:01")), { open: true, until: "18:00" });
 });
 
 test("the clock is the trip's, not the phone's", () => {

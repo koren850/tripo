@@ -8,7 +8,7 @@ import { hasStart } from "../../lib/places";
 import { OPEN_PANEL, useOfflineArea } from "../../map/savedMapState";
 import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
 import { fadeAway } from "../../lib/motion";
-import { browserLang, ownName, useT } from "../../i18n";
+import { field, ownName, useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
 
 /** Under its button there is often too little room for the menu, on a small phone with the drawer half open. It then starts
@@ -36,7 +36,7 @@ export function TripMenu() {
   const role = useApp((s) => s.role);
   const canNote = useMayNote();
   const canEdit = useMayEdit();
-  const info = useApp((s) => !!s.brief?.text);
+  const info = useApp((s) => !!field(s.brief, "text"));
   const homeId = useApp((s) => s.homeId);
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
@@ -45,8 +45,6 @@ export function TripMenu() {
   const owner = role === "owner";
   const lang = useApp((s) => s.lang);
   const langs = useApp((s) => s.langs);
-  // (an English phone in a trip that is only in English: nothing to choose on the way; People has all the languages)
-  const hasChoice = langs.length > 1 || lang !== "en" || browserLang() !== "en";
   const language = langs.find((l) => l.code === lang)?.name || ownName(lang);
   useLayoutEffect(() => {
     if (!open) return;
@@ -54,7 +52,10 @@ export function TripMenu() {
     const menu = box.current!.querySelector<HTMLElement>(".menu")!;
     place();
     addEventListener("resize", place);
+    const grown = new ResizeObserver(place); // ("Offline map" can come while it is open)
+    grown.observe(menu);
     return () => {
+      grown.disconnect();
       removeEventListener("resize", place);
       const { hidden } = menu;
       menu.hidden = false; // (closed already, but not drawn yet: its picture is taken now)
@@ -145,18 +146,17 @@ export function TripMenu() {
         <hr />
         {item("menuPeople", "people", t("People"), () => s().openPeople())}
         {/* (in its own name, beside a globe: also for someone who can't read it and looks for theirs) */}
-        {hasChoice &&
-          item(
-            "langBtn",
-            "globe",
-            language,
-            () => {
-              s().openPeople();
-              focusWhenThere('.langsel [aria-pressed="true"]');
-            },
-            0,
-            `${t("Language")}: ${language}`,
-          )}
+        {item(
+          "langBtn",
+          "globe",
+          language,
+          () => {
+            s().openPeople();
+            focusWhenThere('.langsel [aria-pressed="true"]');
+          },
+          0,
+          `${t("Language")}: ${language}`,
+        )}
         {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
         {owner &&
           item(

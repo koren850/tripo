@@ -1,52 +1,39 @@
-// The admin's page about one trip: how it is, who is in it, what can be done with it, and what the admin did with it. What
+// The admin's page about one trip: how it is, who is in it, what can be done with it, and what happened in it. What
 // belongs into the trip itself (people, settings, history) is done there: the buttons open it at the right screen.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { t as tt, tn, useT } from "../../../i18n";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { tn, useT } from "../../../i18n";
 import { count, megabytes } from "../../admin/numbers";
 import { Icon, type IconName } from "../../icons";
 import { useOnline } from "../../bits";
 import { why } from "../../people/api";
 import { focusLost } from "../../people/focus";
-import { ROLE, ago, until } from "../../people/ui";
+import { ago, until } from "../../people/ui";
 import { TRASH_DAYS, site } from "../api";
 import { factsOf, nameOf } from "../cards";
 import { Scene, colorOf } from "../Scene";
 import { Step } from "../Step";
 import { TripActions } from "../TripActions";
 import type { HomeItem } from "../useTrips";
-import { adminApi, type LogRow, type TripDetails, type TripPerson } from "./api";
+import { adminApi, type Line, type TripDetails, type TripPerson } from "./api";
 import { isKnown, type Numbers } from "./numbers";
 import { FULL, mattersOf } from "./attention";
 import { MatterLine } from "./Matters";
-import { Failed, Figure, LogLines, ShowAll } from "./parts";
+import { Door, Failed, Figure, LogLines, PersonLine, ShowAll, manages, peopleSaid } from "./parts";
 import type { AdminProps } from "./props";
 
 const FEW = 8; // people, before "Show all"
+const LATELY = 12; // lines of what happened; the history in the trip has all
 
-/** What an owner is told about one of the people, in one line. */
-function aboutPerson({ role, devices, active_at, passkey, will_own }: TripPerson) {
-  return [
-    will_own ? tt("Owner, once they’ve made their passkey") : tt(ROLE[role]),
-    role === "owner" && !passkey && tt("no passkey yet"),
-    role !== "assistant" && devices > 0 && tn(devices, "{n} device", "{n} devices", { n: count(devices) }),
-    role !== "assistant" && (active_at ? tt("active {when}", { when: ago(active_at) }) : tt("not signed in")),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-function People({ people }: { people: TripPerson[] }) {
+function People({
+  people,
+  ...door
+}: { people: TripPerson[] } & Pick<AdminProps, "opening" | "onOpen"> & { trip: HomeItem }) {
   const [all, setAll] = useState(false);
   return (
     <>
       <ul className="whodid" id="tripPeople" tabIndex={-1}>
         {(all ? people : people.slice(0, FEW)).map((person) => (
-          <li key={person.id}>
-            <b>
-              <bdi>{person.name}</bdi>
-            </b>
-            <small>{aboutPerson(person)}</small>
-          </li>
+          <PersonLine key={person.id} person={person} {...door} />
         ))}
       </ul>
       {!all && people.length > FEW && <ShowAll n={people.length} of="tripPeople" onShow={() => setAll(true)} />}
@@ -56,11 +43,11 @@ function People({ people }: { people: TripPerson[] }) {
 
 function InNumbers({ numbers }: { numbers: Numbers }) {
   const t = useT();
-  const { places, photos, changes, bytes, limit, people, changed_at } = numbers;
+  const { places, photos, changes, bytes, limit, people, here = 0, changed_at } = numbers;
   return (
     <>
       <div className="figures">
-        <Figure n={count(people)} label={tn(people, "person", "people")} />
+        <Figure n={count(people)} label={peopleSaid(people, here)} />
         <Figure n={count(places)} label={tn(places, "place", "places")} />
         <Figure n={count(photos)} label={tn(photos, "photo", "photos")} />
         <Figure n={count(changes)} label={t("changes this week")} />
@@ -119,7 +106,7 @@ export function TripPart({
   const { id, status } = trip;
   const isDeleted = status === "deleted";
   const [details, setDetails] = useState<TripDetails | null>(null);
-  const [log, setLog] = useState<LogRow[]>([]);
+  const [log, setLog] = useState<Line[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const load = useCallback(() => {
     let over = false;
@@ -133,15 +120,16 @@ export function TripPart({
         },
         (e) => !over && setFailed(why(e)),
       );
-    adminApi.log({ trip: id }).then(
-      (got) => !over && setLog(got.log),
+    adminApi.activity({ trip: id }).then(
+      (got) => !over && setLog(got.rows),
       () => {}, // what is missing then is only the list at the end
     );
     return () => {
       over = true;
     };
   }, [id, isDeleted, heard]);
-  useEffect(load, [load, status]);
+  const [done, setDone] = useState(0); // what was done here: an invitation for the owner changes what is said above
+  useEffect(load, [load, status, done]);
   useOnline(load);
   // Deleted or brought back: the button that did it is gone with its part of the page.
   const was = useRef(status);
@@ -159,28 +147,13 @@ export function TripPart({
   const numbers = details?.numbers ?? numbersOf(id);
   const unreachable = !!details && !details.people;
   const facts = factsOf(trip);
-  /** Their own trip opens like any link; one they aren't in is opened as the admin first. */
-  const door = (at: string, body: ReactNode, cls: string) =>
-    trip.elsewhere ? (
-      <button type="button" className={cls} disabled={opening === id} onClick={() => onOpen(trip, at)}>
-        {body}
-      </button>
-    ) : (
-      <a className={cls} href={`/${trip.slug}/${at}`}>
-        {body}
-      </a>
-    );
-  const manages = trip.elsewhere || trip.role === "owner";
+  const ways = { opening, onOpen };
   const manage = (icon: IconName, at: string, text: string) => (
     <li>
-      {door(
-        at,
-        <>
-          <Icon n={icon} size={20} />
-          {text}
-        </>,
-        "",
-      )}
+      <Door trip={trip} at={at} {...ways}>
+        <Icon n={icon} size={20} />
+        {text}
+      </Door>
     </li>
   );
   return (
@@ -194,7 +167,11 @@ export function TripPart({
             {status === "archived" && ` · ${t("Archived")}`}
             {!isDeleted && ` · ${trip.elsewhere ? t("You’re not in it") : t("You’re in it")}`}
           </p>
-          {!isDeleted && door("", opening === id ? t("Opening…") : t("Open the trip"), "btn primary")}
+          {!isDeleted && (
+            <Door trip={trip} at="" cls="btn primary" {...ways}>
+              {opening === id ? t("Opening…") : t("Open the trip")}
+            </Door>
+          )}
         </div>
       </div>
       {matters.length > 0 && (
@@ -223,12 +200,12 @@ export function TripPart({
             {details?.people && (
               <section className="adminpart">
                 <h2>{t("People")}</h2>
-                <People people={details.people} />
+                <People people={details.people} trip={trip} {...ways} />
               </section>
             )}
           </div>
           <div>
-            {manages && (
+            {manages(trip) && (
               <section className="adminpart">
                 <h2>{t("In the trip")}</h2>
                 <ul className="tmenu panel">
@@ -240,16 +217,16 @@ export function TripPart({
             )}
             <section className="adminpart">
               <h2>{t("Manage the trip")}</h2>
-              <TripActions trip={trip} isHost inPage go={go} act={act} onClose={() => {}} />
+              <TripActions trip={trip} isHost inPage go={go} act={act} onClose={() => setDone((n) => n + 1)} />
             </section>
           </div>
         </div>
       )}
       {log.length > 0 && (
         <section className="adminpart">
-          <h2>{t("What the admin did with it")}</h2>
+          <h2>{t("What happened lately")}</h2>
           <div className="pblock">
-            <LogLines rows={log} about={trip.name} />
+            <LogLines rows={log} most={LATELY} about={trip.name} {...ways} />
           </div>
         </section>
       )}

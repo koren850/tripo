@@ -2,9 +2,10 @@
 // or a link as it was typed, and the document of a new place or the patch of a changed one. Only what the person changed is
 // sent, so an edit never overwrites what someone else changed meanwhile. The form itself is ui/PlaceForm.tsx.
 import { applyPatch } from "../../../../lib/merge.js";
+import { PLACE_FIELDS } from "../../../../lib/schema.js";
 import type { TripField } from "../../../../lib/shared.js";
 import { useApp } from "../../data/store";
-import { fieldIn } from "../../i18n";
+import { fieldIn, isOriginalIn, locale } from "../../i18n";
 import {
   CATS,
   SUBS,
@@ -24,6 +25,10 @@ const BY_MAX = 40;
 
 /** The texts of a place (all in TR_FIELDS). Editing them in another language than the place was written in saves a translation. */
 const TEXTS = ["name", "about", "hours", "tips", "notes", "bookHow"] as const;
+
+/** How long this text of a place may be. What an assistant or a file wrote can be as long, and a field with less room would
+ *  let nobody correct a word in it. */
+export const longest = (field: string) => PLACE_FIELDS[field].max;
 
 /** The language a place was written in. */
 export const languageOf = (place: Place) => place.srcLang || "en";
@@ -58,10 +63,11 @@ export const blankPlace = (asked: string, open: string, name = "", day = ""): Pl
   done: false,
 });
 
-/** One of the trip's own fields as the form shows it: numbers as text, yes/no and choices by key. */
+/** One of the trip's own fields as the form shows it: numbers as text with the person's decimal mark, yes/no and choices by
+ *  key. */
 function fieldAsTyped(value: unknown) {
   if (typeof value === "boolean") return value ? "yes" : "no";
-  return String(value);
+  return typeof value === "number" ? String(value).replace(".", numberMarks().decimal) : String(value);
 }
 
 /** What the form shows for a place. id null: a new one. Drafts on people's phones hold this object (drafts.ts), so the
@@ -131,9 +137,21 @@ const pageOf = (typed: string) => {
   return link === null || /\s/.test(link) ? null : link;
 };
 
-/** A number as it is typed, also with a comma. NaN: it isn't one. */
+/** The person's marks in a number: between the thousands, and before the decimals. */
+function numberMarks() {
+  const parts = new Intl.NumberFormat(locale()).formatToParts(1234567.5);
+  const mark = (type: string, usual: string) => parts.find((part) => part.type === type)?.value ?? usual;
+  return { group: mark("group", ","), decimal: mark("decimal", ".") };
+}
+/** A number as it is typed, also with a comma, and with its thousands apart ("1,200") as the place's page shows it. NaN: it
+ *  isn't one. */
 export function numberOf(typed: string) {
-  const number = Number(typed.trim().replace(",", "."));
+  const { group, decimal } = numberMarks();
+  const [whole, ...decimals] = typed.trim().replace(/\s/g, " ").split(decimal);
+  const thousands = whole.split(group.replace(/\s/, " "));
+  const isApart = /^-?[1-9]\d{0,2}$/.test(thousands[0]) && thousands.slice(1).every((part) => /^\d{3}$/.test(part));
+  const plain = thousands.length > 1 && isApart ? [thousands.join(""), ...decimals].join(".") : typed.trim();
+  const number = Number(plain.replace(",", "."));
   return Number.isFinite(number) ? number : NaN;
 }
 
@@ -282,18 +300,22 @@ export function buildPatch({
   );
   if (own.length) patch.extra = Object.fromEntries(own);
   if (!isOriginal) {
-    // Editing in another language: save what changed as this language's translation; the original stays.
+    // Editing in another language: save what changed as this language's translation; the original stays. One that was
+    // first written in this language is changed itself, or whoever reads another language would not see it.
     const translated = TEXTS.filter((key) => after.texts[key] !== before.texts[key]);
+    for (const key of translated) if (isOriginalIn(stored ?? start, key, language)) patch[key] = after.texts[key];
     if (translated.length)
       patch.tr = { [language]: Object.fromEntries(translated.map((key) => [key, after.texts[key]])) };
   }
+  // The hours that the app reckons with say what the words said before: "Open now" and the week would contradict the new ones.
+  if (stored?.open && "hours" in patch) patch.open = null;
   const lists = listChanges(listsOf(start, opened, now));
   const { links, ...added } = lists.$add ?? {};
   return Object.assign(patch, lists, links && { $add: { ...added, links: asLinks(links) } });
 }
 
 /** Who adds a place, as its page names them (ui/detail/parts.tsx). */
-const adder = (by: string | null) => (by && by.length <= BY_MAX ? by : "");
+export const adder = (by: string | null) => (by && by.length <= BY_MAX ? by : "");
 
 /** The document of a place that was deleted while its form was open, to add it again: as it last was, with what the person
  *  changed. */

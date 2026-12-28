@@ -887,6 +887,54 @@ test("rename changes one row and keeps names unique", async () => {
   );
 });
 
+test("a Hebrew name with a geresh or gershayim is a name", async () => {
+  const s = site();
+  const o = await s.owner();
+  for (const name of ["ג׳ורג׳", "צ׳רלי", "רמב״ם"]) {
+    await guest(s, o, name);
+    assert.equal(s.person(name)?.name, name);
+  }
+});
+
+test("names with an emoji, an & or the joiners of Persian; two that look the same are the same", async () => {
+  const s = site();
+  const o = await s.owner();
+  const named = async (name) => (await o.api("POST", "people", { name, role: "member" })).status;
+  for (const name of ["Dana 🦛", "Ann & Ben", "علی\u200cرضا", "Mum 👩\u200d🍳", "Lee 👍🏽", "Zoe ❤\ufe0f"]) {
+    assert.equal(await named(name), 200, name);
+    assert.ok(s.person(name), `${name} is kept as it was typed`);
+  }
+  assert.equal(await named("علیرضا"), 409, "the same but for what nobody sees");
+  assert.equal(await named("Da\u200dna 🦛"), 409);
+  assert.equal(await named("Kim\u200d"), 200);
+  assert.ok(s.person("Kim"), "a joiner that joins nothing doesn't stay");
+  for (const name of ["🦛", "\u200d", "clau\u200dde", "<b>Ann</b>", "Ann\u202eneB"])
+    assert.equal(await named(name), 400, name);
+});
+
+test("an archived trip: its group link brings nobody in until it is active again; who is on the trip still gets in", async () => {
+  const s = site();
+  const o = await s.owner();
+  const group = (await o.api("POST", "invites", { role: "member", max_uses: 5 })).join;
+  const personal = (await o.api("POST", "people", { name: "Ann", role: "member" })).join;
+  const ben = s.device();
+  const form = { name: "Ben", once: "b".repeat(32) };
+  assert.equal((await ben.join(group, form)).status, 303);
+  setMeta(s.db, "status", "archived");
+  for (const method of ["GET", "POST"]) {
+    const page = await s.device().join(group, { method, name: "Cleo" });
+    assert.equal(page.status, 403, method);
+    const text = await page.text();
+    assert.match(text, /is archived/);
+    assert.doesNotMatch(text, /<form/);
+  }
+  assert.equal(s.person("Cleo"), undefined);
+  assert.equal((await ben.join(group, form)).status, 303, "someone who came in before goes to the trip");
+  assert.equal((await s.device().join(personal)).status, 303);
+  setMeta(s.db, "status", "active");
+  assert.equal((await s.device().join(group, { name: "Cleo" })).status, 303, "the link has waited");
+});
+
 test("removing someone ends every way in and forgets their devices", async () => {
   const s = site();
   const o = await s.owner();

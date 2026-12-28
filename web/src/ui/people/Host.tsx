@@ -16,6 +16,8 @@ export type Host = {
   loading: boolean;
   failed: string | null;
   need: "signin" | "create" | "confirm" | null;
+  /** Nobody runs this site yet: whoever has just put it online goes on at /setup. */
+  unclaimed?: boolean;
   log: LogRow[];
   reload: () => Promise<void>;
 };
@@ -34,7 +36,7 @@ export function useHost(): Host {
         (e) =>
           set((old) =>
             e instanceof Problem && e.code === "unauthorized"
-              ? { loading: false, failed: null, need: "signin", log: [] }
+              ? { loading: false, failed: null, need: "signin", log: [], unclaimed: e.message === "setup" }
               : { ...old, loading: false, failed: why(e) },
           ),
       ),

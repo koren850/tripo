@@ -4,13 +4,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "../../data/store";
 import { db, saySaved } from "../../data/sync";
-import { field, textDir, textLang, useT } from "../../i18n";
+import { field, isOriginalIn, textDir, textLang, useT } from "../../i18n";
 import { isWide } from "../../lib/layout";
 import type { Place } from "../../lib/places";
 import { useGroup, useMayEdit, useMayNote } from "../../lib/roster";
 import { draftOf } from "../add/drafts";
 import { DraftLine } from "../add/FormBar";
-import { buildPatch, formValues, hasTyped, languageOf, type Values } from "../add/formValues";
+import { buildPatch, formValues, hasTyped, languageOf, longest, type Values } from "../add/formValues";
 import { useFieldInView } from "../add/useFieldInView";
 import { useFocusBack } from "../add/useFocusBack";
 import { useFormDraft } from "../add/useFormDraft";
@@ -48,7 +48,8 @@ export function Notes({ id, p }: { id: string; p: Place }) {
     setPressed(true);
     setWriting(true);
   };
-  if (!p.notes)
+  const notes = field(p, "notes"); // (it may be there only in this language)
+  if (!notes)
     return canNote ? (
       <button type="button" className="btn addnote" id="noteEdit" ref={button} onClick={write}>
         <Icon n="edit" size={16} /> {t("Add a note")}
@@ -64,7 +65,7 @@ export function Notes({ id, p }: { id: string; p: Place }) {
           </button>
         )}
       </div>
-      <Words text={field(p, "notes")} />
+      <Words text={notes} />
     </div>
   );
 }
@@ -86,9 +87,10 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
   const isFirst = useRef(true);
   const values = { ...opened, f: { ...opened.f, notes: text } };
   const { dirty, settle } = useFormDraft({ id, start, language }, values, opened, false, () => {
-    // Deleted meanwhile: the form has the words now, and there the place can be added again.
+    // Deleted meanwhile: the form has the words now, and there the place can be added again. (Deleted here, on this page: the
+    // list is open, with Undo, which brings the draft back too.)
     const { view, openForm } = useApp.getState();
-    if (view !== "form") openForm(id);
+    if (view === "detail") openForm(id);
   });
   useEffect(() => {
     useApp.setState({ noteTyped: dirty });
@@ -112,7 +114,7 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
   return (
     <form className="form block notebox" id="nf" onSubmit={save}>
       {draft && <DraftLine at={draft.at} />}
-      {language !== languageOf(start) && (
+      {language !== languageOf(start) && !isOriginalIn(start, "notes", language) && (
         <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>
       )}
       <label>
@@ -121,7 +123,7 @@ function Editor(props: { id: string; p: Place; title: string; focus: boolean; on
           id="noteText"
           dir={textDir(text)}
           rows={Math.max(4, Math.min(10, text.split("\n").length + 1))}
-          maxLength={3000}
+          maxLength={longest("notes")}
           autoFocus={focus}
           value={text}
           onFocus={(e) => {

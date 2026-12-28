@@ -14,6 +14,19 @@ ok(
   "“where I am now” sets the point from GPS",
   await A.until(() => !(/** @type {any} */ (document.querySelector("#meetShare")).disabled)),
 );
+await A.click("#meetPick");
+await A.has(".crosshair");
+await A.p.locator("#pinCancel").click();
+await A.gone(".crosshair");
+ok(
+  "looking at the map without choosing there keeps the point, and says still where it came from",
+  await A.until(
+    () =>
+      !(/** @type {any} */ (document.querySelector("#meetShare")).disabled) &&
+      document.querySelector("#meetGps.primary") &&
+      !document.querySelector("#meetPick.primary"),
+  ),
+);
 await A.p.fill("#meetNote", "by the tram stop");
 await A.click("#meetShare");
 ok("shared: back on the list, with the banner", await A.says(".meetbar", "tram stop"));
@@ -136,4 +149,22 @@ await B.ctx.setOffline(true);
 ok("offline: the form says that sharing needs a connection", await B.says("#meetOffline", "needs a connection"));
 await B.ctx.setOffline(false);
 ok("…until it is back", await B.gone("#meetOffline", 20_000));
+// So do the lists that need one: opened without it, they come by themselves when it is back
+for (const [button, line] of [
+  ["#menuPeople", ".people .prow .small"],
+  ["#actBtn", ".activity .arow"],
+]) {
+  await B.toList();
+  await B.ctx.setOffline(true);
+  await B.click(button);
+  const said = await B.says("#app .sheet", "connection");
+  await B.ctx.setOffline(false);
+  ok(
+    `${button} opened offline: the list comes once there is a connection`,
+    said &&
+      (await B.has(line)) &&
+      (await B.until(() => !/connection/.test(document.querySelector("#app .sheet")?.textContent || ""))),
+    (await B.text("#app .sheet")).slice(0, 300),
+  );
+}
 await done();

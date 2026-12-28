@@ -37,10 +37,11 @@ function shortHash(text) {
   return hash.toString(16).padStart(8, "0");
 }
 /** An id made of the name ("Café Exemplo" → "cafe-exemplo"). A name in another alphabet gets one made of the name and the
- *  spot. Never a random one: a call that is sent again must find the place it made, not make a second. */
+ *  spot, also when a number is left of it ("קפה 24" is not "בר 24"). Never a random one: a call that is sent again must
+ *  find the place it made, not make a second. */
 function idFrom({ name, lat, lng }) {
   const slug = plainWords(name, 60);
-  if (slug) return slug;
+  if (/[a-z]/.test(slug) || (slug && !/\p{L}/u.test(name))) return slug;
   const sameName = String(name).normalize("NFC").trim().toLowerCase();
   return `place-${shortHash(`${sameName}|${lat.toFixed(4)}|${lng.toFixed(4)}`)}`;
 }
@@ -165,7 +166,7 @@ export const writing = {
   update_place: {
     kind: { title: "Change a place", repeat: true },
     description:
-      'Change some fields of a place; other fields stay. Set a field to null to remove it. E.g. {"must":true} to wishlist, {"done":true} to mark visited. To add or take away single items of a list use add and remove, so that nobody else\'s change is lost. The answer has the new version and each changed field before and after.',
+      'Change some fields of a place; other fields stay. Set a field to null to remove it. E.g. {"must":true} for a group pick (★), {"done":true} to mark visited. To add or take away single items of a list use add and remove, so that nobody else\'s change is lost. The answer has the new version and each changed field before and after.',
     inputSchema: (config) => ({
       type: "object",
       properties: {

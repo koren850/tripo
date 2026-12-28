@@ -11,7 +11,8 @@ import { Wrong, ago, useWork } from "../../people/ui";
 import { adminApi, type HostDevice } from "./api";
 import { Failed } from "./parts";
 
-function Devices() {
+/** removed: how many passkeys were removed here; each ends the sign-in of the other devices. */
+function Devices({ removed }: { removed: number }) {
   const t = useT();
   const { busy, problem, run } = useWork();
   const [devices, setDevices] = useState<HostDevice[] | null>(null);
@@ -29,7 +30,7 @@ function Devices() {
   );
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, removed]);
   useOnline(load);
   const noteFocus = useFocusAfterRow(devices, "devicesTitle");
   const signOut = async (work: () => Promise<unknown>, done: string) => {
@@ -94,12 +95,13 @@ function Devices() {
 export function AccessPart({ host }: { host: Host }) {
   const t = useT();
   const { busy, problem, run } = useWork();
+  const [removed, setRemoved] = useState(0);
   return (
     <section className="adminpart">
       <h2>{t("Your access")}</h2>
       <div className="people adminparts">
-        <Passkeys keys={hostKeys} host />
-        <Devices />
+        <Passkeys keys={hostKeys} host onRemoved={() => setRemoved((n) => n + 1)} />
+        <Devices removed={removed} />
       </div>
       <p className="small">
         {t(

@@ -12,7 +12,7 @@ is usually the host, but doesn't have to be. A *passkey* is your fingerprint, fa
 one address, so changing it later means signing everyone in again. Then choose one of two ways.
 
 **A. The button,** in the [README](../README.md#1-put-it-online). You need a Cloudflare
-and a GitHub account, and no command line.
+and a GitHub account, and no command line. (Only [updating](OPERATIONS.md#updates) later needs one.)
 - *Name:* part of your address for good.
 - *SETUP_SECRET:* a password of 20 characters or more from your password manager. Keep it there.
 - Your copy of the code lands in your GitHub account. Cloudflare builds the site from it, now and after every change to
@@ -95,8 +95,10 @@ The list of first steps in the app leads you through it. Each is a section with 
 
 ## 5. After the trip
 - **Keep it:** [Export](GUIDE.md#keep-a-copy) saves the whole trip as one file, photos included.
-- **Archive it, or delete it:** only the host can, [on the page with all trips](GUIDE.md#archive-delete-help-an-owner). An
-  archived trip can still be looked at. A deleted one can be brought back for 30 days.
+- **Archive it:** an owner, under **⋯** → **Settings** → **Archive or delete**. Everyone can still look at it, and an owner can
+  make it active again.
+- **Delete it:** only the host can, [on the page with all trips](GUIDE.md#archive-delete-help-an-owner). It can be brought
+  back for 30 days.
 
 ## When something goes wrong
 

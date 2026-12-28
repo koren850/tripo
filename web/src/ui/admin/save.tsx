@@ -59,7 +59,7 @@ export function useAskBeforeLeaving(unsaved: boolean) {
 }
 
 /** What a settings form holds. `sent()` just before a save; `answered(…)` shows what was saved, and keeps what was typed
- *  while that was on its way. */
+ *  while that was on its way (was: what was sent, when it isn't what sent() saw last). */
 export function useFields<F>(first: () => F) {
   const [form, setForm] = useState(first);
   const now = useRef(form);
@@ -71,8 +71,8 @@ export function useFields<F>(first: () => F) {
     sent: () => {
       sent.current = now.current;
     },
-    answered: (to: F) => {
-      const next = typedOn(now.current, sent.current, to);
+    answered: (to: F, was = sent.current) => {
+      const next = typedOn(now.current, was, to);
       setForm(next);
       return next;
     },
@@ -80,7 +80,10 @@ export function useFields<F>(first: () => F) {
 }
 
 /** Why settings weren't saved, in words. detail: what the server says is wrong with them. */
-function whyNotSaved({ code, detail }: { code?: string; detail?: string }) {
+export function whyNotSaved({ code, detail }: { code?: string; detail?: string }) {
+  if (code === "read_only" && useApp.getState().importing)
+    return tt("Places are still being brought into this trip, so nothing can be changed yet.");
+  if (code === "quota") return tt("This trip has no space left. An owner can make room: Settings → Stats and storage.");
   if (code === "read_only") return tt("This trip is archived, so nothing can be changed.");
   if (code === "owner_only") return tt("Only an owner can change this. Check your passkey under People.");
   if (detail) return tt("Not saved: {why}", { why: detail });
@@ -108,18 +111,18 @@ export function useSave() {
   ): Promise<Data | null> => {
     const { toast } = useApp.getState();
     const body = whole ? patch : changes(patch, from.data);
-    if (!whole && !Object.keys(body).length) {
-      toast(tt("No changes"));
+    const toSend = follows ? { ...body, ...changes(follows(from.data), from.data) } : body;
+    if (!whole && !Object.keys(toSend).length) {
+      const isOurs = from === base; // else the other person has saved the same
+      if (!isOurs) setBase(from);
+      setConflict(null);
+      toast(isOurs ? tt("No changes") : tt("Saved"));
       return from.data;
     }
     setBusy(true);
     setProblem(null);
     try {
-      const saved = await saveTripConfig(
-        follows ? { ...body, ...changes(follows(from.data), from.data) } : body,
-        whole,
-        from.version,
-      );
+      const saved = await saveTripConfig(toSend, whole, from.version);
       setBase({ data: saved.data, version: saved.version });
       setConflict(null);
       toast(tt("Saved"));
@@ -128,7 +131,8 @@ export function useSave() {
       if (e.code === "conflict" && e.current?.data) {
         const theirs = { data: e.current.data, version: e.current.version };
         const keys = clashes(body, from.data, theirs.data, whole);
-        if (follows && !keys.length) return await save(body, { whole, all, from: theirs, follows }); // only what follows was changed: worked out anew
+        // No setting that both changed differently: the same in both, or only what follows was changed. On from theirs.
+        if (!keys.length) return await save(body, { whole, all, from: theirs, follows });
         setConflict({ body, whole, all, follows, base: from.data, theirs, keys });
       } else setProblem(whyNotSaved(e));
       return null;
@@ -169,7 +173,7 @@ export type Save = ReturnType<typeof useSave>;
  *  on its way goes after it. What couldn't be saved goes back to what is, so the screen never shows what isn't so.
  *  read: the form for these settings. write: the settings for this form. */
 export function useChoices<F>(saving: Save, read: (data: Data) => F, write: (form: F) => Data) {
-  const { form, setForm, sent, answered } = useFields(() => read(saving.data));
+  const { form, setForm, answered } = useFields(() => read(saving.data));
   const { busy, conflict } = saving;
   const unsaved = JSON.stringify(form) !== JSON.stringify(read(saving.data));
   useEffect(() => {
@@ -178,9 +182,9 @@ export function useChoices<F>(saving: Save, read: (data: Data) => F, write: (for
       setForm(read(saving.data));
       return;
     }
-    sent();
+    // (what was sent goes along: when the answer is read, the next choice may be on its way already)
     saving.save(write(form)).then((data) => {
-      if (data) answered(read(data));
+      if (data) answered(read(data), form);
     });
   }, [form, busy, conflict]); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = (next: F) => {

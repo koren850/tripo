@@ -11,10 +11,10 @@ import { Actions } from "./Actions";
 import { Gallery } from "./Gallery";
 import { Notes } from "./Notes";
 import { keepRanges } from "./Open";
-import { Address, EditRow, TextBlock } from "./parts";
+import { Address, EditRow, Links, TextBlock } from "./parts";
 import { Words } from "./Words";
 
-/** A stay (where someone sleeps): no wishlist or "done", but who stays there, dates and practical info. */
+/** A stay (where someone sleeps): no star or "done", but who stays there, dates and practical info. */
 export function StayBody({ id, p }: { id: string; p: Place }) {
   const t = useT();
   const me = useMyId();
@@ -52,7 +52,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
               : t("No one is linked to this stay yet.")}
           </p>
         )}
-        {p.hours && <p>{keepRanges(field(p, "hours"))}</p>}
+        {field(p, "hours") && <p>{keepRanges(field(p, "hours"))}</p>}
         <p>
           <a className="btn" href={gmapsUrl(p)} target="_blank" rel="noopener noreferrer">
             <Icon n="map" size={18} />
@@ -61,15 +61,16 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
         </p>
       </div>
       <Facts p={p} />
-      {p.about && (
+      {field(p, "about") && (
         <div className="block">
           <Words text={field(p, "about")} />
         </div>
       )}
-      {p.tips && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
+      {field(p, "tips") && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
       <Address p={p} />
+      <Links p={p} />
       <Notes key={`notes ${id}`} id={id} p={p} />
-      <EditRow id={id} p={p} />
+      <EditRow key={`edit ${id}`} id={id} p={p} />
     </>
   );
 }

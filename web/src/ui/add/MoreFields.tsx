@@ -4,13 +4,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { TripField } from "../../../../lib/shared.js";
 import { textDir, useT } from "../../i18n";
-import { SUBS, fieldLabel, fieldsFor, optionLabel } from "../../lib/places";
+import { SUBS, fieldLabel, fieldsFor, optionLabel, subName } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";
 import { Icon } from "../icons";
+import { isDate, isOutside, shortDay } from "../../lib/days";
+import { closedOn } from "../../lib/open";
+import { pickName } from "../../lib/picks";
 import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
-import type { Values } from "./formValues";
+import { longest, type Values } from "./formValues";
 import type { PlaceForm } from "./usePlaceForm";
 
 /** The categories where it matters what a vegetarian can eat. */
@@ -19,11 +22,20 @@ const CROWDS = ["quiet", "moderate", "busy", "packed"];
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 /** The day and time a place is planned for. */
-export function PlanFields({ form: { values, onField, problem, clearProblem } }: { form: PlaceForm }) {
+export function PlanFields({ form: { values, onField, problem, clearProblem, start } }: { form: PlaceForm }) {
   const t = useT();
   const form = values.f;
   const slip = slipIn(problem, "day", "time"); // which of them is only half typed
   const clearSlip = () => clearProblem("day", "time");
+  const { day } = form;
+  // Said, and not refused: people do arrive a day early, and hours change.
+  const hint = !isDate(day)
+    ? ""
+    : isOutside(day, TRIP)
+      ? t("{date} is outside the dates of the trip.", { date: shortDay(day, TRIP.start || "") })
+      : closedOn(start.open, day)
+        ? t("Closed on that day")
+        : "";
   return (
     <>
       <div className="row daterow" id="f-plan">
@@ -63,6 +75,11 @@ export function PlanFields({ form: { values, onField, problem, clearProblem } }:
           id="f-plan-msg"
           text={slip.at === "time" ? t("That time isn’t complete.") : t("That date isn’t complete.")}
         />
+      )}
+      {!slip && hint && (
+        <p className="closedday" id="f-dayhint" role="status">
+          {hint}
+        </p>
       )}
     </>
   );
@@ -167,7 +184,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
         <input
           id="f-bookhow"
           dir={textDir(form.bookHow)}
-          maxLength={500}
+          maxLength={longest("bookHow")}
           value={form.bookHow}
           onChange={onField("bookHow")}
           placeholder={t("Where and when to book")}
@@ -198,7 +215,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
   );
 }
 
-/** Wishlist, booking and done. */
+/** The star, booking and done. */
 function StatusBoxes({ form, onField }: FieldProps) {
   const t = useT();
   return (
@@ -206,7 +223,7 @@ function StatusBoxes({ form, onField }: FieldProps) {
       <label>
         <input type="checkbox" id="f-must" checked={form.must} onChange={onField("must")} />
         <Icon n="star" size={18} />
-        {t("Wishlist")}
+        {pickName()}
       </label>
       <label>
         <input type="checkbox" id="f-book" checked={form.book} onChange={onField("book")} /> {t("Book ahead")}
@@ -233,9 +250,9 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
           {t("Sub-category")}
           <select id="f-sub" value={form.sub} onChange={onField("sub")}>
             <option value="">—</option>
-            {SUBS[form.cat].map(([key, name]) => (
+            {SUBS[form.cat].map(([key]) => (
               <option key={key} value={key}>
-                {t(name)}
+                {subName(form.cat, key)}
               </option>
             ))}
           </select>
@@ -258,7 +275,7 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
         <input
           id="f-addr"
           dir={textDir(form.address)}
-          maxLength={200}
+          maxLength={longest("address")}
           value={form.address}
           onChange={onField("address")}
           placeholder={TRIP.city ? t("Street and number, {city}", { city: tripCity() }) : t("Street and number, city")}
@@ -269,18 +286,30 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
         <textarea
           id="f-about"
           dir={textDir(form.about)}
-          maxLength={2000}
+          maxLength={longest("about")}
           value={form.about}
           onChange={onField("about")}
         />
       </label>
       <label>
         {isStay ? t("Dates and check-in") : t("Hours")}
-        <input id="f-hours" dir={textDir(form.hours)} maxLength={500} value={form.hours} onChange={onField("hours")} />
+        <input
+          id="f-hours"
+          dir={textDir(form.hours)}
+          maxLength={longest("hours")}
+          value={form.hours}
+          onChange={onField("hours")}
+        />
       </label>
       <label>
         {isStay ? t("Good to know") : t("Tips")}
-        <textarea id="f-tips" dir={textDir(form.tips)} maxLength={3000} value={form.tips} onChange={onField("tips")} />
+        <textarea
+          id="f-tips"
+          dir={textDir(form.tips)}
+          maxLength={longest("tips")}
+          value={form.tips}
+          onChange={onField("tips")}
+        />
       </label>
       <NotesField form={form} onField={onField} />
       <MainPhotoField img={img} photos={photos} />

@@ -8,7 +8,7 @@ import { Linked } from "./detail/Words";
 import { useBackStep } from "../lib/nav";
 import { useMayEdit } from "../lib/roster";
 import { useAsks, useUnsaved } from "../lib/unsaved";
-import { field, textDir, textLang, useT } from "../i18n";
+import { field, isOriginalIn, textDir, textLang, useT } from "../i18n";
 import { closePage, turnTo, usePage } from "./add/page";
 import { useFieldInView } from "./add/useFieldInView";
 import { useFocusBack } from "./add/useFocusBack";
@@ -58,12 +58,12 @@ function Brief({ text }: { text: string }) {
   endList();
   return <>{blocks}</>;
 }
-/** The links and bold words within one line. */
+/** The links (an address may hold brackets of its own) and bold words within one line. */
 function inline(line: string): ReactNode[] {
   const parts: ReactNode[] = [];
   const plain = (text: string) => <Linked key={parts.length} line={text} />;
   let last = 0;
-  for (const match of line.matchAll(/\[([^\]]+)\]\((https?:[^)\s]+)\)|\*\*([^*]+)\*\*/g)) {
+  for (const match of line.matchAll(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\)|\()+)\)|\*\*([^*]+)\*\*/g)) {
     const [all, label, url, bold] = match;
     if (match.index > last) parts.push(plain(line.slice(last, match.index)));
     if (label)
@@ -72,7 +72,7 @@ function inline(line: string): ReactNode[] {
           {label}
         </a>,
       );
-    else parts.push(<b key={parts.length}>{bold}</b>);
+    else parts.push(<b key={parts.length}>{inline(bold)}</b>);
     last = match.index + all.length;
   }
   if (last < line.length) parts.push(plain(line.slice(last)));
@@ -93,7 +93,13 @@ function BriefEditor({
 }) {
   const t = useT();
   const isTranslation = editing.lang !== "en";
+  const hasOriginal = useApp((s) => !isOriginalIn(s.brief, "text", editing.lang));
   useFieldInView();
+  const cancel = () => {
+    const close = () => setEditing(null);
+    if (editing.draft === editing.was) close();
+    else useApp.setState({ leaving: close }); // "Leave without saving?", as with the button at the top
+  };
   const save = (e: FormEvent) => {
     e.preventDefault();
     // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
@@ -105,7 +111,7 @@ function BriefEditor({
   };
   return (
     <form className="form fill" id="bf" onSubmit={save}>
-      {isTranslation && (
+      {isTranslation && hasOriginal && (
         <p className="small">{t("You’re editing the translation. The original text stays as it is.")}</p>
       )}
       <div className="lbl briefedit">
@@ -123,7 +129,7 @@ function BriefEditor({
         </span>
       </div>
       <div className="formbar">
-        <button type="button" className="btn" id="bc" onClick={() => setEditing(null)}>
+        <button type="button" className="btn" id="bc" onClick={cancel}>
           {t("Cancel")}
         </button>
         <button type="submit" className="btn primary">

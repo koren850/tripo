@@ -82,15 +82,16 @@ function stats(_req, { db, actor, now }) {
   const countOf = (field) => `COALESCE(SUM(json_extract(data, '$.${field}') = 1), 0)`;
   return answer({
     people: db.all(
-      `SELECT p.id, p.name, p.role, p.max_devices, COUNT(s.id) devices, MAX(s.last_seen) last_active
-       FROM people p LEFT JOIN sessions s ON s.person_id = p.id AND s.revoked_at IS NULL
+      `SELECT p.id, p.name, p.role, p.max_devices, COUNT(s.id) - COUNT(s.revoked_at) devices, MAX(s.last_seen) last_active
+       FROM people p LEFT JOIN sessions s ON s.person_id = p.id
        WHERE p.revoked_at IS NULL
        GROUP BY p.id ORDER BY p.created_at, p.id`,
     ),
     edits: db.all(
-      `SELECT who_id, who, COUNT(*) changes, SUM(action = 'create') added, SUM(action = 'delete') deleted, MAX(at) last
+      `SELECT who_id, who, COUNT(*) changes, 
+         SUM(col = 'places' AND action = 'create') added, SUM(col = 'places' AND action = 'delete') deleted, MAX(at) last
        FROM activity
-       WHERE col IN ('places', 'trip', 'i18n') AND action != 'import'
+       WHERE col != 'people' AND action != 'import'
        GROUP BY COALESCE(who_id, who) ORDER BY changes DESC`,
     ),
     places: one(

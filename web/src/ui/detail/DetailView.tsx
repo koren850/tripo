@@ -8,7 +8,6 @@ import {
   forWho,
   byAssistant,
   isStay,
-  linksOf,
   niceDate,
   safeUrl,
   stayLabel,
@@ -19,6 +18,7 @@ import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
 import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
+import { pickName } from "../../lib/picks";
 import { tripTitle } from "../../lib/trip";
 import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -31,10 +31,11 @@ import { listTitle } from "../list/title";
 import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
 import { Gallery } from "./Gallery";
+import { ClosedThatDay, PlanDay } from "./PlanDay";
 import { Names } from "./Names";
 import { Notes } from "./Notes";
 import { HoursBlock, OpenNow } from "./Open";
-import { Address, EditRow, ReviewsLink, TextBlock } from "./parts";
+import { Address, EditRow, Links, ReviewsLink, TextBlock } from "./parts";
 import { RatingCrowd } from "./RatingCrowd";
 import { StayBody } from "./StayBody";
 import { Words } from "./Words";
@@ -122,16 +123,17 @@ export function DetailBody() {
   if (isStay(p)) return <StayBody id={id} p={p} />;
   const distance = fromText(t, p, from);
   const name = field(p, "name");
+  const sub = subName(p.cat, p.sub); // ("" also for one that the trip no longer has)
   const suits = group ? namesOf(forWho(p)) : [];
   const day = isDate(p.day) ? p.day : "";
   const planned = [day && longDay(day), p.time].filter(Boolean).join(", ");
   return (
     <>
       <h2 className={`dtitle${name.length > 60 ? " long" : ""}`}>{name}</h2>
-      {p.short && <p className="dshort">{field(p, "short")}</p>}
+      {field(p, "short") && <p className="dshort">{field(p, "short")}</p>}
       <div className="meta what">
         <CatDot c={p.cat} />
-        {p.sub && <span className="dotted">{subName(p.cat, p.sub)}</span>}
+        {sub && <span className="dotted">{sub}</span>}
         {distance && <span className="dotted">{distance}</span>}
       </div>
       <OpenNow p={p} />
@@ -145,11 +147,11 @@ export function DetailBody() {
           <Icon n="calendar" size={16} /> <span>{planned}</span>
         </button>
       )}
-      {p.bookRef && !(p.book && p.booked) && (
-        <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>
-      )}
+      <ClosedThatDay p={p} />
+      {p.bookRef && !p.booked && <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <Actions id={id} p={p} name={name} />
       <WhoWants id={id} />
+      {canEdit && !p.done && <PlanDay key={`plan ${id}`} id={id} p={p} />}
       {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
           <b>{p.status === "closed" ? t("Closed") : t("Check before you go")}:</b>{" "}
@@ -176,20 +178,20 @@ export function DetailBody() {
         )}
         {p.must && !canEdit && (
           <span className="badge b-must">
-            <Icon n="star" size={12} solid /> {t("Wishlist")}
+            <Icon n="star" size={12} solid /> {pickName()}
           </span>
         )}
         <AssistantBadge p={p} />
       </div>
-      {p.book && (p.booked || !p.done) && <Booking id={id} p={p} canEdit={canEdit} />}
+      <Booking id={id} p={p} canEdit={canEdit} />
       <HoursBlock p={p} />
       <Facts p={p} />
       <RatingCrowd p={p} />
       <VegLine p={p} />
-      {p.tips && <TextBlock title={t("Tips")} text={field(p, "tips")} />}
+      {field(p, "tips") && <TextBlock title={t("Tips")} text={field(p, "tips")} />}
       <Notes key={`notes ${id}`} id={id} p={p} />
-      {p.about && <TextBlock title={t("About")} text={field(p, "about")} />}
-      {p.why && (
+      {field(p, "about") && <TextBlock title={t("About")} text={field(p, "about")} />}
+      {field(p, "why") && (
         <TextBlock title={t("Why go")} text={field(p, "why")}>
           {assistant && byAssistant(p) && p.whyFrom && (
             <p className="small">{t("Found via: {src}", { src: field(p, "whyFrom") })}</p>
@@ -200,21 +202,26 @@ export function DetailBody() {
       <Links p={p} />
       <Keywords p={p} />
       <Sources p={p} />
-      <EditRow id={id} p={p} />
+      <EditRow key={`edit ${id}`} id={id} p={p} />
     </>
   );
 }
 
-/** A place to book ahead: how, where, and whether it is done. */
+/** A place to book ahead: how, where, and whether it is done. For one that isn't, only what is known about booking it. */
 function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean }) {
   const t = useT();
   const bookUrl = safeUrl(p.bookUrl);
+  const isAsked = p.booked || (p.book && !p.done);
+  if (!isAsked && (p.book || (!bookUrl && !field(p, "bookHow")))) return null;
   return (
     <div className={`bookbox${p.booked ? " ok" : ""}`}>
       <h3>
-        <Icon n={p.booked ? "check" : "calendar"} size={18} /> {p.booked ? t("Booked") : t("Book before we go")}
+        <Icon n={p.booked ? "check" : "calendar"} size={18} />{" "}
+        {p.booked ? t("Booked") : isAsked ? t("Book before we go") : t("How to book")}
       </h3>
-      {p.bookHow && <Words text={field(p, "bookHow")} />}
+      {/* (once it is booked, "Call the day before" would read like something still to do) */}
+      {p.booked && field(p, "bookHow") && <p className="small">{t("How to book")}</p>}
+      {field(p, "bookHow") && <Words text={field(p, "bookHow")} />}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">
         {bookUrl && (
@@ -222,7 +229,7 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
             {t("Book online")} ↗
           </a>
         )}
-        {canEdit && (
+        {canEdit && isAsked && (
           <button
             className={`btn${p.booked ? "" : " primary"}`}
             id="tBooked"
@@ -249,25 +256,6 @@ function VegLine({ p }: { p: Place }) {
   return (
     <div className={`vegline v-${p.veg}`}>
       <Icon n="leaf" size={16} /> <span>{text()}</span>
-    </div>
-  );
-}
-
-/** The place's links, each opening in a new tab. */
-function Links({ p }: { p: Place }) {
-  const t = useT();
-  const links = linksOf(p);
-  if (!links.length) return null;
-  return (
-    <div className="block">
-      <h3>{t("Links")}</h3>
-      <div className="reels">
-        {links.map((link, i) => (
-          <a key={i} href={link.url} target="_blank" rel="noopener noreferrer">
-            <bdi>{link.title}</bdi> ↗
-          </a>
-        ))}
-      </div>
     </div>
   );
 }

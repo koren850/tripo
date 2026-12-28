@@ -27,7 +27,9 @@ test("from a new install to a trip, and back in", async () => {
       automaticPresenceSimulation: true,
     },
   });
-  await page.goto(`${BASE}/setup`);
+  // whoever opens the address without /setup is led there, as long as nobody runs the site
+  await page.goto(BASE);
+  await page.locator('#unclaimed a[href="/setup"]').click();
   // the secret is what a new site needs, so it comes first; the passkey is the quiet choice below it
   const heading = page.locator("h1");
   await page.locator("#secret").waitFor();
@@ -50,6 +52,11 @@ test("from a new install to a trip, and back in", async () => {
   await first.waitFor(); // it says the right thing from the moment it is there, also when the list of trips comes late (below)
   assert.equal(await first.innerText(), "Make your first trip");
   assert.ok((await page.locator("#first").isVisible()) && !(await page.locator("#new").isVisible()));
+  const stranger = await (await browser.newContext()).newPage();
+  await stranger.goto(BASE);
+  await stranger.locator(".features").waitFor();
+  await stranger.waitForLoadState("networkidle");
+  assert.equal(await stranger.locator("#unclaimed").count(), 0, "after that the home page says nothing of it");
   await first.click();
   await page.getByRole("heading", { name: "Where to?" }).waitFor();
   // the small form, for when the app doesn't open

@@ -38,7 +38,7 @@ text for it. `message` is plain English for developers and assistants. `current`
 | 403 | `forbidden` | This person may not do this |
 | 404 | `not_found` | It doesn't exist, or a stranger asks. **The app takes this answer from `GET docs` as the end of the trip on that phone, so the server must never give it for a trip that exists** |
 | 409 | `exists` | There is one already |
-| 409 | `conflict` | Someone else changed the same text. `current: {data, version, seq}` is what is there now |
+| 409 | `conflict` | Someone else changed the same text, or the same person on another device or tab. `current: {data, version, seq}` is what is there now |
 | 410 | `trip_deleted` | The trip was deleted. The phone removes its copy |
 | 413 | `too_large` | A document, photo or request is too big |
 | 429 | `rate_limited` | Too many requests or wrong guesses. [The limits](CONTRACTS.md#limits) |
@@ -63,7 +63,7 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `POST /api/code` | anyone | `{code}` from *Add a phone* → `{id, slug}` and the session. 401 for a wrong code; 403 `forbidden` when the person has no device left ([the code is used up then](CONTRACTS.md#add-a-phone)). Installed iPhone apps need it, because a link opens in the browser and not in them |
 | `POST /api/passkey/options` | anyone | The challenge for signing in with only a passkey. The same for everyone |
 | `POST /api/passkey` | anyone | `{response, host?}` → `{id, slug}`, or `{host: true}`, and the session. With `host: true` only the host's passkey will do: 403 for a trip's |
-| `GET /api/host` | any host session | `{log, fresh}`: the newest 50 rows of the host's log, as in `GET /api/host/log`. Or `{passkey: "create"}` or `{passkey: "confirm"}`, plus `fresh`, when that must come first |
+| `GET /api/host` | any host session | `{log, fresh}`: the newest 50 rows of the host's log, as in `GET /api/host/log`. Or `{passkey: "create"}` or `{passkey: "confirm"}`, plus `fresh`, when that must come first. As long as nobody has made the first passkey, the 401 has the message `setup` |
 | `DELETE /api/host` | any host session | Sign out. Ends the host's visits in all trips, on every device |
 | `POST /api/host/passkeys/options` | any host session | `{purpose: "create"}` or `{purpose: "confirm"}` → what the browser needs |
 | `POST /api/host/passkeys` | after the setup secret, or fresh | `{response, label?}` → `{ok, id}` |
@@ -74,6 +74,8 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `DELETE /api/host/sessions/:id` | host | Signs one of the host's other devices out → `{ok, signedOut}`. Ends the host's visits in all trips |
 | `DELETE /api/host/sessions` | host | The same for all others |
 | `GET /api/host/log` | host | `?kind=access` or `trips`, `trip=<id>`, `q`, `before=<id of a row>` → `{log: [{id, at, action, detail, trip_id}], more}`: 50 rows, the newest first |
+| `GET /api/host/activity` | host | `?kind=trips`, `trip=<id>`, `q`, `before=<more>` → `{rows, more, silent, left}`: 50 lines, the newest first, [asked of the trips at that moment](CONTRACTS.md#what-the-host-sees-of-all-trips). A row of a trip's history is `{id, at, who_id, who, action, col, doc_id, name, trip_id}`; one of the host's log is as in `GET /api/host/log`, and left out with `kind=trips`. `more`: for `before`, or `null`. `silent`: trips that didn't answer. `left`: trips not asked, because 40 others were used more lately |
+| `GET /api/host/people` | host | `?q=<name>`, `after=<next>` → `{people, next, silent}`: who has every word of `q` in their name, in 40 trips at a time. Each as in `GET /api/trips/:id`, with `trip_id`. `next`: ask again with it, or `null` |
 | `GET /api/host/overview` | host | `{trips: {<id>: numbers}, waiting, passkeys, devices}`. [The numbers](CONTRACTS.md#what-the-host-sees-of-all-trips) of all trips. `waiting`: how many trips are still to be asked; ask again while it isn't 0 |
 | `GET /api/trips/:id` | host | `{trip, addresses, numbers, people: [{id, name, role, devices, active_at, passkey, will_own}]}`. `addresses`: old ones that still lead to it. `will_own`: becomes an owner by creating a passkey. `people` is `null` for a deleted trip, and when the trip can't be reached: then `numbers` are the last known ones |
 | `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at, city, start, end, color, preset, local}]}`. From `city` on: as the trip last said it ([the numbers](CONTRACTS.md#what-the-host-sees-of-all-trips)) |
@@ -108,7 +110,9 @@ the passkey was checked in the last five minutes.
 | `PUT doc/:col/:id` | as in [Roles](CONTRACTS.md#roles) | `doc` | Replaces a document. With `If-None-Match: *` it only creates (409 `exists`) |
 | `PATCH doc/:col/:id` | the same | `doc` | Changes only [what is sent](CONTRACTS.md#what-a-patch-can-say) |
 | `DELETE doc/:col/:id` | the same | `doc` | |
-| `POST restore` | who may write that document | `restore` | `{entry}`, the `id` of a row of the history: writes the version in that row again. 404 when the row has none (`restorable: false`). For a deleted place: an owner |
+| `POST restore` | who may write that document | `restore` | `{entry}`, the `id` of a row of the history: writes the version in that row again. 404 when the row has none (`restorable: false`). For a deleted place: an owner, or an editor who added and deleted it |
+| `GET undo?hours&who` | owner | `undo` | What [undoing many changes](CONTRACTS.md#undoing-many-changes) would do: those of the last `hours` (1 to 720) by the person `who`, or without it by everyone. [The answer](#answers) |
+| `POST undo` | owner | `undo` | `{who?, after, to}`, as `GET undo` gave them: does it, all or nothing. What was changed after `to` stays |
 | `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted`, `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only. [A row](#answers) |
 
 For `PUT`, `PATCH` and `DELETE`:
@@ -169,6 +173,8 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 | Route | Who | File | What |
 |---|---|---|---|
 | `PUT slug` | owner | `slug` | `{slug}` → `{slug}`: the trip's [page address](CONTRACTS.md#page-address) |
+| `POST status` | owner, fresh | `status` | `{status: "archived"}` or `{status: "active"}` → `{ok, status}`: archives the trip, or opens it again. Works in an archived trip. 403 `read_only` while an import is running |
+| `GET attention` | owner | `attention` | What needs the owner, for the top of the settings. [The answer](#answers) |
 | `GET stats` | owner | `admin` | Counts for *Stats and storage*, with `bytes` and `limit`. [The answer](#answers) |
 | `GET admin/strings?lang` | owner | `admin` | `{lang, name, strings}`: a language of the trip. All English texts are in the file `/i18n-keys.json` |
 | `POST admin/strings` | owner | `admin` | `{lang, name?, strings}`: adds a language, or changes texts of one. `""` removes a text |
@@ -228,10 +234,30 @@ An owner gets everyone, also assistants and removed people, with more fields:
  { id: "<id>", person_id: null, role: "member", created_at: 1790000000000, expires_at: 1790600000000, max_uses: 20, uses: 4 }]   // the group link
 ```
 
+**`GET undo`**
+```js
+{ after: 380, to: 412,                             // the rows of the history it is about: after the first, up to the second
+  changed: 3, deleted: 9, added: 1,                // how many get an earlier version, come back, go away
+  stay: 2,                                         // changed later by someone else, or the version from before is gone
+  stays: [{ col: "places", id: "tile-museum", name: "Tile Museum" }] }   // up to 5 of those
+```
+`POST undo` gives the same with `ok`. Its `after` and `to` are the rows it wrote: sent back with your own id as `who`,
+they undo the undoing. With more than 20 documents the open apps hear only of the last, and fetch the others because of the gap in `seq`.
+
+**`GET attention`**
+```js
+{ outside: [{ id, name }],        // no device signed in, no passkey, and no invitation that works
+  late: [{ id, name }],           // was to become an owner, and made no passkey in time
+  refused: [{ id, name }],        // a new device was refused in the last 7 days, and they still have as many as they may
+  deleted: [{ id, name, n }],     // someone else deleted 5 or more places in the last 3 days that are still gone
+  onePasskey: true,               // the trip's owners have one passkey in all
+  bytes, limit }
+```
+
 **`GET stats`**
 ```js
-{ people: [{ id, name, role, max_devices, devices, last_active }],      // devices: how many. Without removed people
-  edits: [{ who_id, who, changes, added, deleted, last }],              // per person, the most changes first
+{ people: [{ id, name, role, max_devices, devices, last_active }],      // devices: how many. last_active: also on one signed out since. Without removed people
+  edits: [{ who_id, who, changes, added, deleted, last }],              // per person, the most changes first; wishes count too. added, deleted: places
   places: { total, done, must, booked, to_book, assistant, photos },    // numbers, without stays. assistant: added by one
   cats: [{ cat, n, done }],
   days: [{ day: "2027-05-14", changes, signins, blocked }],             // the last 14 days (UTC). Days without a row are missing

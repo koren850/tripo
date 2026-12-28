@@ -11,7 +11,7 @@ import { own } from "../../lib/own";
 import { focusLost } from "../people/focus";
 import { Wrong } from "../people/ui";
 import { count } from "./numbers";
-import { useAskBeforeLeaving } from "./save";
+import { useAskBeforeLeaving, whyNotSaved } from "./save";
 import { SaveBar } from "./SaveBar";
 
 /** The most texts that are shown at once. (The line under them says this number too.) */
@@ -240,7 +240,7 @@ export function Languages() {
       setData((d) => d && { ...d, strings: { ...d.strings, ...sent } });
       setEdits((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== sent[k])));
     } catch (e: any) {
-      setErr(e.message || t("That didn’t work. Try again."));
+      setErr(whyNotSaved(e));
     } finally {
       setBusy(false);
     }
@@ -253,7 +253,12 @@ export function Languages() {
       await people.saveStrings(newCode, {}, newName);
       toast(t("Added {name}", { name: newName }));
       return true;
-    } catch {
+    } catch (e: any) {
+      setErr(
+        e.code === "invalid_argument"
+          ? t("Use a language code like de or pt-BR, and its name in that language.")
+          : whyNotSaved(e),
+      );
       return false;
     } finally {
       setBusy(false);
@@ -264,9 +269,7 @@ export function Languages() {
       <LanguageList
         problem={err}
         busy={busy}
-        onAdd={async (newCode, newName) => {
-          if (!(await add(newCode, newName))) setErr(t("That didn’t work. Try again."));
-        }}
+        onAdd={add}
         onOther={() => setAt("other")}
         onEdit={(of) => {
           setLang(of);
@@ -289,7 +292,7 @@ export function Languages() {
             setAt("texts"); // there is nothing in it yet
             setCode("");
             setName("");
-          } else setErr(t("Use a language code like de or pt-BR, and its name in that language."));
+          }
         }}
         onCancel={() => {
           setCode("");

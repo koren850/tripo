@@ -46,7 +46,14 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed
   const api = peopleApi(tripId);
   const { busy, problem, run } = useWork();
   const online = useApp((s) => s.onlineDevices);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => useApp.getState().personAsked === p.id);
+  const head = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (useApp.getState().personAsked !== p.id) return;
+    useApp.setState({ personAsked: null }); // once
+    head.current?.focus({ preventScroll: true });
+    head.current?.scrollIntoView({ block: "center" });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [ask, setAsk] = useState<Ask>(null);
   const [inviteDays, setInviteDays] = useState<number>(LIMITS.inviteDays.default);
   const onlineNow = (p.devices || []).filter((device) => online.includes(device.id)).length;
@@ -86,6 +93,7 @@ export function PersonRow({ tripId, p, mine, session, otherOwner, stays, changed
       <button
         type="button"
         className="phead"
+        ref={head}
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
@@ -324,7 +332,7 @@ function Access({
   return (
     <>
       <h3>{t("Access")}</h3>
-      <div className="pfields">
+      <div className="pfields rolefirst">
         <Pick
           id={`role-${p.id}`}
           label={t("What they can do")}

@@ -19,8 +19,13 @@ if (tool === "--batch") {
   let fail = 0;
   for (const job of JSON.parse(readFileSync(arg, "utf8"))) {
     try {
-      await call(job.tool, job.args);
-      ok++;
+      const result = await call(job.tool, job.args);
+      if (result?.failed) {
+        // upsert_places saves each place on its own: some can be refused while the call worked
+        fail++;
+        for (const { item, id, ok: isSaved, error } of result.results)
+          if (!isSaved) console.error(`${job.tool} ${id ?? `item ${item}`}: ${error}`);
+      } else ok++;
     } catch (e) {
       fail++;
       console.error(e.message);

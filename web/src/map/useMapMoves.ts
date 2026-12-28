@@ -93,10 +93,10 @@ const BUTTONS = 84;
  *  open day: where one sleeps that night, which may be another town than today's. */
 function showAll(map: L.Map, rows: Row[], places: Map<string, Place>, homeId: string | null) {
   useFurtherAway.setState({ ids: [] });
-  const { filters, meId } = useApp.getState();
+  const { filters, meId, q } = useApp.getState();
   const pins = rows.flatMap(([, place]) => (hasPos(place) ? [pinAt(place)] : []));
   if (!pins.length) return;
-  if (filters.day) {
+  if (filters.day && !q) {
     const night = places.get(stayOn(places, meId, filters.day) || "");
     if (hasPos(night)) pins.push(pinAt(night));
   } else if (hasStart()) pins.push(pinAt(HOME));

@@ -104,8 +104,9 @@ const hours = async () => (await get(t, "places", "sample-1")).data.hours;
 const button = (/** @type {number} */ n) =>
   A.p.evaluate((n) => document.querySelectorAll(".arow")[n].querySelector(".btn")?.getAttribute("aria-label") || "", n);
 ok(
-  "the current version has no button, and says so",
-  (await A.until(() => /Current version/.test(document.querySelector(".arow").textContent))) && !(await button(0)),
+  "the newest change can be undone, with a button that says of what and when",
+  /^Undo this change: .+, .+\d\d:\d\d$/.test(await button(0)),
+  await button(0),
 );
 ok(
   "the button of an earlier version says of what and when",
@@ -117,6 +118,13 @@ ok("an earlier version comes back", await until(async () => (await hours()) === 
 await A.says("#undo", "Restored");
 await A.click("#undoBtn");
 ok("Undo puts the version from before back", await until(async () => (await hours()) === "second"));
+must(await t.api(t.owner, "PATCH", "doc/places/sample-1", { hours: "a mistake" }));
+await A.says(".arow", "a mistake");
+await A.click(".arow .btn");
+ok(
+  "“Undo this change” on the newest one brings the version before it back",
+  await until(async () => (await hours()) === "second"),
+);
 
 // settings: the form and the raw ones; bad values are refused with the reason
 await tab("trip");
@@ -268,12 +276,11 @@ ok("then it has one", await A.has("#slugSave"));
 await A.p.fill("#slug", t.slug);
 ok("and none when it is the old one again", await A.gone("#slugSave"));
 
-// an owner who isn't the host is told whom to ask, in place of a row that leads nowhere
-await A.click("#back");
-await A.has("#at-trip");
+// an owner who isn't the host can archive, and is told whom to ask to delete
+await tab("danger");
 ok(
-  "no row “Archive or delete” for an owner who isn't the host",
-  (await A.says("#askHost", "this site’s admin")) && !(await A.count(".rows #at-danger")),
+  "an owner who isn't the host can archive the trip, not delete it",
+  (await A.has("#archiveBtn")) && (await A.says("#askHost", "this site’s admin")) && !(await A.count("#deleteBtn")),
 );
 
 // two people change the same setting at once: nothing is overwritten unseen
@@ -314,6 +321,8 @@ await A.p.unroute("**/api/doc/trip/config");
 await A.p.fill("#tripSettings input", "Mine again");
 await A.p.locator("#tripSettings input").nth(1).fill("My typed place");
 must(await t.api(t.owner, "PATCH", "doc/trip/config", { title: "Theirs" }));
+const size = A.p.viewportSize();
+await A.p.setViewportSize({ ...size, height: 700 }); // (a lower phone: the box doesn't fit without scrolling)
 await A.click("#tripSave");
 ok(
   "the same setting: both are shown, and nothing is saved",
@@ -322,6 +331,14 @@ ok(
     (await config()).title === "Theirs",
   await A.text(".clash"),
 );
+ok(
+  "and both answers are in sight, above the bar with Save",
+  await A.until(() => {
+    const bar = document.querySelector(".savebar").getBoundingClientRect();
+    return [...document.querySelectorAll(".clash button")].every((x) => x.getBoundingClientRect().bottom <= bar.top);
+  }),
+);
+await A.p.setViewportSize(size);
 await A.clickText(".clash button", /Take theirs/);
 ok(
   "taking theirs fills the form with it, and keeps what else was typed",

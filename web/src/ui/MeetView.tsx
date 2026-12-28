@@ -167,8 +167,10 @@ function usePoint() {
   /** Chosen, or not after all: then the point stays the one it was. */
   const picked = (at?: At) => {
     setPicking(false);
-    if (at) setPoint(at);
-    setHow(at || point ? "map" : "");
+    if (at) {
+      setPoint(at);
+      setHow("map");
+    } else if (!point) setHow("");
     useApp.setState({ snap: 2 });
   };
   return { point, how, picking, fromPosition, fromMap, picked };

@@ -408,6 +408,47 @@ await H.click(".step .back");
 ok("and Back at the top leads to where one came from", await H.has(".adminnav"));
 await H.p.goto(`${BASE}/#host/trip/no-such-trip`);
 ok("a trip that isn't there is said to be gone", await H.says("h1", "There is no such trip"));
+// a trip without an owner, looked after on the admin's page about it
+const lost = must(await (await freshHost()).post("/api/trips", { name: "Without an owner", owner: "Vera" }));
+must(await host.post(`/api/trips/${lost.id}/visit`, {}));
+for (const { id } of must(await host.get(`/t/${lost.id}/api/invites`)))
+  must(await host.call("DELETE", `/t/${lost.id}/api/invites/${id}`));
+await H.p.goto(`${BASE}/#host`);
+await H.p.reload();
+await H.has(".loglines li");
+await H.p.goto(`${BASE}/#host/trip/${lost.id}`);
+ok("a trip that nobody can manage says so on its page", await H.has(".matters .m-noOwner"));
+await H.clickText(".tmenu button", /^Let the owner back in/);
+await H.clickText(".pdialog button", /Make the invitation/);
+await H.clickText(".pdialog .linkbox button", /^Close$/);
+ok("and no longer, once an invitation waits for the owner", await H.gone(".matters .m-noOwner"));
+await H.clickText(".tmenu button", /^Archive/);
+await H.clickText(".tmenu button", /active again/);
+await H.p.goto(`${BASE}/#host`);
+ok("what the admin just did is among what happened lately", await H.says(".loglines", "Trip archived"));
+// an answer about the trips that was slower than a later one
+await H.p.goto(`${BASE}/#trips`);
+await H.has(`.others ${card(lost.id)}`);
+let asked = 0;
+let late = false; // the slow answer has come
+await H.ctx.route("**/api/trips", async (r) => {
+  if (r.request().method() !== "GET") return r.continue();
+  const response = await r.fetch();
+  const isFirst = !asked++;
+  if (isFirst) await until(() => asked > 1);
+  if (isFirst) await sleep(1500);
+  await r.fulfill({ response });
+  if (isFirst) late = true;
+});
+await H.p.evaluate(() => dispatchEvent(new Event("online"))); // (every list is asked for again then)
+await until(() => asked === 1);
+await H.click(`${card(lost.id)} .tmore`);
+await H.clickText(".tmenu button", /^Archive/);
+await until(() => late);
+await sleep(500);
+ok("an older list of the trips doesn't take the place of a newer one", await H.has(`.tfold ${card(lost.id)}`, 1000));
+await H.ctx.unroute("**/api/trips");
+must(await (await freshHost()).call("DELETE", `/api/trips/${lost.id}`));
 await H.p.goto(`${BASE}/#host/log`);
 await H.has(".loglines li");
 await H.clickText(".adminseg button", /^Access/);
@@ -785,7 +826,13 @@ ok(
 /* ---------- a copy that stops half-way ---------- */
 const importStep = (r, step) => (r.request().postData() || "").includes(`"step":"${step}"`);
 let stopped = 0;
-await H.ctx.route("**/api/import", (r) => (importStep(r, "finish") ? (stopped++, r.abort()) : r.continue()));
+let bar = 0; // how high the bar with the progress is, on the way
+await H.ctx.route("**/api/import", async (r) => {
+  if (!importStep(r, "finish")) return r.continue();
+  bar ||= await H.p.evaluate(() => document.querySelector("progress")?.getBoundingClientRect().height || 0);
+  stopped++;
+  await r.abort();
+});
 await H.p.goto(`${BASE}/#copy/${at.id}`);
 await H.p.reload();
 await H.has(".choices");
@@ -794,6 +841,7 @@ await H.clickText(".step .btn.big", /Copy the trip/);
 await H.has(".pkcard", 40_000);
 await H.clickText(".pkcard button", /Create my passkey/);
 await until(() => stopped, 60_000);
+ok("a bar shows how far the copy is", bar > 0, String(bar));
 H.p.once("dialog", (x) => x.accept().catch(() => {}));
 await H.p.goto("about:blank");
 await H.ctx.unroute("**/api/import"); // the phone closes the page
@@ -954,7 +1002,44 @@ ok(
   "before the host's passkey is removed it says that the other devices are signed out",
   await H.says(".people .rollbox", "Your other devices are signed out as admin."),
 );
+await H.ctx.route("**/api/host/sessions", (r) =>
+  r.fulfill({ json: { sessions: [signedIn("a", true), ...(away ? [] : [signedIn("b", false)])] } }),
+);
+away = false;
+await H.p.reload();
+await H.has("#hostDevices button");
+await H.ctx.route("**/api/host/passkeys/a", (r) => {
+  away = true; // (the server signs the other devices out)
+  return r.fulfill({ json: { ok: true } });
+});
+await H.click("#passkey-a");
+await H.clickText(".people .rollbox button", /^Remove it$/);
+ok(
+  "and then they are gone from the list of devices",
+  (await until(() => away)) && (await H.gone("#hostDevices button")),
+);
+await H.ctx.unroute("**/api/host/passkeys/a");
+await H.ctx.unroute("**/api/host/sessions");
 await H.ctx.unroute("**/api/host/passkeys");
+
+// The admin signs in where a code is asked for.
+await freshHost();
+await H.p.reload();
+await H.click("#addPasskey");
+await H.clickText(".people .rollbox button", /Create the passkey/);
+await H.until(() => document.querySelectorAll('[id^="passkey-"]').length === 2);
+const [hostKey] = await H.keys();
+const K = await keyDevice("the host's laptop", { model: "Desktop Chrome" });
+await K.bring(hostKey);
+await K.p.goto(`${BASE}/#join`);
+await K.clickText(".getin button", /Sign in with my passkey/);
+ok("signed in with the passkey at “Enter a code”, the trips are shown", await K.has(`${card(one.id)}`));
+// (this device is in none of the trips: only the admin is signed in on it)
+await K.p.goto(`${BASE}/${one.slug}/`);
+ok("at the address of a trip they aren't in, the admin can open it", await K.has("#openAsHost"));
+await K.click("#openAsHost");
+ok("and it opens", (await K.has("#scroll .card[data-id]")) && K.p.url().includes(`/${one.slug}/`), K.p.url());
+await K.ctx.close();
 
 /* ---------- the owner: export, import key, import ---------- */
 const A = await keyDevice("anna", { model: "Desktop Chrome", acceptDownloads: true });
@@ -1163,7 +1248,7 @@ await H.toList();
 const emptyAt = (await call(H, "GET", `/api/at/${path(H).split("/")[1]}`)).body;
 await H.p.goto(`${BASE}/${path(H).split("/")[1]}/#settings`);
 ok(
-  "the host finds “Archive or delete” in the settings, and is asked once before it archives",
+  "“Archive or delete” is in the settings, and it is asked once before it archives",
   (await H.has(".rows #at-danger")) &&
     (await H.click("#at-danger"), await H.click("#archiveBtn"), await H.says(".admin .rollbox", "nobody can change")),
 );

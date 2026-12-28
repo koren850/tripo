@@ -107,7 +107,20 @@ export function setLang(db, id, lang) {
   else db.run("UPDATE people SET lang = ? WHERE id = ?", lang, id);
 }
 
-const NAME = /^[\p{L}\p{M}\p{N} .'’-]{1,40}$/u; // \p{M}: combining marks (Hindi, Thai, Vietnamese…)
+// \p{M}: combining marks (Hindi, Thai, Vietnamese…). ׳ and ״: the geresh and gershayim of Hebrew. Then emoji.
+// \u200c and \u200d: the joiners, which Persian and many Indian names are written with, and which hold some emoji together.
+const NAME = new RegExp(
+  [
+    "^[\\p{L}\\p{M}\\p{N} .&'’\\u05f3\\u05f4\\u200c\\u200d",
+    "\\p{Extended_Pictographic}\\p{Emoji_Modifier}\\p{Regional_Indicator}\\ufe0f-]{1,40}$",
+  ].join(""),
+  "u",
+);
+/** Joiners that join nothing: nobody sees them, so they don't stay in a name. */
+const LOOSE_JOINERS =
+  /(?<![\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])[\u200c\u200d]+|[\u200c\u200d]+(?![\p{L}\p{M}\p{Extended_Pictographic}])/gu;
+/** A name as it is compared: two that look the same are the same. */
+const asSeen = (name) => name.replace(/[\u200c\u200d\ufe0f]/g, "").toLowerCase();
 const RESERVED = ["import", "host", "assistant", "claude"]; // the history uses these for others than people
 /**
  * The name to store, or why not.
@@ -125,11 +138,11 @@ export function checkName(db, name, { role, except } = {}) {
  * @returns {{name: string} | Failure}
  */
 export function tidyName(name, role) {
-  const tidy = typeof name === "string" ? name.normalize("NFC").trim().replace(/ +/g, " ") : "";
+  const tidy =
+    typeof name === "string" ? name.normalize("NFC").replace(LOOSE_JOINERS, "").trim().replace(/ +/g, " ") : "";
   if (!NAME.test(tidy) || !/[\p{L}\p{N}]/u.test(tidy))
-    return fail("invalid_field", "name: 1 to 40 letters, numbers, spaces or . ' -");
-  if (role !== "assistant" && RESERVED.includes(tidy.toLowerCase()))
-    return fail("invalid_field", "name: choose another one");
+    return fail("invalid_field", "name: 1 to 40 letters, numbers, emoji, spaces or . & ' -");
+  if (role !== "assistant" && RESERVED.includes(asSeen(tidy))) return fail("invalid_field", "name: choose another one");
   return { name: tidy };
 }
 /**
@@ -137,7 +150,7 @@ export function tidyName(name, role) {
  * @param {DB} db @param {string} name @param {string} [except] not this person
  */
 const isNameTaken = (db, name, except) =>
-  everyone(db).some((p) => !p.revoked_at && p.id !== except && p.name.toLowerCase() === name.toLowerCase());
+  everyone(db).some((p) => !p.revoked_at && p.id !== except && asSeen(p.name) === asSeen(name));
 
 /** What is wrong with these settings of a person, or null. */
 function badSettings(lang, maxDevices) {

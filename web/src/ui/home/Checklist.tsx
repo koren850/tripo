@@ -1,9 +1,10 @@
 // The first steps of a new trip, on top of its list for the owner who made it on this phone: where it goes (when that was
-// left open), a stay, three places, the others, the map for offline use. Each ticks itself off; it goes away when all are done or the person closes it.
+// left open), a stay, three places, one of them on a day (when the trip has dates), the others, the map for offline use. Each ticks itself off; it goes away when all are done or the person closes it.
 import { useEffect, useState } from "react";
 import { local } from "../../data/here";
 import { rawTripConfig } from "../../data/sync";
 import { prefs, useApp } from "../../data/store";
+import { isDate } from "../../lib/days";
 import { isStay } from "../../lib/places";
 import { useSavedMap } from "../../map/savedMapState";
 import { t as tt, useT } from "../../i18n";
@@ -38,6 +39,7 @@ export function Checklist() {
   useEffect(() => prefs.hintOff(), []);
   const list = [...places.values()];
   const spots = list.filter((p) => !isStay(p)).length;
+  const first = useApp((s) => (isDate(s.trip.start) ? s.trip.start : ""));
   const s = useApp.getState();
   const off = () => {
     local.set("start", "0");
@@ -53,6 +55,15 @@ export function Checklist() {
       spots && spots < 3 ? t("Add three places ({n} so far)", { n: spots }) : t("Add three places"),
       () => s.openForm(null),
     ],
+    ...(first
+      ? [
+          [
+            list.some((p) => !isStay(p) && !!p.day),
+            t("Put a place on a day"),
+            () => (spots ? s.openDay(first) : s.openForm(null)),
+          ] as [boolean, string, () => void],
+        ]
+      : []),
     [others || invited, t("Invite the others"), () => s.openPeople()],
     ...(area && "caches" in window
       ? [[saved, t("Save the map on this device"), () => s.openAdmin("area", "list")] as [boolean, string, () => void]]

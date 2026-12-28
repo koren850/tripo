@@ -39,3 +39,23 @@ test("cake and cakes find the same, equally well", () => {
   assert.equal(score(place("cake"), parseQuery("cakes")), 6);
   for (const typed of ["cake", "cakes"]) assert.ok(score(place("pastry"), parseQuery(typed)) > 0, typed);
 });
+test("letters: found however they are typed, with or without their marks", () => {
+  for (const [name, typed] of [
+    ["Łódź", "lodz"],
+    ["Smørrebrød", "smorrebrod"],
+    ["Kadıköy", "kadikoy"],
+    ["Straße", "strasse"],
+    ["Đà Nẵng", "da nang"],
+    ["Nona’s", "nona's"],
+    ["أحمد", "احمد"],
+    ["مَطْعَم", "مطعم"],
+    ["שָׁלוֹם", "שלום"],
+    ["צ׳יפס", "צ'יפס"],
+    ["Café", "CAFÉ"],
+  ]) {
+    assert.ok(score({ ...place(), name }, parseQuery(typed)) > 0, `${typed} finds ${name}`);
+    assert.ok(score({ ...place(), name: typed }, parseQuery(name)) > 0, `${name} finds ${typed}`);
+  }
+  // a vowel sign of Hindi is no accent: another word
+  assert.equal(score({ ...place(), name: "दिल" }, parseQuery("दाल")), 0);
+});

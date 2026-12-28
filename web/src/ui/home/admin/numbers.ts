@@ -2,7 +2,8 @@
 import type { HomeItem } from "../useTrips";
 
 /** What a trip says about itself (worker/trip/numbers.js). owners: those with a passkey; waiting: there is none, but an
- *  invitation for one. changes, refused: in the last seven days. at: when it was asked. failed: it didn't answer then, and
+ *  invitation for one. here: how many people
+ *  used it in the last seven days; changes, refused: in the same time. at: when it was asked. failed: it didn't answer then, and
  *  what else is here is older, or missing. */
 export type Numbers = Pick<HomeItem, "city" | "start" | "end" | "color" | "preset" | "local"> & {
   people: number;
@@ -10,6 +11,7 @@ export type Numbers = Pick<HomeItem, "city" | "start" | "end" | "color" | "prese
   owners: number;
   waiting: boolean;
   devices: number;
+  here?: number; // (missing in an answer from before there was this number)
   active_at: number | null;
   changed_at: number | null;
   changes: number;
