@@ -22,7 +22,7 @@ assistants may also do**.
 | Add one | **+**: search, **I’m here**, **Pick on the map**, or paste a map link; name, category, Save | `create_place {id, place: {name, cat, lat, lng, …}}` |
 | Add many | Owner: **Settings** → **Import places**; editor: **Trip info** → **Import places from a file** (GeoJSON, KML, KMZ, GPX waypoints, CSV) | `upsert_places {places: [{id, name, …}]}`, new or changed, up to 25 in one call |
 | Change | open it → **Edit** | `update_place {id, fields: {about: "…"}}` (`null` removes a field) |
-| Wishlist, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
+| Group pick, done, booked | the buttons on the place | `update_place {id, fields: {done: true}}` |
 | Plan a day | Edit → **Day**, **Time** and **Booking reference** (under *More details* for a new place). The card shows the day | `update_place {id, fields: {day: "2027-04-13", time: "20:30", bookRef: "…"}}` |
 | Photo | **Add a photo** on its page, or Edit → **Upload photo**, or **Replace** when it has one (made smaller on the phone) | `set_place_photo {id, url}` ([which addresses](#photos-by-address)) |
 | Up to 6 more photos | **+** on its photos, or Edit → **More photos** | `set_place_photo {id, url, add: true}` |

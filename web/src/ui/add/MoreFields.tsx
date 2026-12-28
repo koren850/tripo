@@ -7,6 +7,9 @@ import { textDir, useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel, subName } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";
 import { Icon } from "../icons";
+import { isDate, isOutside, shortDay } from "../../lib/days";
+import { closedOn } from "../../lib/open";
+import { pickName } from "../../lib/picks";
 import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
 import { GalleryField, MainPhotoField } from "./PhotoFields";
@@ -19,11 +22,20 @@ const CROWDS = ["quiet", "moderate", "busy", "packed"];
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 /** The day and time a place is planned for. */
-export function PlanFields({ form: { values, onField, problem, clearProblem } }: { form: PlaceForm }) {
+export function PlanFields({ form: { values, onField, problem, clearProblem, start } }: { form: PlaceForm }) {
   const t = useT();
   const form = values.f;
   const slip = slipIn(problem, "day", "time"); // which of them is only half typed
   const clearSlip = () => clearProblem("day", "time");
+  const { day } = form;
+  // Said, and not refused: people do arrive a day early, and hours change.
+  const hint = !isDate(day)
+    ? ""
+    : isOutside(day, TRIP)
+      ? t("{date} is outside the dates of the trip.", { date: shortDay(day, TRIP.start || "") })
+      : closedOn(start.open, day)
+        ? t("Closed on that day")
+        : "";
   return (
     <>
       <div className="row daterow" id="f-plan">
@@ -63,6 +75,11 @@ export function PlanFields({ form: { values, onField, problem, clearProblem } }:
           id="f-plan-msg"
           text={slip.at === "time" ? t("That time isn’t complete.") : t("That date isn’t complete.")}
         />
+      )}
+      {!slip && hint && (
+        <p className="closedday" id="f-dayhint" role="status">
+          {hint}
+        </p>
       )}
     </>
   );
@@ -198,7 +215,7 @@ function BookingFields({ form, onField, wrong, clearWrong }: FieldProps & { wron
   );
 }
 
-/** Wishlist, booking and done. */
+/** The star, booking and done. */
 function StatusBoxes({ form, onField }: FieldProps) {
   const t = useT();
   return (
@@ -206,7 +223,7 @@ function StatusBoxes({ form, onField }: FieldProps) {
       <label>
         <input type="checkbox" id="f-must" checked={form.must} onChange={onField("must")} />
         <Icon n="star" size={18} />
-        {t("Wishlist")}
+        {pickName()}
       </label>
       <label>
         <input type="checkbox" id="f-book" checked={form.book} onChange={onField("book")} /> {t("Book ahead")}

@@ -73,14 +73,15 @@ ok(
 ok("both phones are live", (await K.live()) && (await T.live()));
 await T.openPlace("pastelaria");
 await K.openPlace("pastelaria");
-const before = await T.text("#tMust");
+const picked = () => T.p.evaluate(() => document.querySelector("#tMust")?.getAttribute("aria-pressed"));
+const before = await picked();
 const t0 = Date.now();
 const told = T.toasted("Anna"); // shown for a few seconds only
 await K.click("#tMust");
 ok(
   "Anna's change is on Ben's screen",
-  await T.until((b) => document.querySelector("#tMust")?.textContent !== b, before),
-  `${before} → ${await T.text("#tMust")} in ${Date.now() - t0} ms`,
+  await T.until((b) => document.querySelector("#tMust")?.getAttribute("aria-pressed") !== b, before),
+  `${before} → ${await picked()} in ${Date.now() - t0} ms`,
 );
 ok("Ben is told who it was", await told);
 

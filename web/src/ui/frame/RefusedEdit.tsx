@@ -29,7 +29,7 @@ function typedIn(body: Record<string, unknown> | undefined): [string, string][] 
 /** What a press on a switch meant: [on, off]. */
 const SWITCHES: Record<string, [on: string, off: string]> = {
   done: [tk("Mark done"), tk("Mark as not done")],
-  must: [tk("Put on the wishlist"), tk("Take off the wishlist")],
+  must: [tk("Make it a group pick"), tk("Take it off the group picks")],
   booked: [tk("Mark as booked"), tk("Undo booked")],
   want: [tk("Want to go"), tk("No longer want to go")],
 };

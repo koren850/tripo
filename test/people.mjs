@@ -289,7 +289,10 @@ await A.clickText("#groupLink button", /Make the link/);
 await A.has("#groupLink .linkbox code");
 const group = await A.text("#groupLink .linkbox code");
 const G = await joinAs(group, {}, "Gus");
-ok("someone joins with the group link and a name", (await G.loaded()) && (await named("Gus")).role === "member");
+ok(
+  "someone joins with the group link and a name, and may add places",
+  (await G.loaded()) && (await named("Gus")).role === "editor",
+);
 // Whoever is removed could come back with the group link: the question says so, with a button to turn it off.
 await openRow(A, "Gus").then((r) => r.getByRole("button", { name: /^Remove…/ }).click());
 ok("while the group link is on, the question before removing says so", await A.says("#linkStillOn", "still on"));

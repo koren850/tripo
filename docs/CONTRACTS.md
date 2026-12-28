@@ -36,7 +36,7 @@ tables](#database-tables) · [Read but no longer written](#read-but-no-longer-wr
 | brief | The trip info: a long text with flights, bookings and to-dos |
 | stay | A place where people sleep (`cat: "stay"`). Each person's distances start at their own stay |
 | mark | One person's "I want to go here" on one place |
-| `must` | A place's field: it is on the wishlist of the trip |
+| `must` | A place's field: it is a group pick (★) |
 | pin, `meet` | "Meet here": where someone wants to meet, for some hours. The points of places on the map are also called pins |
 | patch | A change that holds only the fields that were touched |
 | version | Counts the changes of one document |
@@ -114,7 +114,7 @@ The table is `PLACE_FIELDS` in `lib/place-fields.js`. The checks and the connect
 | `confidence` | `high`, `medium`, `low` | How sure the research is |
 | `verified` | text, 40 | The date when address and hours were checked |
 | `sources` | list, up to 20: `{title, url}` | Where the facts come from |
-| `must` | true or false | On the wishlist |
+| `must` | true or false | A group pick (★). To someone alone on the trip the app says "My pick" |
 | `done` | true or false | Somebody went there |
 | `book` | true or false | Needs a booking |
 | `booked` | true or false | Is booked |

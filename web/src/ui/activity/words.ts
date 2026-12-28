@@ -29,7 +29,7 @@ export const VERB: Record<string, string> = {
 export const LABEL: Record<string, string> = {
   device: tk("device"),
   role: tk("access"),
-  must: tk("wishlist"),
+  must: tk("group pick"),
   done: tk("done"),
   fav: tk("♥ favourite"),
   booked: tk("booked"),

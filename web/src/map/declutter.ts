@@ -144,7 +144,7 @@ type Wanted = {
   status?: string;
 };
 /** How much a place matters to the trip: who keeps the pin where there is room for one. Done places come last, then come
- *  the wishlist, what is booked or planned, how many want to go, and the public rating. */
+ *  the group's picks, what is booked or planned, how many want to go, and the public rating. */
 export function importance(p: Wanted, wants = 0): number {
   if (p.done) return -1;
   return (

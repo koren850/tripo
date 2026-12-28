@@ -11,19 +11,33 @@ export const isDate = (day: unknown): day is string =>
 
 /** A trip of up to so many days shows all of them, a longer one only those with plans. */
 const ALL_DAYS = 14;
-/** Every day of the trip from its first to its last; none when that isn't known, or when they are too many for a row. */
-function tripDays({ start, end }: { start?: string; end?: string }): string[] {
+/** …and to choose one from, up to so many. */
+const CHOICE = 62;
+/** Every day of the trip from its first to its last; none when that isn't known, or when they are more than `most`. */
+export function allDays({ start, end }: { start?: string; end?: string }, most = CHOICE): string[] {
   if (!isDate(start) || !isDate(end)) return [];
   const count = daysBetween(start, end) + 1;
-  return count > 0 && count <= ALL_DAYS ? Array.from({ length: count }, (_, n) => dayAfter(start, n)) : [];
+  return count > 0 && count <= most ? Array.from({ length: count }, (_, n) => dayAfter(start, n)) : [];
 }
 /** The days that have plans, in order, with the empty ones of a short trip (ALL_DAYS), and today while the trip is under way.
- *  Without any plan there are no days at all. */
-export function planDays(places: Iterable<Place>, trip: { start?: string; end?: string }, today: string): string[] {
+ *  Without any plan there are no days at all, unless `planner`: for someone who can plan, a short trip shows its days as soon
+ *  as there is a place to put on one. */
+export function planDays(
+  places: Iterable<Place>,
+  trip: { start?: string; end?: string },
+  today: string,
+  planner = false,
+): string[] {
   const days = new Set<string>();
-  for (const p of places) if (isDate(p.day) && !isStay(p)) days.add(p.day);
-  if (!days.size) return [];
-  for (const day of tripDays(trip)) days.add(day);
+  let any = false;
+  for (const p of places) {
+    if (isStay(p)) continue;
+    any = true;
+    if (isDate(p.day)) days.add(p.day);
+  }
+  const whole = allDays(trip, ALL_DAYS);
+  if (!days.size && !(planner && any && whole.length)) return [];
+  for (const day of whole) days.add(day);
   const { start, end } = trip;
   if (isDate(today) && isDate(start) && start <= today && today <= (isDate(end) ? end : start)) days.add(today);
   return [...days].sort();
@@ -55,6 +69,9 @@ export const shortDay = (day: string, today: string) => {
     new Date(`${day}T00:00:00Z`),
   );
 };
+/** Whether a trip with dates doesn't have this day. */
+export const isOutside = (day: string, { start, end }: { start?: string; end?: string }) =>
+  (isDate(start) && day < start) || (isDate(end) && day > end);
 /** A day as two short lines, like a calendar has it: "Mon", "12". */
 export const dayTile = (day: string): [weekday: string, date: string] => {
   const at = new Date(`${day}T00:00:00Z`);

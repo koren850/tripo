@@ -18,6 +18,7 @@ import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
 import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
+import { pickName } from "../../lib/picks";
 import { tripTitle } from "../../lib/trip";
 import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -30,6 +31,7 @@ import { listTitle } from "../list/title";
 import { Actions, WhoWants, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
 import { Gallery } from "./Gallery";
+import { ClosedThatDay, PlanDay } from "./PlanDay";
 import { Names } from "./Names";
 import { Notes } from "./Notes";
 import { HoursBlock, OpenNow } from "./Open";
@@ -145,9 +147,11 @@ export function DetailBody() {
           <Icon n="calendar" size={16} /> <span>{planned}</span>
         </button>
       )}
+      <ClosedThatDay p={p} />
       {p.bookRef && !p.booked && <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <Actions id={id} p={p} name={name} />
       <WhoWants id={id} />
+      {canEdit && !p.done && <PlanDay key={`plan ${id}`} id={id} p={p} />}
       {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
           <b>{p.status === "closed" ? t("Closed") : t("Check before you go")}:</b>{" "}
@@ -174,7 +178,7 @@ export function DetailBody() {
         )}
         {p.must && !canEdit && (
           <span className="badge b-must">
-            <Icon n="star" size={12} solid /> {t("Wishlist")}
+            <Icon n="star" size={12} solid /> {pickName()}
           </span>
         )}
         <AssistantBadge p={p} />
@@ -215,6 +219,8 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
         <Icon n={p.booked ? "check" : "calendar"} size={18} />{" "}
         {p.booked ? t("Booked") : isAsked ? t("Book before we go") : t("How to book")}
       </h3>
+      {/* (once it is booked, "Call the day before" would read like something still to do) */}
+      {p.booked && field(p, "bookHow") && <p className="small">{t("How to book")}</p>}
       {field(p, "bookHow") && <Words text={field(p, "bookHow")} />}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">

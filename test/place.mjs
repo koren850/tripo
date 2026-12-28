@@ -550,6 +550,17 @@ for (const [width, height] of [
   await sleep(600);
   ok(`${size}: the whole menu is on the screen`, (await seen("#tripMenu")) && (await seen("#adminBtn")));
   await A.p.keyboard.press("Escape");
+  // "Offline map" comes only when the app knows that a map can be saved, which can be after the menu was opened
+  const late = await A.p.addStyleTag({ content: "#offItem { display: none !important }" });
+  await A.click("#menuBtn");
+  await sleep(300);
+  await late.evaluate((/** @type {any} */ e) => e.remove());
+  await sleep(300);
+  ok(
+    `${size}: also when a line comes while it is open`,
+    (await A.count("#offItem")) === 1 && (await seen("#tripMenu")),
+  );
+  await A.p.keyboard.press("Escape");
   await A.p.reload();
   await A.loaded();
   await A.openPlace("t-long"); // (a fresh start: the sheet half open)

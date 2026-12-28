@@ -6,8 +6,9 @@ import { useApp, filterCount, type Filters } from "../../data/store";
 import { focusNext } from "../../lib/focus";
 import { SNAP, isWide, still } from "../../lib/layout";
 import { OPEN, useOpenPlaces } from "../../lib/now";
+import { picksName } from "../../lib/picks";
 import { passesFilters } from "../../lib/visible";
-import { nameOf, useMyId, useRoster } from "../../lib/roster";
+import { nameOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import {
   byAssistant,
   QUICK,
@@ -63,6 +64,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
   const lang = useLangKey();
   const trip = useApp((s) => s.trip);
   const assistant = useApp((s) => s.assistant);
+  const group = useGroup(); // (the star has another name in a group)
   return useMemo(() => {
     const count = (fits: (p: Place) => boolean) => withoutHidden.filter(fits).length;
     const isTodo = (p: Place) => !!p.book && !p.booked;
@@ -77,7 +79,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       },
       {
         key: "must",
-        label: t("Wishlist"),
+        label: picksName(),
         icon: "star",
         any: all.some((p) => p.must),
         count: count((p) => !!p.must),
@@ -119,7 +121,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       .filter((chip) => chip.any);
     return { special, categories };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, some, withoutHidden, lang, trip, assistant]);
+  }, [all, some, withoutHidden, lang, trip, assistant, group]);
 }
 
 /** The sub-categories of the open category that have places, counted with the filters on. null: it has none. */
@@ -142,7 +144,8 @@ function useSubChips({ withoutHidden }: Filtered) {
 
 /** Open a category, and bring its chip to the middle of the row. */
 function chooseCategory(e: MouseEvent<HTMLElement>, key: string) {
-  const { searching, openCat, setCat } = useApp.getState();
+  const { searching, cat, filters, openCat, setCat, setFilters } = useApp.getState();
+  if (key === "all" && cat === "all" && filters.day && !searching) setFilters({ day: "" }); // all of them, then
   if (searching)
     openCat(key, ""); // beside the search on a wide screen: a search looks in all categories, so it ends
   else setCat(key);
@@ -229,7 +232,8 @@ export function TopBar() {
   const loaded = useApp((s) => s.loaded);
   useFocusAfterSearch(searching);
   useSlash();
-  const filtersOn = filterCount(filters) + hiding;
+  // (an open day shows in the row of days, and is left there)
+  const filtersOn = filterCount({ ...filters, day: "" }) + hiding;
   const chip = ({ key, label, count, color, ink, dot, icon }: CategoryChip) => (
     <button
       key={key}

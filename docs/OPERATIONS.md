@@ -109,7 +109,9 @@ which asks for the passkey. It removes for good: deleted places, all older versi
 is on the map stays, and so does the list of who changed what. Export the trip first if you may want something back.
 
 ## Updates
-Your copy does not update itself. This needs git and Node.js on a computer. It keeps your own changes.
+Your copy does not update itself. This needs git and Node.js on a computer. It keeps your own changes. It goes from release
+to release: as long as this project has none, `npm run update` says so and changes nothing. (Your trip comes from the first
+version of the app? [MIGRATE](MIGRATE.md).)
 
 **You used `npm run setup`:** in the folder of your copy,
 ```sh

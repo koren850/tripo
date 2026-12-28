@@ -32,10 +32,12 @@ It works for one person or forty, for a city weekend, a hike, a road trip, a bea
 <p align="center"><sub>The map and what is near · the plan for today · one place. All trips and people in the pictures are invented.</sub></p>
 
 - **Everyone sees the same map.** Someone adds a place or ticks it off, and the others see it at once.
-- **It works without signal.** Your phone keeps the places and photos, and you can save the map too.
+- **It works without signal.** Your phone keeps the places and photos, and you can save the map too: one area, up to about
+  70 km across.
 - **Friends need no app store and no account.** They open a link and press **Join the trip**.
-- **Nothing gets lost.** Every change is kept, and older versions can be brought back.
-- **It speaks fifteen languages,** and each person chooses their own.
+- **Mistakes can be undone.** Changes are kept in a history, and older versions can be brought back.
+- **It speaks fifteen languages,** and each person chooses their own. All but English are
+  [translated by machine](translations/README.md): corrections are welcome.
 
 <p align="center"><b><a href="docs/shots/tour.mp4">▶ Watch the tour</a></b>, a good minute, without sound · <a href="docs/GUIDE.md#the-tour">the same in words</a></p>
 
@@ -80,12 +82,14 @@ Just curious? [Look at it on your computer first](#look-at-it-first-on-your-comp
 ### 1. Put it online
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koren850/tripo)
 
-1. Press the button and sign in.
+1. Press the button and sign in to Cloudflare. It asks to connect your GitHub account, where your copy of the code goes. That
+   copy can be private.
 2. **Choose a name.** It becomes part of your address. Choose it well: changing it later means that everyone has to sign in again.
 3. **For `SETUP_SECRET`,** paste a new password of 20 characters or more, and save it in your password manager.
 4. Press *Create and deploy*, and wait some minutes.
 
-**You should see:** your address, like `https://<name>.<you>.workers.dev`.
+**You should see:** your address, like `https://<name>.<you>.workers.dev`. (`<you>` is the name of your Cloudflare account's
+own part of workers.dev.)
 
 <details>
 <summary>Rather from the terminal, without a GitHub account?</summary>
@@ -141,8 +145,9 @@ git clone https://github.com/koren850/tripo.git
 cd tripo
 npm run demo
 ```
-The first time takes some minutes. Then it gives you two links: open the first, press **Join the trip**, and you are Ben. Open
-the second in a private window, and you are Mia. Mark a place as done in one, and watch the other. Ctrl+C stops it.
+The first time takes some minutes. Then it gives you three links: open the first, press **Join the trip**, and you are Ben. Open
+the second in a private window, and you are Mia. Mark a place as done in one, and watch the other. The third is for Anna, the
+owner, who also sees the settings: it asks you to make a passkey. Ctrl+C stops it.
 
 ## You were invited?
 You don't have to set up anything.
@@ -184,8 +189,8 @@ numbers.
 **Which phones?** iPhones from iOS 16.4, and phones and computers with a Chrome, Edge or Firefox from 2022 or newer. To set up a
 site you need a newer one. [Exact versions](docs/GUIDE.md#phones-and-browsers).
 
-**Backups and updates?** Now and then save a copy with **Settings** → **Export**. Your site does not update itself:
-[how to update](docs/OPERATIONS.md#updates).
+**Backups and updates?** Now and then save a copy with **Settings** → **Export**. Your site does not update itself, and
+updating needs git and Node.js on a computer: [how to update](docs/OPERATIONS.md#updates).
 
 ### What it is not
 Not a route planner with directions (a button opens the place in your maps app), not a booking or budget app, and not a
@@ -198,7 +203,6 @@ public website where strangers sign up.
 | set up a site, or fix a problem | [NEW-TRIP](docs/NEW-TRIP.md) |
 | make a really good map | [BUILD-A-MAP](docs/BUILD-A-MAP.md), and recipes in [HOW-TO](docs/HOW-TO.md) |
 | look after my site | [OPERATIONS](docs/OPERATIONS.md) |
-| move a trip from the first version | [MIGRATE](docs/MIGRATE.md) |
 | change the code | [CONTRIBUTING](CONTRIBUTING.md), then [ARCHITECTURE](docs/ARCHITECTURE.md), [CONTRACTS](docs/CONTRACTS.md), [API](docs/API.md), [CONNECTOR](docs/CONNECTOR.md), [APP](docs/APP.md), [TESTING](docs/TESTING.md); [AGENTS](AGENTS.md) for AI assistants |
 | ask or report something | [Open an issue](https://github.com/koren850/tripo/issues), without names, links or pictures of a real trip |
 

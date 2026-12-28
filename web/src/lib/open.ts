@@ -32,6 +32,9 @@ function hoursOn(open: OpenHours, day: string): [number, number][] | null {
     })
     .sort((a, b) => a[0] - b[0]);
 }
+/** Whether known hours say that it stays closed all of that day. */
+export const closedOn = (open: OpenHours | undefined, day: string) =>
+  !!open && typeof open === "object" && hoursOn(open, day)?.length === 0;
 const text = (min: number) =>
   `${String(Math.floor((min % FULL) / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 

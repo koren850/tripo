@@ -81,7 +81,9 @@ function releasesOf(upstream) {
 function chooseRelease(releases, from, wanted) {
   const to = wanted || releases.at(-1);
   if (!to) {
-    console.log("Nothing newer has been released yet. You are up to date.");
+    console.log(
+      "There is no release yet, so there is nothing to update to. (This says nothing about how old your copy is.)",
+    );
     process.exit(0);
   }
   if (!releases.includes(to)) stop(`There is no release ${to}.`);

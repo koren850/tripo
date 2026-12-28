@@ -6,6 +6,7 @@ import { db } from "../../data/sync";
 import { dirUrl, hasPos, isStay, type Place } from "../../lib/places";
 import { isWide, sheetVisible, still } from "../../lib/layout";
 import { isVisitor, namesOf, present, useGroup, useMayEdit, useMayNote, useMyId, useRoster } from "../../lib/roster";
+import { pickName } from "../../lib/picks";
 import { sharePlace } from "../../lib/placelink";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -42,7 +43,7 @@ function askForPoint(id: string) {
   requestAnimationFrame(look);
 }
 
-/** Alone on the trip, the star of the wishlist takes the place of "want": the same wish, with nobody to count. */
+/** Alone on the trip, the star takes the place of "want": the same wish, with nobody to count. */
 export function Actions({ id, p, name }: { id: string; p: Place; name: string }) {
   const t = useT();
   const canEdit = useMayEdit();
@@ -126,20 +127,22 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
   );
 }
 
-/** The trip's wishlist, one for everybody. */
+/** The star: a pick of the whole group, one for everybody. */
 export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" }) {
-  const t = useT();
+  useT();
+  useRoster();
   return (
     <button
       className={`${cls}${p.must ? " on" : ""}`}
       id="tMust"
+      aria-pressed={!!p.must}
       onClick={(e) => {
         pop(e, !p.must);
         db.patchPlace(id, { must: !p.must });
       }}
     >
       <Icon n="star" size={cls === "btn" ? 18 : undefined} />
-      <span>{p.must ? t("On wishlist") : t("Wishlist")}</span>
+      <span>{pickName()}</span>
     </button>
   );
 }
