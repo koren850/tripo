@@ -69,6 +69,24 @@ export function fetchActivity(params: Record<string, string | number | undefined
 /** Bring back the version in a row of the history. */
 export const restoreEntry = (entry: number) => call("POST", "restore", { entry }, once()).then(pulled);
 
+/** What undoing many changes does, or did (docs/API.md, GET undo). after, to: the rows of the history it is about. */
+export type ManyUndone = {
+  after: number;
+  to: number;
+  changed: number;
+  deleted: number;
+  added: number;
+  stay: number;
+  stays: { col: string; id: string; name: string }[];
+};
+/** Undo everything that someone changed, or everyone: what it would do, and doing it. who: a person's id, "" for everyone. */
+export const undoMany = {
+  look: (who: string, hours: number) =>
+    call<ManyUndone>("GET", `undo?hours=${hours}${who ? `&who=${encodeURIComponent(who)}` : ""}`),
+  run: (who: string, { after, to }: Pick<ManyUndone, "after" | "to">) =>
+    call<ManyUndone>("POST", "undo", { ...(who ? { who } : {}), after, to }).then(pulled),
+};
+
 /* ---------- "meet here" pins ---------- */
 /** "Meet here": share your pin, or remove one. */
 export const meet = {
@@ -151,6 +169,16 @@ export type Stats = {
   limit: number;
   importing?: boolean; // an import has begun and not finished: until then nothing can be changed
 };
+/** The answer of GET attention: what a trip's owner should look at. */
+export type Attention = {
+  outside: { id: string; name: string }[];
+  late: { id: string; name: string }[];
+  refused: { id: string; name: string }[];
+  deleted: { id: string; name: string; n: number }[];
+  onePasskey: boolean;
+  bytes: number;
+  limit: number;
+};
 /** A person as GET people shows them to an owner, as far as these screens need it. */
 export type Person = {
   id: string;
@@ -168,6 +196,8 @@ export const people = {
   list: () => call<Person[]>("GET", "people"),
   signOutDevice: (id: string, device: string) => call("POST", `people/${encodeURIComponent(id)}/signout`, { device }),
   stats: () => call<Stats>("GET", "stats"),
+  attention: () => call<Attention>("GET", "attention"),
+  setStatus: (status: "active" | "archived") => call("POST", "status", { status }),
   freeSpace: () => call<{ freed: number }>("POST", "admin/free-space", {}),
   /** keys: every English text of the interface (a file made by the build). */
   strings: async (lang: string) => {

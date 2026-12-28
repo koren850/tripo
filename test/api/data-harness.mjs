@@ -11,8 +11,11 @@ import * as media from "../../worker/routes/media.js";
 import * as meet from "../../worker/routes/meet.js";
 import * as people from "../../worker/routes/people.js";
 import * as restore from "../../worker/routes/restore.js";
+import * as undo from "../../worker/routes/undo.js";
 
-const ROUTES = [activity, admin, doc, docs, media, meet, people, restore].flatMap((m) => Object.entries(m.routes));
+const ROUTES = [activity, admin, doc, docs, media, meet, people, restore, undo].flatMap((m) =>
+  Object.entries(m.routes),
+);
 const PURGES = { uploads: media.purgeUploads, meet: meet.purgeMeet };
 
 /** Where the invented short links lead. Every address asked for is noted. */

@@ -357,5 +357,20 @@ export function activity(db, { limit, who, doc, before, withImports = false, kin
   return rows.map((row) => ({ ...row, restorable: !!row.restorable, changes: JSON.parse(row.changes || "{}") }));
 }
 
+/** The history's row for a trip that an owner archived or opened again. It has no version and nothing to put back.
+ *  @param {DB} db @param {{actor: Actor, status: "active" | "archived", now: number}} o */
+export function logStatus(db, { actor, status, now }) {
+  const action = status === "archived" ? "archive" : "reopen";
+  db.run(
+    `INSERT INTO activity (at, who_id, who, action, col, doc_id, name, changes)
+     VALUES (?, ?, ?, ?, 'trip', 'config', 'config', '{}')`,
+    now,
+    actor.id,
+    actor.name,
+    action,
+  );
+  addBytes(db, byteLength("{}"), { always: true });
+}
+
 /** Forget writes too old to be sent again (part of the object's daily purge). @param {DB} db @param {number} now */
 export const purgeOps = (db, now) => db.run("DELETE FROM ops WHERE at < ?", now - LIMITS.opDays * DAY_MS);

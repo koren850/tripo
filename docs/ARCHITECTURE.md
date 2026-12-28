@@ -38,10 +38,10 @@ to look for what](#i-want-to-change-where-do-i-look).
 | Path | What |
 |---|---|
 | `worker/index.js` | The front door: routes a request to a trip's object or the Registry |
-| `worker/trip/` | The trip's object: `object.js` (requests, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, roles, assistants), `sessions.js` (their devices), `invites.js`, `access-log.js` (the history of access), `photos.js`, `live-sockets.js` (who is told of a change), `rates.js` (limits on requests), `space.js` (making room), `migrations.js` (the tables) |
+| `worker/trip/` | The trip's object: `object.js` (requests, the daily clean-up), `store.js` (**every edit of a document**), `db.js` (the database, single values in `meta`, the space a trip may use), `people.js` (people, roles, assistants), `sessions.js` (their devices), `invites.js`, `access-log.js` (the history of access), `undo.js` (undoing many changes), `attention.js` (what needs the owner), `numbers.js` and `lately.js` (what the trip tells the host), `photos.js`, `live-sockets.js` (who is told of a change), `rates.js` (limits on requests), `space.js` (making room), `migrations.js` (the tables) |
 | `worker/router.js` | Finds the handler for a method and path |
 | `worker/routes/` | The API of a trip, one file per subject |
-| `worker/host/` | The host's part: the page `/setup`, signing in, passkeys, the host's devices (`sessions.js`), the trips of the site, all of them in numbers (`overview.js`), the log (`log.js`), its assistants (`assistants.js`) |
+| `worker/host/` | The host's part: the page `/setup`, signing in, passkeys, the host's devices (`sessions.js`), the trips of the site, all of them in numbers (`overview.js`), the host's log (`log.js`), what happens in all trips and finding a person (`activity.js`), its assistants (`assistants.js`) |
 | `worker/mcp/` | The connector for assistants: its tools and instructions. `server.js` runs in a trip's object, `site.js` in the Registry |
 | `worker/find.js` | Looks places up for assistants |
 | `worker/http.js` | What the routes share: answers, reading a body, who is asking now, the shape of an owner's change |

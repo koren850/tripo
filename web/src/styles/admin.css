@@ -200,6 +200,13 @@ select.small-btn {
   gap: var(--s-2);
   margin-bottom: var(--s-2);
 }
+.undolines {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+#undoBox h3 {
+  margin: 0;
+}
 .afilters .seg.wide {
   margin: 0;
 }

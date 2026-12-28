@@ -9,8 +9,11 @@ import { BackBtn } from "./detail/BackBtn";
 import { Icon } from "./icons";
 import { EntryRow, subjectOf, type Authors } from "./activity/EntryRow";
 import { allEntries, csvOf, saveCsv } from "./activity/csv";
-import { bringBack } from "./activity/restore";
+import { bringBack, undoChange } from "./activity/restore";
+import { UndoMany, takeAsked } from "./activity/UndoMany";
 import { useActivity } from "./activity/useActivity";
+import { docOf } from "../data/memory";
+import { isUndoable } from "./activity/versions";
 import { KINDS } from "./activity/words";
 import { t as tt, field, useT } from "../i18n";
 
@@ -136,6 +139,8 @@ export default function ActivityBody() {
   const [filtering, setFiltering] = useState(!!kind);
   const filtersOn = [who, kind, typed.trim()].filter(Boolean).length;
   const [asking, setAsking] = useState(false); // for older rows
+  const [undoFor, setUndoFor] = useState(() => (doc ? null : takeAsked())); // "Undo many changes…" is open, for this person
+  const archived = useApp((s) => s.status === "archived");
   const q = useAfterPause(typed);
   const roster = useRoster();
   const { rows, more, error, load } = useActivity({ who, doc, kind, q });
@@ -147,7 +152,8 @@ export default function ActivityBody() {
 
   const restore = async (entry: Entry) => {
     setRestoring(entry.id);
-    await bringBack(entry, subjectOf(entry, authors.nameNow), rows || []);
+    const isUndo = isUndoable(entry, docOf(entry.col, entry.doc_id));
+    await (isUndo ? undoChange : bringBack)(entry, subjectOf(entry, authors.nameNow), rows || []);
     setRestoring(null);
     load();
   };
@@ -193,12 +199,20 @@ export default function ActivityBody() {
               <Icon n="filter" size={18} sw={2.2} />
               {filtersOn ? t("Filters ({n} on)", { n: String(filtersOn) }) : t("Filters")}
             </button>
+            {owner && !archived && undoFor === null && (
+              <button type="button" className="btn" id="undoMany" onClick={() => setUndoFor(who)}>
+                <Icon n="undo" size={18} /> {t("Undo many changes…")}
+              </button>
+            )}
             {owner && (
               <button type="button" className="btn" disabled={exporting} onClick={exportCsv}>
                 {exporting ? t("Collecting…") : t("Export")}
               </button>
             )}
           </div>
+          {owner && undoFor !== null && (
+            <UndoMany people={known} who={undoFor} onDone={() => load()} onClose={() => setUndoFor(null)} />
+          )}
           {filtering && (
             <div className="afilters" id="actFilters">
               <input

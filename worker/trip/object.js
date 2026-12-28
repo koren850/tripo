@@ -14,6 +14,7 @@ import { match, registryObject, table } from "../router.js";
 import * as activity from "../routes/activity.js";
 import * as admin from "../routes/admin.js";
 import * as archive from "../routes/archive.js";
+import * as attention from "../routes/attention.js";
 import * as doc from "../routes/doc.js";
 import * as docs from "../routes/docs.js";
 import * as invites from "../routes/invites.js";
@@ -26,9 +27,12 @@ import * as passkeys from "../routes/passkeys.js";
 import * as people from "../routes/people.js";
 import * as restore from "../routes/restore.js";
 import * as slug from "../routes/slug.js";
+import * as status from "../routes/status.js";
+import * as undo from "../routes/undo.js";
 import { tokenInPath } from "../tokens.js";
 import { HOST, purgeAccess } from "./access-log.js";
 import { doDb, getMeta, lockedBecause, setMeta } from "./db.js";
+import { latelyIn, peopleCalled } from "./lately.js";
 import { LiveSockets } from "./live-sockets.js";
 import { createTrip, openTrip } from "./migrations.js";
 import { addOwner, ownerInvite } from "./invites.js";
@@ -53,9 +57,25 @@ export const TRASH_DAYS = 30; // a deleted trip can be brought back this long
 /* ---------- routes ---------- */
 /** Every route of a trip, under /t/<id>/api/. A new file in worker/routes/ is added here. */
 export const ROUTES = table(
-  ...[activity, admin, archive, doc, docs, invites, live, me, media, meet, passkeys, people, restore, slug].map(
-    (m) => m.routes,
-  ),
+  ...[
+    activity,
+    admin,
+    archive,
+    attention,
+    doc,
+    docs,
+    invites,
+    live,
+    me,
+    media,
+    meet,
+    passkeys,
+    people,
+    restore,
+    slug,
+    status,
+    undo,
+  ].map((m) => m.routes),
 );
 /** What still works in an archived trip, and during an import, though it is not a GET: reading, your own access, and
  *  taking access away. The store refuses every change of a document then, whoever asks. */
@@ -72,6 +92,7 @@ const WORKS_WHEN_LOCKED = new Set([
   "DELETE people/:id",
   "POST people/:id/signout",
   "DELETE invites/:id",
+  "POST status",
 ]);
 
 /** One trip. Cloudflare makes the object when a request for its id comes, and lets it sleep when none do: nothing that
@@ -329,6 +350,15 @@ export class Trip extends DurableObject {
     if (!this.open()) return fail("not_found");
     const isDeleted = getMeta(this.db, "status") === "deleted"; // nobody opens it then, so nobody sees its people either
     return { numbers: numbersOf(this.db, Date.now()), people: isDeleted ? null : peopleForHost(this.db) };
+  }
+  /** For the host's list of what happens in all trips (worker/host/activity.js). Nothing once the trip is deleted.
+   *  @param {Parameters<typeof latelyIn>[1]} o */
+  lately(o) {
+    return this.open() && getMeta(this.db, "status") !== "deleted" ? latelyIn(this.db, o) : [];
+  }
+  /** For the host's search: the people here whose name has this in it. @param {string} q */
+  peopleCalled(q) {
+    return this.open() && getMeta(this.db, "status") !== "deleted" ? peopleCalled(this.db, q) : [];
   }
   /**
    * The host opens this trip without joining it: worker/host/visits.js.

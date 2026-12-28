@@ -83,7 +83,7 @@ export function Admin({
         ))}
       </nav>
       <div className="adminbody" key={at}>
-        {at === "" && <OverviewPart {...each} host={host} />}
+        {at === "" && <OverviewPart {...each} />}
         {at === "trips" && <TripsPart {...each} />}
         {at === "log" && <LogPart {...each} />}
         {at === "access" && (

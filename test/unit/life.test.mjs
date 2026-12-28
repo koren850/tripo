@@ -421,6 +421,67 @@ test("the host's log: by kind, by trip, searched, and page after page without a 
     assert.equal((await site.host("GET", `/api/host/log?${wrong}`)).status, 400, wrong);
 });
 
+test("what happens in all trips and the host's log are one list, page after page without a gap", async () => {
+  const site = await install();
+  const { id } = await site.make("request-1", { name: "Lisbon" });
+  const other = await site.make("request-2", { name: "Porto" });
+  const gone = await site.make("request-3", { name: "Gone" });
+  const place = { name: "Café", lat: 1, lng: 2, cat: "food" };
+  for (const trip of [id, other.id, gone.id])
+    for (let i = 0; i < 40; i++)
+      write(site.trip(trip).db, { actor: OWNER, col: "places", id: `p${i}`, mode: "create", body: place });
+  // many at the same moment, in both trips and in the log: none is lost or shown twice between two pages
+  for (const trip of [id, other.id]) site.trip(trip).db.run("UPDATE activity SET at = 5000 WHERE id > 10");
+  for (let i = 0; i < 30; i++) site.reg.log(5000, "host signed in");
+  await site.host("DELETE", `/api/trips/${gone.id}`);
+  const get = async (query) => {
+    const r = await site.host("GET", `/api/host/activity?${query}`);
+    assert.equal(r.status, 200, r.error);
+    return r;
+  };
+  const all = async (query) => {
+    const rows = [];
+    for (let before = ""; before !== null;) {
+      const page = await get(`${query}&before=${before}`);
+      assert.ok(page.rows.length <= 50);
+      rows.push(...page.rows);
+      before = page.more;
+    }
+    return rows;
+  };
+  const count = (trip) => site.trip(trip).db.all("SELECT COUNT(*) n FROM activity WHERE action != 'import'")[0].n;
+  const rows = await all("");
+  assert.equal(rows.length, count(id) + count(other.id) + site.reg.db.all("SELECT id FROM log").length);
+  assert.equal(new Set(rows.map((row) => `${row.col ? row.trip_id : ""} ${row.id}`)).size, rows.length);
+  assert.ok(rows.every((row, i) => !i || rows[i - 1].at >= row.at));
+  assert.ok(!rows.some((row) => row.col && row.trip_id === gone.id), "a deleted trip isn't asked");
+  assert.ok((await all("kind=trips")).every((row) => row.col && !("changes" in row)));
+  assert.ok((await all(`trip=${id}`)).every((row) => row.trip_id === id));
+  assert.equal((await all("kind=trips&q=caf")).length, 80);
+  for (const wrong of ["kind=other", "before=5000"])
+    assert.equal((await site.host("GET", `/api/host/activity?${wrong}`)).status, 400, wrong);
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    next(site, "lately", "there");
+    assert.equal((await get("")).silent, 1, "a trip that doesn't answer is counted, and the others are there");
+  } finally {
+    console.error = quiet;
+  }
+});
+
+test("the host finds people by name in all trips; nothing of it stays in the Registry", async () => {
+  const site = await install();
+  for (let i = 0; i < 45; i++) await site.make(`request-${i}`, { name: `Trip ${i}`, owner: i ? "José María" : "Anna" });
+  const find = (query) => site.host("GET", `/api/host/people?${query}`);
+  const first = await find("q=maria%20jose");
+  const rest = await find(`q=maria%20jose&after=${first.next}`);
+  assert.deepEqual([first.people.length + rest.people.length, rest.next], [44, null]);
+  assert.equal(new Set([...first.people, ...rest.people].map((p) => p.trip_id)).size, 44);
+  assert.equal((await find("q=")).status, 400);
+  assert.ok(!JSON.stringify(site.reg.db.all("SELECT * FROM trips")).includes("José"));
+});
+
 test("a site from before the admin's pages: its trips and log stay, and each line finds its trip", async () => {
   const { REGISTRY_SQL } = await import("../../lib/schema.js");
   const storage = memoryStorage();

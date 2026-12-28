@@ -87,7 +87,10 @@ export function Invitation({
   const t = useT();
   const state = () => {
     if (p.invite) return t("One is waiting. It works once, until {when}.", { when: until(p.invite.expires_at) });
-    if (p.devices?.length) return t("Not needed while they are signed in: they can add their own phones with a code.");
+    if (p.devices?.length)
+      return t(
+        "Not needed while they are signed in: they can add their own phones with a code. Lost phone? Sign it out above first.",
+      );
     return t("They need one to get in.");
   };
   return (
