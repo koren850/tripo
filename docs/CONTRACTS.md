@@ -482,7 +482,8 @@ the making was cut off, the same request again (`x-op-id`) finishes it; or the h
 
 - **Archived:** everything can be read, no document can be changed (403 `read_only`). People can still leave, choose
   their language, add a phone, use passkeys and fetch photos, and owners can still take access away: sign out a device,
-  remove a person, cancel an invitation, sign everyone out. Giving access waits until the trip is active again. The
+  remove a person, cancel an invitation, sign everyone out. Giving access waits until the trip is active again:
+  a group link says so and brings nobody new in, while an invitation of someone who is among the people already works. The
   exact list is `WORKS_WHEN_LOCKED` in `worker/trip/object.js`. An owner can archive the trip and make it active again
   (`POST status`), and so can the host; deleting is the host's alone.
 - **An import is running:** the same, plus the import itself.

@@ -200,6 +200,7 @@ await A.until(
     !(/** @type {any} */ (document.querySelector('#f button[type="submit"]')).disabled) &&
     document.querySelectorAll("#f-gallery .galthumb").length > 0,
 );
+ok("and it says that three had no room", await A.says("#f", "No room for more than 6 photos here. Not added: 3"));
 await save();
 ok(
   "of nine photos chosen at once six are kept",

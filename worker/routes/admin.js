@@ -88,9 +88,10 @@ function stats(_req, { db, actor, now }) {
        GROUP BY p.id ORDER BY p.created_at, p.id`,
     ),
     edits: db.all(
-      `SELECT who_id, who, COUNT(*) changes, SUM(action = 'create') added, SUM(action = 'delete') deleted, MAX(at) last
+      `SELECT who_id, who, COUNT(*) changes, 
+         SUM(col = 'places' AND action = 'create') added, SUM(col = 'places' AND action = 'delete') deleted, MAX(at) last
        FROM activity
-       WHERE col IN ('places', 'trip', 'i18n') AND action != 'import'
+       WHERE col != 'people' AND action != 'import'
        GROUP BY COALESCE(who_id, who) ORDER BY changes DESC`,
     ),
     places: one(

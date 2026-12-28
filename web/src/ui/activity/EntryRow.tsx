@@ -11,7 +11,7 @@ import { settingName } from "../admin/save";
 import { Icon } from "../icons";
 import { field, lang, names, t as tt, tk, tn, useT } from "../../i18n";
 import { isUndoable, offerOf } from "./versions";
-import { ACCESS, LABEL, deviceText, hasSubject, isSettings, verbOf, wordFor } from "./words";
+import { ACCESS, ADDS_TO, LABEL, deviceText, hasSubject, isSettings, verbOf, wordFor, wordOf } from "./words";
 import { when } from "./when";
 
 /** Who is behind the ids in an entry. nameNow: undefined for someone the app knows nothing of. */
@@ -91,13 +91,19 @@ function updated(key: string, value: unknown) {
   return tt("updated, {n} now", { n });
 }
 
-/** One field of a change: what it was, and what it became. */
-function changeOf(key: string, was: unknown, is: unknown, nameNow: Authors["nameNow"]) {
+/** One field of a change: what it was, and what it became. cats: the category of the place before and after. */
+function changeOf(
+  key: string,
+  was: unknown,
+  is: unknown,
+  { nameNow, cats }: { nameNow: Authors["nameNow"]; cats: (string | undefined)[] },
+) {
   if (key === "tr" || key === "credits") return tt("updated"); // too long to show
-  if (key === "lat" || key === "lng") return tt("updated"); // (numbers that say nothing to anyone)
+  if (["lat", "lng", "confidence", "sources", "bookedAt"].includes(key)) return tt("updated"); // (what says nothing to anyone)
   if (key === "img" || key === "imgs") return photosSaid(was, is);
   const holdsPeople = key === "for" || key === "guests"; // (their ids become names in valueOf)
-  const [before, after] = holdsPeople ? [was, is] : [readable(was), readable(is)];
+  const inWords = (value: unknown, cat?: string) => wordOf(key, value, cat) ?? readable(value);
+  const [before, after] = holdsPeople ? [was, is] : [inWords(was, cats[0]), inWords(is, cats[1])];
   if (!holdsPeople && (isMany(before) || isMany(after))) return updated(key, after);
   return <FromTo before={valueOf(key, before, nameNow)} after={valueOf(key, after, nameNow)} />;
 }
@@ -148,11 +154,14 @@ function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"]
   const keys = changes.map(([key]) => key);
   /** Said once: by another one with the same name (the categories, the quick filters, the position), which comes with it. */
   const isSaid = (key: string) => {
-    if (!isSettings(entry)) return key === "lng" && keys.includes("lat");
+    if (!isSettings(entry))
+      return (key === "lng" && keys.includes("lat")) || !!own(ADDS_TO, key)?.some((other) => keys.includes(other));
     return (key === "base" && keys.includes("categories")) || (key === "quick" && keys.includes("filters"));
   };
   const shown = changes.filter(([key]) => !NOT_SHOWN.includes(key) && !isSaid(key));
   if (!shown.length) return null;
+  const catNow = useApp.getState().places.get(placeOf(entry))?.cat;
+  const cats = [0, 1].map((i) => (entry.changes.cat ? String(entry.changes.cat[i]) : catNow));
   return (
     <ul>
       {shown.map(([key, [before, after]]) => (
@@ -160,7 +169,7 @@ function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"]
           <b>{isSettings(entry) ? settingName(key) : t(own(LABEL, key) || key)}</b>:{" "}
           {isSettings(entry) && (key === "base" || key === "quick")
             ? tt("updated") // its values are words of the app's own
-            : changeOf(key, before, after, nameNow)}
+            : changeOf(key, before, after, { nameNow, cats })}
         </li>
       ))}
     </ul>

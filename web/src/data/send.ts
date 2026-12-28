@@ -103,7 +103,7 @@ const WHY: Record<string, string> = {
   not_found: tk("That place was deleted on another phone, so your change wasn’t saved."),
   read_only: tk("You can only view this map, so your change wasn’t saved."),
   archived: tk("This trip is archived, so nothing can be changed."),
-  conflict: tk("Someone else changed the same text. Yours is under “not saved”."),
+  conflict: tk("The same text was changed meanwhile. Yours is under “not saved”."),
 };
 /** The error a refusal is kept under: the server's, or what this phone knows better. */
 function errorOf(op: Op, status: number, answer: Answer): string {

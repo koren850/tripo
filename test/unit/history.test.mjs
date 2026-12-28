@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { sqliteDb } from "../../worker/trip/db.js";
+import { PLACE_FIELDS } from "../../lib/schema.js";
 import { createTrip } from "../../worker/trip/migrations.js";
 import { activity, restore, write } from "../../worker/trip/store.js";
 import { DatabaseSync } from "node:sqlite";
@@ -16,12 +17,35 @@ registerHooks({
       : next(s, c),
 });
 await import("../../web/src/data/store.ts"); // first: the app's modules import each other in a ring
-const { ICON_KEYS } = await import("../../web/src/lib/places.ts");
+const { ICON_KEYS, setCategories } = await import("../../web/src/lib/places.ts");
+const { LABEL, wordOf } = await import("../../web/src/ui/activity/words.ts");
 const { offerOf, rowOfVersion } = await import("../../web/src/ui/activity/versions.ts");
 const { addTo, moveAt, removeAt } = await import("../../web/src/ui/admin/categoryDraft.ts");
 const { lastDays } = await import("../../web/src/ui/admin/days.ts");
 const { ICON_NAMES } = await import("../../web/src/ui/admin/iconNames.ts");
 const { count, distance, megabytes, widthAndHeight } = await import("../../web/src/ui/admin/numbers.ts");
+
+test("values that are keys are shown as words", () => {
+  setCategories({
+    base: "none",
+    categories: { cat11: { name: "Bakeries", icon: "food", subs: [["s1", "Sourdough"]] } },
+  });
+  assert.equal(wordOf("cat", "cat11"), "Bakeries");
+  assert.equal(wordOf("cat", "gone"), null, "a category that is gone is not called by another one's name");
+  assert.equal(wordOf("sub", "s1", "cat11"), "Sourdough");
+  assert.equal(wordOf("sub", "s1"), "Sourdough", "also when the place is gone");
+  assert.equal(wordOf("sub", "constructor"), null);
+  assert.equal(wordOf("veg", "limited"), "Little choice");
+  assert.equal(wordOf("crowd", "packed"), "Packed");
+  assert.equal(wordOf("status", "closed"), "Closed");
+  assert.equal(wordOf("tips", "food"), null);
+  setCategories({});
+});
+
+test("every field that a change can list has a name", () => {
+  const quiet = ["by", "order"]; // never listed
+  for (const field of Object.keys(PLACE_FIELDS)) if (!quiet.includes(field)) assert.ok(LABEL[field], field);
+});
 
 test("what a row of the history offers", () => {
   const doc = (version, data = { name: "Tasca Azul" }) => ({ col: "places", id: "tasca", version, seq: 9, data });

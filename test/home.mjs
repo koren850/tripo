@@ -1034,6 +1034,11 @@ await K.bring(hostKey);
 await K.p.goto(`${BASE}/#join`);
 await K.clickText(".getin button", /Sign in with my passkey/);
 ok("signed in with the passkey at “Enter a code”, the trips are shown", await K.has(`${card(one.id)}`));
+// (this device is in none of the trips: only the admin is signed in on it)
+await K.p.goto(`${BASE}/${one.slug}/`);
+ok("at the address of a trip they aren't in, the admin can open it", await K.has("#openAsHost"));
+await K.click("#openAsHost");
+ok("and it opens", (await K.has("#scroll .card[data-id]")) && K.p.url().includes(`/${one.slug}/`), K.p.url());
 await K.ctx.close();
 
 /* ---------- the owner: export, import key, import ---------- */

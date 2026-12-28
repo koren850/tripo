@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPlaceLink } from "../../lib/placelink";
 import { tk, useT } from "../../i18n";
-import { hasTrips } from "../home/remembered";
+import { hasTrips, recall } from "../home/remembered";
 import { Problem, call } from "./api";
 import { Tripo } from "../Tripo";
 import { Wrong, useWork } from "./ui";
@@ -80,18 +80,21 @@ function useOtherTab(active: boolean) {
 /**
  * reason: "signed-out" (this trip was open here, and the person left), "removed" (it was open, and the sign-in was ended
  * from elsewhere), "trip" (an address this device can't open) or "home". All but the last cover the whole screen. unsent: edits waiting on this phone. onIn: where to go next; without it the
- * trip's page is opened. name: what the trip was called. below: it stands under a page's own title, so its headings are one level lower.
+ * trip's page is opened. name: what the trip was called. owner: they were one of its owners, whose passkey is the way back.
+ * below: it stands under a page's own title, so its headings are one level lower.
  */
 export function GetIn({
   reason = "trip",
   unsent = 0,
   name = "",
+  owner = false,
   onIn = open,
   below = false,
 }: {
   reason?: keyof typeof TITLE;
   unsent?: number;
   name?: string;
+  owner?: boolean;
   onIn?: (to: In) => void;
   below?: boolean;
 }) {
@@ -200,29 +203,43 @@ export function GetIn({
   const isForCode = reason === "home" && !below;
   // Someone with other trips here most likely wants one of those: the ways back in are folded then.
   const [others] = useState(() => reason !== "home" && hasTrips());
+  // The host is told apart from a stranger: their trips open for them, also those they aren't in (home/Visit.tsx).
+  const [asHost] = useState(() => reason === "trip" && !!recall()?.host);
+  const lead =
+    owner && reason === "removed" ? tk("You were an owner of it: your passkey brings you back.") : LEAD[reason];
+  const isFolded = others || reason === "removed";
   const page = (
     <div className="getin ways">
       {!below && <Tripo big />}
       <Title className="gettitle">{name && NAMED[reason] ? t(NAMED[reason], { title: name }) : t(TITLE[reason])}</Title>
-      {!below && <p className="lead">{t(LEAD[reason])}</p>}
+      {!below && <p className="lead">{t(lead)}</p>}
       {unsent > 0 && <p>{t("Changes not sent yet stay on this device and are sent after you sign in again.")}</p>}
+      {asHost && (
+        <>
+          <p>{t("If it’s the address of a trip you’re not in, you can open it as the admin.")}</p>
+          <a className="btn primary" id="openAsHost" href={`/#open/${location.pathname.split("/")[1]}`}>
+            {t("Open it as the admin")}
+          </a>
+        </>
+      )}
+      {owner && <div className="waycard">{keyWay}</div>}
       {others && (
-        <a className="btn primary" href="/#trips">
+        <a className={`btn${asHost || owner ? "" : " primary"}`} href="/#trips">
           {t("Your trips")}
         </a>
       )}
-      {others || reason === "removed" ? (
+      {isFolded ? (
         <details className="waycard">
           <summary>{t("Other ways in")}</summary>
           {reason !== "removed" && invitationWay}
           {codeWay}
-          {keyWay}
+          {!owner && keyWay}
         </details>
       ) : (
         <div className="waycard">
           {!isForCode && invitationWay}
           {codeWay}
-          {keyWay}
+          {!owner && keyWay}
           {isForCode && invitationWay}
         </div>
       )}

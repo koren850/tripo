@@ -736,6 +736,12 @@ test("numbers for the owner", async () => {
     3,
   );
   assert.ok(s.edits.find((e) => e.who === "Ben").changes > 3 && s.days.length >= 1 && s.bytes > 0);
+  const wishes = await sql("SELECT DISTINCT who_id FROM activity WHERE col = 'marks'");
+  for (const { who_id } of wishes) {
+    const [{ n }] = await sql(`SELECT COUNT(*) n FROM activity WHERE who_id = '${who_id}' AND col != 'people'`);
+    assert.equal(s.edits.find((e) => e.who_id === who_id).changes, n, "wishes count for each person, as in the total");
+  }
+  assert.ok(wishes.length);
 });
 
 test("signing everyone out: the owner with a fresh passkey check, and not from this device", async () => {

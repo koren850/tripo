@@ -7,6 +7,7 @@ import { readForm } from "./http.js";
 import { COOKIES_BLOCKED, NAME_PROBLEMS, joinPage, keepsNoCookies, visitorLang } from "./join-page.js";
 import { packCodes, packOf } from "./packs.js";
 import { newToken, sameSite, secretFrom, setCookie, sha256 } from "./tokens.js";
+import { getMeta } from "./trip/db.js";
 import { liveInvite } from "./trip/invites.js";
 import { OWNER_MS, addPerson, isHost, personOf } from "./trip/people.js";
 import { announce, deviceName, isFull, logFull, mayHaveBeenIn, openSession, sessionOf } from "./trip/sessions.js";
@@ -46,13 +47,21 @@ const isInAlready = (invite, here) =>
   !isHost(here.person) && (invite.person_id ? invite.person_id === here.person.id && !invite.enroll : true);
 
 /**
+ * An archived trip takes nobody new, so its group link waits until the trip is active again. (An invitation for someone
+ * who is among its people already goes on working: they may still look at it.)
+ * @param {DB} db @param {Invite} invite
+ */
+const isClosedTo = (db, invite) => !invite.person_id && getMeta(db, "status") === "archived";
+
+/**
  * The page with the button: when it is opened, when a chat makes a preview of it, and again when the browser keeps no
  * cookies. Changes nothing.
  * @param {Visit} visit @param {{problem?: string, typed?: unknown}} [o] what is wrong, and the name as it was sent
  */
 function showInvitation(visit, o) {
   const invite = liveInvite(visit.db, visit.inviteHash, visit.now);
-  return invite ? show(visit, "invite", { ...o, invite }) : deadLink(visit);
+  if (!invite) return deadLink(visit);
+  return isClosedTo(visit.db, invite) ? show(visit, "archived") : show(visit, "invite", { ...o, invite });
 }
 
 /**
@@ -86,7 +95,8 @@ async function accept(visit) {
     case "dead":
       return deadLink(visit);
     case "full":
-      return show(visit, "full");
+    case "archived":
+      return show(visit, used.outcome);
     case "again":
       return show(visit, "invite", { invite: used.invite, problem: used.problem, typed: name });
     case "already":
@@ -99,7 +109,7 @@ async function accept(visit) {
 /* ---------- the answers ---------- */
 /**
  * A page, in the visitor's language. Nothing of the trip's, not even its languages, for a link that never existed.
- * @param {Visit} visit @param {"invite" | "full" | "dead"} kind
+ * @param {Visit} visit @param {"invite" | "full" | "archived" | "dead"} kind
  * @param {{invite?: Invite, known?: boolean, problem?: string, typed?: unknown}} [o] what joinPage() takes
  */
 async function show({ req, db, env, tripId }, kind, { known = true, ...o } = {}) {
@@ -135,11 +145,11 @@ const toTrip = (tripId, cookie) =>
  * - "in": this device is signed in. ended: the sessions that ended; not there when this very form was sent before.
  * - "already": the device was in, and nothing was used.
  * - "again": show the page with the button once more. problem: what is wrong with the name.
- * - "full": no more devices for this person. "dead": the invitation doesn't work any more.
+ * - "full": no more devices for this person. "archived": the trip takes nobody new now. "dead": the invitation doesn't work any more.
  * @param {DB} db @param {Request} req
  * @param {{inviteHash: string, sessionHash: string, here: SignedIn | null, name: unknown, lang: string, now: number}} o
  *   lang: the one the page spoke
- * @returns {{outcome: "in" | "already" | "again" | "full" | "dead", ended?: string[], invite?: Invite, problem?: string}}
+ * @returns {{outcome: "in" | "already" | "again" | "full" | "archived" | "dead", ended?: string[], invite?: Invite, problem?: string}}
  */
 function useInvite(db, req, { inviteHash, sessionHash, here, name, lang, now }) {
   const invite = liveInvite(db, inviteHash, now);
@@ -151,6 +161,7 @@ function useInvite(db, req, { inviteHash, sessionHash, here, name, lang, now }) 
   if (sessionOfThisForm) return { outcome: "again", invite };
   const isForSomeone = !!invite.person_id;
   if (here && isInAlready(invite, here)) return { outcome: "already" };
+  if (isClosedTo(db, invite)) return { outcome: "archived" };
 
   const person = isForSomeone
     ? personOf(db, invite.person_id)

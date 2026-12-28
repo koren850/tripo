@@ -337,7 +337,7 @@ right screen.
 
 ### When the trip is over
 **⋯** → **Settings** → **Archive or delete** → **Archive the trip**: everyone can still look at it, and nobody can change
-anything. An owner can make it active again at the same place. Deleting is for [the host](#archive-delete-help-an-owner).
+anything or join with the group link. An owner can make it active again at the same place. Deleting is for [the host](#archive-delete-help-an-owner).
 
 ### Connect Claude
 Claude can look up places, write about them and put them on the map. This connects it to one trip. Do you run the site? Then

@@ -195,7 +195,11 @@ export function fieldIn(p: WithTexts, name: TextField, l: Lang): string {
   const translated = tr && Object.hasOwn(tr, l) ? tr[l]?.[name] : undefined;
   if (typeof translated === "string" && translated) return translated;
   const original = p[name];
-  return typeof original === "string" ? original : "";
+  if (typeof original === "string") return original;
+  // Never written in the original language, as the app once saved it: the text there is, rather than none. (One that was
+  // taken away is "", and stays away.)
+  const written = Object.values(tr || {}).map((texts) => texts?.[name]);
+  return written.find((text): text is string => typeof text === "string" && !!text) ?? "";
 }
 
 /** Whether a text, seen in a language that isn't the place's own, is itself the original: nobody has written it in another

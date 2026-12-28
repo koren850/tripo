@@ -55,7 +55,8 @@ function whyNot(edit: Rejected) {
       ? t("Made while {who} was signed in on this device.", { who })
       : t("Made while someone else was signed in on this device.");
   }
-  if (edit.error === "conflict") return t("Someone else changed the same text after you started.");
+  if (edit.error === "conflict")
+    return t("The same text was changed after you started: by someone else, or by you on another screen.");
   if (edit.error === "never_saved") return t("This place was never saved, so there is nothing to change.");
   if (edit.error === "quota")
     return t("This trip has no space left. An owner can make room: Settings → Stats and storage.");

@@ -95,6 +95,11 @@ function BriefEditor({
   const isTranslation = editing.lang !== "en";
   const hasOriginal = useApp((s) => !isOriginalIn(s.brief, "text", editing.lang));
   useFieldInView();
+  const cancel = () => {
+    const close = () => setEditing(null);
+    if (editing.draft === editing.was) close();
+    else useApp.setState({ leaving: close }); // "Leave without saving?", as with the button at the top
+  };
   const save = (e: FormEvent) => {
     e.preventDefault();
     // Saved only if it was changed here: an untouched form must not put old text back over someone else's edit.
@@ -124,7 +129,7 @@ function BriefEditor({
         </span>
       </div>
       <div className="formbar">
-        <button type="button" className="btn" id="bc" onClick={() => setEditing(null)}>
+        <button type="button" className="btn" id="bc" onClick={cancel}>
           {t("Cancel")}
         </button>
         <button type="submit" className="btn primary">

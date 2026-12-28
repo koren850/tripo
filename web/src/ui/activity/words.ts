@@ -1,6 +1,7 @@
 // The words of the history: what the server's names for actions, fields and roles are called on screen.
 import { t, tk } from "../../i18n";
 import { own } from "../../lib/own";
+import { CATS, CROWD, SUBS, catName, niceDate, stayKind, subName } from "../../lib/places";
 
 /** What was done, before the name of what it was done to: "changed", "gave access to". Any other action is "changed". */
 export const VERB: Record<string, string> = {
@@ -95,7 +96,71 @@ export const LABEL: Record<string, string> = {
   crowd: tk("How crowded"),
   open: tk("Hours"),
   devices: tk("devices signed out"),
+  // what mostly assistants fill in
+  rating: tk("rating"),
+  ratingCount: tk("rating"),
+  ratingSrc: tk("rating"),
+  status: tk("what was checked"),
+  verified: tk("what was checked"),
+  confidence: tk("what was checked"),
+  sources: tk("what was checked"),
+  note: tk("Check before you go"),
+  why: tk("Why go"),
+  whyFrom: tk("Why go"),
+  vegDish: tk("For vegetarians"),
+  crowdTimes: tk("How crowded"),
+  short: tk("description"),
+  reels: tk("links"),
+  bookPri: tk("book ahead"),
+  bookedAt: tk("booked"),
+  srcLang: tk("language"),
 };
+/** Fields that only add to another one with the same name: beside that one they aren't listed. */
+export const ADDS_TO: Record<string, string[]> = {
+  ratingCount: ["rating"],
+  ratingSrc: ["rating", "ratingCount"],
+  confidence: ["status", "verified"],
+  verified: ["status"],
+  sources: ["status", "verified", "confidence"],
+  whyFrom: ["why"],
+  crowdTimes: ["crowd"],
+  bookPri: ["book"],
+  bookedAt: ["booked"],
+};
+
+const VEG: Record<string, string> = {
+  great: tk("Great (mostly vegetarian)"),
+  ok: tk("Good options"),
+  limited: tk("Little choice"),
+  no: tk("Not really"),
+};
+const STATUS: Record<string, string> = { check: tk("Check before you go"), closed: tk("Closed"), ok: "✓" };
+/** A field whose value is a word of the app's or the trip's own: what that is called on screen. null: it is shown as it is,
+ *  as is the key of a category that the trip no longer has. cat: the place's category, which its sub-category belongs to. */
+export function wordOf(key: string, value: unknown, cat?: string): string | null {
+  if (typeof value !== "string" || !value) return null;
+  switch (key) {
+    case "cat":
+      return Object.hasOwn(CATS, value) ? catName(value) : null;
+    case "sub": {
+      const holds = (c?: string) => !!c && !!own(SUBS, c)?.some(([sub]) => sub === value);
+      return subName(holds(cat) ? cat : Object.keys(SUBS).find(holds), value) || null;
+    }
+    case "veg":
+      return own(VEG, value) ? t(VEG[value]) : null;
+    case "crowd":
+      return own(CROWD, value) ? t(CROWD[value][0]) : null;
+    case "status":
+      return own(STATUS, value) ? t(STATUS[value]) : null;
+    case "stayType":
+      return stayKind(value);
+    case "day":
+    case "from":
+    case "to":
+      return niceDate(value);
+  }
+  return null;
+}
 
 /** What each role may do, for a change of access. */
 export const ACCESS: Record<string, string> = {

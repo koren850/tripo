@@ -4,17 +4,16 @@ import { isMoment } from "./when";
 
 const PAGE = 500;
 
-/** Everything that fits the filters, newest first: up to 5,000 entries. */
+/** Everything that fits the filters, newest first. */
 export async function allEntries(filters: { who: string; kind?: string; q?: string }) {
   const all: Entry[] = [];
   let before: number | undefined;
-  for (let page = 0; page < 10; page++) {
+  for (;;) {
     const rows = await fetchActivity({ limit: PAGE, ...filters, before });
     all.push(...rows);
-    if (rows.length < PAGE) break;
+    if (rows.length < PAGE) return all;
     before = rows[rows.length - 1].id;
   }
-  return all;
 }
 
 /** A spreadsheet runs what starts with one of these as a formula, and names are typed by anyone: an apostrophe makes it

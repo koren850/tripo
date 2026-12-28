@@ -15,7 +15,7 @@ registerHooks({
       : next(s, c),
 });
 await import("../../web/src/data/store.ts"); // first: it and i18n need each other
-const { dictSource, setLang } = await import("../../web/src/i18n/index.ts");
+const { dictSource, fieldIn, setLang } = await import("../../web/src/i18n/index.ts");
 const { setCategories } = await import("../../web/src/lib/places.ts");
 const {
   blankPlace,
@@ -270,6 +270,16 @@ test("a text that nobody has written yet is the original, in whatever language, 
   const stored = { ...CAFE, notes: "Lovely" };
   assert.deepEqual(patchOf(CAFE, note("Schön"), { language: "de", stored }), { tr: { de: { notes: "Schön" } } });
   assert.equal(checkWrite("places", "p1", "patch", first, placeContext({})).error, undefined);
+});
+
+test("a text that is there only as a translation shows to everyone, until it is taken away", () => {
+  const old = { ...CAFE, tr: { de: { notes: "Hier war es schön" } } };
+  delete old.notes;
+  assert.equal(fieldIn(old, "notes", "en"), "Hier war es schön");
+  assert.equal(fieldIn(old, "notes", "ru"), "Hier war es schön");
+  assert.equal(fieldIn({ ...old, notes: "" }, "notes", "en"), "");
+  assert.equal(fieldIn({ ...old, notes: "Lovely" }, "notes", "en"), "Lovely");
+  assert.equal(fieldIn(CAFE, "bookHow", "de"), CAFE.bookHow ?? "");
 });
 
 test("a new name or address drops the stored map link; a translated name doesn't", () => {

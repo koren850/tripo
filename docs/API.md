@@ -38,7 +38,7 @@ text for it. `message` is plain English for developers and assistants. `current`
 | 403 | `forbidden` | This person may not do this |
 | 404 | `not_found` | It doesn't exist, or a stranger asks. **The app takes this answer from `GET docs` as the end of the trip on that phone, so the server must never give it for a trip that exists** |
 | 409 | `exists` | There is one already |
-| 409 | `conflict` | Someone else changed the same text. `current: {data, version, seq}` is what is there now |
+| 409 | `conflict` | Someone else changed the same text, or the same person on another device or tab. `current: {data, version, seq}` is what is there now |
 | 410 | `trip_deleted` | The trip was deleted. The phone removes its copy |
 | 413 | `too_large` | A document, photo or request is too big |
 | 429 | `rate_limited` | Too many requests or wrong guesses. [The limits](CONTRACTS.md#limits) |
@@ -257,7 +257,7 @@ they undo the undoing. With more than 20 documents the open apps hear only of th
 **`GET stats`**
 ```js
 { people: [{ id, name, role, max_devices, devices, last_active }],      // devices: how many. last_active: also on one signed out since. Without removed people
-  edits: [{ who_id, who, changes, added, deleted, last }],              // per person, the most changes first
+  edits: [{ who_id, who, changes, added, deleted, last }],              // per person, the most changes first; wishes count too. added, deleted: places
   places: { total, done, must, booked, to_book, assistant, photos },    // numbers, without stays. assistant: added by one
   cats: [{ cat, n, done }],
   days: [{ day: "2027-05-14", changes, signins, blocked }],             // the last 14 days (UTC). Days without a row are missing
