@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
-import { BRAND } from "../../lib/brand.js";
+import { BRAND } from "../../lib/brand.ts";
 import { connector, listAll } from "../../scripts/lib/connector.mjs";
 
 const inside = !process.env.BASE; // the test can look into the database and change the actor
@@ -27,10 +27,10 @@ let web = {};
 let asked = [];
 
 if (inside) {
-  const { sqliteDb } = await import("../../worker/trip/db.js");
-  const { createTrip } = await import("../../worker/trip/migrations.js");
-  const { write } = await import("../../worker/trip/store.js");
-  const { mcp } = await import("../../worker/mcp/server.js");
+  const { sqliteDb } = await import("../../worker/trip/db.ts");
+  const { createTrip } = await import("../../worker/trip/migrations.ts");
+  const { write } = await import("../../worker/trip/store.ts");
+  const { mcp } = await import("../../worker/mcp/server.ts");
   db = sqliteDb(new DatabaseSync(":memory:"));
   createTrip(db);
   const person = (id, name, role, revoked = null) =>
@@ -357,7 +357,7 @@ test("photos: main, gallery, limits", only, async () => {
   const credit = { author: "Vera Exemplo", license: "CC BY 4.0", source: "https://photos.example/about" };
   const u = (p) => `https://photos.example/${p}`;
   const blobs = () => db.all("SELECT COUNT(*) n FROM blobs")[0].n;
-  const { countBytes, getMeta, setMeta } = await import("../../worker/trip/db.js");
+  const { countBytes, getMeta, setMeta } = await import("../../worker/trip/db.ts");
   const exact = () => assert.equal(Number(getMeta(db, "bytes")), countBytes(db), "the byte count is exact");
   const first = await call("set_place_photo", { id: "cafe", url: u("a.jpg"), credit, add: true });
   assert.match(first.photo, /^asset:[0-9a-f]{32}$/);

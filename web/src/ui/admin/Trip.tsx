@@ -1,7 +1,7 @@
 // Settings about the trip itself: its name and dates, its cover and page address, and how the map looks. Each is a
 // small form of its own (saving: save.tsx). What assistants may do is with them, under People (ui/people/Assistants.tsx).
 import { useState } from "react";
-import { okSlug, suggestSlug } from "../../../../lib/schema.js";
+import { okSlug, suggestSlug } from "../../../../lib/schema.ts";
 import { HERE, local, remember, show } from "../../data/here";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";

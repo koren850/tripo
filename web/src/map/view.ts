@@ -2,7 +2,7 @@
 import L from "leaflet";
 import { edges, isWide, sheetVisible, still, visFor } from "../lib/layout";
 import type { TripCfg } from "../lib/trip";
-import { OFFLINE } from "../../../lib/geo.js";
+import { OFFLINE } from "../../../lib/geo.ts";
 
 /* ---------- zoom ---------- */
 /** With no trip area yet, the area is the whole world. */

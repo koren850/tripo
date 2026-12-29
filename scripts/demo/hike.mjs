@@ -1,6 +1,6 @@
 // The second invented trip, only for the pictures in the README and the guides: three friends walk from hut to hut in the
 // Dolomites, on day 2 of 5. The huts, paths and numbers are made up: not for walking. Only the mountains are real.
-import { presetConfig } from "../../lib/presets.js";
+import { presetConfig } from "../../lib/presets.ts";
 import { PEOPLE, day } from "./trip.mjs";
 
 const template = Object.fromEntries(Object.entries(presetConfig("nature") || {}).filter(([, v]) => v !== null));

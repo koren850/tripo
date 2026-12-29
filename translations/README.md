@@ -42,8 +42,8 @@ node scripts/translations.mjs --missing es          # those texts, ready to fill
 Every file has the same texts: `npm test` names the ones that a file lacks when another has them. Until a text is translated
 the app shows it in English.
 
-**A new language** is one more file here with its row in the table above, its code in `inLanguage` (`worker/home-page.js`) and
-the number on the home page (`lib/home.js`): `npm test` says when one of them is forgotten.
+**A new language** is one more file here with its row in the table above, its code in `inLanguage` (`worker/home-page.ts`) and
+the number on the home page (`lib/home.ts`): `npm test` says when one of them is forgotten.
 
 A file is `{ "name": "<the language in itself>", "strings": { "<English>": "<translation>" } }`. Keep `{placeholders}` as they
 are. A text with `|` lists the plural forms of the language in the order zero, one, two, few, many, other (only those

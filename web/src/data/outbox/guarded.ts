@@ -1,6 +1,6 @@
-// Texts that two people may both be changing (GUARDED in lib/schema.js): a place's notes and the trip's brief. An edit of one
+// Texts that two people may both be changing (GUARDED in lib/schema.ts): a place's notes and the trip's brief. An edit of one
 // carries the version it started from, so that the server can tell when someone else has changed it since.
-import { touches, type Patch } from "../../../../lib/merge.js";
+import { touches, type Patch } from "../../../../lib/merge.ts";
 import type { Data, Op, Rejected } from "./op";
 
 /** The guarded field of a document; "": it has none. */

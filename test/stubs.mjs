@@ -7,7 +7,7 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { GEOCODER, TILE_HOST } from "../lib/geo.js";
+import { GEOCODER, TILE_HOST } from "../lib/geo.ts";
 
 /* ---------- one vector tile: land everywhere, water in its left half, a street across ---------- */
 const varint = (n) => {

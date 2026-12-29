@@ -1,11 +1,11 @@
-// The shared data model (lib/schema.js, merge.js, geo.js) and place search. Invented places: node --test test/unit
+// The shared data model (lib/schema.ts, merge.ts, geo.ts) and place search. Invented places: node --test test/unit
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import * as S from "../../lib/schema.js";
-import { cleanDoc } from "../../lib/archive.js";
-import { applyPatch, touches } from "../../lib/merge.js";
+import * as S from "../../lib/schema.ts";
+import { cleanDoc } from "../../lib/archive.ts";
+import { applyPatch, touches } from "../../lib/merge.ts";
 import {
   CATEGORIES,
   CONFIG_KEYS,
@@ -14,9 +14,9 @@ import {
   checkTripConfig,
   checkTripConfigWhole,
   okIcon,
-} from "../../lib/shared.js";
-import { PRESETS, presetConfig } from "../../lib/presets.js";
-import { GEOCODER, countTiles, distanceM, inBounds } from "../../lib/geo.js";
+} from "../../lib/shared.ts";
+import { PRESETS, presetConfig } from "../../lib/presets.ts";
+import { GEOCODER, countTiles, distanceM, inBounds } from "../../lib/geo.ts";
 import { search, setGeocoder, GeocodeError } from "../../web/src/lib/geocode.ts";
 
 const place = (body, mode = "create", ctx) => S.checkWrite("places", "cafe", mode, body, ctx);

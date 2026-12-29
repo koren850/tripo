@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
-import { OFFLINE, TILE_HOST } from "../../lib/geo.js";
+import { OFFLINE, TILE_HOST } from "../../lib/geo.ts";
 
 // The app's files leave out ".ts" (Vite adds it). A new copy of offline.ts ("offline.ts?fresh") gets new copies of the files
 // beside it too, which are the ones that remember something.

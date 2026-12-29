@@ -17,7 +17,7 @@ registerHooks({
       : next(s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/") ? `${s}.ts` : s, c),
 });
 const { kept, state, said, subs } = await import(url);
-const { pack } = await import("../../lib/archive.js");
+const { pack } = await import("../../lib/archive.ts");
 
 /* The phone. */
 const stores = new Map();

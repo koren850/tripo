@@ -1,7 +1,7 @@
 // Settings → Languages: those of the trip, and the ready-made ones, which one press adds. Behind them: a language that isn't
 // ready-made, and the single texts of each.
 import { useEffect, useRef, useState } from "react";
-import { isRtl } from "../../../../lib/shared.js";
+import { isRtl } from "../../../../lib/shared.ts";
 import { useApp } from "../../data/store";
 import { people } from "../../data/sync";
 import { ownName, tn, useT } from "../../i18n";

@@ -1,7 +1,7 @@
 // A trip in numbers, as the server sends them to the admin.
 import type { HomeItem } from "../useTrips";
 
-/** What a trip says about itself (worker/trip/numbers.js). owners: those with a passkey; waiting: there is none, but an
+/** What a trip says about itself (worker/trip/numbers.ts). owners: those with a passkey; waiting: there is none, but an
  *  invitation for one. here: how many people
  *  used it in the last seven days; changes, refused: in the same time. at: when it was asked. failed: it didn't answer then, and
  *  what else is here is older, or missing. */

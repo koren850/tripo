@@ -1,7 +1,7 @@
 // How one person gets in, as an owner sees it: the devices they are signed in on, and their invitation. Parts of PersonRow.
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
-import { LIMITS } from "../../../../lib/schema.js";
+import { LIMITS } from "../../../../lib/schema.ts";
 import { deviceName } from "../activity/words";
 import type { Person } from "./api";
 import { ConfirmBox, DAYS, Pick, ROLE, ago, days, until, withNames } from "./ui";

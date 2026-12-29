@@ -1,6 +1,6 @@
 // Is this place on the map already? By name and position together: two branches of one café are two places, and so are two
 // shops in one building, also when a list gives the whole building one point.
-import { distanceM } from "../../../../lib/geo.js";
+import { distanceM } from "../../../../lib/geo.ts";
 import { hasPos, type Place } from "../../lib/places";
 
 type Known = { id: string; name: string; at: { lat: number; lng: number } | null; words: string[] };

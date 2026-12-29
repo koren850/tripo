@@ -1,6 +1,6 @@
 // About: what the map and the search are made of, and under which terms (the map data's ask for it).
-import { BRAND } from "../../../../lib/brand.js";
-import { GEOCODER, TILE_HOST } from "../../../../lib/geo.js";
+import { BRAND } from "../../../../lib/brand.ts";
+import { GEOCODER, TILE_HOST } from "../../../../lib/geo.ts";
 import { useT } from "../../i18n";
 
 const Out = ({ to, children }: { to: string; children: string }) => (

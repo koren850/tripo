@@ -2,7 +2,7 @@
 import { useVisiting } from "../../lib/roster";
 import { Visiting } from "../people/Visiting";
 import { useState } from "react";
-import type { Archive, ImportResult } from "../../../../lib/archive.js";
+import type { Archive, ImportResult } from "../../../../lib/archive.ts";
 import { fileName, importTrip, saveFile } from "../../data/archive";
 import { geoJson, kml, type Pin } from "../../data/geofiles";
 import { HERE } from "../../data/here";

@@ -1,7 +1,7 @@
 // Which trip this page shows. The page address holds its readable name (/lisbon-2027/); everything else goes by its id:
 // the API, the saved copy, the waiting edits, the photos and this phone's settings. So many trips can share one site, and
 // a new address loses nothing.
-import { SLUG } from "../../../lib/schema.js";
+import { SLUG } from "../../../lib/schema.ts";
 import { reloadWouldLoseWork } from "../lib/editing";
 
 /** The open trip (set once, before the app starts). */

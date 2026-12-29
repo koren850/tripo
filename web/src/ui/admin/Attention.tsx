@@ -1,5 +1,5 @@
 // On top of the settings: what needs the trip's owner, each with the way to the screen that puts it right. What counts is
-// decided by the server (worker/trip/attention.js). Nothing to look at: nothing is shown.
+// decided by the server (worker/trip/attention.ts). Nothing to look at: nothing is shown.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { HERE } from "../../data/here";
 import { useApp, type AdminTab } from "../../data/store";

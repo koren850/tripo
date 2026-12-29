@@ -3,7 +3,7 @@
 // while they type. The finding itself is in useFindPlace.ts.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useApp } from "../../data/store";
-import { GEOCODER } from "../../../../lib/geo.js";
+import { GEOCODER } from "../../../../lib/geo.ts";
 import type { Found } from "../../lib/geocode";
 import { walkingDistance, distanceText, type Place } from "../../lib/places";
 import { siteOf } from "../../lib/links";
@@ -103,7 +103,7 @@ function Spot({
   );
 }
 
-/** The most links of a place (PLACE_FIELDS in lib/place-fields.js). */
+/** The most links of a place (PLACE_FIELDS in lib/place-fields.ts). */
 const MAX_LINKS = 20;
 /** The links that were pasted here, each with a way to take it out again. */
 function Pages({ urls, onRemove }: { urls: string[]; onRemove: (url: string) => void }) {

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { memoryStorage } from "./workers-stub.mjs";
 
-const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.js");
-const { setMeta, getMeta } = await import("../../worker/trip/db.js");
-const { HOST_VISIT_MS, signOutEveryone } = await import("../../worker/trip/sessions.js");
+const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.ts");
+const { setMeta, getMeta } = await import("../../worker/trip/db.ts");
+const { HOST_VISIT_MS, signOutEveryone } = await import("../../worker/trip/sessions.ts");
 const DAY = 86_400_000;
 
 /** sockets: the open live connections. */
@@ -152,7 +152,7 @@ test("looking at the trip list also keeps a device signed in: it says when to se
 });
 
 test("what one device or connector may do in a minute and in a day", async () => {
-  const { RATES, Rates } = await import("../../worker/trip/rates.js");
+  const { RATES, Rates } = await import("../../worker/trip/rates.ts");
   const rates = new Rates();
   const M = 60_000;
   const until = (kind, who, now) => {

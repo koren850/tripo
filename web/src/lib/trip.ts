@@ -1,9 +1,9 @@
 // Trip settings: everything that makes this map about one particular trip lives in the database (doc trip/config),
 // so the same code serves any trip. An assistant edits it with the connector (update_trip_config), an owner
-// in Settings. The server checks every change (checkTripConfig in lib/shared.js).
+// in Settings. The server checks every change (checkTripConfig in lib/shared.ts).
 import { lang } from "../i18n";
-import { BRAND } from "../../../lib/brand.js";
-import { isLangCode } from "../../../lib/shared.js";
+import { BRAND } from "../../../lib/brand.ts";
+import { isLangCode } from "../../../lib/shared.ts";
 
 /** An area: [[south, west], [north, east]]. */
 export type Bounds = [[number, number], [number, number]];
@@ -20,12 +20,12 @@ export type TripCfg = {
   tz?: string; // the trip's time zone, e.g. "Europe/Lisbon": which day it is, what is open now, and the times shown
   travel?: "walk" | "drive" | "hike"; // distances as walking times (default), driving times, or just the distance
   units?: "km" | "mi";
-  categories?: unknown; // the trip's own (lib/shared.js tripCategories)
-  filters?: unknown; // the trip's own quick filters (lib/shared.js tripFilters)
+  categories?: unknown; // the trip's own (lib/shared.ts tripCategories)
+  filters?: unknown; // the trip's own quick filters (lib/shared.ts tripFilters)
   base?: "none"; // only the trip's own categories (a template or the Admin editor), not the built-in ones
   quick?: string[]; // which built-in quick filters to show
   ideas?: [string, string][]; // search ideas [emoji, word]
-  fields?: unknown; // the trip's own place fields (lib/shared.js tripFields)
+  fields?: unknown; // the trip's own place fields (lib/shared.ts tripFields)
   mapStyle?: "topo"; // paths and peaks stand out (no contour lines); without it, the street map
 };
 /** A trip with no settings yet: the whole world. */

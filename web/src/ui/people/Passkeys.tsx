@@ -1,7 +1,7 @@
 // Passkeys, for the owners of a trip and for the host: making the first one, showing it on a new device, and the list.
 import { useCallback, useEffect, useState } from "react";
 import { t as tt, useT } from "../../i18n";
-import { LIMITS } from "../../../../lib/schema.js";
+import { LIMITS } from "../../../../lib/schema.ts";
 import { Problem, tripKeys, why, type KeyApi, type PasskeyRow } from "./api";
 import { Dialog, checkKey, sure } from "./sure";
 import { ConfirmBox, Wrong, ago, useWork } from "./ui";

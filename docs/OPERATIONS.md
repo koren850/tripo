@@ -64,7 +64,7 @@ Worker's variable `PHOTO_HOSTS`, e.g. `images.example.org, *.example.net`. For t
 The app and the connector look places up with [Photon](https://photon.komoot.io), a free service for light use. In the
 app each phone asks it. For an assistant the Worker asks, one name a second, and stops for a minute when Photon is busy. When
 more than 15 seconds of names are waiting already, it answers at once that it is busy.
-For your own Photon server set the variable `PHOTON_URL` (for the Worker) and `GEOCODER` in `lib/geo.js` (for the app).
+For your own Photon server set the variable `PHOTON_URL` (for the Worker) and `GEOCODER` in `lib/geo.ts` (for the app).
 
 ## Settings of the Worker
 Variables of the Worker on Cloudflare. On your computer they stand in the file `.dev.vars`.

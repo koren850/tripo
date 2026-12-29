@@ -1,6 +1,6 @@
 // The app on two phones (Anna, the owner, and Ben, an editor): nothing without signing in, changes live on the other
 // phone, history and restore, and the whole trip offline.   test/local.sh e2e
-import { SECURITY } from "../worker/headers.js";
+import { SECURITY } from "../worker/headers.ts";
 import {
   BASE,
   device,

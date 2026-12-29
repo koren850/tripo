@@ -5,7 +5,7 @@
 // The sections are components in ui/admin/ (Templates, CategoryList, PlaceFieldList, FilterList, IdeaList); what the draft
 // holds and what is saved from it is in ui/admin/categoryDraft.ts.
 import { useMemo, useState } from "react";
-import { presetConfig } from "../../../lib/presets.js";
+import { presetConfig } from "../../../lib/presets.ts";
 import { useApp } from "../data/store";
 import { useT } from "../i18n";
 import { changedConfig, countPlaces, fromConfig, usedKeys, type Draft, type Edit } from "./admin/categoryDraft";

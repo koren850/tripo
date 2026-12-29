@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { SITE, install } from "./two-objects.mjs";
 import { memoryStorage } from "./workers-stub.mjs";
-const { Registry } = await import("../../worker/registry.js");
-const { TRASH_DAYS } = await import("../../worker/trip/object.js");
-const { getMeta, setMeta } = await import("../../worker/trip/db.js");
-const { hasTables } = await import("../../worker/trip/migrations.js");
-const { write } = await import("../../worker/trip/store.js");
+const { Registry } = await import("../../worker/registry.ts");
+const { TRASH_DAYS } = await import("../../worker/trip/object.ts");
+const { getMeta, setMeta } = await import("../../worker/trip/db.ts");
+const { hasTables } = await import("../../worker/trip/migrations.ts");
+const { write } = await import("../../worker/trip/store.ts");
 
 const DAY = 86_400_000;
 const OWNER = { id: "o", name: "Anna", role: "owner" };
@@ -483,7 +483,7 @@ test("the host finds people by name in all trips; nothing of it stays in the Reg
 });
 
 test("a site from before the admin's pages: its trips and log stay, and each line finds its trip", async () => {
-  const { REGISTRY_SQL } = await import("../../lib/schema.js");
+  const { REGISTRY_SQL } = await import("../../lib/schema.ts");
   const storage = memoryStorage();
   const run = (sql, ...values) => storage.sql.exec(sql, ...values).toArray();
   for (const sql of REGISTRY_SQL) run(sql);

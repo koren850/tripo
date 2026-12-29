@@ -1,4 +1,4 @@
-// The program of /setup, the host's own small page (the page itself: worker/host/page.js). It is not part of the app and
+// The program of /setup, the host's own small page (the page itself: worker/host/page.ts). It is not part of the app and
 // loads nothing of it, because it must work when the app doesn't open. One section of the page shows at a time: "in"
 // (signing in), "create" (the passkey) or "home" (the trips). What this browser may do is asked of the server each time.
 "use strict";

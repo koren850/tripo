@@ -9,8 +9,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import "./workers-stub.mjs"; // first: the Worker's files import "cloudflare:workers"
-import { CODE, ERRORS, LIMITS, PLACE_FIELDS, PLACE_TR_FIELDS, REMOVED_FIELDS } from "../../lib/schema.js";
-import { CONFIG_KEYS } from "../../lib/shared.js";
+import { CODE, ERRORS, LIMITS, PLACE_FIELDS, PLACE_TR_FIELDS, REMOVED_FIELDS } from "../../lib/schema.ts";
+import { CONFIG_KEYS } from "../../lib/shared.ts";
 import { textsOf } from "../../scripts/build/i18n-keys.ts";
 
 const {
@@ -26,17 +26,17 @@ const {
   MAX_PASSKEYS,
   HOST_VISIT_MS,
 } = await (async () => ({
-  TRIP_ROUTES: (await import("../../worker/trip/object.js")).ROUTES,
-  REGISTRY_MIGRATIONS: (await import("../../worker/registry.js")).MIGRATIONS,
-  TRIP_MIGRATIONS: (await import("../../worker/trip/migrations.js")).MIGRATIONS,
-  HOST_ROUTES: (await import("../../worker/host/handle.js")).ROUTES,
-  TOOLS: (await import("../../worker/mcp/server.js")).TOOLS,
-  SITE_TOOLS: (await import("../../worker/mcp/tools/create.js")).creating,
-  MAX_ASSISTANTS: (await import("../../worker/host/assistants.js")).MAX_ASSISTANTS,
-  RATES: (await import("../../worker/trip/object.js")).RATES,
-  TRASH_DAYS: (await import("../../worker/trip/object.js")).TRASH_DAYS,
-  MAX_PASSKEYS: (await import("../../worker/passkeys.js")).MAX_PASSKEYS,
-  HOST_VISIT_MS: (await import("../../worker/trip/sessions.js")).HOST_VISIT_MS,
+  TRIP_ROUTES: (await import("../../worker/trip/object.ts")).ROUTES,
+  REGISTRY_MIGRATIONS: (await import("../../worker/registry.ts")).MIGRATIONS,
+  TRIP_MIGRATIONS: (await import("../../worker/trip/migrations.ts")).MIGRATIONS,
+  HOST_ROUTES: (await import("../../worker/host/handle.ts")).ROUTES,
+  TOOLS: (await import("../../worker/mcp/server.ts")).TOOLS,
+  SITE_TOOLS: (await import("../../worker/mcp/tools/create.ts")).creating,
+  MAX_ASSISTANTS: (await import("../../worker/host/assistants.ts")).MAX_ASSISTANTS,
+  RATES: (await import("../../worker/trip/object.ts")).RATES,
+  TRASH_DAYS: (await import("../../worker/trip/object.ts")).TRASH_DAYS,
+  MAX_PASSKEYS: (await import("../../worker/passkeys.ts")).MAX_PASSKEYS,
+  HOST_VISIT_MS: (await import("../../worker/trip/sessions.ts")).HOST_VISIT_MS,
 }))();
 
 const doc = (name) => readFileSync(new URL(`../../docs/${name}.md`, import.meta.url), "utf8");
@@ -133,10 +133,10 @@ test("CONTRACTS: the limits, with their values", () => {
     table.flatMap((r) => names(r[0])).filter((k) => k.startsWith("LIMITS.")),
     Object.keys(LIMITS).map((k) => `LIMITS.${k}`),
   );
-  const HOURS = constant("routes/meet.js", "HOURS");
-  const GROUP_USES = constant("trip/invites.js", "GROUP_USES");
-  const NEW_TRIPS = constant("mcp/tools/create.js", "NEW_TRIPS");
-  const TRIES = constant("host/sign-in.js", "TRIES");
+  const HOURS = constant("routes/meet.ts", "HOURS");
+  const GROUP_USES = constant("trip/invites.ts", "GROUP_USES");
+  const NEW_TRIPS = constant("mcp/tools/create.ts", "NEW_TRIPS");
+  const TRIES = constant("host/sign-in.ts", "TRIES");
   const minutes = (ms) => `${ms / 60_000} minutes`;
   const range = (l) => `${l.min} to ${l.max}, normally ${l.default}`;
   const want = {
@@ -209,7 +209,7 @@ test("CONTRACTS: every table of the databases, with its columns", () => {
 
 test("CONTRACTS: every single value in a trip's meta", () => {
   const all = readdirSync(new URL("../../worker/", import.meta.url), { recursive: true })
-    .filter((f) => f.endsWith(".js") && f !== "registry.js" && !f.startsWith("host")) // those are the Registry's
+    .filter((f) => f.endsWith(".ts") && f !== "registry.ts" && !f.startsWith("host")) // those are the Registry's
     .map(code)
     .join("\n");
   // The key is a text, or a constant that holds one ("was:" and "used:" are the start of many keys).
@@ -233,9 +233,9 @@ test("API: every route, no other, and every error code", () => {
       .map((x) => x.split("?")[0]);
   // The Worker's front door has no list of routes, so this one is kept by hand. A new address in it changes the names compared there.
   same(
-    new Set([...code("index.js").matchAll(/\b(?:top|second|path) === "([^"]+)"/g)].map((m) => m[1])),
+    new Set([...code("index.ts").matchAll(/\b(?:top|second|path) === "([^"]+)"/g)].map((m) => m[1])),
     ["mcp", "join", "t", "/api/me/trips", "api", "at", "/setup"],
-    "worker/index.js: add a new address to docs/API.md and to this test",
+    "worker/index.ts: add a new address to docs/API.md and to this test",
   );
   const real = (routes) => routes.map((r) => `${r.method} ${r.parts.join("/")}`);
   same(new Set(listed("Routes of a trip")), new Set(real(TRIP_ROUTES)), "Routes of a trip");
@@ -292,11 +292,11 @@ test("CONNECTOR: every tool", () => {
 
 test("OPERATIONS: every variable of the Worker", () => {
   const env =
-    /@typedef \{\{([^\n]*)\}\} Env/.exec(
-      readFileSync(new URL("../../worker/index.js", import.meta.url), "utf8"),
+    /export type Env = \{([^}]*)\};/.exec(
+      readFileSync(new URL("../../worker/index.ts", import.meta.url), "utf8"),
     )?.[1] || "";
   const vars = [...env.matchAll(/\b([A-Z_]+)\??: string/g)].map((m) => m[1]);
-  assert.ok(vars.includes("SETUP_SECRET"), "the Env type in worker/index.js names the variables");
+  assert.ok(vars.includes("SETUP_SECRET"), "the Env type in worker/index.ts names the variables");
   same(
     rows(section("OPERATIONS", "Settings of the Worker")).flatMap((r) => names(r[0])),
     vars,
@@ -369,7 +369,7 @@ const SIGNS = ["⋯", "+", "WhatsApp", "SMS"];
 test("every button that the guides for people name is in the app", () => {
   const app = new Set([...textsOf(fileURLToPath(root)).flatMap((text) => text.split("|")), ...SIGNS]);
   // /setup is English only, and its texts stand in the page and its program
-  const setup = guide("worker/host/page.js") + guide("static/setup.js");
+  const setup = guide("worker/host/page.ts") + guide("static/setup.js");
   const isThere = (name) => app.has(name) || setup.includes(`>${name}<`) || setup.includes(`"${name}"`);
   const gone = [];
   let found = 0;

@@ -1,6 +1,6 @@
 // One edit that the server refused, in the list "Not saved": what it was about, what it was, why it was refused, what was
 // typed, and what is there now after a conflict.
-import { PLACE_FIELDS, parseCommentId } from "../../../../lib/schema.js";
+import { PLACE_FIELDS, parseCommentId } from "../../../../lib/schema.ts";
 import { keepBoth, type Rejected } from "../../data/outbox";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";

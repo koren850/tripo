@@ -1,7 +1,7 @@
 /* Design tokens: colours, type, spacing, radii, shadows and motion, light and dark. Teal is the main colour and yellow the
    accent (always a fill under near-black, never text on white). Red belongs to the logo. Danger, warnings and success
    always come with a word or an icon, because their hues alone are too close for some people. Text colours reach WCAG AA
-   (4.5:1) on paper, panel, soft and on their own tints; edges of controls 3:1. The Worker's own pages: worker/look.js. */
+   (4.5:1) on paper, panel, soft and on their own tints; edges of controls 3:1. The Worker's own pages: worker/look.ts. */
 :root {
   /* paper, surfaces and text */
   --bg: #ffffff;
@@ -29,7 +29,7 @@
   --gold: #efa500;
   --star: #8a5200;
   /* on the map: the base people sleep at (near-black with yellow; the other way round in the dark), and done places. The
-     categories' colours are data (lib/shared.js, or the trip's settings) */
+     categories' colours are data (lib/shared.ts, or the trip's settings) */
   --base: #0d0d0d;
   --base-ink: #ffd500;
   --base-ring: #ffffff;

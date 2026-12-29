@@ -1,6 +1,6 @@
 // The map area as a drawing, not a map: nothing is fetched for it. It shows how far the map goes, the part that is saved
 // for offline use, and the places.
-import type { Bounds } from "../../../../lib/geo.js";
+import type { Bounds } from "../../../../lib/geo.ts";
 import { categoryColor, isStay, type Place } from "../../lib/places";
 import { useT } from "../../i18n";
 import { widthAndHeight } from "./numbers";

@@ -22,7 +22,7 @@ import](#the-steps-of-an-import)
 ## Errors
 The body is `{error, message?, current?}`. `error` is one of the codes below, and the app shows its own, translated,
 text for it. `message` is plain English for developers and assistants. `current` comes only with `conflict`. The list is
-`ERRORS` in `lib/limits.js`.
+`ERRORS` in `lib/limits.ts`.
 
 | Status | Code | When |
 |---|---|---|
@@ -47,7 +47,7 @@ text for it. `message` is plain English for developers and assistants. `current`
 
 ## Routes of the site
 Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Registry; the others are in
-`worker/index.js`, `worker/my-trips.js` and `worker/join.js`. *Host* is a host session that has checked its passkey;
+`worker/index.ts`, `worker/my-trips.ts` and `worker/join.ts`. *Host* is a host session that has checked its passkey;
 *fresh* is one that did so in the last five minutes.
 
 | Route | Who | What |
@@ -133,7 +133,7 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 |---|---|---|---|
 | `POST upload` | owner, editor | `media` | A form with the files `full` and, if possible, `small` → `{id}`. JPEG, PNG or WebP, checked by the first bytes |
 | `GET blob/:id` | everyone | `media` | A photo. `<id>-s` is its small version, or the photo itself when there is none. The browser may not keep it (`no-store`): the app keeps its own copy, which goes when the person signs out |
-| `POST pack` | everyone | `media` | `{ids}`, up to 200 → many photos in one answer of about 4 MB. So a phone needs tens of requests for a whole trip, not thousands. The format is `pack()` in `lib/archive.js`. Ids that are not in the answer didn't fit: ask again. `missing: true`: the trip doesn't have it |
+| `POST pack` | everyone | `media` | `{ids}`, up to 200 → many photos in one answer of about 4 MB. So a phone needs tens of requests for a whole trip, not thousands. The format is `pack()` in `lib/archive.ts`. Ids that are not in the answer didn't fit: ask again. `missing: true`: the trip doesn't have it |
 | `GET media` | everyone | `media` | `{media: [{id, size}]}`: the photos that places show, in the order to fetch them |
 | `POST resolve-link` | owner, editor | `media` | `{url}` → `{url}`: where a short Google Maps link leads. Only Google's own short links, up to 4 redirects |
 
@@ -275,19 +275,19 @@ they undo the undoing. With more than 20 documents the open apps hear only of th
 A line of `?history=`: `{id, at, who_id, who, action, col, doc_id, name, version, changes, data}`. `data` is the
 snapshot, or `null`. Rows about people are not in it. The next page starts after the last `id` that came; an answer
 without lines is the end. Of `?media=`, up to 200 ids, ask again for those that didn't fit. How all of it becomes a file
-is in `lib/archive.js`.
+is in `lib/archive.ts`.
 
 ## Adding a route
 Each file in `worker/routes/` exports `routes`: `{"PATCH doc/:col/:id": handler}`. The key is the method, a space, and
 the path after `/api/`. `:name` stands for one part of the path. A new file is added to `ROUTES` in
-`worker/trip/object.js`. The type of a handler is `Handler` in `lib/schema.d.ts`:
+`worker/trip/object.ts`. The type of a handler is `Handler` in `lib/types.ts`:
 ```ts
 (req: Request, ctx: Ctx) => Response | Promise<Response>
 // ctx: {db, actor, now, params, broadcast(message, filter?), …}
 ```
-1. `worker/trip/object.js` has already checked who is asking (`actor`), the rates, and whether the trip takes changes. A
+1. `worker/trip/object.ts` has already checked who is asking (`actor`), the rates, and whether the trip takes changes. A
    route that must also work in an archived trip goes in `WORKS_WHEN_LOCKED`.
-2. Check the role. For owners, wrap the handler in `ownerRoute` (`worker/http.js`).
+2. Check the role. For owners, wrap the handler in `ownerRoute` (`worker/http.ts`).
 3. Read the body with `readBody`, which limits its size.
 4. **After the last `await`, ask again who is calling**, in the same stretch of code as the write ([why, and with
    what](CONTRACTS.md#who-is-asking-asked-again)).
@@ -328,7 +328,7 @@ something was missed, so it asks `GET docs?since=`. While there is no socket, it
 
 ## The steps of an import
 `POST import` with a JSON body `{key, step, …}`. `key` is the fingerprint of the archive. `importTrip` in
-`lib/archive.js` does all of it, for the app and for the script.
+`lib/archive.ts` does all of it, for the app and for the script.
 
 | Step | Body | Answer |
 |---|---|---|

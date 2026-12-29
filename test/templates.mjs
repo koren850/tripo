@@ -1,7 +1,7 @@
 // Templates and the category editor (Settings → Categories and filters): a trip starts from a template (nature, road trip, beach, ski,
 // city) and the owner reshapes categories, icons, colours, sub-categories, filters and fields.   test/local.sh templates
-import { PRESETS, presetConfig } from "../lib/presets.js";
-import { checkTripConfig, tripCategories } from "../lib/shared.js";
+import { PRESETS, presetConfig } from "../lib/presets.ts";
+import { checkTripConfig, tripCategories } from "../lib/shared.ts";
 import { done, get, ok, open, sampleTrip, until } from "./helpers.mjs";
 
 // every template is a valid setting, and "none" means only its own categories (plus stays)

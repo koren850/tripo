@@ -1,9 +1,9 @@
 // What the place form holds, and what is saved from it, without a screen: the values a form starts with, reading a number
 // or a link as it was typed, and the document of a new place or the patch of a changed one. Only what the person changed is
 // sent, so an edit never overwrites what someone else changed meanwhile. The form itself is ui/PlaceForm.tsx.
-import { applyPatch } from "../../../../lib/merge.js";
-import { PLACE_FIELDS } from "../../../../lib/schema.js";
-import type { TripField } from "../../../../lib/shared.js";
+import { applyPatch } from "../../../../lib/merge.ts";
+import { PLACE_FIELDS } from "../../../../lib/schema.ts";
+import type { TripField } from "../../../../lib/shared.ts";
 import { useApp } from "../../data/store";
 import { fieldIn, isOriginalIn, locale } from "../../i18n";
 import {
@@ -20,7 +20,7 @@ import {
 } from "../../lib/places";
 
 type Doc = Record<string, unknown>;
-/** The longest `by` that the server takes (PLACE_FIELDS in lib/place-fields.js). */
+/** The longest `by` that the server takes (PLACE_FIELDS in lib/place-fields.ts). */
 const BY_MAX = 40;
 
 /** The texts of a place (all in TR_FIELDS). Editing them in another language than the place was written in saves a translation. */

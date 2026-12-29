@@ -1,4 +1,4 @@
-// Places: their shape, categories (names shared with the server in lib/shared.js, icons here), the trip's own fields, the
+// Places: their shape, categories (names shared with the server in lib/shared.ts, icons here), the trip's own fields, the
 // quick filters, colours and keywords. Stays, distances, and links with photos have files of their own (stays.ts,
 // distance.ts, links.ts); this one passes them on, so that a screen needs only one import.
 import { t, tk, lang, locale } from "../i18n";
@@ -10,7 +10,7 @@ import {
   tripFilters,
   type FieldRule,
   type TripField,
-} from "../../../lib/shared.js";
+} from "../../../lib/shared.ts";
 import type { OpenHours } from "./open";
 import { own } from "./own";
 
@@ -123,7 +123,7 @@ export type Place = {
 };
 
 /* ---------- categories ---------- */
-/** Category icons (SVG paths), by the names in ICON_NAMES (lib/shared.js). */
+/** Category icons (SVG paths), by the names in ICON_NAMES (lib/shared.ts). */
 const ICONS: Record<string, string> = {
   food: '<path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/>',
   sweets:
@@ -261,7 +261,7 @@ const AUTO = [
 ];
 /** A colour for a category without its own. */
 export const autoColor = (key: string) => AUTO[hash(key) % AUTO.length];
-/** The category colour: its own (the defaults have theirs in lib/shared.js), else one picked from its key. Stays follow
+/** The category colour: its own (the defaults have theirs in lib/shared.ts), else one picked from its key. Stays follow
  *  the theme (styles/tokens.css --c-stay). */
 export const categoryColor = (c?: string) => {
   const key = catOf(c);

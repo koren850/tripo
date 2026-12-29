@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { DatabaseSync } from "node:sqlite";
-import { OFFLINE, inBounds } from "../../lib/geo.js";
-import { checkTripConfig, checkTripConfigWhole } from "../../lib/shared.js";
-import { importTrip } from "../../lib/archive.js";
-import { routes } from "../../worker/routes/archive.js";
-import { sqliteDb } from "../../worker/trip/db.js";
-import { createTrip } from "../../worker/trip/migrations.js";
-import { list, read, write } from "../../worker/trip/store.js";
+import { OFFLINE, inBounds } from "../../lib/geo.ts";
+import { checkTripConfig, checkTripConfigWhole } from "../../lib/shared.ts";
+import { importTrip } from "../../lib/archive.ts";
+import { routes } from "../../worker/routes/archive.ts";
+import { sqliteDb } from "../../worker/trip/db.ts";
+import { createTrip } from "../../worker/trip/migrations.ts";
+import { list, read, write } from "../../worker/trip/store.ts";
 
 // The app's imports have no file extension (Vite finds them).
 registerHooks({
@@ -457,5 +457,5 @@ test("what went wrong with a file, in words; the passkey question passes through
 test("the app and the server agree how long a deleted trip can come back", () => {
   const days = (f) =>
     /export const TRASH_DAYS = (\d+);/.exec(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8"))?.[1];
-  assert.equal(days("web/src/ui/home/when.ts"), days("worker/trip/object.js"));
+  assert.equal(days("web/src/ui/home/when.ts"), days("worker/trip/object.ts"));
 });

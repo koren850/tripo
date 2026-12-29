@@ -1,7 +1,7 @@
-// Links and phone numbers in what people wrote (lib/text-links.js). Invented addresses and numbers only.
+// Links and phone numbers in what people wrote (lib/text-links.ts). Invented addresses and numbers only.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { linesOf, linkParts } from "../../lib/text-links.js";
+import { linesOf, linkParts } from "../../lib/text-links.ts";
 
 const links = (line) =>
   linkParts(line)

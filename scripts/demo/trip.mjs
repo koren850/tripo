@@ -2,7 +2,7 @@
 // the places, their names and what is said about them are made up; only the city and its streets are real.
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { addTexts, zipTo } from "../../lib/archive.js";
+import { addTexts, zipTo } from "../../lib/archive.ts";
 import { scene } from "./pictures.mjs";
 
 /** [id, name, role] */

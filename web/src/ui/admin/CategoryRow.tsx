@@ -1,7 +1,7 @@
 // One category in the category editor: a button with its icon and name that opens it, the arrows that move it, and, when it
 // is open, its name, colour, icon and sub-categories.
 import { useId } from "react";
-import { isEmoji, type Sub } from "../../../../lib/shared.js";
+import { isEmoji, type Sub } from "../../../../lib/shared.ts";
 import { lang, t as tt, tn, useT } from "../../i18n";
 import { ICON_KEYS, iconSvg } from "../../lib/places";
 import { removeAt, type Category, type Edit } from "./categoryDraft";

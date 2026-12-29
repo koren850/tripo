@@ -1,6 +1,6 @@
 // The title of the browser's tab, for the pages without a trip.
 import { useEffect } from "react";
-import { BRAND } from "../../../../lib/brand.js";
+import { BRAND } from "../../../../lib/brand.ts";
 
 /** The title of the browser's tab, while this is shown. */
 export function useTabTitle(title: string) {

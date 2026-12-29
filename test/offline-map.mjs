@@ -1,6 +1,6 @@
 // The map without a connection: saved only when the person asks, drawn from the phone's own copy, removed on request, and
 // the list works even if there is no map at all.   test/local.sh offline-map
-import { OFFLINE } from "../lib/geo.js";
+import { OFFLINE } from "../lib/geo.ts";
 import {
   done,
   mapDrawn,

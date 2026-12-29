@@ -1,4 +1,4 @@
-// Export, import and the conversion of old trips (lib/archive.js, worker/routes/archive.js, scripts/legacy-export.mjs),
+// Export, import and the conversion of old trips (lib/archive.ts, worker/routes/archive.ts, scripts/legacy-export.mjs),
 // end to end on node:sqlite. Everything is invented, photos are random bytes: node --test test/unit
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -20,13 +20,13 @@ import {
   sha256,
   unpack,
   zipTo,
-} from "../../lib/archive.js";
-import { LIMITS, PLACE_FIELDS, parseToken } from "../../lib/schema.js";
-import { purgeArchive, routes } from "../../worker/routes/archive.js";
-import { routes as admin } from "../../worker/routes/admin.js";
-import { addBytes, countBytes, getMeta, setMeta, sqliteDb } from "../../worker/trip/db.js";
-import { createTrip } from "../../worker/trip/migrations.js";
-import { activity, list, read, restore, write } from "../../worker/trip/store.js";
+} from "../../lib/archive.ts";
+import { LIMITS, PLACE_FIELDS, parseToken } from "../../lib/schema.ts";
+import { purgeArchive, routes } from "../../worker/routes/archive.ts";
+import { routes as admin } from "../../worker/routes/admin.ts";
+import { addBytes, countBytes, getMeta, setMeta, sqliteDb } from "../../worker/trip/db.ts";
+import { createTrip } from "../../worker/trip/migrations.ts";
+import { activity, list, read, restore, write } from "../../worker/trip/store.ts";
 import { convertLegacy, legacyExport } from "../../scripts/legacy-export.mjs";
 
 const T0 = 1_800_000_000_000;
@@ -40,7 +40,7 @@ const jpeg = (n) => {
 const blobId = () => randomBytes(16).toString("hex");
 const count = (db, what, ...args) => db.all(`SELECT COUNT(*) AS n FROM ${what}`, ...args)[0].n;
 
-/** What worker/auth.js does with an import token, on this one route. */
+/** What worker/auth.ts does with an import token, on this one route. */
 function importActor(db, req, { tripId, now }) {
   const token = parseToken(/^Bearer (\S+)$/.exec(req.headers.get("authorization"))?.[1]);
   const saved = JSON.parse(getMeta(db, "import_token") || "null");

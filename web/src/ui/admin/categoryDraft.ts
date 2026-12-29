@@ -7,7 +7,7 @@ import {
   type FieldRule,
   type Sub,
   type TripField,
-} from "../../../../lib/shared.js";
+} from "../../../../lib/shared.ts";
 import type { Place } from "../../lib/places";
 import type { Data } from "./merge";
 
@@ -140,7 +140,7 @@ export function newField(fields: TripField[], used: UsedKeys): TripField {
   const taken = new Set([...fields.map((f) => f.key), ...used.fields]);
   return { key: freeKey(`x${taken.size + 1}`, taken), label: "", type: "number" };
 }
-/** The options a field starts with when it becomes a choice. (A key has at least two characters: KEY in lib/trip-config.js.) */
+/** The options a field starts with when it becomes a choice. (A key has at least two characters: KEY in lib/trip-config.ts.) */
 export const firstOptions = (): [string, string][] => [
   ["o1", ""],
   ["o2", ""],

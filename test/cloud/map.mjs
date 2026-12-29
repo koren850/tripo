@@ -1,7 +1,7 @@
 // The invented sample trip on a deployed Worker with the real map (OpenFreeMap) and one real place search (Photon), on phones and a laptop, light and dark:
 // pictures to look at, then the real map saved for offline use and drawn without a connection.
 //   BASE=https://… SETUP_SECRET=… REAL_MAP=1 SHOTS=<folder> node test/cloud/map.mjs
-// Saving asks OpenFreeMap for some 200 files, within its terms (lib/geo.js, OFFLINE). Run it seldom.
+// Saving asks OpenFreeMap for some 200 files, within its terms (lib/geo.ts, OFFLINE). Run it seldom.
 import { mkdirSync } from "node:fs";
 import {
   BASE,
