@@ -280,6 +280,10 @@ ok(
   await D.says("#closedDay", "Not open at that time. Open"),
   await D.text("#closedDay"),
 );
+await D.click("#planDay");
+await D.p.fill("#planTime", "21:15");
+ok("a time that was typed counts a moment later, without leaving the field", await D.says("#toDay", "21:15"));
+await D.click("#planOk");
 await D.click("#edit");
 await D.p.fill("#f-day", "2028-06-05");
 ok("the form says when a day is outside the trip", await D.says("#f-dayhint", "5 Jun 2028 is outside the dates"));

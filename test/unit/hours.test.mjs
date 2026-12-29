@@ -76,6 +76,12 @@ test("in other languages", () => {
   assert.equal(week("lunes a viernes 9:00–14:00", "es"), days([5, "09:00-14:00"], [2, "x"]));
   assert.equal(week("lun–ven 9h–17h30", "fr"), days([5, "09:00-17:30"], [2, "x"]));
 });
+test("in a language that is neither the trip's nor the reader's", () => {
+  const evenings = days([1, "x"], [6, "19:00-02:00"]);
+  for (const text of ["Di–So 19:00–02:00", "mar–dim 19:00–02:00", "ג׳–א׳ 19:00–02:00", "вт–вс 19:00–02:00"])
+    assert.equal(week(text), evenings, text);
+  assert.equal(week("Mo Ruhetag, Di–So 10–18 Uhr"), days([1, "x"], [6, "10:00-18:00"]));
+});
 test("what could be wrong stays a text", () => {
   for (const text of [
     "Nov–Mar 9–16, Apr–Oct 9–19",

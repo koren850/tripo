@@ -1,5 +1,5 @@
 // What people say about a place, how the others hear of it, and what the app tells someone who may not write.
-import { done, get, must, ok, open, sampleTrip, until } from "./helpers.mjs";
+import { done, get, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
 const A = await open(t);
@@ -87,6 +87,9 @@ await M.openPlace("tasca");
 ok("on a place it says so where Edit would be", await M.says("#whatIMay", "Ask"));
 must(await t.api(t.owner, "PATCH", "people/mia", { role: "editor" }));
 ok("new rights are told at once", await M.says("#toast", "You can add and change places now."), await M.text("#toast"));
+must(await t.api(t.owner, "PATCH", "doc/places/sample-9", { must: true }));
+await sleep(700);
+ok("what others do meanwhile doesn't push that away", await M.says("#toast", "You can add and change places now."));
 ok("and Edit is there", (await M.has("#edit")) && (await M.gone("#whatIMay")));
 must(await t.api(t.owner, "PATCH", "people/mia", { role: "viewer" }));
 ok("so are fewer", await M.says("#toast", "you can look at this trip, but not change it"), await M.text("#toast"));

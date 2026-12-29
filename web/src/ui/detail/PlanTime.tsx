@@ -28,8 +28,11 @@ export function ClosedThen({ p, day, time, id }: { p: Place; day: string; time?:
   );
 }
 
-/** The field for the time. It is saved when it is left, with Enter, or when the page is: while it is typed, every digit
- *  makes another time. label: what it is called on the screen; name: to a screen reader, when that is not enough. */
+/** So long after the last digit the time is taken as typed. */
+const TYPED_MS = 1200;
+
+/** The field for the time. It is saved when it is left, with Enter, when the page is left, or a moment after it was typed (not
+ *  sooner: every digit makes another time). label: what it is called on the screen; name: to a screen reader, when that is not enough. */
 export function PlanTime({
   id,
   p,
@@ -58,6 +61,11 @@ export function PlanTime({
     db.patchPlace(id, { time: now.current || null });
   };
   useEffect(() => save, []);
+  useEffect(() => {
+    if (!typed || typed === stored.current) return;
+    const timer = setTimeout(save, TYPED_MS);
+    return () => clearTimeout(timer);
+  }, [typed]);
   return (
     <label className="plantime">
       <span>{label}</span>

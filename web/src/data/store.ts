@@ -131,7 +131,8 @@ type State = {
   /** What can be taken back with one tap. inPlace: the screen it was done on is still there, and keeps the focus. */
   undo: { text: string; byKey: boolean; inPlace?: boolean; run: () => void } | null;
   // actions
-  toast: (t: string) => void;
+  /** ofOthers: it only tells what somebody else did. */
+  toast: (t: string, ofOthers?: boolean) => void;
   openDetail: (id: string) => void;
   openForm: (id: string | null, cat?: string, name?: string) => void;
   closeForm: (id: string) => void;
@@ -201,6 +202,9 @@ export const listAgain = (s: State): Partial<State> => ({
 });
 
 let toastTimer: number | undefined;
+/** Until when a message to this person stands (what they did, or what they may do now). News of others don't push it away:
+ *  they are in "What’s new" too. */
+let mineUntil = 0;
 /** How long a message stays: long enough to read it, at least 4 and at most 10 seconds. */
 export const toastTime = (text: string) => Math.min(10_000, Math.max(4000, 1500 + 70 * text.length));
 // Many changes by one author in a row (an assistant filling the map) become one counting toast, not a flood.
@@ -347,7 +351,9 @@ export const useApp = create<State>((set, get) => {
     noteTyped: false,
     undo: null,
 
-    toast: (t) => {
+    toast: (t, ofOthers = false) => {
+      if (ofOthers && get().toastMsg && Date.now() < mineUntil) return;
+      if (!ofOthers) mineUntil = Date.now() + toastTime(t);
       clearTimeout(toastTimer);
       set({ toastMsg: t });
       toastTimer = window.setTimeout(() => set({ toastMsg: null }), toastTime(t));
@@ -453,7 +459,7 @@ export const useApp = create<State>((set, get) => {
     onRemote: (m) => {
       const mine = m.byId ? m.byId === get().meId : m.by === get().me;
       if (m.by && !mine && m.col === "meet" && m.action !== "delete") {
-        get().toast(t("{who} shared where to meet", { who: m.by }));
+        get().toast(t("{who} shared where to meet", { who: m.by }), true);
         return;
       }
       if (m.by && !mine && m.col === "comments" && m.action === "create") {
@@ -461,7 +467,7 @@ export const useApp = create<State>((set, get) => {
         const said = String((m.data as Record<string, unknown> | null)?.text || "");
         const text = said.length > 80 ? `${said.slice(0, 78).trim()}…` : said;
         const name = on?.tr?.[get().lang]?.name || on?.name;
-        if (name) get().toast(t("{who} on {name}: {text}", { who: m.by, name, text }));
+        if (name) get().toast(t("{who} on {name}: {text}", { who: m.by, name, text }), true);
         return;
       }
       if (!m.by || mine || m.col !== "places") return;
@@ -478,6 +484,7 @@ export const useApp = create<State>((set, get) => {
         burst.n > 1
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
           : t(text, { who: m.by, name }),
+        true,
       );
       if (m.action !== "delete" || get().sel !== m.id || get().view === "form") return;
       if (get().noteTyped)

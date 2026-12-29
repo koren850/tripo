@@ -42,21 +42,35 @@ const WEEK: Record<string, number[]> = {
 const HOLIDAYS = /holiday|feiertag|festivo|férié|feriado/i;
 const plain = (word: string) => word.toLowerCase().replace(/[.'’׳״]/g, "");
 
-/** Which day a word names, in one of these languages: "Tue", "tues", "Tuesdays", "Di", "שלישי", "ג". -1: none. */
-function dayOf(word: string, locales: string[]): number {
-  for (const language of locales)
-    for (const [i, day] of DAYS.entries()) {
-      const names = (["long", "short"] as const)
+/** The names of the days in a language, long and short, in their words (made once: Intl is slow, and lists are long). */
+const namesIn = new Map<string, { long: string; words: string[] }[]>();
+function daysIn(language: string) {
+  let names = namesIn.get(language);
+  if (!names) {
+    names = DAYS.map((day) => ({
+      long: plain(dayName(day, language)),
+      words: (["long", "short"] as const)
         .flatMap((length) => dayName(day, language, length).split(/[\s-]+/))
         .map(plain)
-        .filter((name) => !NOTHING.includes(name));
-      if (names.includes(word) || names.includes(word.replace(/s$/, ""))) return i;
+        .filter((name) => !NOTHING.includes(name)),
+    }));
+    namesIn.set(language, names);
+  }
+  return names;
+}
+
+/** Which day a word names, in one of these languages: "Tue", "tues", "Tuesdays", "Di", "שלישי", "ג". -1: none. */
+function dayOf(word: string, locales: string[]): number {
+  for (const language of locales) {
+    const week = daysIn(language);
+    for (const [i, { words }] of week.entries()) {
+      if (words.includes(word) || words.includes(word.replace(/s$/, ""))) return i;
       // The start of its name, when no other day starts like it: "tues", "thur", "mitt".
-      if (word.length < 2 || !names.some((name) => name.startsWith(word.replace(/s$/, "")) && word.length > 2))
+      if (word.length < 2 || !words.some((name) => name.startsWith(word.replace(/s$/, "")) && word.length > 2))
         continue;
-      const others = DAYS.filter((other) => other !== day).map((other) => plain(dayName(other, language)));
-      if (!others.some((other) => other.startsWith(word))) return i;
+      if (!week.some(({ long }, other) => other !== i && long.startsWith(word))) return i;
     }
+  }
   if (word === "ש") return 5; // (Saturday, beside the other letters of the Hebrew week)
   // Two letters: "Mo", "Tu".
   const two = ["mo", "tu", "we", "th", "fr", "sa", "su"].indexOf(word);
@@ -125,10 +139,22 @@ function range(from: Time, to: Time): [string, string] | null {
 /** Some days, and what is said of them. days empty: of all that aren't named elsewhere. */
 type Group = { days: number[][]; hours: Hours; closed: boolean; closedFirst: boolean; vague: boolean };
 
+/** The languages that hours are tried in when the text's own and the reader's don't fit: someone with the app in German
+ *  writes "Di–So" into a trip that is in English, and everybody else has to understand it too. */
+const OTHERS = ["ar", "bn", "de", "es", "fr", "he", "hi", "id", "it", "pt", "ru", "sk", "uk", "ur", "zh"];
+
 /** The hours in a text. null: there are none in it that can be read for sure. language: that of the text. */
 export function readHours(text: string, language = "en"): ReadHours | null {
   if (!/\d|\p{L}/u.test(text) || text.length > 300) return null;
-  const locales = [...new Set([language, locale(), "en"])];
+  const first = readIn(text, [...new Set([language, locale(), "en"])]);
+  if (first) return first;
+  // One of the others, unless two of them read it differently.
+  const found = OTHERS.map((other) => readIn(text, [other])).filter((one) => one !== null);
+  return found.every((one) => JSON.stringify(one) === JSON.stringify(found[0])) ? (found[0] ?? null) : null;
+}
+
+/** The same with the names of the days in these languages. */
+function readIn(text: string, locales: string[]): ReadHours | null {
   const groups: Group[] = [];
   let now: Group | null = null;
   const start = (closedFirst = false): Group => {

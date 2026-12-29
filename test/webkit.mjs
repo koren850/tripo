@@ -12,6 +12,7 @@ import {
   mapDrawn,
   must,
   ok,
+  oldNotes,
   open,
   press,
   sampleTrip,
@@ -27,6 +28,7 @@ if (!WEBKIT) {
   process.exit(1);
 }
 const t = await sampleTrip();
+await oldNotes(t, "tasca");
 const iphone = { model: "iPhone 15" };
 
 // Getting in, the way people do.
@@ -64,7 +66,9 @@ ok(
   await K.until(() => document.querySelector("#tMust")?.getAttribute("aria-pressed") === "true"),
   await K.text("#tMust"),
 );
-// A photo over the whole screen, opened and closed with a finger.
+// A photo over the whole screen, opened and closed with a finger, with the drawer fully open.
+await B.click("#grab");
+await sleep(800);
 const drawerTop = () => B.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
 const wasAt = await drawerTop();
 const photo = await B.p.locator(".gpic").first().boundingBox();
