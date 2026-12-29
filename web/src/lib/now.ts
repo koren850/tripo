@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useApp } from "../data/store";
 import { t } from "../i18n";
 import { when } from "../ui/home/when";
+import { openOf } from "./hours";
 import { openState, tripClock, type Clock } from "./open";
 import { isStay, type Place } from "./places";
 import { TRIP } from "./trip";
@@ -43,7 +44,7 @@ const everyMinute = (tell: () => void) => {
 export const useNow = <T extends string | boolean>(ask: () => T): T => useSyncExternalStore(everyMinute, ask);
 
 /** Whether a place is open now; null: nobody knows (or it is closed for good, which its card says). */
-export const stateNow = (p: Place) => (p.status === "closed" ? null : openState(p.open, clockNow()));
+export const stateNow = (p: Place) => (p.status === "closed" ? null : openState(openOf(p), clockNow()));
 /** Hours that the app can't read, or none. (A place that is closed for good is no riddle.) */
 export const hoursUnknown = (p: Place) => p.status !== "closed" && !stateNow(p);
 export const isOpenNow = (p: Place) => !!stateNow(p)?.open;
@@ -69,7 +70,7 @@ export function useOffersOpen() {
 export function useOpenPlaces() {
   const on = useApp((s) => !!s.filters[OPEN]);
   const places = useApp((s) => s.places);
-  const all = useMemo(() => [...places].filter(([, p]) => p.open), [places]);
+  const all = useMemo(() => [...places].filter(([, p]) => openOf(p)), [places]);
   return useNow(() => (on ? all.map(([, p]) => (stateNow(p) ? +isOpenNow(p) : "?")).join("") : ""));
 }
 

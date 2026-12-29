@@ -128,7 +128,7 @@ export const RECORDINGS = {
           { png: left, ...size, name: "Ben’s phone" },
           { png: right, ...size, name: "Mia’s phone" },
         ],
-        words: "Ben marks a place as done. Mia’s phone shows it without a touch",
+        words: "Ben has been here. Mia’s phone shows it without a touch",
         finger,
       });
     const before = [await still(a), await still(b)];
@@ -160,7 +160,7 @@ export const RECORDINGS = {
     await p.waitForSelector(".livedot:not(.on)");
     await r.show(p, "No connection. The map, the places and the photos are still there");
     await openPlace(p, "canela");
-    await r.tap(p, "#tDone", "You can go on: mark a place as done");
+    await r.tap(p, "#tDone", "You can go on: mark that you have been there");
     await p.waitForSelector(".syncdot");
     await r.show(p, "The change waits on the phone", { ms: 2800 });
     await p.context().setOffline(false);

@@ -1,9 +1,22 @@
 // The screens as a machine of states: nothing typed goes without a word, answers that come too late change nothing, the
 // phone's Back closes what lies on top, and a link to a place opens it over whatever is open. (The same rules on random
 // paths: test/walk.mjs, and without a browser test/unit/screens.test.mjs.)   test/local.sh screens
-import { BASE, checkedAgo, done, must, ok, open, openMapPanel, sampleTrip, sleep, until } from "./helpers.mjs";
+import {
+  BASE,
+  checkedAgo,
+  done,
+  must,
+  ok,
+  oldNotes,
+  open,
+  openMapPanel,
+  sampleTrip,
+  sleep,
+  until,
+} from "./helpers.mjs";
 
 const t = await sampleTrip();
+await oldNotes(t, "sample-3");
 const PHONE = { viewport: { width: 390, height: 844 } };
 const DESK = { model: "Desktop Chrome", viewport: { width: 1280, height: 800 } };
 const page = `/${t.slug}/`;
@@ -193,7 +206,7 @@ await A.p.route("**/api/doc/places/tasca", (r) =>
     : r.continue(),
 );
 await A.openPlace("tasca");
-await A.clickText(".actbar button", /done/i);
+await A.clickText(".actbar button", /been here/i);
 await A.has("#notSaved");
 await A.toList();
 await sleep(300);
@@ -306,7 +319,15 @@ await A.toList();
 
 // The place goes while its form is open.
 const shortLived = async (id) => {
-  must(await t.api(t.owner, "PUT", `doc/places/${id}`, { name: "Short lived", cat: "food", lat: 38.711, lng: -9.137 }));
+  must(
+    await t.api(t.owner, "PUT", `doc/places/${id}`, {
+      name: "Short lived",
+      cat: "food",
+      lat: 38.711,
+      lng: -9.137,
+      notes: "From before",
+    }),
+  );
   await A.has(`[data-id="${id}"]`);
   await A.openPlace(id);
   await A.click("#edit");

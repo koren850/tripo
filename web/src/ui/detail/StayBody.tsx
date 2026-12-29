@@ -7,7 +7,9 @@ import { Icon } from "../icons";
 import { CatDot } from "../bits";
 import { Facts } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
+import { WhatIMay } from "../people/Rights";
 import { Actions } from "./Actions";
+import { Comments } from "./Comments";
 import { Gallery } from "./Gallery";
 import { Notes } from "./Notes";
 import { keepRanges } from "./Open";
@@ -36,6 +38,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
         {distance && <span className="dotted">{distance}</span>}
       </div>
       <Actions id={id} p={p} name={name} />
+      {!canEdit && <WhatIMay />}
       <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
       <div className="staybox">
         {name !== label && (
@@ -70,6 +73,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
       <Address p={p} />
       <Links p={p} />
       <Notes key={`notes ${id}`} id={id} p={p} />
+      <Comments key={`comments ${id}`} id={id} />
       <EditRow key={`edit ${id}`} id={id} p={p} />
     </>
   );

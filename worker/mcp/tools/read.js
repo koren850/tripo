@@ -11,6 +11,7 @@ import {
   answerWithTripData,
   changeNamer,
   clampNumber,
+  commentsOn,
   errorAnswer,
   firstThatFit,
   placeNamer,
@@ -245,7 +246,7 @@ export const reading = {
         cat: { type: "string", description: "a category key (get_instructions lists this trip's)" },
         sub: { type: "string", description: "a sub-category key" },
         tag: { type: "string" },
-        must: { type: "boolean", description: "Only group picks (★, true) or the others (false)" },
+        must: { type: "boolean", description: "Only must-dos (★, true) or the others (false)" },
         done: { type: "boolean" },
         book: { type: "boolean", description: "needs booking" },
         booked: { type: "boolean" },
@@ -318,7 +319,8 @@ export const reading = {
   },
   get_place: {
     kind: { title: "Read a place", reads: true },
-    description: "Everything about one place, with its translations, and its version.",
+    description:
+      "Everything about one place, with its translations, what the people on the trip have said about it (comments), and its version.",
     inputSchema: {
       type: "object",
       properties: {
@@ -333,7 +335,11 @@ export const reading = {
       const place = { ...withNames(db, doc.data), id };
       const { tr, ...rest } = place;
       const translations = isObject(tr) ? tr : {};
-      const version = `This is version ${doc.version} of the place.`;
+      const said = commentsOn(db, id).reverse(); // (the newest, when there are too many)
+      const comments = firstThatFit(said, 50, MAX_CHARS / 3).reverse();
+      const version = [said.length ? JSON.stringify({ comments }) : "", `This is version ${doc.version} of the place.`]
+        .filter(Boolean)
+        .join("\n");
       if (lang)
         return answerWithTripData(translations[lang] ? { ...rest, tr: { [lang]: translations[lang] } } : rest, version);
       const langs = Object.keys(translations);

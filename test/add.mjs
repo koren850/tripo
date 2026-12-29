@@ -1,9 +1,10 @@
 // Adding places: the search (asked only on Search), a pasted link, "I'm here", "Pick on the map", all but the search also without a
 // connection; drafts that survive a stray tap and a reload; and importing a file with its preview, duplicates and undo.
 // Invented places only.   test/local.sh add
-import { done, get, docs, ok, open, sampleTrip, sleep, tab, until, waiting } from "./helpers.mjs";
+import { done, get, docs, ok, oldNotes, open, sampleTrip, sleep, tab, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip();
+await oldNotes(t, "tasca");
 const HERE = { latitude: 38.7131, longitude: -9.1372, accuracy: 12 };
 const A = await open(t, "anna", { geolocation: HERE, permissions: ["geolocation"] });
 await A.live();

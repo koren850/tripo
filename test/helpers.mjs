@@ -425,6 +425,10 @@ export async function sampleTrip(name = "Sample trip", more = /** @type {[string
   for (const id of ["anna", "ben"]) must(await t.api(t.owner, "PATCH", `people/${id}`, { max_devices: 5 })); // the tests open several phones each
   return t;
 }
+/** Places with a note from before there were comments: in a group its field shows only where there is one. */
+export const oldNotes = async (t, ...ids) => {
+  for (const id of ids) must(await t.api(t.owner, "PATCH", `doc/places/${id}`, { notes: "From before" }));
+};
 /** Every document of a trip, asked with its owner's phone: get(t, "places", "tasca") → {id, data, version, …}. */
 export const docs = async (t) => must(await t.api(t.owner, "GET", "docs")).docs;
 /** One document of a trip as the server has it now. */

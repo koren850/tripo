@@ -1,12 +1,22 @@
 // What people do with a place, in one row that stays at the top of its page: directions (or its pin, as long as it has
-// none), want, done, share.
+// none), want, been here, share; and under it who said so.
 import { useEffect, useRef, type MouseEvent } from "react";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { dirUrl, hasPos, isStay, type Place } from "../../lib/places";
 import { isWide, sheetVisible, still } from "../../lib/layout";
-import { isVisitor, namesOf, present, useGroup, useMayEdit, useMayNote, useMyId, useRoster } from "../../lib/roster";
-import { pickName } from "../../lib/picks";
+import {
+  isVisitor,
+  nameOf,
+  namesOf,
+  present,
+  useGroup,
+  useMayEdit,
+  useMayNote,
+  useMyId,
+  useRoster,
+} from "../../lib/roster";
+import { beenName, pickName } from "../../lib/picks";
 import { sharePlace } from "../../lib/placelink";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -101,13 +111,14 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
         <button
           className={`act${p.done ? " on" : ""}`}
           id="tDone"
+          aria-pressed={!!p.done}
           onClick={(e) => {
             pop(e, !p.done);
             db.patchPlace(id, { done: !p.done });
           }}
         >
           <Icon n="check" />
-          <span>{p.done ? t("Done") : t("Mark done")}</span>
+          <span>{beenName()}</span>
         </button>
       )}
       <button className="act" id="tShare" onClick={() => sharePlace(id, name)}>
@@ -127,23 +138,46 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
   );
 }
 
-/** The star: a pick of the whole group, one for everybody. */
+/** The star: a must-do of the whole group, one for everybody. In a group: who set it. */
 export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" }) {
-  useT();
+  const t = useT();
   useRoster();
+  const who = cls === "btn" && p.must ? nameOf(p.mustBy) : "";
   return (
-    <button
-      className={`${cls}${p.must ? " on" : ""}`}
-      id="tMust"
-      aria-pressed={!!p.must}
-      onClick={(e) => {
-        pop(e, !p.must);
-        db.patchPlace(id, { must: !p.must });
-      }}
-    >
-      <Icon n="star" size={cls === "btn" ? 18 : undefined} />
-      <span>{pickName()}</span>
-    </button>
+    <>
+      <button
+        className={`${cls}${p.must ? " on" : ""}`}
+        id="tMust"
+        aria-pressed={!!p.must}
+        onClick={(e) => {
+          pop(e, !p.must);
+          db.patchPlace(id, { must: !p.must });
+        }}
+      >
+        <Icon n="star" size={cls === "btn" ? 18 : undefined} />
+        <span>{pickName()}</span>
+      </button>
+      {who && (
+        <span className="small" id="mustBy">
+          {t("Set by {name}", { name: who })}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Who said that the group has been here. */
+export function WhoWas({ p }: { p: Place }) {
+  const t = useT();
+  const group = useGroup();
+  useRoster();
+  const name = group && p.done ? nameOf(p.doneBy) : "";
+  if (!name) return null;
+  return (
+    <div className="whowants was" id="whoWas">
+      <Icon n="check" size={16} />
+      <span>{t("Marked by {name}", { name })}</span>
+    </div>
   );
 }
 

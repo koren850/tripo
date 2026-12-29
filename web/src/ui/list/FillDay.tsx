@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
-import { closedOn } from "../../lib/open";
 import { distanceText, isStay, walkingDistance, type Place } from "../../lib/places";
 import { field, useT } from "../../i18n";
 import { CatDot } from "../bits";
+import { PlanTime, whyNotThen } from "../detail/PlanTime";
 import { Icon } from "../icons";
 
 /** Still to be planned: not done, not closed for good. */
@@ -42,6 +42,7 @@ export function FillDay({ day }: { day: string }) {
             const p = places.get(id);
             if (!p) return null;
             const isIn = p.day === day;
+            const closed = whyNotThen(p, day, isIn ? p.time : undefined);
             const far = distanceText(walkingDistance(p));
             return (
               <li key={id}>
@@ -49,7 +50,7 @@ export function FillDay({ day }: { day: string }) {
                   type="button"
                   data-fill={id}
                   aria-pressed={isIn}
-                  onClick={() => db.patchPlace(id, { day: isIn ? null : day })}
+                  onClick={() => db.patchPlace(id, isIn ? { day: null, time: null } : { day })}
                 >
                   <i aria-hidden="true">{isIn ? <Icon n="check" size={14} sw={3.5} /> : <Icon n="plus" size={14} />}</i>
                   <span>
@@ -57,10 +58,19 @@ export function FillDay({ day }: { day: string }) {
                     <span className="meta what">
                       <CatDot c={p.cat} />
                       {far && <span className="dotted">{far}</span>}
-                      {closedOn(p.open, day) && <span className="dotted shut">{t("Closed on that day")}</span>}
+                      {closed && <span className="dotted shut">{closed}</span>}
                     </span>
                   </span>
                 </button>
+                {isIn && (
+                  <PlanTime
+                    id={id}
+                    p={p}
+                    input={`time-${id}`}
+                    label={t("Time")}
+                    name={t("Time for {name}", { name: field(p, "name") })}
+                  />
+                )}
               </li>
             );
           })}

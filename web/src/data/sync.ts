@@ -20,7 +20,7 @@
 // Everything belongs to the one trip of this page (here.ts). The files of the engine import each other in a ring: that
 // works because they call each other only once all are loaded.
 import { get, set, type UseStore } from "idb-keyval";
-import { lang, t } from "../i18n";
+import { lang, t, tk } from "../i18n";
 import { checkSecurity } from "./calls";
 import { loadCopy, openCopy, saveCopy, saveDoc, type Copy, type Data, type Doc } from "./copy";
 import { notGone } from "./deleted-trips";
@@ -33,6 +33,7 @@ import { connect } from "./live";
 import { docOf, memory, pathOf, same } from "./memory";
 import { publish } from "./publish";
 import { flush, openOutbox, readOutbox } from "./send";
+import { startNews } from "../lib/news";
 import { useApp, type Member } from "./store";
 import { followThePhone } from "./wake";
 // What the screens use of the engine, they import from here.
@@ -134,10 +135,24 @@ export function whoAmI({ me, sid, lang: theirLang, status, importing }: WhoAmI):
   });
   if (me.role === "owner" && was.role !== "owner") checkSecurity();
   set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
+  if (!first || was.role) tellRights(was.meId === me.id ? was : null, me);
   if (someoneElse) publish();
   if (someoneElse || rightsChanged || first) flush(); // edits may have been waiting to know who is signed in, or see held()
   if (tellLang(me.id)) return false;
   return followLang(theirLang);
+}
+
+/** Someone changed what this person may do: say so, or they only find buttons gone, or never look for new ones. was: as it
+ *  was known here, also from the last time. (An owner whose passkey is asked for acts as a viewer: nobody did that.) */
+function tellRights(was: { role: string; passkey: unknown } | null, me: Me) {
+  if (!was?.role || was.role === me.role || was.passkey || me.passkey || isVisitor(me.id)) return;
+  const said: Record<string, string> = {
+    owner: tk("You’re an owner of this trip now."),
+    editor: tk("You can add and change places now."),
+    member: tk("What you may do was changed: you can mark places and write comments, but not add or change places."),
+    viewer: tk("What you may do was changed: you can look at this trip, but not change it."),
+  };
+  if (Object.hasOwn(said, me.role)) useApp.getState().toast(t(said[me.role]));
 }
 
 let recheckedFor: string | undefined;
@@ -258,6 +273,7 @@ async function catchUp(everything: boolean) {
   persist();
   if (docsChanged || rosterChanged) publish();
   useApp.setState({ loaded: true, error: null, lastSync: Date.now() }); // after publish: "loaded" means the places are there
+  startNews();
 }
 /** The documents of an answer. Answers whether anything is new. */
 function takeDocs({ docs, seq, epoch }: Answer, everything: boolean, replaced: boolean): boolean {
@@ -300,6 +316,7 @@ function showLoaded() {
   if (!memory.docs.size) return;
   publish();
   useApp.setState({ loaded: true });
+  startNews();
 }
 /** The copy on this phone, and who was signed in last time. */
 function takeCopy({ copy, rest }: { copy: Copy | null; rest: Map<IDBValidKey, unknown> }) {

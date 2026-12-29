@@ -30,13 +30,13 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
   trip only if you trust the people in all of them. Otherwise leave it at the trips it made, or let an owner connect an
   assistant to one trip alone.
 
-| May | Owner | Can edit | Can mark and write notes | Can only view | Assistant |
+| May | Owner | Can edit | Can mark and comment | Can only view | Assistant |
 |---|---|---|---|---|---|
 | Add and change places | yes | yes | done and notes | no | yes |
 | Delete a place, or bring one back | yes | only what they added; bring back what they deleted | no | no | if allowed |
 | Trip info | yes | yes | no | no | yes |
 | Settings, languages | yes | no | no | no | if allowed |
-| Own "want to go" and meeting place | yes | yes | yes | no | no |
+| Own "want to go", comments and meeting place | yes | yes | yes | no | no |
 | People, invitations, sign-in history | yes | no | no | no | no |
 
 `writeRefusal` in `lib/permissions.js` is the whole rule for documents, and the store asks it for every edit. The test

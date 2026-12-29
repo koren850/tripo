@@ -3,12 +3,14 @@
 // on the map only the second part. Most of it isn't for a stay.
 import { useEffect, useState, type ReactNode } from "react";
 import type { TripField } from "../../../../lib/shared.js";
-import { textDir, useT } from "../../i18n";
+import { lang, locale, names, textDir, useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel, subName } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";
 import { Icon } from "../icons";
 import { isDate, isOutside, shortDay } from "../../lib/days";
-import { closedOn } from "../../lib/open";
+import { readHours } from "../../lib/hours";
+import { DAYS, dayName } from "../../lib/open";
+import { whyNotThen } from "../detail/PlanTime";
 import { pickName } from "../../lib/picks";
 import { slipIn } from "./check";
 import { DoneBox, FieldWrong, NotesField, PeopleTicks, type FieldProps } from "./parts";
@@ -22,7 +24,7 @@ const CROWDS = ["quiet", "moderate", "busy", "packed"];
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 /** The day and time a place is planned for. */
-export function PlanFields({ form: { values, onField, problem, clearProblem, start } }: { form: PlaceForm }) {
+export function PlanFields({ form: { values, onField, problem, clearProblem, start, opened } }: { form: PlaceForm }) {
   const t = useT();
   const form = values.f;
   const slip = slipIn(problem, "day", "time"); // which of them is only half typed
@@ -33,9 +35,7 @@ export function PlanFields({ form: { values, onField, problem, clearProblem, sta
     ? ""
     : isOutside(day, TRIP)
       ? t("{date} is outside the dates of the trip.", { date: shortDay(day, TRIP.start || "") })
-      : closedOn(start.open, day)
-        ? t("Closed on that day")
-        : "";
+      : whyNotThen(form.hours === opened.f.hours ? start : { hours: form.hours, srcLang: lang() }, day, form.time);
   return (
     <>
       <div className="row daterow" id="f-plan">
@@ -236,6 +236,42 @@ function StatusBoxes({ form, onField }: FieldProps) {
   );
 }
 
+/** The opening hours, and what the app understands of them: it warns of a day on which a place is closed. */
+function HoursField({ form, onField }: FieldProps) {
+  const t = useT();
+  const [typing, setTyping] = useState(false);
+  const read = readHours(form.hours, lang());
+  const closed = read ? DAYS.filter((day) => read.open[day]?.length === 0) : [];
+  const hint = () => {
+    if (typing || !form.hours.trim()) return "";
+    if (!read)
+      return t("The map can’t tell from this when it’s closed. Like this it can: {example}", {
+        example: t("Tue–Sat 13:00–22:30, Sun closed"),
+      });
+    if (!closed.length) return DAYS.every((day) => read.open[day]) ? t("Open every day") : "";
+    return t("Closed on: {days}", { days: names(closed.map((day) => dayName(day, locale()))) });
+  };
+  return (
+    <label>
+      {t("Hours")}
+      <input
+        id="f-hours"
+        dir={textDir(form.hours)}
+        maxLength={longest("hours")}
+        value={form.hours}
+        placeholder={t("Tue–Sat 13:00–22:30, Sun closed")}
+        aria-describedby="f-hours-hint"
+        onFocus={() => setTyping(true)}
+        onBlur={() => setTyping(false)}
+        onChange={onField("hours")}
+      />
+      <span className="small" id="f-hours-hint" role="status">
+        {hint()}
+      </span>
+    </label>
+  );
+}
+
 /** The part that most places have. (The day of a place that was begun from one stands above: NewPlaceForm.tsx.) */
 export function UsualFields({ form: whole }: { form: PlaceForm }) {
   const t = useT();
@@ -291,16 +327,20 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
           onChange={onField("about")}
         />
       </label>
-      <label>
-        {isStay ? t("Dates and check-in") : t("Hours")}
-        <input
-          id="f-hours"
-          dir={textDir(form.hours)}
-          maxLength={longest("hours")}
-          value={form.hours}
-          onChange={onField("hours")}
-        />
-      </label>
+      {isStay ? (
+        <label>
+          {t("Dates and check-in")}
+          <input
+            id="f-hours"
+            dir={textDir(form.hours)}
+            maxLength={longest("hours")}
+            value={form.hours}
+            onChange={onField("hours")}
+          />
+        </label>
+      ) : (
+        <HoursField form={form} onField={onField} />
+      )}
       <label>
         {isStay ? t("Good to know") : t("Tips")}
         <textarea
@@ -311,7 +351,10 @@ export function UsualFields({ form: whole }: { form: PlaceForm }) {
           onChange={onField("tips")}
         />
       </label>
-      <NotesField form={form} onField={onField} />
+      {/* (a group says what it has to say in comments, on the place's page: detail/Comments.tsx) */}
+      {(whole.everyone.length < 2 || whole.opened.f.notes || form.notes) && (
+        <NotesField form={form} onField={onField} />
+      )}
       <MainPhotoField img={img} photos={photos} />
       {!isStay && (
         <GalleryField imgs={imgs} setImgs={(next) => change((now) => ({ imgs: next(now.imgs) }))} photos={photos} />

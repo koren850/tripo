@@ -16,6 +16,7 @@ export const LIMITS: {
   freshMs: number;
   importMs: number;
   idleDays: number;
+  comment: number;
   note: number;
   number: number;
 };

@@ -153,6 +153,7 @@ test("CONTRACTS: the limits, with their values", () => {
     "LIMITS.freshMs": minutes(LIMITS.freshMs),
     "LIMITS.importMs": minutes(LIMITS.importMs),
     "LIMITS.idleDays": `${LIMITS.idleDays} days`,
+    "LIMITS.comment": `${n(LIMITS.comment)} characters`,
     "LIMITS.note": `${LIMITS.note} characters`,
     "LIMITS.number": n(LIMITS.number),
     CODE: `${CODE.length} characters, ${minutes(CODE.ttlMs)}`,

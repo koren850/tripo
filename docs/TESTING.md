@@ -65,6 +65,7 @@ one is at the top of its file.
 | `address`, `passkeys` | Readable addresses and what a stranger sees; owners' passkeys with a virtual authenticator. |
 | `access` | Access that changes under open screens: a role given or taken away, a second press on *Join*, one of two tabs signed out, waiting edits of someone who was removed and came back. |
 | `place` | The list and a place's page: one status on a card, done places folded, want marks, a link to one place, Undo, photo credits, opening hours, lines and links in notes, a place without a pin, a member's note; what someone alone on a trip does not see. `shots-place` takes pictures of them. |
+| `comments` | Comments on a place: writing, hearing of them, *What's new*, offline, deleting and Undo; the day of a new place; what someone who may not edit is told, and that new rights arrive at once |
 | `days` | The plan, day by day: the row of days, one day in the list and on the map, together with categories, filters and the search, Back, a day that loses its last plan, planning from a place and from a day, closed days, midnight at the trip; by keyboard and right to left. |
 | `list-now` | The list by the time and the size of the trip: what is open now, on the cards and as a filter; orders and filters that would do nothing; before, during and after the trip; places far away or without a position; the button for the offline map; a long list drawn in portions, and Back on it. |
 | `feel` | Messages that cover nothing one needs, what is pressed, screens and people that are there at once, a word without an end. |

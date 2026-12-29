@@ -1,7 +1,7 @@
 // The plan, day by day: the row of days in the list, what one day shows in the list and on the map, how it goes with the
 // categories, the filters, the search and Back, and what is left when its last plan goes. On a phone, on a wide screen
 // by keyboard, and right to left.   test/local.sh days
-import { done, emptyTrip, must, ok, open, until } from "./helpers.mjs";
+import { done, emptyTrip, get, must, ok, open, until } from "./helpers.mjs";
 
 // The trip is in Auckland, the phones are in New York: there it is still the 7th, here it is the 8th.
 const t = await emptyTrip({
@@ -122,7 +122,7 @@ ok(
   (await D.texts("#scroll .card h3")).join("|") === "08:00 Corner bakery|12:30 Shell museum|Quiet garden",
   (await D.texts("#scroll .card h3")).join("|"),
 );
-ok("the done one is marked", await D.says('[data-id="bakery"] .badge', "Done"));
+ok("the done one is marked", await D.says('[data-id="bakery"] .badge', "Been there"));
 ok(
   "nothing is folded away, and there is no order to choose",
   !(await D.count("#doneFold")) && !(await D.count(".sortrow")),
@@ -267,9 +267,23 @@ ok(
   "a press plans it, and the page says that it is closed then",
   (await D.says("#toDay", "Friday, 4 June")) && (await D.says("#closedDay", "Closed on that day")),
 );
-await D.click("#planDay");
 await D.click('#planDays [data-day="2027-06-05"]');
-ok("another day, and it is open", (await D.says("#toDay", "Saturday, 5 June")) && !(await D.count("#closedDay")));
+ok(
+  "the days stay for another try, and this one is open",
+  (await D.says("#toDay", "Saturday, 5 June")) && (await D.gone("#closedDay")),
+);
+await D.p.fill("#planTime", "20:30");
+await D.click("#planOk");
+ok("the time is set in the same step", await D.says("#toDay", "20:30"));
+ok(
+  "a time outside its hours is said",
+  await D.says("#closedDay", "Not open at that time. Open"),
+  await D.text("#closedDay"),
+);
+await D.click("#planDay");
+await D.p.fill("#planTime", "21:15");
+ok("a time that was typed counts a moment later, without leaving the field", await D.says("#toDay", "21:15"));
+await D.click("#planOk");
 await D.click("#edit");
 await D.p.fill("#f-day", "2028-06-05");
 ok("the form says when a day is outside the trip", await D.says("#f-dayhint", "5 Jun 2028 is outside the dates"));
@@ -279,8 +293,15 @@ await D.p.fill("#f-day", "2027-06-05");
 await D.click("#back");
 await D.has("#planDay");
 await D.click("#planDay");
-await D.click('#planDays [aria-pressed="true"]');
-ok("a press on its day takes it out of the plan", await D.gone("#toDay"));
+await D.click("#planOut");
+ok("one press takes it out of the plan, the time too", await D.gone("#toDay"));
+ok(
+  "on the server too",
+  await until(async () => {
+    const { day, time } = (await get(t, "places", "cellar")).data;
+    return !day && !time;
+  }),
+);
 must(await t.api(t.owner, "DELETE", "doc/places/cellar"));
 await D.toList();
 

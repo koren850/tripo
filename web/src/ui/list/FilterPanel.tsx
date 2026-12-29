@@ -117,7 +117,7 @@ export function FilterPanel() {
           aria-pressed={hideDone}
           onClick={() => useApp.setState({ hideDone: !hideDone })}
         >
-          <Icon n="check" size={16} /> {t("Done")}
+          <Icon n="check" size={16} /> {t("Been there")}
         </button>
         {cat !== "claude" && (picks || (assistant && hideClaude)) && (
           <button

@@ -285,7 +285,7 @@ await d.p.setViewportSize({ width: 1280, height: 800 });
 await d.p.focus("#notSaved");
 await d.p.keyboard.press("Enter");
 ok("its list opens over everything", await d.has("dialog[open] #notSavedList"));
-ok("it says what the edit was", /Mark (done|as not done)/.test(await d.text("#notSavedList")));
+ok("it says what the edit was", /Mark as (not )?visited/.test(await d.text("#notSavedList")));
 for (let i = 0; i < 6; i++) await d.p.keyboard.press("Tab");
 ok("the Tab key doesn't reach what is behind it", !(await d.count("#app .top :focus, #sheet :focus, #map :focus")));
 await d.p.keyboard.press("Escape");

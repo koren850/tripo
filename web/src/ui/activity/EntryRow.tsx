@@ -1,5 +1,6 @@
 // One entry of the history: who did what to what, when, what it changed, and the button that brings that version back.
 import type { ReactNode } from "react";
+import { parseCommentId } from "../../../../lib/schema.js";
 import { isRtl } from "../../../../lib/shared.js";
 import { ASSISTANT_COLOR, personColor, photosSaid } from "../../lib/places";
 import { own } from "../../lib/own";
@@ -27,6 +28,7 @@ function placeOf(entry: Entry) {
   return id && useApp.getState().places.has(id) ? id : "";
 }
 function placeId({ col, doc_id }: Entry) {
+  if (col === "comments") return parseCommentId(doc_id)?.placeId || "";
   if (col === "marks") return doc_id.slice(0, doc_id.lastIndexOf(".")); // a mark's id is <place>.<person>
   return col === "places" ? doc_id : "";
 }
@@ -35,6 +37,7 @@ function placeId({ col, doc_id }: Entry) {
 function mayRestore(entry: Entry, role: string) {
   const { col, action } = entry;
   if (!entry.restorable || action === "upload" || useApp.getState().status === "archived") return false;
+  if (col === "comments") return false; // (nobody writes in the name of somebody else)
   const isContent = col === "places" || (col === "trip" && entry.doc_id === "brief");
   if (!isContent) return role === "owner" && col !== "marks" && col !== "meet";
   if (role === "owner") return true;
@@ -126,6 +129,11 @@ function Notes({ entry: { action, col, changes } }: { entry: Entry }) {
           })}
         </Note>
       )}
+      {col === "comments" && action === "create" && changes.text && (
+        <Note>
+          “<bdi>{shortValue(changes.text[1])}</bdi>”
+        </Note>
+      )}
       {action === "lockdown" && (
         <Note>{tn(Number(changes.devices?.[1]) || 0, "{n} device signed out", "{n} devices signed out")}</Note>
       )}
@@ -148,7 +156,8 @@ const NOT_SHOWN = ["order", "by", "restoredFrom", "undeleted"];
  *  Notes says it. */
 function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"] }) {
   const t = useT();
-  if ((entry.action !== "update" && entry.action !== "restore") || entry.col === "marks") return null;
+  if ((entry.action !== "update" && entry.action !== "restore") || entry.col === "marks" || entry.col === "comments")
+    return null;
   if (entry.changes?.undeleted) return null;
   const changes = Object.entries(entry.changes || {}).filter(([, change]) => Array.isArray(change)); // [before, after]
   const keys = changes.map(([key]) => key);

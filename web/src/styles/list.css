@@ -396,6 +396,9 @@ img.came {
   font-size: var(--t-14);
   margin: 0 0 var(--s-2);
 }
+.hint .btn {
+  margin-top: var(--s-2);
+}
 
 /* where am I, and add a place */
 .fab {
@@ -534,6 +537,15 @@ img.came {
 }
 .wants svg {
   color: var(--accent);
+}
+.wants.fresh {
+  padding: 0 var(--s-1);
+  border-radius: var(--r-1);
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+.wants.fresh svg {
+  color: inherit;
 }
 .wants.mine svg {
   fill: currentColor;
@@ -674,7 +686,22 @@ img.came {
   color: var(--accent);
   flex: 0 0 auto;
 }
-.tripmenu .menu .secbadge {
+.newbadge {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--s-1);
+  border-radius: var(--r-1);
+  background: var(--yellow);
+  color: var(--yellow-ink);
+  font-size: var(--t-12);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.tripmenu .menu :is(.secbadge, .newbadge) {
   position: static;
   margin-inline-start: auto;
 }

@@ -1,5 +1,5 @@
 // What the connector's tools share: their answers, limits, reading and writing the trip, and people's names.
-import { PEOPLE_LISTS, docMessage } from "../../lib/schema.js";
+import { PEOPLE_LISTS, WHO_SET, docMessage, parseCommentId } from "../../lib/schema.js";
 import { isObject } from "../../lib/util.js";
 import { list, read, write } from "../trip/store.js";
 
@@ -171,8 +171,8 @@ function names(people) {
 }
 /** A place as the tools show it: names in for and guests. People who left the trip are not shown (nor are they in the app). */
 export function withNames(db, place) {
-  if (!place || !PEOPLE_LISTS.some((field) => Array.isArray(place[field]))) return place;
-  return placeNamer(db)(place);
+  const holdsPeople = PEOPLE_LISTS.some((field) => Array.isArray(place?.[field])) || place?.mustBy || place?.doneBy;
+  return holdsPeople ? placeNamer(db)(place) : place;
 }
 /** The same for many places, reading the people once. */
 export function placeNamer(db) {
@@ -181,8 +181,22 @@ export function placeNamer(db) {
     const out = { ...place };
     for (const field of PEOPLE_LISTS)
       if (Array.isArray(out[field])) out[field] = out[field].flatMap((id) => byId.get(id) ?? []);
+    for (const who of Object.values(WHO_SET)) {
+      if (byId.has(out[who])) out[who] = byId.get(out[who]);
+      else delete out[who];
+    }
     return out;
   };
+}
+/** The comments on a place, the oldest first: {by, at, text}. by: null for someone who left the trip.
+ *  @param {import("../../lib/schema.js").DB} db @param {string} placeId */
+export function commentsOn(db, placeId) {
+  const byId = names(travellers(db));
+  return list(db, "comments")
+    .map(({ id, data }) => ({ of: parseCommentId(id), at: Number(data.at), text: String(data.text) }))
+    .filter(({ of }) => of?.placeId === placeId)
+    .sort((a, b) => a.at - b.at)
+    .map(({ of, at, text }) => ({ by: byId.get(of?.personId) ?? null, at: new Date(at).toISOString(), text }));
 }
 /** Whole for and guests lists (as ids) for a place that has some already. The tools don't show people who left, so a list
  *  they send never means to take those off: they stay, and are there again when the person comes back. null still clears. */

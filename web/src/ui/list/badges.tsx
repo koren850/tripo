@@ -98,7 +98,7 @@ export const VegBadge = ({ p }: { p: Place }) => {
         <Icon n="leaf" size={14} /> {t("Vegetarian")}
       </span>
     );
-  if (p.veg === "ok" && ["food", "drinks"].includes(p.cat))
+  if (p.veg === "ok" && ["food", "drinks", "sweets"].includes(p.cat))
     return (
       <span className="badge b-veg">
         <Icon n="leaf" size={14} /> {t("Veg options")}

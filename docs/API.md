@@ -113,10 +113,10 @@ the passkey was checked in the last five minutes.
 | `POST restore` | who may write that document | `restore` | `{entry}`, the `id` of a row of the history: writes the version in that row again. 404 when the row has none (`restorable: false`). For a deleted place: an owner, or an editor who added and deleted it |
 | `GET undo?hours&who` | owner | `undo` | What [undoing many changes](CONTRACTS.md#undoing-many-changes) would do: those of the last `hours` (1 to 720) by the person `who`, or without it by everyone. [The answer](#answers) |
 | `POST undo` | owner | `undo` | `{who?, after, to}`, as `GET undo` gave them: does it, all or nothing. What was changed after `to` stays |
-| `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted`, `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only. [A row](#answers) |
+| `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted` (without comments), `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only. [A row](#answers) |
 
 For `PUT`, `PATCH` and `DELETE`:
-- `:col` is `trip`, `places` or `marks`. Pins and languages have routes of their own.
+- `:col` is `trip`, `places`, `marks` or `comments`. Pins and languages have routes of their own.
 - `x-op-id`: a random id of this edit (8 to 64 letters, digits, `-` or `_`). With it, an edit can be [sent
   again](CONTRACTS.md#the-steps-of-write).
 - `x-base-version`: the version the edit started from, for [texts that two people may
@@ -188,11 +188,11 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 ```js
 { epoch, seq, status, importing?: true, lang,
   me: { id, name, role, passkey?: "create" | "confirm" },
-  roster: [{ id, name }],      // the people who are in the trip now, without assistants
+  roster: [{ id, name, owner? }], // the people who are in the trip now, without assistants. owner: true for owners
   assistant?: true,            // one is connected. Without this, the app says nothing about assistants
   docs: [{ col, id, version, seq, deleted, data }] }
 ```
-- An id in `for`, `guests`, a mark or a pin that isn't in `roster` belongs to someone who left. It is not shown, and
+- An id in `for`, `guests`, a mark, a comment or a pin that isn't in `roster` belongs to someone who left. It is not shown, and
   stays in the data in case they come back.
 - Translations are only sent in the language asked for, and only that language's dictionary comes with its texts. This
   keeps the answer small.

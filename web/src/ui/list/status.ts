@@ -5,11 +5,11 @@ import { t, tk } from "../../i18n";
 /** The one thing a card says about a place's state. */
 export type Status = { key: "done" | "closed" | "book" | "booked" | "check"; label: string; cls: string };
 const ALL: Record<Status["key"], [label: string, cls: string]> = {
-  done: [tk("Done"), "b-done"],
+  done: [tk("Been there"), "b-done"],
   closed: [tk("Closed"), "b-check"],
   book: [tk("Book ahead"), "b-book"],
   booked: [tk("Booked"), "b-booked"],
-  check: [tk("Double-check"), "b-check"],
+  check: [tk("Not checked yet"), "b-check"],
 };
 const BY_HAND = tk("Added by us, not verified yet.");
 /** Whether something about this place is said not to be confirmed. What people added themselves is not doubted: older

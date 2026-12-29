@@ -5,7 +5,7 @@ the person who put it on their own Cloudflare account, the *host* (in the app: t
 site: no data, no statistics.
 
 ## What a trip holds
-What people put in: places, notes, photos, where each person stays, the trip info, and who changed what and when. For
+What people put in: places, notes, comments with the name of who wrote them, photos, where each person stays, the trip info, and who changed what and when. For
 each person, a name, a language, and the kind of their devices (such as "iPhone, Safari") with the times they signed in
 and were last used. No email address and no phone number. Your internet address is not kept in a trip; the site only
 keeps a scrambled form of it for a while when someone tries to sign in, to stop guessing.

@@ -12,6 +12,7 @@ import {
   safeUrl,
   stayLabel,
   tagsOf,
+  tripToday,
   type Place,
 } from "../../lib/places";
 import { isDate, longDay } from "../../lib/days";
@@ -28,8 +29,10 @@ import { AssistantBadge, Facts, VegBadge } from "../list/badges";
 import { fromText, useFrom } from "../list/from";
 import { needsCheck } from "../list/status";
 import { listTitle } from "../list/title";
-import { Actions, WhoWants, Wish } from "./Actions";
+import { WhatIMay } from "../people/Rights";
+import { Actions, WhoWants, WhoWas, Wish } from "./Actions";
 import { BackBtn } from "./BackBtn";
+import { Comments } from "./Comments";
 import { Gallery } from "./Gallery";
 import { ClosedThatDay, PlanDay } from "./PlanDay";
 import { Names } from "./Names";
@@ -150,12 +153,28 @@ export function DetailBody() {
       <ClosedThatDay p={p} />
       {p.bookRef && !p.booked && <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <Actions id={id} p={p} name={name} />
+      <WhoWas p={p} />
       <WhoWants id={id} />
+      {!canEdit && <WhatIMay />}
       {canEdit && !p.done && <PlanDay key={`plan ${id}`} id={id} p={p} />}
       {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
-          <b>{p.status === "closed" ? t("Closed") : t("Check before you go")}:</b>{" "}
+          <b>{p.status === "closed" ? t("Closed") : t("Not checked yet")}:</b>{" "}
           {field(p, "note") || t("Not everything about this place is confirmed.")}
+          {canEdit && p.status === "check" && (
+            <p>
+              <button
+                className="btn small-btn"
+                id="itsRight"
+                onClick={() => {
+                  if (db.patchPlace(id, { status: "ok", verified: tripToday(), note: null }))
+                    useApp.getState().toast(t("Marked as checked"));
+                }}
+              >
+                <Icon n="check" size={16} /> {t("I checked: it’s right")}
+              </button>
+            </p>
+          )}
         </div>
       )}
       <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
@@ -173,7 +192,7 @@ export function DetailBody() {
         )}
         {p.done && !canNote && (
           <span className="badge b-done">
-            <Icon n="check" size={12} sw={3} /> {t("Done")}
+            <Icon n="check" size={12} sw={3} /> {t("Been there")}
           </span>
         )}
         {p.must && !canEdit && (
@@ -190,6 +209,7 @@ export function DetailBody() {
       <VegLine p={p} />
       {field(p, "tips") && <TextBlock title={t("Tips")} text={field(p, "tips")} />}
       <Notes key={`notes ${id}`} id={id} p={p} />
+      <Comments key={`comments ${id}`} id={id} />
       {field(p, "about") && <TextBlock title={t("About")} text={field(p, "about")} />}
       {field(p, "why") && (
         <TextBlock title={t("Why go")} text={field(p, "why")}>

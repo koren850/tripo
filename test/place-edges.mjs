@@ -81,7 +81,7 @@ ok(
 );
 
 /* ---------- deleted while a note is being written on it ---------- */
-await put("e-gone", { name: "Edge Gone" });
+await put("e-gone", { name: "Edge Gone", notes: "From before" });
 await A.toList();
 await byLink("e-gone", "Edge Gone");
 await A.click("#noteEdit");
@@ -165,6 +165,7 @@ await openMapPanel(L);
 await L.p.evaluate(() => (location.hash = "#place/e-two"));
 await L.says(".dtitle", "Edge Two");
 ok("a place that is opened closes the box of the offline map", await L.gone("#offPanel", 3000));
+must(await t.api(t.owner, "PATCH", "doc/places/e-two", { notes: "From before" }));
 await L.click("#noteEdit");
 await L.has("#noteText");
 const paste = (letters) =>

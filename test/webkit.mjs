@@ -12,6 +12,7 @@ import {
   mapDrawn,
   must,
   ok,
+  oldNotes,
   open,
   press,
   sampleTrip,
@@ -27,6 +28,7 @@ if (!WEBKIT) {
   process.exit(1);
 }
 const t = await sampleTrip();
+await oldNotes(t, "tasca");
 const iphone = { model: "iPhone 15" };
 
 // Getting in, the way people do.
@@ -64,7 +66,9 @@ ok(
   await K.until(() => document.querySelector("#tMust")?.getAttribute("aria-pressed") === "true"),
   await K.text("#tMust"),
 );
-// A photo over the whole screen, opened and closed with a finger.
+// A photo over the whole screen, opened and closed with a finger, with the drawer fully open.
+await B.click("#handle");
+await sleep(800);
 const drawerTop = () => B.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
 const wasAt = await drawerTop();
 const photo = await B.p.locator(".gpic").first().boundingBox();
@@ -124,10 +128,7 @@ await K.p.reload();
 await K.loaded(); // the app was closed meanwhile
 await K.ctx.setOffline(false);
 ok("online again: sent", await until(async () => (await get(t, "places", "tasca")).data.done === true, 60_000));
-ok(
-  "online again: the edit is on Ben's phone",
-  await B.until(() => document.querySelector("#tDone")?.textContent?.trim() === "Done"),
-);
+ok("online again: the edit is on Ben's phone", await B.has('#tDone[aria-pressed="true"]'));
 
 // An iPhone with iOS 15.8 lacks these (web/src/lib/old-browsers.ts).
 await S.ctx.addInitScript(() => {

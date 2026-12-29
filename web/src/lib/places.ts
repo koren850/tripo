@@ -105,6 +105,9 @@ export type Place = {
   order?: number;
   updatedAt?: number;
   updatedBy?: string;
+  // the ids of who gave it the star, and of who said that the group has been there (set by the server)
+  mustBy?: string;
+  doneBy?: string;
   [k: string]: unknown;
 };
 

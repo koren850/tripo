@@ -452,7 +452,7 @@ test("a new place that is refused keeps its later edits, and is never called del
         body: '{"error":"invalid_field","message":"test refusal"}',
       });
     body = r.request().postDataJSON();
-    return r.continue({ postData: JSON.stringify({ name: body.name, cat: body.cat, notes: body.notes }) });
+    return r.continue({ postData: JSON.stringify({ name: body.name, cat: body.cat, tips: body.tips }) });
   });
   await ctx.setOffline(true);
   await page.locator("#addBtn").evaluate((e) => e.click());
@@ -465,7 +465,7 @@ test("a new place that is refused keeps its later edits, and is never called del
   await until("the new place waits", async () => (await edits(page, A.id)).length === 1);
   const id = (await edits(page, A.id))[0][1].id;
   await openForm(page, id);
-  await notes(page).fill("typed later");
+  await page.fill("#f-tips", "typed later");
   await save(page);
   await until("its edit waits", async () => (await edits(page, A.id)).length === 2);
   await ctx.setOffline(false);
@@ -482,7 +482,7 @@ test("a new place that is refused keeps its later edits, and is never called del
   refuse = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await idle(page, A);
-  assert.equal(body.notes, "typed later");
+  assert.equal(body.tips, "typed later");
   assert.equal((await A.place(id)).name, "Brand new");
   await ctx.close();
 });

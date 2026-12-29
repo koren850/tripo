@@ -1,6 +1,6 @@
 // One edit that the server refused, in the list "Not saved": what it was about, what it was, why it was refused, what was
 // typed, and what is there now after a conflict.
-import { PLACE_FIELDS } from "../../../../lib/schema.js";
+import { PLACE_FIELDS, parseCommentId } from "../../../../lib/schema.js";
 import { keepBoth, type Rejected } from "../../data/outbox";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
@@ -28,8 +28,8 @@ function typedIn(body: Record<string, unknown> | undefined): [string, string][] 
 
 /** What a press on a switch meant: [on, off]. */
 const SWITCHES: Record<string, [on: string, off: string]> = {
-  done: [tk("Mark done"), tk("Mark as not done")],
-  must: [tk("Make it a group pick"), tk("Take it off the group picks")],
+  done: [tk("Mark as visited"), tk("Mark as not visited")],
+  must: [tk("Make it a must-do"), tk("Take it off the must-dos")],
   booked: [tk("Mark as booked"), tk("Undo booked")],
   want: [tk("Want to go"), tk("No longer want to go")],
 };
@@ -37,6 +37,7 @@ const isSwitch = ([field, value]: [string, unknown]) => Object.hasOwn(SWITCHES, 
 
 /** What the edit was, in words. The texts that were typed stand below by themselves. */
 export function whatItWas({ kind, col, body }: Pick<Rejected, "kind" | "col" | "body">): string[] {
+  if (col === "comments") return [kind === "delete" ? t("Delete this comment") : t("Comment")];
   if (kind === "delete") return [col === "marks" ? t(SWITCHES.want[1]) : t("Delete")];
   if (kind === "restore") return [t("Undo")];
   if (kind === "create") return [t("Add a place")];
@@ -78,7 +79,10 @@ const Typed = ({ label, text }: { label: string; text: string }) => (
 const NOTE_MAX = PLACE_FIELDS.notes.max!;
 
 /** Which place it was about. A wish is kept under "<place>.<person>". */
-const placeOf = ({ col, id }: Rejected) => (col === "marks" ? id.slice(0, id.lastIndexOf(".")) : id);
+const placeOf = ({ col, id }: Rejected) =>
+  col === "marks" ? id.slice(0, id.lastIndexOf(".")) : (col === "comments" && parseCommentId(id)?.placeId) || id;
+/** What the field `text` holds. */
+const labelOf = (col: string, field: string) => (col === "comments" ? t("Comment") : t(TYPED[field]));
 
 /** One of them, with what can be done about it. */
 export function RefusedEdit({ edit }: { edit: Rejected }) {
@@ -94,7 +98,7 @@ export function RefusedEdit({ edit }: { edit: Rejected }) {
       ))}
       <p className="status">{whyNot(edit)}</p>
       {typedIn(body).map(([field, text], i) => (
-        <Typed key={i} label={theirs ? `${t(TYPED[field])} (${t("yours")})` : t(TYPED[field])} text={text} />
+        <Typed key={i} label={theirs ? `${labelOf(col, field)} (${t("yours")})` : labelOf(col, field)} text={text} />
       ))}
       {typedIn(theirs).map(([field, text], i) => (
         <Typed key={`t${i}`} label={`${t(TYPED[field])} (${t("on the map now")})`} text={text} />

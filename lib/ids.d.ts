@@ -29,6 +29,10 @@ export function cookieName(tripId: string): string;
 export const HOST_COOKIE: string;
 /** The two ids in a mark's id, or null. */
 export function parseMarkId(id: string): { placeId: string; personId: string } | null;
+/** The three parts of a comment's id, or null. */
+export function parseCommentId(id: string): { placeId: string; personId: string; key: string } | null;
+/** Whose a mark or a comment is: the person's id, or null. */
+export function personOf(col: string, id: string): string | null;
 /** First path parts that mean something else. */
 export const RESERVED_SLUGS: string[];
 /** The shape of a page address. okSlug also refuses the reserved words. */

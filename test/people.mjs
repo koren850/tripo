@@ -116,7 +116,7 @@ ok(
 must(await t.api(t.owner, "PATCH", "doc/places/pastelaria", { done: true, book: true }));
 ok(
   "a viewer sees that a place is done; then nothing says to book it",
-  (await V.says(".badge.b-done", "Done")) && !(await V.count(".bookbox")),
+  (await V.says(".badge.b-done", "Been there")) && !(await V.count(".bookbox")),
 );
 must(await t.api(t.owner, "PATCH", "doc/places/pastelaria", { done: null, book: null }));
 const asVera = (m, u, b) =>

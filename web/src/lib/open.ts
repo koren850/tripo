@@ -32,9 +32,19 @@ function hoursOn(open: OpenHours, day: string): [number, number][] | null {
     })
     .sort((a, b) => a[0] - b[0]);
 }
-/** Whether known hours say that it stays closed all of that day. */
-export const closedOn = (open: OpenHours | undefined, day: string) =>
-  !!open && typeof open === "object" && hoursOn(open, day)?.length === 0;
+/** One day's hours as they are known (undefined: they aren't), and whether it is open at a time of that day, also from the
+ *  evening before. */
+export function dayHours(open: OpenHours, day: string, time?: string): { hours: Hours | undefined; isOpenAt: boolean } {
+  const min = time ? minutes(time) : NaN;
+  const today = hoursOn(open, day);
+  const before = hoursOn(open, addDays(day, -1)) || [];
+  const isOpenAt = [...before.map(([a, b]) => [a - FULL, b - FULL]), ...(today || [])].some(
+    ([a, b]) => a <= min && min < b,
+  );
+  return { hours: today?.map(([a, b]) => [clockIn(a), clockIn(b)]), isOpenAt };
+}
+/** Minutes since midnight as "HH:MM"; the end of the day is "24:00". */
+export const clockIn = (min: number) => (min === FULL ? "24:00" : text(min));
 const text = (min: number) =>
   `${String(Math.floor((min % FULL) / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 

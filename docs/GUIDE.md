@@ -8,7 +8,7 @@ as they are in the English app. **⋯** is the round button at the top of the li
 | **First:** | [Watch the tour](#the-tour) |
 | **Join:** | [Open your invitation](#open-your-invitation) · [Put it on your home screen](#put-it-on-your-home-screen) |
 | **Look around:** | [The map and the list](#the-map-and-the-list) · [Find something](#find-something) · [Read a place](#read-a-place) · [Your language](#your-language) |
-| **Choose together:** | [Want to go](#say-what-you-want-to-see) · [Done](#tick-it-off) · [Notes](#leave-a-note) · [Meet](#say-where-to-meet) |
+| **Choose together:** | [Want to go](#say-what-you-want-to-see) · [Been there](#tick-it-off) · [Comments](#say-something-about-a-place) · [What’s new](#see-whats-new) · [Meet](#say-where-to-meet) |
 | **Offline:** | [Take the trip with you](#take-the-trip-with-you) |
 | **Your devices:** | [Another phone or computer](#another-phone-or-computer) · [Sign out](#sign-out) |
 | **If you can edit:** | [A place](#add-a-place) · [Day, booking, photos](#the-day-a-booking-photos) · [Where you sleep](#where-you-sleep) · [Many places from a file](#many-places-from-a-file) · [Trip info](#flights-bookings-to-dos) |
@@ -91,8 +91,8 @@ It then opens like an app.
 
 ### Find something
 - **A word:** the magnifying glass, then for example *coffee* or *view*.
-- **A kind:** the row at the top: **Food**, **Sights**, **Group picks**, **Book ahead**.
-- **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Done**.
+- **A kind:** the row at the top: **Food**, **Sights**, **Must-dos**, **Book ahead**.
+- **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Been there**.
   **Clear filters** shows everything again.
 - **A day:** the days of the trip stand above the list, those without plans only outlined. (On a trip of more than two
   weeks, or without dates, only the days with plans. As long as nothing is planned, only who can edit sees them.) Press one, and the list and the map show only what is planned for it,
@@ -133,33 +133,40 @@ What people wrote stays in the language they wrote it in. An owner can add a lan
 <p align="center"><sub>Adding a language, choosing it, and the app in Hebrew. Names and notes stay as they were written until someone translates them</sub></p>
 
 ## Choose together
-You see only **Directions** and **Share** on a place? Then you can only view this trip. Ask an owner for more.
+You see only **Directions** and **Share** on a place? Then you can only view this trip. The app says so, and whom to ask for more.
 
 ### Say what you want to see
 Open a place and press **Want to go**. Everyone sees who wants to go. **Most wanted** above the list puts the favourites
 first.
 
-**Want to go**, the heart, is your own mark. **Group pick**, the star further down on the page of a place, is the whole group's:
-those who can edit give it to what nobody should miss, and **Group picks** at the top of the map shows only these. (You are
+**Want to go**, the heart, is your own mark. **Must-do for everyone**, the star further down on the page of a place, is the whole group's:
+those who can edit give it to what nobody should miss, and **Must-dos** at the top of the map shows only these. (You are
 alone on the trip? Then there is only the star, and it is called **My pick**.)
 
 ### Tick it off
-Press **Mark done** on the place. Everyone sees it at once, and it moves to the end of the list, under **Done**. Press the
-button again to undo it.
+Press **We’ve been here** on the place. Everyone sees it at once, with your name, and it moves to the end of the list, under
+**Been there**. Press the button again to undo it.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="shots/live-still.webp">
-    <img src="shots/live.webp" width="560" alt="Two phones with the same place open. Ben presses Mark done on his, and the button on Mia’s phone changes to Done too">
+    <img src="shots/live.webp" width="560" alt="Two phones with the same place open. Ben presses We’ve been here on his, and the same button lights up on Mia’s phone">
   </picture>
 </p>
-<p align="center"><sub>Ben marks a place as done. Mia’s phone shows it without a touch</sub></p>
+<p align="center"><sub>Ben says that they have been to a place. Mia’s phone shows it without a touch</sub></p>
 
-### Leave a note
-1. Open the place, press **Add a note**, or the pencil beside **Our notes**.
-2. Write, press **Save**.
+### Say something about a place
+Open the place, write under **Comments**, press **Send**. Everyone on the trip sees it with your name and the time, and can
+answer. Web addresses and phone numbers in it can be pressed. The bin beside your own comment deletes it.
 
-Everyone on the trip can read it. Web addresses and phone numbers in it can be pressed.
+In the list, a place with comments shows how many there are; a yellow one has something you haven’t read.
+
+Places from before may also have a note under **Our notes**: one text that all of you share. It stays, and can still be changed.
+Alone on the trip you have only that.
+
+### See what’s new
+A yellow number on **⋯** says that something happened since you last looked. **⋯** → **What’s new** shows it: first what people
+said, then the places that were added or changed, with who did it. **Everything that was changed** opens the whole history.
 
 ### Say where to meet
 1. **⋯** → **Share where to meet**.
@@ -234,9 +241,13 @@ This doesn't take you out of the trip: the others still see you among the people
 ### The day, a booking, photos
 Open the place and press **Edit**. For a new place they are under **More details**, where keywords,
 the booking reference and links always are.
-- A day alone is quicker: **Add to a day** on the place itself shows the days of the trip, and one press plans it. Or open a
+- A day alone is quicker: **Add to a day** on the place itself shows the days of the trip. One press plans it; then give it a
+  time if you like, and press **Save**. **Change day or time** moves it, or takes it out of the plan. Or open a
   day above the list, and press **Choose from our places**. Days on which the place is closed are crossed out, if its
   opening hours are known; you can choose them all the same.
+- Is a day open above the list when you press **+**? Then the new place goes on it, and the form says so. **No day** changes that.
+- **Hours** can be typed as on the door, for example *Tue–Sat 13:00–22:30, Sun closed*. Under the field stands which days are
+  closed, if the map understood it. From then on it warns you when a plan falls on a closed day or outside the hours.
 - **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
 - **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone. Quicker for one
@@ -292,7 +303,7 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
 | They | can |
 |---|---|
 | **Can only view** | see everything, change nothing |
-| **Can mark and write notes** | also say where they want to go, tick off what is done, write notes, share where to meet |
+| **Can mark and comment** | also say where they want to go and where they have been, write comments, share where to meet |
 | **Can edit** | also add and change places and the trip info, and delete places they added themselves |
 | **Owner** | also invite people, change the settings and delete any place. Needs a passkey |
 
@@ -479,7 +490,7 @@ fuel and charging. Add every place you sleep with its dates. The offline map cov
 most, so for a long route choose the part where you expect no signal.
 
 **Twenty friends for a birthday week.** Make one link for the group chat, with an end date. Everyone types a name and
-joins, as someone who can tick places off, write notes and say where to meet. Give two or three people **Can edit**. Set
+joins, as someone who can tick places off, write comments and say where to meet. Give two or three people **Can edit**. Set
 who sleeps in which house, and each person's distances start at their own door. **Share where to meet** puts a pin on everyone's
 map for a few hours.
 

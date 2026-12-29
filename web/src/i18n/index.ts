@@ -1,4 +1,4 @@
-// Translations. English text is the key: t("Mark done"). The code holds only English. Which other languages there are, and
+// Translations. English text is the key: t("Want to go"). The code holds only English. Which other languages there are, and
 // a dictionary for each (English → text), belongs to the trip and lives in its database (docs i18n/<code>: { name, strings }).
 // A text that dictionary lacks comes from the app's ready-made one (packs.ts), and only then stays English.
 // Placeholders: t("{n} min walk", { n: 5 }). Plurals: tn(n, "{n} device", "{n} devices"); a dictionary value for a

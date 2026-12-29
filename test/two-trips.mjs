@@ -8,6 +8,7 @@ import {
   invite,
   must,
   ok,
+  oldNotes,
   open,
   press,
   sampleTrip,
@@ -27,6 +28,8 @@ for (const [t, title] of [
   [two, "Second trip"],
 ])
   await t.api(t.owner, "PATCH", "doc/trip/config", { title });
+await oldNotes(one, "tasca");
+await oldNotes(two, "tasca");
 await two.api(two.owner, "PATCH", "doc/places/tasca", { name: "The second trip's tasca" });
 
 const X = await open(one, "anna", { worker: true });
@@ -128,7 +131,7 @@ ok(
 ok(
   "the first trip sends nothing of the other one's edits",
   !strays.length &&
-    !(await get(two, "places", "tasca")).data.notes &&
+    (await get(two, "places", "tasca")).data.notes === "From before" &&
     (await waiting({ ...X, trip: two })).length === 1,
   strays.join(),
 );

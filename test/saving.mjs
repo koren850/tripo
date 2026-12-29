@@ -1,9 +1,10 @@
 // What Save says and keeps: "Saved" only when the server has it, "Saved on this device" while it waits, and a warning when the
 // phone can't store it; a place that is deleted under its open form; links that lead to no map; the folded fields of the form;
 // where an import is opened; the name after an old version came back.   test/local.sh saving
-import { done, docs, get, more, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
+import { done, docs, get, more, must, ok, oldNotes, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
 
 const t = await sampleTrip();
+await oldNotes(t, "tasca", "sample-7", "sample-10", "sample-11");
 const A = await open(t);
 const B = await open(t, "ben");
 await A.live();

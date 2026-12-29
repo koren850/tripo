@@ -32,6 +32,8 @@ function stop(state: { signedOut?: boolean; gone?: string; removed?: boolean; de
     loaded: false,
     places: new Map(),
     marks: new Map(),
+    comments: new Map(),
+    looked: 0,
     meets: [],
     brief: null,
     live: false,

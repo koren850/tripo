@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { holdDraft } from "../lib/editing";
 import { QUICK, type Place } from "../lib/places";
+import { parseCommentId } from "../../../lib/schema.js";
 import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
 import { EN, t, tk, tn, type LangInfo } from "../i18n";
 import type { Rejected } from "./outbox";
@@ -18,7 +19,9 @@ export const NO_FILTERS: Filters = { who: "", day: "" };
 /** How many filters are on. (open: "Open now", lib/now.ts) */
 export const filterCount = (f: Filters) => +!!f.who + +!!f.day + +!!f.open + QUICK.filter((q) => f[q.key]).length;
 /** The screens in the drawer. */
-export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet";
+export type View = "list" | "detail" | "form" | "trip" | "activity" | "people" | "admin" | "meet" | "news";
+/** What somebody said about a place (docs comments/<place>.<person>.<key>). at: when it was written. */
+export type Comment = { id: string; place: string; by: string; text: string; at: number };
 /** A "meet here" pin (docs meet/<personId>): one per person, gone after `until`. */
 export type Meet = { id: string; by: string; lat: number; lng: number; note?: string; at: number; until: number };
 /** near: by distance · rating: by stars · want: by how many people want to go. */
@@ -43,7 +46,7 @@ export type AdminTab =
   | "danger"
   | "about";
 /** Someone on the trip. Places, marks and pins hold ids; names come from here. */
-export type Member = { id: string; name: string };
+export type Member = { id: string; name: string; owner?: boolean };
 
 /** What Back can lead to: the list, the list with a search open, or a screen. */
 type Layer = "search" | View;
@@ -56,6 +59,9 @@ type State = {
   brief: { text?: string } | null;
   trip: TripCfg; // trip settings (doc trip/config)
   marks: Map<string, string[]>; // who wants to go: place id → person ids
+  comments: Map<string, Comment[]>; // what people say about a place: place id → the oldest first
+  seen: Set<string>; // …and which of it was seen on this phone (lib/news.ts)
+  looked: number; // the last change of a place that was there when "What’s new" was last open; 0: not known yet
   roster: Member[]; // the people of the trip now (without removed ones and assistants)
   assistant: boolean; // an assistant is connected to the trip
   me: string | null; // the name of the person signed in here
@@ -107,6 +113,7 @@ type State = {
   hideClaude: boolean;
   hintOff: boolean;
   doneOpen: boolean; // the list shows the done places at its end
+  rightsOff: string; // what one may do was read, as this role (ui/people/Rights.tsx)
   startOff: boolean; // the first steps of a new trip were closed (ui/home/Checklist.tsx)
   snap: number; // where the drawer stands: SNAP in lib/layout.ts
   picking: ((ll: { lat: number; lng: number }) => void) | null;
@@ -124,7 +131,8 @@ type State = {
   /** What can be taken back with one tap. inPlace: the screen it was done on is still there, and keeps the focus. */
   undo: { text: string; byKey: boolean; inPlace?: boolean; run: () => void } | null;
   // actions
-  toast: (t: string) => void;
+  /** ofOthers: it only tells what somebody else did. */
+  toast: (t: string, ofOthers?: boolean) => void;
   openDetail: (id: string) => void;
   openForm: (id: string | null, cat?: string, name?: string) => void;
   closeForm: (id: string) => void;
@@ -160,17 +168,17 @@ const CHANGED: Record<string, string> = {
 /** …unless this phone sees that it was only the tick, or only the notes. was: the place as it is on the screen. */
 function whatChanged(was: Place | undefined, now: Place | null, lang: string) {
   const flat = (place: Place) => {
-    const { tr, updatedAt: _, updatedBy: __, ...rest } = place;
+    const { tr, updatedAt: _, updatedBy: __, mustBy: ___, doneBy: ____, ...rest } = place;
     return { ...rest, notes: tr?.[lang]?.notes ?? rest.notes } as Record<string, unknown>;
   };
   const [a, b] = [was, now].map((place) => (place ? flat(place) : {}));
   const fields = Object.keys({ ...a, ...b }).filter((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key]));
-  if (was && fields.length === 1 && b.done && fields[0] === "done") return tk("{who} marked {name} as done");
+  if (was && fields.length === 1 && b.done && fields[0] === "done") return tk("{who} marked: we’ve been to {name}");
   if (was && fields.length === 1 && b.notes && fields[0] === "notes") return tk("{who} wrote a note on {name}");
   return tk("{who} updated {name}");
 }
 /** Screens that need the whole drawer. */
-const FULL: View[] = ["trip", "activity", "people", "admin", "meet"];
+const FULL: View[] = ["trip", "activity", "people", "admin", "meet", "news"];
 
 /* How high the drawer stands. Whatever is opened over something else may move the drawer: a form needs all of it, a place
    half. So its height is written down when something is left (keepHeight), and Back puts it there again (heightOf), however the
@@ -194,6 +202,9 @@ export const listAgain = (s: State): Partial<State> => ({
 });
 
 let toastTimer: number | undefined;
+/** Until when a message to this person stands (what they did, or what they may do now). News of others don't push it away:
+ *  they are in "What’s new" too. */
+let mineUntil = 0;
 /** How long a message stays: long enough to read it, at least 4 and at most 10 seconds. */
 export const toastTime = (text: string) => Math.min(10_000, Math.max(4000, 1500 + 70 * text.length));
 // Many changes by one author in a row (an assistant filling the map) become one counting toast, not a flood.
@@ -269,6 +280,9 @@ export const useApp = create<State>((set, get) => {
     brief: null,
     trip: DEFAULT_CFG,
     marks: new Map(),
+    comments: new Map(),
+    seen: new Set(),
+    looked: 0,
     roster: [],
     assistant: false,
     me: null,
@@ -319,6 +333,7 @@ export const useApp = create<State>((set, get) => {
     hideDone: false,
     hideClaude: false,
     hintOff: false,
+    rightsOff: "",
     startOff: false,
     doneOpen: false,
     snap: SNAP.half,
@@ -336,7 +351,9 @@ export const useApp = create<State>((set, get) => {
     noteTyped: false,
     undo: null,
 
-    toast: (t) => {
+    toast: (t, ofOthers = false) => {
+      if (ofOthers && get().toastMsg && Date.now() < mineUntil) return;
+      if (!ofOthers) mineUntil = Date.now() + toastTime(t);
       clearTimeout(toastTimer);
       set({ toastMsg: t });
       toastTimer = window.setTimeout(() => set({ toastMsg: null }), toastTime(t));
@@ -442,7 +459,15 @@ export const useApp = create<State>((set, get) => {
     onRemote: (m) => {
       const mine = m.byId ? m.byId === get().meId : m.by === get().me;
       if (m.by && !mine && m.col === "meet" && m.action !== "delete") {
-        get().toast(t("{who} shared where to meet", { who: m.by }));
+        get().toast(t("{who} shared where to meet", { who: m.by }), true);
+        return;
+      }
+      if (m.by && !mine && m.col === "comments" && m.action === "create") {
+        const on = get().places.get(parseCommentId(m.id)?.placeId || "") as Record<string, any> | undefined;
+        const said = String((m.data as Record<string, unknown> | null)?.text || "");
+        const text = said.length > 80 ? `${said.slice(0, 78).trim()}…` : said;
+        const name = on?.tr?.[get().lang]?.name || on?.name;
+        if (name) get().toast(t("{who} on {name}: {text}", { who: m.by, name, text }), true);
         return;
       }
       if (!m.by || mine || m.col !== "places") return;
@@ -459,6 +484,7 @@ export const useApp = create<State>((set, get) => {
         burst.n > 1
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
           : t(text, { who: m.by, name }),
+        true,
       );
       if (m.action !== "delete" || get().sel !== m.id || get().view === "form") return;
       if (get().noteTyped)
@@ -500,6 +526,7 @@ export const loadPrefs = () =>
     sort: SORTS.find((x) => x === local.get("sort")) || "near",
     hideClaude: local.get("hideClaude") === "1",
     hintOff: knowsHint(),
+    rightsOff: local.get("rights") || "",
     assistant: local.get("assistant") === "1",
   });
 /** Change one of this phone's preferences, and remember it. */
@@ -511,6 +538,10 @@ export const prefs = {
   sort: (v: Sort) => {
     local.set("sort", v);
     useApp.setState({ sort: v });
+  },
+  rightsOff: (role: string) => {
+    local.set("rights", role);
+    useApp.setState({ rightsOff: role });
   },
   hintOff: () => {
     try {

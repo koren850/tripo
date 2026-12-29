@@ -128,6 +128,18 @@ const RULES = {
       body: () => ({ want: true }),
     },
     {
+      what: "own comment",
+      may: JOINERS,
+      at: (_, role, t) => `doc/comments/cove.${t.p[role]?.id || "x"}.one`,
+      body: () => ({ text: "Nice" }),
+    },
+    {
+      what: "a comment in someone else's name",
+      may: NOBODY,
+      at: (_x, _r, t) => `doc/comments/cove.${t.gus.id}.one`,
+      body: () => ({ text: "Nice" }),
+    },
+    {
       what: "brief",
       may: WRITERS,
       at: () => "doc/trip/brief",
@@ -179,6 +191,23 @@ const RULES = {
       at: (_x, _r, t) => `doc/marks/cove.${t.gus.id}`,
       first: async (t) => {
         ok(await t.api(t.gus, "PUT", `doc/marks/cove.${t.gus.id}`, { want: true }));
+      },
+    },
+    {
+      what: "own comment",
+      may: JOINERS,
+      at: (_, role, t) => `doc/comments/cove.${t.p[role]?.id || "x"}.two`,
+      first: async (t) => {
+        for (const r of JOINERS.split(" "))
+          ok(await t.as(r, "PUT", `doc/comments/cove.${t.p[r].id}.two`, { text: "Nice" }));
+      },
+    },
+    {
+      what: "a comment in someone else's name",
+      may: OWNER,
+      at: (_x, _r, t) => `doc/comments/cove.${t.gus.id}.two`,
+      first: async (t) => {
+        ok(await t.api(t.gus, "PUT", `doc/comments/cove.${t.gus.id}.two`, { text: "Nice" }));
       },
     },
     { what: "the settings", may: NOBODY, no: [400, 403], at: () => "doc/trip/config" },

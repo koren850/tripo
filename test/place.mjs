@@ -96,7 +96,7 @@ ok("“Nearest” says from where", await A.says("#distFrom", "Nearest first, fr
 ok("only two buttons float on the map", (await A.count(".fab button")) === 2);
 ok(
   "done places wait folded at the end",
-  !(await A.count('[data-id="t-done"]')) && (await A.says("#doneFold", "Done (1)")),
+  !(await A.count('[data-id="t-done"]')) && (await A.says("#doneFold", "Been there (1)")),
 );
 await A.click("#doneFold");
 ok("the fold with the done places opens", await shows(A, "t-done"));
@@ -110,10 +110,10 @@ await A.p.fill("#tq", "Test Done");
 ok("a search finds a done place too", await shows(A, "t-done"));
 await A.click("#tqx");
 await A.click("#menuBtn");
-ok("the menu opens with its first item focused", await A.until(() => document.activeElement?.id === "homeBtn"));
+ok("the menu opens with its first item focused", await A.until(() => document.activeElement?.id === "newsBtn"));
 await A.p.keyboard.press("ArrowDown");
 const secondItem = await A.p.evaluate(() => document.activeElement?.id);
-ok("the arrow down goes to the menu's second item", secondItem === "tripBtn2", secondItem);
+ok("the arrow down goes to the menu's second item", secondItem === "homeBtn", secondItem);
 await A.p.keyboard.press("Escape");
 ok(
   "Escape closes the menu, and the focus is back on its button",
@@ -305,13 +305,16 @@ ok(
   (await M.says("#noPin", "Not on the map yet")) && !(await M.count("#tPin")) && !(await M.count("#tDir")),
 );
 ok("a member has no Edit, and may add no photo", !(await M.count("#edit")) && !(await M.count("#addPhoto")));
+ok("in a group there is no empty note to fill in: they comment", !(await M.count("#noteEdit")));
+must(await t.api(t.owner, "PATCH", "doc/places/t-nopin", { notes: "Knock" }));
+await M.says("#notes p", "Knock");
 await M.click("#noteEdit");
 await M.has("#noteText");
 ok("the note's field has the focus", await M.until(() => document.activeElement?.id === "noteText"));
 await M.p.fill("#noteText", "Knock twice");
 await M.click('#nf button[type="submit"]');
 ok(
-  "a member writes a note in place",
+  "a member changes a note from before in place",
   (await M.says("#notes p", "Knock twice")) &&
     (await until(async () => (await get(t, "places", "t-nopin")).data.notes === "Knock twice")),
 );
@@ -323,8 +326,8 @@ const moves = (d, sel) =>
     button.click();
     return button.querySelector("svg").getAnimations().length;
   }, sel);
-ok("“Mark done” answers with its icon", (await moves(M, "#tDone")) === 1);
-await M.says("#tDone", "Done");
+ok("“We’ve been here” answers with its icon", (await moves(M, "#tDone")) === 1);
+await M.has('#tDone[aria-pressed="true"]');
 await sleep(400);
 ok("switched off again it doesn't", (await moves(M, "#tDone")) === 0);
 await M.p.emulateMedia({ reducedMotion: "reduce" });

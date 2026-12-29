@@ -29,9 +29,10 @@ function docs(req, { db, actor, now }) {
     db.all("SELECT col, id, data, version, seq, deleted FROM docs WHERE seq > ? ORDER BY seq", since)
   );
   const saved = langOf(db, actor.id);
-  const roster = db.all(
-    "SELECT id, name FROM people WHERE revoked_at IS NULL AND role != 'assistant' ORDER BY created_at, id",
-  );
+  // owner: whom to ask for more rights
+  const roster = db
+    .all("SELECT id, name, role FROM people WHERE revoked_at IS NULL AND role != 'assistant' ORDER BY created_at, id")
+    .map(({ id, name, role }) => ({ id, name, ...(role === "owner" ? { owner: true } : {}) }));
   const passkey = passkeyNeed(db, actor, now);
   // the app speaks of assistants only when one can read along
   const hasAssistant =
