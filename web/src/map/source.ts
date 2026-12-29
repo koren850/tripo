@@ -5,7 +5,7 @@
 // December 2026; code BSD 3-Clause, design CC BY 4.0). They are part of the app, so the map needs no request for its style.
 // Everything we change is below. Every address in them becomes tm://…, which offline.ts answers from the saved map or the net.
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
-import { OFFLINE } from "../../../lib/geo.js";
+import { OFFLINE } from "../../../lib/geo.ts";
 import { CREDITS } from "./provider";
 import { nameKey } from "./tileLetters";
 import liberty from "./styles/liberty.json" with { type: "json" };

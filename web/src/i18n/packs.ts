@@ -2,7 +2,7 @@
 // dictionary lacks. A phone fetches only the one of its person's language, once per change of that file, and keeps it, so
 // it also works offline. Which there are, and their versions, is written in by the build (scripts/build/translations.ts).
 import { own } from "../lib/own";
-import { packFor } from "../../../lib/shared.js";
+import { packFor } from "../../../lib/shared.ts";
 
 type Strings = Record<string, string>;
 declare const __PACKS__: Record<string, string>;

@@ -2,7 +2,7 @@
 // phone in four steps up to its first steps; copying, archiving, deleting and bringing back; export and import of a trip
 // in the browser; the owner's import key.   test/local.sh home
 import { readFileSync } from "node:fs";
-import { openArchive } from "../lib/archive.js";
+import { openArchive } from "../lib/archive.ts";
 import {
   BASE,
   checkedAgo,

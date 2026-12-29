@@ -1,7 +1,7 @@
 // The invented sample trip on a deployed Worker with the real map (OpenFreeMap) and one real place search (Photon), on phones and a laptop, light and dark:
 // pictures to look at, then the real map saved for offline use and drawn without a connection.
 //   BASE=https://… SETUP_SECRET=… REAL_MAP=1 SHOTS=<folder> node test/cloud/map.mjs
-// Saving asks OpenFreeMap for some 200 files, within its terms (lib/geo.js, OFFLINE). Run it seldom.
+// Saving asks OpenFreeMap for some 200 files, within its terms (lib/geo.ts, OFFLINE). Run it seldom.
 import { mkdirSync } from "node:fs";
 import {
   BASE,
@@ -82,7 +82,7 @@ async function shots(tag, options, all = true) {
     await D.toList();
     await D.click("#menuPeople");
     await D.has(".prow");
-    await D.p.locator(".phead", { hasText: "Ben" }).click();
+    await D.p.locator("button.phead", { hasText: "Ben" }).click();
     await shot("06-people");
     await D.toList();
     await D.click("#adminBtn");

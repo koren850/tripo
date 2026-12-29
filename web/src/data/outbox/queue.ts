@@ -1,5 +1,5 @@
 // The queue of the outbox: where a new edit goes, what is sent next, and what becomes of an edit after that.
-import { applyPatch, type Patch } from "../../../../lib/merge.js";
+import { applyPatch, type Patch } from "../../../../lib/merge.ts";
 import { disputed, guardedText, guards, sameDoc, undisputed, writes } from "./guarded";
 import { crossOut, noteDown, notesOf, pad, TAB } from "./journal";
 import { CHANGED, changed, type Data, type NewOp, type Op, type Rejected } from "./op";

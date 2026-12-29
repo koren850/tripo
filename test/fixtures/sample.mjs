@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
-import { addTexts, zipTo } from "../../lib/archive.js";
+import { addTexts, zipTo } from "../../lib/archive.ts";
 
 const T0 = 1_780_000_000_000;
 /** How many different photos the sample trip uses. */

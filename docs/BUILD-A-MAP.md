@@ -46,7 +46,7 @@ template, or `apply_template {name}`.
 A template replaces the categories, sub-categories, own filters, built-in filter choice, search ideas and place fields.
 It also sets the map style and distances (`city` puts back the street map and walking times). It doesn't touch places.
 A place whose category the template lacks shows under the first category until it is changed. Every template has
-"Stay" (where people sleep), always last. The definitions are in `lib/presets.js`.
+"Stay" (where people sleep), always last. The definitions are in `lib/presets.ts`.
 
 Mixed trips (a city plus a few hikes, a road trip with beaches): start from the closest template, then add what's
 missing under Settings → Categories and filters, or with `update_trip_config`.
@@ -136,7 +136,7 @@ for lunch is a place in the template's "Huts & food" category.
   at most 3,000 tiles and 50 MB (OpenFreeMap's rule). Without it, the app takes a box around the places. The
   `update_trip_config` reply says the count:
 
-  | Offline box (`countTiles`, `lib/geo.js`) | tiles |
+  | Offline box (`countTiles`, `lib/geo.ts`) | tiles |
   |---|---|
   | `[[38.69, -9.20], [38.74, -9.11]]`: a city centre, ~8 × 6 km | 35 |
   | `[[46.45, 11.60], [46.68, 11.95]]`: a mountain valley system, ~27 × 26 km | 411 |

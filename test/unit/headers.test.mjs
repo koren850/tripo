@@ -1,12 +1,12 @@
-// The pages are served without running the Worker, so their headers are written twice: worker/headers.js and static/_headers.
+// The pages are served without running the Worker, so their headers are written twice: worker/headers.ts and static/_headers.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { SECURITY, secure } from "../../worker/headers.js";
-import { page as setupPage } from "../../worker/host/page.js";
-import { STYLE } from "../../worker/look.js";
-import { SCENES, colorOf, scene } from "../../worker/scene.js";
-import { PRESETS } from "../../lib/presets.js";
+import { SECURITY, secure } from "../../worker/headers.ts";
+import { page as setupPage } from "../../worker/host/page.ts";
+import { STYLE } from "../../worker/look.ts";
+import { SCENES, colorOf, scene } from "../../worker/scene.ts";
+import { PRESETS } from "../../lib/presets.ts";
 import { fontRules } from "../../scripts/build/page-fonts.ts";
 import { inShell } from "../../scripts/build/offline-manifest.ts";
 
@@ -54,7 +54,7 @@ test("the picture on an invitation is the one of the home screen", () => {
   const drawn = [...Object.keys(SCENES), "none"].flatMap((kind) => shapes(scene(kind, "#123456")));
   const missing = shapes(app).filter((d) => !drawn.includes(d));
   assert.ok(shapes(app).length > 30);
-  assert.deepEqual(missing, [], "Scene.tsx was changed: change worker/scene.js too");
+  assert.deepEqual(missing, [], "Scene.tsx was changed: change worker/scene.ts too");
   for (const preset of Object.keys(PRESETS)) if (app.includes(`  ${preset}: (`)) assert.ok(SCENES[preset], preset);
   assert.equal(colorOf("trip01", undefined), colorOf("trip01", '"><script>'), "only a colour is taken");
 });

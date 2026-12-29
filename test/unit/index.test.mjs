@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import "./workers-stub.mjs";
 
-const { default: worker } = await import("../../worker/index.js");
+const { default: worker } = await import("../../worker/index.ts");
 const secret = "s".repeat(32);
 const broken = async () => {
   throw new Error("this data is of a newer version");

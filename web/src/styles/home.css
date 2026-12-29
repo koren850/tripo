@@ -197,7 +197,7 @@
 .homepage .getin h1 + h2 {
   margin-top: var(--s-3);
 }
-/* for someone in no trip: what this is (Intro.tsx, and the same marks in worker/home-page.js) */
+/* for someone in no trip: what this is (Intro.tsx, and the same marks in worker/home-page.ts) */
 .hero {
   display: grid;
   gap: var(--s-5);

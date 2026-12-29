@@ -1,7 +1,7 @@
 // Pasted map links (real link shapes, invented places): node --test test/unit/maplink.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pinFromLink, isLink } from "../../lib/maplink.js";
+import { pinFromLink, isLink } from "../../lib/maplink.ts";
 
 const pin = (lat, lng) => ({ lat, lng });
 const G = "https://www.google.com/maps";

@@ -199,7 +199,7 @@ export function GetIn({
       </button>
     </section>
   );
-  // /#join is where "Enter a code" leads (worker/join-page.js): there the code comes first.
+  // /#join is where "Enter a code" leads (worker/join-page.ts): there the code comes first.
   const isForCode = reason === "home" && !below;
   // Someone with other trips here most likely wants one of those: the ways back in are folded then.
   const [others] = useState(() => reason !== "home" && hasTrips());

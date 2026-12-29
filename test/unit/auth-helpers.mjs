@@ -1,7 +1,7 @@
 // For the auth tests: a trip's database in memory, and a passkey made in software (no browser, no device).
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
-import { sqliteDb } from "../../worker/trip/db.js";
-import { createTrip } from "../../worker/trip/migrations.js";
+import { sqliteDb } from "../../worker/trip/db.ts";
+import { createTrip } from "../../worker/trip/migrations.ts";
 
 /** A trip's (or, with sql, the Registry's) database in memory. In auth-runtime.mjs it is a real object's storage. */
 export function memoryDb(sql) {

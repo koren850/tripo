@@ -18,9 +18,9 @@ import {
   signIn,
 } from "./helpers.mjs";
 
-const { ROUTES: TRIP } = await import("../../worker/trip/object.js");
-const { ROUTES: HOST } = await import("../../worker/host/handle.js");
-const { TOOLS } = await import("../../worker/mcp/server.js");
+const { ROUTES: TRIP } = await import("../../worker/trip/object.ts");
+const { ROUTES: HOST } = await import("../../worker/host/handle.ts");
+const { TOOLS } = await import("../../worker/mcp/server.ts");
 const names = (table) => table.map((r) => `${r.method} ${r.parts.join("/")}`).sort();
 const MARK = "Hidden cove"; // in the trip's title and its place: no refusal may show it
 const MIN = 60_000;
@@ -707,8 +707,8 @@ test("an assistant may do what the owner has switched on, and never more", async
 
 /* ---------- the front door ---------- */
 test("the paths outside the routers: the same roles", async () => {
-  // worker/index.js picks these by hand. A new one must be added here, with its rule below.
-  const paths = [...readFileSync("worker/index.js", "utf8").matchAll(/\b(?:top|second|path) === "([^"]+)"/g)].map(
+  // worker/index.ts picks these by hand. A new one must be added here, with its rule below.
+  const paths = [...readFileSync("worker/index.ts", "utf8").matchAll(/\b(?:top|second|path) === "([^"]+)"/g)].map(
     (m) => m[1],
   );
   assert.deepEqual([...new Set(paths)].sort(), ["/api/me/trips", "/setup", "api", "at", "join", "mcp", "t"]);

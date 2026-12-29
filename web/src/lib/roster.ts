@@ -11,7 +11,7 @@ export const roster = () => useApp.getState().roster;
 export const useRoster = () => useApp((s) => s.roster);
 /** Someone else is on the trip too. Until then the app shows nothing about people: no marks, meeting points or names. */
 export const useGroup = () => useApp((s) => s.roster.length > 1);
-/** The site's host looks at this trip without being one of its people (HOST in worker/trip/access-log.js): with an owner's
+/** The site's host looks at this trip without being one of its people (HOST in worker/trip/access-log.ts): with an owner's
  *  rights, but nothing here is about them. */
 export const isVisitor = (id?: string | null) => id === "host";
 export const useVisiting = () => useApp((s) => isVisitor(s.meId));
@@ -29,7 +29,7 @@ export const present = (ids: unknown): string[] =>
 export const namesOf = (ids: unknown) => present(ids).map((id) => nameOf(id)!);
 
 /* ---------- what a role may do with places ---------- */
-// (writeRefusal in lib/permissions.js is the rule; this only decides which buttons show.)
+// (writeRefusal in lib/permissions.ts is the rule; this only decides which buttons show.)
 /** Add and change places. */
 export const mayEdit = (role: string) => role === "owner" || role === "editor";
 /** Delete this place: an owner any, an editor one they added. (The server goes by its history, not by `by`.) */

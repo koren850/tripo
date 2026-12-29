@@ -43,7 +43,7 @@ const pulled = <T>(answer: T) => {
 };
 
 /* ---------- history ---------- */
-/** A row of the history (ActivityRow in lib/schema.d.ts). */
+/** A row of the history (ActivityRow in lib/types.ts). */
 export type Entry = {
   id: number;
   at: number;

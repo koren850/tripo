@@ -498,16 +498,16 @@ for (const strip of [34, 0]) {
   await F.openPlace("tasca");
   await F.click("#edit");
   await F.has("#f .formbar");
-  await sleep(600);
-  const ends = await F.p.evaluate(() => ({
-    bar: Math.round(document.querySelector(".formbar").getBoundingClientRect().bottom),
-    list: Math.round(document.querySelector("#scroll").getBoundingClientRect().bottom),
-  }));
-  ok(
-    `a strip of ${strip}px: nothing of the form shows under the bar with Save`,
-    ends.bar === 793 - strip && ends.list === 793 - strip,
-    JSON.stringify(ends),
-  );
+  const ends = () =>
+    F.p.evaluate(() => ({
+      bar: Math.round(document.querySelector(".formbar").getBoundingClientRect().bottom),
+      list: Math.round(document.querySelector("#scroll").getBoundingClientRect().bottom),
+    }));
+  const isRight = ({ bar, list }) => bar === 793 - strip && list === 793 - strip;
+  await until(async () => isRight(await ends()), 5000); // the drawer slides up, on a slow computer for longer
+  await sleep(300); // and there it stays
+  const now = await ends();
+  ok(`a strip of ${strip}px: nothing of the form shows under the bar with Save`, isRight(now), JSON.stringify(now));
 }
 await phone.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
 await F.toList();

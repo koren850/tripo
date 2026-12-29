@@ -26,7 +26,7 @@ function keysInApp(root: string) {
   const keys: string[] = [];
   const notPlain: string[] = [];
   const files = [...walk(join(root, "web/src")), ...walk(join(root, "lib"))];
-  for (const file of files.filter((name) => /\.(tsx?|js)$/.test(name))) {
+  for (const file of files.filter((name) => /\.tsx?$/.test(name))) {
     const source = readFileSync(file, "utf8");
     for (const [, text] of source.matchAll(ONE_TEXT)) keys.push(unescaped(text));
     for (const [, one, many] of source.matchAll(TWO_TEXTS)) keys.push(`${unescaped(one)}|${unescaped(many)}`);
@@ -40,7 +40,7 @@ function keysInApp(root: string) {
 function keysInServer(root: string) {
   const lists: string[][] = [];
   const files = [...walk(join(root, "lib")), ...walk(join(root, "worker"))];
-  for (const file of files.filter((name) => name.endsWith(".js"))) {
+  for (const file of files.filter((name) => name.endsWith(".ts"))) {
     const source = readFileSync(file, "utf8");
     if (!/\bconst SERVER_KEYS\b/.test(source)) continue;
     const list = /\bconst SERVER_KEYS = (\[[^\]]*\])/.exec(source);

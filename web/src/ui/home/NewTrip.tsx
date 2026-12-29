@@ -1,7 +1,7 @@
 // "New trip" in four short steps: where, when, what kind, and a name. Each step is a place in the browser's history, so
 // the phone's back button goes one step back, and what was typed survives a reload. Ends in Build.tsx.
 import { useEffect, useRef, useState } from "react";
-import { PRESETS, presetConfig } from "../../../../lib/presets.js";
+import { PRESETS, presetConfig } from "../../../../lib/presets.ts";
 import type { Found } from "../../lib/geocode";
 import { lang, locale, tn, useT } from "../../i18n";
 import { hasPack } from "../../i18n/packs";
@@ -15,7 +15,7 @@ import { COLORS, Scene, colorFor } from "./Scene";
 import { Step } from "./Step";
 import { dates, dayAfter, daysBetween, today } from "./when";
 
-/** What was typed so far. style: the template (lib/presets.js). named: they typed the name themselves, so it isn't suggested
+/** What was typed so far. style: the template (lib/presets.ts). named: they typed the name themselves, so it isn't suggested
  *  any more. forOther: someone else will own the trip. color: its card's, by chance, chosen once: the one on the last step is
  *  the one that is saved. */
 type Draft = {

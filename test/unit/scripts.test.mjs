@@ -7,10 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
-import { openArchive } from "../../lib/archive.js";
-import { checkWrite, placeContext } from "../../lib/schema.js";
-import { inBounds, countTiles, OFFLINE } from "../../lib/geo.js";
-import { tripCategories } from "../../lib/shared.js";
+import { openArchive } from "../../lib/archive.ts";
+import { checkWrite, placeContext } from "../../lib/schema.ts";
+import { inBounds, countTiles, OFFLINE } from "../../lib/geo.ts";
+import { tripCategories } from "../../lib/shared.ts";
 import { HIKE } from "../../scripts/demo/hike.mjs";
 import { PEOPLE, demoArchive } from "../../scripts/demo/trip.mjs";
 

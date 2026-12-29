@@ -1,7 +1,7 @@
-// The small pictures of the home screen: one landscape for each style of trip (lib/presets.js), drawn in shades of one
+// The small pictures of the home screen: one landscape for each style of trip (lib/presets.ts), drawn in shades of one
 // colour, the trip's own. No picture files, and light and dark follow the page (web/src/styles/home.css: .scene).
 import type { CSSProperties, ReactNode } from "react";
-import { CATEGORIES } from "../../../../lib/shared.js";
+import { CATEGORIES } from "../../../../lib/shared.ts";
 
 /** Colours to choose from for a trip: those the categories have, so that they belong together. */
 export const COLORS = [...new Set(Object.values(CATEGORIES).flatMap((c) => c.color || []))];

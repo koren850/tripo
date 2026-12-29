@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useApp } from "../../data/store";
 import { personColor } from "../../lib/places";
 import { ownName, t as tt, useT } from "../../i18n";
-import { LIMITS } from "../../../../lib/schema.js";
+import { LIMITS } from "../../../../lib/schema.ts";
 import { Icon } from "../icons";
 import { peopleApi, tripKeys, type Person, type Role } from "./api";
 import { Devices, Invitation } from "./PersonAccess";

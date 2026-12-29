@@ -5,8 +5,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { HOME } from "../../lib/home.js";
-import { checkWrite, checkDoc } from "../../lib/schema.js";
+import { HOME } from "../../lib/home.ts";
+import { checkWrite, checkDoc } from "../../lib/schema.ts";
 
 const dir = new URL("../../translations/", import.meta.url);
 const about = readFileSync(new URL("README.md", dir), "utf8");
@@ -43,7 +43,7 @@ test("every file has the same texts", () => {
 });
 
 test("the home page names as many languages as there are, for people and for search engines", () => {
-  const page = readFileSync(new URL("../../worker/home-page.js", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../../worker/home-page.ts", import.meta.url), "utf8");
   const listed = JSON.parse(/inLanguage: (\[[^\]]*\])/.exec(page)[1].replace(/,\s*\]/, "]"));
   assert.deepEqual([...listed].sort(), ["en", ...langs].sort());
   const [, answer] = HOME.questions.find(([question]) => question === "Which languages are there?");

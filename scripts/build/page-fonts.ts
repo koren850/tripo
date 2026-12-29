@@ -1,5 +1,5 @@
 // After the build: /assets/fonts.css, the app's @font-face rules alone, under a name that stays. The pages that the Worker
-// makes (worker/look.js) use it, because the names of the font files change with their contents and only the build knows
+// makes (worker/look.ts) use it, because the names of the font files change with their contents and only the build knows
 // them. It names the app's own files, so that whoever joins has the fonts already when the trip opens.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

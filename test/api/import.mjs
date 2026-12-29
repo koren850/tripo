@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, openAsBlob, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join as path } from "node:path";
 import test, { after, before } from "node:test";
-import { exportTrip, importTrip, openArchive, unpack } from "../../lib/archive.js";
+import { exportTrip, importTrip, openArchive, unpack } from "../../lib/archive.ts";
 import {
   BASE,
   addPerson,
@@ -40,7 +40,7 @@ const run = (...args) =>
       });
     child.on("close", (code) => r({ code, out }));
   });
-/** request() for lib/archive.js, as the app has it: with the owner's cookie. */
+/** request() for lib/archive.ts, as the app has it: with the owner's cookie. */
 const asOwner =
   (t) =>
   (p, init = {}) =>

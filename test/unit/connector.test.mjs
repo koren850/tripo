@@ -3,14 +3,14 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { LIST_OPS } from "../../lib/merge.js";
-import { PLACE_FIELDS, PLACE_TR_FIELDS } from "../../lib/schema.js";
-import { MANY } from "../../worker/mcp/common.js";
-import { describeField } from "../../worker/mcp/schemas.js";
-import { mcp } from "../../worker/mcp/server.js";
-import { sqliteDb } from "../../worker/trip/db.js";
-import { createTrip } from "../../worker/trip/migrations.js";
-import { write } from "../../worker/trip/store.js";
+import { LIST_OPS } from "../../lib/merge.ts";
+import { PLACE_FIELDS, PLACE_TR_FIELDS } from "../../lib/schema.ts";
+import { MANY } from "../../worker/mcp/common.ts";
+import { describeField } from "../../worker/mcp/schemas.ts";
+import { mcp } from "../../worker/mcp/server.ts";
+import { sqliteDb } from "../../worker/trip/db.ts";
+import { createTrip } from "../../worker/trip/migrations.ts";
+import { write } from "../../worker/trip/store.ts";
 
 const db = sqliteDb(new DatabaseSync(":memory:"));
 createTrip(db);
@@ -111,7 +111,7 @@ test("only the calls after the first of a request are counted here: the object c
 test("a photo's place, a trip that is archived, importing or deleted: the assistant hears why", async () => {
   const owner = /** @type {const} */ ({ id: "p-anna", name: "Anna", role: "owner" });
   write(db, { actor: owner, col: "places", id: "cafe", mode: "create", body: { name: "Cafe Exemplo" } });
-  const { setMeta } = await import("../../worker/trip/db.js");
+  const { setMeta } = await import("../../worker/trip/db.ts");
   const ask = async () => {
     const { content, isError } = await rpc("tools/call", {
       name: "set_place_photo",

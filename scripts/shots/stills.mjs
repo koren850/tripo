@@ -233,7 +233,7 @@ export const STILLS = {
   },
 };
 
-/** These three also stand on the site's own home page, smaller: static/shot-<name>.webp (lib/home.js). */
+/** These three also stand on the site's own home page, smaller: static/shot-<name>.webp (lib/home.ts). */
 const ON_HOME_PAGE = { "map-phone": "map", "list-phone": "list", "place-phone": "place" };
 
 /** Take one and write it into `dir`; what the home page shows goes into `homeDir`. @param {Stage} stage */

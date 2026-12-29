@@ -1,24 +1,24 @@
-// Signing in, people, invitations and owners' passkeys (worker/auth.js, worker/join.js, worker/passkeys.js,
+// Signing in, people, invitations and owners' passkeys (worker/auth.ts, worker/join.ts, worker/passkeys.ts,
 // worker/trip/ and their routes), against a database in memory and passkeys made in software. Invented people: node --test test/unit
 import test from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb, softPasskey } from "./auth-helpers.mjs";
-import { CODE, LIMITS, REGISTRY_SQL, cookieName } from "../../lib/schema.js";
-import { authenticate, renewCookie, signInWithCode, signInWithPasskey } from "../../worker/auth.js";
-import { join } from "../../worker/join.js";
-import { SERVER_KEYS } from "../../worker/join-page.js";
-import { MAX_PASSKEYS, getOptions, passkeyHome, takeChallenge } from "../../worker/passkeys.js";
-import { readBody } from "../../worker/http.js";
-import { newToken, readCode } from "../../worker/tokens.js";
-import { countBytes, getMeta, setMeta } from "../../worker/trip/db.js";
-import * as accessLog from "../../worker/trip/access-log.js";
-import * as invitesOf from "../../worker/trip/invites.js";
-import * as peopleOf from "../../worker/trip/people.js";
-import * as sessionsOf from "../../worker/trip/sessions.js";
-import * as people from "../../worker/routes/people.js";
-import * as invites from "../../worker/routes/invites.js";
-import * as me from "../../worker/routes/me.js";
-import * as passkeys from "../../worker/routes/passkeys.js";
+import { CODE, LIMITS, REGISTRY_SQL, cookieName } from "../../lib/schema.ts";
+import { authenticate, renewCookie, signInWithCode, signInWithPasskey } from "../../worker/auth.ts";
+import { join } from "../../worker/join.ts";
+import { SERVER_KEYS } from "../../worker/join-page.ts";
+import { MAX_PASSKEYS, getOptions, passkeyHome, takeChallenge } from "../../worker/passkeys.ts";
+import { readBody } from "../../worker/http.ts";
+import { newToken, readCode } from "../../worker/tokens.ts";
+import { countBytes, getMeta, setMeta } from "../../worker/trip/db.ts";
+import * as accessLog from "../../worker/trip/access-log.ts";
+import * as invitesOf from "../../worker/trip/invites.ts";
+import * as peopleOf from "../../worker/trip/people.ts";
+import * as sessionsOf from "../../worker/trip/sessions.ts";
+import * as people from "../../worker/routes/people.ts";
+import * as invites from "../../worker/routes/invites.ts";
+import * as me from "../../worker/routes/me.ts";
+import * as passkeys from "../../worker/routes/passkeys.ts";
 
 /** What the files of worker/trip/ about people do. */
 const P = { ...peopleOf, ...invitesOf, ...sessionsOf, ...accessLog };
@@ -1427,7 +1427,7 @@ test("sign everyone out: other devices, all invitations, and tokens when asked",
   assert.equal(await mcp(), null);
 });
 
-test("the import token (made by archive.js): POST import of this trip only, until it expires", async () => {
+test("the import token (made by archive.ts): POST import of this trip only, until it expires", async () => {
   const s = site();
   const o = await s.owner();
   const { token, hash } = await newToken(TRIP);

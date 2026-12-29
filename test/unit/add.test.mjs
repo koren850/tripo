@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { zipSync } from "fflate";
-import { checkWrite } from "../../lib/schema.js";
-import { presetConfig } from "../../lib/presets.js";
+import { checkWrite } from "../../lib/schema.ts";
+import { presetConfig } from "../../lib/presets.ts";
 
 registerHooks({
   resolve: (s, c, next) =>

@@ -1,7 +1,7 @@
 // From a file's places to what is saved, without a screen: which are on the map already, which category each group gets, the
 // documents, and which import a place came from. An import marks its places in their ids ("imp-<import>-<n>-<how many>"), so the
 // whole of it can be taken back later, on any phone, also after a restart.
-import { checkWrite, placeContext } from "../../../../lib/schema.js";
+import { checkWrite, placeContext } from "../../../../lib/schema.ts";
 import type { Imported } from "../../lib/importers";
 import { hasPos, type Place } from "../../lib/places";
 import { finder } from "./dupes";

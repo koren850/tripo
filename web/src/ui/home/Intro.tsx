@@ -1,8 +1,8 @@
 // For someone who is in no trip here: what this is, how to get in, and answers to first questions. The words are in
-// lib/home.js. The Worker writes the same ones into the page (worker/home-page.js), with the same marks as here.
+// lib/home.ts. The Worker writes the same ones into the page (worker/home-page.ts), with the same marks as here.
 import type { ReactNode } from "react";
-import { BRAND } from "../../../../lib/brand.js";
-import { HOME } from "../../../../lib/home.js";
+import { BRAND } from "../../../../lib/brand.ts";
+import { HOME } from "../../../../lib/home.ts";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Toy } from "./Toy";

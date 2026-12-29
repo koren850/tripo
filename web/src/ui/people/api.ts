@@ -7,7 +7,7 @@ import { t } from "../../i18n";
 import { heardOfHost } from "../home/remembered";
 import type { CreateOptions, GetOptions } from "./webauthn";
 
-/** The roles, as in lib/schema.d.ts. */
+/** The roles, as in lib/types.ts. */
 export type Role = "owner" | "editor" | "member" | "viewer" | "assistant";
 /** Who is signed in: `me` of GET docs. passkey: what to ask of them now ("create", or "confirm": show it once more). */
 export type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" };

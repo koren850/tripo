@@ -1,8 +1,8 @@
-// The trip store (worker/trip/{db,migrations,store}.js) on node:sqlite. Invented places: node --test test/unit
+// The trip store (worker/trip/{db,migrations,store}.ts) on node:sqlite. Invented places: node --test test/unit
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { LIMITS, SCHEMA_VERSION } from "../../lib/schema.js";
+import { LIMITS, SCHEMA_VERSION } from "../../lib/schema.ts";
 import {
   addBytes,
   byteLength,
@@ -13,11 +13,11 @@ import {
   newEpoch,
   setMeta,
   sqliteDb,
-} from "../../worker/trip/db.js";
-import { MIGRATIONS, createTrip, hasTables, openTrip, runMigrations } from "../../worker/trip/migrations.js";
-import { eachStoredText, photosNamedIn } from "../../worker/trip/photos.js";
-import { freeSpace } from "../../worker/trip/space.js";
-import { activity, list, purgeOps, read, restore, write } from "../../worker/trip/store.js";
+} from "../../worker/trip/db.ts";
+import { MIGRATIONS, createTrip, hasTables, openTrip, runMigrations } from "../../worker/trip/migrations.ts";
+import { eachStoredText, photosNamedIn } from "../../worker/trip/photos.ts";
+import { freeSpace } from "../../worker/trip/space.ts";
+import { activity, list, purgeOps, read, restore, write } from "../../worker/trip/store.ts";
 
 const ann = { id: "p1", name: "Ann", role: "owner" };
 const ben = { id: "p2", name: "Ben", role: "editor" };

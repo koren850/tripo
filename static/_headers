@@ -1,5 +1,5 @@
 # Headers of the static files and the app page, which are served without running the Worker. The first block is the list in
-# worker/headers.js (a unit test checks that they are equal). No long caching of /assets/*: a file that is missing (an old
+# worker/headers.ts (a unit test checks that they are equal). No long caching of /assets/*: a file that is missing (an old
 # page after a new version) is answered with the app page, which must not be kept under that name. The service worker
 # keeps the real ones.
 /*

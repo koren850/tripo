@@ -2,8 +2,8 @@
 
 How an assistant such as Claude makes trips, reads them and changes them. How to connect one:
 [OPERATIONS.md](OPERATIONS.md#an-assistant-claude). What it may do: [CONTRACTS.md](CONTRACTS.md#roles). The code is in
-`worker/mcp/`: `protocol.js` (the protocol), `server.js` (one trip), `site.js` (the whole site), `tools/` (the tools), `common.js` (what they share), `schemas.js` (what they
-accept), `instructions.js` (what the assistant is told about places and research).
+`worker/mcp/`: `protocol.ts` (the protocol), `server.ts` (one trip), `site.ts` (the whole site), `tools/` (the tools), `common.ts` (what they share), `schemas.ts` (what they
+accept), `instructions.ts` (what the assistant is told about places and research).
 
 ## The connection
 - It speaks MCP over HTTP ("Streamable HTTP"), without sessions, and answers with JSON. Only `POST`; anything else is 405.
@@ -13,7 +13,7 @@ accept), `instructions.js` (what the assistant is told about places and research
   addresses where a client then looks for a sign-in (`/.well-known/oauth-*`) answer 404.
 - There are two kinds of token. `<tripId>~<secret>` opens one trip; its owner makes it, under **People**. `site~<secret>`
   opens [the connector of the site](#the-connector-of-the-site); the host makes it, on the Admin page.
-- The versions of the protocol are `VERSIONS` in `worker/mcp/protocol.js`. A client that asks for another one gets the
+- The versions of the protocol are `VERSIONS` in `worker/mcp/protocol.ts`. A client that asks for another one gets the
   newest. A later request that names an unknown version gets 400.
 - A request can have 300,000 bytes and 20 messages. Every tool call counts for [the limits](CONTRACTS.md#limits), also
   those in one request.
@@ -27,7 +27,7 @@ a trip. Those get one more argument, `trip`: the trip's address, such as `lisbon
 | `create_trip` | Makes a trip with its map, dates, people, languages and brief. Answers with its address, a link for the owner, and what `get_instructions` says |
 | `list_trips` | The trips it may work on |
 
-**From a sentence to a trip.** What the client is told first (`hello` in `worker/mcp/site.js`) is the way to do it in a few
+**From a sentence to a trip.** What the client is told first (`hello` in `worker/mcp/site.ts`) is the way to do it in a few
 calls: `create_trip`, `find_on_map` for ten names at a time, `upsert_places` for 25 places at a time with their days, and
 `update_trip_brief`. About five calls make a trip with 20 places.
 
@@ -87,9 +87,9 @@ them.
 from `placeJsonSchema`, icons from `ICONS`, templates from `TEMPLATES`, and the category keys and own fields from the
 trip's settings.
 
-**What a field of a place is, is written once**: `about` in `PLACE_FIELDS` (`lib/place-fields.js`). The tools' schemas and
+**What a field of a place is, is written once**: `about` in `PLACE_FIELDS` (`lib/place-fields.ts`). The tools' schemas and
 the instructions both take it from there. What only an assistant needs to know is added in `worker/mcp/`: `HOW` in
-`schemas.js` (for both), `ADVICE` in `instructions.js` (examples and the like). The numbers in the instructions come from
+`schemas.ts` (for both), `ADVICE` in `instructions.ts` (examples and the like). The numbers in the instructions come from
 the code too; `test/unit/connector.test.mjs` compares them.
 
 **People go by name.** The data holds ids. The tools show and take names, or the id when two people have the same name.
@@ -122,8 +122,8 @@ Commons is asked for author and licence, for another host the caller must send t
 
 ## Adding a tool
 1. Write it in a file of `worker/mcp/tools/`: `kind`, `description`, `inputSchema` and `run`. The type is `Tool` in
-   `worker/mcp/common.js`.
-2. Write documents with `writeAndTell()` from `common.js`, never directly: then the store decides whether the assistant
+   `worker/mcp/common.ts`.
+2. Write documents with `writeAndTell()` from `common.ts`, never directly: then the store decides whether the assistant
    may, and phones hear of it. `writeAnswer()` makes the answer, also when the write was refused.
 3. After a wait (a download), call `stillHere`: the owner may have removed the assistant meanwhile.
 4. Answer with `answerWithTripData()` when the answer shows what the trip holds, so that the note about data follows;

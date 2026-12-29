@@ -29,19 +29,21 @@ map style).
 
 ## Working on the code
 - Code stays trip-generic: no trip's text, place or person in it. A new kind of trip is data (at most a template in
-  `lib/presets.js`).
+  `lib/presets.ts`).
 - Work on a branch. Before you are done:
   `npm run format && npm run lint && npm run typecheck && npm run typecheck:server && npm test && npm run build`, then
   `test/api.sh` and `test/local.sh` (free, on this computer; add names to run only some).
+- The app, `worker/` and `lib/` are TypeScript; tests and scripts are JavaScript. Node runs `worker/` and `lib/` as they
+  are, so imports there name the `.ts` file, and only types that can be erased are used (no `enum`, no `namespace`).
 - `lib/` is shared by the app, the Worker and the scripts: no browser or Node things in it. The server's rules live there
-  once (`lib/schema.js` lists the files); routes and the connector don't add their own.
+  once (`lib/schema.ts` lists the files); routes and the connector don't add their own.
 - After every `await` in a route, ask again who is calling (`callerNow`, `ownerCheck`) in the same synchronous stretch
   as the write.
 - Texts people see go through `t("…")`, or `tk("…")` when shown later through a variable. Then
   `node scripts/translations.mjs` says what `translations/` misses.
-- A new outside host: `lib/geo.js` or `worker/headers.js`, `static/_headers`, and `PRIVACY.md`. A new package:
+- A new outside host: `lib/geo.ts` or `worker/headers.ts`, `static/_headers`, and `PRIVACY.md`. A new package:
   `node scripts/notices.mjs`.
-- A change of the tables is a new entry in `worker/trip/migrations.js` (or the Registry's), never a change of an old
+- A change of the tables is a new entry in `worker/trip/migrations.ts` (or the Registry's), never a change of an old
   one.
 - "Changing the code" in `docs/HOW-TO.md` lists what belongs together.
 

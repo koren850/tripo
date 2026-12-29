@@ -1,7 +1,7 @@
 // "Import a trip": a new trip from an exported file. Choosing the file and saying what is in it are also used in the
 // settings of an empty trip (ui/admin/Files.tsx).
 import { useRef, useState } from "react";
-import type { Archive } from "../../../../lib/archive.js";
+import type { Archive } from "../../../../lib/archive.ts";
 import { importTrip, openArchive } from "../../data/archive";
 import { localWithout } from "../../lib/trip";
 import { tn, useT } from "../../i18n";

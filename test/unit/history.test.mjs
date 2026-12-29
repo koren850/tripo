@@ -3,10 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { sqliteDb } from "../../worker/trip/db.js";
-import { PLACE_FIELDS } from "../../lib/schema.js";
-import { createTrip } from "../../worker/trip/migrations.js";
-import { activity, restore, write } from "../../worker/trip/store.js";
+import { sqliteDb } from "../../worker/trip/db.ts";
+import { PLACE_FIELDS } from "../../lib/schema.ts";
+import { createTrip } from "../../worker/trip/migrations.ts";
+import { activity, restore, write } from "../../worker/trip/store.ts";
 import { DatabaseSync } from "node:sqlite";
 
 // The app's imports have no file extension (Vite finds them).

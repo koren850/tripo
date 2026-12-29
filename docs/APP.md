@@ -180,11 +180,11 @@ drawn, and where) and `__mapCenter`. Only tests use them, with one exception: `_
 | For | Look at |
 |---|---|
 | The map's source, and its styles in light, dark and outdoors | `web/src/map/source.ts`, `web/src/map/provider.ts` |
-| Saving the map: which area, how much, the rules of the host | `web/src/map/offlinePlan.ts` (which tiles) and `web/src/map/offlineSave.ts` (fetching them); beside them `tileLetters.ts` (which letters the names of a tile need), `savedMapState.ts` (what is saved now), `OfflinePanel.tsx` and `MapFoot.tsx` (the panel and its button). The limits are `OFFLINE` in `lib/geo.js` |
+| Saving the map: which area, how much, the rules of the host | `web/src/map/offlinePlan.ts` (which tiles) and `web/src/map/offlineSave.ts` (fetching them); beside them `tileLetters.ts` (which letters the names of a tile need), `savedMapState.ts` (what is saved now), `OfflinePanel.tsx` and `MapFoot.tsx` (the panel and its button). The limits are `OFFLINE` in `lib/geo.ts` |
 | Where a tile comes from: the saved copy or the host (`tm://`) | `web/src/map/base.ts` |
 | Searching a place by name | `web/src/lib/geocode.ts`. It asks only when the person presses search, because the service is free and shared |
 
-The page's security policy allows only the hosts named in `lib/geo.js`.
+The page's security policy allows only the hosts named in `lib/geo.ts`.
 
 ## The service worker
 `web/sw.template.js`, for the home page and all trips. It answers a page address from the saved app, so that the app

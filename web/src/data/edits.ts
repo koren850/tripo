@@ -1,6 +1,6 @@
 // The edits a screen can make: `db` puts each into the queue. It shows at once (publish.ts), is stored in outbox.ts, and
 // goes to the server when there is a connection (send.ts).
-import { checkExtra } from "../../../lib/shared.js";
+import { checkExtra } from "../../../lib/shared.ts";
 import { fieldIn, isOriginalIn, t } from "../i18n";
 import { catOf, FIELDS, type Place } from "../lib/places";
 import type { Data } from "./copy";

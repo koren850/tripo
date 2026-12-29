@@ -1,7 +1,7 @@
 // Settings → Map area: where the map opens, how far it goes, and the part "Save map offline" saves. A small drawing
 // (AreaPicture.tsx) shows both with the trip's places, and places that would fall outside are named before anything is saved.
 import { useMemo, useState } from "react";
-import type { Bounds, LatLng } from "../../../../lib/geo.js";
+import type { Bounds, LatLng } from "../../../../lib/geo.ts";
 import { useApp } from "../../data/store";
 import type { Found } from "../../lib/geocode";
 import type { Place } from "../../lib/places";

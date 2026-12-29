@@ -8,8 +8,8 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
-import { unpack } from "../../lib/archive.js";
-import { LIMITS } from "../../lib/schema.js";
+import { unpack } from "../../lib/archive.ts";
+import { LIMITS } from "../../lib/schema.ts";
 
 const DAY = 86_400_000;
 const PORT = process.env.PORT;
@@ -66,7 +66,7 @@ if (PORT) {
   }
 } else {
   const { open } = await import("./data-harness.mjs");
-  const { sqliteDb } = await import("../../worker/trip/db.js");
+  const { sqliteDb } = await import("../../worker/trip/db.ts");
   ask = open(sqliteDb(new DatabaseSync(":memory:")));
 }
 

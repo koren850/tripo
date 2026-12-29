@@ -1,7 +1,7 @@
 // For tests: a site with its Registry and its trips on node:sqlite, wired to each other as in Cloudflare, and a signed-in host.
 import { memoryStorage } from "./workers-stub.mjs";
-const { Registry } = await import("../../worker/registry.js");
-const { Trip } = await import("../../worker/trip/object.js");
+const { Registry } = await import("../../worker/registry.ts");
+const { Trip } = await import("../../worker/trip/object.ts");
 
 const SECRET = "x".repeat(24);
 export const SITE = "https://trips.example";

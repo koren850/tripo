@@ -39,7 +39,7 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 | Own "want to go", comments and meeting place | yes | yes | yes | no | no |
 | People, invitations, sign-in history | yes | no | no | no | no |
 
-`writeRefusal` in `lib/permissions.js` is the whole rule for documents, and the store asks it for every edit. The test
+`writeRefusal` in `lib/permissions.ts` is the whole rule for documents, and the store asks it for every edit. The test
 `test/api/roles.mjs` calls every route and every tool as every role.
 
 ## What is stored

@@ -1,7 +1,7 @@
 // A new, empty trip works with no code changes, set up only through its connector: settings, a language, a place, then a
 // template, place fields, a dated stay and the map for trails.   test/local.sh new-trip
 import { BASE, addPerson, device, done, emptyTrip, invite, mapDrawn, must, ok, open, theHost } from "./helpers.mjs";
-import { BRAND } from "../lib/brand.js";
+import { BRAND } from "../lib/brand.ts";
 
 // made by the host with no settings at all
 const made = must(await (await theHost()).post("/api/trips", { name: "x" }));

@@ -3,10 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { applyPatch } from "../../lib/merge.js";
-import { presetConfig } from "../../lib/presets.js";
-import { checkWrite, placeContext } from "../../lib/schema.js";
-import { checkTripConfig } from "../../lib/shared.js";
+import { applyPatch } from "../../lib/merge.ts";
+import { presetConfig } from "../../lib/presets.ts";
+import { checkWrite, placeContext } from "../../lib/schema.ts";
+import { checkTripConfig } from "../../lib/shared.ts";
 
 registerHooks({
   resolve: (s, c, next) =>

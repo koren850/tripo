@@ -1,16 +1,16 @@
-// Undoing many changes at once (worker/trip/undo.js), and what needs the owner (worker/trip/attention.js), on node:sqlite.
+// Undoing many changes at once (worker/trip/undo.ts), and what needs the owner (worker/trip/attention.ts), on node:sqlite.
 // Invented people and places.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { LIMITS } from "../../lib/schema.js";
-import { attentionOf } from "../../worker/trip/attention.js";
-import { setMeta, sqliteDb } from "../../worker/trip/db.js";
-import { createTrip } from "../../worker/trip/migrations.js";
-import { addPerson } from "../../worker/trip/people.js";
-import { freeSpace } from "../../worker/trip/space.js";
-import { list, read, write } from "../../worker/trip/store.js";
-import { planUndo, rowsSince, undoMany } from "../../worker/trip/undo.js";
+import { LIMITS } from "../../lib/schema.ts";
+import { attentionOf } from "../../worker/trip/attention.ts";
+import { setMeta, sqliteDb } from "../../worker/trip/db.ts";
+import { createTrip } from "../../worker/trip/migrations.ts";
+import { addPerson } from "../../worker/trip/people.ts";
+import { freeSpace } from "../../worker/trip/space.ts";
+import { list, read, write } from "../../worker/trip/store.ts";
+import { planUndo, rowsSince, undoMany } from "../../worker/trip/undo.ts";
 
 const ann = { id: "p1", name: "Ann", role: "owner" };
 const ben = { id: "p2", name: "Ben", role: "editor" };

@@ -3,16 +3,16 @@
 // and the last steps. Invented people.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { actingRole, cookieName } from "../../lib/schema.js";
-import { authenticate, signInWithCode } from "../../worker/auth.js";
-import { join } from "../../worker/join.js";
-import { passkeysOf, savePasskey } from "../../worker/passkeys.js";
-import { newToken } from "../../worker/tokens.js";
-import { countBytes, getMeta } from "../../worker/trip/db.js";
-import * as accessLog from "../../worker/trip/access-log.js";
-import * as invitesOf from "../../worker/trip/invites.js";
-import * as peopleOf from "../../worker/trip/people.js";
-import * as sessionsOf from "../../worker/trip/sessions.js";
+import { actingRole, cookieName } from "../../lib/schema.ts";
+import { authenticate, signInWithCode } from "../../worker/auth.ts";
+import { join } from "../../worker/join.ts";
+import { passkeysOf, savePasskey } from "../../worker/passkeys.ts";
+import { newToken } from "../../worker/tokens.ts";
+import { countBytes, getMeta } from "../../worker/trip/db.ts";
+import * as accessLog from "../../worker/trip/access-log.ts";
+import * as invitesOf from "../../worker/trip/invites.ts";
+import * as peopleOf from "../../worker/trip/people.ts";
+import * as sessionsOf from "../../worker/trip/sessions.ts";
 import { memoryDb } from "./auth-helpers.mjs";
 
 /** What the files of worker/trip/ about people do. */
