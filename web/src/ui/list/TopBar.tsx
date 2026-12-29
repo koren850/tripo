@@ -88,7 +88,7 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
       },
       {
         key: "book",
-        label: t("Book ahead"),
+        label: t("Bookings"),
         icon: "calendar",
         any: all.some((p) => !!p.book), // (also when all are booked: there one looks them up)
         count: count(isTodo),

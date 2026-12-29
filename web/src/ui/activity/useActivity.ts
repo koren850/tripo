@@ -58,7 +58,7 @@ export function useActivity({ who, doc, kind, q }: Filters) {
           });
       } catch {
         if (mine === last.current)
-          setError(navigator.onLine ? tt("Couldn’t load the activity.") : tt("Activity needs a connection."));
+          setError(navigator.onLine ? tt("Couldn’t load the history.") : tt("The history needs a connection."));
       }
     },
     [who, doc, kind, q],

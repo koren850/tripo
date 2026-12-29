@@ -166,7 +166,7 @@ export const writing = {
   update_place: {
     kind: { title: "Change a place", repeat: true },
     description:
-      'Change some fields of a place; other fields stay. Set a field to null to remove it. E.g. {"must":true} for a must-do for everyone (★), {"done":true} to mark visited. To add or take away single items of a list use add and remove, so that nobody else\'s change is lost. The answer has the new version and each changed field before and after.',
+      'Change some fields of a place; other fields stay. Set a field to null to remove it. E.g. {"must":true} to recommend it to the group (★), {"done":true} to mark visited. To add or take away single items of a list use add and remove, so that nobody else\'s change is lost. The answer has the new version and each changed field before and after.',
     inputSchema: (config) => ({
       type: "object",
       properties: {

@@ -26,7 +26,18 @@ export {
   walkingDistance,
   distanceText,
 } from "./distance";
-export { STAY_TYPES, homeOf, isStay, niceDate, plannedFor, stayDates, stayKind, stayLabel, tripToday } from "./stays";
+export {
+  STAY_TYPES,
+  homeOf,
+  isOthers,
+  isStay,
+  niceDate,
+  plannedFor,
+  stayDates,
+  stayKind,
+  stayLabel,
+  tripToday,
+} from "./stays";
 export {
   MAX_GALLERY,
   blobUrl,

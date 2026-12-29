@@ -19,7 +19,7 @@ import { isDate, longDay } from "../../lib/days";
 import { useWide } from "../../lib/layout";
 import { useMayEdit, useMayNote, namesOf, useGroup, useMyId, useRoster } from "../../lib/roster";
 import { own } from "../../lib/own";
-import { pickName } from "../../lib/picks";
+import { picksName } from "../../lib/picks";
 import { tripTitle } from "../../lib/trip";
 import { field, tk, tn, useT } from "../../i18n";
 import { Icon } from "../icons";
@@ -159,7 +159,7 @@ export function DetailBody() {
       {canEdit && !p.done && <PlanDay key={`plan ${id}`} id={id} p={p} />}
       {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
-          <b>{p.status === "closed" ? t("Closed") : t("Not checked yet")}:</b>{" "}
+          <b>{p.status === "closed" ? t("Closed") : t("Check the details before you go")}:</b>{" "}
           {field(p, "note") || t("Not everything about this place is confirmed.")}
           {canEdit && p.status === "check" && (
             <p>
@@ -171,7 +171,7 @@ export function DetailBody() {
                     useApp.getState().toast(t("Marked as checked"));
                 }}
               >
-                <Icon n="check" size={16} /> {t("I checked: it’s right")}
+                <Icon n="check" size={16} /> {t("I checked: the details are right")}
               </button>
             </p>
           )}
@@ -197,7 +197,7 @@ export function DetailBody() {
         )}
         {p.must && !canEdit && (
           <span className="badge b-must">
-            <Icon n="star" size={12} solid /> {pickName()}
+            <Icon n="star" size={12} solid /> {picksName()}
           </span>
         )}
         <AssistantBadge p={p} />
@@ -240,7 +240,7 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
         {p.booked ? t("Booked") : isAsked ? t("Book before we go") : t("How to book")}
       </h3>
       {/* (once it is booked, "Call the day before" would read like something still to do) */}
-      {p.booked && field(p, "bookHow") && <p className="small">{t("How to book")}</p>}
+      {p.booked && field(p, "bookHow") && <p className="small">{t("Booking details")}</p>}
       {field(p, "bookHow") && <Words text={field(p, "bookHow")} />}
       {p.booked && p.bookRef && <p>{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <div className="row">
@@ -255,7 +255,7 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
             id="tBooked"
             onClick={() => db.patchPlace(id, { booked: !p.booked })}
           >
-            {p.booked ? t("Undo booked") : t("Mark as booked")}
+            {p.booked ? t("Remove the “Booked” mark") : t("Mark as booked")}
           </button>
         )}
       </div>

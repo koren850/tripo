@@ -56,7 +56,7 @@ export function wordFor(entry: Done) {
 export const LABEL: Record<string, string> = {
   device: tk("device"),
   role: tk("access"),
-  must: tk("must-do"),
+  must: tk("recommended"),
   done: tk("been there"),
   fav: tk("♥ favourite"),
   booked: tk("booked"),
@@ -187,3 +187,20 @@ const UNKNOWN_DEVICE = "Device";
 export const deviceText = (name: unknown) => (typeof name === "string" && name !== UNKNOWN_DEVICE ? name : "");
 /** The same where something has to stand. */
 export const deviceName = (name: unknown) => deviceText(name) || t("Device");
+
+/** What only the app itself needs, and what stands under an entry in words of its own. */
+const NOT_SHOWN = ["order", "by", "restoredFrom", "undeleted"];
+/** The fields that a change lists: [its key, [before, after]]. */
+export function fieldsOf(entry: Done & { changes?: Record<string, unknown> }) {
+  const changes = Object.entries(entry.changes || {}).filter((change): change is [string, [unknown, unknown]] =>
+    Array.isArray(change[1]),
+  );
+  const keys = changes.map(([key]) => key);
+  /** Said once: by another one with the same name (the categories, the quick filters, the position), which comes with it. */
+  const isSaid = (key: string) => {
+    if (!isSettings(entry))
+      return (key === "lng" && keys.includes("lat")) || !!own(ADDS_TO, key)?.some((other) => keys.includes(other));
+    return (key === "base" && keys.includes("categories")) || (key === "quick" && keys.includes("filters"));
+  };
+  return changes.filter(([key]) => !NOT_SHOWN.includes(key) && !isSaid(key));
+}

@@ -34,7 +34,7 @@ export const SERVER_KEYS = [
   "You’re signed in on as many devices as allowed",
   "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works.",
   "This browser doesn’t keep the sign-in. Allow cookies for this site, or open the link in another browser. The link still works.",
-  "Whoever runs this site can open this trip too.",
+  "Private: only invited people can open this trip, and the person who runs this website. Whoever invited you can tell you who that is.",
   "“{title}” is archived",
   "Nobody new can join it now. Ask the trip’s owner to make it active again, then open this link once more.",
 ];

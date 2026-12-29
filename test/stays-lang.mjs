@@ -16,6 +16,23 @@ ok("it shows who stays there", await K.says(".staybox", "Anna and Ben"), await K
 await K.toList();
 const kWalk = await walk(K);
 
+// Nina: may edit, and no stay has her name on it. Anna and Ben's must not look like her bed
+const nina = must(await t.api(t.owner, "POST", "people", { name: "Nina", role: "editor" })).person;
+const N = await open(t, nina.id);
+await N.click("#menuBtn");
+ok("someone without a stay is offered to add one", await N.says("#homeBtn", "Add where you stay"));
+await N.p.keyboard.press("Escape");
+await N.p.evaluate(() => {
+  location.hash = "#place/our-flat";
+});
+ok("the others' stay says that they are not on its list", await N.says("#notMyStay", "You’re not on the list"));
+ok("…and isn't called theirs", !/Where you stay/.test(await N.text(".meta.what")), await N.text(".meta.what"));
+ok("a stay says who can see it", await N.says("#whoSeesStay", "Only people on this trip"));
+await K.click("#homeBtn");
+ok("Anna's own stay is called hers", await K.says(".meta.what", "Where you stay"), await K.text(".meta.what"));
+ok("…and tells her nothing of a list", !(await K.count("#notMyStay")));
+await K.toList();
+
 // Vera: Russian, staying at the family flat
 const { person } = must(await t.api(t.owner, "POST", "people", { name: "Vera", role: "editor", lang: "ru" }));
 await t.api(t.owner, "PATCH", "doc/places/family-stay", { guests: [person.id] });

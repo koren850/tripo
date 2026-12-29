@@ -180,13 +180,13 @@ ok("and takes it back", (await until(isThere)) && !(await B.count("#notSaved")))
 await B.openPlace(bens.id);
 await B.click("#edit");
 await B.click("#f-del");
-ok("the form says where it is found again", await B.says("#f-confirm", "under Activity"));
+ok("the form says where it is found again", await B.says("#f-confirm", "⋯ → History"));
 await B.click("#f-del2");
 await until(async () => !(await isThere()));
 await B.click("#menuBtn");
 await B.click("#actBtn");
 await B.clickText(".arow button", /Bring it back/);
-ok("the deleted place comes back from Activity", await until(isThere));
+ok("the deleted place comes back from the history", await until(isThere));
 await B.toList();
 
 // --- unticking and clearing are changes ---

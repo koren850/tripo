@@ -246,7 +246,7 @@ export const reading = {
         cat: { type: "string", description: "a category key (get_instructions lists this trip's)" },
         sub: { type: "string", description: "a sub-category key" },
         tag: { type: "string" },
-        must: { type: "boolean", description: "Only must-dos (★, true) or the others (false)" },
+        must: { type: "boolean", description: "Only what is recommended to the group (★, true) or the others (false)" },
         done: { type: "boolean" },
         book: { type: "boolean", description: "needs booking" },
         booked: { type: "boolean" },

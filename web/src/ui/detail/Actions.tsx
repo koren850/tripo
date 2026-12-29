@@ -138,7 +138,7 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
   );
 }
 
-/** The star: a must-do of the whole group, one for everybody. In a group: who set it. */
+/** The star: recommended to the whole group, one for everybody. In a group: by whom. */
 export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" }) {
   const t = useT();
   useRoster();
@@ -159,7 +159,7 @@ export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" 
       </button>
       {who && (
         <span className="small" id="mustBy">
-          {t("Set by {name}", { name: who })}
+          {t("Recommended by {name}", { name: who })}
         </span>
       )}
     </>
@@ -176,7 +176,7 @@ export function WhoWas({ p }: { p: Place }) {
   return (
     <div className="whowants was" id="whoWas">
       <Icon n="check" size={16} />
-      <span>{t("Marked by {name}", { name })}</span>
+      <span>{t("“{button}”: marked by {name}", { button: beenName(), name })}</span>
     </div>
   );
 }

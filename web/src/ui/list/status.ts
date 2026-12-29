@@ -9,7 +9,7 @@ const ALL: Record<Status["key"], [label: string, cls: string]> = {
   closed: [tk("Closed"), "b-check"],
   book: [tk("Book ahead"), "b-book"],
   booked: [tk("Booked"), "b-booked"],
-  check: [tk("Not checked yet"), "b-check"],
+  check: [tk("Check the details"), "b-check"],
 };
 const BY_HAND = tk("Added by us, not verified yet.");
 /** Whether something about this place is said not to be confirmed. What people added themselves is not doubted: older

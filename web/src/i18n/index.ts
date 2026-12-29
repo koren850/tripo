@@ -46,9 +46,16 @@ export const dictSource = (f: typeof source) => {
   source = f;
 };
 
-/** Puts the values in: "{n} km" with {n: 5} is "5 km". */
-const fill = (template: string, values?: Record<string, string | number>) =>
-  values ? template.replace(/\{(\w+)\}/g, (all, name) => (name in values ? String(values[name]) : all)) : template;
+/** Puts the values in: "{n} km" with {n: 5} is "5 km". Hebrew writes a small word such as "in" onto the next one, with a
+ *  hyphen (־) only before digits and other alphabets, so before a Hebrew value the template's hyphen goes. */
+export const fill = (template: string, values?: Record<string, string | number>) =>
+  values
+    ? template.replace(/(־?)\{(\w+)\}/g, (all, hyphen, name) => {
+        if (!(name in values)) return all;
+        const value = String(values[name]);
+        return (/^\u200f?[א-ת]/.test(value) ? "" : hyphen) + value;
+      })
+    : template;
 /** Marks English text that is shown later through t() (in tables, maps, ternaries), so the build lists it for translation. */
 export const tk = <S extends string>(en: S): S => en;
 /** A text of the app in the person's language; the English when there is no translation. v: what stands for {name} in it. */

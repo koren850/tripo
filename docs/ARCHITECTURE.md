@@ -177,7 +177,7 @@ Leaflet handles touches and pins (all pins are one canvas). Under it, MapLibre d
 labels can be in the reader's language. The map loads after the list. If it can't be shown, the list and pins still
 work. Another map service means changing `web/src/map/provider.ts`, the styles, and `TILE_HOST` in `lib/geo.js`.
 - **Close together:** where pins would lie on each other, on a stay or on the open place, the less important ones are
-  dots (`web/src/map/declutter.ts`: must-dos, booked, planned, wanted, rating; done ones last). It works in pixels per
+  dots (`web/src/map/declutter.ts`: recommended, booked, planned, wanted, rating; done ones last). It works in pixels per
   zoom, so only zooming changes it, and a tap is matched with what is drawn.
 - **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it.
   Escape goes back, unless the screen holds something unsaved (a form says so with `useUnsaved`,

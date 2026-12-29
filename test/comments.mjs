@@ -32,6 +32,16 @@ ok("the menu counts it", await until(async () => (await inNews(A)) === "1"), awa
 await A.click("#menuBtn");
 await A.click("#newsBtn");
 ok("“What’s new” shows it with its place", await match(A, "#newComments", /Mia.*Is there a lift/s));
+const B = await open(t, "ben");
+await B.openPlace("tasca");
+await B.click("#edit");
+await B.p.fill("#f-hours", "Mon–Sun 09:00–18:00");
+await B.click('#f button[type="submit"]');
+ok(
+  "…and what was changed on a place",
+  await match(A, ".changed", /Changed by Ben: .*hours/is),
+  await A.text(".changed"),
+);
 ok("looking at it is reading it", await A.gone("#menuBtn .newbadge"));
 await A.click("#newComments .alink");
 ok("a press on the place opens it", await match(A, "#comments li", /Mia.*Is there a lift/s));

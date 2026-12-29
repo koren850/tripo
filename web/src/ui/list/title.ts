@@ -16,7 +16,7 @@ export function listTitle(
   if (cat === "all" && day) return longDay(day);
   if (cat === "all") return t("All places");
   if (cat === "must") return picksName();
-  if (cat === "book") return t("Book ahead");
+  if (cat === "book") return t("Bookings");
   if (cat === "claude") return t("Assistant’s picks");
   return CATS[cat] ? catName(cat) : t("Places");
 }

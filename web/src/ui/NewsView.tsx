@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { useApp, type Comment } from "../data/store";
 import { ago } from "../lib/ago";
-import { sawAll, useNews } from "../lib/news";
+import { sawAll, useNews, type Changed } from "../lib/news";
 import { nameOf, isVisitor, useRoster } from "../lib/roster";
-import { field, useT } from "../i18n";
+import { fetchActivity, type Entry } from "../data/sync";
+import { field, names, useT } from "../i18n";
+import { own } from "../lib/own";
 import { BackBtn } from "./detail/BackBtn";
 import { CommentRow } from "./detail/Comments";
+import { LABEL, fieldsOf } from "./activity/words";
 import { Icon } from "./icons";
 
 /** So many older comments are shown under the new ones. */
@@ -47,6 +50,31 @@ function Said({ list, isNew }: { list: Comment[]; isNew?: boolean }) {
   );
 }
 
+/** What was changed on each place since then: {id: the names of its fields}. Empty without a connection, and until it is there. */
+function useWhatChanged(places: Changed[], since: number) {
+  const t = useT();
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const newest = Math.max(0, ...places.map(({ at }) => at));
+  useEffect(() => {
+    if (!newest) return;
+    let isHere = true;
+    fetchActivity({ limit: 200, kind: "places" }).then(
+      (rows) => isHere && setEntries(rows),
+      () => {}, // (it then says only by whom)
+    );
+    return () => {
+      isHere = false;
+    };
+  }, [newest]);
+  return (id: string, who: string) => {
+    const mine = entries.filter(
+      (entry) => entry.doc_id === id && entry.who === who && entry.at > since && entry.action === "update",
+    );
+    const words = mine.flatMap((entry) => fieldsOf(entry).map(([key]) => t(own(LABEL, key) || key)));
+    return [...new Set(words)];
+  };
+}
+
 /** What is new, as it was when this was opened, and what has come since. */
 export default function NewsBody() {
   const t = useT();
@@ -54,7 +82,9 @@ export default function NewsBody() {
   const comments = useApp((s) => s.comments);
   const owner = useApp((s) => s.role === "owner");
   useRoster();
+  const [since] = useState(() => useApp.getState().looked);
   const [shown, setShown] = useState({ comments: [] as Comment[], places: [] as typeof news.places });
+  const whatChanged = useWhatChanged(shown.places, since);
   useEffect(() => {
     if (!news.count) return;
     setShown((was) => ({
@@ -88,6 +118,10 @@ export default function NewsBody() {
           <ul className="changed">
             {shown.places.map(({ id, p, who, isNew: added, at }) => {
               const name = isVisitor(who) ? t("The site’s admin") : who;
+              const fields = added ? [] : whatChanged(id, who);
+              const said = fields.length
+                ? t("Changed by {name}: {what}", { name, what: names(fields) })
+                : t("Changed by {name}", { name });
               return (
                 <li key={id}>
                   <button type="button" onClick={() => useApp.getState().openDetail(id)}>
@@ -95,8 +129,7 @@ export default function NewsBody() {
                       <bdi>{field(p, "name")}</bdi>
                     </b>
                     <span className="small">
-                      {added ? t("Added by {name}", { name: nameOf(p.by) || name }) : t("Changed by {name}", { name })}{" "}
-                      · {ago(at)}
+                      {added ? t("Added by {name}", { name: nameOf(p.by) || name }) : said} · {ago(at)}
                     </span>
                   </button>
                 </li>

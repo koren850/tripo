@@ -12,7 +12,7 @@ import { settingName } from "../admin/save";
 import { Icon } from "../icons";
 import { field, lang, names, t as tt, tk, tn, useT } from "../../i18n";
 import { isUndoable, offerOf } from "./versions";
-import { ACCESS, ADDS_TO, LABEL, deviceText, hasSubject, isSettings, verbOf, wordFor, wordOf } from "./words";
+import { ACCESS, LABEL, deviceText, fieldsOf, hasSubject, isSettings, verbOf, wordFor, wordOf } from "./words";
 import { when } from "./when";
 
 /** Who is behind the ids in an entry. nameNow: undefined for someone the app knows nothing of. */
@@ -150,8 +150,6 @@ function Notes({ entry: { action, col, changes } }: { entry: Entry }) {
   );
 }
 
-/** What only the app itself needs, and what stands in Notes. */
-const NOT_SHOWN = ["order", "by", "restoredFrom", "undeleted"];
 /** What a change or a restore changed, field by field. Of something brought back that was deleted that would be all it has:
  *  Notes says it. */
 function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"] }) {
@@ -159,15 +157,7 @@ function Changes({ entry, nameNow }: { entry: Entry; nameNow: Authors["nameNow"]
   if ((entry.action !== "update" && entry.action !== "restore") || entry.col === "marks" || entry.col === "comments")
     return null;
   if (entry.changes?.undeleted) return null;
-  const changes = Object.entries(entry.changes || {}).filter(([, change]) => Array.isArray(change)); // [before, after]
-  const keys = changes.map(([key]) => key);
-  /** Said once: by another one with the same name (the categories, the quick filters, the position), which comes with it. */
-  const isSaid = (key: string) => {
-    if (!isSettings(entry))
-      return (key === "lng" && keys.includes("lat")) || !!own(ADDS_TO, key)?.some((other) => keys.includes(other));
-    return (key === "base" && keys.includes("categories")) || (key === "quick" && keys.includes("filters"));
-  };
-  const shown = changes.filter(([key]) => !NOT_SHOWN.includes(key) && !isSaid(key));
+  const shown = fieldsOf(entry);
   if (!shown.length) return null;
   const catNow = useApp.getState().places.get(placeOf(entry))?.cat;
   const cats = [0, 1].map((i) => (entry.changes.cat ? String(entry.changes.cat[i]) : catNow));
@@ -217,12 +207,16 @@ function Restore({
           ? t("Undo this change: {name}, {when}", what)
           : isDeleted
             ? t("Bring it back: {name}, deleted {when}", what)
-            : t("Restore this version: {name}, {when}", what)
+            : t("Put it back to how it was on {when}: {name}", what)
       }
       onClick={onRestore}
     >
       <Icon n="undo" size={15} />{" "}
-      {undoable ? t("Undo this change") : isDeleted ? t("Bring it back") : t("Restore this version")}
+      {undoable
+        ? t("Undo this change")
+        : isDeleted
+          ? t("Bring it back")
+          : t("Put it back to how it was on {when}", what)}
     </button>
   );
 }

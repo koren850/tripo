@@ -5,9 +5,9 @@ import { useApp } from "../../data/store";
 import { focusWhenThere } from "../../lib/focus";
 import { SNAP, isWide } from "../../lib/layout";
 import { useNews } from "../../lib/news";
-import { hasStart } from "../../lib/places";
+import { hasStart, isOthers } from "../../lib/places";
 import { OPEN_PANEL, useOfflineArea } from "../../map/savedMapState";
-import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
+import { useGroup, useMayEdit, useMayNote, useMyId, useVisiting } from "../../lib/roster";
 import { fadeAway } from "../../lib/motion";
 import { field, ownName, useT } from "../../i18n";
 import { Icon, named, type IconName } from "../icons";
@@ -39,11 +39,17 @@ export function TripMenu() {
   const canEdit = useMayEdit();
   const info = useApp((s) => !!field(s.brief, "text"));
   const homeId = useApp((s) => s.homeId);
+  const me = useMyId();
+  const home = useApp((s) => (s.homeId ? s.places.get(s.homeId) : undefined));
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
   const visiting = useVisiting();
   const news = useNews();
   const isNew = group ? news.count : 0;
+  /** The stay that distances start from is not this person's: they have none yet. */
+  const others = group && !visiting && !!home && isOthers(home, me);
+  const homeLabel =
+    canEdit && (!homeId || others) ? t("Add where you stay") : others ? t("Where the others stay") : t("Where I stay");
   const offline = useOfflineArea();
   const owner = role === "owner";
   const lang = useApp((s) => s.lang);
@@ -160,8 +166,8 @@ export function TripMenu() {
             <hr />
           </>
         )}
-        {item("homeBtn", "home", homeId || !canEdit ? t("Where I stay") : t("Add where you stay"), () => {
-          if (homeId && s().places.has(homeId)) s().openDetail(homeId);
+        {item("homeBtn", "home", homeLabel, () => {
+          if (homeId && !(others && canEdit) && s().places.has(homeId)) s().openDetail(homeId);
           else if (canEdit)
             s().openForm(null, "stay"); // none yet: add it
           else {
@@ -189,7 +195,7 @@ export function TripMenu() {
           0,
           `${t("Language")}: ${language}`,
         )}
-        {!owner && item("actBtn", "clock", t("Activity"), () => s().setView("activity"))}
+        {!owner && item("actBtn", "clock", t("History"), () => s().setView("activity"))}
         {owner &&
           item(
             "adminBtn",
