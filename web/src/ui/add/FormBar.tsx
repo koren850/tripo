@@ -146,7 +146,7 @@ export function DeletePlace({ name, onDelete }: { name: string; onDelete: () => 
       <b id="f-confirm-q">{t("Delete “{name}”?", { name })}</b>{" "}
       {isOwner
         ? t("This removes it for everyone. You can bring it back from the history (Settings → History).")
-        : t("This removes it for everyone. You can bring it back under Activity.")}
+        : t("This removes it for everyone. You can bring it back from the history (⋯ → History).")}
       <div className="row" style={{ marginTop: 8 }}>
         <button type="button" className="btn danger" id="f-del2" onClick={onDelete}>
           {t("Delete")}

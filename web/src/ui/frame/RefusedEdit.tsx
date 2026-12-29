@@ -29,8 +29,8 @@ function typedIn(body: Record<string, unknown> | undefined): [string, string][] 
 /** What a press on a switch meant: [on, off]. */
 const SWITCHES: Record<string, [on: string, off: string]> = {
   done: [tk("Mark as visited"), tk("Mark as not visited")],
-  must: [tk("Make it a must-do"), tk("Take it off the must-dos")],
-  booked: [tk("Mark as booked"), tk("Undo booked")],
+  must: [tk("Recommend to the group"), tk("No longer recommend it")],
+  booked: [tk("Mark as booked"), tk("Remove the “Booked” mark")],
   want: [tk("Want to go"), tk("No longer want to go")],
 };
 const isSwitch = ([field, value]: [string, unknown]) => Object.hasOwn(SWITCHES, field) && typeof value === "boolean";

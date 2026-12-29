@@ -192,7 +192,13 @@ export function PeopleScreen({ tripId, me, session, onAccess, onLeft, watch, all
       )}
       <Others people={everyone.filter((p) => p.id !== me.id)} row={row} />
       {list && !owner && <p className="small">{t("Only owners can invite people and change what they can do.")}</p>}
-      {list && !visiting && <p className="small">{t("Whoever runs this site can open this trip too.")}</p>}
+      {list && !visiting && (
+        <p className="small">
+          {t(
+            "Only the people here can open this trip, and the person who runs this website. Sharing a link to a place lets nobody else in.",
+          )}
+        </p>
+      )}
       {owner && list && <GroupLink tripId={tripId} tick={got} changed={changed} />}
       {owner && list && (
         <>

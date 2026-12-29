@@ -77,6 +77,9 @@ export function homeOf(places: Map<string, Place>, me: string | null, today = tr
   return next;
 }
 
+/** A stay with other people's names on it, and not this person's: nobody should think that a bed there is theirs. */
+export const isOthers = (p: Place, me: string | null) => !!me && !!p.guests?.length && !p.guests.includes(me);
+
 /* ---------- its name ---------- */
 const KINDS: Record<string, string> = {
   apartment: tk("apartment"),

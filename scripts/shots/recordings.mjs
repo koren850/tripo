@@ -220,7 +220,7 @@ export const RECORDINGS = {
     await r.show(p, "Oh no: somebody typed over the text of this place");
     await r.tap(p, "#hist", "Press History at the end of its page");
     await p.waitForSelector(".arow");
-    await r.tap(p, ".arow:last-child .small-btn", "Every version is there. Press Restore this version", {
+    await r.tap(p, ".arow:last-child .small-btn", "Every version is there. One press puts it back", {
       ms: 3000,
       isStill: true,
     });

@@ -29,7 +29,7 @@ export function ActivityHead() {
   return (
     <>
       <BackBtn label={back()} />
-      <h2>{doc ? t("History") : t("Activity")}</h2>
+      <h2>{t("History")}</h2>
     </>
   );
 }

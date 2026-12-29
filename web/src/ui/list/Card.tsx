@@ -1,7 +1,7 @@
 // One place in the list: its photo, name, one line about it, where and how far, and at most one status.
 import { memo } from "react";
 import { useApp } from "../../data/store";
-import { pickName } from "../../lib/picks";
+import { picksName } from "../../lib/picks";
 import { matchedTags, type Query } from "../../lib/search";
 import { hoursNow, isOpenNow, useNow } from "../../lib/now";
 import { hasPos, isStay, subName, walkingDistance, distanceText, type Place } from "../../lib/places";
@@ -73,7 +73,7 @@ export const Card = memo(function Card({
       <span className="pic">
         <Photo p={p} cls="thumb" small />
         {p.must && (
-          <span className="wish" role="img" aria-label={pickName()}>
+          <span className="wish" role="img" aria-label={picksName()}>
             <Icon n="star" size={13} solid />
           </span>
         )}

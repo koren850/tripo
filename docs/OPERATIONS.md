@@ -92,7 +92,7 @@ stay away completely; with it they may read that one page, and never an invitati
 
 ## Backups
 Cloudflare keeps the data safe, but not from mistakes, or from an account that gets lost.
-- **One change:** the history, **Restore this version**.
+- **One change:** the history, "Put it back to how it was on" a day.
 - **A whole trip:** **Settings** → **Export** saves one file with places, photos, people's names and the history. It holds no
   invitations, passkeys or sign-ins. Bring it into any site with **Import a trip**. **The file is as private as the
   trip.**

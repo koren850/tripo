@@ -102,7 +102,12 @@ export async function saySaved(text = t("Saved")) {
   const { pending, unkept, rejected, toast } = useApp.getState();
   if (unkept) useApp.setState({ toastMsg: null }); // (nor may the "Saved" of an edit before it stand there now)
   if (memory.over || unkept || rejected.some((r) => !refused.has(r.key))) return;
-  toast(pending ? t("Saved on this device") : text);
+  if (!pending) return toast(text);
+  toast(
+    navigator.onLine
+      ? t("Saved on this device") // (the server is slow: it is on its way)
+      : t("Saved on this device. The others get it when you’re online again."),
+  );
 }
 
 /* ---------- a place's form ---------- */

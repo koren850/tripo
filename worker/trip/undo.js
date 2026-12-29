@@ -1,5 +1,5 @@
 // Undo many changes at once: everything one person or assistant changed since some moment, or everything anyone did. It looks
-// for the version of each document from before, and puts it back the way "Restore this version" does (store.js), so it is
+// for the version of each document from before, and puts it back the way "Put it back to how it was" does (store.js), so it is
 // a change of its own, stands in the history, and can be undone in the same way. Synchronous, no I/O besides db.
 import { SERVER_FIELDS, fail } from "../../lib/schema.js";
 import { HOUR_MS } from "../../lib/util.js";

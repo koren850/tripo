@@ -110,7 +110,7 @@ ok(
 );
 ok(
   "the button of an earlier version says of what and when",
-  /^Restore this version: .+, .+\d\d:\d\d$/.test(await button(1)), // (its words first, for who says them)
+  /^Put it back to how it was on .+\d\d:\d\d: .+$/.test(await button(1)), // (its words first, for who says them)
   await button(1),
 );
 await A.p.evaluate(() => /** @type {any} */ (document.querySelectorAll(".arow")[1].querySelector(".btn")).click());

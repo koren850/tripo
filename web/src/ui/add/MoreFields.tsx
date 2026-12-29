@@ -396,7 +396,7 @@ export function RareFields({ form: whole }: { form: PlaceForm }) {
           {everyone.length > 1 && (
             <PeopleTicks
               id="f-for"
-              title={t("Good for")}
+              title={t("Who would enjoy it?")}
               everyone={everyone}
               chosen={forList}
               setChosen={(next) => change((now) => ({ forList: next(now.forList) }))}

@@ -19,6 +19,7 @@ const {
   catName,
   gmapsUrl,
   homeOf,
+  isOthers,
   linksOf,
   setCategories,
   stayKind,
@@ -31,6 +32,7 @@ const {
   imgSrc,
   setPhotoBase,
 } = await import("../../web/src/lib/places.ts");
+const { fill } = await import("../../web/src/i18n/index.ts");
 const { mayEdit, mayNote, nameOf, namesOf, present } = await import("../../web/src/lib/roster.ts");
 const { liveMeets } = await import("../../web/src/lib/meets.ts");
 const { parseQuery, score } = await import("../../web/src/lib/search.ts");
@@ -71,6 +73,20 @@ test("a stay is called by its guests, also after a new name", () => {
   ]);
   assert.equal(homeOf(places, "p1", "2027-05-01"), "b");
   assert.equal(homeOf(places, "p2", "2027-05-01"), "a");
+});
+test("a stay is someone else's only with other people's names on it", () => {
+  const stay = { name: "Casa Azul", cat: "stay" };
+  assert.equal(isOthers({ ...stay, guests: ["p2"] }, "p1"), true);
+  assert.equal(isOthers({ ...stay, guests: ["p2", "p1"] }, "p1"), false);
+  assert.equal(isOthers({ ...stay, guests: [] }, "p1"), false, "nobody said whose it is");
+  assert.equal(isOthers(stay, "p1"), false);
+  assert.equal(isOthers({ ...stay, guests: ["p2"] }, null), false, "it isn't known who is looking");
+});
+test("Hebrew writes its small words onto a Hebrew value, and with a hyphen before anything else", () => {
+  assert.equal(fill("מ־{stay}", { stay: "הדירה" }), "מהדירה");
+  assert.equal(fill("ב־{time}", { time: "10:30" }), "ב־10:30");
+  assert.equal(fill("ה־{kind} שלנו", { kind: "Airbnb" }), "ה־Airbnb שלנו");
+  assert.equal(fill("ב־{day}", {}), "ב־{day}", "a value that is not there");
 });
 
 test("search finds a place by the names of the people it suits; the filter goes by id", () => {

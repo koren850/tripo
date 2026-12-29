@@ -91,7 +91,7 @@ It then opens like an app.
 
 ### Find something
 - **A word:** the magnifying glass, then for example *coffee* or *view*.
-- **A kind:** the row at the top: **Food**, **Sights**, **Must-dos**, **Book ahead**.
+- **A kind:** the row at the top: **Food**, **Sights**, **Recommended**, **Bookings**.
 - **A filter:** the funnel. **Open now** (during the trip), **Indoor**, **Free**, **Not crowded**, what is good for one of you, or hide what is **Been there**.
   **Clear filters** shows everything again.
 - **A day:** the days of the trip stand above the list, those without plans only outlined. (On a trip of more than two
@@ -139,8 +139,9 @@ You see only **Directions** and **Share** on a place? Then you can only view thi
 Open a place and press **Want to go**. Everyone sees who wants to go. **Most wanted** above the list puts the favourites
 first.
 
-**Want to go**, the heart, is your own mark. **Must-do for everyone**, the star further down on the page of a place, is the whole group's:
-those who can edit give it to what nobody should miss, and **Must-dos** at the top of the map shows only these. (You are
+**Want to go**, the heart, is your own mark. **Recommend to the group**, the star further down on the page of a
+place, tells the others "you should go here". Who can edit can give it, everyone sees who did, and **Recommended** at the
+top of the map shows only these places. (You are
 alone on the trip? Then there is only the star, and it is called **My pick**.)
 
 ### Tick it off
@@ -312,9 +313,9 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
 
 ### Bring something back
 - **A place that was changed:** open it, **History** at the end of its page, **Undo this change**. An older one:
-  **Restore this version**. People who can edit can do this too.
+  the button "Put it back to how it was on" that day and time. People who can edit can do this too.
 - **A place that was deleted:** **⋯** → **Settings** → **History**, then **Bring it back**. People who can edit find what
-  they deleted themselves under **⋯** → **Activity**.
+  they deleted themselves under **⋯** → **History**.
 
 - **Many things at once,** because someone deleted half the list or an assistant went too far: **⋯** → **Settings** →
   **History** → **Undo many changes…**. Choose who, and since when. It says what would happen before you press **Undo all of
@@ -325,7 +326,7 @@ Nothing is lost by it: restoring is a change of its own.
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="shots/restore-still.webp">
-    <img src="shots/restore.webp" width="300" alt="On a phone: the text of a place was typed over. History at the end of its page lists every version. Restore this version, and the old text is back">
+    <img src="shots/restore.webp" width="300" alt="On a phone: the text of a place was typed over. History at the end of its page lists every version. One press puts it back to how it was, and the old text is back">
   </picture>
 </p>
 <p align="center"><sub>Bringing back an earlier version of a place</sub></p>

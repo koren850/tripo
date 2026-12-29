@@ -13,7 +13,7 @@ import {
   vegOk,
   type Place,
 } from "./places";
-import { pickName } from "./picks";
+import { picksName } from "./picks";
 import { namesOf } from "./roster";
 import { own } from "./own";
 import { isStay, stayKind } from "./stays";
@@ -133,7 +133,7 @@ function searchable(p: Place): Searchable {
     category,
     category && t(category),
     p.cat,
-    p.must ? `wishlist must-see ${pickName()}` : "",
+    p.must ? `wishlist must-see must-do ${picksName()}` : "",
     p.book ? "book booking reserve tickets " + t("Book ahead") : "",
     subName(p.cat, p.sub),
     p.sub,
