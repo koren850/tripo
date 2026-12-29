@@ -26,6 +26,7 @@ to look for what](#i-want-to-change-where-do-i-look).
 ```
 
 ## Why it is built like this
+In short; what else was possible, and what each choice costs, is in [DECISIONS.md](DECISIONS.md).
 - **One Worker** can be put online with one button or one command. Pages and code files are served without running it,
   so they cost nothing of the daily limit.
 - **One object per trip.** A Durable Object is a small server with its own database, in one place in the world, doing
