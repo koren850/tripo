@@ -22,7 +22,7 @@ const people = async (d) => {
 const row = (d, name) =>
   d.p.locator(".prow").filter({ has: d.p.locator(".achip", { hasText: new RegExp(`^${name}$`) }) });
 const openRow = async (d, name) => {
-  const h = row(d, name).locator(".phead");
+  const h = row(d, name).locator("button.phead");
   await h.waitFor();
   if ((await h.getAttribute("aria-expanded")) !== "true") await h.click();
   return row(d, name);
@@ -306,7 +306,7 @@ ok(
   (await A.says("#linkStillOn", "The group link is off")) && (await A.says("#makeGroupLink", "Make a group link")),
 );
 await row(A, "Gus").getByRole("button", { name: "Keep" }).click();
-await row(A, "Gus").locator(".phead").click(); // folded again
+await row(A, "Gus").locator("button.phead").click(); // folded again
 ok("switched off, it lets nobody in", await until(async () => (await again.p.goto(group)).status() === 404));
 
 // Removing someone. The question has the focus on "Keep", and gives it back.

@@ -130,10 +130,13 @@ ok(
   (await call(A, "PUT", `${at}/doc/places/cafe`, { name: "Café", cat: "food", lat: 38.71, lng: -9.14 })).status === 200,
 );
 const row = async (d, name) => {
-  await d.until((n) => [...document.querySelectorAll(".prow .phead")].some((x) => x.textContent.includes(n)), name);
+  await d.until(
+    (n) => [...document.querySelectorAll(".prow button.phead")].some((x) => x.textContent.includes(n)),
+    name,
+  );
   await d.p.evaluate((n) => {
     const h = /** @type {any} */ (
-      [...document.querySelectorAll(".prow .phead")].find((x) => x.textContent.includes(n))
+      [...document.querySelectorAll(".prow button.phead")].find((x) => x.textContent.includes(n))
     );
     if (h.getAttribute("aria-expanded") !== "true") h.click();
   }, name);

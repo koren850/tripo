@@ -82,7 +82,7 @@ async function shots(tag, options, all = true) {
     await D.toList();
     await D.click("#menuPeople");
     await D.has(".prow");
-    await D.p.locator(".phead", { hasText: "Ben" }).click();
+    await D.p.locator("button.phead", { hasText: "Ben" }).click();
     await shot("06-people");
     await D.toList();
     await D.click("#adminBtn");
