@@ -131,6 +131,7 @@ await M.gone(".offnote");
 for (const t of [now, soon])
   must(await t.api(t.owner, "POST", "admin/strings", { lang: "sk", name: "Slovenčina", strings: {} }));
 await M.p.goto(`${BASE}/${now.slug}/`);
+await M.click("#rights .btn"); // (Mia may not add places: that is said first, then how it works)
 await M.click("#hintx");
 await M.gone("#hint");
 ok(

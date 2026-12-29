@@ -13,7 +13,8 @@ registerHooks({
 const { useApp, filterCount, NO_FILTERS } = await import("../../web/src/data/store.ts"); // first, as in the app: these files import each other
 const { allDays, byTime, dayTile, isDate, isOutside, longDay, planDays, stayOn } =
   await import("../../web/src/lib/days.ts");
-const { closedOn } = await import("../../web/src/lib/open.ts");
+const { closedThen } = await import("../../web/src/lib/hours.ts");
+const closedOn = (/** @type {any} */ open, /** @type {string} */ day) => closedThen({ open }, day) === "closed";
 const { passesFilters } = await import("../../web/src/lib/visible.ts");
 
 const place = (/** @type {any} */ more) => ({ name: "Tasca Azul", cat: "food", ...more });

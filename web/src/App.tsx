@@ -24,7 +24,15 @@ import { TripBody, TripHead } from "./ui/TripView";
 import { Cover } from "./ui/frame/Cover";
 import { Messages } from "./ui/frame/Messages";
 import { SkipToList } from "./ui/frame/SkipToList";
-import { activityFile, adminFile, formFile, meetFile, peopleFile, useScreensAhead } from "./ui/frame/OnDemand";
+import {
+  activityFile,
+  adminFile,
+  formFile,
+  meetFile,
+  newsFile,
+  peopleFile,
+  useScreensAhead,
+} from "./ui/frame/OnDemand";
 import { Badge } from "./ui/frame/SyncBadge";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
 import { t, useT } from "./i18n";
@@ -46,6 +54,9 @@ const AdminHead = adminFile.part((m) => m.AdminHead, <WaitingHead />);
 const AdminBody = adminFile.part((m) => m.default, <WaitingBody />);
 const MeetHead = meetFile.part((m) => m.MeetHead, <WaitingHead />);
 const MeetBody = meetFile.part((m) => m.default, <WaitingBody />);
+
+const NewsHead = newsFile.part((m) => m.NewsHead, <WaitingHead />);
+const NewsBody = newsFile.part((m) => m.default, <WaitingBody />);
 
 /** If a screen fails to load (e.g. a new version was deployed and an old file is gone), offer a reload instead of a blank app. */
 class Boundary extends Component<{ children: ReactNode; at?: string; head?: boolean }, { failed: boolean }> {
@@ -185,6 +196,8 @@ function screenOf({ view, sel, formId, actDoc, meetSel, adminTab }: OpenScreen) 
       return { head: <PeopleHead />, body: <PeopleBody />, key: "people" };
     case "meet":
       return { head: <MeetHead />, body: <MeetBody />, key: `meet:${meetSel || ""}` };
+    case "news":
+      return { head: <NewsHead />, body: <NewsBody />, key: "news" };
     case "admin":
       return { head: <AdminHead />, body: <AdminBody />, key: `admin:${adminTab}` };
     default:

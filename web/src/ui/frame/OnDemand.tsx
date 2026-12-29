@@ -44,6 +44,7 @@ export const activityFile = file(() => import("../ActivityView"));
 export const peopleFile = file(() => import("../PeopleView"));
 export const adminFile = file(() => import("../AdminView"));
 export const meetFile = file(() => import("../MeetView"));
+export const newsFile = file(() => import("../NewsView"));
 
 /** So long after the list the others may come: the drawn map goes first. */
 const LATER_MS = 1500;
@@ -57,6 +58,7 @@ export function useScreensAhead() {
       ...(mayEdit(role) ? [formFile] : []),
       ...(role === "owner" ? [adminFile] : [peopleFile, activityFile]),
       meetFile,
+      newsFile,
     ];
     let stopped = false;
     const idle = () =>

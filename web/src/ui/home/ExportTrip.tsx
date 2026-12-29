@@ -50,7 +50,7 @@ export function ExportTrip({ trip }: { trip: { id: string; slug: string | null }
     <div className="export">
       <p className="small">
         {t(
-          "One file with everything: places, photos, notes, trip info, languages, history and people’s names. No invitations or passkeys. Keep it private.",
+          "One file with everything: places, photos, notes, comments, trip info, languages, history and people’s names. No invitations or passkeys. Keep it private.",
         )}
       </p>
       {busy && <PhotoProgress photos={photos} />}

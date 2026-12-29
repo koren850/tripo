@@ -1,7 +1,7 @@
 // Undo many changes at once: everything one person or assistant changed since some moment, or everything anyone did. It looks
 // for the version of each document from before, and puts it back the way "Restore this version" does (store.js), so it is
 // a change of its own, stands in the history, and can be undone in the same way. Synchronous, no I/O besides db.
-import { fail } from "../../lib/schema.js";
+import { SERVER_FIELDS, fail } from "../../lib/schema.js";
 import { HOUR_MS } from "../../lib/util.js";
 import { lockedBecause } from "./db.js";
 import { read, restore, write } from "./store.js";
@@ -18,7 +18,7 @@ import { read, restore, write } from "./store.js";
  *   of the history it is about: those after the first, up to and with the second
  */
 
-/** What can be undone this way: not marks and pins, which are each person's own. */
+/** What can be undone this way: not marks, comments and pins, which are each person's own. */
 const COLS = "'places', 'trip', 'i18n'";
 export const MOST_HOURS = 30 * 24;
 
@@ -101,7 +101,12 @@ function stepBack(db, doc, first) {
 }
 /** Whether two versions differ only in who saved them when. */
 function isSame(a, b) {
-  const text = ({ updatedAt, updatedBy, ...doc }) => JSON.stringify(Object.entries(doc).sort());
+  const text = (doc) =>
+    JSON.stringify(
+      Object.entries(doc)
+        .filter(([field]) => !SERVER_FIELDS.includes(field))
+        .sort(),
+    );
   return text(a) === text(b);
 }
 

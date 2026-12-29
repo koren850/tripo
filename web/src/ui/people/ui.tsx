@@ -89,7 +89,7 @@ export const days = (n: number) => tn(n, "{n} day", "{n} days");
 export const ROLE: Record<Role, string> = {
   owner: tk("Owner"),
   editor: tk("Can edit"),
-  member: tk("Can mark and write notes"),
+  member: tk("Can mark and comment"),
   viewer: tk("Can only view"),
   assistant: tk("Assistant"),
 };
@@ -97,7 +97,9 @@ export const ROLE: Record<Role, string> = {
 export const ROLE_MEANS: Record<Role, string> = {
   owner: tk("Everything, also people and settings. Needs a passkey."),
   editor: tk("Adds and changes places and the trip info."),
-  member: tk("Marks what they want to see and what is done, writes notes, and shares where to meet. Can’t add places."),
+  member: tk(
+    "Marks where they want to go and where they’ve been, writes comments, and shares where to meet. Can’t add places.",
+  ),
   viewer: tk("Looks at the map and changes nothing."),
   assistant: tk("Reads the trip, and adds and changes places."),
 };

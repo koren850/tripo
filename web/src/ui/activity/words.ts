@@ -37,6 +37,7 @@ export const isSettings = ({ col, doc_id }: Done) => col === "trip" && doc_id ==
 export function verbOf(entry: Done) {
   const { col, action } = entry;
   if (isSettings(entry) && action === "create") return tk("changed"); // the first setting that was ever saved
+  if (col === "comments") return action === "delete" ? tk("deleted a comment on") : tk("commented on");
   if (col !== "marks") return own(VERB, action) || tk("changed");
   return action === "delete" ? tk("no longer wants to go to") : tk("wants to go to");
 }
@@ -55,8 +56,8 @@ export function wordFor(entry: Done) {
 export const LABEL: Record<string, string> = {
   device: tk("device"),
   role: tk("access"),
-  must: tk("group pick"),
-  done: tk("done"),
+  must: tk("must-do"),
+  done: tk("been there"),
   fav: tk("♥ favourite"),
   booked: tk("booked"),
   img: tk("photo"),
@@ -165,7 +166,7 @@ export function wordOf(key: string, value: unknown, cat?: string): string | null
 /** What each role may do, for a change of access. */
 export const ACCESS: Record<string, string> = {
   owner: tk("Owner"),
-  member: tk("can mark places done and write notes"),
+  member: tk("can mark places and write comments"),
   assistant: tk("assistant"),
   editor: tk("can edit"),
   viewer: tk("can only view"),

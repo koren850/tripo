@@ -1,4 +1,5 @@
-// The group's notes on a place, written right where they are read. What is typed is kept like the form's (add/drafts.ts), and
+// The one shared note on a place. In a group people write comments (Comments.tsx): there the note shows only where one has been
+// written. Alone on a trip it is one's own, written right where it is read. What is typed is kept like the form's (add/drafts.ts), and
 // saved by the same rules: only the notes are sent, in another language as a translation, and if someone else has changed
 // them meanwhile, "Not saved" shows both texts.
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -50,7 +51,7 @@ export function Notes({ id, p }: { id: string; p: Place }) {
   };
   const notes = field(p, "notes"); // (it may be there only in this language)
   if (!notes)
-    return canNote ? (
+    return canNote && !group ? (
       <button type="button" className="btn addnote" id="noteEdit" ref={button} onClick={write}>
         <Icon n="edit" size={16} /> {t("Add a note")}
       </button>

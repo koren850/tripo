@@ -1,27 +1,20 @@
-// Planning from a place's page: its day of the trip, one press away. (The time, and a day outside the trip, are in the form.)
+// Planning from a place's page: its day of the trip, one press away, and then its time. (A day outside the trip is in the form.)
 import { useMemo, useState } from "react";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { allDays, dayTile, isDate, longDay } from "../../lib/days";
-import { closedOn } from "../../lib/open";
 import type { Place } from "../../lib/places";
 import { focusNext, focusWhenThere } from "../../lib/focus";
 import { useT } from "../../i18n";
 import { Icon } from "../icons";
 import { ChipRow } from "../list/ChipRow";
+import { ClosedThen, PlanTime, whyNotThen } from "./PlanTime";
 
-/** Known opening hours say that the place is closed on its day. */
-export function ClosedThatDay({ p }: { p: Place }) {
-  const t = useT();
-  if (!isDate(p.day) || !closedOn(p.open, p.day)) return null;
-  return (
-    <p className="closedday" id="closedDay">
-      <Icon n="clock" size={16} /> {t("Closed on that day")}
-    </p>
-  );
-}
+/** Known opening hours say that the place is closed then. */
+export const ClosedThatDay = ({ p }: { p: Place }) =>
+  isDate(p.day) ? <ClosedThen p={p} day={p.day} time={p.time} id="closedDay" /> : null;
 
-/** "Add to a day", or "Change the day": opens the days of the trip as buttons. A press on the chosen one takes it out. */
+/** "Add to a day", or "Change the day": opens the days of the trip as buttons. Once a day is chosen, its time is asked beside it. */
 export function PlanDay({ id, p }: { id: string; p: Place }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -35,24 +28,29 @@ export function PlanDay({ id, p }: { id: string; p: Place }) {
     useApp.getState().openForm(id);
     focusWhenThere("#f-day");
   };
+  const { toast } = useApp.getState();
   const choose = (chosen: string) => {
-    const out = chosen === day;
-    db.patchPlace(id, out ? { day: null, time: null } : { day: chosen });
+    if (chosen === day) return; // (it stands already; the button under the days takes it out)
+    if (!db.patchPlace(id, { day: chosen })) return;
+    toast(t("Planned for {day}", { day: longDay(chosen) }));
+  };
+  const takeOut = () => {
+    if (!db.patchPlace(id, { day: null, time: null })) return;
     setOpen(false);
     focusNext("#planDay");
-    useApp.getState().toast(out ? t("Taken out of the plan") : t("Planned for {day}", { day: longDay(chosen) }));
+    toast(t("Taken out of the plan"));
   };
   return (
     <div className="planday">
       <button className="btn" id="planDay" aria-expanded={days.length ? open : undefined} onClick={start}>
-        <Icon n="calendar" size={18} /> {day ? t("Change the day") : t("Add to a day")}
+        <Icon n="calendar" size={18} /> {day ? t("Change day or time") : t("Add to a day")}
       </button>
       {open && (
         <div className="dayrow">
           <ChipRow id="planDays" label={t("Day by day")}>
             {days.map((d) => {
               const [weekday, date] = dayTile(d);
-              const closed = closedOn(p.open, d);
+              const closed = whyNotThen(p, d);
               return (
                 <button
                   key={d}
@@ -60,7 +58,7 @@ export function PlanDay({ id, p }: { id: string; p: Place }) {
                   data-day={d}
                   aria-pressed={d === day}
                   aria-label={longDay(d)}
-                  aria-description={closed ? t("Closed on that day") : undefined}
+                  aria-description={closed || undefined}
                   onClick={() => choose(d)}
                 >
                   <small>{d === today ? t("Today") : weekday}</small>
@@ -69,6 +67,24 @@ export function PlanDay({ id, p }: { id: string; p: Place }) {
               );
             })}
           </ChipRow>
+        </div>
+      )}
+      {open && day && (
+        <div className="row planwhen">
+          <PlanTime id={id} p={p} input="planTime" label={t("At what time?")} />
+          <button
+            className="btn primary"
+            id="planOk"
+            onClick={() => {
+              setOpen(false);
+              focusNext("#planDay");
+            }}
+          >
+            {t("Save")}
+          </button>
+          <button className="btn" id="planOut" onClick={takeOut}>
+            {t("Take it out of the plan")}
+          </button>
         </div>
       )}
     </div>

@@ -81,7 +81,10 @@ to look for what](#i-want-to-change-where-do-i-look).
 ## I want to change… where do I look?
 | I want to change… | Look at |
 |---|---|
-| what a place can hold | `PLACE_FIELDS` in `lib/place-fields.js`; the form `web/src/ui/PlaceForm.tsx`, which opens one of three (`NewPlaceForm.tsx`, `EditPlaceForm.tsx`, `NotesOnlyForm.tsx` in `web/src/ui/add/`), what they share `web/src/ui/add/usePlaceForm.ts`, the longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/`, where notes (`Notes.tsx`) and photos (`addPhoto.ts`) are also added in place |
+| what a place can hold | `PLACE_FIELDS` in `lib/place-fields.js`; the form `web/src/ui/PlaceForm.tsx`, which opens one of three (`NewPlaceForm.tsx`, `EditPlaceForm.tsx`, `NotesOnlyForm.tsx` in `web/src/ui/add/`), what they share `web/src/ui/add/usePlaceForm.ts`, the longer part `web/src/ui/add/MoreFields.tsx`, and what it saves `web/src/ui/add/formValues.ts`; the page `web/src/ui/detail/`, where comments (`Comments.tsx`), the day and time (`PlanDay.tsx`) and photos (`addPhoto.ts`) are also added in place |
+| which typed opening hours are understood | `web/src/lib/hours.ts`, with its cases in `test/unit/hours.test.mjs`; what is made of them `web/src/lib/open.ts` |
+| what counts as new | `web/src/lib/news.ts`; the screen `web/src/ui/NewsView.tsx` |
+| what people are told about their rights | `web/src/ui/people/Rights.tsx`; the rule itself is `lib/permissions.js` |
 | who may do what | `writeRefusal` in `lib/permissions.js` for documents; for the rest the route itself. Then `test/api/roles.mjs` |
 | a setting of a trip | `checkTripConfig` in `lib/trip-config.js`; `readCfg` in `web/src/lib/trip.ts`; the screens in `web/src/ui/admin/` |
 | categories, templates, icons | `lib/categories.js`, `lib/presets.js`, `web/src/lib/places.ts`; the screen `web/src/ui/CategoryEditor.tsx`, its sections in `web/src/ui/admin/` (`CategoryList.tsx`, `PlaceFieldList.tsx`, `FilterList.tsx`, `IdeaList.tsx`, `Templates.tsx`); [from the settings to the pin](#from-a-new-category-to-its-pins) |
@@ -174,7 +177,7 @@ Leaflet handles touches and pins (all pins are one canvas). Under it, MapLibre d
 labels can be in the reader's language. The map loads after the list. If it can't be shown, the list and pins still
 work. Another map service means changing `web/src/map/provider.ts`, the styles, and `TILE_HOST` in `lib/geo.js`.
 - **Close together:** where pins would lie on each other, on a stay or on the open place, the less important ones are
-  dots (`web/src/map/declutter.ts`: group picks, booked, planned, wanted, rating; done ones last). It works in pixels per
+  dots (`web/src/map/declutter.ts`: must-dos, booked, planned, wanted, rating; done ones last). It works in pixels per
   zoom, so only zooming changes it, and a tap is matched with what is drawn.
 - **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it.
   Escape goes back, unless the screen holds something unsaved (a form says so with `useUnsaved`,
@@ -206,7 +209,7 @@ dated one they are in today (of several, the one that began last), else one with
 last.
 
 ## Languages
-English is in the code, and is the key: `t("Mark done")`. The build collects every text into `dist/i18n-keys.json`.
+English is in the code, and is the key: `t("Want to go")`. The build collects every text into `dist/i18n-keys.json`.
 The others come with the app (`translations/`, `web/src/i18n/packs.ts`), and everyone may choose any of them, in every trip.
 A trip can have languages too, each a document, `i18n/<code>`: its words go before the app's, and only then can its places
 be translated. A phone fetches and keeps only its own language, of both; what neither has stays English. In a language that

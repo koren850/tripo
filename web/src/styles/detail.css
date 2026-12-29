@@ -1179,3 +1179,133 @@ html[dir="rtl"] .gnav.before svg {
     background: var(--line);
   }
 }
+
+/* what people say about a place: a name, how long ago, the words; the field at the end. (Also in "What's new".) */
+.comments ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comments li {
+  padding: var(--s-2) 0;
+}
+.comments li + li {
+  border-top: 1px solid var(--line);
+}
+.comments li p {
+  margin: var(--s-1) 0 0;
+}
+.comments .says {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  min-height: 28px;
+}
+.comments .bin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.comments .bin::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.newtag {
+  padding: 1px var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--yellow);
+  color: var(--yellow-ink);
+  font-size: var(--t-12);
+}
+.form.saysform {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.form.saysform textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  scroll-margin: 96px 0 72px;
+}
+.form.saysform .btn {
+  flex: 0 0 auto;
+}
+.news .saidon > .alink {
+  min-height: 32px;
+  font-weight: 600;
+}
+.news .saidon ul li {
+  padding-top: 0;
+}
+.news .changed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news .changed button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* the time of a planned place, beside its day */
+.planwhen {
+  align-items: flex-end;
+  margin-top: var(--s-2);
+}
+.plantime {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--t-14);
+  font-weight: 600;
+}
+.plantime input {
+  min-width: 7.5em;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--control);
+  border-radius: var(--r-1);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-16); /* (smaller, and an iPhone zooms in) */
+}
+.fillday .plantime {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) 0 var(--s-3) 42px;
+  border-bottom: 1px solid var(--line);
+}
+[dir="rtl"] .fillday .plantime {
+  padding: var(--s-2) 42px var(--s-3) 0;
+}
+.whowants.was svg {
+  fill: none;
+}

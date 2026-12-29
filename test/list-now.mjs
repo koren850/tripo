@@ -145,7 +145,7 @@ await E.ctx.close();
 const F = await at(town, "2027-04-12T12:00:00Z", { cards: 6 });
 ok(
   "during the trip, with everything done: it says so and shows it",
-  (await F.says(".status", "Everything here is done.")) && !(await F.count("#doneFold")),
+  (await F.says(".status", "You’ve been to everything here.")) && !(await F.count("#doneFold")),
 );
 await F.ctx.close();
 

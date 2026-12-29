@@ -1,6 +1,7 @@
 // Small fields that several parts of the place form use (ui/PlaceForm.tsx).
 import type { ReactNode } from "react";
 import { textDir, useT } from "../../i18n";
+import { beenName } from "../../lib/picks";
 import type { Member } from "../../lib/roster";
 import { Wrong } from "../people/ui";
 import { longest, type Form } from "./formValues";
@@ -71,10 +72,10 @@ export function NotesField({ form, onField }: FieldProps) {
 
 /** The tick "Done". */
 export function DoneBox({ form, onField }: FieldProps) {
-  const t = useT();
+  useT();
   return (
     <label>
-      <input type="checkbox" id="f-done" checked={form.done} onChange={onField("done")} /> {t("Done")}
+      <input type="checkbox" id="f-done" checked={form.done} onChange={onField("done")} /> {beenName()}
     </label>
   );
 }

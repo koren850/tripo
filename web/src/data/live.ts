@@ -1,6 +1,7 @@
 // The live connection: a WebSocket on which the server tells of every change as it happens (docs/API.md lists the
 // messages). connect() opens it and keeps opening a new one. What may have been missed in between comes with a catch-up
 // (refresh in sync.ts).
+import { personOf } from "../../../lib/schema.js";
 import type { Doc } from "./copy";
 import { signedOut, tripDeleted } from "./end";
 import { api, local } from "./here";
@@ -235,7 +236,7 @@ function onDoc(message: any) {
 
 /** The ids of the people a document names. */
 function peopleNamedIn({ col, id, data }: Doc): string[] {
-  if (col === "marks") return [id.slice(id.lastIndexOf(".") + 1)];
+  if (col === "marks" || col === "comments") return [personOf(col, id) || ""].filter(Boolean);
   if (col === "meet") return [id];
   if (col === "places") return [data?.for, data?.guests].flatMap((list) => (Array.isArray(list) ? list : []));
   return [];

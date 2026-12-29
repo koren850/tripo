@@ -8,11 +8,13 @@ import { pull, refresh } from "../../data/sync";
 import { inParts, useIsOver, useOrders, useSort, useVisible, type Row } from "../../lib/visible";
 import { isDate, shortDay } from "../../lib/days";
 import { focusNext } from "../../lib/focus";
+import { isUnseen } from "../../lib/news";
 import { useOnTheWay } from "../../lib/now";
 import { useWide } from "../../lib/layout";
 import { hasStart, origin, plannedFor } from "../../lib/places";
 import { liveMeets } from "../../lib/meets";
 import { useGroup, useMayEdit, useMyId, useRoster, useVisiting } from "../../lib/roster";
+import { WhatIMay } from "../people/Rights";
 import { PasskeyCard } from "../people/Passkeys";
 import { Visiting } from "../people/Visiting";
 import { tripTitle } from "../../lib/trip";
@@ -295,11 +297,7 @@ function Empty() {
         </p>
       )}
       {name && mayAdd && !asksOpen && add("addSought", t("Add “{name}” as a new place", { name }), name)}
-      {name && !mayAdd && active && !asksOpen && (
-        <p className="small" id="cantAdd">
-          {t("Is a place missing? You can’t add places to this trip. An owner can let you, under People.")}
-        </p>
-      )}
+      {name && !mayAdd && active && !asksOpen && <WhatIMay id="cantAdd" />}
       {!q && !filtered && cat === "all" && !elsewhere && mayAdd && add("addFirst", t("Add the first place"), "")}
       {!q && !filtered && elsewhere && button(t("Show all places"), () => useApp.setState({ cat: "all", sub: "" }))}
     </div>
@@ -401,7 +399,10 @@ function Welcome({ starting, unfinished }: { starting: boolean; unfinished: bool
   const hintOff = useApp((s) => s.hintOff);
   const anyPlace = useApp((s) => s.places.size > 0); // (it tells of pins)
   const passkey = useApp((s) => s.passkey);
-  const viewer = useApp((s) => s.role === "viewer");
+  const role = useApp((s) => s.role);
+  const viewer = role === "viewer";
+  const mayEdit = useMayEdit();
+  const rightsOff = useApp((s) => s.rightsOff === s.role);
   const visiting = useVisiting();
   const archived = useApp((s) => s.status === "archived");
   if (visiting || archived)
@@ -424,6 +425,7 @@ function Welcome({ starting, unfinished }: { starting: boolean; unfinished: bool
       </Suspense>
     );
   if (starting) return <Checklist />;
+  if (!mayEdit && !rightsOff) return <WhatIMay id="rights" onOk={() => prefs.rightsOff(role)} />;
   return hintOff || !anyPlace ? null : <Hint />;
 }
 
@@ -434,6 +436,7 @@ export function ListBody() {
   const q = useApp((s) => s.q);
   const cat = useApp((s) => s.cat);
   const day = useApp((s) => (s.q ? "" : s.filters.day)); // (a search looks at all days)
+  const today = useApp((s) => s.today);
   const mayAdd = useMayEdit();
   const filtersOpen = useApp((s) => s.filtersOpen);
   const doneOpen = useApp((s) => s.doneOpen);
@@ -442,6 +445,8 @@ export function ListBody() {
   const anyPlace = useApp((s) => s.places.size > 0);
   const lang = useLangKey();
   const marks = useApp((s) => s.marks);
+  const comments = useApp((s) => s.comments);
+  useApp((s) => s.seen); // (which of them are new)
   const group = useGroup();
   const me = useMyId();
   const starting = useStarting();
@@ -455,6 +460,7 @@ export function ListBody() {
   const atKey = `${at.lat},${at.lng}`;
   const card = ([id, p]: Row) => {
     const who = group ? marks.get(id) : undefined;
+    const said = group ? comments.get(id) : undefined;
     return (
       <Card
         key={id}
@@ -464,6 +470,8 @@ export function ListBody() {
         bookMode={cat === "book"}
         wants={who?.length || 0}
         mine={!!me && !!who?.includes(me)}
+        said={said?.length || 0}
+        saidNew={!!said?.some(isUnseen)}
         wide={wide}
         lang={lang}
         from={atKey}
@@ -485,7 +493,7 @@ export function ListBody() {
   return (
     <>
       <Announce count={rows.length} />
-      {!q && <MeetBanner />}
+      {!q && (!day || day === today) && <MeetBanner />}
       {filterPanel && <FilterPanel />}
       {!loaded ? (
         <Waiting />
@@ -495,7 +503,7 @@ export function ListBody() {
           {rows.length > 0 && <SortLine />}
           <UnknownHours />
           {!q && <Welcome starting={starting} unfinished={unfinished} />}
-          {allDone && <p className="status">{t("Everything here is done.")}</p>}
+          {allDone && <p className="status">{t("You’ve been to everything here.")}</p>}
           {day && !q && cat === "all" && <DayStay day={day} />}
           <Cards name="open" asked={asked} rows={open} card={card} />
           {done.length > 0 && (
@@ -506,7 +514,7 @@ export function ListBody() {
                 aria-expanded={doneOpen}
                 onClick={() => useApp.setState({ doneOpen: !doneOpen })}
               >
-                {t("Done ({n})", { n: done.length })}
+                {t("Been there ({n})", { n: done.length })}
               </button>
               {doneOpen && <Cards name="done" id="doneList" asked={asked} rows={done} card={card} />}
             </section>

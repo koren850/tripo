@@ -124,10 +124,7 @@ await K.p.reload();
 await K.loaded(); // the app was closed meanwhile
 await K.ctx.setOffline(false);
 ok("online again: sent", await until(async () => (await get(t, "places", "tasca")).data.done === true, 60_000));
-ok(
-  "online again: the edit is on Ben's phone",
-  await B.until(() => document.querySelector("#tDone")?.textContent?.trim() === "Done"),
-);
+ok("online again: the edit is on Ben's phone", await B.has('#tDone[aria-pressed="true"]'));
 
 // An iPhone with iOS 15.8 lacks these (web/src/lib/old-browsers.ts).
 await S.ctx.addInitScript(() => {

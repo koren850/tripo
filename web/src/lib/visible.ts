@@ -62,6 +62,8 @@ export const ORDER: Record<Sort | "book", (by: By) => (a: Row, b: Row) => number
     (a, b) =>
       yesLast(a[1].booked, b[1].booked) || // still to book: first
       (a[1].bookPri ?? 9) - (b[1].bookPri ?? 9) ||
+      // the one that is planned first
+      Number((a[1].day || "9999-99-99").replaceAll("-", "")) - Number((b[1].day || "9999-99-99").replaceAll("-", "")) ||
       yesFirst(a[1].must, b[1].must) ||
       near(a) - near(b),
 };

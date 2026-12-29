@@ -44,7 +44,9 @@ export function CopyTrip({ trip, onHome }: { trip: HomeTrip; onHome: () => void 
   return (
     <Step
       title={t("Copy “{title}”", { title: trip.name || "" })}
-      lead={t("A new trip that starts from this one. People, stays, notes, bookings and the history stay behind.")}
+      lead={t(
+        "A new trip that starts from this one. People, stays, notes, comments, bookings and the history stay behind.",
+      )}
       onBack={onHome}
     >
       <form
@@ -60,7 +62,7 @@ export function CopyTrip({ trip, onHome }: { trip: HomeTrip; onHome: () => void 
             <input type="radio" name="what" checked={places} onChange={() => setPlaces(true)} />
             <span>
               <b>{t("Settings and places")}</b>
-              <small>{t("With their photos. Nothing is marked done or booked.")}</small>
+              <small>{t("With their photos. Nothing is marked as visited or booked.")}</small>
             </span>
           </label>
           <label>

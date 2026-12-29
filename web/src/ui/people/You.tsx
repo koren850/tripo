@@ -69,7 +69,7 @@ export function LangPicker() {
 /** What you may do, in one line. (An owner reads it in their own row, and changes the name there.) */
 const MAY: Partial<Record<Role, string>> = {
   editor: tk("You can add and change places and the trip info."),
-  member: tk("You can mark places, write notes and share where to meet."),
+  member: tk("You can mark places, write comments and share where to meet."),
   viewer: tk("You can look at everything, but not change it."),
 };
 

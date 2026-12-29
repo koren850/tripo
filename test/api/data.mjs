@@ -42,7 +42,11 @@ if (PORT) {
       "-c",
       join(dir, "wrangler.json"),
     ],
-    { cwd: dir, env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd: dir,
+      env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
   );
   let log = "";
   for (const s of [child.stdout, child.stderr])
@@ -113,7 +117,11 @@ const call = (who, what, body, { headers = {}, now } = {}) => {
         method,
         body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
         duplex: "half",
-        headers: { "x-test-actor": JSON.stringify(who), ...(now ? { "x-test-now": String(now) } : {}), ...headers },
+        headers: {
+          "x-test-actor": JSON.stringify(who),
+          ...(now ? { "x-test-now": String(now) } : {}),
+          ...headers,
+        },
       }),
     ),
   );
@@ -233,6 +241,38 @@ test("two people changing the same notes: the second hears of it; another field 
   assert.deepEqual([current.version, current.data.notes], [3, "two"]);
 });
 
+test("comments: whose, when, and what may be in them", async () => {
+  const at = Date.now() - 60_000;
+  const first = await good(ben, "PUT doc/comments/bar.p-ben.a1", { text: "Is there a lift?", at });
+  assert.deepEqual(first.data, { text: "Is there a lift?", at }, "written offline: the time it was written stays");
+  const late = await good(ben, "PUT doc/comments/bar.p-ben.a2", {
+    text: "Later",
+    at: Date.now() + 9e9,
+  });
+  assert.ok(late.data.at <= Date.now(), "nobody writes in the future");
+  const again = await good(ben, "PUT doc/comments/bar.p-ben.a1", {
+    text: "Is there a ramp?",
+    at: 5,
+  });
+  assert.equal(again.data.at, at, "a change of the words doesn't change when it was said");
+  for (const text of ["", "  ", "x".repeat(1001)])
+    await refused(400, "invalid_field", ben, "PUT doc/comments/bar.p-ben.a3", { text });
+  await refused(400, "bad_path", ben, "PUT doc/comments/bar.p-ben", { text: "no key" });
+  const seen = (await docsOf(cem)).docs.filter((d) => d.col === "comments" && !d.deleted);
+  assert.deepEqual(seen.map((d) => d.id).sort(), ["bar.p-ben.a1", "bar.p-ben.a2"]);
+  for (const key of ["a1", "a2"]) await good(ben, `DELETE doc/comments/bar.p-ben.${key}`);
+});
+
+test("who set the star and the tick is noted, and nobody can say it was another", async () => {
+  await good(ben, "PATCH doc/places/bar", { done: true, doneBy: "p-cem" });
+  const bar = async () => (await docsOf(ben)).docs.find((d) => d.col === "places" && d.id === "bar").data;
+  assert.equal((await bar()).doneBy, "p-ben");
+  await good(anna, "PATCH doc/places/bar", { about: "Changed by another" });
+  assert.equal((await bar()).doneBy, "p-ben", "it stays theirs");
+  await good(ben, "PATCH doc/places/bar", { done: null });
+  assert.equal((await bar()).doneBy, undefined);
+});
+
 test("docs: everything, then only what changed; another epoch starts over", async () => {
   await good(ben, "PUT doc/marks/bar.p-ben", { want: true });
   await refused(403, "read_only", ben, "PUT doc/marks/bar.p-cem", { want: true });
@@ -267,8 +307,14 @@ test("docs: everything, then only what changed; another epoch starts over", asyn
 });
 
 test("languages: a phone gets its own whole, the others by name", async () => {
-  await refused(400, "invalid_argument", anna, "POST admin/strings", { lang: "ru", strings: { Save: "Сохранить" } });
-  await refused(400, "invalid_argument", anna, "POST admin/strings", { lang: "en", name: "English" });
+  await refused(400, "invalid_argument", anna, "POST admin/strings", {
+    lang: "ru",
+    strings: { Save: "Сохранить" },
+  });
+  await refused(400, "invalid_argument", anna, "POST admin/strings", {
+    lang: "en",
+    name: "English",
+  });
   await refused(403, "owner_only", ben, "POST admin/strings", { lang: "ru", name: "Русский" });
   await refused(403, "owner_only", ben, "GET admin/strings?lang=ru");
   await good(anna, "POST admin/strings", {
@@ -276,14 +322,22 @@ test("languages: a phone gets its own whole, the others by name", async () => {
     name: "Русский",
     strings: { Save: "Сохранить", Cancel: "Отмена" },
   });
-  await good(anna, "POST admin/strings", { lang: "sk", name: "Slovenčina", strings: { Save: "Uložiť" } });
+  await good(anna, "POST admin/strings", {
+    lang: "sk",
+    name: "Slovenčina",
+    strings: { Save: "Uložiť" },
+  });
   await good(anna, "POST admin/strings", { lang: "ru", strings: { Cancel: "", Add: "Добавить" } });
   assert.deepEqual(await good(anna, "GET admin/strings?lang=ru"), {
     lang: "ru",
     name: "Русский",
     strings: { Save: "Сохранить", Add: "Добавить" },
   });
-  assert.deepEqual(await good(anna, "GET admin/strings?lang=de"), { lang: "de", name: null, strings: {} });
+  assert.deepEqual(await good(anna, "GET admin/strings?lang=de"), {
+    lang: "de",
+    name: null,
+    strings: {},
+  });
   await good(ben, "PATCH doc/places/bar", { tr: { ru: { name: "Бар" }, sk: { name: "Bar SK" } } });
   const sk = await docsOf(cem, "?lang=sk"); // Cem's own language is Russian
   assert.equal(sk.lang, "ru");
@@ -473,7 +527,10 @@ test("photos: who may add them, what counts as one, and how they come back", asy
   await refused(404, "not_found", vic, "GET blob/..%2Fx");
   await bytesAreRight();
 
-  await good(anna, "PATCH doc/places/bar", { img: `asset:${id}`, imgs: [`asset:${alone}`, `asset:${"0".repeat(32)}`] });
+  await good(anna, "PATCH doc/places/bar", {
+    img: `asset:${id}`,
+    imgs: [`asset:${alone}`, `asset:${"0".repeat(32)}`],
+  });
   assert.deepEqual((await good(vic, "GET media")).media, [
     { id: `${id}-s`, size: 300 },
     { id: alone, size: 500 },
@@ -529,7 +586,10 @@ test("nothing is added while a trip is archived or being imported", async () => 
     await refused(403, "read_only", anna, "POST upload", form(JPEG(100)));
     await refused(403, "read_only", anna, "PATCH doc/places/bar", { must: false });
     await refused(403, "read_only", anna, "POST meet", { lat: 1, lng: 1 });
-    await refused(403, "read_only", anna, "POST admin/strings", { lang: "ru", strings: { Save: "x" } });
+    await refused(403, "read_only", anna, "POST admin/strings", {
+      lang: "ru",
+      strings: { Save: "x" },
+    });
     assert.ok((await docsOf(vic)).docs.length);
     await sql(off);
   }
@@ -749,7 +809,10 @@ test("signing everyone out: the owner with a fresh passkey check, and not from t
   await refused(403, "passkey_needed", anna, "POST admin/lockdown", {}, { now: T0 + LIMITS.freshMs + 60_000 });
   await sql("UPDATE people SET token_hash = 'bot' WHERE id = 'p-bot'");
   await seen();
-  assert.deepEqual(await good(anna, "POST admin/lockdown", {}, { now: T0 }), { ok: true, signedOut: 3 });
+  assert.deepEqual(await good(anna, "POST admin/lockdown", {}, { now: T0 }), {
+    ok: true,
+    signedOut: 3,
+  });
   assert.deepEqual(
     (await sql("SELECT id FROM sessions WHERE revoked_at IS NULL")).map((s) => s.id),
     ["s-anna"],

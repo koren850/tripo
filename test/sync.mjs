@@ -11,6 +11,7 @@ import {
   must,
   isOut,
   ok,
+  oldNotes,
   open,
   sampleTrip,
   signInAs,
@@ -21,6 +22,7 @@ import {
 } from "./helpers.mjs";
 
 const t = await sampleTrip();
+await oldNotes(t, "tasca", "pastelaria");
 /** The edits still to be sent, without the ones already refused. */
 const queue = async (d) => (await waiting(d)).filter(([k]) => k.startsWith("op:"));
 const place = async (id) => (await get(t, "places", id)).data;

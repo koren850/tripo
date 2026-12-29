@@ -20,6 +20,8 @@ import {
   checkWrite,
   conflicts,
   fail,
+  WHO_SET,
+  parseCommentId,
   parseMarkId,
   placeContext,
   writeRefusal,
@@ -76,9 +78,10 @@ function diff(prev, next) {
   }
   return out;
 }
-/** What the history calls a document. A mark is called by its place. ("Trip info" was "Trip brief" in older rows.) */
+/** What the history calls a document. A mark or comment is called by its place. ("Trip info" was "Trip brief" in older rows.) */
 function nameOf(db, col, id, doc) {
-  if (col === "marks") return String(read(db, "places", parseMarkId(id)?.placeId || "")?.data.name || id);
+  const of = col === "marks" ? parseMarkId(id) : col === "comments" ? parseCommentId(id) : null;
+  if (of) return String(read(db, "places", of.placeId)?.data.name || id);
   return String(doc?.name || (col === "trip" && id === "brief" ? "Trip info" : id));
 }
 
@@ -123,13 +126,38 @@ function apply(db, { actor, col, id, mode, body = null, opId, baseVersion }, not
   const unchanged = prev && next && !Object.keys(changes).length;
   if (nothingThere || unchanged) {
     remember(db, opId, now, { action: "none", col, id }); // sent again later, it must not undo what others did meanwhile
-    return { ok: true, action: "none", seq: row?.seq || 0, version: row?.version || 0, data: prev, changes: {} };
+    return {
+      ok: true,
+      action: "none",
+      seq: row?.seq || 0,
+      version: row?.version || 0,
+      data: prev,
+      changes: {},
+    };
   }
   const action = actionOf(mode, prev, next);
   const undeleted = mode === "restore" && row?.deleted ? { undeleted: [null, true] } : {};
-  const saved = save(db, { actor, col, id, action, row, prev, next, changes, notes: { ...notes, ...undeleted }, now });
+  const saved = save(db, {
+    actor,
+    col,
+    id,
+    action,
+    row,
+    prev,
+    next,
+    changes,
+    notes: { ...notes, ...undeleted },
+    now,
+  });
   remember(db, opId, now, { action, col, id });
-  return { ok: true, action, seq: saved.seq, version: saved.version, data: next, changes: saved.changes };
+  return {
+    ok: true,
+    action,
+    seq: saved.seq,
+    version: saved.version,
+    data: next,
+    changes: saved.changes,
+  };
 }
 
 /** What can be said before looking at the document: the request is wrong, it was done already, or the trip takes no
@@ -193,8 +221,20 @@ function nextDoc({ actor, col, id, mode, sent, prev, now }) {
   // replacing the settings must not drop what the owner allows assistants either
   if (actor.role === "assistant" && col === "trip" && id === "config" && prev?.assistant)
     next.assistant = prev.assistant;
-  if (col !== "marks" && col !== "meet") Object.assign(next, { updatedAt: now, updatedBy: actor.name });
+  if (col === "comments") next.at = prev?.at ?? Math.min(sent.at ?? now, now); // (written offline: when it was written)
+  if (col === "places") noteWho(actor, prev, next);
+  if (col !== "marks" && col !== "comments" && col !== "meet")
+    Object.assign(next, { updatedAt: now, updatedBy: actor.name });
   return next;
+}
+
+/** Who switched on a place's star, or its "we've been here". It stays theirs until it is switched off. */
+function noteWho(actor, prev, next) {
+  for (const [field, who] of Object.entries(WHO_SET)) {
+    const by = prev?.[field] ? prev[who] : actor.id;
+    if (next[field] && by) next[who] = by;
+    else delete next[who];
+  }
 }
 
 /** What the history calls this write. @param {string} mode @param {Doc | null} prev @param {Doc | null} next @returns {Written["action"]} */
@@ -318,7 +358,7 @@ function spellings(words) {
 /** The kinds of rows activity() can be asked for, and the condition for each. "access" is for owners only. */
 export const HISTORY_KINDS = {
   places: "col = 'places'",
-  deleted: "action = 'delete'",
+  deleted: "action = 'delete' AND col != 'comments'", // (a comment that someone took back is not looked for)
   settings: "col IN ('trip', 'i18n')",
   access: "col = 'people'",
 };
@@ -354,7 +394,11 @@ export function activity(db, { limit, who, doc, before, withImports = false, kin
       Math.min(Math.max(Math.trunc(Number(limit)) || 100, 1), 500),
     )
   );
-  return rows.map((row) => ({ ...row, restorable: !!row.restorable, changes: JSON.parse(row.changes || "{}") }));
+  return rows.map((row) => ({
+    ...row,
+    restorable: !!row.restorable,
+    changes: JSON.parse(row.changes || "{}"),
+  }));
 }
 
 /** The history's row for a trip that an owner archived or opened again. It has no version and nothing to put back.

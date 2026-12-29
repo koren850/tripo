@@ -2,6 +2,7 @@
 // result into the store (store.ts). Structurally shared: a place that didn't change keeps its object, so nothing that
 // shows it renders again.
 import { applyPatch, type Patch } from "../../../lib/merge.js";
+import { parseCommentId } from "../../../lib/schema.js";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
 import { CATS, HOME, homeOf, isGroup, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
 import { planDays } from "../lib/days";
@@ -11,7 +12,7 @@ import type { Data } from "./copy";
 import { HERE, remember } from "./here";
 import { docOf, memory, same } from "./memory";
 import type { Op } from "./outbox";
-import { useApp, type Meet, type Member } from "./store";
+import { useApp, type Comment, type Meet, type Member } from "./store";
 
 /* ---------- the dictionary: the trip's own translations of the interface ---------- */
 /** The interface's texts in a language, if the trip has its own. */
@@ -48,6 +49,8 @@ type Found = {
   meets: Meet[];
   /** Ids of marks: "<place>.<person>". */
   wants: Set<string>;
+  /** By their ids. */
+  comments: Map<string, Comment>;
 };
 
 /** A "meet here" pin as the screens know it. null: it has no position or no end. */
@@ -65,14 +68,32 @@ function meetOf(id: string, data: Data): Meet | null {
   };
 }
 
+/** A comment as the screens know it. null: it says nothing. */
+function commentOf(id: string, data: Data): Comment | null {
+  const of = parseCommentId(id);
+  if (!of || typeof data.text !== "string") return null;
+  return { id, place: of.placeId, by: of.personId, text: data.text, at: Number(data.at) || 0 };
+}
+
 /** Sort the trip's documents by what the screens need of them. members: who is on the trip now. */
 function readDocs(members: Set<string>): Found {
-  const found: Found = { places: new Map(), brief: null, settings: null, langs: [EN], meets: [], wants: new Set() };
+  const found: Found = {
+    places: new Map(),
+    brief: null,
+    settings: null,
+    langs: [EN],
+    meets: [],
+    wants: new Set(),
+    comments: new Map(),
+  };
   for (const { col, id, deleted, data } of memory.docs.values()) {
     if (deleted || !data) continue;
     if (col === "places") found.places.set(id, data as Place);
     else if (col === "marks") {
       if (data.want) found.wants.add(id);
+    } else if (col === "comments") {
+      const said = commentOf(id, data);
+      if (said) found.comments.set(id, said);
     } else if (col === "meet") {
       // The pin of someone who left doesn't count. (Without a roster nobody is known yet.)
       const pin = members.size && !members.has(id) ? null : meetOf(id, data);
@@ -93,6 +114,10 @@ function applyWaitingEdits(found: Found) {
     else if (op.col === "marks") {
       if (op.kind === "delete") found.wants.delete(op.id);
       else found.wants.add(op.id);
+    } else if (op.col === "comments") {
+      const said = op.kind !== "delete" && commentOf(op.id, op.body || {});
+      if (said) found.comments.set(op.id, said);
+      else found.comments.delete(op.id);
     } else if (op.col === "trip" && op.id === "brief" && op.body)
       found.brief = applyPatch(found.brief || {}, op.body as Patch);
   }
@@ -117,6 +142,17 @@ function marksByPlace({ wants, places }: Found, members: Set<string>) {
     if (places.has(place) && members.has(person)) marks.set(place, [...(marks.get(place) || []), person]);
   }
   return marks;
+}
+
+/** What is said about each place that is there, the oldest first. (Someone who left the trip said it all the same.) */
+function commentsByPlace({ comments, places }: Found) {
+  const all = new Map<string, Comment[]>();
+  for (const one of [...comments.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)))
+    if (places.has(one.place)) all.set(one.place, [...(all.get(one.place) || []), one]);
+  // (what is the same keeps its object, so that nothing that shows it is drawn again)
+  const shown = useApp.getState().comments;
+  for (const [place, list] of all) if (same(shown.get(place), list)) all.set(place, shown.get(place)!);
+  return all;
 }
 
 /** Puts the object that is on screen back for every place that is still the same. Answers whether anything is new. */
@@ -187,6 +223,7 @@ export function publish() {
   applyWaitingEdits(found);
   const { brief, langs, meets } = found;
   const marks = marksByPlace(found, members);
+  const comments = commentsByPlace(found);
   const placesChanged = keepUnchanged(found.places, shown.places);
   const places = placesChanged ? found.places : shown.places;
 
@@ -208,6 +245,7 @@ export function publish() {
     ...(langsChanged ? { langs } : {}),
     ...(same(shown.meets, meets) ? {} : { meets }),
     ...(same([...shown.marks], [...marks]) ? {} : { marks }),
+    ...(same([...shown.comments], [...comments]) ? {} : { comments }),
     pending: memory.waiting.length,
   });
   if (langsChanged) markPage();

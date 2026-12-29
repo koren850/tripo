@@ -30,13 +30,14 @@ tables](#database-tables) · [Read but no longer written](#read-but-no-longer-wr
 | host | Who runs the site. Has a sign-in of their own, apart from every trip |
 | trip | One shared map with its people. It has its own database (a Durable Object, called `Trip` in the code) |
 | Registry | The one object of a site that knows the list of trips, their addresses and the host |
-| owner, editor, member, viewer | The [roles](#roles) of people. The app calls the last three *Can edit*, *Can mark and write notes* and *Can only view* |
+| owner, editor, member, viewer | The [roles](#roles) of people. The app calls the last three *Can edit*, *Can mark and comment* and *Can only view* |
 | assistant | A program such as Claude that an owner connected. It is a row in `people` with the role `assistant` |
 | document | One piece of a trip's data with an id: a place, the settings, a mark… Its kind is its *collection* (`col`) |
 | brief | The trip info: a long text with flights, bookings and to-dos |
 | stay | A place where people sleep (`cat: "stay"`). Each person's distances start at their own stay |
 | mark | One person's "I want to go here" on one place |
-| `must` | A place's field: it is a group pick (★) |
+| comment | What one person says about a place, with their name and the time |
+| `must` | A place's field: it is a must-do for everyone (★) |
 | pin, `meet` | "Meet here": where someone wants to meet, for some hours. The points of places on the map are also called pins |
 | patch | A change that holds only the fields that were touched |
 | version | Counts the changes of one document |
@@ -73,10 +74,12 @@ All data that people see and change is in documents. They are JSON, in the table
 | `trip/brief` | The trip info: `{text, tr: {<lang>: {text}}}`, up to 100,000 characters each |
 | `places/<id>` | One place or stay: its [fields](#fields-of-a-place) |
 | `marks/<placeId>.<personId>` | `{want: true}` and nothing else. To take a mark back, delete it. A mark whose place or person is gone is ignored |
+| `comments/<placeId>.<personId>.<key>` | One comment: `{text, at}`. `text` up to 1,000 characters, not empty. `at` (ms) is when it was written, never later than when it arrived; it stays. `key` is 1 to 40 letters, digits, `-` or `_`. A comment whose place or person is gone is ignored |
 | `meet/<personId>` | One person's pin: `{name, by, lat, lng, at, until, note?}`. `at` and `until` are times in ms |
 | `i18n/<lang>` | A language of the trip: `{name, strings: {<English text>: <translation>}}`. English has none, because it is in the code |
 
-- `updatedAt` (ms) and `updatedBy` (a name) are set by the store. What a caller sends for them is ignored.
+- `updatedAt` (ms) and `updatedBy` (a name) are set by the store, and of a place `mustBy` and `doneBy`: the id of who set
+  `must` and `done`. What a caller sends for them is ignored.
 - A text that was cut in the middle of an emoji holds half a character. It is stored as "�", because an address made
   from half a character throws an error.
 - **Ids.** Whoever creates a place chooses its id: 1 to 200 letters, digits or `_ - . ~ : @ +` (`DOC_ID`). A person's id
@@ -108,13 +111,13 @@ The table is `PLACE_FIELDS` in `lib/place-fields.js`. The checks and the connect
 | `about` | text, 4,000 | **Translated.** What it is |
 | `tips` | text, 6,000 | **Translated.** Practical advice |
 | `hours` | text, 1,000 | **Translated.** Opening hours in words |
-| `notes` | text, 6,000 | **Translated.** What the group writes about it. Also members may change this |
+| `notes` | text, 6,000 | **Translated.** One text that all share. The app shows it in a group only where there is one: people write [comments](#documents) instead. Also members may change this |
 | `note` | text, 1,000 | **Translated.** What is not confirmed yet, and why |
 | `status` | `ok`, `check`, `closed` | `check`: something is not confirmed yet. `closed`: closed. `ok` or nothing: fine |
 | `confidence` | `high`, `medium`, `low` | How sure the research is |
 | `verified` | text, 40 | The date when address and hours were checked |
 | `sources` | list, up to 20: `{title, url}` | Where the facts come from |
-| `must` | true or false | A group pick (★). To someone alone on the trip the app says "My pick" |
+| `must` | true or false | A must-do for everyone (★). To someone alone on the trip the app says "My pick" |
 | `done` | true or false | Somebody went there |
 | `book` | true or false | Needs a booking |
 | `booked` | true or false | Is booked |
@@ -200,8 +203,8 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
 | delete a place, or bring one back | yes | one they added; bring back one they deleted themselves | no | no | if `config.assistant.delete` |
 | change the trip info (brief) | yes | yes | no | no | yes |
 | change settings and languages | yes | no | no | no | if `config.assistant.settings`, but never `config.assistant` itself |
-| make their own marks and pin | yes | yes | yes | no | no |
-| delete other people's marks and pins | yes | no | no | no | no |
+| make their own marks, comments and pin | yes | yes | yes | no | no |
+| delete other people's marks, comments and pins | yes | no | no | no | no |
 | add photos | yes | yes | no | no | yes |
 | people, invitations, devices, sign-in history, export | yes | no | no | no | no |
 
@@ -276,7 +279,7 @@ of the whole document. To *restore* is to write such a snapshot again, as a new 
 An owner can undo everything that one person or assistant changed since some time, or that everyone did
 (`worker/trip/undo.js`). It is for a list that was deleted by mistake, a link in the wrong hands, or an assistant that
 misunderstood.
-- It works on places, the trip info, the settings and languages. Marks and pins are each person's own, and stay.
+- It works on places, the trip info, the settings and languages. Marks, comments and pins are each person's own, and stay.
 - Each document goes back to the last version that isn't meant: usually the one from before. A place that was added goes
   away, one that was deleted comes back.
 - **What someone else changed later stays as it is,** and the answer names it. So does a document whose earlier version is no
@@ -508,7 +511,7 @@ pins.
 
 - **Checked before it starts:** every photo's hash, and whether there is room. From `begin` on, the trip takes no edits.
 - **One owner.** The new trip has an owner, and so has the archive. They become one person: the signed-in owner takes
-  the id, name and language of the archive's owner, so that stays, marks and history still belong to them. Their
+  the id, name and language of the archive's owner, so that stays, marks, comments and history still belong to them. Their
   sessions, passkeys and invitations move along.
 - **The others come without a way in**, and each needs an invitation. Another owner comes as an editor, because an owner
   needs a passkey. An assistant comes as a removed person, because it needs a new token.
@@ -544,6 +547,7 @@ In `lib/limits.js` unless another file is named.
 | `LIMITS.importMs` | 60 minutes | The import token, and the time to fetch the rest of an export |
 | `LIMITS.idleDays` | 0 days | `idleDays` of a trip that doesn't set it. 0: never |
 | `LIMITS.note` | 80 characters | The note on a pin |
+| `LIMITS.comment` | 1,000 characters | One comment |
 | `LIMITS.number` | 1,000,000,000,000 | The highest history id and version in an archive |
 | `CODE` | 8 characters, 10 minutes | An "add a phone" code |
 | `HOST_VISIT_MS` (`worker/trip/sessions.js`) | 12 hours | How long the host can look at a trip before opening it again |
@@ -626,7 +630,7 @@ A row says who (`who_id`, `who`) did what (`action`) to which document (`col`, `
 
 | `col` | `action` |
 |---|---|
-| `places`, `trip`, `marks`, `i18n`, `meet` | `create`, `update`, `delete`, `restore`. A pin's rows have no coordinates and no snapshot |
+| `places`, `trip`, `marks`, `comments`, `i18n`, `meet` | `create`, `update`, `delete`, `restore`. A pin's rows have no coordinates and no snapshot |
 | `trip` | `import`: an import began. `cleanup`: an owner made room. `archive`, `reopen`: an owner archived it, or made it active again |
 | `blobs` | `upload` |
 | `people` (only owners see these) | `invite` (someone was added), `joined`, `rename`, `update`, `role`, `passkey`, `new-link`, `end-link`, `revoke`, `unrevoke`, `signin`, `signout`, `blocked` (too many devices), `lockdown` (everyone signed out) |

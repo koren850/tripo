@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useApp } from "../../data/store";
 import { focusWhenThere } from "../../lib/focus";
 import { SNAP, isWide } from "../../lib/layout";
+import { useNews } from "../../lib/news";
 import { hasStart } from "../../lib/places";
 import { OPEN_PANEL, useOfflineArea } from "../../map/savedMapState";
 import { useGroup, useMayEdit, useMayNote, useVisiting } from "../../lib/roster";
@@ -29,7 +30,7 @@ export function TripMenu() {
   const stood = useRef<DOMRect | undefined>(undefined);
   const setOpen = (menuOpen: boolean) => {
     stood.current = menuOpen ? undefined : box.current?.querySelector(".menu")?.getBoundingClientRect();
-    useApp.setState({ menuOpen });
+    useApp.setState(menuOpen ? { menuOpen, toastMsg: null } : { menuOpen }); // (a message would lie over it)
   };
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -41,6 +42,8 @@ export function TripMenu() {
   const sec = useApp((s) => s.secUnseen);
   const group = useGroup();
   const visiting = useVisiting();
+  const news = useNews();
+  const isNew = group ? news.count : 0;
   const offline = useOfflineArea();
   const owner = role === "owner";
   const lang = useApp((s) => s.lang);
@@ -73,7 +76,15 @@ export function TripMenu() {
     addEventListener("pointerdown", away, true);
     return () => removeEventListener("pointerdown", away, true);
   }, [open]);
-  const item = (id: string, icon: IconName, label: string, go: () => void, count = 0, name?: string) => (
+  const item = (
+    id: string,
+    icon: IconName,
+    label: string,
+    go: () => void,
+    count = 0,
+    name?: string,
+    badge = "secbadge",
+  ) => (
     <button
       type="button"
       id={id}
@@ -85,7 +96,7 @@ export function TripMenu() {
     >
       <Icon n={icon} size={20} />
       <span>{label}</span>
-      {count > 0 && <b className="secbadge">{count}</b>}
+      {count > 0 && <b className={badge}>{count > 99 ? "99+" : count}</b>}
     </button>
   );
   const s = () => useApp.getState();
@@ -122,13 +133,34 @@ export function TripMenu() {
         aria-expanded={open}
         aria-controls="tripMenu"
         onClick={() => setOpen(!open)}
-        {...named(sec ? t("Menu: {n} refused sign-ins to check", { n: String(sec) }) : t("Menu"))}
+        {...named(
+          sec
+            ? t("Menu: {n} refused sign-ins to check", { n: String(sec) })
+            : isNew
+              ? t("Menu: {n} new", { n: String(isNew) })
+              : t("Menu"),
+        )}
       >
         <Icon n="dots" size={22} sw={3.2} />
         {sec > 0 && <b className="secbadge">{sec}</b>}
+        {!sec && isNew > 0 && <b className="newbadge">{isNew > 99 ? "99+" : isNew}</b>}
       </button>
       <div className="menu" id="tripMenu" hidden={!open}>
-        {item("homeBtn", "home", t("Where I stay"), () => {
+        {group && !visiting && (
+          <>
+            {item(
+              "newsBtn",
+              "comment",
+              t("What’s new"),
+              () => s().setView("news"),
+              isNew,
+              isNew ? t("What’s new: {n} since you last looked", { n: String(isNew) }) : undefined,
+              "newbadge",
+            )}
+            <hr />
+          </>
+        )}
+        {item("homeBtn", "home", homeId || !canEdit ? t("Where I stay") : t("Add where you stay"), () => {
           if (homeId && s().places.has(homeId)) s().openDetail(homeId);
           else if (canEdit)
             s().openForm(null, "stay"); // none yet: add it

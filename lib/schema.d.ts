@@ -10,6 +10,7 @@ export {
   PLACE_TR_FIELDS,
   REMOVED_FIELDS,
   SERVER_FIELDS,
+  WHO_SET,
   byAssistant,
   placeContext,
   placeJsonSchema,
@@ -20,7 +21,7 @@ export * from "./permissions.js";
 /** What someone may do on a trip. An assistant is a role of its own: it never manages people. */
 export type Role = "owner" | "editor" | "member" | "viewer" | "assistant";
 /** A kind of document. */
-export type Collection = "trip" | "places" | "marks" | "meet" | "i18n";
+export type Collection = "trip" | "places" | "marks" | "comments" | "meet" | "i18n";
 /** archived: everything reads, nothing writes. deleted: in the trash. */
 export type TripStatus = "active" | "archived" | "deleted";
 /** set replaces the whole document, patch changes some fields, restore puts an old version back. */

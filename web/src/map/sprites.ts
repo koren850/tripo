@@ -18,7 +18,7 @@ const pinPath = (offset: number, size: number, tip: number) => {
   return `M${mid} ${offset}A${r} ${r} 0 0 1 ${end} ${mid}A${r} ${r} 0 0 1 ${mid} ${end}L${offset + tip} ${end}A${tip} ${tip} 0 0 1 ${offset} ${end - tip}L${offset} ${mid}A${r} ${r} 0 0 1 ${mid} ${offset}Z`;
 };
 
-/** How a pin looks. must: a group pick, with a gold edge instead of a white one. */
+/** How a pin looks. must: a must-do, with a gold edge instead of a white one. */
 export type PinLook = { cat: string; small: boolean; must: boolean; color: string; gold: string };
 /** size: of the whole picture, with room for the shadow. ready: it can be drawn. */
 export type Sprite = { image: HTMLImageElement | HTMLCanvasElement; size: number; ready: boolean };

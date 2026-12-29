@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { TRIP } from "../../lib/trip";
 import { useApp } from "../../data/store";
 import { byAssistant, gmapsUrl, linksOf, type Place } from "../../lib/places";
-import { isVisitor, nameOf, useGroup, useMayDelete } from "../../lib/roster";
+import { isVisitor, nameOf, useGroup, useMayDelete, useMayEdit } from "../../lib/roster";
 import { field, useT, locale } from "../../i18n";
 import { useBackStep } from "../../lib/nav";
 import { useFocusBack } from "../add/useFocusBack";
@@ -82,6 +82,7 @@ export function Links({ p }: { p: Place }) {
 export function EditRow({ id, p }: { id: string; p: Place }) {
   const t = useT();
   const mayDelete = useMayDelete(p);
+  const canEdit = useMayEdit();
   const group = useGroup();
   const addedBy = group && !byAssistant(p) ? nameOf(p.by) : ""; // (someone who is on the trip still)
   const name = field(p, "name");
@@ -110,6 +111,11 @@ export function EditRow({ id, p }: { id: string; p: Place }) {
             </button>
           ))}
       </div>
+      {canEdit && !mayDelete && (
+        <p className="small" id="noDelete">
+          {t("Only an owner, or who added it, can delete this place.")}
+        </p>
+      )}
       {addedBy && (
         <p className="small" id="addedBy">
           {t("Added by {name}", { name: addedBy })}

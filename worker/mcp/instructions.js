@@ -24,7 +24,8 @@ const WHAT_IS_DATA = `\
 const READING_AND_WRITING = `\
   READING AND WRITING:
     list_places gives short rows in pages: filter first (cat, sub, tag, for, day, near, missing…), then follow "next" until it is gone.
-      A count is of all that fit the filters. Values that are false or empty are left out. get_place gives everything about one place.
+      A count is of all that fit the filters. Values that are false or empty are left out. get_place gives everything about one place,
+      and its comments: what the people say to each other about it. You can't write comments; what you have to add goes into tips or note.
     upsert_places adds or changes up to ${MANY} places in one call; each is saved on its own, so read the answer for the ones that failed.
     A write answers with the id, the new version, the changed fields before and after, and translations that went (translationsRemoved: send new ones).
     base_version: for the settings, the brief and a place's notes, send the version you read. On "conflict" read again and redo your change.`;

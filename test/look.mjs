@@ -66,7 +66,7 @@ must(
 
 /* languages: Russian as an older trip has it, half of today's texts; Hebrew with nothing but its name and two texts of its own */
 const ru = json("../translations/ru.json").strings;
-const gone = Object.keys(ru).filter((k, i) => i % 2 || ["Trip info", "Directions", "Mark done"].includes(k));
+const gone = Object.keys(ru).filter((k, i) => i % 2 || ["Trip info", "Directions", "We’ve been here"].includes(k));
 for (let i = 0; i < gone.length; i += 300)
   must(
     await t.api(t.owner, "POST", "admin/strings", {
@@ -362,7 +362,7 @@ await V.p.evaluate(async () => {
   const url = "/assets/lang-ru.json";
   const old = await (await c.match(url, { ignoreSearch: true }))?.json();
   old.Directions = "OLD TEXT";
-  delete old["Mark done"];
+  delete old["We’ve been here"];
   await c.delete(url, { ignoreSearch: true });
   await c.put(
     `${url}?v=before`,
@@ -375,7 +375,7 @@ await V.loaded();
 await V.openPlace("tasca");
 ok(
   "after an update of the app its new texts arrive, through the service worker",
-  (await V.says(".actbar", ru.Directions)) && (await V.says(".actbar", ru["Mark done"])),
+  (await V.says(".actbar", ru.Directions)) && (await V.says(".actbar", ru["We’ve been here"])),
   await V.text(".actbar"),
 );
 ok(

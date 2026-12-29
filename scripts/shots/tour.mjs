@@ -149,7 +149,7 @@ async function together(film, { device, openTrip }, trip) {
     title,
     words,
   });
-  const before = await both("Always the same", "Ben marks a place as done…");
+  const before = await both("Always the same", "Ben has been to a place…");
   await film.press(before, touchOn(await ben.locator("#tDone").boundingBox()), { seconds: 2.4 });
   await ben.click("#tDone");
   await mia.waitForSelector("#tDone.on"); // it came by itself: nothing on Mia's phone was touched

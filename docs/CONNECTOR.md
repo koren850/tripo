@@ -66,7 +66,7 @@ Without `center` nothing is made.
 | `set_ui_strings` | Adds a language, or changes its texts | `assistant.settings` |
 | `list_places` | Places as short rows, with filters | |
 | `search_places` | The same, for words | |
-| `get_place` | Everything about one place | |
+| `get_place` | Everything about one place, with the comments on it (an assistant reads them, and writes none) | |
 | `get_history` | The versions of one place, the brief or the settings | |
 | `get_activity` | Who changed what lately | |
 | `find_on_map` | Looks up to 10 names up in [Photon](OPERATIONS.md#the-place-search), as the app does: position, address, how far from the middle of the trip | |

@@ -163,6 +163,10 @@ function sample({ photos = 6, places = 40 } = {}) {
   t.write("places/p1", { notes: "Try the tart", $add: { tags: ["view"] } }, "patch");
   t.write("places/p2", null, "delete");
   t.write("marks/p1.olga", { want: true }, "set");
+  t.write("comments/p1.olga.c1", { text: "Is there a lift?\nWith a pram", at: T0 - 60_000 }, "set");
+  t.write("comments/p1.olga.c2", { text: "Said and taken back" }, "set");
+  t.write("comments/p1.olga.c2", null, "delete");
+  t.write("places/p1", { must: true, done: true }, "patch");
   t.write("meet/olga", { name: "Olga", by: "Olga", lat: 38.71234, lng: -9.1, at: T0, until: T0 + 1e7 }, "set");
   return t;
 }
@@ -214,7 +218,7 @@ test("round trip: documents, versions, history ids and every photo come back the
       places: 39,
       marks: 1,
       languages: 1,
-      docs: 44,
+      docs: 46,
       history: archive.history.length,
       media: 12,
       people: 5,
@@ -333,6 +337,7 @@ test("every field a place can have, every setting and every other document comes
   a.write("places/away", { name: "Away" });
   a.write("places/away", null, "delete");
   a.write("marks/every.thing:1~x.olga", { want: true });
+  a.write("comments/every.thing:1~x.olga.k-1_z", { text: "Yes ✓" });
   const b = trip("b", { id: "me", name: "Me" });
   const c = trip("c", { id: "you", name: "You" });
   const one = await openArchive(await exportTrip(a.request));
@@ -409,7 +414,7 @@ test("an import that stops goes on; repeating changes nothing and counts nothing
   };
   const result = await importTrip(lossy, archive, { wait: noWait });
   assert.equal(result.bytes, countBytes(b.db));
-  assert.deepEqual([result.history, result.media, result.docs], [archive.history.length, 12, 44]);
+  assert.deepEqual([result.history, result.media, result.docs], [archive.history.length, 12, 46]);
   assert.equal(b.sent.filter((m) => m.type === "epoch").length, 1, "the epoch changes once");
 
   const state = () =>

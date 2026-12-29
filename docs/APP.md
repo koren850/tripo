@@ -80,6 +80,9 @@ because the limit of 4 requests at once to the map's host is for all of them tog
 | `offline`, `cellularOk`, `nophoto` | Photos were saved once; saving them on mobile data is allowed; photos the server doesn't have |
 | `offlineOff` | The offer to save the map was closed |
 | `locOn` | "Where am I" was on |
+| `looked`, `seen` | For *What's new*: the time of the newest change this person has looked at, and the comments they have seen (`web/src/lib/news.ts`). Before the first visit there is none, and nothing counts as new |
+| `rights` | The role for which "what you may do here" was read and closed |
+| `comment.<place>` | A comment that was typed and not sent |
 | `drafts` | What was typed in the place form and not saved, by person and place. Only the person who wrote it gets it back. At most 8 each, for 30 days |
 | `copy`, `card` | Which trip this one is being copied from; what the home page shows of it |
 

@@ -11,7 +11,8 @@ import { Icon } from "../icons";
 import { Facts, Stars } from "./badges";
 import { statusOf } from "./status";
 
-/** wants: how many people want to go there; mine: the person here is one of them. wide: beside the map. inDay: a day of the plan is
+/** wants: how many people want to go there; mine: the person here is one of them.
+ *  said: how many comments there are; saidNew: some of them the person here hasn't seen. wide: beside the map. inDay: a day of the plan is
  *  open: the card has the time in front, and needn't say the day. now: it says whether the place is open now. lang, from: only to draw it again. */
 export const Card = memo(function Card({
   id,
@@ -20,6 +21,8 @@ export const Card = memo(function Card({
   bookMode,
   wants,
   mine,
+  said,
+  saidNew,
   wide,
   inDay,
   now,
@@ -30,6 +33,8 @@ export const Card = memo(function Card({
   bookMode: boolean;
   wants: number;
   mine: boolean;
+  said: number;
+  saidNew: boolean;
   wide: boolean;
   inDay: boolean;
   now: boolean;
@@ -52,6 +57,15 @@ export const Card = memo(function Card({
       aria-label={tn(wants, "{n} person wants to go", "{n} people want to go")}
     >
       <Icon n="heart" size={14} /> {wants}
+    </span>
+  );
+  const comments = said > 0 && (
+    <span
+      className={`wants${saidNew ? " fresh" : ""}`}
+      role="img"
+      aria-label={[tn(said, "{n} comment", "{n} comments"), saidNew && t("New")].filter(Boolean).join(", ")}
+    >
+      <Icon n="comment" size={14} /> {said}
     </span>
   );
   return (
@@ -92,14 +106,16 @@ export const Card = memo(function Card({
             </span>
             {sub && <span className="dotted">{sub}</span>}
           </div>
+          {wide && comments}
           {wide && hearts}
         </div>
         <Facts p={p} short inDay={inDay} hours={hours} open={!!hours && isOpenNow(p)} />
-        {(status || (hearts && !wide) || typeof p.rating === "number" || tags.length > 0) && (
+        {(status || ((hearts || comments) && !wide) || typeof p.rating === "number" || tags.length > 0) && (
           <div className="meta end">
             {status && <span className={`badge ${status.cls}`}>{t(status.label)}</span>}
             <Stars p={p} />
             {!wide && hearts}
+            {!wide && comments}
             {tags.map((tg) => (
               <span key={tg} className="tagm">
                 {tg}

@@ -66,10 +66,10 @@ One site can hold many trips. Only the people you invite to a trip, and you as t
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/shots/live-still.webp">
-    <img src="docs/shots/live.webp" width="600" alt="Two phones with the same place open. Ben presses Mark done on his, and the button on Mia's phone changes to Done too">
+    <img src="docs/shots/live.webp" width="600" alt="Two phones with the same place open. Ben presses We've been here on his, and the same button lights up on Mia's phone">
   </picture>
 </p>
-<p align="center"><sub>Ben marks a place as done. Mia's phone shows it without a touch.</sub></p>
+<p align="center"><sub>Ben says that they have been to a place. Mia's phone shows it without a touch.</sub></p>
 
 ## Set it up
 It takes about a quarter of an hour, costs nothing, and needs no card. You need:

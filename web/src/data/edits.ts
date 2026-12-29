@@ -9,7 +9,7 @@ import * as box from "./outbox";
 import type { Op, Rejected } from "./outbox";
 import { publish } from "./publish";
 import { boxChanged, flush, placeNameOf } from "./send";
-import { useApp } from "./store";
+import { useApp, type Comment } from "./store";
 
 /* ---------- into the queue ---------- */
 type Edit = Pick<Op, "kind" | "col" | "id" | "body">;
@@ -167,6 +167,16 @@ export const db = {
     if (on) queue({ kind: "set", col: "marks", id, body: { want: true } });
     else queue({ kind: "delete", col: "marks", id });
   },
+  /** Say something about a place. false: not allowed now, and said so. */
+  comment: (placeId: string, text: string) => {
+    const { meId } = useApp.getState();
+    if (!meId) return false;
+    const key = crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+    return queue({ kind: "set", col: "comments", id: `${placeId}.${meId}.${key}`, body: { text, at: Date.now() } });
+  },
+  removeComment: ({ id }: Comment) => queue({ kind: "delete", col: "comments", id }),
+  /** Take that back. (Only for one's own: nobody writes in the name of somebody else.) */
+  commentAgain: ({ id, text, at }: Comment) => queue({ kind: "set", col: "comments", id, body: { text, at } }),
   /** code: the language, when it is a translation that was edited. was: the text as it was when editing started; if someone
    *  else has changed it since, theirs is not overwritten. false: not allowed (any more), and said so. */
   setBrief: (text: string, code: string | null, was: string) => {

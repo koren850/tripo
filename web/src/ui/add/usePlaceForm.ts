@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { listAgain, useApp } from "../../data/store";
 import { closedNow, db, saySaved } from "../../data/sync";
 import { textLang, useT } from "../../i18n";
+import { isDate, longDay } from "../../lib/days";
 import type { Place } from "../../lib/places";
 import { mayEdit, useRoster } from "../../lib/roster";
 import { firstProblem, inputOf, type DateField, type Problem } from "./check";
@@ -151,7 +152,11 @@ export function usePlaceForm(id: string | null) {
     const by = useApp.getState().meId;
     create(
       buildNewPlace({ start, opened, now: values, language, by }),
-      position ? undefined : t("Saved. Add a pin so it shows on the map"),
+      !position
+        ? t("Saved. Add a pin so it shows on the map")
+        : isDate(form.day) && form.cat !== "stay"
+          ? t("Planned for {day}", { day: longDay(form.day) })
+          : undefined,
     );
   };
   const submit = (e: FormEvent) => {

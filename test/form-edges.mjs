@@ -2,9 +2,24 @@
 // replaced while it uploads, an upload that never ends, another language chosen while something is typed, a strip at the bottom of
 // the phone, and text that runs the other way than the app.   test/local.sh form-edges
 import sharp from "sharp";
-import { done, docs, get, more, must, ok, open, sampleTrip, sleep, until, waiting } from "./helpers.mjs";
+import {
+  done,
+  docs,
+  emptyTrip,
+  get,
+  more,
+  must,
+  ok,
+  oldNotes,
+  open,
+  sampleTrip,
+  sleep,
+  until,
+  waiting,
+} from "./helpers.mjs";
 
 const t = await sampleTrip();
+await oldNotes(t, "tasca", "sample-5");
 const A = await open(t);
 const { p } = A;
 await A.live();
@@ -286,18 +301,28 @@ ok(
   JSON.stringify(brief).slice(0, 200),
 );
 // a note that nobody has written yet, by someone who reads Russian in a trip that began in English
-await A.api("PUT", "doc/places/t-first", { name: "First note", cat: "food", lat: 38.7111, lng: -9.1367, order: 1 });
-await lang("ru");
-await A.openPlace("t-first");
-await A.click("#noteEdit");
-await p.fill("#noteText", "Вход со двора");
-await A.click("#nf .primary");
-const noted = await A.says("#notes", "Вход со двора", 5000);
-await lang("en");
-await A.openPlace("t-first");
+// (alone on the trip: a group writes comments)
+const solo = await emptyTrip({ name: "Alone", owner: "Sole" });
+const first = { name: "First note", cat: "food", lat: 38.7111, lng: -9.1367, order: 1 };
+must(await solo.api(solo.owner, "PUT", "doc/places/t-first", first));
+const S = await open(solo, "owner", { cards: 1 });
+const speak = async (l) => {
+  await S.api("POST", "me", { lang: l });
+  await S.toList();
+  await S.p.reload();
+  await S.until((x) => document.documentElement.lang === x && !!document.querySelector("#scroll .card"), l);
+};
+await speak("ru");
+await S.openPlace("t-first");
+await S.click("#noteEdit");
+await S.p.fill("#noteText", "Вход со двора");
+await S.click("#nf .primary");
+const noted = await S.says("#notes", "Вход со двора", 5000);
+await speak("en");
+await S.openPlace("t-first");
 ok(
   "the first note on a place shows to everyone, whatever language it is written in",
-  noted && (await A.says("#notes", "Вход со двора", 5000)),
+  noted && (await S.says("#notes", "Вход со двора", 5000)),
   JSON.stringify(await place("t-first")),
 );
 await lang("en");
@@ -392,7 +417,7 @@ await make("No room");
 await save();
 await A.click("#edit");
 await A.has("#f");
-await p.locator("#f-notes").fill("Typed later", { force: true });
+await p.locator("#f-tips").fill("Typed later", { force: true });
 answer();
 await until(async () => (await box()).length === 1);
 await A.has("#notSaved");
@@ -403,7 +428,7 @@ await p.evaluate(() => {
 await save();
 ok(
   "a change of a new place that was refused goes along with it to “Not saved”",
-  (await until(async () => (await box())[0]?.body.notes === "Typed later", 5000)) &&
+  (await until(async () => (await box())[0]?.body.tips === "Typed later", 5000)) &&
     !(await A.toasts()).some((x) => x === "Saved" || x.includes("deleted")),
   JSON.stringify([await A.toasts(), (await box()).map((x) => x.body)]),
 );

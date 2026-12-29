@@ -644,3 +644,26 @@ div.progress {
     border-radius: 0 0 var(--r-3) var(--r-3);
   }
 }
+
+/* the day a new place will stand on, at the top of its form */
+.onday {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-2);
+  background: var(--tint);
+  font-weight: 600;
+}
+.onday span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.onday .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.onday svg {
+  flex: 0 0 auto;
+}

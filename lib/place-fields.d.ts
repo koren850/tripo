@@ -21,6 +21,8 @@ export const PEOPLE_LISTS: string[];
 export const REMOVED_FIELDS: string[];
 /** Set by the store, whatever a caller sends. */
 export const SERVER_FIELDS: string[];
+/** Two of them say who: the id of the person who switched the field on. */
+export const WHO_SET: { must: "mustBy"; done: "doneBy" };
 /** The fields of a place that can be translated ("text" is the trip info's). */
 export const PLACE_TR_FIELDS: string[];
 /** Whether an assistant suggested this place ("claude" is what assistants were called before). */
