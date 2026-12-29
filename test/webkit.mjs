@@ -67,7 +67,7 @@ ok(
   await K.text("#tMust"),
 );
 // A photo over the whole screen, opened and closed with a finger, with the drawer fully open.
-await B.click("#grab");
+await B.click("#handle");
 await sleep(800);
 const drawerTop = () => B.p.evaluate(() => Math.round(document.querySelector("#sheet").getBoundingClientRect().top));
 const wasAt = await drawerTop();
