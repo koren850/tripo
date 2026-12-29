@@ -7,12 +7,12 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import "./workers-stub.mjs";
 
-const { sqliteDb, getMeta, newEpoch, setMeta } = await import("../../worker/trip/db.js");
-const { createTrip } = await import("../../worker/trip/migrations.js");
-const { write } = await import("../../worker/trip/store.js");
+const { sqliteDb, getMeta, newEpoch, setMeta } = await import("../../worker/trip/db.ts");
+const { createTrip } = await import("../../worker/trip/migrations.ts");
+const { write } = await import("../../worker/trip/store.ts");
 const routes = Object.assign(
   {},
-  ...(await Promise.all(["docs", "doc", "restore", "activity"].map((f) => import(`../../worker/routes/${f}.js`)))).map(
+  ...(await Promise.all(["docs", "doc", "restore", "activity"].map((f) => import(`../../worker/routes/${f}.ts`)))).map(
     (m) => m.routes,
   ),
 );
@@ -165,7 +165,7 @@ export class World {
       for (const s of this.sockets) s.end();
     } else this.broadcast({ type: "status", status });
   }
-  /** An import begins, or ends (like worker/routes/archive.js). */
+  /** An import begins, or ends (like worker/routes/archive.ts). */
   importing(on) {
     setMeta(this.db, "importing", on ? "{}" : null);
     if (on) this.broadcast({ type: "status", status: "active", importing: true });

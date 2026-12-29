@@ -1,7 +1,7 @@
 // Stays: where each person sleeps (category "stay"), and the trip's days in words. Everyone's own stay is their home on the
 // map, and with dates it moves with them.
 import { t, tk, names, locale } from "../i18n";
-import { STAY_TYPES } from "../../../lib/shared.js";
+import { STAY_TYPES } from "../../../lib/shared.ts";
 import { own } from "./own";
 import type { Place } from "./places";
 import { namesOf } from "./roster";

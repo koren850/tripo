@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, openAsBlob, readFileSync, writeFileSync } from "node:fs";
 import { join as path, resolve } from "node:path";
-import { openArchive, unpack } from "../../lib/archive.js";
+import { openArchive, unpack } from "../../lib/archive.ts";
 import { BASE, newHost, newTrip, ok } from "../api/helpers.mjs";
 
 const [zip, dir] = process.argv.slice(2);

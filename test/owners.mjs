@@ -1,7 +1,7 @@
 // Owners at work: two of them change the settings at once, a new version of the app waits for a draft, a full trip gets
 // room, an import that can't finish is cancelled, and odd history rows are shown.   test/local.sh owners
 import { readFileSync } from "node:fs";
-import { importTrip } from "../lib/archive.js";
+import { importTrip } from "../lib/archive.ts";
 import { BASE, docs, done, emptyTrip, get, must, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();

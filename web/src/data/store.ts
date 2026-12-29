@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { holdDraft } from "../lib/editing";
 import { QUICK, type Place } from "../lib/places";
-import { parseCommentId } from "../../../lib/schema.js";
+import { parseCommentId } from "../../../lib/schema.ts";
 import { DEFAULT_CFG, type TripCfg } from "../lib/trip";
 import { EN, t, tk, tn, type LangInfo } from "../i18n";
 import type { Rejected } from "./outbox";

@@ -7,10 +7,10 @@
 import { openAsBlob, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cancelImport, importTrip, openArchive } from "../lib/archive.js";
-import { parseToken } from "../lib/schema.js";
+import { cancelImport, importTrip, openArchive } from "../lib/archive.ts";
+import { parseToken } from "../lib/schema.ts";
 
-/** request(path, init) for one trip, signed with the import token. No answer in three minutes: lib/archive.js sends it again. */
+/** request(path, init) for one trip, signed with the import token. No answer in three minutes: lib/archive.ts sends it again. */
 export function tripRequest(site, token) {
   const url = new URL(site);
   const trip = parseToken(token);

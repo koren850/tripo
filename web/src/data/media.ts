@@ -112,7 +112,7 @@ async function dropUnused(cache: Cache, have: Set<string>, places: unknown[]) {
   const used = new Set(JSON.stringify([places, ops, rejected]).match(/[0-9a-f]{32}/g));
   for (const id of have) if (!used.has(id.slice(0, 32))) await cache.delete(url(id));
 }
-/** One answer with several photos (unpack in lib/archive.js takes it apart). */
+/** One answer with several photos (unpack in lib/archive.ts takes it apart). */
 async function fetchPack(ids: string[]): Promise<ArrayBuffer> {
   const r = await fetch(api("pack"), {
     method: "POST",
@@ -138,7 +138,7 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
   const todo = want.filter((id) => !have.has(id) && !none[id]);
   if (!todo.length) return { got: 0, end: "all" };
   if (!mayDownload()) return { got: 0, end: "no" };
-  const { unpack } = await import("../../../lib/archive.js");
+  const { unpack } = await import("../../../lib/archive.ts");
   let got = 0;
   let end = "all" as End;
   const worker = async () => {

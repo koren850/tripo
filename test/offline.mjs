@@ -1,7 +1,7 @@
 // What a phone keeps for a start without a connection, and the moments in which that goes wrong: photos that came only in
 // part, mobile data that was refused, a full phone, a hotel's sign-in page, a new version while something is running, a
 // screen that isn't on the phone yet, a language chosen offline.   test/local.sh offline
-import { importTrip, openArchive } from "../lib/archive.js";
+import { importTrip, openArchive } from "../lib/archive.ts";
 import { sampleArchive } from "./fixtures/sample.mjs";
 import {
   BASE,

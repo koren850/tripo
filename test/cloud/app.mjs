@@ -302,7 +302,7 @@ ok(
 await sleep(Math.max(0, 5 * 60_000 + 10_000 - (Date.now() - checked)));
 await people(A);
 const ben = A.p.locator(".prow", { hasText: "Ben" });
-await ben.locator(".phead").click();
+await ben.locator("button.phead").click();
 await A.verified(false);
 await ben.getByRole("button", { name: /^Remove…/ }).click();
 await ben.getByRole("button", { name: "Remove Ben" }).click();

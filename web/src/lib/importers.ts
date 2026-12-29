@@ -2,7 +2,7 @@
 // in it, not from its name. Nothing is sent anywhere and nothing is saved here: the import screen (ui/add/Import.tsx) shows
 // the result first. Only points become places; lines and areas are counted, so that the screen can say what is left out.
 import { unzipSync } from "fflate";
-import { isLink, pinFromLink } from "../../../lib/maplink.js";
+import { isLink, pinFromLink } from "../../../lib/maplink.ts";
 import { allBelow, child, decode, hasBelow, readXml, textOf, type Tag } from "./xml";
 
 /** One place as a file describes it. */

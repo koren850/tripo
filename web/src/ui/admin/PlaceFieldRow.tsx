@@ -1,5 +1,5 @@
 // One of the trip's own place fields in the category editor ("Distance, a number in km, for hikes").
-import type { TripField } from "../../../../lib/shared.js";
+import type { TripField } from "../../../../lib/shared.ts";
 import { tk, useT } from "../../i18n";
 import { firstOptions, removeAt, type Category, type Edit } from "./categoryDraft";
 import { RemoveButton } from "./RemoveButton";

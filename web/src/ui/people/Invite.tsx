@@ -4,7 +4,7 @@ import { local } from "../../data/here";
 import { useApp } from "../../data/store";
 import { tripTitle } from "../../lib/trip";
 import { t as tt, textLang, tn, useT } from "../../i18n";
-import { LIMITS } from "../../../../lib/schema.js";
+import { LIMITS } from "../../../../lib/schema.ts";
 import { Icon } from "../icons";
 import { peopleApi, tripKeys, type NewLink, type Role } from "./api";
 import { DEVICES, type Shown } from "./PersonRow";
@@ -82,7 +82,7 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
   const cancel = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("editor"); // (friends add places too; an owner can choose less)
-  const [lang, setLang] = useState(() => textLang()); // (English: they get the one of their browser, see worker/join.js)
+  const [lang, setLang] = useState(() => textLang()); // (English: they get the one of their browser, see worker/join.ts)
   const [maxDevices, setMaxDevices] = useState<number>(LIMITS.devices.default);
   const [validFor, setValidFor] = useState<number>(LIMITS.inviteDays.default);
   const add = async () => {

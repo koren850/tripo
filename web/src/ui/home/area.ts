@@ -1,10 +1,10 @@
-// From a destination to the trip's map: how far it pans (lib/area.js), and what "Save map offline" saves.
-import { boxAround, reachOf, union } from "../../../../lib/area.js";
-import { OFFLINE, inBounds, type Bounds, type LatLng } from "../../../../lib/geo.js";
+// From a destination to the trip's map: how far it pans (lib/area.ts), and what "Save map offline" saves.
+import { boxAround, reachOf, union } from "../../../../lib/area.ts";
+import { OFFLINE, inBounds, type Bounds, type LatLng } from "../../../../lib/geo.ts";
 import type { Found } from "../../lib/geocode";
 import { planAreas } from "../../map/offline";
 
-export { boxAround, common, middle, union } from "../../../../lib/area.js";
+export { boxAround, common, middle, union } from "../../../../lib/area.ts";
 const round = (x: number) => Math.round(x * 1e4) / 1e4;
 
 /** About how big the saved map of this area is, and whether it may be saved at all. */

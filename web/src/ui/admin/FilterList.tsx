@@ -1,5 +1,5 @@
 // The quick filters in the category editor: which of the app's own are on, and the trip's own.
-import { BUILT_IN_QUICK } from "../../../../lib/shared.js";
+import { BUILT_IN_QUICK } from "../../../../lib/shared.ts";
 import { tk, useT } from "../../i18n";
 import { MOST, addTo, newFilter, removeAt, type SectionProps } from "./categoryDraft";
 import { FilterRow } from "./FilterRow";

@@ -1,7 +1,7 @@
 // One entry of the history: who did what to what, when, what it changed, and the button that brings that version back.
 import type { ReactNode } from "react";
-import { parseCommentId } from "../../../../lib/schema.js";
-import { isRtl } from "../../../../lib/shared.js";
+import { parseCommentId } from "../../../../lib/schema.ts";
+import { isRtl } from "../../../../lib/shared.ts";
 import { ASSISTANT_COLOR, personColor, photosSaid } from "../../lib/places";
 import { own } from "../../lib/own";
 import { mayEdit } from "../../lib/roster";
@@ -33,7 +33,7 @@ function placeId({ col, doc_id }: Entry) {
   return col === "places" ? doc_id : "";
 }
 
-/** Whether this person may bring that version back (the rule is writeRefusal in lib/permissions.js). */
+/** Whether this person may bring that version back (the rule is writeRefusal in lib/permissions.ts). */
 function mayRestore(entry: Entry, role: string) {
   const { col, action } = entry;
   if (!entry.restorable || action === "upload" || useApp.getState().status === "archived") return false;
@@ -82,7 +82,7 @@ const isText = (x: unknown) => typeof x === "string" || typeof x === "number";
 /** A value in the way it can be read: a short list of words as these words. */
 const readable = (value: unknown) => (Array.isArray(value) && value.every(isText) ? value.join(", ") : value);
 /** A list or an object, also as the server writes down a long one: the start of its text as JSON (shorten in
- *  worker/trip/store.js). */
+ *  worker/trip/store.ts). */
 const isMany = (value: unknown) =>
   typeof value === "string" ? /^(\{"|\[["[{\d]).*…$/s.test(value) : typeof value === "object" && value !== null;
 /** How many there are now, of settings that are lists. */

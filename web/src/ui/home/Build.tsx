@@ -3,7 +3,7 @@
 // can be tried again without starting over, also when its answer got lost: the server knows the request (makingId), and
 // this phone may be in the trip already.
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { ImportResult } from "../../../../lib/archive.js";
+import type { ImportResult } from "../../../../lib/archive.ts";
 import { myTrips, remember } from "../../data/here";
 import { whyArchive } from "../../data/archive";
 import { useDraft } from "../../data/store";

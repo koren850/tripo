@@ -49,7 +49,7 @@ export function useHost(): Host {
   return { ...h, reload };
 }
 
-/** Everything until `host.need` is null. The setup secret is typed only on /setup (worker/host/page.js), never
+/** Everything until `host.need` is null. The setup secret is typed only on /setup (worker/host/page.ts), never
  *  here. inTrip: on a page of a trip, where the passkey of the trip must not be taken for the host's. */
 export function HostSignIn({ host, inTrip }: { host: Host; inTrip?: boolean }) {
   const t = useT();

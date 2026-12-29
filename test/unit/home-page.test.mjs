@@ -1,10 +1,10 @@
-// worker/home-page.js: the page at "/" for strangers and search engines, and the files beside it.
+// worker/home-page.ts: the page at "/" for strangers and search engines, and the files beside it.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { HOME } from "../../lib/home.js";
-import { RESERVED_SLUGS } from "../../lib/schema.js";
-import { homePage } from "../../worker/home-page.js";
+import { HOME } from "../../lib/home.ts";
+import { RESERVED_SLUGS } from "../../lib/schema.ts";
+import { homePage } from "../../worker/home-page.ts";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const PAGE = read("web/index.html").replaceAll("%BRAND%", "Tripopotamus");
@@ -19,7 +19,7 @@ test("nothing is listed until the host says so; the words are there either way",
   for (const value of [undefined, "", "no"]) {
     const res = await ask("/", value);
     const page = await res.text();
-    assert.equal(res.headers.get("X-Robots-Tag"), null, "worker/headers.js then adds noindex");
+    assert.equal(res.headers.get("X-Robots-Tag"), null, "worker/headers.ts then adds noindex");
     assert.match(page, /<meta name="robots" content="noindex,nofollow"/);
     assert.ok(page.includes(HOME.title));
     assert.equal(await ask("/sitemap.xml", value), null);

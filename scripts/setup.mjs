@@ -157,7 +157,7 @@ async function buildApp() {
 }
 
 /* ---------- step 3: sending it ---------- */
-/** What people need to know of the setup secret (it is used up by the passkey it makes: worker/host/passkeys.js). The same
+/** What people need to know of the setup secret (it is used up by the passkey it makes: worker/host/passkeys.ts). The same
  *  words are in package.json, .dev.vars.example and docs/MIGRATE.md. */
 const ABOUT_SECRET = `It works once, for your first passkey. Then add a second passkey on another device. If you lose them all, set a new
 secret at Cloudflare and open /setup again. Until you have used it, don't show it to anyone.`;

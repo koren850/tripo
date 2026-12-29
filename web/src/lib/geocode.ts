@@ -1,7 +1,7 @@
 // Place search: a name or address → places with their positions. Call it when the user submits, never while they type
-// (the public server is for light use). The server is set in lib/geo.js (GEOCODER); setGeocoder swaps the provider.
-import type { LatLng } from "../../../lib/geo.js";
-import { isBusy, photonUrl, placesFound, type Found } from "../../../lib/photon.js";
+// (the public server is for light use). The server is set in lib/geo.ts (GEOCODER); setGeocoder swaps the provider.
+import type { LatLng } from "../../../lib/geo.ts";
+import { isBusy, photonUrl, placesFound, type Found } from "../../../lib/photon.ts";
 export type { Found };
 
 /** A search service: words, and where to look first → places. Throws GeocodeError. */

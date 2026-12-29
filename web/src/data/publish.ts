@@ -1,8 +1,8 @@
 // From the documents in memory to the screens: publish() lays the waiting edits over what the server has said and puts the
 // result into the store (store.ts). Structurally shared: a place that didn't change keeps its object, so nothing that
 // shows it renders again.
-import { applyPatch, type Patch } from "../../../lib/merge.js";
-import { parseCommentId } from "../../../lib/schema.js";
+import { applyPatch, type Patch } from "../../../lib/merge.ts";
+import { parseCommentId } from "../../../lib/schema.ts";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
 import { CATS, HOME, homeOf, isGroup, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
 import { planDays } from "../lib/days";

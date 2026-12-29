@@ -1,8 +1,8 @@
 // Runs auth.test.mjs inside a Durable Object, on its own SQLite (for auth-runtime.mjs only).
 import { DurableObject } from "cloudflare:workers";
-import { REGISTRY_SQL, TABLES_SQL } from "../../../lib/schema.js";
-import { doDb } from "../../../worker/trip/db.js";
-import { createTrip } from "../../../worker/trip/migrations.js";
+import { REGISTRY_SQL, TABLES_SQL } from "../../../lib/schema.ts";
+import { doDb } from "../../../worker/trip/db.ts";
+import { createTrip } from "../../../worker/trip/migrations.ts";
 import { tests } from "./node-test.js";
 import "../auth.test.mjs";
 

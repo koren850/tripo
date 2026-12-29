@@ -1,5 +1,5 @@
 // What "save offline" would save: which area, which tiles of it, and a guess of how big that is.
-import { OFFLINE, tileRange, type Bounds } from "../../../lib/geo.js";
+import { OFFLINE, tileRange, type Bounds } from "../../../lib/geo.ts";
 
 /** What would be saved. estBytes: a guess of its size. */
 export type Area = { bounds: Bounds; tiles: number; estBytes: number };

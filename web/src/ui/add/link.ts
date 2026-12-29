@@ -1,5 +1,5 @@
 // What a pasted link or text says about a place: its position, and its name if the link carries one.
-import { isLink, pinFromLink } from "../../../../lib/maplink.js";
+import { isLink, pinFromLink } from "../../../../lib/maplink.ts";
 
 /** What a pasted link says. at null: it doesn't say where. */
 export type FromLink = { at: { lat: number; lng: number } | null; name: string };

@@ -1,7 +1,7 @@
 // What the people on the trip say to each other about a place: short comments, each with a name and a time, in place of one
 // text that everybody writes in. Everybody but a viewer writes; each deletes their own, and an owner anyone's.
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { LIMITS } from "../../../../lib/schema.js";
+import { LIMITS } from "../../../../lib/schema.ts";
 import { local } from "../../data/here";
 import { useApp, useDraft, type Comment } from "../../data/store";
 import { db } from "../../data/sync";

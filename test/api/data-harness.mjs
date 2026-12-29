@@ -1,17 +1,17 @@
 // What test/api/data.mjs runs the data routes in: a trip whose caller is named in a header instead of a cookie, with an
 // invented Google behind the short links. FOR TESTS ONLY, never part of the site. The same code runs in Node (open())
 // and as a small Worker with a real Durable Object (the default export).
-import { doDb } from "../../worker/trip/db.js";
-import { createTrip } from "../../worker/trip/migrations.js";
-import * as activity from "../../worker/routes/activity.js";
-import * as admin from "../../worker/routes/admin.js";
-import * as doc from "../../worker/routes/doc.js";
-import * as docs from "../../worker/routes/docs.js";
-import * as media from "../../worker/routes/media.js";
-import * as meet from "../../worker/routes/meet.js";
-import * as people from "../../worker/routes/people.js";
-import * as restore from "../../worker/routes/restore.js";
-import * as undo from "../../worker/routes/undo.js";
+import { doDb } from "../../worker/trip/db.ts";
+import { createTrip } from "../../worker/trip/migrations.ts";
+import * as activity from "../../worker/routes/activity.ts";
+import * as admin from "../../worker/routes/admin.ts";
+import * as doc from "../../worker/routes/doc.ts";
+import * as docs from "../../worker/routes/docs.ts";
+import * as media from "../../worker/routes/media.ts";
+import * as meet from "../../worker/routes/meet.ts";
+import * as people from "../../worker/routes/people.ts";
+import * as restore from "../../worker/routes/restore.ts";
+import * as undo from "../../worker/routes/undo.ts";
 
 const ROUTES = [activity, admin, doc, docs, media, meet, people, restore, undo].flatMap((m) =>
   Object.entries(m.routes),
@@ -36,7 +36,7 @@ globalThis.fetch = async (url) => {
   return to ? new Response("a page", { status: 302, headers: { Location: to } }) : new Response("no", { status: 404 });
 };
 
-/** @param {import("../../lib/schema.js").DB} db */
+/** @param {import("../../lib/schema.ts").DB} db */
 export function open(db) {
   createTrip(db);
   let sent = [];

@@ -2,7 +2,7 @@
 // rarely used (who it is for, keywords, booking, links). For a new place all of it is under "More details", for one that is
 // on the map only the second part. Most of it isn't for a stay.
 import { useEffect, useState, type ReactNode } from "react";
-import type { TripField } from "../../../../lib/shared.js";
+import type { TripField } from "../../../../lib/shared.ts";
 import { lang, locale, names, textDir, useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel, subName } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";

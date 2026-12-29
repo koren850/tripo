@@ -1,5 +1,5 @@
 // One of the trip's own quick filters in the category editor: its emoji and label, and what a place must have to match.
-import type { FieldRule, TripField } from "../../../../lib/shared.js";
+import type { FieldRule, TripField } from "../../../../lib/shared.ts";
 import { useT } from "../../i18n";
 import type { Edit, Filter } from "./categoryDraft";
 import { RemoveButton } from "./RemoveButton";

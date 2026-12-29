@@ -1,18 +1,18 @@
 // A small site for auth-runtime.mjs only: the auth code of one trip and the Registry's part of signing in, in real
 // Durable Objects and without compatibility flags, as in the app. /__owner-link stands for what the host does.
 import { DurableObject } from "cloudflare:workers";
-import { REGISTRY_SQL } from "../../../lib/schema.js";
-import { authenticate, signInWithCode, signInWithPasskey } from "../../../worker/auth.js";
-import { join } from "../../../worker/join.js";
-import { getOptions, passkeyHome, takeChallenge } from "../../../worker/passkeys.js";
-import { newToken, readCode, sha256 } from "../../../worker/tokens.js";
-import { doDb } from "../../../worker/trip/db.js";
-import { createTrip } from "../../../worker/trip/migrations.js";
-import { addOwner, ownerInvite } from "../../../worker/trip/invites.js";
-import * as invites from "../../../worker/routes/invites.js";
-import * as me from "../../../worker/routes/me.js";
-import * as passkeys from "../../../worker/routes/passkeys.js";
-import * as people from "../../../worker/routes/people.js";
+import { REGISTRY_SQL } from "../../../lib/schema.ts";
+import { authenticate, signInWithCode, signInWithPasskey } from "../../../worker/auth.ts";
+import { join } from "../../../worker/join.ts";
+import { getOptions, passkeyHome, takeChallenge } from "../../../worker/passkeys.ts";
+import { newToken, readCode, sha256 } from "../../../worker/tokens.ts";
+import { doDb } from "../../../worker/trip/db.ts";
+import { createTrip } from "../../../worker/trip/migrations.ts";
+import { addOwner, ownerInvite } from "../../../worker/trip/invites.ts";
+import * as invites from "../../../worker/routes/invites.ts";
+import * as me from "../../../worker/routes/me.ts";
+import * as passkeys from "../../../worker/routes/passkeys.ts";
+import * as people from "../../../worker/routes/people.ts";
 
 const TRIP = "trip01";
 const ROUTES = Object.entries({ ...people.routes, ...invites.routes, ...me.routes, ...passkeys.routes }).map(

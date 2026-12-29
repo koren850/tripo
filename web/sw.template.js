@@ -12,7 +12,7 @@ const SHELL = SHELL_NAME + VERSION;
 const WORKER = /^\/(api|t|join|setup|mcp)(\/|$)/;
 const PACK = /^\/assets\/lang-[^/]+\.json$/;
 const PHOTO = /^\/t\/([a-z0-9]+)\/api\/blob\/[0-9a-f]{32}(-s)?$/;
-/** Where the bare app page comes from: an address that no trip can have (lib/schema.js, RESERVED_SLUGS). At "/" the Worker
+/** Where the bare app page comes from: an address that no trip can have (lib/schema.ts, RESERVED_SLUGS). At "/" the Worker
  *  adds words for strangers and search engines, which must not flash up in a trip that opens from here. */
 const PAGE = "/home";
 const inflight = new Map(); // photos being fetched right now

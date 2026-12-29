@@ -94,7 +94,7 @@ values that are too long today. They are refused only when the document is over 
 or language lacks a field it can't do without.
 
 ## Fields of a place
-The table is `PLACE_FIELDS` in `lib/place-fields.js`. The checks and the connector's tool schemas are both made from it. Only
+The table is `PLACE_FIELDS` in `lib/place-fields.ts`. The checks and the connector's tool schemas are both made from it. Only
 `name` is required. A number after *text* is the most characters it may have. **Translated** fields may also stand in
 `tr`. A list of people holds their ids, never names, so that renaming someone changes one row.
 
@@ -137,7 +137,7 @@ The table is `PLACE_FIELDS` in `lib/place-fields.js`. The checks and the connect
 | `ratingSrc` | text, 60 | Whose ratings |
 | `crowd` | `quiet`, `moderate`, `busy`, `packed` | How full it gets |
 | `crowdTimes` | text, 300 | **Translated.** When it is full and when not |
-| `stayType` | text, 30 | Of a stay: a word of `STAY_TYPES` in `lib/categories.js`. The app shows another word as it is |
+| `stayType` | text, 30 | Of a stay: a word of `STAY_TYPES` in `lib/categories.ts`. The app shows another word as it is |
 | `from` | date | Of a stay: check-in |
 | `to` | date | Of a stay: check-out |
 | `img` | `asset:<photo id>` | The main photo |
@@ -163,7 +163,7 @@ A day that is left out is unknown. An empty list is closed. An end before its st
 allowed as an end.
 
 ## Settings
-The document `trip/config`. `checkTripConfig` in `lib/trip-config.js` checks every value, and its error says what is allowed.
+The document `trip/config`. `checkTripConfig` in `lib/trip-config.ts` checks every value, and its error says what is allowed.
 All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows how to change them,
 [BUILD-A-MAP.md](BUILD-A-MAP.md) how to use them well.
 
@@ -174,7 +174,7 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
 | `tz` | a time zone, such as `Europe/Lisbon` | For times in the app, and for what "today" is |
 | `center` | `{lat, lng}` | Where the map starts, and where distances start for someone without a stay |
 | `bounds` | `[[south, west], [north, east]]` | How far the map can be moved. "Where am I" only works inside. It can't cross the 180° meridian |
-| `offline` | `{bounds}` | The part that *Save map offline* saves. It must lie inside `bounds`. `minZoom` and `maxZoom` are still accepted, but have no effect: the zooms are always those of `OFFLINE` in `lib/geo.js` |
+| `offline` | `{bounds}` | The part that *Save map offline* saves. It must lie inside `bounds`. `minZoom` and `maxZoom` are still accepted, but have no effect: the zooms are always those of `OFFLINE` in `lib/geo.ts` |
 | `local` | `{<lang>: {title, city}}` | The names in other languages |
 | `travel` | `walk` (default), `drive`, `hike` | Distances as walking times, as driving times, or only the distance |
 | `units` | `km` (default), `mi` | |
@@ -208,7 +208,7 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
 | add photos | yes | yes | no | no | yes |
 | people, invitations, devices, sign-in history, export | yes | no | no | no | no |
 
-- **`writeRefusal` in `lib/permissions.js` is the whole rule for documents**, and the store asks it for every edit. Routes and
+- **`writeRefusal` in `lib/permissions.ts` is the whole rule for documents**, and the store asks it for every edit. Routes and
   tools add no rules of their own for documents, so the rule can't differ between two ways in. The test
   `test/api/roles.mjs` calls every route and tool as every role: it is the most exact list of who may do what.
 - Nobody can delete the settings or the brief.
@@ -223,22 +223,22 @@ All are optional; `null` removes one. [HOW-TO.md](HOW-TO.md#trip-settings) shows
   and never deletes a trip.
 
 ## Writing
-Every edit of a document goes through `write()` in `worker/trip/store.js`, whether it comes from the app, a script or an
+Every edit of a document goes through `write()` in `worker/trip/store.ts`, whether it comes from the app, a script or an
 assistant. So each one is checked, stands in the history and reaches the other phones in the same way.
 
 Three things write documents without it, each for a reason:
 
 | Code | Writes | Why not through `write()` |
 |---|---|---|
-| The import, `worker/routes/import.js` | whole documents, with their old versions and history | They are not new edits, and must keep who made them and when |
-| `purgeMeet`, `worker/routes/meet.js` | ends expired pins, once a day | Nobody did it, and where someone was must not enter the history |
-| `freeSpace`, `worker/trip/space.js` | removes the data of deleted places | It makes room, so it must not add a history row with a copy of each |
+| The import, `worker/routes/import.ts` | whole documents, with their old versions and history | They are not new edits, and must keep who made them and when |
+| `purgeMeet`, `worker/routes/meet.ts` | ends expired pins, once a day | Nobody did it, and where someone was must not enter the history |
+| `freeSpace`, `worker/trip/space.ts` | removes the data of deleted places | It makes room, so it must not add a history row with a copy of each |
 
-The store is synchronous and does nothing but talk to the database (`DB` in `lib/schema.d.ts`). So nothing can come
+The store is synchronous and does nothing but talk to the database (`DB` in `lib/types.ts`). So nothing can come
 between its checks and its writes. Cloudflare allows at most 100 values (`?`) in one statement.
 
 ### What a patch can say
-`applyPatch` in `lib/merge.js` applies a patch. The server and the app both use it, so the app shows an edit in the same
+`applyPatch` in `lib/merge.ts` applies a patch. The server and the app both use it, so the app shows an edit in the same
 way before it is sent.
 
 | Patch | Effect |
@@ -277,7 +277,7 @@ of the whole document. To *restore* is to write such a snapshot again, as a new 
 
 ### Undoing many changes
 An owner can undo everything that one person or assistant changed since some time, or that everyone did
-(`worker/trip/undo.js`). It is for a list that was deleted by mistake, a link in the wrong hands, or an assistant that
+(`worker/trip/undo.ts`). It is for a list that was deleted by mistake, a link in the wrong hands, or an assistant that
 misunderstood.
 - It works on places, the trip info, the settings and languages. Marks, comments and pins are each person's own, and stay.
 - Each document goes back to the last version that isn't meant: usually the one from before. A place that was added goes
@@ -308,7 +308,7 @@ setting, the brief's `text`, a place's `notes`, and the translations of the last
 
 ## Signing in
 What keeps a person signed in is the session of their device, never a link. How someone proves who they are is apart
-from that (`worker/auth.js`, `worker/join.js`, `worker/passkeys.js`), so that another way can be added without changing
+from that (`worker/auth.ts`, `worker/join.ts`, `worker/passkeys.ts`), so that another way can be added without changing
 the routes.
 
 **Tokens.** Invitations, session cookies and connector tokens look like `<tripId>~<secret>` (`parseToken`);
@@ -372,7 +372,7 @@ Nobody else is asked for one.
 works if that is longer). They keep the role they have until they create a passkey; the first owner of a new trip starts
 as a viewer. The passkey, the role and `passkey_at` are saved in one transaction.
 
-**Who may create a passkey** (`whyCreatePasskey` in `worker/trip/people.js`):
+**Who may create a passkey** (`whyCreatePasskey` in `worker/trip/people.ts`):
 
 | Session of | Result |
 |---|---|
@@ -445,7 +445,7 @@ brings a file in becomes its owner.
 
 ### What the host sees of all trips
 The host's overview shows every trip in numbers without opening it. Each trip's object works them out
-(`worker/trip/numbers.js`): how many people, how many of them used it in the last seven days, owners with a passkey, devices, places, photos and bytes; the changes and
+(`worker/trip/numbers.ts`): how many people, how many of them used it in the last seven days, owners with a passkey, devices, places, photos and bytes; the changes and
 refused devices of the last seven days; when a device was last used and a document last changed; whether an import has
 not finished; and its city, dates, colour and titles, for its picture in the list. No names of people, and nothing of what is written in the trip.
 
@@ -455,7 +455,7 @@ owner, and keeps what the page about one trip has just heard. The city, dates, c
 Registry when its settings change. A trip that doesn't answer keeps its last numbers, marked `failed`, so that one
 broken trip never hides the others. No name of a person is in what the Registry keeps.
 
-Names come only straight from the trips, each time the host asks (`worker/trip/lately.js`), and nothing of it is kept:
+Names come only straight from the trips, each time the host asks (`worker/trip/lately.ts`), and nothing of it is kept:
 - **the page about one trip:** its people;
 - **what happened:** the newest rows of the history of the 40 trips used last, and the host's own log, in one list. Who did
   what to what, and when. What a change was, and which device it came from, is only in the trip's own history;
@@ -470,11 +470,11 @@ of code as the write, with no wait between them:
 
 | In | Function |
 |---|---|
-| routes that write documents or photos, and your own language | `callerNow` (`worker/http.js`) |
-| an owner's routes | `ownerCheck` (`worker/trip/people.js`), mostly through `ownerRoute` (`worker/http.js`) |
-| passkeys | `signedInNow` (`worker/routes/passkeys.js`) |
-| the import | `importer` (`worker/routes/import.js`) |
-| the connector | `stillHere` (`worker/mcp/common.js`) |
+| routes that write documents or photos, and your own language | `callerNow` (`worker/http.ts`) |
+| an owner's routes | `ownerCheck` (`worker/trip/people.ts`), mostly through `ownerRoute` (`worker/http.ts`) |
+| passkeys | `signedInNow` (`worker/routes/passkeys.ts`) |
+| the import | `importer` (`worker/routes/import.ts`) |
+| the connector | `stillHere` (`worker/mcp/common.ts`) |
 
 ## Life of a trip
 `meta.status` is one of `active`, `archived` and `deleted`. The trip's object is the truth; the Registry keeps a copy
@@ -487,7 +487,7 @@ the making was cut off, the same request again (`x-op-id`) finishes it; or the h
   their language, add a phone, use passkeys and fetch photos, and owners can still take access away: sign out a device,
   remove a person, cancel an invitation, sign everyone out. Giving access waits until the trip is active again:
   a group link says so and brings nobody new in, while an invitation of someone who is among the people already works. The
-  exact list is `WORKS_WHEN_LOCKED` in `worker/trip/object.js`. An owner can archive the trip and make it active again
+  exact list is `WORKS_WHEN_LOCKED` in `worker/trip/object.ts`. An owner can archive the trip and make it active again
   (`POST status`), and so can the host; deleting is the host's alone.
 - **An import is running:** the same, plus the import itself.
 - **Deleted:** the API answers 410 `trip_deleted`, and phones remove their copy. `/join` answers its usual "doesn't
@@ -496,13 +496,13 @@ the making was cut off, the same request again (`x-op-id`) finishes it; or the h
 - **Epoch:** changes when an import finishes or is cancelled. Then phones fetch everything again. Edits they have not
   sent yet stay.
 
-**The daily clean-up.** An object has one alarm. `worker/trip/object.js` owns it, and no other file calls `setAlarm`,
+**The daily clean-up.** An object has one alarm. `worker/trip/object.ts` owns it, and no other file calls `setAlarm`,
 because a second one would replace the first. Once a day it runs the functions in `PURGES`: known `x-op-id`s that are
 too old, sign-in history over 90 days, ended sessions and invitations, expired pins, and photos that nothing has used
 for `LIMITS.opDays` (as long as an edit that names a photo may still wait on a phone).
 
 ## Import and export
-A whole trip is one zip file. `lib/archive.js` describes it, writes it and reads it. It holds the documents, photos,
+A whole trip is one zip file. `lib/archive.ts` describes it, writes it and reads it. It holds the documents, photos,
 people (names, roles, languages) and the history. It never holds invitations, sessions, passkeys, sign-in history or
 pins.
 
@@ -529,7 +529,7 @@ opens only this trip's import, for one import, for `LIMITS.importMs`. It can fin
 starts a second one.
 
 ## Limits
-In `lib/limits.js` unless another file is named.
+In `lib/limits.ts` unless another file is named.
 
 | Name | Value | What it limits |
 |---|---|---|
@@ -550,17 +550,17 @@ In `lib/limits.js` unless another file is named.
 | `LIMITS.comment` | 1,000 characters | One comment |
 | `LIMITS.number` | 1,000,000,000,000 | The highest history id and version in an archive |
 | `CODE` | 8 characters, 10 minutes | An "add a phone" code |
-| `HOST_VISIT_MS` (`worker/trip/sessions.js`) | 12 hours | How long the host can look at a trip before opening it again |
-| `MAX_PASSKEYS` (`worker/passkeys.js`) | 10 | Passkeys of one owner, or of the host |
-| `GROUP_USES` (`worker/trip/invites.js`) | 1 to 60, normally 20 | People who can join with one group link |
-| `TRASH_DAYS` (`worker/trip/object.js`) | 30 days | How long a deleted trip can be brought back |
-| `HOURS` (`worker/routes/meet.js`) | 1 to 12, normally 3 | Hours a pin stays |
-| `RATES.device` (`worker/trip/rates.js`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
+| `HOST_VISIT_MS` (`worker/trip/sessions.ts`) | 12 hours | How long the host can look at a trip before opening it again |
+| `MAX_PASSKEYS` (`worker/passkeys.ts`) | 10 | Passkeys of one owner, or of the host |
+| `GROUP_USES` (`worker/trip/invites.ts`) | 1 to 60, normally 20 | People who can join with one group link |
+| `TRASH_DAYS` (`worker/trip/object.ts`) | 30 days | How long a deleted trip can be brought back |
+| `HOURS` (`worker/routes/meet.ts`) | 1 to 12, normally 3 | Hours a pin stays |
+| `RATES.device` (`worker/trip/rates.ts`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
 | `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant |
-| `NEW_TRIPS` (`worker/mcp/tools/create.js`) | 30 a day | Trips that one assistant of the site may make |
-| `MAX_ASSISTANTS` (`worker/host/assistants.js`) | 5 | Assistants of the site |
+| `NEW_TRIPS` (`worker/mcp/tools/create.ts`) | 30 a day | Trips that one assistant of the site may make |
+| `MAX_ASSISTANTS` (`worker/host/assistants.ts`) | 5 | Assistants of the site |
 | `RATES.search` (the same) | 60 a minute, 1,000 a day | Requests for the history with `q`, `who` or `kind`, because each may read all of it |
-| `TRIES.setup` (`worker/host/sign-in.js`) | 10 in 15 minutes | Wrong setup secrets from one internet address |
+| `TRIES.setup` (`worker/host/sign-in.ts`) | 10 in 15 minutes | Wrong setup secrets from one internet address |
 | `TRIES.code` (the same) | 10 in 10 minutes | Wrong "add a phone" codes |
 | `TRIES.passkey` (the same) | 30 in 10 minutes | Requests for signing in with a passkey. One sign-in makes two (options and answer), so this is 15 sign-ins that fail or are given up |
 
@@ -569,14 +569,14 @@ In `lib/limits.js` unless another file is named.
 - `TRIES` are counted per internet address, as a hash; for IPv6 per network. A right answer resets the count.
 
 **A full trip.** `bytes` counts what a trip holds. When a write would go over the limit, the oldest versions in the
-history first lose their snapshots (`inBudget` in `worker/trip/db.js`): of each document the newest 10 stay, or 3 when
+history first lose their snapshots (`inBudget` in `worker/trip/db.ts`): of each document the newest 10 stay, or 3 when
 that is not enough. Who changed what, and when, always stays. If that frees too little, or less than 1 MB, the answer is
 507 `quota`. Deletes always pass. An owner can then make room (`POST admin/free-space`): deleted places, all older
 versions, and the photos that only they name go for good.
 
 ## Database tables
-Each object has its own SQLite database. The statements are `TABLES_SQL` (a trip) and `REGISTRY_SQL` in `lib/tables.js`.
-They are migration 1; the tables below also have the columns that later ones added. A change of the tables is a new entry in `worker/trip/migrations.js`, or in `worker/registry.js`,
+Each object has its own SQLite database. The statements are `TABLES_SQL` (a trip) and `REGISTRY_SQL` in `lib/tables.ts`.
+They are migration 1; the tables below also have the columns that later ones added. A change of the tables is a new entry in `worker/trip/migrations.ts`, or in `worker/registry.ts`,
 never a change of an old one, because sites that are online have already run it. An object brings itself up to date on
 its first request.
 
@@ -617,7 +617,7 @@ All are stored as text.
 | `erasing` | time | Set just before the trip is erased for good. From then on it can't be brought back |
 | `seq` | number | The last change of a document. Uploads and sign-ins don't count |
 | `bytes` | number | What the trip holds, for `LIMITS.tripBytes` |
-| `importing` | JSON: `{key, seq, last, mark, moved, photos, again?, before?}` | From an import's `begin` to its `finish` or `cancel`. `key` is the archive's fingerprint; the rest is what cancelling needs (`Running` in `worker/routes/import.js`) |
+| `importing` | JSON: `{key, seq, last, mark, moved, photos, again?, before?}` | From an import's `begin` to its `finish` or `cancel`. `key` is the archive's fingerprint; the rest is what cancelling needs (`Running` in `worker/routes/import.ts`) |
 | `imported` | JSON: `{key, at, result}` | The last import that finished. Lets the same file be recognised |
 | `was:<col>/<id>` | JSON: a row of `docs` | A document that a running import replaced, such as the settings. Goes with `finish` or `cancel` |
 | `import_token` | JSON: `{hash, person, until, used?}` | The script's token. Goes when an owner cancels the import, or signs everyone out; otherwise in the daily clean-up after `until` |

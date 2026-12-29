@@ -1,7 +1,7 @@
 // One file of the map (a tile, letters, icons): from this phone's saved copy, else from the map host. And what this phone
 // has saved: one cache per trip, with a note in it of what it holds. The names and the note stay as they are, or a map
 // that somebody saved would no longer be found.
-import type { Bounds } from "../../../lib/geo.js";
+import type { Bounds } from "../../../lib/geo.ts";
 import { tileSeen } from "./offlinePlan";
 import { PROVIDER, TILE_JSON, fileUrl } from "./provider";
 

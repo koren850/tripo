@@ -4,7 +4,7 @@ import { noteLeaving } from "../../data/here";
 import { memory } from "../../data/memory";
 import { useApp } from "../../data/store";
 import { tn, useT } from "../../i18n";
-import { CODE } from "../../../../lib/schema.js";
+import { CODE } from "../../../../lib/schema.ts";
 import { holdDraft } from "../../lib/editing";
 import { peopleApi, type Me } from "./api";
 import { useFocusBack } from "./focus";

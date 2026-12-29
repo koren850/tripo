@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Turn a backup of an old trip (one Cloudflare Pages project with its own D1 database) into the archive the new version
-// imports (lib/archive.js):
+// imports (lib/archive.ts):
 //   node scripts/legacy-export.mjs <backup folder> <out.zip> [owner's name]
 // The folder holds the raw rows of the old tables as JSON lists, docs.json, activity.json, people.json and
 // blobs.json ({id, type, created_at, n, sha256}), and each photo as blobs/<id>.
@@ -11,8 +11,8 @@ import { createHash } from "node:crypto";
 import { closeSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addTexts, cleanDoc, imageType, zipTo, ARCHIVED } from "../lib/archive.js";
-import { BLOB_ID, PERSON_ID, REMOVED_FIELDS } from "../lib/schema.js";
+import { addTexts, cleanDoc, imageType, zipTo, ARCHIVED } from "../lib/archive.ts";
+import { BLOB_ID, PERSON_ID, REMOVED_FIELDS } from "../lib/schema.ts";
 
 const ROLE = { owner: "owner", editor: "editor", viewer: "viewer", claude: "assistant" };
 const LISTS = ["for", "guests"]; // people by name, in the old version

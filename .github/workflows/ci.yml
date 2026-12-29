@@ -76,7 +76,7 @@ jobs:
     name: App tests ${{ matrix.part }} of 3
     needs: [repo, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30 # a part takes 12 to 19, and more on a day when the browsers are slow to come
     strategy:
       fail-fast: false
       matrix:

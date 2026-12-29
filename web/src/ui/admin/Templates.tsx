@@ -1,7 +1,7 @@
 // The category editor's first section: take the categories, filters and ideas of a ready-made template.
 import { useEffect, useRef } from "react";
-import { PRESETS } from "../../../../lib/presets.js";
-import { tripCategories } from "../../../../lib/shared.js";
+import { PRESETS } from "../../../../lib/presets.ts";
+import { tripCategories } from "../../../../lib/shared.ts";
 import { rawTripConfig } from "../../data/sync";
 import { useT } from "../../i18n";
 import type { Place } from "../../lib/places";

@@ -3,8 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { applyPatch } from "../../lib/merge.js";
-import { checkWrite } from "../../lib/schema.js";
+import { applyPatch } from "../../lib/merge.ts";
+import { checkWrite } from "../../lib/schema.ts";
 
 // The app's imports have no file extension (Vite finds them).
 registerHooks({

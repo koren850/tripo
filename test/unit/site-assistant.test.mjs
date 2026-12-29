@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SITE, install } from "./two-objects.mjs";
-const { checkTripConfig } = await import("../../lib/shared.js");
+const { checkTripConfig } = await import("../../lib/shared.ts");
 
 /* ---------- the place search ---------- */
 const spot = (name, lat, lng, more = {}) => ({
@@ -229,7 +229,7 @@ test("only its own trips, unless the host says otherwise; the trip's people see 
     { trip: "porto-2027", name: "Porto", address: `${SITE}/porto-2027/` },
   ]);
   assert.ok(!(await call("list_places", { trip: "porto-2027" })).error);
-  const { listPeople, removePerson, renewAssistant, restorePerson } = await import("../../worker/trip/people.js");
+  const { listPeople, removePerson, renewAssistant, restorePerson } = await import("../../worker/trip/people.ts");
   const list = () => /** @type {any[]} */ (listPeople(db("porto-2027"), true, Date.now()));
   const inTrip = list().find((p) => p.role === "assistant");
   assert.deepEqual([inTrip.name, inTrip.site, inTrip.connected, !!inTrip.last_used], ["Claude", true, true, true]);
@@ -274,7 +274,7 @@ test("a trip that takes no changes: a new assistant doesn't get in, not even to 
 
 test("a pile of searches is refused at once, and leaves nothing in the queue", async (t) => {
   // a copy of its own, with a queue of its own, and a clock that this test moves
-  const { findPlaces } = await import(`../../worker/find.js?${"queue"}`);
+  const { findPlaces } = await import(`../../worker/find.ts?${"queue"}`);
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
   asked = [];
   const all = Array.from({ length: 200 }, () => findPlaces("Far Away Bar"));
@@ -294,7 +294,7 @@ test("a pile of searches is refused at once, and leaves nothing in the queue", a
 test("a trip that has a Claude already: the second one gets a number", async () => {
   const { site, call, db } = await start({ all_trips: true });
   await site.make("request-1", { slug: "porto-2027" });
-  const { addPerson } = await import("../../worker/trip/people.js");
+  const { addPerson } = await import("../../worker/trip/people.ts");
   const by = { id: "o", name: "Anna" };
   addPerson(db("porto-2027"), { by, now: 1, name: "Claude", role: "assistant", tokenHash: "h" });
   await call("list_places", { trip: "porto-2027" });
@@ -326,7 +326,7 @@ test("an address that was renewed or removed ends at once, also in the middle of
 
 test("the setup secret ends every address, as the page says", async () => {
   const { site, post } = await start();
-  const { endAssistants } = await import("../../worker/host/assistants.js");
+  const { endAssistants } = await import("../../worker/host/assistants.ts");
   endAssistants(site.reg);
   assert.equal((await post({ jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
 });
@@ -345,7 +345,7 @@ test("what the host can make: a name, at most five, no two alike", async () => {
 
 test("the list of tools: every one of a trip, with the trip it is for, and nothing of a certain trip", async () => {
   const { rpc } = await start();
-  const { TOOLS } = await import("../../worker/mcp/server.js");
+  const { TOOLS } = await import("../../worker/mcp/server.ts");
   const { tools } = await rpc("tools/list");
   assert.deepEqual(
     tools.map((tool) => tool.name),

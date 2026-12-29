@@ -1,6 +1,6 @@
 // What leads out of a place: its links, its page in Google Maps, and the addresses of its photos.
 import { t, tn } from "../i18n";
-import { wholeText } from "../../../lib/schema.js";
+import { wholeText } from "../../../lib/schema.ts";
 import { tooFarToWalk } from "./distance";
 import type { Place } from "./places";
 import { TRIP } from "./trip";

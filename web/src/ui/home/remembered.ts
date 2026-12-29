@@ -45,7 +45,7 @@ function localHost() {
   }
 }
 
-/** The page came from the server with the words for strangers (worker/home-page.js): then this browser has no sign-in of
+/** The page came from the server with the words for strangers (worker/home-page.ts): then this browser has no sign-in of
  *  this site at all. True until the app's first render takes their place. */
 export const isStranger = () => !!document.getElementById("before-app");
 

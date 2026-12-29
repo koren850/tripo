@@ -1,13 +1,13 @@
-// A whole trip out of the browser and into it: the zip file of lib/archive.js, a copy of a trip as the start of another,
+// A whole trip out of the browser and into it: the zip file of lib/archive.ts, a copy of a trip as the start of another,
 // and giving someone a file. The reading and writing of zips loads only when it is needed.
-import type { Archive, ArchivedDoc, ImportResult } from "../../../lib/archive.js";
+import type { Archive, ArchivedDoc, ImportResult } from "../../../lib/archive.ts";
 import { t } from "../i18n";
 import { photoIdOf } from "../lib/links";
 import { localWithout } from "../lib/trip";
 
-const lib = () => import("../../../lib/archive.js");
+const lib = () => import("../../../lib/archive.ts");
 type Progress = (p: { done: number; total: number }) => void;
-/** A request of one trip's API, as this device. No answer in three minutes counts as lost, and lib/archive.js asks again. */
+/** A request of one trip's API, as this device. No answer in three minutes counts as lost, and lib/archive.ts asks again. */
 const requestOf =
   (tripId: string) =>
   (path: string, init: RequestInit = {}) =>
@@ -21,7 +21,7 @@ const requestOf =
 /** For an owner whose passkey was just checked, else the error "passkey_needed" (ui/people/sure.tsx asks for it). */
 export const exportTrip = async (tripId: string, onProgress?: Progress) =>
   (await lib()).exportTrip(requestOf(tripId), { onProgress });
-/** Open an exported file (openArchive in lib/archive.js, loaded when it is first needed). */
+/** Open an exported file (openArchive in lib/archive.ts, loaded when it is first needed). */
 export const openArchive = async (file: Blob) => (await lib()).openArchive(file);
 /** Into an empty trip, by its owner. It can be run again after it stopped anywhere, and goes on from there. */
 export const importTrip = async (tripId: string, archive: Archive, onProgress?: Progress): Promise<ImportResult> =>

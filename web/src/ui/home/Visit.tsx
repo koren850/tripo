@@ -1,5 +1,5 @@
 // A trip that the host isn't in: opening it all the same, and joining it. Opening shows the host to nobody; whoever joins is
-// one of its people like the others. The server's side: worker/host/visits.js.
+// one of its people like the others. The server's side: worker/host/visits.ts.
 import { useEffect, useRef, useState } from "react";
 import { myTrips, remember } from "../../data/here";
 import { lang, t as tt, useT } from "../../i18n";

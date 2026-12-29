@@ -147,7 +147,7 @@ export async function startSite(port) {
 /** Make a trip and bring an archive into it, the way the app does it. */
 async function addTrip(site, host, body, archive) {
   const { newTrip } = await import("../../test/api/helpers.mjs");
-  const { importTrip, openArchive } = await import("../../lib/archive.js");
+  const { importTrip, openArchive } = await import("../../lib/archive.ts");
   const trip = await newTrip(host, body);
   await importTrip(
     (path, init = {}) =>

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { softPasskey } from "./auth-helpers.mjs";
 import { memoryStorage } from "./workers-stub.mjs";
-const { Registry } = await import("../../worker/registry.js");
-const { Trip } = await import("../../worker/trip/object.js");
-const { sha256 } = await import("../../worker/tokens.js");
+const { Registry } = await import("../../worker/registry.ts");
+const { Trip } = await import("../../worker/trip/object.ts");
+const { sha256 } = await import("../../worker/tokens.ts");
 
 const SECRET = "x".repeat(24);
 const SITE = "https://trips.example";

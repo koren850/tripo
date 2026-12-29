@@ -1,6 +1,6 @@
 // What people wrote (notes, tips, the trip info), as they wrote it: line by line, with its web addresses and phone numbers as
-// links (lib/text-links.js finds them). Never as HTML.
-import { linesOf, linkParts } from "../../../../lib/text-links.js";
+// links (lib/text-links.ts finds them). Never as HTML.
+import { linesOf, linkParts } from "../../../../lib/text-links.ts";
 
 /** One line. */
 export const Linked = ({ line }: { line: string }) => (

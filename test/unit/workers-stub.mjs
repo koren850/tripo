@@ -2,7 +2,7 @@
 // then load those files with await import(…).
 import { registerHooks } from "node:module";
 import { DatabaseSync } from "node:sqlite";
-import { sqliteDb } from "../../worker/trip/db.js";
+import { sqliteDb } from "../../worker/trip/db.ts";
 
 registerHooks({
   resolve: (name, ctx, next) =>

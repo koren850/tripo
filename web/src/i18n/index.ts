@@ -8,7 +8,7 @@ import { useApp } from "../data/store";
 import { HERE, local } from "../data/here";
 import { own } from "../lib/own";
 import { hasPack, newPack, savedPack } from "./packs";
-import { TR_FIELDS, isLangCode, isRtl, ownName } from "../../../lib/shared.js";
+import { TR_FIELDS, isLangCode, isRtl, ownName } from "../../../lib/shared.ts";
 export { ownName };
 
 /** "en", a language this trip has, or one that comes with the app: two letters, some with a region ("pt-BR"). */
