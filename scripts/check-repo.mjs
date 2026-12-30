@@ -219,6 +219,28 @@ const IMAGES = new Set([
   "docs/shots/offline.webp 773aeede2ae5b04d1f9ba2bbc80aaa6060385867",
   "docs/shots/tour-still.webp a48600873d6257aa2c1de5a048853fd5aa59e1e7",
   "docs/shots/tour.mp4 c0260aeaa5894c5f48f9864986bc15ac9ccbc708",
+  // 30 December 2026: with the words the app has now
+  "docs/shots/add-place-still.webp 939f781386c5400120625e17adb750df6cd3bef6",
+  "docs/shots/add-place.webp 7ee4722166c84642d70f13feea1ec419af68efb3",
+  "docs/shots/admin-phone.webp 207d405603033869d7cb65669f10c3df30692f8a",
+  "docs/shots/claude-still.webp 88563956664435b027a56997926643b17973953b",
+  "docs/shots/claude.webp da30871cf89bfb12e66a0a0086ce200ef60537e7",
+  "docs/shots/code-phone.webp 1076fcd3ca758aa162a01a03b88abccaeeda7828",
+  "docs/shots/day-phone.webp 9a73336bf1145b5490f995f8661f9354b4c5f58a",
+  "docs/shots/filters-phone.webp 577ffeb87fe367ad77da35c2132d701d34c1c51c",
+  "docs/shots/hike-phone.webp 3bd64a0f9104131414235021153b57c7deb6332f",
+  "docs/shots/hike-place.webp b0509d17858dd6c1ae46feca38668f6def9983f6",
+  "docs/shots/home-phone.webp a0e32bdef6adad80ace783e56162a3d94fe2f7d0",
+  "docs/shots/invite-still.webp 6b76c0f9140c4212afa16f892a3203156643599b",
+  "docs/shots/invite.webp a047ba4294a005cfbdaddf41e6d1346a60da776d",
+  "docs/shots/list-phone.webp c063c401eb1de42ba16221731bf0f6c9323b4300",
+  "docs/shots/meet-phone.webp 24b70ac630534c5a925c85abc6f3bae5de65af79",
+  "docs/shots/place-phone.webp b769f00b3bfafdd9d5ef6337419592f247b61f3d",
+  "docs/shots/restore-still.webp b6d6a31acb1856b9005db26cc2f22b4b76d83f0c",
+  "docs/shots/restore.webp 2ed89f0ba6397090d249d9989380c4220d43d440",
+  "docs/shots/settings-phone.webp a692e548ae30c7fc818d4e730043fc95c6a70da3",
+  "static/shot-list.webp 18908c44292164e1f10f14e77d7f229c297fa230",
+  "static/shot-place.webp e037c75298fd4a8eb4f3dc509c330ce5c75aad5a",
 ]);
 const MAX_DOCS_MB = 9;
 const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?|ico|svg|mp4|m4v|mov|webm)$/i;

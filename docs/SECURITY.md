@@ -16,7 +16,10 @@ outside services see what: [PRIVACY.md](../PRIVACY.md). The exact rules: [CONTRA
 - **Owners and the host need a passkey:** WebAuthn, with fingerprint, face or PIN. Until it exists, an owner can only
   look. It is asked for again, at most five minutes old, before: deleting a trip, an export, making or removing an
   owner, a new invitation for an owner, removing a person, giving someone more rights, making an assistant's address,
-  making an import key, adding or removing a passkey, signing everyone out, making room.
+  making an import key, adding or removing a passkey, signing everyone out, making room, archiving the trip or making it active again.
+  Adding people who can edit, and a link for a group, does not ask again: it is an owner's daily work, and nobody becomes an owner by it.
+- **After a passkey is removed,** that owner's other devices stay signed in, but can only look until a passkey is checked there. To sign
+  them out: **People** → the person → **Sign out** beside each.
 - **Devices:** 3 per person (1 to 5). The owner sees them and can sign any of them out, which takes effect at once.
 - **Assistants:** they have an address of their own that only works for the connector. They can never manage people, passkeys
   or invitations, or delete a trip. Deleting places and changing settings are off until the owner allows them.

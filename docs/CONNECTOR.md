@@ -123,7 +123,7 @@ Commons is asked for author and licence, for another host the caller must send t
 
 ## Adding a tool
 1. Write it in a file of `worker/mcp/tools/`: `kind`, `description`, `inputSchema` and `run`. The type is `Tool` in
-   `worker/mcp/common.ts`.
+   `worker/mcp/common.ts`. A new file has to be added to `TOOLS` in `worker/mcp/server.ts`.
 2. Write documents with `writeAndTell()` from `common.ts`, never directly: then the store decides whether the assistant
    may, and phones hear of it. `writeAnswer()` makes the answer, also when the write was refused.
 3. After a wait (a download), call `stillHere`: the owner may have removed the assistant meanwhile.

@@ -113,7 +113,7 @@ the passkey was checked in the last five minutes.
 | `POST restore` | who may write that document | `restore` | `{entry}`, the `id` of a row of the history: writes the version in that row again. 404 when the row has none (`restorable: false`). For a deleted place: an owner, or an editor who added and deleted it |
 | `GET undo?hours&who` | owner | `undo` | What [undoing many changes](CONTRACTS.md#undoing-many-changes) would do: those of the last `hours` (1 to 720) by the person `who`, or without it by everyone. [The answer](#answers) |
 | `POST undo` | owner | `undo` | `{who?, after, to}`, as `GET undo` gave them: does it, all or nothing. What was changed after `to` stays |
-| `GET activity?limit&before&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row. `doc`: one document. `kind`: `places`, `deleted` (without comments), `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only. [A row](#answers) |
+| `GET activity?limit&before&after&who&doc&kind&q&imports` | everyone | `activity` | The history, newest first. `limit` 1 to 500, normally 100. `before`: older than this row; `after`: newer. `doc`: one document. `kind`: `places`, `deleted` (without comments), `settings` or `access`. `q`: search, up to 100 characters. `imports=1` also brings the rows of an import. Rows about people and sign-ins: owners only. [A row](#answers) |
 
 For `PUT`, `PATCH` and `DELETE`:
 - `:col` is `trip`, `places`, `marks` or `comments`. Pins and languages have routes of their own.

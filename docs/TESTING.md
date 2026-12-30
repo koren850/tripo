@@ -9,6 +9,8 @@ npm test                          # unit tests, and random stories of phones (te
 test/api.sh                       # the server: every route, sign-in, trips kept apart, import, the connector, the demo
 test/local.sh                     # the app in a real browser
 test/local.sh e2e drawer          # only these
+node --test test/unit/docs.test.mjs                        # one file of unit tests
+node --test --test-name-pattern="every button" test/unit/docs.test.mjs    # one test in it
 TEST_JOBS=3 test/local.sh         # three at a time; what fails runs once more, alone
 TEST_BROWSER=webkit test/local.sh webkit    # the main flows in Safari's engine
 ```
@@ -21,7 +23,7 @@ and none asks the real map or search service. A new file in `test/` or `test/api
 
 | Setting | For | What |
 |---|---|---|
-| `TEST_PORT` | both | The server's port, normally 8788. The one above it by 1,000 is used too |
+| `TEST_PORT` | both | The server's port, normally 8788. Those above it by 1,000 and 2,000 are used too |
 | `SKIP_BUILD=1` | both | Use `dist/` as it is |
 | `TEST_RESULTS=<folder>` | both | Keep the server's log when something fails; from the app's tests also a picture and a log of every open page |
 | `TEST_JOBS` | `test/local.sh` | How many run at a time |
@@ -99,6 +101,12 @@ one is at the top of its file.
 | `fixing` | Putting things right: what needs the owner, undoing all that one person did, archiving one's own trip; the admin finds a person and what happened over several trips. `SHOTS=<folder>` keeps pictures. |
 | `photo-blob`, `meet` | Photos are served as images; "Meet here". |
 | `templates` | Templates, the category editor, place fields and field filters, dated stays, the topo switch. |
+| `easier` | Less to do for the same: opening on today, a name typed once, **Add another place**, Save in reach, the short form for a stay. |
+| `booking` | A booked place that moves to another day: the app asks whether the booking still holds. |
+| `underway` | On the trip: a place ticked off too early, a filter that finds nothing on the open day, what sharing a place tells an outsider, to-dos in the trip info. |
+| `reach` | For who enlarges everything, uses one finger for the map, or hears the page. |
+| `own-language` | The app in one's own language in a trip that has only English. |
+| `site-assistant` | Connecting Claude on the Admin page. |
 | `edit` | Two phones edit one place: a save sends only what was changed in the form. The day, time and booking reference of a place. |
 | `add` | Adding a place by search, link, "I'm here" or "Pick on the map", also offline; drafts; stay dates; importing a file and undoing it. |
 | `saving` | What Save says and keeps: "Saved" and "Saved on this device", a phone that can't store anything, a place deleted under its open form, links that lead to no map, the folded fields, where an import is opened. |

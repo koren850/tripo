@@ -17,9 +17,11 @@ export const SHOWN_SITE = "tripopotamus.example.workers.dev";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The pictures are made at any hour, but show an early afternoon: the trip gets the time zone where it is that now. */
+/** The pictures are made at any hour, but show an early afternoon, or the HOUR one asks for: the trip gets the time zone
+ *  where it is that now. */
 function afternoon() {
-  const ahead = 14 - new Date().getUTCHours(); // -9 to 14, and never another date
+  const hour = Number(process.env.HOUR) || 14;
+  const ahead = Math.max(-12, hour - new Date().getUTCHours()); // -12 to 14, and never another date
   return ahead ? `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}` : "Etc/GMT"; // (these names count the other way round)
 }
 
