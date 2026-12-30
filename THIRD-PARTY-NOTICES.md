@@ -34,8 +34,8 @@ What `npm ci --omit=dev` installs. Not all of it ends up in what is delivered: t
 
 | Package | Version | Licence |
 |---|---|---|
-| [@fontsource/bricolage-grotesque](https://github.com/fontsource/font-files) | 5.3.0 | OFL-1.1 |
-| [@fontsource/inter](https://github.com/fontsource/font-files) | 5.3.0 | OFL-1.1 |
+| [@fontsource/bricolage-grotesque](https://github.com/fontsource/font-files) | 5.3.2 | OFL-1.1 |
+| [@fontsource/inter](https://github.com/fontsource/font-files) | 5.3.2 | OFL-1.1 |
 | [@hexagon/base64](https://github.com/hexagon/base64) | 1.1.28 | MIT |
 | [@levischuck/tiny-cbor](https://github.com/LeviSchuck/tiny-cbor) | 0.2.13 | MIT |
 | [@mapbox/jsonlint-lines-primitives](https://github.com/mapbox/jsonlint) | 2.0.3 | MIT |
@@ -65,7 +65,7 @@ What `npm ci --omit=dev` installs. Not all of it ends up in what is delivered: t
 | [@peculiar/x509](https://github.com/PeculiarVentures/x509) | 2.2.0 | MIT |
 | [@simplewebauthn/server](https://github.com/MasterKale/SimpleWebAuthn) | 14.2.1 | MIT |
 | [@types/geojson](https://github.com/DefinitelyTyped/DefinitelyTyped) | 7946.0.16 | MIT |
-| [@types/leaflet](https://github.com/DefinitelyTyped/DefinitelyTyped) | 1.9.22 | MIT |
+| [@types/leaflet](https://github.com/DefinitelyTyped/DefinitelyTyped) | 1.9.23 | MIT |
 | [asn1js](https://github.com/PeculiarVentures/ASN1.js) | 3.1.0 | BSD-3-Clause |
 | [bidi-js](https://github.com/lojjic/bidi-js) | 1.1.0 | MIT |
 | [earcut](https://github.com/mapbox/earcut) | 3.3.0 | ISC |
