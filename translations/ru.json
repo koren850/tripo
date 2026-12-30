@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "Кому это понравится?",
   "You’re not on the list for this stay.": "Вас нет в списке этого жилья.",
   "recommended": "советуют",
-  "“{button}”: marked by {name}": "«{button}» — кто отметил: {name}"
+  "“{button}”: marked by {name}": "«{button}» — кто отметил: {name}",
+  "Check the booking": "Проверьте бронь",
+  "Choose a person…": "Выберите человека…",
+  "Comment sent": "Комментарий отправлен",
+  "Go on as {name}": "Продолжить как {name}",
+  "Is the booking still right?": "Бронь ещё верна?",
+  "It was booked for: {when}": "Было забронировано на: {when}",
+  "No, not booked any more": "Нет, брони больше нет",
+  "Not booked any more": "Брони больше нет",
+  "Now in the plan: {when}": "Теперь в плане: {when}",
+  "Now it isn’t in the plan any more.": "Теперь этого нет в плане.",
+  "This undoes what everybody did, also what was meant.": "Это отменит изменения всех, в том числе нужные.",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "То, что за это время добавили и снова удалили, не учитывается: верните это из его строки в истории.",
+  "What you change now stands in the history as done by the site’s admin.": "То, что вы измените сейчас, будет записано в истории как сделанное администратором сайта.",
+  "Yes, it’s right": "Да, всё верно"
  }
 }

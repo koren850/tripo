@@ -74,6 +74,7 @@ test("a full place passes as sent", () => {
     day: "2027-04-11",
     time: "19:30",
     bookedAt: 1_800_000_000_000,
+    bookedFor: "2027-04-11 19:30",
     bookRef: "R1",
     order: 3,
     srcLang: "en",

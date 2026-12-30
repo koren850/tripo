@@ -110,7 +110,8 @@ Someone who left is not shown, and a list that is sent never removes them.
   text](CONTRACTS.md#two-people-change-the-same-text) has changed since, the write is refused.
 - `upsert_places` saves or refuses each place on its own, and always says what happened to each. Without an `id`, one is
   made from the name (in other alphabets from the name and the spot), the same each time. So a call that is sent again
-  adds nothing twice.
+  adds nothing twice. Each place counts as a change of its own towards [what an assistant may do in a
+  day](CONTRACTS.md#limits).
 - A filter with a value that can't be right is refused, never ignored: otherwise the assistant would think it had seen
   everything. An argument the tool doesn't know is ignored, and the answer says so.
 - `update_trip_brief {append}` keeps every translation. A language that `tr` leaves out gets the added line in English.

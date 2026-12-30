@@ -2,6 +2,7 @@
 //   limits.ts        sizes, times and numbers; the errors
 //   ids.ts           what documents, people, photos, tokens and page addresses are called
 //   place-fields.ts  what a place can hold
+//   booking.ts        what a booking is for, when its place moves to another day
 //   check-doc.ts     what every other document can hold; a write, checked from end to end; two edits of the same text
 //   permissions.ts   roles, and who may write what
 //   tables.ts        the database

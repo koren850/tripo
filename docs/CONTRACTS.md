@@ -149,6 +149,7 @@ The table is `PLACE_FIELDS` in `lib/place-fields.ts`. The checks and the connect
 | `day` | date | The day it is planned for |
 | `time` | time | The time it is planned for |
 | `bookedAt` | whole number, 0 to 100,000,000,000,000 | When it was booked (ms) |
+| `bookedFor` | text, 40 | The day, and the time, that the booking is for. [Noted by the store](#a-booked-place-that-moves) |
 | `bookRef` | text, 100 | The booking's reference |
 | `order` | number, -1,000,000,000,000,000 to 1,000,000,000,000,000 | When it was added (ms). Decides which stay comes first when nothing else does |
 | `srcLang` | language code | The language its texts are written in. Without it: English |
@@ -161,6 +162,11 @@ The table is `PLACE_FIELDS` in `lib/place-fields.ts`. The checks and the connect
 ```
 A day that is left out is unknown. An empty list is closed. An end before its start is after midnight. `"24:00"` is
 allowed as an end.
+
+### A booked place that moves
+The store notes in `bookedFor` which day and time a place was planned for when `booked`
+was switched on, and keeps that when the place moves. If the two differ, the app asks whether the booking is still right, and
+the place says *Check the booking* instead of *Booked*. Sending `booked: true` again answers yes. The rules are in `lib/booking.ts`.
 
 ## Settings
 The document `trip/config`. `checkTripConfig` in `lib/trip-config.ts` checks every value, and its error says what is allowed.
@@ -437,6 +443,11 @@ The host isn't in the trips of the site, but can get into each of them. There ar
 - **Joining** (`POST /api/trips/:id/join-link`) adds one more owner with an invitation, like any other. Everybody sees the
   name in the list of people, the history says that the host gave access, and nobody loses theirs.
 
+A host who is in the trip as somebody other than an owner keeps the host's tools: the visit with `{manage: true}` turns
+the session of that device into a visit, and remembers whose it was (`was` in `me`). It is that person's again, with the
+rights they have by then, when the host presses *Go on as …* (`DELETE me/visit`), or when the visit ends in another way.
+If an owner signed that person out or removed them meanwhile, the device is signed out.
+
 A visit has the host's own passkey check, so "asked for again" works as for an owner: the app shows the passkey to the
 site, then visits once more. It ends `HOST_VISIT_MS` after it was last opened, and in every trip and on every device when
 the host signs out, signs another of their devices out, removes a passkey, or makes one with the setup secret. During a visit there is no code for another
@@ -556,7 +567,7 @@ In `lib/limits.ts` unless another file is named.
 | `TRASH_DAYS` (`worker/trip/object.ts`) | 30 days | How long a deleted trip can be brought back |
 | `HOURS` (`worker/routes/meet.ts`) | 1 to 12, normally 3 | Hours a pin stays |
 | `RATES.device` (`worker/trip/rates.ts`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
-| `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant |
+| `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant. `upsert_places` counts each place it is sent |
 | `NEW_TRIPS` (`worker/mcp/tools/create.ts`) | 30 a day | Trips that one assistant of the site may make |
 | `MAX_ASSISTANTS` (`worker/host/assistants.ts`) | 5 | Assistants of the site |
 | `RATES.search` (the same) | 60 a minute, 1,000 a day | Requests for the history with `q`, `who` or `kind`, because each may read all of it |

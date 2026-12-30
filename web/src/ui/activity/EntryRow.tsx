@@ -102,7 +102,7 @@ function changeOf(
   { nameNow, cats }: { nameNow: Authors["nameNow"]; cats: (string | undefined)[] },
 ) {
   if (key === "tr" || key === "credits") return tt("updated"); // too long to show
-  if (["lat", "lng", "confidence", "sources", "bookedAt"].includes(key)) return tt("updated"); // (what says nothing to anyone)
+  if (["lat", "lng", "confidence", "sources", "bookedAt", "bookedFor"].includes(key)) return tt("updated"); // (what says nothing to anyone)
   if (key === "img" || key === "imgs") return photosSaid(was, is);
   const holdsPeople = key === "for" || key === "guests"; // (their ids become names in valueOf)
   const inWords = (value: unknown, cat?: string) => wordOf(key, value, cat) ?? readable(value);

@@ -1,6 +1,7 @@
 // From the documents in memory to the screens: publish() lays the waiting edits over what the server has said and puts the
 // result into the store (store.ts). Structurally shared: a place that didn't change keeps its object, so nothing that
 // shows it renders again.
+import { noteBooking } from "../../../lib/booking.ts";
 import { applyPatch, type Patch } from "../../../lib/merge.ts";
 import { parseCommentId } from "../../../lib/schema.ts";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
@@ -140,7 +141,10 @@ function applyToPlaces(op: Op, places: Map<string, Place>) {
   else if (op.kind !== "patch") places.set(op.id, op.body as Place);
   else {
     const place = places.get(op.id);
-    if (place) places.set(op.id, applyPatch(place, op.body as Patch));
+    if (!place) return;
+    const next = { ...applyPatch(place, op.body as Patch) };
+    noteBooking(place, op.body!, next); // (as the server will)
+    places.set(op.id, next);
   }
 }
 

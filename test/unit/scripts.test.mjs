@@ -473,6 +473,68 @@ test("npm run update: a copy made before its version was released gets everythin
     }
   }
 });
+test("npm run update: the number of the newest release says nothing alone: a copy from before it gets the rest", () => {
+  const same = join(temp, "same-number");
+  mkdirSync(same);
+  git(same, "init", "-qb", "main");
+  put(same, { "package.json": pkg("2.0.0"), "app.txt": LINES });
+  commit(same, "work");
+  const early = git(same, "rev-parse", "HEAD");
+  put(same, { "app.txt": LINES.replace("one", "ONE") });
+  commit(same, "the last work on 2.0.0");
+  git(same, "tag", "v2.0.0");
+  for (const history of [true, false])
+    for (const start of [early, "v2.0.0"]) {
+      const dir = join(temp, `same-${history}-${start.slice(0, 6)}`);
+      git(temp, "clone", "-q", same, dir);
+      git(dir, "reset", "-q", "--hard", start);
+      git(dir, "tag", "-d", "v2.0.0");
+      if (!history) {
+        rmSync(join(dir, ".git"), { recursive: true });
+        git(dir, "init", "-qb", "main");
+        commit(dir, "Initial commit");
+      }
+      const run = () =>
+        spawnSync(process.execPath, [script("update.mjs")], {
+          encoding: "utf8",
+          env: { ...env, UPDATE_DIR: dir, UPSTREAM: same },
+        });
+      const r = run();
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, start === early ? /Updated to v2\.0\.0, which is newer/ : /That is the newest/);
+      assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE"));
+      assert.match(run().stdout, /That is the newest/, "and the second time there is nothing more");
+    }
+});
+test("npm run update: the Deploy button's copy, with the site's own name in its first commit", () => {
+  const project = join(temp, "button");
+  mkdirSync(project);
+  git(project, "init", "-qb", "main");
+  const config = (name, more = "") => `{\n  "name": "${name}",\n  "a": 1,\n  "b": 2,\n  "c": 3${more}\n}\n`;
+  put(project, { "package.json": pkg("2.0.0"), "app.txt": LINES, "wrangler.jsonc": config("tripopotamus") });
+  commit(project, "work");
+  put(project, { "wrangler.jsonc": config("tripopotamus", ',\n  "d": 4') });
+  commit(project, "a setting");
+  put(project, { "package.json": pkg("2.0.1"), "app.txt": LINES.replace("one", "ONE") });
+  commit(project, "2.0.1");
+  git(project, "tag", "v2.0.1");
+  const dir = join(temp, "from-button");
+  mkdirSync(dir);
+  git(dir, "init", "-qb", "main");
+  put(dir, { "package.json": pkg("2.0.0"), "app.txt": LINES, "wrangler.jsonc": config("our-trips") });
+  commit(dir, "Initial commit");
+  const r = spawnSync(process.execPath, [script("update.mjs")], {
+    encoding: "utf8",
+    env: { ...env, UPDATE_DIR: dir, UPSTREAM: project },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE"));
+  assert.equal(
+    text(dir, "wrangler.jsonc"),
+    config("our-trips", ',\n  "d": 4'),
+    "its name stays, the new setting comes",
+  );
+});
 test("npm run update saves the name that npm run setup wrote, and nothing else that is not in git", () => {
   const dir = copy("site-name", { history: true });
   put(dir, { "wrangler.jsonc": '{ "name": "tripopotamus" }\n' });

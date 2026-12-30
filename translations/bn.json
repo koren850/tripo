@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "কাদের ভালো লাগবে?",
   "You’re not on the list for this stay.": "এই থাকার জায়গার তালিকায় আপনি নেই।",
   "recommended": "সুপারিশ করা",
-  "“{button}”: marked by {name}": "“{button}”: {name} চিহ্ন দিয়েছেন"
+  "“{button}”: marked by {name}": "“{button}”: {name} চিহ্ন দিয়েছেন",
+  "Check the booking": "বুকিং দেখে নিন",
+  "Choose a person…": "একজনকে বেছে নিন…",
+  "Comment sent": "মন্তব্য পাঠানো হয়েছে",
+  "Go on as {name}": "{name} হিসেবে চালিয়ে যান",
+  "Is the booking still right?": "বুকিং কি এখনও ঠিক আছে?",
+  "It was booked for: {when}": "বুক করা হয়েছিল: {when}",
+  "No, not booked any more": "না, আর বুক করা নেই",
+  "Not booked any more": "আর বুক করা নেই",
+  "Now in the plan: {when}": "এখন পরিকল্পনায়: {when}",
+  "Now it isn’t in the plan any more.": "এটি এখন আর পরিকল্পনায় নেই।",
+  "This undoes what everybody did, also what was meant.": "এতে সবার করা পরিবর্তন ফিরে যায়, ইচ্ছা করে করা পরিবর্তনও।",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "এই সময়ের মধ্যে যা যোগ করে আবার মোছা হয়েছে, তা গোনা হয় না: ইতিহাসে তার লাইন থেকে ফিরিয়ে আনুন।",
+  "What you change now stands in the history as done by the site’s admin.": "এখন আপনি যা বদলাবেন, ইতিহাসে তা সাইটের অ্যাডমিনের কাজ হিসেবে থাকবে।",
+  "Yes, it’s right": "হ্যাঁ, ঠিক আছে"
  }
 }

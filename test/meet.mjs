@@ -123,6 +123,18 @@ ok(
   "a person's new pin replaces the old one",
   (await get(t, "meet", "anna")).data.lat === 38.712 && (await pins(A, 2)) && (await pins(B, 2)),
 );
+/* ---------- several at once ---------- */
+await A.api("POST", "meet", { lat: 38.712, lng: -9.137, note: "by the fountain" });
+ok("two pins take one line in the list, with who shared them", await B.says("#meetFold", "(2)"));
+ok("…which names both", /Anna/.test(await B.text("#meetFold")) && /You|Ben/.test(await B.text("#meetFold")));
+await B.toList();
+if (process.env.SHOTS) await B.p.screenshot({ path: `${process.env.SHOTS}/meet-folded.png` });
+ok("the notes are not shown yet", (await B.count(".meetbar .meetrow")) === 1);
+await B.click("#meetFold");
+ok("a press shows them all", await B.says(".meetbar", "by the fountain"));
+if (process.env.SHOTS) await B.p.screenshot({ path: `${process.env.SHOTS}/meet-open.png` });
+await B.click("#meetFold");
+ok("and another folds them again", await B.until(() => document.querySelectorAll(".meetbar .meetrow").length === 1));
 const row = (await A.api("GET", "activity?limit=10")).body.find((e) => e.col === "meet");
 ok(
   "the history says that a pin was shared, never where",

@@ -1,5 +1,6 @@
 // The host and the trips they are not in. Two ways, and it is the host who chooses:
 //   POST api/trips/:id/visit      look at a trip and manage it, without being one of its people. They don't see it.
+//                                 {manage: true}: also where this device is in the trip as somebody who isn't an owner.
 //   POST api/trips/:id/join-link  become one of its people, an owner whom everybody sees, with an invitation like anyone's.
 // A visit is a session in the trip's own object (openHostVisit in worker/trip/sessions.ts), so everything there is asked
 // and checked as for an owner. It ends by itself after some hours, and with the host's access: endVisits().
@@ -16,13 +17,17 @@ import { signInRequest } from "./sign-in.ts";
 
 /** For the host, with a checked passkey. */
 export const routes: HostRoutes = {
-  "POST api/trips/:id/visit": async (req, { registry, now, params: { id }, currentSession }) => {
+  "POST api/trips/:id/visit": async (req, { registry, now, params: { id }, body: { manage }, currentSession }) => {
     const trip = registry.trip(id);
     if (!trip) return refuse("not_found");
     const { token, hash } = await newToken(id);
     const passkeyAt = currentSession()?.passkey_at;
     if (!passkeyAt) return refuse("unauthorized");
-    const visit = await tripObject(registry.vars, id).hostVisit(signInRequest(req), { tokenHash: hash, passkeyAt });
+    const visit = await tripObject(registry.vars, id).hostVisit(signInRequest(req), {
+      tokenHash: hash,
+      passkeyAt,
+      manage: manage === true,
+    });
     if ("error" in visit) return answer(visit);
     if (!currentSession()) {
       // signed out as the host meanwhile, perhaps after that trip was asked to end its visits
@@ -30,11 +35,11 @@ export const routes: HostRoutes = {
       return refuse("unauthorized");
     }
     askAgain(registry.db, id);
-    const { as, isNew } = visit;
-    const result = { id, slug: trip.slug, as };
+    const { as, isNew, inPlace } = visit;
+    const result = { id, slug: trip.slug, as, ...(inPlace ? { inPlace } : {}) };
     if (!isNew) return answer(result);
     registry.log(now, "trip opened as the host", trip.name, id);
-    return answerWithCookie(result, setCookie(cookieName(id), token));
+    return inPlace ? answer(result) : answerWithCookie(result, setCookie(cookieName(id), token));
   },
 };
 /** Asks for the passkey again. */

@@ -135,12 +135,15 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
   for (const id of Object.keys(none)) if (!(now - none[id] < DAY)) delete none[id];
   // Never from an empty or old list: only what the server's own list has said today.
   if (places.length && useApp.getState().lastSync) await dropUnused(cache, have, places);
-  const todo = want.filter((id) => !have.has(id) && !none[id]);
-  if (!todo.length) return { got: 0, end: "all" };
+  const all = want.filter((id) => !have.has(id) && !none[id]);
+  if (!all.length) return { got: 0, end: "all" };
   if (!mayDownload()) return { got: 0, end: "no" };
   const { unpack } = await import("../../../lib/archive.ts");
   let got = 0;
   let end = "all" as End;
+  // All the small ones first, then the photos themselves: a small one can turn out to be the photo itself.
+  let todo = all.filter((id) => id.endsWith("-s"));
+  const rest = new Set(all.filter((id) => !id.endsWith("-s")));
   const worker = async () => {
     while (todo.length && end === "all" && !gone()) {
       const ids = todo.splice(0, pack);
@@ -155,13 +158,18 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
             continue;
           }
           if (gone()) return;
+          // One without a small version came whole: that is the photo itself, which needn't be fetched again.
+          const itself = head.id.slice(0, 32);
+          const names = head.whole && rest.has(itself) ? [head.id, itself] : [head.id];
           try {
-            await cache.put(url(head.id), new Response(bytes, { headers: { "content-type": head.type } }));
+            for (const name of names)
+              await cache.put(url(name), new Response(bytes, { headers: { "content-type": head.type } }));
           } catch {
             end = "full";
             return;
           }
           got++;
+          for (const name of names) rest.delete(name);
         }
         todo.unshift(...asked); // didn't fit in this answer: the next one
       } catch (e) {
@@ -173,6 +181,10 @@ async function savePhotos(): Promise<{ got: number; end: End }> {
     }
   };
   await Promise.all([worker(), worker()]);
+  if (end === "all") {
+    todo = [...rest];
+    await Promise.all([worker(), worker()]);
+  }
   if (!gone()) local.set("nophoto", JSON.stringify(none));
   return { got, end };
 }

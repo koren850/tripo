@@ -83,7 +83,7 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `PATCH /api/trips/:id` | host | `{status: "active"}` or `{status: "archived"}` → `{ok, status}`. `active` also brings back a deleted trip; 410 when it is being erased already |
 | `DELETE /api/trips/:id` | host, fresh | Deletes a trip. It can be brought back for 30 days |
 | `POST /api/trips/:id/owner-link` | host, fresh | `{person?}` → `{join, person: {id, name}, expires_at}`: an invitation for an owner who can't get in |
-| `POST /api/trips/:id/visit` | host | Opens a trip without joining it → `{id, slug, as}` and the session. `as` is `host`, or `person` when this device is in the trip already: then nothing changes. [The rules](CONTRACTS.md#the-host-in-a-trip) |
+| `POST /api/trips/:id/visit` | host | Opens a trip without joining it → `{id, slug, as}` and the session. `as` is `host`, or `person` when this device is in the trip already: then nothing changes. With `{manage: true}` it does, unless that person is an owner: `inPlace: true` says that the device is theirs again after the visit. [The rules](CONTRACTS.md#the-host-in-a-trip) |
 | `POST /api/trips/:id/join-link` | host, fresh | `{name, lang?}` → `{join, person: {id, name}, expires_at}`: the host joins the trip as one more owner, with this invitation. 409 `exists` for a name that is taken; 403 `read_only` in an archived trip |
 | `GET /api/assistants` | host | The [assistants of the site](CONNECTOR.md#the-connector-of-the-site) → `{assistants: [{id, name, created_at, last_used, all_trips, trips}]}`. `trips`: how many it made |
 | `POST /api/assistants` | host, fresh | `{name?, all_trips?}` → `{id, name, token}`, shown once. At most 5 (400 `invalid_argument`), each with a name of its own (409 `exists`) |
@@ -133,7 +133,7 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 |---|---|---|---|
 | `POST upload` | owner, editor | `media` | A form with the files `full` and, if possible, `small` → `{id}`. JPEG, PNG or WebP, checked by the first bytes |
 | `GET blob/:id` | everyone | `media` | A photo. `<id>-s` is its small version, or the photo itself when there is none. The browser may not keep it (`no-store`): the app keeps its own copy, which goes when the person signs out |
-| `POST pack` | everyone | `media` | `{ids}`, up to 200 → many photos in one answer of about 4 MB. So a phone needs tens of requests for a whole trip, not thousands. The format is `pack()` in `lib/archive.ts`. Ids that are not in the answer didn't fit: ask again. `missing: true`: the trip doesn't have it |
+| `POST pack` | everyone | `media` | `{ids}`, up to 200 → many photos in one answer of about 4 MB. So a phone needs tens of requests for a whole trip, not thousands. The format is `pack()` in `lib/archive.ts`. Ids that are not in the answer didn't fit: ask again. `missing: true`: the trip doesn't have it. `whole: true`: asked for a small version, but there is none, so this is the photo itself: no need to ask for that too |
 | `GET media` | everyone | `media` | `{media: [{id, size}]}`: the photos that places show, in the order to fetch them |
 | `POST resolve-link` | owner, editor | `media` | `{url}` → `{url}`: where a short Google Maps link leads. Only Google's own short links, up to 4 redirects |
 
@@ -145,6 +145,7 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 | `DELETE meet?id` | the person; an owner for anyone | `meet` | Removes your pin, or that of the person `id` |
 | `POST me` | everyone | `me` | `{lang}`: your language, on all your devices |
 | `DELETE me` | everyone | `me` | Sign this device out |
+| `DELETE me/visit` | the host, managing the trip on a device of one of its people | `me` | [Leaves the visit](CONTRACTS.md#the-host-in-a-trip): the device is that person's again |
 | `POST me/code` | everyone | `me` | → `{code, expires_at}` for [another phone](CONTRACTS.md#add-a-phone). 403 for the host on a visit |
 | `POST passkeys/options` | everyone; `create` only as [here](CONTRACTS.md#owners-and-the-host-need-a-passkey), `confirm` only an owner | `passkeys` | `{purpose: "create"}` or `{purpose: "confirm"}` → what the browser needs |
 | `POST passkeys` | the same | `passkeys` | `{response, label?}` → `{ok, id, role: "owner"}` |
@@ -187,7 +188,7 @@ the same answer; `POST restore` adds `col` and `id`, which say what was restored
 ### GET docs
 ```js
 { epoch, seq, status, importing?: true, lang,
-  me: { id, name, role, passkey?: "create" | "confirm" },
+  me: { id, name, role, passkey?: "create" | "confirm", was? }, // was: whose device it is, while the host manages the trip on it
   roster: [{ id, name, owner? }], // the people who are in the trip now, without assistants. owner: true for owners
   assistant?: true,            // one is connected. Without this, the app says nothing about assistants
   docs: [{ col, id, version, seq, deleted, data }] }

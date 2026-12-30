@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "מי ייהנה מזה?",
   "You’re not on the list for this stay.": "אתם לא ברשימה של הלינה הזאת.",
   "recommended": "מומלצים",
-  "“{button}”: marked by {name}": "״{button}״: סומן על ידי {name}"
+  "“{button}”: marked by {name}": "״{button}״: סומן על ידי {name}",
+  "Check the booking": "בדקו את ההזמנה",
+  "Choose a person…": "בחירת אדם…",
+  "Comment sent": "התגובה נשלחה",
+  "Go on as {name}": "להמשיך בתור {name}",
+  "Is the booking still right?": "ההזמנה עדיין נכונה?",
+  "It was booked for: {when}": "הוזמן ל: {when}",
+  "No, not booked any more": "לא, כבר לא מוזמן",
+  "Not booked any more": "כבר לא מוזמן",
+  "Now in the plan: {when}": "עכשיו בתוכנית: {when}",
+  "Now it isn’t in the plan any more.": "זה כבר לא בתוכנית.",
+  "This undoes what everybody did, also what was meant.": "זה מבטל את מה שכולם עשו, גם מה שנעשה בכוונה.",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "מה שנוסף ונמחק שוב בזמן הזה לא נספר: אפשר להחזיר אותו מהשורה שלו בהיסטוריה.",
+  "What you change now stands in the history as done by the site’s admin.": "מה שתשנו עכשיו יופיע בהיסטוריה כשינוי של מנהל האתר.",
+  "Yes, it’s right": "כן, היא נכונה"
  }
 }

@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "谁会喜欢这里？",
   "You’re not on the list for this stay.": "你不在这个住宿的名单上。",
   "recommended": "推荐",
-  "“{button}”: marked by {name}": "“{button}”：由{name}标记"
+  "“{button}”: marked by {name}": "“{button}”：由{name}标记",
+  "Check the booking": "请核对预订",
+  "Choose a person…": "选择一个人…",
+  "Comment sent": "评论已发送",
+  "Go on as {name}": "以 {name} 的身份继续",
+  "Is the booking still right?": "预订还对吗？",
+  "It was booked for: {when}": "原预订时间：{when}",
+  "No, not booked any more": "不对，已不再预订",
+  "Not booked any more": "已不再预订",
+  "Now in the plan: {when}": "现在的计划：{when}",
+  "Now it isn’t in the plan any more.": "现在已不在计划中。",
+  "This undoes what everybody did, also what was meant.": "这会撤销所有人的更改，包括有意做的更改。",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "在这段时间内添加后又删除的内容不计入：请从历史记录中对应的那一行恢复。",
+  "What you change now stands in the history as done by the site’s admin.": "你现在所做的更改会以网站管理员的名义记入历史记录。",
+  "Yes, it’s right": "对，没问题"
  }
 }

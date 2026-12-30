@@ -45,7 +45,7 @@ export { uploadPhoto } from "./media";
 
 let idb: UseStore; // the copy of the trip, and the record ME
 const ME = "me";
-type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm" }; // also the saved record ME
+type Me = { id: string; name: string; role: string; passkey?: "create" | "confirm"; was?: string }; // also the saved record ME
 
 /* ---------- documents ---------- */
 /** Only the viewer's language of each translation is kept (the server sends just that one; live messages carry all). */
@@ -129,12 +129,15 @@ export function whoAmI({ me, sid, lang: theirLang, status, importing }: WhoAmI):
     me: me.name,
     role: me.role,
     passkey: me.passkey || null,
+    was: me.was || null,
     ...(sid ? { mySession: sid } : {}),
     status: status === "archived" ? "archived" : "active",
     importing: !!importing,
   });
   if (me.role === "owner" && was.role !== "owner") checkSecurity();
-  set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey } satisfies Me, idb).catch(() => {});
+  set(ME, { id: me.id, name: me.name, role: me.role, passkey: me.passkey, was: me.was } satisfies Me, idb).catch(
+    () => {},
+  );
   if (!first || was.role) tellRights(was.meId === me.id ? was : null, me);
   if (someoneElse) publish();
   if (someoneElse || rightsChanged || first) flush(); // edits may have been waiting to know who is signed in, or see held()
@@ -336,7 +339,7 @@ function takeCopy({ copy, rest }: { copy: Copy | null; rest: Map<IDBValidKey, un
   const me = rest.get(ME) as Me | undefined;
   const hasJoined = isVisitor(me?.id) && !isVisitHere(); // the host, who only looked last time and is one of its people now
   if (me?.id && !memory.meConfirmed && !hasJoined)
-    useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null });
+    useApp.setState({ meId: me.id, me: me.name, role: me.role, passkey: me.passkey || null, was: me.was || null });
   if (memory.copyRead) showLoaded(); // late, but there was nothing else to show
 }
 /** The first catch-up, when this phone has no copy that can be shown as it is. */

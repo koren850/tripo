@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "Siapa yang akan menyukainya?",
   "You’re not on the list for this stay.": "Anda tidak ada dalam daftar penginapan ini.",
   "recommended": "direkomendasikan",
-  "“{button}”: marked by {name}": "“{button}”: ditandai oleh {name}"
+  "“{button}”: marked by {name}": "“{button}”: ditandai oleh {name}",
+  "Check the booking": "Periksa pemesanannya",
+  "Choose a person…": "Pilih seseorang…",
+  "Comment sent": "Komentar terkirim",
+  "Go on as {name}": "Lanjutkan sebagai {name}",
+  "Is the booking still right?": "Apakah pemesanannya masih benar?",
+  "It was booked for: {when}": "Dipesan untuk: {when}",
+  "No, not booked any more": "Tidak, sudah tidak dipesan",
+  "Not booked any more": "Sudah tidak dipesan",
+  "Now in the plan: {when}": "Sekarang di rencana: {when}",
+  "Now it isn’t in the plan any more.": "Sekarang tidak ada lagi di rencana.",
+  "This undoes what everybody did, also what was meant.": "Ini mengurungkan perbuatan semua orang, juga yang memang disengaja.",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "Yang ditambahkan lalu dihapus lagi dalam waktu ini tidak dihitung: kembalikan dari barisnya di riwayat.",
+  "What you change now stands in the history as done by the site’s admin.": "Yang Anda ubah sekarang tercatat di riwayat sebagai perubahan oleh admin situs.",
+  "Yes, it’s right": "Ya, masih benar"
  }
 }

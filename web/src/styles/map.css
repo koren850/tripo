@@ -617,11 +617,11 @@ html[dir="rtl"] :is(.offrow, .offpanel) {
   }
 }
 
-/* plus and minus, above the location button (.fab in list.css), only where there is a mouse */
+/* plus and minus, above the location button (.fab in list.css) */
 .zoompair {
   display: none;
 }
-@media (hover: hover) and (pointer: fine) and (min-height: 480px) {
+@media (min-height: 480px) {
   .zoompair {
     position: absolute;
     z-index: 640;
@@ -662,6 +662,13 @@ html[dir="rtl"] :is(.offrow, .offpanel) {
 @media (max-width: 743px) {
   .sheet-high .zoompair,
   #app:has(.top :is(#ideas, #jump)) .zoompair {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* fingers on a phone: only while the drawer is down and the map has the room */
+@media (max-width: 743px) and (hover: none), (max-width: 743px) and (pointer: coarse) {
+  #app:not(.sheet-low) .zoompair {
     opacity: 0;
     visibility: hidden;
   }

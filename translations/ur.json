@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "یہ کسے پسند آئے گا؟",
   "You’re not on the list for this stay.": "آپ اس قیام گاہ کی فہرست میں نہیں ہیں۔",
   "recommended": "تجویز کردہ",
-  "“{button}”: marked by {name}": "”{button}“: {name} نے نشان لگایا"
+  "“{button}”: marked by {name}": "”{button}“: {name} نے نشان لگایا",
+  "Check the booking": "بکنگ دیکھ لیں",
+  "Choose a person…": "کسی شخص کو چنیں…",
+  "Comment sent": "تبصرہ بھیج دیا گیا",
+  "Go on as {name}": "{name} کے طور پر جاری رکھیں",
+  "Is the booking still right?": "کیا بکنگ اب بھی درست ہے؟",
+  "It was booked for: {when}": "بکنگ اس وقت کی تھی: {when}",
+  "No, not booked any more": "نہیں، اب بک نہیں ہے",
+  "Not booked any more": "اب بک نہیں ہے",
+  "Now in the plan: {when}": "اب منصوبے میں: {when}",
+  "Now it isn’t in the plan any more.": "اب یہ منصوبے میں نہیں ہے۔",
+  "This undoes what everybody did, also what was meant.": "اس سے سب لوگوں کی تبدیلیاں واپس ہو جاتی ہیں، جان بوجھ کر کی گئی بھی۔",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "اس مدت میں جو شامل ہو کر پھر حذف ہوا، وہ شمار نہیں ہوتا: اسے سرگزشت میں اس کی سطر سے واپس لائیں۔",
+  "What you change now stands in the history as done by the site’s admin.": "اب آپ جو بدلیں گے، وہ سرگزشت میں سائٹ کے ایڈمن کے نام سے درج ہوگا۔",
+  "Yes, it’s right": "ہاں، درست ہے"
  }
 }

@@ -125,11 +125,11 @@ export default function Home() {
     }
   };
 
-  const [opening, setOpening] = useState<string | null>(null); // the trip that the host opens without being in it
+  const [opening, setOpening] = useState<string | null>(null); // the trip that the host opens as the admin
   const openAsHost = (trip: HomeItem, at = "") => {
     if (opening) return;
     setOpening(trip.id);
-    visit(trip.id).then(
+    visit(trip.id, !trip.elsewhere).then(
       (opened) => location.assign(`/${opened.slug}/${at}`),
       (e) => {
         setOpening(null);

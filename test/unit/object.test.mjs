@@ -5,7 +5,9 @@ import { memoryStorage } from "./workers-stub.mjs";
 
 const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.ts");
 const { setMeta, getMeta } = await import("../../worker/trip/db.ts");
-const { HOST_VISIT_MS, signOutEveryone } = await import("../../worker/trip/sessions.ts");
+const { HOST_VISIT_MS, openHostVisit, openSession, sessionOf, signOutEveryone, visitorWas } =
+  await import("../../worker/trip/sessions.ts");
+const { personOf } = await import("../../worker/trip/people.ts");
 const DAY = 86_400_000;
 
 /** sockets: the open live connections. */
@@ -167,6 +169,11 @@ test("what one device or connector may do in a minute and in a day", async () =>
     for (let at = M; at < 23 * 60 * M; at += M) done += until(kind, "a", at);
     assert.equal(done, day);
     assert.equal(until(kind, "a", DAY + M), minute, "the next day");
+    assert.deepEqual(
+      [rates.isOver(kind, "c", 0, minute), rates.isOver(kind, "c", 0), rates.isOver(kind, "d", 0, minute + 1)],
+      [false, true, true],
+      "several at once",
+    );
   }
 });
 
@@ -189,6 +196,29 @@ test("the host's visit ends after its hours, also for an app that stays open and
   change();
   assert.deepEqual([heard, sockets.length], [["doc", "signedout"], 0]);
   assert.equal(db.all("SELECT 1 FROM sessions WHERE person_id = 'host' AND revoked_at IS NULL").length, 0);
+});
+
+test("a visit on the device of one of the trip's people ends by itself, and the device is theirs again", async () => {
+  const { o, db } = await made();
+  const now = Date.now();
+  db.run("INSERT INTO people (id, name, role, created_at) VALUES ('mia', 'Mia', 'member', 1)");
+  const device = { hash: "m", device: "Phone", here: null, now };
+  openSession(db, { ...device, person: personOf(db, "mia") });
+  const [{ id }] = db.all("SELECT id FROM sessions WHERE person_id = 'mia'");
+  const visit = () =>
+    openHostVisit(db, { ...device, here: sessionOf(db, id), hash: "v", passkeyAt: now, manage: true });
+  assert.deepEqual(visit(), { as: "host", isNew: true, inPlace: true });
+  assert.equal(sessionOf(db, id).person.id, "host");
+  assert.equal(visitorWas(db, id).name, "Mia");
+  db.run("UPDATE sessions SET created_at = created_at - ?", HOST_VISIT_MS + 1);
+  o.broadcast({ type: "doc", col: "places", id: "p", doc: {} });
+  const { person, session } = sessionOf(db, id);
+  assert.deepEqual([person.id, session.passkey_at], ["mia", null], "with nothing left of the host's rights");
+  // removed from the trip meanwhile: nobody
+  visit();
+  db.run("UPDATE people SET revoked_at = 1 WHERE id = 'mia'");
+  o.endHostVisits();
+  assert.equal(sessionOf(db, id), null);
 });
 
 test("signing everyone out ends the host's visit too, and tells nobody that there was one", async () => {

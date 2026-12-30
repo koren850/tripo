@@ -15,8 +15,10 @@ import { isObject } from "../../lib/util.ts";
 import { list, read, write } from "../trip/store.ts";
 
 /** What the object gives a route, plus the address that was called, and countAndCheck: counts one more call of this
- *  assistant, and says whether that is one too many. */
-export type McpCtx = Ctx & { url: string; countAndCheck?: () => boolean };
+ *  assistant, or n more changes of one call, and says whether that is too many. */
+export type McpCtx = Ctx & { url: string; countAndCheck?: (n?: number) => boolean };
+export const TOO_MANY =
+  "rate_limited: too many calls or places, and nothing was saved; wait a minute, or until tomorrow after thousands in one day";
 export type Assistant = Actor & { tokenHash?: string };
 export type Answer = { content: { type: "text"; text: string }[]; isError?: true };
 /** What a tool does, for clients that ask before some calls. reads: changes nothing. adds: only adds. web: goes

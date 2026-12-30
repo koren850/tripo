@@ -73,6 +73,9 @@ const rest = async () => {
 
 /* The server. */
 const packs = [];
+/** Photos without a small version: the whole one comes in its place. */
+const whole = new Set();
+const sent = [];
 let fail = () => null;
 let upload = () => {};
 globalThis.fetch = /** @type {any} */ (
@@ -85,7 +88,9 @@ globalThis.fetch = /** @type {any} */ (
     packs.push(asks.length);
     const e = fail();
     if (e) throw e;
-    return new Response(pack(asks.map((id) => ({ head: { id, type: "image/webp" }, bytes: new Uint8Array(1) }))));
+    sent.push(...asks);
+    const head = (id) => ({ id, type: "image/webp", ...(whole.has(id) ? { whole: true } : {}) });
+    return new Response(pack(asks.map((id) => ({ head: head(id), bytes: new Uint8Array(whole.has(id) ? 9 : 1) }))));
   }
 );
 let round = 0;
@@ -102,7 +107,8 @@ const start = (type) => {
   stores.clear();
   kept.clear();
   timers.clear();
-  said.length = packs.length = asked = 0;
+  said.length = packs.length = sent.length = asked = 0;
+  whole.clear();
   answer = false;
   fail = () => null;
   connection.type = type;
@@ -132,7 +138,7 @@ test("mobile data: a trip that had no photos yet, or only one sent from this pho
   kept.delete("cellularOk");
   show(301);
   await rest();
-  assert.deepEqual(packs, [200, 200, 200]);
+  assert.deepEqual(packs, [200, 100, 200, 100]);
   assert.equal(kept.get("offline"), "1");
 });
 test("photos come without a message: the panel of the offline map says it", async () => {
@@ -144,17 +150,30 @@ test("photos come without a message: the panel of the offline map says it", asyn
   assert.equal(stores.get("tm-media-abc").size, 10);
   assert.deepEqual(said, []);
 });
+test("a photo without a small version is downloaded once, and kept as both", async () => {
+  start("wifi");
+  for (const i of [0, 250]) whole.add(`${id(i)}-s`);
+  show(300);
+  await rest();
+  const once = [id(0), id(250)];
+  assert.equal(sent.length, 598);
+  assert.ok(!once.some((x) => sent.includes(x)));
+  const has = stores.get("tm-media-abc");
+  assert.equal(has.size, 600);
+  for (const x of once.flatMap((x) => [x, `${x}-s`]))
+    assert.equal((await has.get(`/t/abc/api/blob/${x}`).arrayBuffer()).byteLength, 9);
+});
 test("after a break: again a minute later, in packs as big as before (small ones cost many more requests)", async () => {
   start("wifi");
   show(300);
   fail = () => new TypeError("offline");
   await tick();
-  assert.deepEqual(packs, [200, 200]);
+  assert.deepEqual(packs, [200, 100]);
   assert.ok(!kept.has("offline"));
   packs.length = 0;
   fail = () => null;
   assert.equal(await tick(), 60_000);
-  assert.deepEqual(packs, [200, 200, 200]);
+  assert.deepEqual(packs, [200, 100, 200, 100]);
   assert.equal(kept.get("offline"), "1");
   assert.equal(timers.size, 0);
 });
@@ -166,7 +185,7 @@ test("too slow for a pack: a quarter of it the next time, so that something come
   packs.length = 0;
   fail = () => null;
   await tick();
-  assert.equal(packs[0], 50);
+  assert.equal(packs[0], 25);
   assert.equal(kept.get("offline"), "1");
 });
 test("a photo that was just sent is kept; one whose answer comes after signing out brings nothing back onto the phone", async () => {

@@ -114,6 +114,7 @@ export const LABEL: Record<string, string> = {
   reels: tk("links"),
   bookPri: tk("book ahead"),
   bookedAt: tk("booked"),
+  bookedFor: tk("booked"),
   srcLang: tk("language"),
 };
 /** Fields that only add to another one with the same name: beside that one they aren't listed. */
@@ -127,6 +128,7 @@ export const ADDS_TO: Record<string, string[]> = {
   crowdTimes: ["crowd"],
   bookPri: ["book"],
   bookedAt: ["booked"],
+  bookedFor: ["booked", "day", "time"],
 };
 
 const VEG: Record<string, string> = {

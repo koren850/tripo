@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "¿A quién le gustaría?",
   "You’re not on the list for this stay.": "No estás en la lista de este alojamiento.",
   "recommended": "recomendado",
-  "“{button}”: marked by {name}": "«{button}»: marcado por {name}"
+  "“{button}”: marked by {name}": "«{button}»: marcado por {name}",
+  "Check the booking": "Revisa la reserva",
+  "Choose a person…": "Elige a una persona…",
+  "Comment sent": "Comentario enviado",
+  "Go on as {name}": "Seguir como {name}",
+  "Is the booking still right?": "¿Sigue siendo correcta la reserva?",
+  "It was booked for: {when}": "Estaba reservado para: {when}",
+  "No, not booked any more": "No, ya no está reservado",
+  "Not booked any more": "Ya no está reservado",
+  "Now in the plan: {when}": "Ahora en el plan: {when}",
+  "Now it isn’t in the plan any more.": "Ahora ya no está en el plan.",
+  "This undoes what everybody did, also what was meant.": "Esto deshace lo que hicieron todos, también lo que era a propósito.",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "Lo que se añadió y se eliminó en este tiempo no cuenta: recupéralo desde su línea en el historial.",
+  "What you change now stands in the history as done by the site’s admin.": "Lo que cambies ahora aparecerá en el historial como hecho por el administrador del sitio.",
+  "Yes, it’s right": "Sí, es correcta"
  }
 }

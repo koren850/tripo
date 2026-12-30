@@ -58,11 +58,11 @@ import {
   otherLanguages,
   siteAssistant,
 } from "./site-assistant.ts";
-import { deviceName, endOldHostVisits, endSessions, openHostVisit } from "./sessions.ts";
+import { deviceName, endOldHostVisits, leaveVisits, openHostVisit, visitorWas } from "./sessions.ts";
 import { purgeOps, read, write } from "./store.ts";
 
 /** What a trip says about itself to a device that is signed in: for the list of trips on its home screen.
- *  visiting: it is the host, who isn't in the trip */
+ *  visiting: it is the host, who isn't in the trip on this device */
 export type Card = {
   id: string;
   status: string;
@@ -111,6 +111,7 @@ const WORKS_WHEN_LOCKED = new Set([
   "POST pack",
   "POST me",
   "DELETE me",
+  "DELETE me/visit",
   "POST me/code",
   "POST passkeys",
   "POST passkeys/options",
@@ -193,7 +194,7 @@ export class Trip extends DurableObject<Env> {
 
   /** /mcp and /mcp/<token>. */
   async callConnector(req: Request, ctx: Ctx) {
-    const countAndCheck = () => this.rates.isOver("assistant", ctx.actor.id, ctx.now);
+    const countAndCheck = (n = 1) => this.rates.isOver("assistant", ctx.actor.id, ctx.now, n);
     return countAndCheck() ? refuse("rate_limited") : mcp(req, { ...ctx, countAndCheck });
   }
 
@@ -254,7 +255,7 @@ export class Trip extends DurableObject<Env> {
   broadcast: Ctx["broadcast"] = (msg, filter) => {
     if (msg.type === "epoch" || (msg.type === "doc" && msg.col === "trip" && msg.id === "config")) this.tellName();
     // a socket that stayed open asks nobody: before it hears anything, see that it still may
-    if (msg.type !== "kick") this.sockets.kickEnded(endOldHostVisits(this.db, Date.now()));
+    if (msg.type !== "kick") this.closeVisits(endOldHostVisits(this.db, Date.now()));
     this.sockets.broadcast(msg, filter);
   };
   // The runtime calls these three for the sockets that are open.
@@ -280,6 +281,7 @@ export class Trip extends DurableObject<Env> {
     const { title, city, start, end, color, preset, local } = this.config();
     const renew = !!actor.renew;
     if (status === "deleted") return { id: tripId, status, name: "", renew };
+    const was = isHost(actor) ? visitorWas(db, actor.sessionId) : undefined; // (the trip is theirs all the same)
     return {
       id: tripId,
       renew,
@@ -291,9 +293,9 @@ export class Trip extends DurableObject<Env> {
       color,
       preset,
       local,
-      role: actor.role,
-      person: actor.name,
-      ...(isHost(actor) ? { visiting: true } : {}),
+      role: was?.role ?? actor.role,
+      person: was?.name ?? actor.name,
+      ...(isHost(actor) && !was ? { visiting: true } : {}),
     };
   }
   /**
@@ -385,19 +387,29 @@ export class Trip extends DurableObject<Env> {
    * The host opens this trip without joining it: worker/host/visits.ts.
    * @param req with the device's cookies
    */
-  async hostVisit(req: Request, { tokenHash, passkeyAt }: { tokenHash: string; passkeyAt: number }) {
+  async hostVisit(
+    req: Request,
+    { tokenHash, passkeyAt, manage }: { tokenHash: string; passkeyAt: number; manage?: boolean },
+  ) {
     if (!this.open()) return fail("not_found");
     const { db, tripId } = this;
     const now = Date.now();
     const here = await deviceSession(db, req, { tripId, now });
     if (getMeta(db, "status") === "deleted") return fail("trip_deleted");
     const device = deviceName(req.headers.get("User-Agent"));
-    return db.tx(() => openHostVisit(db, { here, hash: tokenHash, device, now, passkeyAt }));
+    const visit = db.tx(() => openHostVisit(db, { here, hash: tokenHash, device, now, passkeyAt, manage }));
+    if (here && visit.isNew) this.sockets.reconnect([here.session.id]); // (another tab of theirs, still open as the person)
+    return visit;
   }
   /** The host's visits here end, on all their devices. */
   endHostVisits() {
     if (!this.open()) return;
-    this.broadcast({ type: "kick", sids: endSessions(this.db, HOST.id, Date.now()) });
+    this.closeVisits(this.db.tx(() => leaveVisits(this.db, Date.now())));
+  }
+  /** After visits ended: the devices that are signed out hear so; the others connect again, as who they are now. */
+  private closeVisits({ ended, back }: ReturnType<typeof leaveVisits>) {
+    this.sockets.kickEnded(ended);
+    this.sockets.reconnect(back);
   }
   /**
    * The host becomes one of this trip's people, an owner: an invitation for them. The list of people and the history
@@ -436,7 +448,7 @@ export class Trip extends DurableObject<Env> {
     if ("error" in here) return errorAnswer(here.error === "unauthorized" ? GONE : `${here.error}: ${here.message}`);
     if (here.isNew) this.broadcast({ type: "people" });
     const actor = { ...here.actor, tokenHash: here.actor.id } as Assistant;
-    const countAndCheck = () => this.rates.isOver("assistant", actor.id, now);
+    const countAndCheck = (n = 1) => this.rates.isOver("assistant", actor.id, now, n);
     const ctx = { ...this.contextFor(actor, now), countAndCheck, url };
     return callTool(tool, args, ctx, true);
   }
@@ -504,7 +516,7 @@ export class Trip extends DurableObject<Env> {
       await this.ctx.storage.deleteAll(); // the alarm too
       return;
     }
-    this.broadcast({ type: "kick", sids: endOldHostVisits(db, now) });
+    this.closeVisits(endOldHostVisits(db, now));
     for (const purge of PURGES) {
       try {
         purge(db, now);

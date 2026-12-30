@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "من سيستمتع به؟",
   "You’re not on the list for this stay.": "لست في قائمة المقيمين هنا.",
   "recommended": "موصى به",
-  "“{button}”: marked by {name}": "«{button}»: وضع العلامة {name}"
+  "“{button}”: marked by {name}": "«{button}»: وضع العلامة {name}",
+  "Check the booking": "تحقّق من الحجز",
+  "Choose a person…": "اختر شخصًا…",
+  "Comment sent": "أُرسل التعليق",
+  "Go on as {name}": "المتابعة باسم {name}",
+  "Is the booking still right?": "هل ما زال الحجز صحيحًا؟",
+  "It was booked for: {when}": "كان الحجز لموعد: {when}",
+  "No, not booked any more": "لا، لم يعد محجوزًا",
+  "Not booked any more": "لم يعد محجوزًا",
+  "Now in the plan: {when}": "الآن في الخطة: {when}",
+  "Now it isn’t in the plan any more.": "لم يعد في الخطة الآن.",
+  "This undoes what everybody did, also what was meant.": "هذا يتراجع عمّا فعله الجميع، حتى ما كان مقصودًا.",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "ما أُضيف ثم حُذف خلال هذه المدة لا يُحسب: استعده من سطره في السجل.",
+  "What you change now stands in the history as done by the site’s admin.": "ما تغيّره الآن يُسجَّل في السجل باسم مدير الموقع.",
+  "Yes, it’s right": "نعم، إنه صحيح"
  }
 }

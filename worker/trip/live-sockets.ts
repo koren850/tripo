@@ -56,6 +56,13 @@ export class LiveSockets {
   kickEnded(sids: string[]) {
     if (sids.length) this.kick(sids);
   }
+  /** Close the sockets of these sessions, which go on as somebody else: the app connects again and hears who. */
+  reconnect(sids: string[]) {
+    if (!sids.length) return;
+    for (const ws of this.state.getWebSockets())
+      if (sids.includes(ws.deserializeAttachment()?.sessionId)) ws.close(1012, "reconnect");
+    this.presence();
+  }
   /**
    * Close all of them.
    * @param type of the last message, which says why

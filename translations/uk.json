@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "Кому це сподобається?",
   "You’re not on the list for this stay.": "Вас немає у списку цього житла.",
   "recommended": "радять",
-  "“{button}”: marked by {name}": "«{button}» — хто позначив: {name}"
+  "“{button}”: marked by {name}": "«{button}» — хто позначив: {name}",
+  "Check the booking": "Перевірте бронювання",
+  "Choose a person…": "Виберіть людину…",
+  "Comment sent": "Коментар надіслано",
+  "Go on as {name}": "Продовжити як {name}",
+  "Is the booking still right?": "Бронювання ще правильне?",
+  "It was booked for: {when}": "Було заброньовано на: {when}",
+  "No, not booked any more": "Ні, більше не заброньовано",
+  "Not booked any more": "Більше не заброньовано",
+  "Now in the plan: {when}": "Тепер у плані: {when}",
+  "Now it isn’t in the plan any more.": "Тепер цього немає в плані.",
+  "This undoes what everybody did, also what was meant.": "Це скасує зміни всіх, зокрема й потрібні.",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "Те, що за цей час додали й знову видалили, не враховується: поверніть це з його рядка в історії.",
+  "What you change now stands in the history as done by the site’s admin.": "Те, що ви зміните зараз, буде записано в історії як зроблене адміністратором сайту.",
+  "Yes, it’s right": "Так, правильне"
  }
 }

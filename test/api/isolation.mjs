@@ -437,6 +437,51 @@ test("the host opens a trip without being in it, and nobody there sees them", as
   says(await gone.api(host, "GET", "docs"), 401, "unauthorized");
 });
 
+test("the host, one of a trip's people who isn't an owner, manages it and is themselves again afterwards", async () => {
+  const t = await newTrip(host, { name: "Both" });
+  const both = phone();
+  ok(await signIn(both, host.key));
+  await join(both, ok(await t.api(t.owner, "POST", "invites", { role: "member", max_uses: 2 })).join, "Bo");
+  const bo = ok(await t.api(both, "GET", "docs")).me;
+  const mayNot = await t.api(both, "POST", "people", { name: "Zoe", role: "viewer" });
+  says(mayNot, 403, "owner_only");
+  says(await t.api(both, "DELETE", "me/visit"), 403, "forbidden");
+
+  const visit = await both.post(`/api/trips/${t.id}/visit`, { manage: true });
+  assert.deepEqual(ok(visit), { id: t.id, slug: t.slug, as: "host", inPlace: true });
+  assert.equal(visit.headers.getSetCookie().length, 0, "the device keeps its session");
+  assert.deepEqual(ok(await t.api(both, "GET", "docs")).me, { id: "host", name: "host", role: "owner", was: "Bo" });
+  ok(await t.api(both, "POST", "people", { name: "Zoe", role: "owner" }));
+  assert.equal(ok(await both.post(`/api/trips/${t.id}/visit`)).inPlace, true, "opened again: still the same");
+  // among their trips it is one of their own
+  const listed = ok(await both.get("/api/me/trips")).trips.find((x) => x.id === t.id);
+  assert.deepEqual([listed.person, listed.role, listed.visiting], ["Bo", "member", undefined]);
+
+  ok(await t.api(both, "DELETE", "me/visit"));
+  assert.deepEqual(ok(await t.api(both, "GET", "docs")).me, bo);
+  says(await t.api(both, "POST", "people", { name: "Yan", role: "viewer" }), 403, "owner_only");
+
+  // an owner stays who they are; so does everyone who isn't the host
+  says(await t.owner.post(`/api/trips/${t.id}/visit`, { manage: true }), 401, "unauthorized");
+  says(await phone().post(`/api/trips/${t.id}/visit`, { manage: true }), 401, "unauthorized");
+
+  // signed out by an owner meanwhile: then nobody is there afterwards
+  ok(await both.post(`/api/trips/${t.id}/visit`, { manage: true }));
+  ok(await t.api(t.owner, "POST", `people/${bo.id}/signout`));
+  says(await t.api(both, "DELETE", "me/visit"), 403, "forbidden");
+  const third = phone();
+  ok(await signIn(third, host.key));
+  await join(third, ok(await t.api(t.owner, "POST", "invites", { role: "editor", max_uses: 2 })).join, "Cy");
+  ok(await third.post(`/api/trips/${t.id}/visit`, { manage: true }));
+  ok(await third.call("DELETE", "/api/host")); // signing out as the host ends all visits
+  let me;
+  for (let i = 0; i < 50 && me?.name !== "Cy"; i++) me = ok(await t.api(third, "GET", "docs")).me;
+  assert.deepEqual([me.name, me.role], ["Cy", "editor"]);
+  let answered;
+  for (let i = 0; i < 50 && answered !== 401; i++) answered = (await t.api(both, "GET", "docs")).status;
+  assert.equal(answered, 401);
+});
+
 test("the host joins a trip as one of its owners, and nobody loses anything", async () => {
   const t = await newTrip(host, { name: "Joined" });
   ok(await host.post(`/api/trips/${t.id}/visit`));

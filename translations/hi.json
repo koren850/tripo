@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "यह किसे पसंद आएगा?",
   "You’re not on the list for this stay.": "आप इस ठहरने की जगह की सूची में नहीं हैं।",
   "recommended": "सुझाई गई",
-  "“{button}”: marked by {name}": "“{button}”: {name} ने निशान लगाया"
+  "“{button}”: marked by {name}": "“{button}”: {name} ने निशान लगाया",
+  "Check the booking": "बुकिंग जाँचें",
+  "Choose a person…": "किसी व्यक्ति को चुनें…",
+  "Comment sent": "टिप्पणी भेज दी गई",
+  "Go on as {name}": "{name} के रूप में जारी रखें",
+  "Is the booking still right?": "क्या बुकिंग अब भी सही है?",
+  "It was booked for: {when}": "बुकिंग इसके लिए थी: {when}",
+  "No, not booked any more": "नहीं, अब बुक नहीं है",
+  "Not booked any more": "अब बुक नहीं है",
+  "Now in the plan: {when}": "अब योजना में: {when}",
+  "Now it isn’t in the plan any more.": "अब यह योजना में नहीं है।",
+  "This undoes what everybody did, also what was meant.": "इससे सभी के किए बदलाव पूर्ववत होते हैं, जानबूझकर किए गए भी।",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "इस अवधि में जो जोड़ा गया और फिर हटाया गया, वह नहीं गिना जाता: उसे इतिहास में उसकी पंक्ति से वापस लाएँ।",
+  "What you change now stands in the history as done by the site’s admin.": "अब आप जो बदलेंगे, वह इतिहास में साइट के एडमिन के नाम से दिखेगा।",
+  "Yes, it’s right": "हाँ, सही है"
  }
 }

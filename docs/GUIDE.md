@@ -67,6 +67,7 @@ It then opens like an app.
 
 ### The map and the list
 - Tap a pin or a card to open a place. A dot is a place too: zoom in and it becomes a pin.
+- One finger is enough on the map: pull the panel down, and **Zoom in** and **Zoom out** stand at the right.
 - **On a phone,** the list is a panel at the bottom. Drag it up for more list, down for more map. On a tablet or computer
   it stands beside the map.
 - **Nearest**, **Top rated** and **Most wanted** change the order. Distances start where you stay.
@@ -254,6 +255,8 @@ the booking reference and links always are.
   closed, if the map understood it. From then on it warns you when a plan falls on a closed day or outside the hours.
 - **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
+  Does a booked place move to another day or time later, the app asks: **Yes, it’s right** or **No, not booked any more**.
+  Until somebody answers, its card says "Check the booking".
 - **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone. Quicker for one
   photo: **Add a photo** on the place itself, or the **+** on its photos. Photos need a connection.
 
@@ -321,7 +324,7 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
   they deleted themselves under **⋯** → **History**.
 
 - **Many things at once,** because someone deleted half the list or an assistant went too far: **⋯** → **Settings** →
-  **History** → **Undo many changes…**. Choose who, and since when. It says what would happen before you press **Undo all of
+  **History** → **Undo many changes…**. Choose a person, or **Everyone**, and since when. It says what would happen before you press **Undo all of
   this**, and **Take it back** undoes that too. What somebody else has changed since stays as it is.
 
 Nothing is lost by it: restoring is a change of its own.
@@ -440,6 +443,10 @@ people don't see you there. What you change stands in its history, as *The site'
 
 **Going along?** Press **Join the trip** on top of its list, type your name, and create a passkey for this
 trip. Then you are one of its owners. Everybody sees you among the people, and you can say where you want to go. Nobody loses anything.
+
+**In a trip where you are not an owner,** because somebody added you as an ordinary member, you still have the admin's
+tools: open its people, history or settings from the Admin pages. *Go on as* with your name, on top, makes you a member
+again on that phone.
 
 ### The Admin pages
 **Admin**, at the top of the page with all trips, is where you look after the site. It has four parts:

@@ -403,6 +403,26 @@ ok(
 );
 await H.click(".step .back");
 ok("and Back at the top leads to where one came from", await H.has(".adminnav"));
+// later somebody makes them an ordinary member there: the admin's tools stay
+{
+  const { id } = must(await J.api(J.owner, "GET", "people")).find((p) => p.name === "Hana");
+  must(await J.api(J.owner, "PATCH", `people/${id}`, { role: "member" }));
+  await H.p.goto(`${BASE}/#host/trip/${J.id}`);
+  await H.p.reload(); // (the list of the trips says what one is in each)
+  await H.has("#tripPeople .whoopen");
+  if (process.env.SHOTS) await H.p.screenshot({ path: `${process.env.SHOTS}/member-1-admin.png`, fullPage: true });
+  await H.p.locator("#tripPeople .whoopen", { hasText: "Olga" }).click();
+  ok("an admin who is a member there still opens people as the admin", await H.says("#visitOver", "Go on as Hana"));
+  await H.live();
+  ok("…and can do what an owner can", (await H.has("#invitePerson")) && path(H) === `/${J.slug}/`);
+  if (process.env.SHOTS) await H.p.screenshot({ path: `${process.env.SHOTS}/member-2-people.png` });
+  await H.click("#visitOver");
+  ok("one press, and they go on as themselves", await H.gone("#visitOver"));
+  ok(
+    "a member again, on the same device",
+    (await H.has("#menuBtn")) && (await H.gone("#invitePerson")) && !(await H.count(".signedout")),
+  );
+}
 await H.p.goto(`${BASE}/#host/trip/no-such-trip`);
 ok("a trip that isn't there is said to be gone", await H.says("h1", "There is no such trip"));
 // a trip without an owner, looked after on the admin's page about it

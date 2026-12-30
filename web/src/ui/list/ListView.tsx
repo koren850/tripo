@@ -13,12 +13,12 @@ import { useOnTheWay } from "../../lib/now";
 import { useWide } from "../../lib/layout";
 import { hasStart, origin, plannedFor } from "../../lib/places";
 import { liveMeets } from "../../lib/meets";
-import { useGroup, useMayEdit, useMyId, useRoster, useVisiting } from "../../lib/roster";
+import { nameOf, useGroup, useMayEdit, useMyId, useRoster, useVisiting } from "../../lib/roster";
 import { WhatIMay } from "../people/Rights";
 import { PasskeyCard } from "../people/Passkeys";
 import { Visiting } from "../people/Visiting";
 import { tripTitle } from "../../lib/trip";
-import { tn, useT, useLangKey } from "../../i18n";
+import { names, tn, useT, useLangKey } from "../../i18n";
 import { when, type When } from "../home/when";
 import { Checklist, useStarting, useUnfinished } from "../home/Checklist";
 import { MeetRow } from "../MeetRow";
@@ -107,7 +107,10 @@ export function ListHead() {
   );
 }
 
-/** Active "meet here" pins, on top of the list: tap one to open it. */
+/** So many people are named in the line that stands for several meeting points, the newest first. */
+const NAMED = 2;
+/** Active "meet here" pins, on top of the list: tap one to open it. Several are one line until it is pressed: the plan of the
+ *  day stands below them. */
 function MeetBanner() {
   const all = useApp((s) => s.meets);
   const [, tick] = useState(0);
@@ -118,12 +121,29 @@ function MeetBanner() {
   useRoster();
   const live = liveMeets(all);
   const t = useT();
+  const open = useApp((s) => s.meetsOpen);
   if (!live.length) return null;
+  const rows = live.map((m) => <MeetRow key={m.id} m={m} />);
+  const named = live.slice(0, NAMED).map((m) => nameOf(m.id)!);
+  const more = live.length - named.length;
   return (
     <div className="meetbar" role="region" aria-label={t("Where to meet")}>
-      {live.map((m) => (
-        <MeetRow key={m.id} m={m} />
-      ))}
+      {live.length > 1 && (
+        <button
+          type="button"
+          className="meetrow meetfold"
+          id="meetFold"
+          aria-expanded={open}
+          onClick={() => useApp.setState({ meetsOpen: !open })}
+        >
+          <Icon n="pin" size={16} />
+          <span>
+            <b>{t("Where to meet")}</b> ({live.length}) ·{" "}
+            <bdi>{names(more ? [...named, tn(more, "{n} more", "{n} more")] : named)}</bdi>
+          </span>
+        </button>
+      )}
+      {(open || live.length === 1) && rows}
     </div>
   );
 }

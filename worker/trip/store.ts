@@ -27,6 +27,7 @@ import {
   placeContext,
   writeRefusal,
 } from "../../lib/schema.ts";
+import { noteBooking } from "../../lib/booking.ts";
 import { applyPatch } from "../../lib/merge.ts";
 import { DAY_MS } from "../../lib/util.ts";
 import { addBytes, byteLength, getMeta, inBudget, lockedBecause, setMeta } from "./db.ts";
@@ -246,6 +247,7 @@ function nextDoc({ actor, col, id, mode, sent, prev, now }: Pending & { now: num
     next.assistant = prev.assistant;
   if (col === "comments") next.at = prev?.at ?? Math.min(sent!.at ?? now, now); // (written offline: when it was written)
   if (col === "places") noteWho(actor, prev, next);
+  if (col === "places" && mode !== "restore") noteBooking(prev, sent!, next);
   if (col !== "marks" && col !== "comments" && col !== "meet")
     Object.assign(next, { updatedAt: now, updatedBy: actor.name });
   return next;

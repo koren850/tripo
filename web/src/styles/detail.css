@@ -168,6 +168,12 @@ html[dir="rtl"] :is(.card :is(h3, .short), .dtitle, .dshort, :is(.block, .bookbo
   padding: var(--s-2) 16px;
   background: var(--panel);
 }
+/* zoomed in so far that it would cover much of the page: there it scrolls along */
+@media (max-height: 400px) {
+  .actbar {
+    position: static;
+  }
+}
 /* All as wide as each other. One with a long word gets the room it needs, and where that isn't there, a second row. */
 .actbar .act {
   flex: 1 1 20%;

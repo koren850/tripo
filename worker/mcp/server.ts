@@ -5,7 +5,17 @@
 import type { Ctx, DB } from "../../lib/schema.ts";
 import { BRAND } from "../../lib/brand.ts";
 import { isObject } from "../../lib/util.ts";
-import { type Kind, type McpCtx, type Tool, GONE, errorAnswer, quoted, settings, stillHere } from "./common.ts";
+import {
+  type Kind,
+  type McpCtx,
+  type Tool,
+  GONE,
+  TOO_MANY,
+  errorAnswer,
+  quoted,
+  settings,
+  stillHere,
+} from "./common.ts";
 import { rpcRefusal, speak } from "./protocol.ts";
 import { finding } from "./tools/find.ts";
 import { media } from "./tools/media.ts";
@@ -54,8 +64,7 @@ export async function callTool(name: any, sent: any, ctx: McpCtx, mustCount: boo
   const tool = Object.hasOwn(TOOLS, String(name)) ? TOOLS[name] : null;
   if (!tool) return null;
   if (!stillHere(ctx)) return errorAnswer(GONE); // an earlier call of the same request may have waited
-  if (mustCount && ctx.countAndCheck?.())
-    return errorAnswer("rate_limited: too many calls; wait a minute, or until tomorrow after thousands in one day");
+  if (mustCount && ctx.countAndCheck?.()) return errorAnswer(TOO_MANY);
   const args = isObject(sent) ? sent : {};
   const known = (schemaOf(tool, {}) as any).properties;
   const unknown = Object.keys(args).filter((key) => !Object.hasOwn(known, key) && args[key] !== undefined);
@@ -75,7 +84,7 @@ export async function callTool(name: any, sent: any, ctx: McpCtx, mustCount: boo
 }
 
 /** Any request to /mcp or /mcp/<token>, once the object knows who it is. countAndCheck: see McpCtx in common.ts. */
-export async function mcp(req: Request, given: Ctx & { countAndCheck?: () => boolean }) {
+export async function mcp(req: Request, given: Ctx & { countAndCheck?: (n?: number) => boolean }) {
   const ctx = { ...given, url: req.url };
   if (ctx.actor?.role !== "assistant")
     return rpcRefusal(401, -32001, "A connector token is needed (made by the trip's owner in the app)");

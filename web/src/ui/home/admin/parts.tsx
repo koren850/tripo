@@ -213,7 +213,8 @@ export function LogLines({
 
 /** What opening a trip needs: AdminProps. */
 type Ways = Pick<AdminProps, "opening" | "onOpen">;
-/** A way into a trip. Their own opens like any link; one they aren't in is opened as the admin first. at: the screen in it, "#people". */
+/** A way into a trip. Their own opens like any link; one they aren't in is opened as the admin first, and so is a screen for
+ *  owners in one where they are none. at: the screen in it, "#people". */
 export function Door({
   trip,
   at,
@@ -222,7 +223,7 @@ export function Door({
   onOpen,
   children,
 }: { trip: HomeItem; at: string; cls?: string; children: ReactNode } & Ways) {
-  return trip.elsewhere ? (
+  return trip.elsewhere || (at && !ownsHere(trip)) ? (
     <button type="button" className={cls} disabled={opening === trip.id} onClick={() => onOpen(trip, at)}>
       {children}
     </button>
@@ -232,8 +233,8 @@ export function Door({
     </a>
   );
 }
-/** Whether the admin can manage the people of this trip and see all of its history. */
-export const manages = (trip: HomeItem) => !!trip.elsewhere || trip.role === "owner";
+/** Whether the admin is an owner of this trip on this device. */
+export const ownsHere = (trip: HomeItem) => !trip.elsewhere && trip.role === "owner";
 
 /** What an owner is told about one of the people, in one line. */
 function aboutPerson({ role, devices, active_at, passkey, will_own }: TripPerson) {
@@ -253,25 +254,21 @@ export function PersonLine({
   inTrip,
   ...ways
 }: { person: TripPerson; trip: HomeItem; inTrip?: boolean } & Ways) {
-  const body = (
-    <span>
-      <b>
-        <bdi>{person.name}</bdi>
-      </b>
-      {inTrip && (
-        <>
-          {" · "}
-          <bdi>{nameOf(trip)}</bdi>
-        </>
-      )}
-      <small>{aboutPerson(person)}</small>
-    </span>
-  );
-  if (!manages(trip)) return <li>{body}</li>;
   return (
     <li>
       <Door trip={trip} at={`#people/${person.id}`} cls="whoopen" {...ways}>
-        {body}
+        <span>
+          <b>
+            <bdi>{person.name}</bdi>
+          </b>
+          {inTrip && (
+            <>
+              {" · "}
+              <bdi>{nameOf(trip)}</bdi>
+            </>
+          )}{" "}
+          <small>{aboutPerson(person)}</small>
+        </span>
       </Door>
     </li>
   );

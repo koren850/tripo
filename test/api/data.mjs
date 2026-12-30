@@ -562,6 +562,16 @@ test("a pack holds many photos, stops at about 4 MB, and says what is missing", 
     big.slice(2),
   );
   assert.equal((await got(Array.from({ length: 200 }, (_, i) => big[i % 4] + "-s"))).length, 4);
+  const only = await upload(anna, JPEG(900, 9), null);
+  assert.deepEqual(
+    (await got([`${only}-s`, only, `${big[0]}-s`])).map((i) => [i.head.id, i.head.whole, i.bytes.byteLength]),
+    [
+      [`${only}-s`, true, 900],
+      [only, undefined, 900],
+      [`${big[0]}-s`, undefined, 100],
+    ],
+    "without a small version it is the photo itself, and says so",
+  );
   for (const ids of [[], "x", ["x"], [1], Array(201).fill(none)])
     await refused(400, "invalid_argument", vic, "POST pack", { ids });
 });

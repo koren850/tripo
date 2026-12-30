@@ -1781,6 +1781,20 @@
   "Who would enjoy it?": "Komu by sa to páčilo?",
   "You’re not on the list for this stay.": "Nie ste na zozname tohto ubytovania.",
   "recommended": "odporúčané",
-  "“{button}”: marked by {name}": "„{button}“ – kto označil: {name}"
+  "“{button}”: marked by {name}": "„{button}“ – kto označil: {name}",
+  "Check the booking": "Skontrolujte rezerváciu",
+  "Choose a person…": "Vyberte osobu…",
+  "Comment sent": "Komentár odoslaný",
+  "Go on as {name}": "Pokračovať ako {name}",
+  "Is the booking still right?": "Platí rezervácia ešte?",
+  "It was booked for: {when}": "Rezervované bolo na: {when}",
+  "No, not booked any more": "Nie, už to nie je rezervované",
+  "Not booked any more": "Už nie je rezervované",
+  "Now in the plan: {when}": "Teraz v pláne: {when}",
+  "Now it isn’t in the plan any more.": "Teraz to už nie je v pláne.",
+  "This undoes what everybody did, also what was meant.": "Toto vráti zmeny všetkých, aj tie zámerné.",
+  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.": "Čo v tomto čase pribudlo a znova sa vymazalo, sa nepočíta: vráťte to z jeho riadka v histórii.",
+  "What you change now stands in the history as done by the site’s admin.": "Čo teraz zmeníte, bude v histórii ako zmena správcu stránky.",
+  "Yes, it’s right": "Áno, platí"
  }
 }

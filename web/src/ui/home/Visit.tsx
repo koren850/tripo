@@ -13,11 +13,12 @@ import { nameOf } from "./cards";
 import { Step } from "./Step";
 import type { HomeItem } from "./useTrips";
 
-type Opened = { id: string; slug: string; as: "person" | "host" };
-/** Open a trip as the host: after this its page opens on this device. */
-export async function visit(id: string) {
-  const opened = await call<Opened>("POST", `/api/trips/${id}/visit`, {});
-  noteVisit(id, opened.as === "host");
+type Opened = { id: string; slug: string; as: "person" | "host"; inPlace?: true };
+/** Open a trip as the host: after this its page opens on this device. manage: also when this device is in the trip as somebody
+ *  who isn't an owner; it is theirs again once they leave the visit (people/Visiting.tsx), or some hours later. */
+export async function visit(id: string, manage = false) {
+  const opened = await call<Opened>("POST", `/api/trips/${id}/visit`, manage ? { manage } : {});
+  noteVisit(id, opened.as === "host" && !opened.inPlace);
   return opened;
 }
 const pageOf = ({ slug }: { slug?: string | null }) => (slug ? `/${slug}/` : "/");

@@ -320,6 +320,7 @@ const RULES = {
   ],
   "POST me": [{ may: ALL, body: () => ({ lang: "en" }) }],
   "DELETE me": [{ may: ALL, apart: true }],
+  "DELETE me/visit": [{ may: NOBODY }], // only the host, on a device of one of the trip's people (isolation.mjs)
   "POST me/code": [{ may: ALL, body: () => ({}) }],
   "GET people": [
     {

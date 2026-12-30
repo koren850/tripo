@@ -103,6 +103,10 @@ export const PLACE_FIELDS: Record<string, FieldSpec> = {
   day: date("the day it is planned for"),
   time: { type: "time", about: "the time it is planned for" },
   bookedAt: integer(0, 1e14, "when it was booked (ms)"),
+  bookedFor: text(
+    40,
+    'the day, and the time, that the booking is for: "2027-04-12 19:30". Noted by itself when booked is switched on; booked: true sent again says that the booking is for the day it is planned for now',
+  ),
   bookRef: text(100, "the booking's reference"),
   // decides which stay comes first when nothing else does
   order: number(-1e15, 1e15, "when it was added (ms): its place in the list"),

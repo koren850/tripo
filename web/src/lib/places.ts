@@ -89,6 +89,7 @@ export type Place = {
   bookHow?: string;
   bookUrl?: string;
   booked?: boolean;
+  bookedFor?: string; // the day and time of the booking (lib/booking.ts)
   bookRef?: string; // the booking's reference
   // what it is like
   tags?: string[];

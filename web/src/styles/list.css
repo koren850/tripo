@@ -1050,6 +1050,18 @@ img.came {
   gap: var(--s-2);
   margin: 0 0 var(--s-2);
 }
+/* one line for several of them */
+.meetrow.meetfold {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.meetfold > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* two lines where they fit: who and until when, then the note */
 .meetrow .says {
   order: 1;

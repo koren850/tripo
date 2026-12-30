@@ -10,7 +10,7 @@ import { type SiteAssistant, assistantWith } from "../host/assistants.ts";
 import { refuse } from "../http.ts";
 import { tripObject } from "../router.ts";
 import { bearerOf, sha256, tokenInPath } from "../tokens.ts";
-import { errorAnswer } from "./common.ts";
+import { TOO_MANY, errorAnswer } from "./common.ts";
 import { speak } from "./protocol.ts";
 import { TOOLS, listedTool } from "./server.ts";
 import { creating, tripsOf } from "./tools/create.ts";
@@ -25,7 +25,6 @@ export type SiteCtx = {
 };
 
 const GONE = "unauthorized: the site's admin disconnected this assistant or made it a new address";
-const TOO_MANY = "rate_limited: too many calls; wait a minute, or until tomorrow after thousands in one day";
 
 /** Any request to /mcp with a token of the site. */
 export async function siteMcp(req: Request, registry: Registry) {

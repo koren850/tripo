@@ -18,7 +18,7 @@ import { adminApi, type Line, type TripDetails, type TripPerson } from "./api";
 import { isKnown, type Numbers } from "./numbers";
 import { FULL, mattersOf } from "./attention";
 import { MatterLine } from "./Matters";
-import { Door, Failed, Figure, LogLines, PersonLine, ShowAll, manages, peopleSaid } from "./parts";
+import { Door, Failed, Figure, LogLines, PersonLine, ShowAll, ownsHere, peopleSaid } from "./parts";
 import type { AdminProps } from "./props";
 
 const FEW = 8; // people, before "Show all"
@@ -205,16 +205,14 @@ export function TripPart({
             )}
           </div>
           <div>
-            {manages(trip) && (
-              <section className="adminpart">
-                <h2>{t("In the trip")}</h2>
-                <ul className="tmenu panel">
-                  {manage("people", "#people", t("Invite, change and remove people"))}
-                  {manage("clock", "#history", t("The history: who changed what"))}
-                  {trip.elsewhere && manage("gear", "#settings", t("Settings"))}
-                </ul>
-              </section>
-            )}
+            <section className="adminpart">
+              <h2>{t("In the trip")}</h2>
+              <ul className="tmenu panel">
+                {manage("people", "#people", t("Invite, change and remove people"))}
+                {manage("clock", "#history", t("The history: who changed what"))}
+                {!ownsHere(trip) && manage("gear", "#settings", t("Settings"))}
+              </ul>
+            </section>
             <section className="adminpart">
               <h2>{t("Manage the trip")}</h2>
               <TripActions trip={trip} isHost inPage go={go} act={act} onClose={() => setDone((n) => n + 1)} />

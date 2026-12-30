@@ -7,6 +7,7 @@ import { isLangCode } from "../../lib/shared.ts";
 import { answer } from "../http.ts";
 import { getMeta } from "../trip/db.ts";
 import { langOf, passkeyNeed } from "../trip/people.ts";
+import { meOf } from "../trip/sessions.ts";
 
 const wholeNumber = (text: string | null) => (/^\d{1,15}$/.test(text || "") ? Number(text) : 0);
 
@@ -43,7 +44,7 @@ function docs(req: Request, { db, actor, now }: Ctx) {
   return answer({
     epoch,
     seq: Number(getMeta(db, "seq")) || 0,
-    me: { id: actor.id, name: actor.name, role: actor.role, ...(passkey ? { passkey } : {}) },
+    me: { ...meOf(db, actor), ...(passkey ? { passkey } : {}) },
     roster,
     ...(hasAssistant ? { assistant: true } : {}),
     lang: saved, // the trip may not have it: then the app has texts for it, or shows English

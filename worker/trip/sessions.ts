@@ -1,7 +1,7 @@
 // The signed-in devices of a trip's people: finding the session, opening and ending one, how many a person may have, and
 // the "add this phone" codes, which end with the session that made them. Synchronous, no I/O besides db. Who is asking,
 // from a cookie to a session: worker/auth.ts. The rules: docs/CONTRACTS.md, "Sessions and devices".
-import { type Ctx, type DB, type Failure, fail } from "../../lib/schema.ts";
+import { type Actor, type Ctx, type DB, type Failure, actingRole, fail } from "../../lib/schema.ts";
 import { DAY_MS } from "../../lib/util.ts";
 import { randomText } from "../tokens.ts";
 import { type Who, ACCESS_DAYS, HOST, logAccess } from "./access-log.ts";
@@ -119,7 +119,11 @@ export const HOST_VISIT_MS = DAY_MS / 2;
  * the time starts again and the last passkey check is the newer one; the device keeps its session. Not in the trip's
  * history, because it changes nothing; the host's own log has it. What the host changes here stands in the history.
  *
- * @returns "person": this device is in the trip already, and stays that
+ * manage: also on a device that is signed in as one of the trip's people who isn't an owner here. Their session becomes the
+ * visit, and is theirs again when it ends (leaveVisits).
+ *
+ * @returns "person": this device is in the trip already, and stays that. inPlace: it is one of the trip's people again
+ *   afterwards
  */
 export function openHostVisit(
   db: DB,
@@ -129,34 +133,84 @@ export function openHostVisit(
     device,
     now,
     passkeyAt,
-  }: { here: SignedIn | null; hash: string; device: string; now: number; passkeyAt: number },
-): { as: "person" | "host"; isNew: boolean } {
-  if (here && here.person.id !== HOST.id) return { as: "person", isNew: false };
-  if (here) {
-    db.run(
-      "UPDATE sessions SET passkey_at = ?, created_at = ?, last_seen = ? WHERE id = ?",
-      passkeyAt,
-      now,
-      now,
-      here.session.id,
-    );
-    return { as: "host", isNew: false };
+    manage = false,
+  }: { here: SignedIn | null; hash: string; device: string; now: number; passkeyAt: number; manage?: boolean },
+): { as: "person" | "host"; isNew: boolean; inPlace?: boolean } {
+  if (!here) {
+    insertSession(db, { person: HOST_PERSON, hash, device, now, passkeyAt });
+    return { as: "host", isNew: true };
   }
-  insertSession(db, { person: HOST_PERSON, hash, device, now, passkeyAt });
-  return { as: "host", isNew: true };
+  const { person, session } = here;
+  const isVisit = person.id === HOST.id;
+  if (!isVisit && (!manage || actingRole(person, session) === "owner")) return { as: "person", isNew: false };
+  if (!isVisit) {
+    db.run(
+      "INSERT INTO challenges (challenge, purpose, session_id, expires_at) VALUES (?, ?, ?, ?)",
+      randomText(),
+      WAS + person.id,
+      session.id,
+      now + WAS_MS,
+    );
+    db.run("UPDATE sessions SET person_id = ? WHERE id = ?", HOST.id, session.id);
+  }
+  db.run(
+    "UPDATE sessions SET passkey_at = ?, created_at = ?, last_seen = ? WHERE id = ?",
+    passkeyAt,
+    now,
+    now,
+    session.id,
+  );
+  return { as: "host", isNew: !isVisit, ...(visitorWas(db, session.id) ? { inPlace: true } : {}) };
+}
+/** Whose session a visit was before, noted among the challenges: they are cleared away by themselves, and end with a session. */
+const WAS = "was:";
+/** Who asks, as the app is told. was: whose device it is, while the host manages the trip on it. */
+export function meOf(db: DB, { id, name, role, sessionId }: Actor) {
+  const was = id === HOST.id && visitorWas(db, sessionId);
+  return { id, name, role, ...(was ? { was: was.name } : {}) };
+}
+/** So long the session waits for its person, if nobody opens the trip after the visit. */
+const WAS_MS = 30 * DAY_MS;
+/** Who this device is when the host's visit on it ends; undefined: nobody, or not on a visit. */
+export function visitorWas(db: DB, sessionId?: string): Person | undefined {
+  const note = db.all(
+    "SELECT purpose FROM challenges WHERE session_id = ? AND substr(purpose, 1, ?) = ?",
+    sessionId ?? "",
+    WAS.length,
+    WAS,
+  )[0] as any;
+  return note && personOf(db, note.purpose.slice(WAS.length));
 }
 
-/** End the host's visits that are over (HOST_VISIT_MS). Returns their ids. */
-export const endOldHostVisits = (db: DB, now: number): string[] =>
-  db
-    .all(
-      `UPDATE sessions SET revoked_at = ?1 WHERE person_id = ?2 AND revoked_at IS NULL AND created_at < ?3
-       RETURNING id`,
-      now,
-      HOST.id,
-      now - HOST_VISIT_MS,
-    )
-    .map((session) => session.id as string);
+/**
+ * End the host's visits: one (sessionId), those opened before a time, or all. Where one of the trip's people was signed in
+ * before, they are again, as whoever they are by now. ended: the devices that are signed out; back: those that go on.
+ */
+export function leaveVisits(
+  db: DB,
+  now: number,
+  { sessionId = "", openedBefore = Infinity }: { sessionId?: string; openedBefore?: number } = {},
+): { ended: string[]; back: string[] } {
+  const visits = db.all(
+    "SELECT id, created_at FROM sessions WHERE person_id = ? AND revoked_at IS NULL AND (?2 = '' OR id = ?2)",
+    HOST.id,
+    sessionId,
+  ) as any[];
+  const ended: string[] = [];
+  const back: string[] = [];
+  for (const { id, created_at } of visits) {
+    if (created_at >= openedBefore) continue;
+    const person = visitorWas(db, id);
+    if (person) {
+      db.run("UPDATE sessions SET person_id = ?, passkey_at = NULL WHERE id = ?", person.id, id);
+      back.push(id);
+    } else ended.push(...endSessions(db, HOST.id, now, { sessionId: id }));
+    db.run("DELETE FROM challenges WHERE session_id = ? AND substr(purpose, 1, ?) = ?", id, WAS.length, WAS);
+  }
+  return { ended, back };
+}
+/** End the host's visits that are over (HOST_VISIT_MS). */
+export const endOldHostVisits = (db: DB, now: number) => leaveVisits(db, now, { openedBefore: now - HOST_VISIT_MS });
 
 /**
  * Whether someone was signed in on this trip before. Sessions that ended are kept for some weeks and sign-ins in the
@@ -203,6 +257,8 @@ export function endSessions(
   now: number,
   { sessionId = "", except = "" }: { sessionId?: string; except?: string } = {},
 ): string[] {
+  // (all of theirs: also one on which the host is on a visit doesn't become theirs again)
+  if (!sessionId && personId !== HOST.id) db.run("DELETE FROM challenges WHERE purpose = ?", WAS + personId);
   const ended = db.all(
     `UPDATE sessions SET revoked_at = ?1, enroll = 0
      WHERE person_id = ?2 AND revoked_at IS NULL AND (?3 = '' OR id = ?3) AND id != ?4
