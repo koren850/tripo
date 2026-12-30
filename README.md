@@ -26,7 +26,7 @@ It works for one person or forty, for a city weekend, a hike, a road trip, a bea
 
 <p align="center">
   <img src="docs/shots/map-phone.webp" width="32%" alt="A phone with the map of a trip on top and the nearest places below it">
-  <img src="docs/shots/day-phone.webp" width="32%" alt="The row of days with Today pressed. Below it the apartment for that night, then three places with their times">
+  <img src="docs/shots/day-phone.webp" width="32%" alt="The row of days with Today pressed. Below it the apartment for that night, then what comes next with its times">
   <img src="docs/shots/place-phone.webp" width="32%" alt="One place: how far it is to walk, who wants to go, its picture, opening hours and a tip">
 </p>
 <p align="center"><sub>The map and what is near · the plan for today · one place. All trips and people in the pictures are invented.</sub></p>

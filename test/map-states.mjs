@@ -386,10 +386,7 @@ ok(
 );
 await N.click("#menuBtn");
 await N.click("#homeBtn");
-ok(
-  "“Where I stay” without any: the form to add one",
-  await N.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "stay"),
-);
+ok("“Where I stay” without any: the form to add one", await N.has("#f-staytype"));
 await N.toList();
 const { id: guest } = await addPerson(bare, "Vic", "viewer");
 const V = await open(bare, guest, { ...PHONE, cards: 3 });

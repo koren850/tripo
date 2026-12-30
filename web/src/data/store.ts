@@ -100,6 +100,7 @@ type State = {
   formId: string | null; // place being edited (null = new)
   formCat: string; // the category a new place starts with ("": that of the open list)
   formName: string; // …and the name it starts with, from a search that found nothing
+  added: string | null; // the place that was just added here: its page offers to add another
   heights: Heights; // how high the drawer stood on what was left, for Back
   cat: string;
   sub: string; // sub-category within cat ("" = all)
@@ -320,6 +321,7 @@ export const useApp = create<State>((set, get) => {
     formId: null,
     formCat: "",
     formName: "",
+    added: null,
     heights: {},
     menuOpen: false,
     cameBy: "menu",

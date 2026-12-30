@@ -1404,6 +1404,7 @@
 }
 .starthead {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--s-2);
 }
@@ -1413,6 +1414,33 @@
 .starthead .linkbtn {
   margin-inline-start: auto;
   color: var(--muted);
+}
+/* folded: the next step, and how many are done */
+.starter.one {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-block: 0;
+}
+.starter.one ol {
+  flex: 1;
+  min-width: 0;
+}
+.startmore {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--t-14);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.startmore[aria-expanded="true"] svg {
+  rotate: 180deg;
 }
 .starter li button {
   display: flex;

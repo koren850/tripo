@@ -15,7 +15,7 @@ const { allDays, byTime, dayTile, isDate, isOutside, longDay, planDays, stayOn }
   await import("../../web/src/lib/days.ts");
 const { closedThen } = await import("../../web/src/lib/hours.ts");
 const closedOn = (/** @type {any} */ open, /** @type {string} */ day) => closedThen({ open }, day) === "closed";
-const { passesFilters } = await import("../../web/src/lib/visible.ts");
+const { inParts, passesFilters } = await import("../../web/src/lib/visible.ts");
 
 const place = (/** @type {any} */ more) => ({ name: "Tasca Azul", cat: "food", ...more });
 const stay = (/** @type {any} */ more) => ({ name: "Casa Azul", cat: "stay", ...more });
@@ -149,4 +149,25 @@ test("from a place to its day: all of that day, whatever was open before", () =>
 test("a day in words", () => {
   assert.equal(longDay("2027-04-12"), "Monday, 12 April");
   assert.deepEqual(dayTile("2027-04-12"), ["Mon", "12"]);
+});
+
+test("today what comes next is on top, and what is done is folded; another day stays whole", () => {
+  const rows = [
+    ["bakery", { name: "Bakery", cat: "food", done: true }],
+    ["museum", { name: "Museum", cat: "museum" }],
+  ];
+  const ids = (/** @type {any} */ asked) => {
+    const { open, done } = inParts(/** @type {any} */ (rows), {
+      q: "",
+      day: "",
+      today: "2027-04-12",
+      over: false,
+      ...asked,
+    });
+    return [open, done].map((part) => part.map(([id]) => id).join()).join("|");
+  };
+  assert.equal(ids({ day: "2027-04-12" }), "museum|bakery");
+  assert.equal(ids({ day: "2027-04-11" }), "bakery,museum|");
+  assert.equal(ids({ day: "2027-04-12", over: true }), "bakery,museum|");
+  assert.equal(ids({ q: "m", day: "2027-04-12" }), "bakery,museum|", "a search shows all it found");
 });

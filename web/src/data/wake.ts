@@ -3,7 +3,7 @@
 import { tripToday } from "../lib/places";
 import { checkConnection, connect, dropConnection, forgetFailures } from "./live";
 import { memory } from "./memory";
-import { publish } from "./publish";
+import { followToday, publish } from "./publish";
 import { flush, forgetSendFailures } from "./send";
 import { useApp } from "./store";
 import { LIVE_WITHIN, needsCatchUp, persistNow, refresh, refreshUnlessLive } from "./sync";
@@ -28,7 +28,9 @@ export function followThePhone() {
     if (tripToday() !== useApp.getState().today) publish();
   };
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") newDay();
+    if (document.visibilityState !== "visible") return;
+    newDay();
+    followToday();
   });
   window.setInterval(newDay, 60_000);
   addEventListener("online", () => {

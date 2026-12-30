@@ -337,6 +337,9 @@ button.planned span {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+.addmore {
+  margin-top: var(--s-3);
+}
 .row.under {
   margin: var(--s-3) 0;
 }

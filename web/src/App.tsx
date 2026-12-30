@@ -13,7 +13,7 @@ import Sheet from "./ui/Sheet";
 import { Tripo } from "./ui/Tripo";
 import { BackBtn } from "./ui/detail/BackBtn";
 import { DetailBody, DetailHead } from "./ui/detail/DetailView";
-import { Fab } from "./ui/list/Fab";
+import { AddOverList, Fab } from "./ui/list/Fab";
 import { useArrows } from "./ui/list/arrows";
 import { ListBody, ListHead } from "./ui/list/ListView";
 import { TopBar } from "./ui/list/TopBar";
@@ -255,6 +255,7 @@ export default function App() {
         >
           <Boundary at={view}>{body}</Boundary>
         </Sheet>
+        <AddOverList />
         {picking && (
           <div className="pick-hint" id="pickHint">
             {t("Tap the map to place the pin")}

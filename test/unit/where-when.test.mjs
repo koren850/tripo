@@ -44,6 +44,7 @@ globalThis.localStorage ??= /** @type {any} */ ({
 globalThis.window ??= /** @type {any} */ (globalThis);
 const { useApp } = await import("../../web/src/data/store.ts");
 const { dirUrl, homeOf, tripToday, walkingDistance, setHome, PHONE } = await import("../../web/src/lib/places.ts");
+const { nightsLeft } = await import("../../web/src/lib/stays.ts");
 const { setTrip, readCfg } = await import("../../web/src/lib/trip.ts");
 const { letGo, locateTap, resumeLocating, useLoc } = await import("../../web/src/lib/locate.ts");
 const { local } = await import("../../web/src/data/here.ts");
@@ -274,4 +275,18 @@ test("no stay and no area: no distances from the middle of the world", () => {
     /** @type {number} */ (walkingDistance(/** @type {any} */ ({ name: "x", cat: "food", lat: 38.7, lng: -9.1 }))) >
       1000,
   );
+});
+
+test("a new stay starts with the nights that are left", () => {
+  const trip = { start: "2027-04-02", end: "2027-04-09" };
+  const nights = (/** @type {any[]} */ ...stays) =>
+    nightsLeft(new Map(stays.map((stay, i) => [`s${i}`, { name: "", cat: "stay", ...stay }])), trip, "anna");
+  assert.deepEqual(nights(), { from: trip.start, to: trip.end });
+  assert.deepEqual(nights({ cat: "food" }), { from: trip.start, to: trip.end }, "a restaurant is no stay");
+  assert.deepEqual(nights({ from: "2027-04-02", to: "2027-04-05" }), { from: "2027-04-05", to: trip.end });
+  assert.deepEqual(nights({ from: "2027-04-02", to: "2027-04-09" }), {}, "it is beside the other");
+  assert.deepEqual(nights({}), {}, "one without dates");
+  const bens = { from: "2027-04-02", to: "2027-04-05", guests: ["ben"] };
+  assert.deepEqual(nights(bens), { from: trip.start, to: trip.end }, "the others' stay says nothing about one's own");
+  assert.deepEqual(nightsLeft(new Map(), { start: "2027-04-02" }, null), {}, "a trip without an end");
 });

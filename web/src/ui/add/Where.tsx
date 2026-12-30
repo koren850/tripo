@@ -1,6 +1,6 @@
 // Where a place is, in one tap: search for it, paste a map link (or coordinates) into the same box, "I'm here", or "Pick on the map".
-// Only a search and a short link need a connection; the outside search is asked when the person presses Search, never
-// while they type. The finding itself is in useFindPlace.ts.
+// Only a search and a short link need a connection; the outside search is asked when the person presses Search, or
+// “Add … as a new place” after a search of the list, never while they type. The finding itself is in useFindPlace.ts.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useApp } from "../../data/store";
 import { GEOCODER } from "../../../../lib/geo.ts";
@@ -131,6 +131,7 @@ export function Where({
   links,
   setLinks,
   hasName,
+  sought,
   onPick,
   onName,
   children,
@@ -141,6 +142,7 @@ export function Where({
   links: string[]; // the pages about the place: a pasted link that isn't a map's is one of them
   setLinks: (change: (links: string[]) => string[]) => void;
   hasName: boolean;
+  sought?: string; // see useFindPlace
   onPick: (c: Chosen) => void;
   onName: (name: string) => void; // a link that names a place but not its position
   children?: ReactNode; // shown under the chosen point
@@ -167,6 +169,7 @@ export function Where({
     },
     hasName,
     isSet: !!at,
+    sought,
   });
   const { busy, msg, results } = find;
   const hasResults = !!results?.found.length;

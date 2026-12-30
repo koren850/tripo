@@ -452,7 +452,10 @@ div.progress {
 .formbar {
   position: sticky;
   z-index: 2;
-  bottom: calc(-1 * var(--s-5)); /* (counted from above the space that .scroll keeps free) */
+  /* counted from above the space that .scroll keeps free. --below: what of a half open drawer is under the edge of the screen
+     (ui/sheet/position.ts); it moves with the drawer, and so stays where it is on the screen */
+  bottom: calc(var(--below, 0px) - var(--s-5));
+  transition: bottom var(--slide) var(--ease);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

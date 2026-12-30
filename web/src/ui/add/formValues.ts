@@ -47,11 +47,18 @@ export function firstCategory(asked: string, open: string) {
 export const categoryForFile = (open: string) => firstCategory("", open) || placeCategories()[0] || "stay";
 
 /** The place that the form for a new one starts from. asked, open: see firstCategory. day: the open day of the plan, which is
- *  the one it is for (a stay has no day). */
-export const blankPlace = (asked: string, open: string, name = "", day = ""): Place => ({
+ *  the one it is for (a stay has no day). nights: the dates a stay starts with. */
+export const blankPlace = (
+  asked: string,
+  open: string,
+  name = "",
+  day = "",
+  nights: Pick<Place, "from" | "to"> = {},
+): Place => ({
   cat: firstCategory(asked, open),
   name,
   ...(day && asked !== "stay" ? { day } : {}),
+  ...(asked === "stay" ? nights : {}),
   address: "",
   about: "",
   tips: "",

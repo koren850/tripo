@@ -4,9 +4,21 @@
 import { applyPatch, type Patch } from "../../../lib/merge.ts";
 import { parseCommentId } from "../../../lib/schema.ts";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
-import { CATS, HOME, homeOf, isGroup, setCategories, setHome, SUBS, tripToday, type Place } from "../lib/places";
+import {
+  CATS,
+  HOME,
+  homeOf,
+  isGroup,
+  isStay,
+  setCategories,
+  setHome,
+  SUBS,
+  tripToday,
+  type Place,
+} from "../lib/places";
 import { planDays } from "../lib/days";
 import { mayEdit } from "../lib/roster";
+import { when } from "../ui/home/when";
 import { readCfg, setTrip, TRIP, tripTitle, type TripCfg } from "../lib/trip";
 import type { Data } from "./copy";
 import { HERE, remember } from "./here";
@@ -201,6 +213,28 @@ function leaveGoneDay(places: Map<string, Place>, today: string) {
   return { filters: { ...filters, day: "" } };
 }
 
+let followed = ""; // the day that was opened by itself, or ""
+/** The day that the list opens on by itself: today, while the trip is under way and something is planned. Else "", all days. */
+const dayToOpen = (places: Map<string, Place>, today: string) =>
+  when(TRIP, today).kind === "now" && [...places.values()].some((p) => !isStay(p) && p.day === today) ? today : "";
+/** The trip has just been opened: what comes today is what one looks for on the way. A link asks for something else. */
+function openOnToday(places: Map<string, Place>, today: string) {
+  const { filters } = useApp.getState();
+  if (filters.day || location.hash) return {};
+  followed = dayToOpen(places, today);
+  return followed ? { filters: { ...filters, day: followed } } : {};
+}
+/** The person is back in the app, and the day that was opened by itself is over: on to the new one. Another day that they have
+ *  chosen stays, and so does the open one while they are looking at it. */
+export function followToday() {
+  const { filters, places, today, loaded, view, searching } = useApp.getState();
+  if (!loaded || !followed || followed === today) return;
+  const wasOpen = filters.day === followed;
+  if (wasOpen && (view !== "list" || searching)) return; // (not under something that is open; the next time then)
+  followed = dayToOpen(places, today);
+  if (wasOpen) useApp.setState((s) => ({ filters: { ...s.filters, day: followed }, fitTick: s.fitTick + 1 }));
+}
+
 let homeAt: { lat?: number | null; lng?: number | null } = {}; // where the home was when it was last set
 /** The viewer's stay of today, from which distances are measured. Answers what changes in the store. */
 function publishHome(places: Map<string, Place>, today: string) {
@@ -240,7 +274,7 @@ export function publish() {
     ...home,
     ...(same(shown.brief, brief) ? {} : { brief: brief as { text?: string } | null }),
     ...settings,
-    ...leaveGoneDay(places, today),
+    ...(shown.loaded ? leaveGoneDay(places, today) : openOnToday(places, today)),
     today,
     ...(langsChanged ? { langs } : {}),
     ...(same(shown.meets, meets) ? {} : { meets }),

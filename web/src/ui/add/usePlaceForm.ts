@@ -5,6 +5,8 @@ import { listAgain, useApp } from "../../data/store";
 import { closedNow, db, saySaved } from "../../data/sync";
 import { textLang, useT } from "../../i18n";
 import { isDate, longDay } from "../../lib/days";
+import { nightsLeft } from "../../lib/stays";
+import { TRIP } from "../../lib/trip";
 import type { Place } from "../../lib/places";
 import { mayEdit, useRoster } from "../../lib/roster";
 import { firstProblem, inputOf, type DateField, type Problem } from "./check";
@@ -42,14 +44,20 @@ function focusOn(input: string) {
 /** What the form starts with, worked out once: later changes of the place by others don't change an open form. */
 function useStart(id: string | null) {
   // (sought: the name of a new place that a search didn't find. Then the open list says nothing about its category.)
-  const start = useRef<{ draft: ReturnType<typeof draftOf<Values>>; place: Place; language: string }>(null);
+  const start = useRef<{ draft: ReturnType<typeof draftOf<Values>>; place: Place; language: string; sought: string }>(
+    null,
+  );
   if (!start.current) {
-    const { places, formCat, formName: sought, cat, filters } = useApp.getState();
+    const { places, formCat, formName: sought, cat, filters, meId } = useApp.getState();
     const draft = draftOf<Values>(id);
     const place =
-      draft?.start || (id ? { ...places.get(id)! } : blankPlace(formCat, sought ? "" : cat, sought, filters.day));
+      draft?.start ||
+      (id
+        ? { ...places.get(id)! }
+        : blankPlace(formCat, sought ? "" : cat, sought, filters.day, nightsLeft(places, TRIP, meId)));
     start.current = {
       draft,
+      sought: draft || id ? "" : sought,
       place,
       // The language of the texts in the form: that of its draft, or of the app when it was opened. Another one chosen since
       // (also on another device) must not turn what is here into a translation, or a translation into the original.
@@ -68,7 +76,7 @@ export function usePlaceForm(id: string | null) {
   const picking = useApp((s) => !!s.picking);
   const everyone = useRoster();
 
-  const { draft, place: start, language } = useStart(id);
+  const { draft, place: start, language, sought } = useStart(id);
   const opened = useRef(formValues(start, id, language)).current; // what the form held when it was opened
   const { values, change, onField } = usePlaceValues(
     draft
@@ -86,7 +94,7 @@ export function usePlaceForm(id: string | null) {
   const { dirty, state, settle } = useFormDraft(subject, values, opened, uploading > 0);
   const photos = usePhotoUploads({ subject, values, draft: state, change, setUploading });
 
-  const filledIn = useFilledIn(form, change, { id, hasCat: !!useApp.getState().formCat });
+  const filledIn = useFilledIn(form, change, { id, hasCat: !!useApp.getState().formCat, sought });
   usePinOnMap(position && !same(position, opened.ll) && !picking ? position : null, form.cat);
   const known = useMemo(() => finder(places), [places]);
   const hasDay = !id && !!start.day; // it was begun from an open day of the plan
@@ -111,7 +119,9 @@ export function usePlaceForm(id: string | null) {
     const newId = "u-" + crypto.randomUUID();
     if (!db.createPlace(newId, place)) return;
     settle();
+    if (sought) useApp.getState().closeSearch(); // (it is found now: Back leads to the whole list)
     closeForm(newId);
+    if (place.cat !== "stay") useApp.setState({ added: newId });
     saySaved(said);
   };
   /** The deleted place, with what the form holds. An owner takes the deletion back, so that marks, translations and history
@@ -175,6 +185,7 @@ export function usePlaceForm(id: string | null) {
     start,
     opened,
     draft,
+    sought,
     hasDay,
     isTranslation: !!id && language !== languageOf(start),
     values,

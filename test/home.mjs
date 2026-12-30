@@ -333,10 +333,7 @@ ok(
 await H.has("#addBtn"); // (before that the app doesn't know yet that they may add something)
 await H.click("#menuBtn");
 await H.click("#homeBtn");
-ok(
-  "Where I stay, in a trip without a stay, opens the form to add one",
-  await H.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "stay"),
-);
+ok("Where I stay, in a trip without a stay, opens the form to add one", await H.has("#f-staytype"));
 // a trip that is archived
 const Z = await emptyTrip({ name: "Long over", owner: "Olga" });
 must(await (await freshHost()).call("PATCH", `/api/trips/${Z.id}`, { status: "archived" }));
@@ -620,9 +617,7 @@ await H.live();
 await H.clickText("#starter button", /Add where you stay/);
 ok(
   "“Add where you stay” opens a stay",
-  (await H.has("#f-cats")) &&
-    (await H.until(() => /** @type {any} */ (document.querySelector("#f-cats input:checked"))?.value === "stay")) &&
-    (await H.says("#sheet h2", "Where you stay")),
+  (await H.has("#f-staytype")) && !(await H.count("#f-cats")) && (await H.says("#sheet h2", "Where you stay")),
   await H.text("#sheet h2"),
 );
 await H.p.fill("#f-where", "Vila");
@@ -631,20 +626,21 @@ await H.click("#f-found button");
 ok(
   "a search result doesn't make something else of the stay that is being added",
   (await H.until(() => !!(/** @type {any} */ (document.querySelector("#f-name"))?.value))) &&
-    (await H.p.locator("#f-cats input:checked").inputValue()) === "stay",
+    (await H.count("#f-staytype")) === 1 &&
+    !(await H.count("#f-cats")),
 );
 await H.click('#f button[type="submit"]');
 await H.has(".staybox");
 await H.toList();
 ok(
-  "with a stay added, that first step is done, and distances start there",
-  await H.until(() => document.querySelectorAll("#starter .ok").length === 1),
+  "with a stay added, that first step is done, and only the next one shows",
+  await H.until(() => /Add three places.*1 of/.test(document.querySelector("#starter")?.textContent || "")),
   (await H.texts("#starter li")).join(" | "),
 );
 ok("with only a stay, the heading counts no places", !/place/.test(await H.text(".headtext .small")));
 for (const p of (await docsOf(H)).docs.filter((x) => x.col === "places"))
   must({ ...(await call(H, "DELETE", `${api}/doc/places/${p.id}`)), text: "" });
-await H.until(() => !document.querySelectorAll("#starter .ok").length);
+await H.gone("#startMore");
 
 // the first steps tick themselves off
 for (let i = 0; i < 3; i++)
@@ -672,6 +668,7 @@ must({
   })),
   text: "",
 });
+await H.click("#startMore");
 ok(
   "the first steps tick themselves off",
   await H.until(() => document.querySelectorAll("#starter .ok").length === 2),
@@ -681,6 +678,7 @@ await H.clickText("#starter button", /Invite the others/);
 ok("a first step leads to where it is done", await H.has("#invitePerson"));
 await H.back();
 ok("Back from a first step leads to the list again", await H.has("#starter"));
+await H.click("#startMore");
 ok(
   "looking at the people is not yet an invitation",
   (await H.count("#starter .ok")) === 2 && !/Invite/.test((await H.texts("#starter .ok")).join()),
@@ -789,8 +787,8 @@ ok(
   "and opens in it, from right to left",
   await H.until(() => document.documentElement.lang === "he" && document.documentElement.dir === "rtl"),
 );
+await H.p.goto(`${BASE}/#`); // (first: the page of a deleted trip goes home by itself, at the same moment)
 must(await (await freshHost()).call("DELETE", `/api/trips/${inHebrew.id}`));
-await H.p.goto(`${BASE}/#`);
 await H.p.locator(".footlang select").selectOption("en");
 await H.until(() => document.documentElement.lang === "en");
 
@@ -1217,6 +1215,7 @@ ok(
     return Math.abs(spot.y - end / 2) < end / 5;
   }),
 );
+await H.click("#startMore");
 ok(
   "the first step is ticked, and stays in the list",
   await H.until(() => /Choose where/.test(document.querySelector("#starter .ok")?.textContent || "")),

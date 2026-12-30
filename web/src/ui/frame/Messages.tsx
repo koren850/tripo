@@ -15,12 +15,13 @@ const reach = (selector: string) => {
   const el = one(selector);
   return el?.offsetHeight ? el.offsetHeight + (parseFloat(getComputedStyle(el).bottom) || 0) : 0;
 };
-/** How much of the drawer's lower end a form's Save bar takes. (On a low screen it is the end of the form: 0 until that
- *  is on the screen.) */
+/** How much of the drawer's lower end a form's Save bar takes, or the +. (On a low screen the bar is the end of the form: 0
+ *  until that is on the screen.) */
 function saveBar() {
   const bar = one("#scroll .formbar")?.getBoundingClientRect();
   const list = one("#scroll")!.getBoundingClientRect();
-  return bar && bar.top < list.bottom ? Math.min(bar.height, list.bottom - bar.top) : 0;
+  if (bar && bar.top < list.bottom) return Math.min(bar.height, list.bottom - bar.top);
+  return one("#addOver")?.offsetHeight || 0; // (the + over a full list, ui/list/Fab.tsx)
 }
 /** What the keyboard on the screen covers. */
 function keyboard() {

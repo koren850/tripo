@@ -70,6 +70,7 @@ function OnDay({ form: { values, change } }: { form: PlaceForm }) {
 export function NewPlaceForm({ form, startOver }: { form: PlaceForm; startOver: () => void }) {
   const t = useT();
   const { values, change, filledIn, problem } = form;
+  const asksForStay = useApp((s) => s.formCat === "stay"); // ("Add where you stay": there is nothing to choose)
   return (
     <form className="form fill" id="f" onSubmit={form.submit} noValidate>
       <DraftNotice form={form} startOver={startOver} />
@@ -81,6 +82,7 @@ export function NewPlaceForm({ form, startOver }: { form: PlaceForm; startOver: 
         links={values.links}
         setLinks={(next) => change((now) => ({ links: next(now.links) }))}
         hasName={!!values.f.name.trim()}
+        sought={form.sought}
         onPick={filledIn.choose}
         onName={filledIn.nameIt}
       >
@@ -94,11 +96,13 @@ export function NewPlaceForm({ form, startOver }: { form: PlaceForm; startOver: 
         />
       </Where>
       <NameField form={form} />
-      <CatPick
-        value={values.f.cat && catOf(values.f.cat)}
-        onChange={filledIn.setCategory}
-        missing={problem?.field === "cat" && !values.f.cat}
-      />
+      {!(asksForStay && values.f.cat === "stay") && (
+        <CatPick
+          value={values.f.cat && catOf(values.f.cat)}
+          onChange={filledIn.setCategory}
+          missing={problem?.field === "cat" && !values.f.cat}
+        />
+      )}
       {values.f.cat === "stay" && <StayFields form={form} />}
       {/* The day it was begun from, where one sees it and can take it out. */}
       {form.hasDay && values.f.cat !== "stay" && <PlanFields form={form} />}

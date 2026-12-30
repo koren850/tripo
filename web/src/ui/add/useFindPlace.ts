@@ -43,21 +43,25 @@ function useQuestions() {
 }
 
 /** onPick: a point was found or chosen. onName: a link names a place, but not its position. onPage: a link to a page about
- *  it; it answers what to say, or null when there is no room for it. hasName: the place has a name already. isSet: there is a point already. */
+ *  it; it answers what to say, or null when there is no room for it. hasName: the place has a name already. isSet: there is a
+ *  point already. sought: what the list was searched for before "Add … as a new place" was pressed: it is searched for at
+ *  once. */
 export function useFindPlace({
   onPick,
   onName,
   onPage,
   hasName,
   isSet,
+  sought = "",
 }: {
   onPick: (chosen: Chosen) => void;
   onName: (name: string) => void;
   onPage: (url: string) => string | null;
   hasName: boolean;
   isSet: boolean;
+  sought?: string;
 }) {
-  const [q, setQ] = useState(""); // what is in the box
+  const [q, setQ] = useState(sought); // what is in the box
   const [results, setResults] = useState<{ asked: string; found: Found[] } | null>(null);
   const [busy, setBusy] = useState<"" | "search" | "link" | "here">("");
   const [msg, setMsg] = useState<{ text: string; failed?: boolean } | null>(null);
@@ -150,6 +154,10 @@ export function useFindPlace({
     }
     setBusy("");
   };
+
+  useEffect(() => {
+    if (sought.trim().length > 1 && navigator.onLine) submit();
+  }, []);
 
   /** Where the phone is now. */
   const here = () => {

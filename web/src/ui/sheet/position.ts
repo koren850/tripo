@@ -40,6 +40,7 @@ export function sheetPosition(
     const el = sheet.current!;
     setSheetVisible(0);
     el.style.removeProperty("--ty");
+    el.style.removeProperty("--below");
     el.classList.remove("closed", "tall");
     appElement().classList.remove("sheet-high", "sheet-low");
     if (list.current) list.current.style.touchAction = "";
@@ -66,7 +67,10 @@ export function sheetPosition(
         Math.max(30, Math.round(grab.current?.offsetHeight || 30)) +
         (parseFloat(getComputedStyle(sheet.current!).getPropertyValue("--home-bar")) || 0);
       if (list.current) list.current.style.touchAction = snap >= SNAP.full ? "pan-y" : "none";
-      show(visFor(snap, height(), closed));
+      const visible = visFor(snap, height(), closed);
+      // Half open, its lower part is under the edge of the screen: a bar with Save stands above that (.formbar in forms.css).
+      sheet.current!.style.setProperty("--below", (snap === SNAP.half ? height() - visible : 0) + "px");
+      show(visible);
     },
   };
 }
