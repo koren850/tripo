@@ -203,6 +203,7 @@ public website where strangers sign up.
 | set up a site, or fix a problem | [NEW-TRIP](docs/NEW-TRIP.md) |
 | make a really good map | [BUILD-A-MAP](docs/BUILD-A-MAP.md), and recipes in [HOW-TO](docs/HOW-TO.md) |
 | look after my site | [OPERATIONS](docs/OPERATIONS.md) |
+| know why it is built this way | [DECISIONS](docs/DECISIONS.md) |
 | change the code | [CONTRIBUTING](CONTRIBUTING.md), then [ARCHITECTURE](docs/ARCHITECTURE.md), [CONTRACTS](docs/CONTRACTS.md), [API](docs/API.md), [CONNECTOR](docs/CONNECTOR.md), [APP](docs/APP.md), [TESTING](docs/TESTING.md); [AGENTS](AGENTS.md) for AI assistants |
 | ask or report something | [Open an issue](https://github.com/koren850/tripo/issues), without names, links or pictures of a real trip |
 
