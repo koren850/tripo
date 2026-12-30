@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { HERE } from "../data/here";
 import { useApp } from "../data/store";
 import { t } from "../i18n";
+import { gmapsUrl, hasPos, isStay } from "./places";
 
 const MARK = "#place/";
 /** The address that opens one place. */
@@ -47,13 +48,27 @@ function keptPlace(): string | null {
   }
 }
 
+/** What goes along with the link: someone who isn't on the trip can do nothing with that one, but with these. Not for a stay:
+ *  where somebody sleeps is for the people of the trip. */
+function wordsFor(id: string, name: string) {
+  const p = useApp.getState().places.get(id);
+  if (!p || isStay(p)) return undefined;
+  const lines = [
+    name,
+    p.address,
+    hasPos(p) && gmapsUrl(p),
+    "",
+    t("On our trip map (only for the people of the trip):"),
+  ];
+  return lines.filter((line) => typeof line === "string").join("\n");
+}
 /** The phone's own share sheet, or else the link is copied. */
 export async function sharePlace(id: string, name: string) {
   const url = placeLink(id);
   const { toast } = useApp.getState();
   if (navigator.share)
     try {
-      await navigator.share({ title: name, url });
+      await navigator.share({ title: name, text: wordsFor(id, name), url });
       return;
     } catch (e) {
       if ((e as Error)?.name === "AbortError") return;

@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { t as tt, tk, tn, useT } from "../../../i18n";
 import { withNames } from "../../people/ui";
+import { megabytes } from "../../admin/numbers";
 import { site } from "../api";
 import { nameOf } from "../cards";
 import type { Act } from "../TripActions";
@@ -12,6 +13,11 @@ import { pageOf } from "./parts";
 function said(matter: Matter): ReactNode {
   if (matter.kind === "onePasskey")
     return tt("You have one passkey. Add another on a second device, so that losing one doesn’t lock you out.");
+  if (matter.kind === "storage")
+    return tt(
+      "All trips together store {size}. Cloudflare’s free plan has room for 5 GB: make room in the largest trips, or change to its paid plan.",
+      { size: megabytes(matter.n) },
+    );
   const names = { title: nameOf(matter.trip) };
   switch (matter.kind) {
     case "unreachable":
@@ -40,6 +46,17 @@ function said(matter: Matter): ReactNode {
         ),
         names,
       );
+    case "deleted":
+      return withNames(tt("Someone deleted {n} places in “{title}” in the last days.", { n: matter.n }), names);
+    case "outside":
+      return withNames(
+        tn(
+          matter.n,
+          "{n} person can’t open “{title}”: no device is signed in, and no invitation waits.",
+          "{n} people can’t open “{title}”: no device is signed in, and no invitation waits.",
+        ),
+        names,
+      );
     case "erased":
       return withNames(
         matter.n
@@ -57,6 +74,8 @@ const HELPS: Partial<Record<Matter["kind"], string>> = {
   noOwner: tk("“Let the owner back in”, further down, makes a new invitation."),
   importing: tk("An owner can finish or cancel it in the trip’s settings."),
   full: tk("In the trip’s settings, “Make room…” removes old versions and what was deleted."),
+  deleted: tk("Open the trip: its history shows who it was, and “Undo many changes” brings them back."),
+  outside: tk("Among its people you can send a new invitation."),
   refused: tk("Among its people you can sign out an old device, or allow more of them."),
 };
 
@@ -78,6 +97,15 @@ export function MatterLine({ matter, act, here }: { matter: Matter; act: Act; he
         <span>{said(matter)}</span>
         <a className="btn small-btn" href="/#host/access">
           {t("Add a passkey…")}
+        </a>
+      </li>
+    );
+  if (kind === "storage")
+    return (
+      <li className={`m-${kind}`}>
+        <span>{said(matter)}</span>
+        <a className="btn small-btn" href="/#host/trips">
+          {t("All trips")}
         </a>
       </li>
     );

@@ -46,8 +46,8 @@ export type IconName = keyof typeof P;
 export const Icon = ({ n, size, sw = 2, solid }: { n: IconName; size?: number; sw?: number; solid?: boolean }) => (
   <svg
     viewBox="0 0 24 24"
-    width={size}
-    height={size}
+    width={size && `${size / 16}rem`} // (they grow with the letters)
+    height={size && `${size / 16}rem`}
     fill={solid ? "currentColor" : "none"}
     stroke="currentColor"
     strokeWidth={sw}

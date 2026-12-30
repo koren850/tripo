@@ -52,7 +52,7 @@ function endText(t: Translate, { start, end }: { start?: string; end?: string },
 /** The list's title, the day of the trip and how many places it shows. */
 export function ListHead() {
   const t = useT();
-  const { rows, query } = useVisible();
+  const { rows, query, others } = useVisible();
   const cat = useApp((s) => s.cat);
   const q = useApp((s) => s.q);
   const sub = useApp((s) => s.sub);
@@ -86,7 +86,9 @@ export function ListHead() {
         </h2>
         <span className="small">
           {nothing
-            ? t("Nothing matches these filters.")
+            ? others
+              ? t("Nothing like that on this day.")
+              : t("Nothing matches these filters.")
             : [whichDay, loaded && !isEmpty && count].filter(Boolean).join(" · ")}
         </span>
       </div>
@@ -95,11 +97,12 @@ export function ListHead() {
           className="btn"
           id="clearNow"
           onClick={() => {
-            clearFilters();
+            if (others) allDays();
+            else clearFilters();
             focusNext("#listTitle");
           }}
         >
-          {t("Clear filters")}
+          {others ? onOtherDays(others) : t("Clear filters")}
         </button>
       )}
       <TripMenu />
@@ -252,9 +255,11 @@ function useEmptyText() {
   const cat = useApp((s) => s.cat);
   const sub = useApp((s) => s.sub);
   const onlyDay = useOnlyDay();
+  const { others } = useVisible();
   const anyStay = useApp((s) => s.places.size > 0); // (nothing is hidden and nothing shows: then these are all stays)
   if (q) return t("Nothing matches “{q}”.", { q });
   if (onlyDay) return t("Nothing planned for this day.");
+  if (others) return t("Nothing like that on this day.");
   if (filtered) return t("Nothing matches these filters.");
   if (cat === "must") return t("No picks yet. Open a place and tap the star.");
   if (cat === "book") return t("Nothing to book.");
@@ -269,12 +274,15 @@ const clearFilters = () =>
     hideDone: false,
     hideClaude: false,
   }));
+const allDays = () => useApp.getState().setFilters({ day: "" });
+const onOtherDays = (n: number) => tn(n, "Show {n} on another day", "Show {n} on other days");
 /** …and what helps. */
 function Empty() {
   const t = useT();
   const why = useEmptyText();
   const filtered = useIsFiltered();
   const onlyDay = useOnlyDay();
+  const { others } = useVisible();
   const q = useApp((s) => s.q);
   const elsewhere = useApp((s) => !["all", "must", "book"].includes(s.cat) || (s.cat === "all" && !!s.sub));
   const cat = useApp((s) => s.cat);
@@ -307,6 +315,7 @@ function Empty() {
       <Tripo />
       {why}
       {onlyDay && mayAdd && add("addToDay", t("Add a place"), "")}
+      {!onlyDay && !q && others > 0 && button(onOtherDays(others), allDays)}
       {filtered && button(onlyDay ? t("Show all places") : t("Clear filters"), clearFilters)}
       {q && button(t("Clear the search"), useApp.getState().closeSearch)}
       {asksOpen && (
@@ -388,6 +397,7 @@ function Waiting() {
 /** How the app works, until "Got it" is pressed. */
 function Hint() {
   const t = useT();
+  const group = useGroup();
   const wide = useWide();
   return (
     <div className="hint" id="hint">
@@ -398,6 +408,7 @@ function Hint() {
         : t(
             "Tap a pin or a place for photos, tips and directions. Drag this panel up or down. The buttons at the top search and filter.",
           )}
+      {group && ` ${t("The heart is your own wish. The star recommends a place to everyone.")}`}
       <br />
       <button
         className="btn"

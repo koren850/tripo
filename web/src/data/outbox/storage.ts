@@ -1,6 +1,6 @@
 // Where the outbox is stored: a database of its own, and the locks that let one tab at a time use it. A write that the
 // database refuses is not lost: it is remembered here, kept in the journal, and tried again.
-import { del, entries, set, type UseStore } from "idb-keyval";
+import { del, entries, promisifyRequest, set, type UseStore } from "idb-keyval";
 import { storeOf } from "../idb";
 import { keepUnwritten, openJournal, TAB } from "./journal";
 import type { Op, Rejected } from "./op";
@@ -75,6 +75,19 @@ export async function write(key: string, record: Op | null) {
   await writeOut();
 }
 
+/** The oldest edit that waits. Without reading all of them: a long queue is asked for it after every edit. */
+export async function readFirst(): Promise<Op | undefined> {
+  await writeOut();
+  if (!unwritten.size)
+    try {
+      const all = IDBKeyRange.bound(PENDING, `${PENDING}\uffff`);
+      const [first] = await store("readonly", (s) => promisifyRequest<Op[]>(s.getAll(all, 1)));
+      return first;
+    } catch {
+      openAgain();
+    }
+  return (await read()).ops[0];
+}
 /** Everything here, oldest first: what waits, and what was refused. */
 export async function read() {
   await writeOut();

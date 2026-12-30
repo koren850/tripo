@@ -1,4 +1,4 @@
-// GET activity?limit&who&doc&before&imports=1&kind=access|deleted|places|settings&q → the trip's history, newest first.
+// GET activity?limit&who&doc&before&after&imports=1&kind=access|deleted|places|settings&q → the trip's history, newest first.
 // Rows about people, invitations and sign-ins are the owner's: the others get the rest, and kind=access is refused.
 import type { Ctx, Routes } from "../../lib/schema.ts";
 import { answer, refuse } from "../http.ts";
@@ -18,6 +18,7 @@ function get(req: Request, { db, actor }: Ctx) {
     activity(db, {
       limit: number("limit"),
       before: number("before"),
+      after: number("after"),
       who: text("who"),
       doc: text("doc"),
       withImports: query.get("imports") === "1",

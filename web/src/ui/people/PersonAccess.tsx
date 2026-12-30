@@ -1,4 +1,5 @@
 // How one person gets in, as an owner sees it: the devices they are signed in on, and their invitation. Parts of PersonRow.
+import { useState } from "react";
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { LIMITS } from "../../../../lib/schema.ts";
@@ -23,6 +24,9 @@ export function Devices({
 }) {
   const t = useT();
   const online = useApp((s) => s.onlineDevices);
+  const [asking, ask] = useState<{ id: string; label: string } | "all" | null>(null);
+  const one = asking && asking !== "all" ? asking : undefined;
+  const buttonOf = (id: string) => `out-${p.id}-${id}`;
   const devices = p.devices || [];
   if (!devices.length) return null;
   return (
@@ -53,9 +57,10 @@ export function Devices({
                 <button
                   type="button"
                   className="btn small-btn"
+                  id={buttonOf(device.id)}
                   disabled={busy}
                   aria-label={t("Sign out {device}", { device: label })}
-                  onClick={() => signOut({ id: device.id, label })}
+                  onClick={() => ask({ id: device.id, label })}
                 >
                   {t("Sign out")}
                 </button>
@@ -65,9 +70,32 @@ export function Devices({
         })}
       </ul>
       {devices.filter((device) => device.id !== session).length > 1 && (
-        <button type="button" className="btn small-btn" disabled={busy} onClick={() => signOut()}>
+        <button type="button" className="btn small-btn" id={buttonOf("all")} disabled={busy} onClick={() => ask("all")}>
           {mine ? t("Sign out my other devices") : t("Sign out all of them")}
         </button>
+      )}
+      {asking && (
+        <ConfirmBox
+          key={one?.id || "all"}
+          danger
+          yes={t("Sign out")}
+          busy={busy}
+          from={buttonOf(one?.id || "all")}
+          onYes={() => {
+            ask(null);
+            signOut(one);
+          }}
+          onNo={() => ask(null)}
+        >
+          {one
+            ? withNames(t("Sign {name} out on {device}? They need a new invitation or a code to come back there."), {
+                name: p.name,
+                device: one.label,
+              })
+            : withNames(t("Sign {name} out on all other devices? Each needs a new invitation or a code."), {
+                name: p.name,
+              })}
+        </ConfirmBox>
       )}
     </>
   );

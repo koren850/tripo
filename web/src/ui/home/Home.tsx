@@ -272,11 +272,8 @@ function Page({
         )}
       </header>
       <main className={look}>{children}</main>
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {/* always there, so that a new message is read out */}
+      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
     </div>
   );
 }

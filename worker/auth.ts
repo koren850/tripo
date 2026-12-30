@@ -7,7 +7,6 @@ import {
   type Ctx,
   type DB,
   type Failure,
-  LIMITS,
   actingRole,
   cookieName,
   fail,
@@ -24,6 +23,7 @@ import {
   deviceName,
   devicesOf,
   endSessions,
+  idleDaysOf,
   isFull,
   leaveVisits,
   logFull,
@@ -132,13 +132,6 @@ export async function deviceSession(
     return null;
   }
   return signedIn;
-}
-/** After how many days without use this trip signs a device out. 0: never. */
-function idleDaysOf(db: DB) {
-  const row = db.all(
-    "SELECT json_extract(data, '$.idleDays') days FROM docs WHERE col = 'trip' AND id = 'config' AND deleted = 0",
-  )[0] as any;
-  return row?.days ?? LIMITS.idleDays;
 }
 
 /** The Set-Cookie that keeps a used device signed in (a cookie lasts a year from its last renewal), or null. */

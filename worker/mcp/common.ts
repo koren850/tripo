@@ -21,7 +21,8 @@ export const TOO_MANY =
   "rate_limited: too many calls or places, and nothing was saved; wait a minute, or until tomorrow after thousands in one day";
 export type Assistant = Actor & { tokenHash?: string };
 export type Answer = { content: { type: "text"; text: string }[]; isError?: true };
-/** What a tool does, for clients that ask before some calls. reads: changes nothing. adds: only adds. web: goes
+/** What a tool does, for clients that ask before some calls. reads: changes nothing. adds: only adds. repeat: a second time
+ *  with the same words changes nothing more. web: goes
  *  outside the trip. */
 export type Kind = { title: string; reads?: true; adds?: true; repeat?: true; web?: true };
 /** inputSchema: the same for every trip, or made from this trip's settings. */
@@ -49,7 +50,7 @@ export const answerWithTripData = (data: unknown, ...notes: (string | false | nu
 export const errorAnswer = (message: string): Answer => ({ content: [{ type: "text", text: message }], isError: true });
 /** Text from the settings inside our own sentences: one line, in quotes, so that it can't pass for one of them. */
 export const quoted = (value: string) => JSON.stringify(oneLine(value).slice(0, 200));
-/** The same without the quotes, and whole. */
+/** Any text as one line: no line breaks, control characters or quotes. */
 export const oneLine = (value: string) =>
   String(value)
     .replace(/[\p{C}\s"]+/gu, " ")
@@ -208,7 +209,7 @@ export function withNames(db: DB, place: AnyDoc) {
   const holdsPeople = PEOPLE_LISTS.some((field) => Array.isArray(place?.[field])) || place?.mustBy || place?.doneBy;
   return holdsPeople ? placeNamer(db)(place) : place;
 }
-/** The same for many places, reading the people once. */
+/** Like withNames(), for many places: it reads the people once, and answers the function that names them. */
 export function placeNamer(db: DB) {
   const byId = names(travellers(db));
   return (place: AnyDoc) => {

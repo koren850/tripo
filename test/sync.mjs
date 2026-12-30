@@ -155,7 +155,7 @@ ok(
   await A.text("#notSaved"),
 );
 await A.p.reload();
-await A.loaded();
+await A.there();
 ok("the list survives a reload", await unsaved(A));
 const why = await listed(A);
 ok("it says why", why.includes("test refusal"), why);
@@ -207,7 +207,7 @@ await A.ctx.unroute(PATCHES("pastelaria"));
 
 // 4. Someone else changed the same notes meanwhile (409): nobody's text is overwritten, both are shown.
 await A.p.reload();
-await A.loaded();
+await A.there();
 await A.live();
 await loadForm(A);
 await A.ctx.setOffline(true);
@@ -244,7 +244,7 @@ await A.gone("#notSaved");
 await B.api("PATCH", "doc/places/tasca", { done: wasDone });
 // …but a person's own two offline edits of the same notes don't refuse each other.
 await A.p.reload();
-await A.loaded();
+await A.there();
 await A.live();
 await loadForm(A);
 await A.ctx.setOffline(true);
@@ -355,7 +355,7 @@ await wish(A, "sample-12");
 const wished = (await place("sample-12")).must;
 ok("an edit waits that the phone has not stored", (await A.has(".syncdot")) && !(await queue(A)).length);
 await A.p.reload();
-await A.loaded();
+await A.there();
 ok(
   "an edit the phone has not stored is sent after closing the app at that moment",
   (await until(async () => (await place("sample-12")).must !== wished, 20_000)) && (await sent(A)),
@@ -502,7 +502,7 @@ await A.ctx.unroute(PATCHES("tasca"));
 
 // 10. Signed out while an answer is on its way: it must not bring the trip back onto the phone.
 await A.p.reload();
-await A.loaded();
+await A.there();
 await A.live();
 let release = () => {};
 let held = () => {};
@@ -556,7 +556,7 @@ ok("the next ones are counted", await A.toasted("Ben made 4 changes"), (await A.
 
 // 12. Storage fails once: the edits are still stored, and sent ones leave it.
 await A.p.reload();
-await A.loaded();
+await A.there();
 await A.live();
 await A.ctx.setOffline(true);
 await A.p.evaluate(() => {
@@ -611,7 +611,7 @@ ok(
 );
 await A.ctx.unroute(DOCS);
 await A.p.reload();
-await A.loaded();
+await A.there();
 await A.toList();
 ok(
   "another epoch: the phone ends with the trip as it is",

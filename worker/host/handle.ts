@@ -70,7 +70,6 @@ const MAX_BODY = 20_000; // bytes
 export async function handle(req: Request, registry: Registry): Promise<Response> {
   const { pathname } = new URL(req.url);
   const { db } = registry;
-  const now = Date.now();
   if (pathname === "/setup" && (req.method === "GET" || req.method === "HEAD"))
     return page(req, registry.vars.SETUP_SECRET || "", await signIn.isUsedUp(registry));
   const found = match(ROUTES, req.method, pathname.slice(1));
@@ -80,7 +79,8 @@ export async function handle(req: Request, registry: Registry): Promise<Response
   const { body, error } = await bodyOf(req);
   if (error) return error;
 
-  // After the body: a request held open must not outlive the session it started with.
+  // After the body: a request held open must not outlive the session it started with, or its passkey check.
+  const now = Date.now();
   const { need, run } = found.handler;
   const session = currentSession();
   // "setup": nobody has made the first passkey, so the home page can say where that is done. (/setup shows it to anyone.)

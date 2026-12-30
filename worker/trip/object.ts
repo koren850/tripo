@@ -58,7 +58,7 @@ import {
   otherLanguages,
   siteAssistant,
 } from "./site-assistant.ts";
-import { deviceName, endOldHostVisits, leaveVisits, openHostVisit, visitorWas } from "./sessions.ts";
+import { deviceName, endIdleSessions, endOldHostVisits, leaveVisits, openHostVisit, visitorWas } from "./sessions.ts";
 import { purgeOps, read, write } from "./store.ts";
 
 /** What a trip says about itself to a device that is signed in: for the list of trips on its home screen.
@@ -128,7 +128,7 @@ const WORKS_WHEN_LOCKED = new Set([
  *  matters may be only in memory. */
 export class Trip extends DurableObject<Env> {
   /** How often each device and assistant asked: worker/trip/rates.ts. */
-  rates = new Rates();
+  rates: Rates;
   db: DB;
   sockets: LiveSockets;
   /** Whether the tables are there and up to date: known once somebody asked. */
@@ -136,6 +136,7 @@ export class Trip extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.db = doDb(ctx.storage);
+    this.rates = new Rates(this.db);
     this.sockets = new LiveSockets(ctx, this.db);
   }
   /** Always set, because the object is always reached by name; also in alarms. */
@@ -221,7 +222,8 @@ export class Trip extends DurableObject<Env> {
     const who = actor.sessionId || actor.id;
     const isSearch = route === "GET activity" && /[?&](q|who|kind)=[^&]/.test(new URL(req.url).search);
     if (isSearch && this.rates.isOver("search", who, now)) return fail("rate_limited");
-    if (req.method === "GET" || route === "POST pack") return null;
+    if (req.method === "GET" || route === "POST pack")
+      return route !== "GET blob/:id" && this.rates.isOver("read", who, now) ? fail("rate_limited") : null;
     if (this.rates.isOver("device", who, now)) return fail("rate_limited");
     const isImporting = !!getMeta(db, "importing");
     const continuesImport = status === "active" && (route === "POST import" || route === "POST import/token");
@@ -517,6 +519,7 @@ export class Trip extends DurableObject<Env> {
       return;
     }
     this.closeVisits(endOldHostVisits(db, now));
+    this.sockets.kickEnded(endIdleSessions(db, now));
     for (const purge of PURGES) {
       try {
         purge(db, now);
@@ -546,4 +549,4 @@ export class Trip extends DurableObject<Env> {
   }
 }
 /** What the daily alarm cleans up. */
-const PURGES = [purgeOps, purgeAccess, archive.purgeArchive, meet.purgeMeet, media.purgeUploads];
+const PURGES = [purgeOps, purgeAccess, Rates.purge, archive.purgeArchive, meet.purgeMeet, media.purgeUploads];

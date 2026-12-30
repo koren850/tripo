@@ -12,7 +12,7 @@ export const LIMITS = {
   thumbBytes: 200_000,
   opDays: 30, // how long an x-op-id is remembered (sent again, it changes nothing), and a photo that nothing uses is kept
   devices: { min: 1, max: 5, default: 3 },
-  inviteDays: { min: 1, max: 30, default: 7 }, // a personal invitation works once, and this long
+  inviteDays: { min: 1, max: 30, default: 7 }, // how long an invitation or a group link works; the choices shown are DAYS in ui/people/ui.tsx
   challengeMs: 5 * 60_000, // a passkey challenge: single use
   freshMs: 5 * 60_000, // how long a passkey check counts for the actions that ask for it again (isFresh)
   importMs: 60 * 60_000, // the one-trip credential for scripts/import-trip.mjs

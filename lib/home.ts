@@ -70,6 +70,12 @@ export const HOME: {
       ),
     ],
     [
+      tk("How do I start a trip?"),
+      tk(
+        "Whoever runs this site makes new trips: ask them for one, and you become its owner. Or run a copy of your own, which is free.",
+      ),
+    ],
+    [
       tk("Do I have to install anything?"),
       tk(
         "No. It runs in the browser of your phone or computer. You can add it to the home screen, so that it opens like an app.",

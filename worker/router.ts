@@ -2,8 +2,8 @@
 // API (worker/trip/object.ts) and the host's (worker/host/handle.ts).
 import type { Env } from "./index.ts";
 
-/** The object of a trip. (any: TypeScript gives up on the types of calls between objects.) */
-export const tripObject = (env: Pick<Env, "TRIP">, tripId: string): any => env.TRIP.get(env.TRIP.idFromName(tripId));
+/** The object of a trip. */
+export const tripObject = (env: Pick<Env, "TRIP">, tripId: string) => env.TRIP.get(env.TRIP.idFromName(tripId));
 /** The one object that knows all trips. */
 export const registryObject = (env: Pick<Env, "REGISTRY">) => env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
 

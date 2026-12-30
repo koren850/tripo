@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { useApp } from "../data/store";
 import { t, useT } from "../i18n";
-import { focusNext } from "../lib/focus";
+import { focusNext, focusWhenThere } from "../lib/focus";
 import { SNAP, isWide, useWide } from "../lib/layout";
 import { useBackStep } from "../lib/nav";
 import { useIsOver } from "../lib/visible";
@@ -68,7 +68,7 @@ function usePanel(seen: boolean) {
   }, []);
   useEffect(() => {
     if (!open) return;
-    foot.current?.querySelector<HTMLElement>(`#${PANEL_TITLE}`)?.focus({ preventScroll: true });
+    focusWhenThere(`#${PANEL_TITLE}`, { scroll: false }); // (a full drawer has to come down first)
     // On a low screen, or with large letters, the panel needs the room of the drawer as well: at once, or when more is said in
     // it (how big the map is comes a moment later).
     const panel = foot.current?.querySelector(".offpanel");

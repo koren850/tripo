@@ -23,7 +23,7 @@ import { reading } from "./tools/read.ts";
 import { trip } from "./tools/trip.ts";
 import { writing } from "./tools/write.ts";
 
-/** In the order the tools are listed. */
+/** Every tool of a trip, in the order they are listed. A new file in tools/ has to be added here. */
 export const TOOLS: Record<string, Tool> = { ...trip, ...reading, ...finding, ...writing, ...media };
 /** What a tool takes, on a trip with these settings (null: on any trip). */
 const schemaOf = (tool: Tool, config: any) =>

@@ -1,7 +1,7 @@
 // The signed-in devices of a trip's people: finding the session, opening and ending one, how many a person may have, and
 // the "add this phone" codes, which end with the session that made them. Synchronous, no I/O besides db. Who is asking,
 // from a cookie to a session: worker/auth.ts. The rules: docs/CONTRACTS.md, "Sessions and devices".
-import { type Actor, type Ctx, type DB, type Failure, actingRole, fail } from "../../lib/schema.ts";
+import { type Actor, type Ctx, type DB, type Failure, LIMITS, actingRole, fail } from "../../lib/schema.ts";
 import { DAY_MS } from "../../lib/util.ts";
 import { randomText } from "../tokens.ts";
 import { type Who, ACCESS_DAYS, HOST, logAccess } from "./access-log.ts";
@@ -86,7 +86,8 @@ export function openSession(
   logAccess(db, { now, by: person, action: "signin", person, changes: { device: [device, null] } });
   return here ? endSessions(db, here.person.id, now, { sessionId: here.session.id }) : [];
 }
-/** enroll 1: may create the first passkey. */
+/** enroll 1: may create a passkey without having one. It replaces the older ones of this person, and ends their other sessions
+ *  (whyCreatePasskey in people.ts, routes/passkeys.ts). */
 type NewSession = {
   person: Person;
   hash: string;
@@ -267,6 +268,29 @@ export function endSessions(
     personId,
     sessionId,
     except,
+  );
+  return ended.map((session) => session.id as string);
+}
+
+/** After how many days without use this trip signs a device out (config.idleDays). 0: never. */
+export function idleDaysOf(db: DB): number {
+  const row = db.all(
+    "SELECT json_extract(data, '$.idleDays') days FROM docs WHERE col = 'trip' AND id = 'config' AND deleted = 0",
+  )[0] as any;
+  return row?.days ?? LIMITS.idleDays;
+}
+/** End the sessions of the trip's people that were left unused for longer. Returns their ids, for closing their sockets:
+ *  one that stayed open asks for nothing, so nothing else would end it. */
+export function endIdleSessions(db: DB, now: number): string[] {
+  const days = idleDaysOf(db);
+  if (!days) return [];
+  const ended = db.all(
+    `UPDATE sessions SET revoked_at = ?1, enroll = 0
+     WHERE revoked_at IS NULL AND person_id != ?2 AND COALESCE(last_seen, created_at) < ?3
+     RETURNING id`,
+    now,
+    HOST.id,
+    now - days * DAY_MS,
   );
   return ended.map((session) => session.id as string);
 }

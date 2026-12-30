@@ -15,22 +15,24 @@ export const decode = (text: string) =>
     return isLetter ? String.fromCodePoint(code) : "";
   });
 
-/** The pieces a file is made of, in the order they are tried. Comments, <?…?> and <!…> have no group: they are skipped. */
+/** The pieces a file is made of, in the order they are tried. (What is never closed goes on to the end, so that no file
+ *  makes this look through the rest again and again.) Comments, <?…?> and <!…> have no group: they are skipped. */
 const PIECES = new RegExp(
   [
-    /<!--[\s\S]*?-->/, // a comment
-    /<!\[CDATA\[(?<raw>[\s\S]*?)\]\]>/, // text as it is
-    /<\?[\s\S]*?\?>/, // <?xml …?>
-    /<![^>]*>/, // <!DOCTYPE …>
+    /<!--[\s\S]*?(?:-->|$)/, // a comment
+    /<!\[CDATA\[(?<raw>[\s\S]*?)(?:\]\]>|$)/, // text as it is
+    /<\?[\s\S]*?(?:\?>|$)/, // <?xml …?>
+    /<![^>]*(?:>|$)/, // <!DOCTYPE …>
     /<\/(?<closes>[^\s<>]+)\s*>/, // </name>
-    /<(?<opens>[^\s/<>]+)(?<rest>(?:"[^"<]*"|'[^'<]*'|[^<>"'])*)>/, // <name attribute="…"> or <name/>
+    /<(?<opens>[^\s/<>]+)(?=[\s/>])(?<rest>(?:"[^"<]*"|'[^'<]*'|[^<>"'])*)>/, // <name attribute="…"> or <name/>
     /(?<text>[^<]+)/,
   ]
     .map((piece) => piece.source)
     .join("|"),
   "g",
 );
-const ATTRIBUTE = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+/** name="…", or a name alone, which is passed over. */
+const ATTRIBUTE = /([^\s="']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g;
 const localName = (name: string) => name.slice(name.indexOf(":") + 1).toLowerCase();
 
 /** Reads a file into a tag without a name that holds everything. null: its end is missing. */
@@ -49,7 +51,7 @@ export function readXml(source: string): Tag | null {
     } else if (opens) {
       const tag: Tag = { tag: localName(opens), attributes: {}, children: [], text: "" };
       for (const [, name, inDouble, inSingle] of rest.matchAll(ATTRIBUTE))
-        tag.attributes[localName(name)] = decode(inDouble ?? inSingle);
+        if ((inDouble ?? inSingle) !== undefined) tag.attributes[localName(name)] = decode(inDouble ?? inSingle);
       inside.children.push(tag);
       if (!rest.endsWith("/")) open.push(tag);
     }

@@ -12,7 +12,9 @@ import { HOST_ACCOUNT } from "./passkeys.ts";
 import { answerWithCookie, openSession } from "./sessions.ts";
 
 /** Tries for one address (an IPv6 network counts as one). */
-const TRIES = { setup: { max: 10, minutes: 15 }, code: { max: 10, minutes: 10 }, passkey: { max: 30, minutes: 10 } };
+const TRIES = { setup: { max: 10, minutes: 15 }, code: { max: 10, minutes: 10 }, passkey: { max: 60, minutes: 10 } };
+/** What one sign-in with a passkey counts: asking for the options, and the answer. */
+const PASSKEY_TRIES = 2;
 
 export const routes: HostRoutes = {
   "POST setup": signInWithSecret,
@@ -43,14 +45,14 @@ export const routes: HostRoutes = {
     if (!home) return refuse("unauthorized");
     if (home === HOST_ACCOUNT.id) {
       if (!(await checkAnswer(db, req, response, challenge, now))) return refuse("unauthorized");
-      registry.wasRight(tries);
+      registry.wasRight(tries, PASSKEY_TRIES);
       registry.log(now, "host signed in");
       return answerWithCookie({ host: true }, await openSession(req, ctx, { passkeyAt: now }));
     }
     if (onlyHost === true) return refuse("forbidden", "this passkey is for a trip"); // before the device is anyone else there
     const signedIn = await tripObject(registry.vars, home).passkeySignIn(signInRequest(req), response, challenge);
     if ("error" in signedIn) return refuse("unauthorized");
-    registry.wasRight(tries);
+    registry.wasRight(tries, PASSKEY_TRIES);
     return answerWithCookie({ id: home, slug: registry.trip(home)?.slug ?? null }, signedIn.cookie);
   },
 };

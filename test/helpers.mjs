@@ -149,6 +149,9 @@ function pageOf(p, who) {
         n,
         ms,
       ),
+    /** After opening a trip's address: the list is there, or the place that the address names. */
+    there: () =>
+      d.until(() => document.querySelector(".dtitle") || document.querySelector("#scroll .card"), undefined, 30_000),
     live: () => d.has(".livedot.on", 30_000),
     /** From the list; a done place waits folded at its end. Found and pressed in one step: between two, a change that was
      *  made while the page was closed can arrive and fold the place away. */

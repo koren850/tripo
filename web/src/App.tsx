@@ -35,7 +35,7 @@ import {
 } from "./ui/frame/OnDemand";
 import { Badge } from "./ui/frame/SyncBadge";
 import { PasskeyPrompt } from "./ui/people/Passkeys";
-import { t, useT } from "./i18n";
+import { field, t, useT } from "./i18n";
 
 /** What shows until a screen's file is there: its way back, and after a while the words (.late in styles/base.css). */
 const WaitingHead = () => (
@@ -176,6 +176,28 @@ function useScreenLink() {
   }, [owner]);
 }
 
+/** The browser's tab names the screen that is open, or the place, before the trip. */
+function useTabName(isShown: boolean) {
+  const t = useT();
+  const screen = useApp((s) => {
+    if (s.view === "detail") return s.sel ? field(s.places.get(s.sel), "name") : "";
+    const names: Partial<Record<typeof s.view, string>> = {
+      trip: t("Trip info"),
+      activity: t("History"),
+      people: t("People"),
+      admin: t("Settings"),
+      news: t("What’s new"),
+      form: s.formId ? t("Edit place") : t("New place"),
+      meet: t("Share where to meet"),
+    };
+    return names[s.view] ?? "";
+  });
+  const title = [screen, tripTitle()].filter(Boolean).join(" · ");
+  useEffect(() => {
+    if (isShown) document.title = title; // (else the page that took its place names it)
+  });
+}
+
 type OpenScreen = Pick<
   ReturnType<typeof useApp.getState>,
   "view" | "sel" | "formId" | "actDoc" | "meetSel" | "adminTab"
@@ -218,6 +240,7 @@ export default function App() {
   const meetSel = useApp((s) => s.meetSel);
   const passkey = useApp((s) => s.passkey);
   useApp((s) => s.trip); // its title is on the page
+  useTabName(!over);
   const visible = useComputeVisible();
   useBackButton();
   usePlaceLink();

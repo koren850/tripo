@@ -179,6 +179,7 @@ ok(
 await S.p.goto(`${BASE}/#`);
 await S.p.reload();
 await S.has(".getin #incode");
+await S.until(() => document.activeElement?.matches(".homepage"));
 await S.p.keyboard.press("End");
 ok(
   "the keys scroll the page at once, before anything in it was pressed",
@@ -373,7 +374,10 @@ await H.clickText(".adminseg button", /^Deleted/);
 ok("the deleted trips are one press away", await H.gone(`.adminpart ${card(one.id)}`));
 await H.clickText(".adminseg button", /^All/);
 await H.p.fill("#findTrip", "no trip is called this");
-ok("a search among the trips that finds nothing says so", await H.says(".adminpart [role=status]", "No trip fits"));
+ok(
+  "a search among the trips that finds nothing says so",
+  await H.says(".adminpart [role=status]", "No trip has this name"),
+);
 await H.p.fill("#findTrip", J.slug);
 ok("a trip is found by its address", await H.says(".adminpart [role=status]", "Found: 1"));
 await H.click(`${card(J.id)} > a`);
@@ -1342,6 +1346,28 @@ ok(
   "Escape closes the menu, and the focus goes back",
   (await H.gone(".pdialog")) && (await H.until(() => document.activeElement?.className === "tmore")),
 );
+/* ---------- a copy of every trip ---------- */
+await H.p.goto(`${BASE}/#host/trips`);
+await H.has("#saveAllBtn");
+const copies = [];
+H.p.on("download", (one) => copies.push(one.suggestedFilename()));
+const there = await H.count(".tlines li");
+await H.click("#saveAllBtn");
+await H.clickText("#saveAll .rollbox button", /Save them/);
+ok(
+  "the admin saves all trips at once",
+  await H.until(() => /\d trips? saved/.test(document.querySelector("#saveAll").textContent), null, 120_000),
+  await H.text("#saveAll"),
+);
+ok(
+  "a file for each",
+  await until(async () => {
+    const n = Number((await H.text("#saveAll")).match(/(\d+) trips? saved/)?.[1]); // (the list shows the first 50)
+    return n >= there && copies.length === n && copies.every((name) => /\.zip$/.test(name));
+  }),
+  copies.join(),
+);
+ok("and when it was is remembered", await H.says("#saveAll", "Last saved on this device"));
 /* ---------- the host signs out ---------- */
 // What they only looked at goes from this device: its copy, and what it noted.
 const visits = () =>

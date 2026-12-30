@@ -104,7 +104,7 @@ appendFileSync(process.env.LOG, JSON.stringify({ a, account: process.env.CLOUDFL
 const state = process.env.LOG + ".state", there = existsSync(state) ? readFileSync(state, "utf8") : "";
 if (a[0] === "login") writeFileSync(state, "in");
 if (a[0] === "whoami") { if (how === "stranger" && !there) process.exit(1); console.log(JSON.stringify({ loggedIn: true, accounts: [{ id: "a1", name: "Anna's own" }, { id: "b2", name: "A client" }].slice(0, how === "two" ? 2 : 1) })); }
-if (a[0] === "secret") { if (there === "lost") { console.error("fetch failed"); process.exit(1); } if (how === "again" || there === "sent") console.log('[{ "name": "SETUP_SECRET", "type": "secret_text" }]'); else { console.error(how === "down" ? "fetch failed" : 'Worker "tripopotamus" not found.'); process.exit(1); } }
+if (a[0] === "secret") { if (there === "lost") { console.error("fetch failed"); process.exit(1); } if (how === "stranger's") console.log("[]"); else if (how === "again" || there === "sent") console.log('[{ "name": "SETUP_SECRET", "type": "secret_text" }]'); else { console.error(how === "down" ? "fetch failed" : 'Worker "tripopotamus" not found.'); process.exit(1); } }
 if (a[0] === "deploy" && how === "refused") process.exit(1);
 if (a[0] === "deploy" && how === "lost") { writeFileSync(state, "lost"); process.exit(1); }
 if (a[0] === "deploy" && how === "halfway") { writeFileSync(state, "sent"); process.exit(1); } // uploaded, then no subdomain
@@ -147,6 +147,22 @@ test("npm run setup never replaces the secret of a site that is there, nor when 
     const r = setup(how);
     assert.equal(r.status, 1, how);
     assert.ok(!r.calls.some((c) => c.a[0] === "deploy"), how);
+  }
+});
+test("npm run setup asks before it replaces a Worker of this name that has no setup secret", () => {
+  for (const [input, sends] of [
+    ["", false],
+    ["no\n", false],
+    ["maybe\nyes\n", true],
+  ]) {
+    const r = setup("stranger's", { input });
+    assert.match(r.stdout, /already has a Worker named "tripopotamus"/);
+    assert.equal(
+      r.calls.some((c) => c.a[0] === "deploy"),
+      sends,
+      JSON.stringify(input),
+    );
+    assert.equal(r.status, sends ? 0 : 1, r.stderr);
   }
 });
 test("npm run setup: a site that was sent but not finished never leaves its secret unseen", () => {

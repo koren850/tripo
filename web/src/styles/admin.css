@@ -270,6 +270,7 @@ select.small-btn {
 }
 /* with large letters a long word breaks, so that the numbers beside it stay on the screen */
 .stats :is(td, th):not(.n) {
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .stats td.n,

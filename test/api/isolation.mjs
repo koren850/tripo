@@ -657,7 +657,7 @@ test("no longer an owner: an editor at once, on the same socket", async () => {
 test("too many changes a minute, by one device only", async () => {
   const cleo = await addPerson(B, "Cleo", "editor");
   let last;
-  for (let i = 0; i < 16 && last !== 429; i++)
+  for (let i = 0; i < 31 && last !== 429; i++)
     last = (
       await Promise.all(Array.from({ length: 20 }, () => B.api(cleo, "PATCH", "doc/places/none", { done: true })))
     ).at(-1).status;

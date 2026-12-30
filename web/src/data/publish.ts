@@ -20,7 +20,7 @@ import {
 import { planDays } from "../lib/days";
 import { mayEdit } from "../lib/roster";
 import { when } from "../ui/home/when";
-import { readCfg, setTrip, TRIP, tripTitle, type TripCfg } from "../lib/trip";
+import { readCfg, setTrip, TRIP, type TripCfg } from "../lib/trip";
 import type { Data } from "./copy";
 import { HERE, remember } from "./here";
 import { docOf, memory, same } from "./memory";
@@ -186,12 +186,10 @@ function keepUnchanged(places: Map<string, Place>, shown: Map<string, Place>): b
 function publishSettings(settings: Data | null, shown: TripCfg) {
   const trip = readCfg(settings);
   if (same(trip, shown)) {
-    document.title = tripTitle(); // (the language may have changed)
     return {};
   }
   setTrip(trip);
   setCategories(trip);
-  document.title = tripTitle();
   remember(HERE.id, HERE.slug, trip.title); // the trip's name in this phone's list of trips
   document
     .querySelector('meta[name="apple-mobile-web-app-title"]')
@@ -290,7 +288,7 @@ export function publish() {
 }
 
 let nextFrame = 0;
-/** The same with the next frame: once, however many changes come before it. */
+/** Calls publish() with the next frame: once, however many changes come before it. */
 export function publishSoon() {
   if (nextFrame || !memory.copyRead) return;
   nextFrame = requestAnimationFrame(() => {

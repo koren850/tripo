@@ -9,7 +9,8 @@ import { LIST_OPS } from "./merge.ts";
 import { type TripField, checkExtra, tripFields } from "./trip-config.ts";
 import { isDate, isObject, pick } from "./util.ts";
 
-/** What a field of a place can hold. about: what it is, in words for whoever fills it in. */
+/** What a field of a place can hold. about: what it is, in words for whoever fills it in. hard: out of
+ *  range is refused also when an old version is brought back, because it would break the map. */
 export type FieldSpec = {
   type: string;
   max?: number;

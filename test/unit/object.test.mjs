@@ -177,6 +177,107 @@ test("what one device or connector may do in a minute and in a day", async () =>
   }
 });
 
+test("a day's count goes on after the object slept, and is cleared away when the day is over", async () => {
+  const { RATES, Rates } = await import("../../worker/trip/rates.ts");
+  const { db } = await made();
+  const saved = () => db.all("SELECT k FROM meta WHERE k LIKE 'rate:%'").length;
+  const { minute, day } = RATES.device;
+  let done = 0;
+  // asks for a minute, then waits until the object sleeps: each time there is a new one
+  for (let at = 0; at < DAY - 60_000 && done <= day; at += 60_000) {
+    const rates = new Rates(db);
+    let n = 0;
+    while (n < minute && !rates.isOver("device", "a", at)) n++;
+    if (!n) break;
+    done += n;
+  }
+  assert.ok(done >= day && done < day + 100 * Math.ceil(day / minute), `about ${day} a day, and not more: ${done}`);
+  assert.equal(new Rates(db).isOver("device", "b", 0), false, "each has its own");
+  assert.equal(saved(), 1, "a few changes write nothing");
+  assert.equal(new Rates(db).isOver("device", "a", DAY + 1), false, "the next day");
+  Rates.purge(db, DAY + 1);
+  assert.equal(saved(), 0);
+});
+
+test("a device left unused for longer than the trip allows is signed out, also one whose app stays open", async () => {
+  const heard = [];
+  const sockets = [];
+  const { o, db } = await made(sockets);
+  const now = Date.now();
+  for (const [id, seen] of [
+    ["used", now - 2 * DAY],
+    ["left", now - 40 * DAY],
+  ]) {
+    db.run("INSERT INTO people (id, name, role, created_at) VALUES (?, ?, 'member', 1)", `p-${id}`, `P ${id}`);
+    db.run(
+      "INSERT INTO sessions (id, token_hash, person_id, device, created_at, last_seen) VALUES (?, ?, ?, 'x', 1, ?)",
+      id,
+      id,
+      `p-${id}`,
+      seen,
+    );
+    sockets.push({
+      deserializeAttachment: () => ({ sessionId: id }),
+      send: (text) => heard.push([id, JSON.parse(text).type]),
+      close: () => {},
+    });
+  }
+  await o.alarm();
+  assert.deepEqual(heard, [], "a trip without a limit signs nobody out");
+  db.run("UPDATE docs SET data = json_set(data, '$.idleDays', 30) WHERE col = 'trip' AND id = 'config'");
+  await o.alarm();
+  assert.deepEqual(heard, [["left", "signedout"]]);
+  assert.deepEqual([!!sessionOf(db, "used"), !!sessionOf(db, "left")], [true, false]);
+});
+
+test("the live connection: a device has so many at most, and saying the same twice changes nothing", async () => {
+  const { LiveSockets, MAX_SOCKETS } = await import("../../worker/trip/live-sockets.ts");
+  const sent = [];
+  const socket = () => {
+    let attached = { sessionId: "s", people: false };
+    return {
+      readyState: 1,
+      deserializeAttachment: () => attached,
+      serializeAttachment: (a) => {
+        attached = a;
+      },
+      send: (text) => sent.push(text),
+      close(code) {
+        this.closed = code;
+      },
+    };
+  };
+  const { db } = await made();
+  const open = Array.from({ length: MAX_SOCKETS }, socket);
+  const live = new LiveSockets(
+    { setWebSocketAutoResponse() {}, getWebSockets: () => open, acceptWebSocket: (ws) => open.push(ws) },
+    db,
+  );
+  live.said(open[0], "people:on");
+  assert.equal(sent.length, 1);
+  for (let i = 0; i < 5; i++) live.said(open[0], "people:on");
+  assert.equal(sent.length, 1);
+  live.said(open[0], "people:off");
+  globalThis.WebSocketPair = class {
+    0 = {};
+    1 = socket();
+  };
+  const { Response: Real } = globalThis;
+  globalThis.Response = class extends Real {
+    constructor(body, { status }) {
+      super(body, { status: status === 101 ? 200 : status });
+    }
+  };
+  try {
+    live.accept({ id: "a", sessionId: "s" }, {}, false);
+    live.accept({ id: "b", sessionId: "other" }, {}, false);
+  } finally {
+    globalThis.Response = Real;
+  }
+  assert.deepEqual(open.map((ws) => ws.closed).filter(Boolean), [1008]);
+  assert.equal(open[0].closed, 1008, "the oldest one goes");
+});
+
 test("the host's visit ends after its hours, also for an app that stays open and asks nothing", async () => {
   const heard = [];
   const socket = (sessionId) => ({

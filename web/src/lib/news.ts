@@ -8,7 +8,10 @@ import { isStay, type Place } from "./places";
 /** The part of a comment's id that is its own: enough to know it by. */
 const keyOf = ({ id }: Comment) => id.slice(id.lastIndexOf(".") + 1);
 const all = () => [...useApp.getState().comments.values()].flat();
-const lastChange = () => Math.max(1, ...[...useApp.getState().places.values()].map((p) => p.updatedAt || 0));
+const lastChange = () => {
+  const { places, brief } = useApp.getState();
+  return Math.max(1, brief?.updatedAt || 0, ...[...places.values()].map((p) => p.updatedAt || 0));
+};
 function keep(seen: Set<string>, looked: number) {
   local.set("seen", JSON.stringify([...seen]));
   local.set("looked", String(looked));
@@ -45,16 +48,19 @@ export function sawAll() {
 export type Changed = { id: string; p: Place; who: string; isNew: boolean; at: number };
 /** A place that was added in the app has the time as its order; a smaller number is a place in a list. */
 const A_TIME = 1e12;
+/** That somebody else changed the trip info. */
+export type Info = { who: string; at: number };
 /** What the person here hasn't seen yet, the newest first. */
-export function useNews(): { comments: Comment[]; places: Changed[]; count: number } {
+export function useNews(): { comments: Comment[]; places: Changed[]; info: Info | null; count: number } {
   const comments = useApp((s) => s.comments);
   const places = useApp((s) => s.places);
+  const brief = useApp((s) => s.brief);
   const seen = useApp((s) => s.seen);
   const looked = useApp((s) => s.looked);
   const me = useApp((s) => s.me);
   const meId = useApp((s) => s.meId);
   return useMemo(() => {
-    if (!looked) return { comments: [], places: [], count: 0 };
+    if (!looked) return { comments: [], places: [], info: null, count: 0 };
     const unread = [...comments]
       .flatMap(([, list]) => list)
       .filter((one) => one.by !== meId && !seen.has(keyOf(one)))
@@ -69,8 +75,10 @@ export function useNews(): { comments: Comment[]; places: Changed[]; count: numb
         at: p.updatedAt!,
       }))
       .sort((a, b) => b.at - a.at);
-    return { comments: unread, places: changed, count: unread.length + changed.length };
-  }, [comments, places, seen, looked, me, meId]);
+    const { updatedAt: at = 0, updatedBy: who = "" } = brief || {};
+    const info = at > looked && who && who !== me ? { who, at } : null;
+    return { comments: unread, places: changed, info, count: unread.length + changed.length + (info ? 1 : 0) };
+  }, [comments, places, brief, seen, looked, me, meId]);
 }
 /** Whether a comment is new to the person here. */
 export const isUnseen = (one: Comment) => {

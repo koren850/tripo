@@ -101,6 +101,49 @@ test("a session from the setup secret has 15 minutes to make its passkey", async
   assert.equal((await setup(r, SECRET)).status, 200);
 });
 
+test("a request held open for longer than a passkey check counts is asked for a new one", async () => {
+  const r = install({ SETUP_SECRET: SECRET });
+  const cookie = (await setup(r, SECRET)).headers.get("Set-Cookie").split(";")[0];
+  const ask = (path, body, method = "POST") =>
+    r.fetch(
+      new Request(`${SITE}/api/host/passkeys${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body,
+        duplex: "half",
+      }),
+    );
+  const keys = [softPasskey(), softPasskey()];
+  for (const key of keys) {
+    const options = await (await ask("/options", JSON.stringify({ purpose: "create" }))).json();
+    assert.equal((await ask("", JSON.stringify({ response: key.create(options) }))).status, 200);
+  }
+  const { now } = Date;
+  const slowBody = new ReadableStream({
+    pull(controller) {
+      Date.now = () => now() + 6 * 60_000;
+      controller.enqueue(new TextEncoder().encode("{}"));
+      controller.close();
+    },
+  });
+  try {
+    const res = await ask(`/${keys[1].id}`, slowBody, "DELETE");
+    assert.deepEqual([res.status, (await res.json()).error], [403, "passkey_needed"]);
+  } finally {
+    Date.now = now;
+  }
+  assert.equal((await ask(`/${keys[1].id}`, "{}", "DELETE")).status, 200);
+});
+
+test("a right code or secret is taken back from the count, and the wrong ones before it stay", async () => {
+  const r = install({ SETUP_SECRET: SECRET });
+  const wrong = async () => (await setup(r, "not the secret at all")).status;
+  for (let i = 0; i < 9; i++) assert.equal(await wrong(), 401);
+  assert.equal((await setup(r, SECRET)).status, 200);
+  assert.equal(await wrong(), 401);
+  assert.equal(await wrong(), 429, "one right answer gives no ten new guesses");
+});
+
 test("removing a passkey of the host signs out every other device: the one that was lost may be signed in", async () => {
   const r = install({ SETUP_SECRET: SECRET });
   const ask = async (cookie, method, path, body) => {

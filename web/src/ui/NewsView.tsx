@@ -83,13 +83,18 @@ export default function NewsBody() {
   const owner = useApp((s) => s.role === "owner");
   useRoster();
   const [since] = useState(() => useApp.getState().looked);
-  const [shown, setShown] = useState({ comments: [] as Comment[], places: [] as typeof news.places });
+  const [shown, setShown] = useState({
+    comments: [] as Comment[],
+    places: [] as typeof news.places,
+    info: null as typeof news.info,
+  });
   const whatChanged = useWhatChanged(shown.places, since);
   useEffect(() => {
     if (!news.count) return;
     setShown((was) => ({
       comments: [...news.comments, ...was.comments.filter((one) => !news.comments.some(({ id }) => id === one.id))],
       places: [...news.places, ...was.places.filter((one) => !news.places.some(({ id }) => id === one.id))],
+      info: news.info ?? was.info,
     }));
     sawAll();
   }, [news]);
@@ -101,7 +106,7 @@ export default function NewsBody() {
     .slice(0, OLDER);
   return (
     <div className="news">
-      {!shown.comments.length && !shown.places.length && (
+      {!shown.comments.length && !shown.places.length && !shown.info && (
         <p className="status" id="noNews">
           {t("Nothing new since you last looked.")}
         </p>
@@ -110,6 +115,24 @@ export default function NewsBody() {
         <section className="block comments" id="newComments">
           <h3>{t("New comments")}</h3>
           <Said list={shown.comments} isNew />
+        </section>
+      )}
+      {shown.info && (
+        <section className="block" id="newInfo">
+          <h3>{t("Trip info")}</h3>
+          <ul className="changed">
+            <li>
+              <button type="button" onClick={() => useApp.getState().setView("trip")}>
+                <b>{t("Trip info")}</b>
+                <span className="small">
+                  {t("Changed by {name}", {
+                    name: isVisitor(shown.info.who) ? t("The site’s admin") : shown.info.who,
+                  })}{" "}
+                  · {ago(shown.info.at)}
+                </span>
+              </button>
+            </li>
+          </ul>
         </section>
       )}
       {shown.places.length > 0 && (

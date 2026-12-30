@@ -1,13 +1,18 @@
 // What leads out of a place: its links, its page in Google Maps, and the addresses of its photos.
 import { t, tn } from "../i18n";
 import { wholeText } from "../../../lib/schema.ts";
+import { isGoogleMaps } from "../../../lib/maplink.ts";
+import { isHonest } from "../../../lib/text-links.ts";
 import { tooFarToWalk } from "./distance";
 import type { Place } from "./places";
 import { TRIP } from "./trip";
 
 /* ---------- links ---------- */
-/** Only http(s) links ever reach an href (data comes from people and from assistants). */
-export const safeUrl = (u?: string) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
+/** Only http(s) links that lead where they seem to ever reach an href (data comes from people and from assistants). */
+export const safeUrl = (u?: string) => {
+  const url = typeof u === "string" ? u.trim() : "";
+  return /^https?:\/\//i.test(url) && isHonest(url) ? url : undefined;
+};
 /** How Google Maps should lead there. */
 const travelMode = (p: Place) => {
   if (TRIP.travel === "drive") return "driving";
@@ -16,10 +21,10 @@ const travelMode = (p: Place) => {
 /** Directions to the place in Google Maps. */
 export const dirUrl = (p: Place) =>
   `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${travelMode(p)}`;
-/** The place in Google Maps: its own link, or a search for it. */
+/** The place in Google Maps: its own link, or a search for it. (The button says "Google Maps": it leads nowhere else.) */
 export const gmapsUrl = (p: Place) => {
   const ownLink = safeUrl(p.gmaps);
-  if (ownLink) return ownLink;
+  if (ownLink && isGoogleMaps(ownLink)) return ownLink;
   const words = wholeText(`${p.name || ""}, ${p.address || TRIP.city}`);
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words)}`;
 };

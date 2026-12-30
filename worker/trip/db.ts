@@ -33,7 +33,7 @@ export const doDb = (storage: DurableObjectStorage): DB => ({
   tx: (fn) => storage.transactionSync(sync(fn)),
 });
 
-/** The same for node:sqlite. @param sqlite a DatabaseSync of node:sqlite */
+/** A database of node:sqlite with the same three functions, for the tests. @param sqlite a DatabaseSync of node:sqlite */
 export function sqliteDb(sqlite: any): DB {
   const fromSqlite = (value: unknown) => (value instanceof Uint8Array ? value.slice().buffer : value); // an object's storage gives ArrayBuffers
   const toSqlite = (args: unknown[]) =>

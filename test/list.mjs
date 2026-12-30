@@ -30,6 +30,12 @@ const SECONDS = {
   "api setup": 2,
   "webkit webkit": 50, // (with its download)
   drawer: 75,
+  home: 95,
+  "form-edges": 45,
+  easier: 9,
+  reach: 12,
+  underway: 5,
+  booking: 5,
   access: 25,
   screens: 45,
   walk: 45,

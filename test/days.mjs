@@ -80,14 +80,14 @@ ok("the first planned day fills in, on a phone that is open", await D.has(`${til
 ok(
   "the row has all, and every day of the trip, with today by the trip's clock",
   (await D.texts("#days button")).join("|") ===
-    "All|Tue1|Wed2|Thu3|Fri4|Sat5|Sun6|Mon7|Today8|Wed9|Thu10|Fri11|Sat12|Sun13|Mon14",
+    "All days|Tue 1|Wed 2|Thu 3|Fri 4|Sat 5|Sun 6|Mon 7|Today 8|Wed 9|Thu 10|Fri 11|Sat 12|Sun 13|Mon 14",
   (await D.texts("#days button")).join("|"),
 );
 ok(
   "the days without plans are paler, and say so to a screen reader",
   (await D.count("#days .free")) === 13 &&
     !(await D.count(`${tile("03")}.free`)) &&
-    (await D.p.getAttribute(tile("04"), "aria-description")) === "Nothing planned for this day.",
+    (await D.p.getAttribute(tile("04"), "aria-description")) === "Friday, 4 June. Nothing planned for this day.",
 );
 await patch("museum", { day: "2027-06-03", time: "12:30" });
 await patch("bakery", { day: "2027-06-03", time: "08:00", done: true });
@@ -103,7 +103,11 @@ ok(
   "today says so, also to a screen reader",
   await D.p.evaluate((sel) => {
     const x = document.querySelector(sel);
-    return x?.getAttribute("aria-current") === "date" && x.getAttribute("aria-label") === "Today, Tuesday, 8 June";
+    return (
+      x?.getAttribute("aria-current") === "date" &&
+      x.textContent === "Today 8" &&
+      x.getAttribute("aria-description")?.startsWith("Tuesday, 8 June")
+    );
   }, tile("08")),
 );
 ok("there is no second row over the map", (await D.count("#subchips")) === 0);
@@ -187,7 +191,7 @@ await D.clickText("#chips .chip", /^Sights/);
 ok("a category and a day together", await shows("museum,garden"), await cards());
 ok("then the line under the heading names the day", (await count()) === "Thu 3 June · 2 places", await count());
 await D.clickText("#chips .chip", /^Markets/);
-ok("nothing of a category on that day", await D.says("#emptyList", "Nothing matches these filters."));
+ok("nothing of a category on that day", await D.says("#emptyList", "Nothing like that on this day."));
 await D.clickText("#emptyList .btn", /^Clear filters$/);
 ok("clearing the filters shows all days again", (await shows("late")) && (await pressed()) === "");
 await D.clickText("#chips .chip", /^All/);
@@ -335,9 +339,9 @@ await D.ctx.close();
 const W = await at({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 ok("wide: today is in sight", await inRow("08", W));
 await W.p.focus(tile("02"));
-await W.p.keyboard.press("Tab");
+await W.p.keyboard.press("ArrowRight");
 await W.p.keyboard.press("Enter");
-ok("Tab and Enter open a day", await shows("bakery,museum,garden", W), await cards(W));
+ok("The arrow and Enter open a day", await shows("bakery,museum,garden", W), await cards(W));
 ok(
   "the focus stays on the day",
   await W.until(() => /** @type {any} */ (document.activeElement).dataset.day === "2027-06-03"),

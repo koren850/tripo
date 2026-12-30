@@ -3,6 +3,7 @@
 // keeps nothing of it.
 import type { DB } from "../../lib/schema.ts";
 import { plainLetters } from "../../lib/util.ts";
+import { saysIn } from "../words.ts";
 import { peopleForHost } from "./numbers.ts";
 
 /** Rows older than this moment, or of the same moment with a lower id. */
@@ -30,10 +31,9 @@ export function latelyIn(db: DB, { limit, before, q }: { limit: number; before?:
     values.push(before.at, before.at, before.id);
   }
   if (q) {
-    // instr, not LIKE: Cloudflare allows 50 bytes in a LIKE pattern
-    const has = (column: string) => `instr(lower(${column}), lower(?)) > 0`;
-    where.push(`(${has("a.name")} OR ${has("COALESCE(p.name, a.who)")})`);
-    values.push(q, q);
+    const says = saysIn(["a.name", "COALESCE(p.name, a.who)"], q);
+    where.push(says.sql);
+    values.push(...says.values);
   }
   return db.all(
     `SELECT a.id, a.at, a.who_id, COALESCE(p.name, a.who) who, a.action, a.col, a.doc_id, a.name

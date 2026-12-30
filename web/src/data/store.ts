@@ -56,7 +56,7 @@ type Heights = Partial<Record<Layer, number>>;
 type State = {
   // data (written by the sync engine: publish.ts, sync.ts, send.ts, live.ts)
   places: Map<string, Place>;
-  brief: { text?: string } | null;
+  brief: { text?: string; updatedAt?: number; updatedBy?: string } | null;
   trip: TripCfg; // trip settings (doc trip/config)
   marks: Map<string, string[]>; // who wants to go: place id → person ids
   comments: Map<string, Comment[]>; // what people say about a place: place id → the oldest first
@@ -486,11 +486,12 @@ export const useApp = create<State>((set, get) => {
       const text = Object.hasOwn(CHANGED, m.action)
         ? CHANGED[m.action]
         : whatChanged(get().places.get(m.id), m.data, get().lang);
+      const isOpen = m.action === "delete" && get().sel === m.id; // (the page closes: say why)
       get().toast(
-        burst.n > 1
+        burst.n > 1 && !isOpen
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
           : t(text, { who: m.by, name }),
-        true,
+        !isOpen,
       );
       if (m.action !== "delete" || get().sel !== m.id || get().view === "form") return;
       if (get().noteTyped)

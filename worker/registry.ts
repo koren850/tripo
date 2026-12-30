@@ -62,7 +62,7 @@ export class Registry extends DurableObject<Env> {
     super(ctx, env);
     this.vars = env; // (env itself is protected)
     this.db = doDb(ctx.storage);
-    /** How often each of the site's assistants asked. */ this.rates = new Rates();
+    /** How often each of the site's assistants asked. */ this.rates = new Rates(this.db);
     runMigrations(this.db, MIGRATIONS);
   }
   fetch(req: Request) {
@@ -285,8 +285,11 @@ export class Registry extends DurableObject<Env> {
     );
     return true;
   }
-  /** It was right: don't count it. */
-  wasRight(k: string) {
-    this.db.run("DELETE FROM tries WHERE k = ?", k);
+  /**
+   * It was right: take back what it counted (tries). The wrong ones before it stay counted, or a guesser with one right
+   * answer of their own could start again whenever they like.
+   */
+  wasRight(k: string, tries = 1) {
+    this.db.run("UPDATE tries SET n = MAX(0, n - ?) WHERE k = ?", tries, k);
   }
 }

@@ -128,7 +128,7 @@
   max-width: 68rem;
 }
 /* there is no drawer and no panel here: a message stands at the lower edge */
-.homepage > .toast {
+.homepage .toast {
   left: 50%;
   --up: calc(env(safe-area-inset-bottom, 0px) + 16px);
   max-width: calc(100% - 24px);
@@ -1063,7 +1063,7 @@
 /* step 2: the dates */
 .datepair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); /* with large letters one below the other */
   gap: var(--s-3);
 }
 .datepair label {
@@ -1089,11 +1089,6 @@
   min-height: 44px;
   border-radius: var(--r-1);
   background: var(--soft);
-}
-@media (max-width: 340px) {
-  .datepair {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* step 3: the kinds of trip, each with its picture. The chosen one has the class "on". */

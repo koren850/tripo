@@ -29,7 +29,7 @@ function Days({ days, planned, today }: { days: string[]; planned: Set<string | 
   const t = useT();
   const day = useApp((s) => s.filters.day);
   const trip = useApp((s) => s.trip);
-  // The open day stands in the middle, and as long as there is none, today. Only at first: "All" leaves the row where it is.
+  // The open day stands in the middle, and as long as there is none, today. Only at first: "All days" leaves the row where it is.
   const first = useRef(true);
   useLayoutEffect(() => {
     const row = document.getElementById("days");
@@ -46,7 +46,7 @@ function Days({ days, planned, today }: { days: string[]; planned: Set<string | 
     <div className="dayrow">
       <ChipRow id="days" label={t("Day by day")}>
         <button className="chip" data-day="" aria-pressed={!day} onClick={() => choose("")}>
-          {t("All")}
+          {t("All days")}
         </button>
         {days.map((d) => {
           const [weekday, date] = dayTile(d);
@@ -58,12 +58,12 @@ function Days({ days, planned, today }: { days: string[]; planned: Set<string | 
               data-day={d}
               aria-pressed={d === day}
               aria-current={now ? "date" : undefined}
-              aria-label={now ? `${t("Today")}, ${longDay(d)}` : longDay(d)}
-              aria-description={planned.has(d) ? undefined : t("Nothing planned for this day.")}
+              aria-description={[longDay(d), !planned.has(d) && t("Nothing planned for this day.")]
+                .filter(Boolean)
+                .join(". ")}
               onClick={() => choose(d)}
             >
-              <small>{now ? t("Today") : weekday}</small>
-              {/* (28 alone would look like a day of the trip) */}
+              <small>{now ? t("Today") : weekday}</small> {/* (28 alone would look like a day of the trip) */}
               {isOutside(d, trip) ? shortDay(d, trip.start || today) : date}
             </button>
           );

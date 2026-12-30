@@ -30,7 +30,7 @@ export const SERVER_KEYS = [
   "An invitation works once and only for some days. Ask the trip’s owner for a new one.",
   "Does the trip open on another device of yours? There, choose ⋯ → People → Show a code, and type it here.",
   "Enter a code",
-  "Your trips",
+  "To the front page",
   "You’re signed in on as many devices as allowed",
   "Sign out a device you no longer use, or ask the trip’s owner to allow one more. Then open this link again: it still works.",
   "This browser doesn’t keep the sign-in. Allow cookies for this site, or open the link in another browser. The link still works.",
@@ -57,7 +57,7 @@ const [
   DEAD_HOW,
   CODE_HOW,
   CODE,
-  TRIPS,
+  FRONT,
   FULL,
   FULL_HOW,
   COOKIES_BLOCKED,
@@ -249,7 +249,7 @@ export function joinPage(
     dead: () =>
       [
         `<h1>${t(DEAD)}</h1><p>${t(DEAD_HOW)}</p><p>${t(CODE_HOW)}</p>`,
-        `<a class="go" href="/#join">${t(CODE)}</a><a class="all" href="/">${t(TRIPS)}</a>`,
+        `<a class="go" href="/#join">${t(CODE)}</a><a class="all" href="/">${t(FRONT)}</a>`,
       ].join(""),
   };
   const statuses = { invite: problem ? 400 : 200, full: 403, archived: 403, dead: 404 };

@@ -4,6 +4,7 @@
 //                                                         log in one list, newest first
 //   GET api/host/people?q&after=<trip id>                 {people, next, silent}: who has this name, in 40 trips at a time
 import type { Registry } from "../registry.ts";
+import { plainLetters } from "../../lib/util.ts";
 import type { HostRoutes } from "./handle.ts";
 import { answer, refuse } from "../http.ts";
 import { tripObject } from "../router.ts";
@@ -57,8 +58,10 @@ export const routes: HostRoutes = {
     };
     const all = byLastUse(registry);
     const ids = trip ? all.filter((id) => id === trip) : all.slice(0, AT_ONCE);
+    // (whoever searches for a trip's name wants to see what happened in it)
+    const isNamed = (id: string) => !!q && plainLetters(registry.trip(id)?.name || "").includes(plainLetters(q));
     const { found, silent } = await askAll(registry, ids, (object, id) =>
-      object.lately({ limit: ROWS + 1, before: before(id), q }),
+      object.lately({ limit: ROWS + 1, before: before(id), q: isNamed(id) ? "" : q }),
     );
     if (!currentSession()?.passkey_at) return refuse("unauthorized"); // signed out while the trips answered
     const own = kind ? [] : siteLog(db, { skip: IN_TRIPS, trip, q, before: before(""), limit: ROWS + 1 });

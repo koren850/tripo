@@ -96,12 +96,12 @@ export const focusNext = (...selectors: string[]) =>
     if (next) focusAfter(next);
   });
 /** Give this the focus, and bring it into view, once the screen that is being opened shows it. */
-export const focusWhenThere = (selector: string) =>
+export const focusWhenThere = (selector: string, { scroll = true } = {}) =>
   retryEachFrame(() => {
     const el = document.querySelector(selector);
     if (!shown(el)) return false;
     focusAfter(el);
-    el.scrollIntoView({ block: "center" });
+    if (scroll) el.scrollIntoView({ block: "center" });
     return true;
   });
 /** What started choosing a point on the map, and how far the drawer was open then. */
@@ -145,6 +145,15 @@ function focusList(sheet: HTMLElement) {
   if (to.matches("h2")) focusHeading(to);
   else focus(to);
   if (to === card && from.moved) card.scrollIntoView({ block: "nearest" });
+  if (to !== card) return;
+  // Somebody else deleted the place that was open: its card goes a moment later, and would take the focus with it.
+  let frames = 0;
+  retryEachFrame(() => {
+    if (to.isConnected) return document.activeElement !== to || ++frames > 60;
+    const heading = sheet.querySelector<HTMLElement>("#sheethead h2");
+    if (heading && focusIsFree(document.activeElement)) focusHeading(heading);
+    return true;
+  });
 }
 /** A screen that has opened gets the focus on its heading. key: which screen is open ("list", or anything else). */
 function useFocusOnHeading(key: string, sheet: RefObject<HTMLElement | null>) {

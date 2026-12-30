@@ -6,6 +6,7 @@ import { hoursText } from "../../lib/open";
 import type { Place } from "../../lib/places";
 import { t, useT } from "../../i18n";
 import { Icon } from "../icons";
+import { keepRanges } from "./Open";
 
 /** What speaks against being there on this day, at this time: "Closed on that day". "": nothing that is known. */
 export function whyNotThen(p: Pick<Place, "open" | "hours" | "srcLang">, day: string, time?: string) {
@@ -13,17 +14,17 @@ export function whyNotThen(p: Pick<Place, "open" | "hours" | "srcLang">, day: st
   if (!closed) return "";
   return closed === "closed"
     ? t("Closed on that day")
-    : t("Not open at that time. Open {hours}", { hours: `\u2066${hoursText(closed)}\u2069` });
+    : t("Not open at that time. Open {hours}", { hours: hoursText(closed).replace(/[^,\s]+/g, "\u2066$&\u2069") });
 }
 
-/** The same as a line, or nothing. */
+/** A line that says why not then (whyNotThen), or nothing. */
 export function ClosedThen({ p, day, time, id }: { p: Place; day: string; time?: string; id?: string }) {
   useT();
   const why = whyNotThen(p, day, time);
   if (!why) return null;
   return (
     <p className="closedday" id={id} role="status">
-      <Icon n="clock" size={16} /> {why}
+      <Icon n="clock" size={16} /> {keepRanges(why)}
     </p>
   );
 }

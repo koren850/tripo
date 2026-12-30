@@ -55,7 +55,7 @@ a { color: var(--accent); }
 label { display: block; font-weight: 600; margin-bottom: 4px; }
 input, button, .go { box-sizing: border-box; width: 100%; min-height: 48px; font: inherit; border-radius: 14px; }
 input { padding: 0 14px; border: 1px solid var(--line); background: none; color: inherit; margin-bottom: 4px; }
-button, .go { border: 0; padding: 12px; background: var(--accent); color: var(--on); font-weight: 600; text-align: center; cursor: pointer; }
+button, .go { border: 1px solid transparent; /* seen where the device sets its own colours */ padding: 12px; background: var(--accent); color: var(--on); font-weight: 600; text-align: center; cursor: pointer; }
 .go { display: block; text-decoration: none; }
 .all { display: block; margin-top: 4px; padding: 12px; text-align: center; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

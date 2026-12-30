@@ -182,6 +182,7 @@ export function DetailBody() {
         </div>
       )}
       <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
+      <Address p={p} />
       {group && canEdit && (
         <div className="row under">
           <Wish id={id} p={p} cls="btn" />
@@ -222,7 +223,11 @@ export function DetailBody() {
           )}
         </TextBlock>
       )}
-      <Address p={p}>{typeof p.rating !== "number" && <ReviewsLink p={p} />}</Address>
+      {typeof p.rating !== "number" && (
+        <div className="block">
+          <ReviewsLink p={p} />
+        </div>
+      )}
       <Links p={p} />
       <Keywords p={p} />
       <Sources p={p} />

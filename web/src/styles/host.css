@@ -192,10 +192,10 @@
   border-radius: var(--r-2);
   background: var(--panel);
 }
-.matters li:is(.m-importing, .m-full, .m-refused, .m-onePasskey, .m-erased) {
+.matters li:is(.m-importing, .m-full, .m-refused, .m-onePasskey, .m-erased, .m-storage, .m-outside) {
   border-inline-start-color: var(--gold);
 }
-.matters li:is(.m-unreachable, .m-noOwner) {
+.matters li:is(.m-unreachable, .m-noOwner, .m-deleted) {
   border-inline-start-color: var(--danger);
 }
 .matters li > span {
@@ -243,6 +243,8 @@
 }
 .adminseg button span {
   margin-inline-start: var(--s-1);
+}
+.adminseg button[aria-pressed="false"] span {
   opacity: 0.75;
 }
 .loglines .dname {

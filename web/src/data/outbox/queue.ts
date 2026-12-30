@@ -3,7 +3,7 @@ import { applyPatch, type Patch } from "../../../../lib/merge.ts";
 import { disputed, guardedText, guards, sameDoc, undisputed, writes } from "./guarded";
 import { crossOut, noteDown, notesOf, pad, TAB } from "./journal";
 import { CHANGED, changed, type Data, type NewOp, type Op, type Rejected } from "./op";
-import { locked, PENDING, read, REFUSED, tabLock, write } from "./storage";
+import { locked, PENDING, read, readFirst, REFUSED, tabLock, write } from "./storage";
 
 const put = (key: string, op: Op) => write(key, op);
 const drop = (key: string) => write(key, null);
@@ -155,7 +155,7 @@ const queueNotesOf = (isOne: (tab: string) => boolean) =>
 /** The next edit to send, marked as on its way. */
 export const claim = () =>
   locked(async () => {
-    const op = (await read()).ops[0];
+    const op = await readFirst();
     if (op && !op.sent) await put(PENDING + op.key, { ...op, sent: true });
     return op || null;
   });

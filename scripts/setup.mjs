@@ -22,7 +22,7 @@ const wrangler = (args, { ask = false, env = {} } = {}) =>
     cwd: ROOT,
     encoding: "utf8",
     stdio: ask ? "inherit" : ["ignore", "pipe", "pipe"],
-    env: { ...process.env, WRANGLER_SEND_METRICS: "false", ...accountEnv, ...env },
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", ...accountEnv, ...env },
   });
 
 /** Is the site there, and does it have a setup secret? is: "yes", "no secret", "no site" or "unknown"; said: wrangler's words. */
@@ -135,7 +135,7 @@ async function chooseAccount(accounts) {
 }
 
 /** Never replace the secret of a site that is there already: it may hold trips, and somebody has the old secret. */
-function refuseExistingSite() {
+async function refuseExistingSite() {
   const site = lookForSite();
   if (site.is === "yes")
     sayAndStop(`This account has a site with this name already, with its setup secret.
@@ -146,6 +146,21 @@ Did an earlier try stop before you saw the secret? Then do both: first choose a 
 keep it in your password manager. Then run npm run deploy.`);
   if (site.is === "unknown")
     sayAndStop(`Cloudflare could not say whether the site exists already:\n${site.said.slice(-800)}`);
+  if (site.is === "no secret") return askToReplace();
+}
+/** Something with this name is there, without a setup secret: an earlier try, or something else that would be lost. */
+async function askToReplace() {
+  const name = NAME_LINE.exec(readFileSync(CONFIG_FILE, "utf8"))?.[2];
+  console.log(`
+     This account already has a Worker named "${name}", without a setup secret. Is it from an earlier try with
+     Tripopotamus? If it is anything else, sending this would replace it.`);
+  const reply = await question(`     Replace "${name}"? (yes or no): `, (line) =>
+    /^(yes|no)$/i.exec(line)?.[0].toLowerCase(),
+  );
+  if (reply !== "yes")
+    sayAndStop(
+      'Nothing was sent. Change "name" in wrangler.jsonc to a name you do not use yet, then run npm run setup.',
+    );
 }
 
 /* ---------- step 2: the app ---------- */
@@ -252,7 +267,7 @@ async function main() {
   console.log("1/3  Your Cloudflare account (free: https://dash.cloudflare.com/sign-up)");
   const accounts = signIn();
   const account = await chooseAccount(accounts);
-  refuseExistingSite();
+  await refuseExistingSite();
 
   console.log("2/3  Building the app…");
   await buildApp();

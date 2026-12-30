@@ -18,6 +18,7 @@ const {
   byAssistant,
   catName,
   gmapsUrl,
+  safeUrl,
   homeOf,
   isOthers,
   linksOf,
@@ -196,6 +197,22 @@ test("keys and texts that every object has something for, or that are cut in the
     ["", "constructor", false, "stay", "constructor"],
   );
   assert.match(gmapsUrl(p), /query=Cafe%20%EF%BF%BD/);
+  // "Google Maps" leads to Google Maps, whatever the place says
+  for (const own of [
+    "https://maps.app.goo.gl/x1",
+    "https://www.google.co.il/maps/place/x",
+    "https://maps.google.com/?cid=1",
+  ])
+    assert.equal(gmapsUrl({ ...p, gmaps: own }), own);
+  for (const foreign of [
+    "https://maps.google.example.org/x",
+    "https://example.org/maps",
+    "https://www.google.com@example.org/maps",
+    "https://www.google.com/url?q=https://example.org",
+  ])
+    assert.match(gmapsUrl({ ...p, gmaps: foreign }), /^https:\/\/www\.google\.com\/maps\/search\//, foreign);
+  assert.equal(safeUrl("https://bank.example@example.org/"), undefined);
+  assert.equal(safeUrl(" https://example.org/a "), "https://example.org/a");
   setCategories(null);
   assert.equal(
     checkWrite("trip", "config", "patch", { categories: { constructor: { name: "Buildings" } } }).error,

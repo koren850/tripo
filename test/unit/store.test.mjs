@@ -692,6 +692,11 @@ test("history: filters, pages, search, and sign-in rows only when asked for", ()
   for (const q of ["кафе", "Кафе", "КАФЕ", "élan", "Élan", "кафе élan", "ÉLAN"])
     assert.equal(activity(other, { q }).length, 1, q);
   assert.equal(activity(other, { q: "чай" }).length, 0);
+  assert.deepEqual(
+    activity(db, { after: 2 }).map((r) => r.id),
+    [4, 3],
+    "only what is newer",
+  );
   const first = activity(db, { limit: 2 });
   assert.deepEqual(
     first.map((r) => r.id),

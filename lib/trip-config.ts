@@ -47,25 +47,34 @@ export const CONFIG_KEYS: string[] = [
 export const OLD_CONFIG_KEYS: string[] = ["name", "tr"];
 
 /**
- * Check a change to the trip settings (doc trip/config). Returns an error message, or null when it is fine. Fields (all
- * optional; null removes one): title, city            names shown in the app (≤ 60 characters) start, end
- * trip dates, YYYY-MM-DD tz                     time zone for times in the app, e.g. "Europe/Lisbon" center {lat, lng}
- * where the map starts bounds [[s, w], [n, e]] how far the map pans; "where am I" only shows inside offline {bounds}
- * the part "Save map offline" saves, inside bounds. Zooms and limits: OFFLINE in lib/geo.ts (zooms 8 to 14, 3,000
- * tiles, 50 MB). minZoom and maxZoom are still accepted, and have no effect local {<code>: {title, city}}       the
- * names in other languages travel "walk"|"drive"|"hike", units "km"|"mi"   how distances are shown: walking times (far:
- * public transport), driving times, or just the distance (hiking and nature trips); in km or miles idleDays
- * devices unused this many days are signed out (default 0: never) base "city"|"none"     "none": only the trip's own
- * categories, in their order; "city" (default): the built-in ones plus changes categories {<key>: {...}}         the
- * categories (tripCategories; with base "none" the whole ordered list) filters [{key, emoji, label, tags, subs, field,
- * tr}]  the trip's own quick filters; a place matches by ANY tag, sub or the field rule quick [keys]           which
- * built-in quick filters show (BUILT_IN_QUICK) ideas [[emoji, word]]  search ideas under an empty search box fields
- * [{key, label, type, unit, options, cats, tr}]  the trip's own place fields (values in place.extra) mapStyle
- * "streets"|"topo"  the map (topo: paths and peaks stand out; no contour lines) preset                 the template the
- * trip started from (lib/presets.ts; information only) color "#rrggbb"        the trip's colour (its card on the home
- * screen) assistant {delete, settings}  what a connected assistant may also do (both off unless the owner turns them
- * on) local, categories, filters, quick, ideas and fields are replaced as a whole: send all of each. The map area can't
- * cross the 180° meridian (west must be less than east).
+ * Check a change to the trip settings (doc trip/config). Returns an error message, or null when it is fine. All settings are
+ * optional; null removes one. What each means is also in docs/CONTRACTS.md, "Trip settings".
+ *
+ * - title, city: names shown in the app (at most 60 characters)
+ * - start, end: the trip's dates, YYYY-MM-DD
+ * - tz: the time zone for times in the app, such as "Europe/Lisbon"
+ * - center {lat, lng}: where the map starts
+ * - bounds [[s, w], [n, e]]: how far the map goes; "where am I" only shows inside. It can't cross the 180° meridian (west
+ *   must be less than east)
+ * - offline {bounds}: the part that "Save map offline" saves, inside bounds. Zooms and limits: OFFLINE in lib/geo.ts.
+ *   minZoom and maxZoom are still accepted, and have no effect
+ * - local {<code>: {title, city}}: the names in other languages
+ * - travel "walk" | "drive" | "hike": how distances are shown: walking times (far: public transport), driving times, or just
+ *   the distance; units "km" | "mi"
+ * - idleDays: devices unused for so many days are signed out (0, the default: never)
+ * - base "city" | "none": the built-in categories plus changes, or only the trip's own, in their order
+ * - categories {<key>: {…}}: the categories (tripCategories); with base "none" the whole ordered list
+ * - filters [{key, emoji, label, tags, subs, field, tr}]: the trip's own quick filters; a place matches by any tag, any sub
+ *   or the rule about a field
+ * - quick [keys]: which built-in quick filters show (BUILT_IN_QUICK)
+ * - ideas [[emoji, word]]: search ideas under an empty search box
+ * - fields [{key, label, type, unit, options, cats, tr}]: the trip's own place fields (their values: place.extra)
+ * - mapStyle "streets" | "topo": the map; on topo paths and peaks stand out (no contour lines)
+ * - preset: the template the trip started from (lib/presets.ts); only information
+ * - color "#rrggbb": the trip's colour, for its card on the home screen
+ * - assistant {delete, settings}: what a connected assistant may do besides; both off unless the owner turns them on
+ *
+ * local, categories, filters, quick, ideas and fields are replaced as a whole: send all of each.
  */
 export function checkTripConfig(config: unknown): string | null {
   if (!isObject(config)) return "send an object";
@@ -294,6 +303,9 @@ function checkFilter(at: string, filter: unknown, seen: Set<string>) {
 /** The trip's own place fields (trip/config.fields): e.g. a hike's distance, ascent and difficulty. A place keeps the
  *  values in place.extra {<key>: value}. type: number (with unit) | text | choice (options [key, label]) | yesno;
  *  cats: only for those categories (none: all, except stays). */
+// A new type is known in all these places, and no test fails for one that is forgotten: TripField above,
+// checkField below, checkExtra, worker/mcp/{schemas,instructions}.ts, and in the app: web/src/lib/places.ts (how a value is shown),
+// ui/add/{MoreFields.tsx,formValues.ts} (the form), ui/admin/{PlaceFieldRow,FilterRow}.tsx, ui/admin/categoryDraft.ts.
 export const FIELD_TYPES: string[] = ["number", "text", "choice", "yesno"];
 /** The trip's own place fields. seen: the keys so far, because each may be there only once. */
 function checkFields(fields: unknown) {

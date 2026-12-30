@@ -39,3 +39,22 @@ export const plainWords = (name: string, max: number) =>
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, max)
     .replace(/^-+|-+$/g, "");
+
+const CONTEXT = 30; // letters of what stayed the same, before and after what changed
+/** Two versions of a long text, each from a little before the first letter that differs to a little after the last one:
+ *  so their start, which is all there is room for, shows the change. Those that fit in `most` stay whole. */
+export function aroundChange(before: string, after: string, most: number): [string, string] {
+  if (Math.max(before.length, after.length) <= most) return [before, after];
+  const [a, b] = [[...before], [...after]]; // (whole characters: half an emoji is none)
+  const short = Math.min(a.length, b.length);
+  let start = 0;
+  while (start < short && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < short - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  const from = Math.max(0, start - CONTEXT);
+  const cut = (text: string[]) => {
+    const to = Math.min(text.length, text.length - end + CONTEXT);
+    return `${from ? "…" : ""}${text.slice(from, to).join("")}${to < text.length ? "…" : ""}`;
+  };
+  return [cut(a), cut(b)];
+}

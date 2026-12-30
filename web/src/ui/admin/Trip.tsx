@@ -265,7 +265,6 @@ export function Basics() {
       )}
       {old && <p className="small">{t("Its names in other languages go too: {names}.", { names: old })}</p>}
       <DateFields start={form.start} end={form.end} onChange={(days) => setForm({ ...form, ...days })} />
-      <Wrong text={endsTooEarly ? t("The last day is before the first.") : null} />
       <label>
         {t("Time zone")}
         <input

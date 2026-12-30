@@ -82,7 +82,7 @@ function saveIn(ms: number) {
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(persistNow, ms);
 }
-/** The same at once, when something waits to be saved: when the app is put away. */
+/** Saves the copy at once, if something waits to be saved: for when the app is put away. */
 export async function persistNow() {
   if (!unsaved) return;
   clearTimeout(saveTimer);
@@ -230,7 +230,7 @@ export function pull(full = false): Promise<void> {
   return memory.pulling;
 }
 
-/** The same for whoever doesn't wait for it: when it fails it is tried again anyway. Also when what the person may do may
+/** pull(), for whoever doesn't wait for it: when it fails it is tried again anyway. Also when what the person may do may
  *  have changed (a passkey made or checked, a role). */
 export const refresh = () => {
   pull().catch(() => {});

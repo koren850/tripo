@@ -82,7 +82,7 @@ export function TranslationNotice({ form }: { form: PlaceForm }) {
 
 /** Save, and Discard once something was typed. Saving waits for a photo that is on its way. A place that was deleted
  *  meanwhile can be added again, by who may add places. */
-export function SaveBar({ form: { dirty, isUploading, isGone, settle } }: { form: PlaceForm }) {
+export function SaveBar({ form: { dirty, isUploading, isGone, settle, twin } }: { form: PlaceForm }) {
   const t = useT();
   const mayAdd = useMayEdit();
   const [asking, ask] = useState(false);
@@ -110,6 +110,7 @@ export function SaveBar({ form: { dirty, isUploading, isGone, settle } }: { form
     );
   return (
     <div className="formbar">
+      {twin && <span className="small twinagain">{t("“{name}” is already on the map.", { name: twin.name })}</span>}
       {dirty && (
         <button type="button" className="btn" id="f-discard" ref={asker} onClick={() => ask(true)}>
           {t("Discard")}

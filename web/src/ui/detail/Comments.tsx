@@ -132,13 +132,13 @@ export function Comments({ id }: { id: string }) {
           ))}
         </ul>
       )}
-      {mayWrite && <Write id={id} isFirst={!list.length} />}
+      {mayWrite && <Write id={id} />}
     </section>
   );
 }
 
 /** The field. What is typed stays on this phone until it is sent. */
-function Write({ id, isFirst }: { id: string; isFirst: boolean }) {
+function Write({ id }: { id: string }) {
   const t = useT();
   const key = `comment.${id}`;
   const [text, setText] = useState(() => local.get(key) || "");
@@ -166,7 +166,7 @@ function Write({ id, isFirst }: { id: string; isFirst: boolean }) {
         id="commentText"
         ref={field}
         aria-label={t("Write a comment")}
-        placeholder={isFirst ? t("Say something about this place…") : t("Write a comment…")}
+        placeholder={t("Write a comment…")}
         dir={textDir(text)}
         rows={text ? Math.min(6, Math.max(2, text.split("\n").length)) : 1}
         maxLength={LIMITS.comment}

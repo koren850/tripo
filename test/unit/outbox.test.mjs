@@ -4,11 +4,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
-const stub = `export const disk = new Map(); export const ctl = { set: 0, del: 0, read: 0 };
+const stub = `export const disk = new Map(); export const ctl = { set: 0, del: 0, read: 0, whole: 0 };
 const fail = (k) => { if (ctl[k] > 0) { ctl[k]--; throw new Error("test"); } };
-export const opened = []; export const storeOf = (db) => { opened.push(db); return {}; };
+export const opened = []; export const storeOf = (db) => { opened.push(db); return async (mode, ask) => ask({
+  getAll: (range, n) => { fail("read"); return [...disk.keys()].filter((k) => k > range.from && k < range.to).sort().slice(0, n).map((k) => disk.get(k)); } }); };
+export const promisifyRequest = async (request) => request;
 export const clear = async () => disk.clear();
-export const entries = async () => { fail("read"); return [...disk]; };
+export const entries = async () => { ctl.whole++; fail("read"); return [...disk]; };
 export const set = async (k, v) => { fail("set"); disk.set(k, structuredClone(v)); };
 export const del = async (k) => { fail("del"); disk.delete(k); };`;
 const url = "data:text/javascript," + encodeURIComponent(stub);
@@ -18,6 +20,7 @@ registerHooks({
     return next(s.startsWith(".") && !/\.\w+$/.test(s) && c.parentURL?.includes("/web/src/") ? `${s}.ts` : s, c);
   },
 });
+globalThis.IDBKeyRange = /** @type {any} */ ({ bound: (from, to) => ({ from, to }) });
 const { disk, ctl, opened } = await import(url);
 const box = await import("../../web/src/data/outbox.ts");
 
@@ -39,6 +42,18 @@ const empty = async () => {
   assert.equal(disk.size, 0);
 };
 
+test("finding the next edit of a long queue does not read all of it", async () => {
+  for (let i = 0; i < 12; i++) await add(`long-${String(i).padStart(2, "0")}`);
+  const sent = [];
+  ctl.whole = 0;
+  for (let op; (op = await box.claim());) {
+    sent.push(op.id);
+    await box.sent(op.key);
+  }
+  assert.deepEqual(sent, [...sent].sort(), "in their order");
+  assert.equal(sent.length, 12);
+  assert.ok(ctl.whole <= sent.length, `${ctl.whole} times`);
+});
 test("edits to one place join while they wait, but never into one on its way or another person's", async () => {
   await add("a");
   await add("a", { m: 2 });
