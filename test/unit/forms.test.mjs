@@ -86,6 +86,9 @@ test("a new place starts in the category it was asked for, or that of the open l
   assert.equal(blankPlace("", "food", "", "2027-04-12").day, "2027-04-12", "the open day of the plan");
   assert.equal("day" in blankPlace("stay", "food", "", "2027-04-12"), false, "a stay has none");
   assert.equal(blankPlace("", "all", "Tasca Azul").name, "Tasca Azul");
+  const nights = { from: "2027-04-10", to: "2027-04-15" };
+  assert.equal(blankPlace("stay", "all", "", "", nights).to, "2027-04-15", "a stay starts with its nights");
+  assert.equal("from" in blankPlace("", "food", "", "", nights), false, "another place has none");
   assert.equal(categoryForFile("all"), "food", "the places of a file all need one");
   setCategories({ base: "none", categories: { walk: { name: "Walks", icon: "hike" } } });
   assert.equal(blankPlace("", "all").cat, "walk", "the only one there is");
@@ -380,6 +383,9 @@ test("a search result gives way to the next one, and what was typed stays", () =
   assert.deepEqual([one.form.name, one.form.address, one.form.cat], ["Azul", "Rua Um 1", "museum"]);
   const two = fillIn(one.form, one.filled, { ...cafe, name: "Verde", address: "Rua Dois 2" }, false);
   assert.deepEqual([two.form.name, two.form.address], ["Verde", "Rua Dois 2"]);
+  // the name that the list was searched for gives way to the real one
+  const sought = fillIn({ ...form, name: "azul" }, { ...none, name: "azul" }, cafe, false);
+  assert.equal(sought.form.name, "Azul");
   // a bare point has no address: the one that was filled in goes, the name stays
   const point = fillIn(two.form, two.filled, { lat: 2, lng: 2, label: "Point on the map" }, false);
   assert.deepEqual([point.form.name, point.form.address], ["Verde", ""]);

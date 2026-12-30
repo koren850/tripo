@@ -153,6 +153,7 @@ export function DetailBody() {
       <ClosedThatDay p={p} />
       {p.bookRef && !p.booked && <p className="planned">{t("Booking reference: {ref}", { ref: p.bookRef })}</p>}
       <Actions id={id} p={p} name={name} />
+      {canEdit && <AddAnother key={`added ${id}`} id={id} />}
       <WhoWas p={p} />
       <WhoWants id={id} />
       {!canEdit && <WhatIMay />}
@@ -224,6 +225,19 @@ export function DetailBody() {
       <Sources p={p} />
       <EditRow key={`edit ${id}`} id={id} p={p} />
     </>
+  );
+}
+
+/** Right after a place was added: on to the next one, without the way back to the list. Gone once its page was left. */
+function AddAnother({ id }: { id: string }) {
+  const t = useT();
+  const isNew = useApp((s) => s.added === id);
+  useEffect(() => () => useApp.setState((s) => (s.added === id ? { added: null } : s)), [id]);
+  if (!isNew) return null;
+  return (
+    <button className="btn addmore" id="addMore" onClick={() => useApp.getState().openForm(null)}>
+      <Icon n="plus" size={18} /> {t("Add another place")}
+    </button>
   );
 }
 

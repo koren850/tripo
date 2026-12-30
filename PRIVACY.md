@@ -29,7 +29,7 @@ Then it is no longer shown; within a day it is wiped, and it is never kept in th
 |---|---|---|
 | [Cloudflare](https://www.cloudflare.com/privacypolicy/) | always | It runs the site and stores the trips, so all of it passes through its computers |
 | [OpenFreeMap](https://openfreemap.org/privacy/) | you look at the map, or save it | your phone's internet address, the address of the site (not of the trip), and which parts of the map. By its own account it does not log internet addresses, except with errors or attacks |
-| [Photon](https://photon.komoot.io), run by komoot | you search for a place and press search | your phone's internet address, the address of the site, the words, and about where the map is |
+| [Photon](https://photon.komoot.io), run by komoot | you press **Search** while adding a place, or **Add “…” as a new place** | your phone's internet address, the address of the site, the words, and about where the map is |
 | Photon | an assistant looks places up | the names; the site asks, not your phone |
 | Google | you press **Directions** or **Google Maps**, or paste a short Google Maps link | the place. A pasted short link is looked up by the site, so Google sees Cloudflare and not your phone |
 | [Wikimedia Commons](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) | an assistant adds a photo | which picture; the site asks, not your phone |

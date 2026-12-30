@@ -77,6 +77,25 @@ export function homeOf(places: Map<string, Place>, me: string | null, today = tr
   return next;
 }
 
+/** The nights of the trip that a new stay of this person (me: their id) is likely for: all of them, or those after the stays
+ *  they have. Nothing when that can't be told: these go to the end already (then the new one is beside another), or one has
+ *  no dates. */
+export function nightsLeft(
+  places: Map<string, Place>,
+  { start = "", end = "" }: { start?: string; end?: string },
+  me: string | null,
+): Pick<Place, "from" | "to"> {
+  if (!DAY.test(start) || !DAY.test(end) || start >= end) return {};
+  const stays = [...places.values()].filter((p) => isStay(p) && !isOthers(p, me));
+  if (!stays.length) return { from: start, to: end };
+  if (stays.some((p) => !DAY.test(p.from || "") || !DAY.test(p.to || ""))) return {};
+  const from = stays
+    .map((p) => p.to!)
+    .sort()
+    .at(-1)!;
+  return from > start && from < end ? { from, to: end } : {};
+}
+
 /** A stay with other people's names on it, and not this person's: nobody should think that a bed there is theirs. */
 export const isOthers = (p: Place, me: string | null) => !!me && !!p.guests?.length && !p.guests.includes(me);
 

@@ -88,6 +88,9 @@ export async function tripIsOpen(p, { cards = true } = {}) {
       [...document.querySelectorAll("#scroll button")].find((b) => b.textContent === "Got it")
     )?.click(),
   );
+  // (it opens on today: the pictures begin with the whole trip)
+  if (await p.locator('#days [aria-current="date"][aria-pressed="true"]').count())
+    await p.locator('#days [data-day=""]').click();
 }
 
 /** Where a finger touches something: on a wide button beside its words, so that they can still be read. */

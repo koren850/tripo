@@ -199,6 +199,7 @@ const IMAGES = new Set([
   "static/icon-512.png 86545cd72d1bfc539ddae4d765d947fb2a1f689b",
   "static/icon-maskable-512.png 53aca01ba8c7f28b01f140062b8c18cf0e1990f4",
   "docs/shots/day-phone.webp 1abe0cf2ff62d44450656e48489f5f7848ea0a5f",
+  "docs/shots/day-phone.webp 8242d1d9547972adad7d256b085ff120f4ae6c60",
   "docs/shots/filters-phone.webp 7938649ef62ef42eedcc9cd553fabffd66c88d04",
   "docs/shots/hike-phone.webp 674582ab4fe75da435a5b482429e6df9664bc54d",
   "docs/shots/join-phone.webp 54e45d6091f2059b60f9d85bea3a6b316d3d2343",

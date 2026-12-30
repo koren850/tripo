@@ -37,10 +37,15 @@ export function catFromName(form: Form, filled: Filled, name: string) {
   return guessCat(name) ?? { cat: "", sub: "" };
 }
 
-/** id null: a new place. hasCat: the form was opened for a category that was asked for. */
-export function useFilledIn(form: Form, change: Change, { id, hasCat }: { id: string | null; hasCat: boolean }) {
+/** id null: a new place. hasCat: the form was opened for a category that was asked for. sought: the name it has from a
+ *  search of the list; the real one takes its place. */
+export function useFilledIn(
+  form: Form,
+  change: Change,
+  { id, hasCat, sought }: { id: string | null; hasCat: boolean; sought: string },
+) {
   const [spot, setSpot] = useState(""); // how the position was found, when it has no name of its own
-  const filled = useRef<Filled>({ name: "", address: "", catChosen: !id && hasCat });
+  const filled = useRef<Filled>({ name: sought, address: "", catChosen: !id && hasCat });
   const latest = useRef(form); // (an answer comes later than the drawing that asked for it)
   latest.current = form;
 
@@ -61,7 +66,8 @@ export function useFilledIn(form: Form, change: Change, { id, hasCat }: { id: st
   }, [form.name]);
   /** A link gave a name, but no position. */
   const nameIt = (given: string) => {
-    if (latest.current.name.trim()) return;
+    const now = latest.current.name;
+    if (now.trim() && now !== filled.current.name) return;
     const name = given.slice(0, 120);
     filled.current.name = name;
     change((now) => ({ f: { ...now.f, name } }));

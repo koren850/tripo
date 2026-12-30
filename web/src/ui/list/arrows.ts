@@ -24,8 +24,8 @@ function nextCard(by: 1 | -1) {
 /** The place before or after the open one, in the order of the list. isHeld: the key is held down, and one press is one
  *  place. Answers whether the open one is in the list: else the key does what it always does. */
 function nextPlace(rows: Row[], over: boolean, by: 1 | -1, isHeld: boolean) {
-  const { sel, q, filters, doneOpen, openDetail } = useApp.getState();
-  const { open, done } = inParts(rows, { q, day: filters.day, over });
+  const { sel, q, filters, today, doneOpen, openDetail } = useApp.getState();
+  const { open, done } = inParts(rows, { q, day: filters.day, today, over });
   const ids = [...open, ...(doneOpen ? done : [])].map(([id]) => id);
   const at = ids.indexOf(sel || "");
   const next = at < 0 || isHeld ? undefined : ids[at + by];

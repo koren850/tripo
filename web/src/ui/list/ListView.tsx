@@ -480,7 +480,7 @@ export function ListBody() {
       />
     );
   };
-  const { open, done, allDone } = inParts(rows, { q, day, over });
+  const { open, done, allDone } = inParts(rows, { q, day, today, over });
   // Other words, other results: the best ones are at the top.
   const lastQ = useRef(q);
   useEffect(() => {

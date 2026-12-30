@@ -96,10 +96,13 @@ export function useSort(): Sort {
 export const useIsOver = () => useApp((s) => when(s.trip, s.today || undefined).kind === "past");
 
 /** The list in its two parts: what is still to do, and what is done, which waits folded at the end. A search shows what it
- *  found and a day all of it, done or not; and nothing is folded away when the trip is over, or when there is nothing else.
- *  over: useIsOver(). */
-export function inParts(rows: Row[], { q, day, over }: { q: string; day: unknown; over: boolean }) {
-  const isWhole = !!q || !!day || over;
+ *  found and a day all of it, done or not, but today what comes next is on top; and nothing is folded away when the trip is
+ *  over, or when there is nothing else. over: useIsOver(). */
+export function inParts(
+  rows: Row[],
+  { q, day, today, over }: { q: string; day: unknown; today: string; over: boolean },
+) {
+  const isWhole = !!q || (!!day && day !== today) || over;
   const folds = !isWhole && rows.some(([, p]) => !p.done);
   return {
     open: folds ? rows.filter(([, p]) => !p.done) : rows,

@@ -102,7 +102,11 @@ export function StayFields({
         chosen={guests}
         setChosen={(next) => change((now) => ({ guests: next(now.guests) }))}
       >
-        <span className="small">{t("Their distances and home button use this place.")}</span>
+        <span className="small">
+          {guests.length || everyone.length < 2
+            ? t("Their distances and home button use this place.")
+            : t("Nobody ticked: it counts for everyone.")}
+        </span>
       </PeopleTicks>
     </>
   );

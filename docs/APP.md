@@ -182,7 +182,7 @@ drawn, and where) and `__mapCenter`. Only tests use them, with one exception: `_
 | The map's source, and its styles in light, dark and outdoors | `web/src/map/source.ts`, `web/src/map/provider.ts` |
 | Saving the map: which area, how much, the rules of the host | `web/src/map/offlinePlan.ts` (which tiles) and `web/src/map/offlineSave.ts` (fetching them); beside them `tileLetters.ts` (which letters the names of a tile need), `savedMapState.ts` (what is saved now), `OfflinePanel.tsx` and `MapFoot.tsx` (the panel and its button). The limits are `OFFLINE` in `lib/geo.ts` |
 | Where a tile comes from: the saved copy or the host (`tm://`) | `web/src/map/base.ts` |
-| Searching a place by name | `web/src/lib/geocode.ts`. It asks only when the person presses search, because the service is free and shared |
+| Searching a place by name | `web/src/lib/geocode.ts`. It asks only when the person presses search (or “Add … as a new place”, which searches for that name), never while they type, because the service is free and shared |
 
 The page's security policy allows only the hosts named in `lib/geo.ts`.
 

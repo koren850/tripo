@@ -97,7 +97,8 @@ It then opens like an app.
 - **A day:** the days of the trip stand above the list, those without plans only outlined. (On a trip of more than two
   weeks, or without dates, only the days with plans. As long as nothing is planned, only who can edit sees them.) Press one, and the list and the map show only what is planned for it,
   by time, after the place where you sleep that night. **All** shows everything again. A search
-  looks at all days. [Giving a place a day](#the-day-a-booking-photos).
+  looks at all days. During the trip the app opens on today when something is planned: what comes next is on top, and what
+  is done waits under **Been there** at the end. [Giving a place a day](#the-day-a-booking-photos).
 
 <p align="center">
   <img src="shots/filters-phone.webp" width="240" alt="The filter panel is open and Indoor is on: the list and the map show 16 of 28 places">
@@ -105,7 +106,7 @@ It then opens like an app.
 <p align="center"><sub>The filters. Here only what is indoors</sub></p>
 
 <p align="center">
-  <img src="shots/day-phone.webp" width="240" alt="The row of days with Today pressed. Below it the apartment for that night, then three places with their times: a café at 08:30 that is done, a market at 09:30, a viewpoint at 18:30">
+  <img src="shots/day-phone.webp" width="240" alt="The row of days with Today pressed. Below it the apartment for that night, then what comes next with its times: a market at 09:30 and a viewpoint at 18:30. At the end, folded, one place that is done">
 </p>
 <p align="center"><sub>One day of the plan</sub></p>
 
@@ -229,7 +230,9 @@ This doesn't take you out of the trip: the others still see you among the people
 1. Press **+** on the map.
 2. Say where it is: type its name and press **Search**, or paste a Google Maps link into the same field. Or press **I’m
    here** if you stand there, or **Pick on the map** to choose the spot. A link to a post or a website is kept with the place.
-3. Choose a category, press **Save**.
+3. Choose a category, press **Save**. **Add another place** goes on with the next one.
+
+Did a search of the list find nothing? Press the button there that adds it as a new place: that name is searched for at once.
 
 <p align="center">
   <picture>
@@ -255,8 +258,8 @@ the booking reference and links always are.
   photo: **Add a photo** on the place itself, or the **+** on its photos. Photos need a connection.
 
 ### Where you sleep
-1. **+**, then the category **Stay**.
-2. Say where it is, and tick **Who stays here**.
+1. **⋯** → **Add where you stay**, which fills in the dates of the trip, or **+** and then the category **Stay**.
+2. Say where it is, and tick **Who stays here**. With nobody ticked it counts for everyone.
 3. You move on during the trip? Add each stay with **Check-in** and **Check-out**.
 
 Each person's distances start at their own door. Leave out door codes: everyone on the trip can read this.
