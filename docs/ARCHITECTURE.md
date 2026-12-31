@@ -184,7 +184,7 @@ work. Another map service means changing `web/src/map/provider.ts`, the styles, 
 - **Close together:** where pins would lie on each other, on a stay or on the open place, the less important ones are
   dots (`web/src/map/declutter.ts`: recommended, booked, planned, wanted, rating; done ones last). It works in pixels per
   zoom, so only zooming changes it, and a tap is matched with what is drawn. No dot lies under a pin or on another one of
-  the same address, which no zooming could part: they stand around it.
+  the same address, which no zooming could part: they stand around it. Nor does one lie behind a name.
 - **Focus** follows the screens (`web/src/lib/focus.ts`): to the heading of one that opens, back to what opened it.
   Escape goes back, unless the screen holds something unsaved (a form says so with `useUnsaved`,
   `web/src/lib/unsaved.ts`).

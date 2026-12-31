@@ -74,6 +74,13 @@ test("places at one address: a pin and dots around it, none under its tip or on 
     }
   }
 });
+test("a dot behind a name comes out above or below it", () => {
+  const name = { x0: 100, x1: 220, y0: 200, y1: 219 };
+  const at = [spot(150, 204), spot(150, 216), spot(98, 210), spot(150, 160)];
+  const m = arrange(at, [name]);
+  assert.deepEqual(dots(m).slice(0, 3), [true, true, true]);
+  for (const x of m.slice(0, 3)) assert.ok(x.y + x.r <= name.y0 || x.y - x.r >= name.y1, `${x.x}, ${x.y}`);
+});
 test("two dots on one spot come apart, also away from any pin", () => {
   const m = arrange([spot(100, 100), spot(128, 100), spot(128, 100)]);
   assert.deepEqual(dots(m), [false, true, true]);

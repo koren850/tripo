@@ -192,6 +192,56 @@ for (const { id, x, y, dot } of marksThere) {
 }
 await M.ctx.close();
 
+// Two places a few steps apart: however far the wheel zooms in, a slow mouse goes from the one to the other once, and both
+// stay in sight.
+const pair = await emptyTrip({ name: "Next door", owner: "Anna", config: { title: "Next door", ...AREA } });
+for (const [id, cat, lat] of /** @type {[string, string, number][]} */ ([
+  ["games", "action", MIDDLE.lat],
+  ["bar", "drinks", MIDDLE.lat - 0.00001],
+]))
+  must(await pair.api(pair.owner, "PUT", `doc/places/${id}`, { name: id, cat, lat, lng: MIDDLE.lng }));
+for (let i = 0; i < 12; i++) {
+  const place = { name: `Other ${i}`, cat: "food", lat: 38.7 + i / 1000, lng: -9.15 };
+  must(await pair.api(pair.owner, "PUT", `doc/places/o-${i}`, place));
+}
+const W = await open(pair, "owner", { cards: 14, ...SCREENS.laptop });
+await W.p.evaluate(({ lat, lng }) => {
+  /** @type {any} */ (window).__map.setView([lat, lng - 0.001], 16, { animate: false });
+}, MIDDLE);
+const nextDoor = () =>
+  W.p.evaluate(() => {
+    const all = /** @type {any} */ (window).__pinPts().filter((x) => !x.id.startsWith("o-"));
+    return {
+      zoom: /** @type {any} */ (window).__map.getZoom(),
+      pin: all.find((x) => !x.dot),
+      dot: all.find((x) => x.dot),
+    };
+  });
+for (let step = 0; step < 4; step++) {
+  await sleep(500);
+  const { zoom, pin, dot } = await nextDoor();
+  if (!pin || !dot) {
+    ok(`zoom ${zoom}: a pin and a dot`, false);
+    break;
+  }
+  const said = [];
+  for (let i = 0; i <= 20; i++) {
+    await W.p.mouse.move(pin.x + ((dot.x - pin.x) * i) / 20, pin.y + ((dot.y - pin.y) * i) / 20);
+    await sleep(40);
+    const name = await W.text(".pintip");
+    if (name !== said.at(-1)) said.push(name);
+  }
+  ok(
+    `zoom ${zoom.toFixed(1)}: from the pin to the dot the name changes once`,
+    said.join() === [pin.id, dot.id].join(),
+    said.join(),
+  );
+  await W.p.mouse.move(pin.x, pin.y);
+  await W.p.mouse.wheel(0, -120);
+  await until(async () => (await nextDoor()).zoom > zoom);
+}
+await W.ctx.close();
+
 // A message never covers the search and the chips at the top, nor a form's Save bar.
 await D.openPlace("middle");
 await D.click("#edit");

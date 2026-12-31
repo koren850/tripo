@@ -6,7 +6,8 @@
 /** A place on the map: x, y is the spot itself (a pin's tip), size the diameter of its pin's head. */
 export type Spot = { x: number; y: number; size: number };
 /** Something that is always shown and has to stay free: a stay's house, the open place, a name. */
-export type Taken = { x: number; y: number; r: number } | { x0: number; y0: number; x1: number; y1: number };
+export type Taken = { x: number; y: number; r: number } | Name;
+type Name = { x0: number; y0: number; x1: number; y1: number };
 /** x, y: the middle of what is drawn, r its radius (for a pin: of its head, which stands above the spot). */
 export type Mark = { x: number; y: number; r: number; dot: boolean };
 
@@ -34,8 +35,7 @@ function pushOut(m: Mark, c: { x: number; y: number; r: number }, i: number) {
 }
 
 /** The same for a name, which is long and low: up or down, whichever is nearer. */
-function pushOffName(m: Mark, { x0, y0, x1, y1 }: Extract<Taken, { x0: number }>) {
-  const reach = m.r * 0.6;
+function pushOffName(m: Mark, { x0, y0, x1, y1 }: Name, reach = m.r * 0.6) {
   if (m.x < x0 - reach || m.x > x1 + reach || m.y < y0 - reach || m.y > y1 + reach) return;
   m.y = m.y < (y0 + y1) / 2 ? y0 - reach : y1 + reach;
 }
@@ -89,7 +89,7 @@ const clearOfPin = (dot: Round, { x, y, r }: Round, gap: number) =>
  *  around their pin. A crowd of dots that only touch stays as it is: zooming in parts those. */
 function partDots(dots: Mark[], pins: ReturnType<typeof markGrid>, taken: Taken[]) {
   const rounds = taken.filter((t) => "r" in t);
-  const names = taken.filter((t) => !("r" in t));
+  const names = taken.filter((t): t is Name => !("r" in t));
   const placed = markGrid(DOT_CELL);
   /** Pins, houses and dots with no room left around them: in a crowd nothing more is looked for there. */
   const full = new Set<Round>();
@@ -130,6 +130,7 @@ function partDots(dots: Mark[], pins: ReturnType<typeof markGrid>, taken: Taken[
     return second;
   };
   const covered = dots.filter((dot) => {
+    for (const name of names) pushOffName(dot, name, dot.r);
     if (covers(dot)) return true;
     placed.add(dot);
     return false;
