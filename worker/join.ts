@@ -14,6 +14,7 @@ import {
   type SignedIn,
   announce,
   deviceName,
+  introduce,
   isFull,
   logFull,
   mayHaveBeenIn,
@@ -103,6 +104,7 @@ async function accept(visit: RealVisit) {
     case "already":
       return toTrip(tripId);
   }
+  if (used.joined) introduce(visit.broadcast, used.joined);
   if (used.ended) announce(visit.broadcast, used.ended);
   return toTrip(tripId, setCookie(cookieName(tripId), token));
 }
@@ -144,6 +146,7 @@ const toTrip = (tripId: string, cookie?: string) =>
 /**
  * Use the invitation and make the session. Call it in a transaction. What came of it:
  * - "in": this device is signed in. ended: the sessions that ended; not there when this very form was sent before.
+ *   joined: who came in with a group link, and wasn't in the trip before.
  * - "already": the device was in, and nothing was used.
  * - "again": show the page with the button once more. problem: what is wrong with the name.
  * - "full": no more devices for this person. "archived": the trip takes nobody new now. "dead": the invitation doesn't
@@ -165,6 +168,7 @@ function useInvite(
 ): {
   outcome: "in" | "already" | "again" | "full" | "archived" | "dead";
   ended?: string[];
+  joined?: Person;
   invite?: Invite;
   problem?: string;
 } {
@@ -200,7 +204,7 @@ function useInvite(
   if (invite.enroll && person.owner_until)
     db.run("UPDATE people SET owner_until = ? WHERE id = ?", Math.max(person.owner_until, now + OWNER_MS), person.id);
   const ended = openSession(db, { person, hash: sessionHash, device, here, now, enroll: invite.enroll });
-  return { outcome: "in", ended };
+  return { outcome: "in", ended, ...(isForSomeone ? {} : { joined: person }) };
 }
 /**
  * The page of the invitation spoke the browser's language, so the trip does too when someone comes in for the first

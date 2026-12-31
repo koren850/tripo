@@ -1,10 +1,13 @@
 // The live connections of a trip: a socket for each open app. Cloudflare keeps them while the object sleeps (they are
-// "hibernatable"), so there are no timers here and nothing important is only in memory: what we know of a socket is
-// attached to it. The messages: docs/API.md, "The live connection".
+// "hibernatable"), so there are no lasting timers here and nothing important is only in memory: what we know of a socket is
+// attached to it. (One exception: who is online may wait a second, see presence().) The messages: docs/API.md, "The live connection".
 import { type Actor, type Client, type Ctx, type DB, type LiveMessage, actingRole } from "../../lib/schema.ts";
 
 /** The apps that show people now: only those need to hear of them. */
 const showsPeople = (client: Client) => client.people;
+
+/** Who is online is told at most this often: when a whole group opens the app at once, each of them would be told of each. */
+const PRESENCE_MS = 1000;
 
 /** The most sockets one device may have open: a tab each. The oldest is closed for one more. */
 export const MAX_SOCKETS = 20;
@@ -13,6 +16,9 @@ export const MAX_SOCKETS = 20;
 export class LiveSockets {
   state: DurableObjectState;
   db: DB;
+  /** When the apps were last told who is online, and the timer for what has changed since. */
+  told = 0;
+  waiting: ReturnType<typeof setTimeout> | undefined;
   /** state: of the trip's object. */
   constructor(state: DurableObjectState, db: DB) {
     this.state = state;
@@ -35,6 +41,7 @@ export class LiveSockets {
     const first: LiveMessage = { type: "hello", ...hello };
     server.send(JSON.stringify(first));
     this.presence();
+    if (watches && this.waiting) this.tellWhoIsHere(server); // it has nothing to show yet
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -87,11 +94,22 @@ export class LiveSockets {
     );
     return Object.fromEntries(rows.map((row: any) => [row.id, { personId: row.person, role: actingRole(row, row) }]));
   }
-  /** Tell the apps that show people who is here now. */
+  /** Tell the apps that show people who is here now: at once, and what changes within the next second in one message. */
   presence() {
+    if (this.waiting) return;
+    const wait = this.told + PRESENCE_MS - Date.now();
+    if (wait <= 0) return this.tellWhoIsHere();
+    this.waiting = setTimeout(() => {
+      this.waiting = undefined;
+      this.tellWhoIsHere();
+    }, wait);
+  }
+  /** only: this app alone. */
+  tellWhoIsHere(only?: WebSocket) {
     const sockets = this.state.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
     const clients = sockets.map((ws) => ws.deserializeAttachment());
     if (!clients.some((client) => client?.people)) return;
+    if (!only) this.told = Date.now();
     const people = this.signedInPeople();
     const unique = (ids: (string | undefined)[]) => [...new Set(ids.filter(Boolean) as string[])];
     const message: LiveMessage = {
@@ -101,7 +119,7 @@ export class LiveSockets {
     };
     const text = JSON.stringify(message);
     sockets.forEach((ws, i) => {
-      if (clients[i]?.people) send(ws, text);
+      if (clients[i]?.people && (!only || ws === only)) send(ws, text);
     });
   }
   /** An app said something. It may only say that it starts or stops showing people. */
@@ -111,7 +129,7 @@ export class LiveSockets {
     const opened = ws.deserializeAttachment();
     if (!!opened?.people === people) return; // said twice: nothing is new
     ws.serializeAttachment({ ...opened, people });
-    this.presence();
+    if (people) this.tellWhoIsHere(ws); // (for the others nothing is new)
   }
 }
 

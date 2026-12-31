@@ -61,7 +61,7 @@ present state is worked out from it.
 be undone, and undoing is itself a change in the history. Compared with event sourcing, reading stays simple: the present
 state is simply there.
 
-**The cost:** the copies take space. A trip may use 250 MB, and a full one drops its oldest copies first. Who changed what,
+**The cost:** the copies take space. A trip may use 750 MB, and a full one drops its oldest copies first. Who changed what,
 and when, always stays.
 
 ## 4. Edits without a connection, and conflicts

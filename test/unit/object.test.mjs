@@ -278,6 +278,36 @@ test("the live connection: a device has so many at most, and saying the same twi
   assert.equal(open[0].closed, 1008, "the oldest one goes");
 });
 
+test("who is online: told at once, then once a second however many come; who starts looking hears it at once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1e6 });
+  const { LiveSockets } = await import("../../worker/trip/live-sockets.ts");
+  const { db } = await made();
+  const socket = (people) => {
+    let attached = { sessionId: "s", people };
+    return {
+      sent: 0,
+      readyState: 1,
+      deserializeAttachment: () => attached,
+      serializeAttachment: (a) => {
+        attached = a;
+      },
+      send() {
+        this.sent++;
+      },
+    };
+  };
+  const [looks, other] = [socket(true), socket(false)];
+  const live = new LiveSockets({ setWebSocketAutoResponse() {}, getWebSockets: () => [looks, other] }, db);
+  for (let i = 0; i < 100; i++) live.presence();
+  assert.equal(looks.sent, 1);
+  live.said(other, "people:on");
+  assert.deepEqual([looks.sent, other.sent], [1, 1]);
+  t.mock.timers.tick(1000);
+  assert.deepEqual([looks.sent, other.sent], [2, 2], "and the last state comes to all of them");
+  t.mock.timers.tick(5000);
+  assert.equal(looks.sent, 2);
+});
+
 test("the host's visit ends after its hours, also for an app that stays open and asks nothing", async () => {
   const heard = [];
   const socket = (sessionId) => ({

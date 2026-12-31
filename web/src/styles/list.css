@@ -669,14 +669,15 @@ img.came {
 .headtext .small {
   display: block;
   min-height: 1.45em;
-  white-space: nowrap;
+  white-space: var(--wrap, nowrap);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* what helps stands beside it (a phone's open filters): two lines, not a cut one */
-.headtext:has(+ #clearNow) .small {
-  white-space: normal;
+/* what helps stands beside it (a phone's open filters): two lines, not a cut one. (Not ":has(…) .small": every card has
+   something .small, and the browser would look at all of them again with each message that comes or goes.) */
+.headtext:has(+ #clearNow) {
+  --wrap: normal;
 }
 
 /* the ⋯ menu: over everything, as high as it needs to be (placeMenu in ui/list/TripMenu.tsx) */

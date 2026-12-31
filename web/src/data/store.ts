@@ -208,6 +208,11 @@ let toastTimer: number | undefined;
 /** Until when a message to this person stands (what they did, or what they may do now). News of others don't push it away:
  *  they are in "What’s new" too. */
 let mineUntil = 0;
+/** What others do is told at most this often: in a large group the messages would flicker past unread, and each costs a slow
+ *  phone more than the change itself. The last one of a moment is told. */
+const OTHERS_MS = 1000;
+let othersUntil = 0;
+let heldToast: number | undefined;
 /** How long a message stays: long enough to read it, at least 4 and at most 10 seconds. */
 export const toastTime = (text: string) => Math.min(10_000, Math.max(4000, 1500 + 70 * text.length));
 // Many changes by one author in a row (an assistant filling the map) become one counting toast, not a flood.
@@ -358,8 +363,15 @@ export const useApp = create<State>((set, get) => {
     undo: null,
 
     toast: (t, ofOthers = false) => {
-      if (ofOthers && get().toastMsg && Date.now() < mineUntil) return;
-      if (!ofOthers) mineUntil = Date.now() + toastTime(t);
+      const now = Date.now();
+      if (ofOthers && get().toastMsg && now < mineUntil) return;
+      clearTimeout(heldToast);
+      if (ofOthers && get().toastMsg && now < othersUntil) {
+        heldToast = window.setTimeout(() => get().toast(t, true), othersUntil - now);
+        return;
+      }
+      if (ofOthers) othersUntil = now + OTHERS_MS;
+      else mineUntil = now + toastTime(t);
       clearTimeout(toastTimer);
       set({ toastMsg: t });
       toastTimer = window.setTimeout(() => set({ toastMsg: null }), toastTime(t));

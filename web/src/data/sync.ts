@@ -72,10 +72,14 @@ let copyLang = ""; // the language of the translations in it
 let hasCopy = false;
 let unsaved = false; // something has changed since the copy was saved
 let saveTimer: number | undefined;
+/** While others keep changing things, the copy is written this often: it is the whole trip, a megabyte or two for a large one.
+ *  (What is missing in it comes with the next catch-up; an own edit is kept at once, see persistDoc.) */
+const SAVE_EVERY = 15_000;
+let savedAt = 0;
 /** Saves the copy of the trip on this phone, a second after the last change; the first one at once: until then the trip can't be opened offline. */
 export function persist() {
   if (memory.over) return; // an answer that arrives after signing out must not bring the trip back onto the phone
-  saveIn(hasCopy ? 1000 : 0);
+  saveIn(hasCopy ? Math.max(1000, savedAt + SAVE_EVERY - Date.now()) : 0);
 }
 function saveIn(ms: number) {
   unsaved = true;
@@ -89,6 +93,7 @@ export async function persistNow() {
   unsaved = false;
   const { docs, seq, epoch } = memory;
   if (memory.over || !epoch) return;
+  savedAt = Date.now();
   await saveCopy({ docs: [...docs.values()], seq, epoch, roster: useApp.getState().roster, lang: copyLang }).then(
     () => {
       hasCopy = true;

@@ -1180,7 +1180,7 @@
   "This file is already here": "এই ফাইল এখানে আগে থেকেই আছে",
   "This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.": "পাসকি তৈরি হলে এই আমন্ত্রণ {name}-কে মালিক করে, আর তার জন্য অন্তত আরও এক সপ্তাহ সময় দেয়।",
   "This is an important step, so please check your passkey again: your face, fingerprint or screen lock. It then counts for five minutes.": "এটি গুরুত্বপূর্ণ ধাপ, তাই আপনার পাসকি আবার যাচাই করুন: মুখ, আঙুলের ছাপ বা স্ক্রিন লক। তারপর এটি পাঁচ মিনিট কার্যকর থাকে।",
-  "This is more than one trip may hold (250 MB).": "এটি একটি ট্রিপের সীমার (250 MB) বেশি।",
+  "This is more than one trip may hold (750 MB).": "এটি একটি ট্রিপের সীমার (750 MB) বেশি।",
   "This is your draft from {when}.": "এটি {when}-এর আপনার খসড়া।",
   "This link doesn’t work any more": "এই লিংক আর কাজ করে না",
   "This needs a connection.": "এর জন্য সংযোগ লাগে।",

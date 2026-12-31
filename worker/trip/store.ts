@@ -72,7 +72,7 @@ const shorten = (value: unknown) => {
   return text.length > SHOWN ? text.slice(0, SHOWN) + "…" : value;
 };
 /** {field: [before, after]}, long values cut (the whole document is in the history row's snapshot). Lists of people, at
- *  most 60 ids, stay whole, so that the history can say who was added or taken off. */
+ *  most 200 ids, stay whole, so that the history can say who was added or taken off. */
 function diff(prev: Doc | null, next: Doc | null) {
   const out: Changes = {};
   const shown = (field: string, value: unknown) => (PEOPLE_LISTS.includes(field) ? (value ?? null) : shorten(value));

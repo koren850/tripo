@@ -202,8 +202,8 @@ await C.toList();
 /* ---------- a stay, with somebody else on the trip ---------- */
 for (const { id } of (await docs(t)).filter((x) => x.data?.cat === "stay"))
   must(await t.api(t.owner, "DELETE", `doc/places/${id}`));
-await C.gone("#map .home");
 await C.click("#menuBtn");
+await C.says("#homeBtn", "Add where you stay"); // (the app has heard that the stay is gone)
 await C.click("#homeBtn");
 ok("with nobody ticked, a stay is for everyone, and it says so", await C.says("#f", "Nobody ticked"));
 await C.p.locator("#f-guests input").first().check();

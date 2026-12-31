@@ -250,6 +250,7 @@ export function TopBar() {
   );
   return (
     <div
+      id="topBar"
       className={`top${searching ? " searching" : ""}${away ? " away" : ""}`}
       role="region"
       aria-label={t("Search, categories and filters")}

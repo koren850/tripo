@@ -1,6 +1,7 @@
 // The plan, day by day: which days the list offers, the order of the places of one day, and where people sleep that night.
 import { locale } from "../i18n";
 import { dayAfter, daysBetween } from "../ui/home/when";
+import { dateFormat } from "./dateFormat";
 import { dayName } from "./open";
 import { homeOf, isStay, niceDate } from "./stays";
 import type { Place } from "./places";
@@ -65,7 +66,7 @@ export const longDay = (day: string) => `${dayName(day, locale())}, ${niceDate(d
 /** "11 Dec", and with the year when that is not this one. */
 export const shortDay = (day: string, today: string) => {
   const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric";
-  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year, timeZone: "UTC" }).format(
+  return dateFormat(locale(), { day: "numeric", month: "short", year, timeZone: "UTC" }).format(
     new Date(`${day}T00:00:00Z`),
   );
 };
@@ -75,7 +76,6 @@ export const isOutside = (day: string, { start, end }: { start?: string; end?: s
 /** A day as two short lines, like a calendar has it: "Mon", "12". */
 export const dayTile = (day: string): [weekday: string, date: string] => {
   const at = new Date(`${day}T00:00:00Z`);
-  const word = (format: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale(), { ...format, timeZone: "UTC" }).format(at);
+  const word = (format: Intl.DateTimeFormatOptions) => dateFormat(locale(), { ...format, timeZone: "UTC" }).format(at);
   return [word({ weekday: "short" }), word({ day: "numeric" })];
 };
