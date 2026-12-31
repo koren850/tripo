@@ -66,7 +66,8 @@ It then opens like an app.
 ## Look around
 
 ### The map and the list
-- Tap a pin or a card to open a place. A dot is a place too: zoom in and it becomes a pin.
+- Tap a pin or a card to open a place. A dot is a place too: zoom in and it becomes a pin. Places at one
+  address stay dots around their pin; with a mouse, each says its name.
 - One finger is enough on the map: pull the panel down, and **Zoom in** and **Zoom out** stand at the right.
 - **On a phone,** the list is a panel at the bottom. Drag it up for more list, down for more map. On a tablet or computer
   it stands beside the map, and a place shows its photo first. On a large screen everything is larger, and the button to

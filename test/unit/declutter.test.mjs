@@ -56,6 +56,37 @@ test("a dot under the head of a pin comes out beside it, near its place", () => 
   assert.ok(Math.hypot(dot.x - 101, dot.y - 88) < 25);
 });
 
+test("places at one address: a pin and dots around it, none under its tip or on another, and each can be hit", () => {
+  for (const n of [2, 3, 6, 10]) {
+    for (const off of [0, 1, 4]) {
+      const at = Array.from({ length: n }, (_, i) => spot(100 + (i % 2) * off, 100 + (i % 3) * off));
+      const m = arrange(at);
+      assert.equal(m.filter((x) => !x.dot).length, 1);
+      const tip = { x: m[0].x, y: m[0].y + 19 };
+      m.forEach((x, i) => {
+        assert.equal(hit(m, x.x, x.y), i, `${n} places: its own place`);
+        if (!x.dot) return;
+        assert.ok(Math.hypot(x.x - m[0].x, x.y - m[0].y) >= m[0].r + x.r, "clear of the head");
+        assert.ok(Math.hypot(x.x - tip.x, x.y - tip.y) > x.r, "clear of the tip");
+        for (const y of m.slice(i + 1)) assert.ok(Math.hypot(x.x - y.x, x.y - y.y) > x.r + y.r, "clear of the others");
+        assert.ok(Math.hypot(x.x - 100, x.y - 100) < 60, "near its place");
+      });
+    }
+  }
+});
+test("a dot behind a name comes out above or below it", () => {
+  const name = { x0: 100, x1: 220, y0: 200, y1: 219 };
+  const at = [spot(150, 204), spot(150, 216), spot(98, 210), spot(150, 160)];
+  const m = arrange(at, [name]);
+  assert.deepEqual(dots(m).slice(0, 3), [true, true, true]);
+  for (const x of m.slice(0, 3)) assert.ok(x.y + x.r <= name.y0 || x.y - x.r >= name.y1, `${x.x}, ${x.y}`);
+});
+test("two dots on one spot come apart, also away from any pin", () => {
+  const m = arrange([spot(100, 100), spot(128, 100), spot(128, 100)]);
+  assert.deepEqual(dots(m), [false, true, true]);
+  assert.ok(Math.hypot(m[1].x - m[2].x, m[1].y - m[2].y) > m[1].r + m[2].r);
+});
+
 test("what the person looks for keeps its full pin beside a stay or a meeting point, and comes out from under it", () => {
   const meeting = { x: 200, y: 178, r: 17 };
   const name = { x0: 140, x1: 260, y0: 140, y1: 159 };

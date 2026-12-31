@@ -320,6 +320,23 @@ html[dir="rtl"] :is(.offrow, .offpanel) {
     transform: translateY(0) rotate(-45deg);
   }
 }
+/* a dot under the mouse: a little larger, and round, so that it covers nothing beside it */
+.pin.liftdot {
+  width: 18px;
+  height: 18px;
+  border-width: 1.5px;
+  border-radius: 50%;
+  animation: liftdot var(--state) var(--ease);
+}
+.pin.liftdot svg {
+  width: 10px;
+  height: 10px;
+}
+@keyframes liftdot {
+  from {
+    transform: rotate(-45deg) scale(0.67);
+  }
+}
 .pinmore {
   position: absolute;
   left: 28px;

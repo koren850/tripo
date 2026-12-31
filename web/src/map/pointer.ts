@@ -23,14 +23,16 @@ export function openOnTap({ map, pinLayer }: MapParts) {
 /** How a place is pointed at: on the map, or by its card in the list. */
 type From = "map" | "card";
 
-/** The pin of a place that is pointed at: larger, over all others. The canvas goes on drawing its own under it. */
-function liftedPin({ id, place, at }: Pin) {
-  const looks = ["pin", place.must ? "must" : "", place.done ? "done" : "", "lift"].join(" ");
+/** The pin of a place that is pointed at: larger, over all others. The canvas goes on drawing its own under it. dot: a dot
+ *  under the mouse only grows a little, where it is: a whole pin there would cover the others beside it. */
+function liftedPin({ id, place }: Pin, at: L.LatLng, dot: boolean) {
+  const looks = ["pin", place.must ? "must" : "", place.done ? "done" : "", dot ? "liftdot" : "lift"].join(" ");
+  const size = dot ? 18 : 30;
   const icon = L.divIcon({
     className: "",
     html: `<div class="${looks}" data-pin="${encodeURIComponent(id)}" style="--c:${categoryColor(place.cat)}">${catSvg(place.cat)}</div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 30],
+    iconSize: [size, size],
+    iconAnchor: [size / 2, dot ? size / 2 : size],
   });
   return L.marker(at, { icon, zIndexOffset: 1040, interactive: false, keyboard: false });
 }
@@ -48,6 +50,13 @@ export function pointBothWays(parts: MapParts) {
   const ends = new AbortController();
   const { signal } = ends;
 
+  /** Where a place is drawn, which is not always its own spot (declutter.ts), and whether it is a dot there. */
+  const drawnAt = (pin: Pin) => {
+    const mark = pinLayer.marks()[parts.pins.indexOf(pin)];
+    if (!mark) return { at: pin.at, dot: false };
+    return { at: map.unproject([mark.x, mark.dot ? mark.y : mark.y + mark.r]), dot: mark.dot };
+  };
+
   const show = (pin: Pin | undefined, from: From) => {
     if (pin?.id === over?.id && from === over?.from) return;
     over?.pin.remove();
@@ -60,10 +69,11 @@ export function pointBothWays(parts: MapParts) {
     }
     const card = document.querySelector(`.card[data-id="${CSS.escape(pin.id)}"]`);
     if (from === "map") card?.classList.add("pointed");
-    over = { id: pin.id, from, pin: liftedPin(pin).addTo(map), card };
+    const { at, dot } = from === "map" ? drawnAt(pin) : { at: pin.at, dot: false };
+    over = { id: pin.id, from, pin: liftedPin(pin, at, dot).addTo(map), card };
     const name = document.createElement("span");
     name.textContent = field(pin.place, "name"); // text, never HTML
-    tip.setContent(name).setLatLng(pin.at).addTo(map);
+    tip.setContent(name).setLatLng(at).addTo(map);
   };
   /** Once in a frame, however many events come: the last one says what is pointed at. */
   const soon = (find: () => Pin | undefined, from: From) => {
