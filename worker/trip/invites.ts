@@ -19,7 +19,7 @@ export type Invite = {
 };
 
 /** How many people can join with the group link. */
-const GROUP_USES = { min: 1, max: 60, default: 20 };
+const GROUP_USES = { min: 1, max: 200, default: 20 };
 /** Who the history names for the group link. */
 const GROUP = { id: "group", name: "group" };
 

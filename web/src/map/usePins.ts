@@ -1,5 +1,5 @@
 // The places on the map: which of them the canvas draws and in which order, the open place's own pin, and the stays.
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { useApp } from "../data/store";
 import { field, useLangKey } from "../i18n";
@@ -19,6 +19,21 @@ const pinsOf = (rows: Row[], open: string | null, wants: (id: string) => number 
     .map(([id, place]) => ({ id, place, weight: importance(place, wants(id)) }))
     .sort((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : 1))
     .map(({ id, place }) => ({ id, place, at: L.latLng(place.lat as number, place.lng as number) }));
+
+/** Whether a place is drawn the same. */
+const looksLike = (a: Place, b: Place) =>
+  a === b || (a.lat === b.lat && a.lng === b.lng && a.cat === b.cat && !a.must === !b.must && !a.done === !b.done);
+/** The pins that are on the map, when nobody could tell the new ones from them: most changes of a place, and most hearts,
+ *  leave the map as it is. They get the places as they are now. */
+function keepPins(shown: Pin[], next: Pin[]): Pin[] {
+  const same =
+    shown.length === next.length && shown.every((p, i) => p.id === next[i].id && looksLike(p.place, next[i].place));
+  if (!same) return next;
+  shown.forEach((pin, i) => {
+    pin.place = next[i].place;
+  });
+  return shown;
+}
 
 /** Up to so many places each get a full pin first, also right beside a stay or a meeting point. */
 const FEW_PINS = 10;
@@ -76,15 +91,18 @@ export function usePins(parts: MapParts) {
   const openPin = useRef<L.Marker | null>(null);
   const opened = useRef<string | null>(null);
   const stays = useRef(noStays()).current;
+  const painted = useRef<unknown[]>([]); // what the last drawing was made of
+  const pins = useMemo(() => pinsOf(rows, sel, (id) => marks.get(id)?.length), [rows, sel, marks]);
 
   useEffect(() => {
     const { map } = parts;
-    parts.pins = pinsOf(rows, sel, (id) => marks.get(id)?.length);
-    parts.sought = !!useApp.getState().q.trim() || parts.pins.length <= FEW_PINS;
+    const sought = !!useApp.getState().q.trim() || pins.length <= FEW_PINS;
+    parts.pins = sought === parts.sought ? keepPins(parts.pins, pins) : pins;
+    parts.sought = sought;
 
     openPin.current?.remove();
     openPin.current = null;
-    const open = sel ? places.get(sel) : null;
+    const open = sel ? places.get(sel) : undefined;
     if (sel && hasPos(open) && !isStay(open)) openPin.current = addOpenPin(parts, sel, open, opened.current !== sel);
     opened.current = sel;
 
@@ -99,10 +117,13 @@ export function usePins(parts: MapParts) {
     map.on("zoomend", zoomed);
 
     const openAt = openPin.current?.getLatLng();
-    parts.fixed = openAt ? [{ at: openAt, ...OPEN_PIN, label: labelWidth(field(open!, "name")) }, ...houses] : houses;
-    parts.pinLayer.paint();
+    const fixed = openAt ? [{ at: openAt, ...OPEN_PIN, label: labelWidth(field(open!, "name")) }, ...houses] : houses;
+    if (JSON.stringify(fixed) !== JSON.stringify(parts.fixed)) parts.fixed = fixed;
+    const now = [parts.pins, parts.fixed, trip, langKey];
+    if (now.some((one, i) => one !== painted.current[i])) parts.pinLayer.paint();
+    painted.current = now;
     return () => {
       map.off("zoomend", zoomed);
     };
-  }, [rows, sel, places, marks, me, people, homeId, langKey, trip]); // (trip: new category icons or colours repaint the pins)
+  }, [pins, sel, places, me, people, homeId, langKey, trip]); // (trip: new category icons or colours repaint the pins)
 }

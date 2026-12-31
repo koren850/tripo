@@ -1180,7 +1180,7 @@
   "This file is already here": "Этот файл уже здесь",
   "This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.": "С этим приглашением {name} станет владельцем, когда создаст ключ доступа, и получит на это ещё не меньше недели.",
   "This is an important step, so please check your passkey again: your face, fingerprint or screen lock. It then counts for five minutes.": "Это важный шаг, поэтому проверьте ключ доступа ещё раз: лицо, отпечаток пальца или блокировка экрана. Проверка действует пять минут.",
-  "This is more than one trip may hold (250 MB).": "Это больше, чем вмещает одна поездка (250 МБ).",
+  "This is more than one trip may hold (750 MB).": "Это больше, чем вмещает одна поездка (750 МБ).",
   "This is your draft from {when}.": "Это ваш черновик: {when}.",
   "This link doesn’t work any more": "Эта ссылка больше не работает",
   "This needs a connection.": "Для этого нужно подключение.",

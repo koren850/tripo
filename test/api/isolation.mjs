@@ -604,11 +604,13 @@ test("sockets: changes to everyone, people only to those who show them, and out 
   }
   const dan = await addPerson(t, "Dan", "viewer");
   await one.until((m) => m.type === "people");
+  const joined = await two.until((m) => m.type === "joined");
+  assert.deepEqual(joined.person, { id: dan.id, name: "Dan" }, "everybody hears the name of someone new");
   two.ws.send("ping");
   await two.until((m) => m.type === "pong");
   assert.ok(
     !two.got.some((m) => m.type === "people" || m.type === "presence"),
-    "a phone that shows no people hears nothing about them",
+    "a phone that shows no people hears nothing else about them",
   );
   two.ws.send("people:on");
   await two.until((m) => m.type === "presence");

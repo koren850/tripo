@@ -158,7 +158,7 @@ export default function MapFoot() {
   const fine = !!area && saved?.state === "saved" && covers(saved, area);
   const worthIt = !!area && looked && drawable && !over && !fine && !dismissed && !tooBig(area);
   return (
-    <div className="mapfoot" ref={foot}>
+    <div className="mapfoot" id="mapFoot" ref={foot}>
       {area && (
         <>
           {(worthIt || open || progress) && (

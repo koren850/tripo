@@ -389,11 +389,55 @@ test("the host's lists follow a trip: its look at once, and its numbers when the
 
 test("the host's overview of many trips: some in each answer, until all were asked", async () => {
   const site = await install();
-  for (let i = 0; i < 45; i++) await site.make(`request-${i}`, { name: `Trip ${i}` });
+  for (let i = 0; i < 105; i++) await site.make(`request-${i}`, { name: `Trip ${i}` });
   const first = await site.host("GET", "/api/host/overview");
-  assert.deepEqual([Object.keys(first.trips).length, first.waiting], [40, 5]);
-  const then = await site.host("GET", "/api/host/overview");
-  assert.deepEqual([Object.keys(then.trips).length, then.waiting], [45, 0]);
+  assert.deepEqual([Object.keys(first.trips).length, first.waiting], [100, 5]);
+  await new Promise((go) => setTimeout(go, 5));
+  const then = await site.host("GET", `/api/host/overview?since=${first.now + 1}`);
+  assert.deepEqual([Object.keys(then.trips).length, then.waiting], [5, 0], "only what is new");
+  assert.ok(Object.keys(then.trips).every((id) => !(id in first.trips)));
+  assert.equal(Object.keys((await site.host("GET", "/api/host/overview")).trips).length, 105);
+});
+
+test("the log of a site with many trips asks further ones only while they may have something newer", async () => {
+  const site = await install();
+  const ids = [];
+  for (let i = 0; i < 105; i++) ids.push((await site.make(`request-${i}`, { name: `Trip ${i}` })).id);
+  let asked = 0;
+  for (const id of ids) {
+    const trip = site.trip(id);
+    const place = { name: "Tea", lat: 1, lng: 2, cat: "food" };
+    write(trip.db, { actor: OWNER, col: "places", id: "tea", mode: "create", body: place });
+    trip.db.run("UPDATE activity SET at = 1000");
+    const lately = trip.lately.bind(trip);
+    trip.lately = (question) => {
+      asked++;
+      return lately(question);
+    };
+  }
+  const page = async (query = "") => {
+    asked = 0;
+    const { rows, left } = await site.host("GET", `/api/host/activity?kind=trips${query}`);
+    return { rows: rows.length, left, asked };
+  };
+  assert.deepEqual(await page(), { rows: 50, left: 0, asked: 105 }, "no numbers yet: any trip may have been used");
+  while ((await site.host("GET", "/api/host/overview")).waiting);
+  const usedAt = (at) =>
+    site.reg.db.run(
+      "UPDATE trips SET created_at = ?1, numbers = json_set(numbers, '$.active_at', ?1, '$.changed_at', ?1)",
+      at,
+    );
+  usedAt(2000);
+  assert.deepEqual(await page(), { rows: 50, left: 0, asked: 105 }, "used after the oldest row");
+  usedAt(999);
+  assert.deepEqual(await page(), { rows: 50, left: 0, asked: 100 }, "nothing newer can be in the others");
+  const last = site.reg.db.all("SELECT id FROM trips ORDER BY id DESC LIMIT 1")[0].id;
+  site.trip(last).db.run("UPDATE activity SET name = 'Coffee' WHERE doc_id = 'tea'");
+  assert.deepEqual(
+    await page("&q=coffee"),
+    { rows: 1, left: 0, asked: 105 },
+    "a search goes on until its page is full",
+  );
 });
 
 test("the host's log: by kind, by trip, searched, and page after page without a gap", async () => {
@@ -478,12 +522,13 @@ test("what happens in all trips and the host's log are one list, page after page
 
 test("the host finds people by name in all trips; nothing of it stays in the Registry", async () => {
   const site = await install();
-  for (let i = 0; i < 45; i++) await site.make(`request-${i}`, { name: `Trip ${i}`, owner: i ? "José María" : "Anna" });
+  for (let i = 0; i < 105; i++)
+    await site.make(`request-${i}`, { name: `Trip ${i}`, owner: i ? "José María" : "Anna" });
   const find = (query) => site.host("GET", `/api/host/people?${query}`);
   const first = await find("q=maria%20jose");
   const rest = await find(`q=maria%20jose&after=${first.next}`);
-  assert.deepEqual([first.people.length + rest.people.length, rest.next], [44, null]);
-  assert.equal(new Set([...first.people, ...rest.people].map((p) => p.trip_id)).size, 44);
+  assert.deepEqual([first.people.length + rest.people.length, rest.next], [104, null]);
+  assert.equal(new Set([...first.people, ...rest.people].map((p) => p.trip_id)).size, 104);
   assert.equal((await find("q=")).status, 400);
   assert.ok(!JSON.stringify(site.reg.db.all("SELECT * FROM trips")).includes("José"));
 });

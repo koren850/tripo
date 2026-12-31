@@ -81,11 +81,16 @@ function meetOf(id: string, data: Data): Meet | null {
   };
 }
 
+const said = new WeakMap<Data, Comment>(); // so that a comment that didn't change keeps its object
 /** A comment as the screens know it. null: it says nothing. */
 function commentOf(id: string, data: Data): Comment | null {
+  const known = said.get(data);
+  if (known) return known;
   const of = parseCommentId(id);
   if (!of || typeof data.text !== "string") return null;
-  return { id, place: of.placeId, by: of.personId, text: data.text, at: Number(data.at) || 0 };
+  const comment = { id, place: of.placeId, by: of.personId, text: data.text, at: Number(data.at) || 0 };
+  said.set(data, comment);
+  return comment;
 }
 
 /** Sort the trip's documents by what the screens need of them. members: who is on the trip now. */
@@ -148,27 +153,43 @@ function applyToPlaces(op: Op, places: Map<string, Place>) {
   }
 }
 
+/** The lists by place, with the ones on screen put back where nothing changed, all of them if they can be: then nothing that
+ *  shows them is drawn again. */
+function keepLists<T>(all: Map<string, T[]>, shown: Map<string, T[]>): Map<string, T[]> {
+  let changed = all.size !== shown.size;
+  for (const [place, list] of all) {
+    const old = shown.get(place);
+    if (old?.length === list.length && old.every((one, i) => one === list[i])) all.set(place, old);
+    else changed = true;
+  }
+  return changed ? all : shown;
+}
+/** Adds one to the list of its place. */
+function addTo<T>(all: Map<string, T[]>, place: string, one: T) {
+  const list = all.get(place);
+  if (list) list.push(one);
+  else all.set(place, [one]);
+}
+
 /** Who wants to go where: place id → person ids. Marks of a place or person that is gone don't count. */
 function marksByPlace({ wants, places }: Found, members: Set<string>) {
   const marks = new Map<string, string[]>();
-  for (const id of [...wants].sort()) {
+  for (const id of wants) {
     const dot = id.lastIndexOf(".");
     const place = id.slice(0, dot);
     const person = id.slice(dot + 1);
-    if (places.has(place) && members.has(person)) marks.set(place, [...(marks.get(place) || []), person]);
+    if (places.has(place) && members.has(person)) addTo(marks, place, person);
   }
-  return marks;
+  for (const people of marks.values()) people.sort();
+  return keepLists(marks, useApp.getState().marks);
 }
 
 /** What is said about each place that is there, the oldest first. (Someone who left the trip said it all the same.) */
 function commentsByPlace({ comments, places }: Found) {
   const all = new Map<string, Comment[]>();
-  for (const one of [...comments.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)))
-    if (places.has(one.place)) all.set(one.place, [...(all.get(one.place) || []), one]);
-  // (what is the same keeps its object, so that nothing that shows it is drawn again)
-  const shown = useApp.getState().comments;
-  for (const [place, list] of all) if (same(shown.get(place), list)) all.set(place, shown.get(place)!);
-  return all;
+  for (const one of comments.values()) if (places.has(one.place)) addTo(all, one.place, one);
+  for (const list of all.values()) list.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  return keepLists(all, useApp.getState().comments);
 }
 
 /** Puts the object that is on screen back for every place that is still the same. Answers whether anything is new. */
@@ -250,9 +271,11 @@ function publishHome(places: Map<string, Place>, today: string) {
   return { homeId };
 }
 
+let published = 0; // when, for publishLive()
 /** Everything in memory, to the screens. */
 export function publish() {
   if (memory.over) return;
+  published = performance.now();
   const shown = useApp.getState();
   const members = new Set(shown.roster.map((p: Member) => p.id));
   const found = readDocs(members);
@@ -280,8 +303,8 @@ export function publish() {
     today,
     ...(langsChanged ? { langs } : {}),
     ...(same(shown.meets, meets) ? {} : { meets }),
-    ...(same([...shown.marks], [...marks]) ? {} : { marks }),
-    ...(same([...shown.comments], [...comments]) ? {} : { comments }),
+    ...(shown.marks === marks ? {} : { marks }),
+    ...(shown.comments === comments ? {} : { comments }),
     pending: memory.waiting.length,
   });
   if (langsChanged) markPage();
@@ -295,4 +318,23 @@ export function publishSoon() {
     nextFrame = 0;
     publish();
   });
+}
+
+/** The least time between two drawings of what others change. In a large group a change can come every tenth of a second,
+ *  and a slow phone needs as long to draw one. */
+const LIVE_MS = 250;
+let waiting = 0;
+/** The same for a change that somebody else made: at once, but not more often than LIVE_MS. (What the person does here never
+ *  waits: publish() or publishSoon().) */
+export function publishLive() {
+  if (waiting) return;
+  const wait = published + LIVE_MS - performance.now();
+  if (wait <= 0) {
+    publishSoon();
+    return;
+  }
+  waiting = window.setTimeout(() => {
+    waiting = 0;
+    publishSoon();
+  }, wait);
 }

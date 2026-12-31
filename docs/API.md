@@ -74,9 +74,9 @@ Those below `/api/` and `POST /setup` are in `worker/host/` and run in the Regis
 | `DELETE /api/host/sessions/:id` | host | Signs one of the host's other devices out → `{ok, signedOut}`. Ends the host's visits in all trips |
 | `DELETE /api/host/sessions` | host | The same for all others |
 | `GET /api/host/log` | host | `?kind=access` or `trips`, `trip=<id>`, `q`, `before=<id of a row>` → `{log: [{id, at, action, detail, trip_id}], more}`: 50 rows, the newest first |
-| `GET /api/host/activity` | host | `?kind=trips`, `trip=<id>`, `q`, `before=<more>` → `{rows, more, silent, left}`: 50 lines, the newest first, [asked of the trips at that moment](CONTRACTS.md#what-the-host-sees-of-all-trips). A row of a trip's history is `{id, at, who_id, who, action, col, doc_id, name, trip_id}`; one of the host's log is as in `GET /api/host/log`, and left out with `kind=trips`. `more`: for `before`, or `null`. `silent`: trips that didn't answer. `left`: trips not asked, because 40 others were used more lately |
-| `GET /api/host/people` | host | `?q=<name>`, `after=<next>` → `{people, next, silent}`: who has every word of `q` in their name, in 40 trips at a time. Each as in `GET /api/trips/:id`, with `trip_id`. `next`: ask again with it, or `null` |
-| `GET /api/host/overview` | host | `{trips: {<id>: numbers}, waiting, passkeys, devices}`. [The numbers](CONTRACTS.md#what-the-host-sees-of-all-trips) of all trips. `waiting`: how many trips are still to be asked; ask again while it isn't 0 |
+| `GET /api/host/activity` | host | `?kind=trips`, `trip=<id>`, `q`, `before=<more>` → `{rows, more, silent, left}`: 50 lines, the newest first, [asked of the trips at that moment](CONTRACTS.md#what-the-host-sees-of-all-trips). A row of a trip's history is `{id, at, who_id, who, action, col, doc_id, name, trip_id}`; one of the host's log is as in `GET /api/host/log`, and left out with `kind=trips`. `more`: for `before`, or `null`. `silent`: trips that didn't answer. `left`: trips that may have more to say and weren't asked, because there are too many |
+| `GET /api/host/people` | host | `?q=<name>`, `after=<next>` → `{people, next, silent}`: who has every word of `q` in their name, in 100 trips at a time. Each as in `GET /api/trips/:id`, with `trip_id`. `next`: ask again with it, or `null` |
+| `GET /api/host/overview` | host | `?since=<now>` → `{trips: {<id>: numbers}, waiting, now, passkeys, devices}`. [The numbers](CONTRACTS.md#what-the-host-sees-of-all-trips) of all trips. `waiting`: how many trips are still to be asked; ask again while it isn't 0, with `now` as `since`: then `trips` has only those that were asked since |
 | `GET /api/trips/:id` | host | `{trip, addresses, numbers, people: [{id, name, role, devices, active_at, passkey, will_own}]}`. `addresses`: old ones that still lead to it. `will_own`: becomes an owner by creating a passkey. `people` is `null` for a deleted trip, and when the trip can't be reached: then `numbers` are the last known ones |
 | `GET /api/trips` | host | `{trips: [{id, slug, name, status, created_at, deleted_at, city, start, end, color, preset, local}]}`. From `city` on: as the trip last said it ([the numbers](CONTRACTS.md#what-the-host-sees-of-all-trips)) |
 | `POST /api/trips` | host | `{name, slug?, owner?, lang?, config?}` → `{id, slug, join, expires_at}`. An empty trip; `join` is the invitation of its first owner. `lang` is their language, which the trip then has besides English. [Repeating it](#making-a-trip-twice) is safe |
@@ -310,7 +310,8 @@ costs nothing.
 | `epoch` | | An import finished or was cancelled: fetch everything again |
 | `status` | `status`, `importing?` | The trip was archived or opened again, or an import began (`importing: true`). The end of an import is not a `status` but an `epoch`: `GET docs` then comes without `importing` |
 | `people` | | Something about people changed: fetch it again. To clients that show people, and to the open phones of the person it is about, because what they may do may have changed |
-| `presence` | `online`: person ids, `devices`: session ids | Who is connected now. Only to clients that show people |
+| `joined` | `person: {id, name}` | Someone new is on the trip: to every client, so that none has to ask for the name |
+| `presence` | `online`: person ids, `devices`: session ids | Who is connected now. Only to clients that show people, at most once a second |
 | `signedout` | | This device was signed out. Then the socket closes with 4001 |
 | `deleted` | | The trip was deleted. Then it closes with 4010 |
 

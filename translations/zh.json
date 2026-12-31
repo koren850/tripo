@@ -1180,7 +1180,7 @@
   "This file is already here": "此文件已在这里",
   "This invitation makes {name} an owner once they create a passkey, and gives them at least another week for it.": "{name}创建通行密钥后，此邀请会使其成为所有者，并至少再给一周时间。",
   "This is an important step, so please check your passkey again: your face, fingerprint or screen lock. It then counts for five minutes.": "这是重要步骤，请再次验证通行密钥：面容、指纹或屏幕锁。之后五分钟内有效。",
-  "This is more than one trip may hold (250 MB).": "超出了一次旅行的容量（250 MB）。",
+  "This is more than one trip may hold (750 MB).": "超出了一次旅行的容量（750 MB）。",
   "This is your draft from {when}.": "这是你 {when} 的草稿。",
   "This link doesn’t work any more": "此链接已失效",
   "This needs a connection.": "此操作需要联网。",

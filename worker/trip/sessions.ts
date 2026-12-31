@@ -348,6 +348,13 @@ export function signOutEveryone(
   });
 }
 
+/**
+ * Tell every open app the name of someone new. Without it each of them asks for all names again when that person first
+ * marks something, and all at the same moment.
+ */
+export const introduce = (broadcast: Ctx["broadcast"] | undefined, { id, name }: { id: string; name: string }) =>
+  broadcast?.({ type: "joined", person: { id, name } });
+
 /** Close the sockets of the sessions that ended, and tell the apps that show people. */
 export function announce(broadcast: Ctx["broadcast"] | undefined, endedSessions: string[]) {
   if (endedSessions.length) broadcast?.({ type: "kick", sids: endedSessions });

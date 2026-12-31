@@ -1,5 +1,6 @@
 // Opening hours (place.open): whether a place is open now, in the trip's time zone, and its week in words. A day that is
 // not in them is unknown, an empty list is closed, and an end before its start is after midnight.
+import { dateFormat } from "./dateFormat";
 import { TRIP } from "./trip";
 
 /** One day's opening hours: [from, to] in "HH:MM". */
@@ -86,7 +87,7 @@ export function openState(open: OpenHours | undefined, now: Clock): OpenState | 
 /** What the clock says where the trip is. */
 export function tripClock(now = new Date(), tz = TRIP.tz): Clock {
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
+    dateFormat("en-GB", {
       timeZone: tz,
       year: "numeric",
       month: "2-digit",
@@ -104,7 +105,7 @@ export function tripClock(now = new Date(), tz = TRIP.tz): Clock {
 export function dayName(day: string, locale: string, weekday: "long" | "short" = "long") {
   const i = (DAYS as readonly string[]).indexOf(day);
   const date = i < 0 ? day : `2024-01-0${i + 1}`; // (1 January 2024 was a Monday)
-  return new Intl.DateTimeFormat(locale, { weekday, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  return dateFormat(locale, { weekday, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 /** The week, with days in a row that have the same hours as one: [first day, last day, hours]. */
 export function weekOf(open: OpenHours): [string, string, Hours][] {

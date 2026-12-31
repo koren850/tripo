@@ -4,7 +4,7 @@ import { useOnline } from "../../bits";
 import { call, why, type Role } from "../../people/api";
 import type { MaybeNumbers } from "./numbers";
 
-type Answer = { trips: Record<string, MaybeNumbers>; waiting: number; passkeys: number; devices: number };
+type Answer = { trips: Record<string, MaybeNumbers>; waiting: number; now: number; passkeys: number; devices: number };
 /** One of a trip's people, on the page about the trip. */
 export type TripPerson = {
   id: string;
@@ -38,7 +38,7 @@ export type TripRow = {
 export type Line = LogRow | TripRow;
 /** What of the log to show: everything, what people did in the trips, or who had access to the site. */
 export type LogKind = "" | "trips" | "access";
-/** left: trips that weren't asked, because others were used more lately. silent: trips that didn't answer. */
+/** left: trips that weren't asked, because there are too many. silent: trips that didn't answer. */
 type Lines = { rows: Line[]; more: string | null; silent: number; left: number };
 /** Someone found by name. */
 export type FoundPerson = TripPerson & { trip_id: string };
@@ -51,7 +51,8 @@ export type HostDevice = {
 };
 
 export const adminApi = {
-  overview: () => call<Answer>("GET", "/api/host/overview"),
+  /** since: `now` of the answer before, for only what is new. */
+  overview: (since: number) => call<Answer>("GET", `/api/host/overview?since=${since}`),
   trip: (id: string) => call<TripDetails>("GET", `/api/trips/${encodeURIComponent(id)}`),
   /** What happened, newest first. before: `more` of the page before. */
   activity: async (o: { kind?: LogKind; q?: string; trip?: string; before?: string | null }): Promise<Lines> => {
@@ -88,11 +89,14 @@ export function useOverview(tick: unknown): Overview {
     const mine = ++round.current;
     const isOver = () => mine !== round.current;
     try {
+      let since = 0;
       for (let waiting = 1; waiting;) {
-        const got = await adminApi.overview();
+        const got = await adminApi.overview(since);
         if (isOver()) return;
         waiting = got.waiting;
-        setAnswer(got);
+        const isMore = since > 0;
+        setAnswer((was) => (was && isMore ? { ...got, trips: { ...was.trips, ...got.trips } } : got));
+        since = got.now;
         setFailed(null);
       }
     } catch (e) {

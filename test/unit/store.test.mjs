@@ -631,26 +631,26 @@ test("bytes are counted as stored, not as characters", () => {
 /* ---------- history ---------- */
 test("history: lists of people are whole, however long; other long values are cut", () => {
   const db = trip();
-  const ids = Array.from({ length: 60 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+  const ids = Array.from({ length: 200 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
   ok(
     w(db, ann, "create", "places/hostel", {
       name: "Hostel",
-      guests: ids.slice(0, 59),
+      guests: ids.slice(0, 199),
       for: ids,
       notes: "n".repeat(400),
     }),
   );
   const swap = ok(
     w(db, ben, "patch", "places/hostel", {
-      $remove: { guests: [ids[58]] },
-      $add: { guests: [ids[59]] },
+      $remove: { guests: [ids[198]] },
+      $add: { guests: [ids[199]] },
       for: null,
       notes: null,
     }),
   );
   const [last, first] = activity(db);
   assert.deepEqual(last.changes, swap.changes);
-  assert.deepEqual(last.changes.guests, [ids.slice(0, 59), [...ids.slice(0, 58), ids[59]]]);
+  assert.deepEqual(last.changes.guests, [ids.slice(0, 199), [...ids.slice(0, 198), ids[199]]]);
   assert.deepEqual(last.changes.for, [ids, null]);
   assert.deepEqual(first.changes.for, [null, ids]);
   assert.equal(last.changes.notes[0], "n".repeat(300) + "…");

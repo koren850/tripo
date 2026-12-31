@@ -58,7 +58,15 @@ import {
   otherLanguages,
   siteAssistant,
 } from "./site-assistant.ts";
-import { deviceName, endIdleSessions, endOldHostVisits, leaveVisits, openHostVisit, visitorWas } from "./sessions.ts";
+import {
+  deviceName,
+  endIdleSessions,
+  endOldHostVisits,
+  introduce,
+  leaveVisits,
+  openHostVisit,
+  visitorWas,
+} from "./sessions.ts";
 import { purgeOps, read, write } from "./store.ts";
 
 /** What a trip says about itself to a device that is signed in: for the list of trips on its home screen.
@@ -423,6 +431,7 @@ export class Trip extends DurableObject<Env> {
     if (locked) return fail(locked);
     const invite = addOwner(this.db, { ...o, now: Date.now() });
     if ("error" in invite) return invite;
+    if (invite.person) introduce((message) => this.broadcast(message), invite.person);
     this.broadcast({ type: "people" });
     return { person: { id: invite.person?.id, name: invite.person?.name }, expires_at: invite.expires_at };
   }

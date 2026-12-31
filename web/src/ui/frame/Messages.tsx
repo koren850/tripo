@@ -9,19 +9,26 @@ const GAP = 8;
 /** How often it is looked again while a message shows: the drawer, the keyboard or a form may come meanwhile. */
 const LOOK_MS = 200;
 
-const one = (selector: string) => document.querySelector<HTMLElement>(selector);
+/** (By their ids: to look for a class goes through the whole list of places, and a message looks five times a second.) */
+const one = (id: string) => document.getElementById(id);
+/** "Undo", while it shows (ui/detail/Undo.tsx). */
+const undoBar = () => {
+  const el = one("undo");
+  return el?.classList.contains("undobar") ? el : null;
+};
 /** How far something reaches up from the drawer it stands on. */
-const reach = (selector: string) => {
-  const el = one(selector);
+const reach = (id: string) => {
+  const el = one(id);
   return el?.offsetHeight ? el.offsetHeight + (parseFloat(getComputedStyle(el).bottom) || 0) : 0;
 };
 /** How much of the drawer's lower end a form's Save bar takes, or the +. (On a low screen the bar is the end of the form: 0
  *  until that is on the screen.) */
 function saveBar() {
-  const bar = one("#scroll .formbar")?.getBoundingClientRect();
-  const list = one("#scroll")!.getBoundingClientRect();
+  const scroll = one("scroll")!;
+  const bar = useApp.getState().view === "list" ? undefined : scroll.querySelector(".formbar")?.getBoundingClientRect();
+  const list = scroll.getBoundingClientRect();
   if (bar && bar.top < list.bottom) return Math.min(bar.height, list.bottom - bar.top);
-  return one("#addOver")?.offsetHeight || 0; // (the + over a full list, ui/list/Fab.tsx)
+  return one("addOver")?.offsetHeight || 0; // (the + over a full list, ui/list/Fab.tsx)
 }
 /** What the keyboard on the screen covers. */
 function keyboard() {
@@ -32,13 +39,13 @@ function keyboard() {
 }
 /** Tells the styles (.toast and .undobar in base.css) what is in the way. */
 function place() {
-  const app = one("#app");
-  if (!app || !one("#scroll")) return;
-  const toast = one("#toast")?.offsetHeight || 0;
-  const undo = one(".undobar")?.offsetHeight || 0;
-  const pickbar = reach(".pickbar");
-  let foot = Math.max(reach(".mapfoot"), isWide() ? 0 : reach(".fab"), pickbar);
-  const free = app.clientHeight - sheetVisible() - (one(".top")?.getBoundingClientRect().bottom || 0);
+  const app = one("app");
+  if (!app || !one("scroll")) return;
+  const toast = one("toast")?.offsetHeight || 0;
+  const undo = undoBar()?.offsetHeight || 0;
+  const pickbar = reach("pickBar");
+  let foot = Math.max(reach("mapFoot"), isWide() ? 0 : reach("fab"), pickbar);
+  const free = app.clientHeight - sheetVisible() - (one("topBar")?.getBoundingClientRect().bottom || 0);
   const needed = toast + undo + 3 * GAP;
   let low = free - foot < needed;
   if (low && (pickbar || isWide())) {
@@ -46,14 +53,17 @@ function place() {
     low = false;
   }
   app.classList.toggle("msg-low", low);
-  const set = (name: string, pixels: number) => app.style.setProperty(name, `${Math.round(pixels)}px`);
+  const set = (name: string, pixels: number) => {
+    const value = `${Math.round(pixels)}px`;
+    if (app.style.getPropertyValue(name) !== value) app.style.setProperty(name, value);
+  };
   set("--foot", foot);
   set("--savebar", saveBar());
   set("--keyboard", keyboard());
   set("--undo", undo && undo + GAP);
   // One that has just come is where it belongs at once; only from then on it moves there.
   requestAnimationFrame(() => {
-    for (const el of [one("#toast"), one(".undobar")]) {
+    for (const el of [one("toast"), undoBar()]) {
       if (el?.offsetHeight) el.classList.add("rides"); // (asking for its height puts it there first)
     }
   });

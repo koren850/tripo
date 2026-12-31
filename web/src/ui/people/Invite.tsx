@@ -162,7 +162,7 @@ function AddForm({ tripId, onLink, changed, onClose }: AddProps & { onClose: () 
   );
 }
 
-const CAPS = [5, 10, 20, 40, 60];
+const CAPS = [5, 10, 20, 50, 100, 200];
 /** One link for many people. Off until an owner makes one; a new one ends the one before. tick: changes when it may have
  *  ended. */
 export function GroupLink({ tripId, tick, changed }: { tripId: string; tick: number; changed: () => void }) {

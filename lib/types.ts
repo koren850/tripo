@@ -100,6 +100,7 @@ export type Message =
   | { type: "epoch" } // everything is different: drop the copy and pull again
   | { type: "status"; status: TripStatus; importing?: true } // archived, brought back, or an import began
   | { type: "people" } // someone's access changed: read the people again
+  | { type: "joined"; person: { id: string; name: string } } // someone new, whom every app can now call by their name
   | { type: "kick"; sids: string[] }; // never sent: the object closes the sockets of these sessions
 /** What an open app gets over the live connection. docs/API.md describes it for the app. */
 export type LiveMessage =

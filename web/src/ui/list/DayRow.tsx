@@ -1,6 +1,6 @@
 // The plan, day by day: a row with the days of the trip, the empty ones paler, above the order of the list, and where one
 // sleeps at the top of an open day. Without any planned day, only someone who can plan one sees the row.
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { useApp } from "../../data/store";
 import { dayTile, isOutside, longDay, planDays, shortDay, stayOn } from "../../lib/days";
 import { still } from "../../lib/layout";
@@ -13,7 +13,7 @@ import { Icon } from "../icons";
 import { ChipRow } from "./ChipRow";
 
 /** The row of days, if there are any. */
-export function DayRow() {
+export const DayRow = memo(function DayRow() {
   const places = useApp((s) => s.places);
   const trip = useApp((s) => s.trip);
   const today = useApp((s) => s.today);
@@ -23,10 +23,17 @@ export function DayRow() {
   const days = useMemo(() => planDays(places.values(), trip, today, planner), [places, trip, today, planner]);
   const planned = useMemo(() => new Set([...places.values()].filter((p) => !isStay(p)).map((p) => p.day)), [places]);
   return days.length > 0 && <Days days={days} planned={planned} today={today} />;
-}
+});
 
+type DaysProps = { days: string[]; planned: Set<string | undefined>; today: string };
+/** Most changes of a place leave the days as they were. */
+const sameDays = (a: DaysProps, b: DaysProps) =>
+  a.today === b.today &&
+  a.days.join() === b.days.join() &&
+  a.planned.size === b.planned.size &&
+  [...a.planned].every((day) => b.planned.has(day));
 /** planned: the days that have plans. */
-function Days({ days, planned, today }: { days: string[]; planned: Set<string | undefined>; today: string }) {
+const Days = memo(function Days({ days, planned, today }: DaysProps) {
   const t = useT();
   const day = useApp((s) => s.filters.day);
   const trip = useApp((s) => s.trip);
@@ -76,7 +83,7 @@ function Days({ days, planned, today }: { days: string[]; planned: Set<string | 
       </ChipRow>
     </div>
   );
-}
+}, sameDays);
 
 /** Where one sleeps that night: the start of an open day. */
 export function DayStay({ day }: { day: string }) {

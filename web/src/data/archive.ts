@@ -114,7 +114,7 @@ export function whyArchive(e: unknown): string | null {
     case "exists":
       return t("This trip already has places, or another file was begun here. Bring the file into a new, empty trip.");
     case "quota":
-      return t("This is more than one trip may hold (250 MB).");
+      return t("This is more than one trip may hold (750 MB).");
     case "trip_deleted":
       return t("This trip was deleted.");
     case "read_only":

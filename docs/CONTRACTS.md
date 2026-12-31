@@ -128,8 +128,8 @@ The table is `PLACE_FIELDS` in `lib/place-fields.ts`. The checks and the connect
 | `why` | text, 1,000 | **Translated.** Why it fits this group |
 | `whyFrom` | text, 500 | **Translated.** Where it was found |
 | `tags` | list, up to 40: text, 40 | Keywords, for the search and the quick filters |
-| `for` | list, up to 60: a person's id | Who it suits best |
-| `guests` | list, up to 60: a person's id | Of a stay: who sleeps there |
+| `for` | list, up to 200: a person's id | Who it suits best |
+| `guests` | list, up to 200: a person's id | Of a stay: who sleeps there |
 | `veg` | `great`, `ok`, `limited`, `no` | How good it is for vegetarians |
 | `vegDish` | text, 300 | **Translated.** What to order as a vegetarian |
 | `rating` | number, 0 to 5 | Stars |
@@ -461,7 +461,7 @@ The host's overview shows every trip in numbers without opening it. Each trip's 
 refused devices of the last seven days; when a device was last used and a document last changed; whether an import has
 not finished; and its city, dates, colour and titles, for its picture in the list. No names of people, and nothing of what is written in the trip.
 
-The Registry keeps each trip's last answer (`trips.numbers`) for three minutes and then asks again: at most 40 trips in one
+The Registry keeps each trip's last answer (`trips.numbers`) for three minutes and then asks again: at most 100 trips in one
 request, each for at most six seconds. It asks sooner when the host has opened or joined a trip, or made an invitation for its
 owner, and keeps what the page about one trip has just heard. The city, dates, colour and titles are newer still: a trip tells the
 Registry when its settings change. A trip that doesn't answer keeps its last numbers, marked `failed`, so that one
@@ -469,8 +469,11 @@ broken trip never hides the others. No name of a person is in what the Registry 
 
 Names come only straight from the trips, each time the host asks (`worker/trip/lately.ts`), and nothing of it is kept:
 - **the page about one trip:** its people;
-- **what happened:** the newest rows of the history of the 40 trips used last, and the host's own log, in one list. Who did
-  what to what, and when. What a change was, and which device it came from, is only in the trip's own history;
+- **what happened:** the newest rows of the history of all trips, and the host's own log, in one list. The trips used last
+  are asked first, 100 at once, and further ones for as long as they may have something newer than the oldest row
+  found: at most 500 of them, and for about eight seconds. (When a trip was used last is known from its numbers, so on
+  a site with more than 100 trips what happened in the last three minutes can be missing.) Who did what to what, and
+  when. What a change was, and which device it came from, is only in the trip's own history;
 - **a search for a person:** those with that name, in all trips.
 
 A deleted trip answers none of these.
@@ -545,7 +548,7 @@ In `lib/limits.ts` unless another file is named.
 
 | Name | Value | What it limits |
 |---|---|---|
-| `LIMITS.tripBytes` | 250 MB | One trip: photos, history and documents together (507 `quota`) |
+| `LIMITS.tripBytes` | 750 MB | One trip: photos, history and documents together (507 `quota`) |
 | `LIMITS.versions` | 10, then 3 | How many of the newest versions of each document stay when a full trip drops old ones |
 | `LIMITS.docChars` | 200,000 characters | One document, as JSON |
 | `LIMITS.requestBytes` | 250,000 bytes | The body of one edit |
@@ -564,7 +567,7 @@ In `lib/limits.ts` unless another file is named.
 | `CODE` | 8 characters, 10 minutes | An "add a phone" code |
 | `HOST_VISIT_MS` (`worker/trip/sessions.ts`) | 12 hours | How long the host can look at a trip before opening it again |
 | `MAX_PASSKEYS` (`worker/passkeys.ts`) | 10 | Passkeys of one owner, or of the host |
-| `GROUP_USES` (`worker/trip/invites.ts`) | 1 to 60, normally 20 | People who can join with one group link |
+| `GROUP_USES` (`worker/trip/invites.ts`) | 1 to 200, normally 20 | People who can join with one group link |
 | `TRASH_DAYS` (`worker/trip/object.ts`) | 30 days | How long a deleted trip can be brought back |
 | `HOURS` (`worker/routes/meet.ts`) | 1 to 12, normally 3 | Hours a pin stays |
 | `RATES.device` (`worker/trip/rates.ts`) | 600 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
