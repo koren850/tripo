@@ -13,6 +13,14 @@ import { BeforeAndAfter, CreditText, Pic, fill, useStrip } from "./photos";
 /** More photos than this are counted ("3/12"), and not shown as dots: a dot needs room for a finger. */
 const MOST_DOTS = 8;
 
+/** All photos of a place, the main one first. */
+function photosOf(p: Place) {
+  const main = typeof p.img === "string" && p.img.startsWith("asset:") ? [p.img] : [];
+  return [...new Set([...main, ...galleryOf(p)])];
+}
+/** Whether a place has a photo. */
+export const hasPhoto = (p: Place) => photosOf(p).length > 0;
+
 /** The photos of a place, with who made the one that shows. Only that one and the next load; each shows its small version
  *  until the full one arrives. canAdd: this person may add one, which goes from the phone's own list of photos straight to
  *  the place (addPhoto.ts). */
@@ -21,8 +29,7 @@ export function Gallery({ id, p, name, canAdd }: { id: string; p: Place; name: s
   const adding = useAdding((s) => s[id]);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => () => forgetProblem(id), []);
-  const main = typeof p.img === "string" && p.img.startsWith("asset:") ? [p.img] : [];
-  const all = [...new Set([...main, ...galleryOf(p)])];
+  const all = photosOf(p);
   if (!all.length && !canAdd) return null;
   const choose = () => {
     if (mayAddNow(id)) input.current?.click();

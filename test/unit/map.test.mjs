@@ -141,6 +141,22 @@ test("dark: every label can be read on the ground", () => {
     assert.ok(contrast(l.paint["text-color"], l.paint["text-halo-color"]) >= 4.5, `${l.id} on its halo`);
   }
 });
+test("light: the map is quiet, and every label can be read on the ground", () => {
+  const { layers } = SOURCE.style(false, true, "en");
+  assert.equal(layers.find((l) => l.id === "background").paint["background-color"], GROUND.light);
+  for (const l of layers.filter((l) => l.type === "symbol" && l.paint?.["text-color"]))
+    for (const under of [GROUND.light, l.paint["text-halo-color"]])
+      assert.ok(under === "#fff" || contrast(l.paint["text-color"], under) >= 4.5, `${l.id} on ${under}`);
+  // no colour of an area or a road is as strong as that of a pin
+  for (const l of layers.filter((l) => /^(fill|line)$/.test(l.type) && l.id !== "tm-paths")) {
+    const color = l.paint["fill-color"] ?? l.paint["line-color"];
+    assert.match(color, /^#[0-9a-f]{6}$/, l.id);
+    const c = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+    assert.ok(Math.max(...c) - Math.min(...c) <= 32, `${l.id}: ${color}`);
+  }
+  // shops and stops only from close up
+  for (const l of layers.filter((l) => l.id.startsWith("poi"))) assert.ok(l.minzoom >= 15, l.id);
+});
 test("the credits link to all three", () => {
   for (const u of ["openfreemap.org", "openmaptiles.org", "openstreetmap.org/copyright"])
     assert.ok(SOURCE.attribution.includes(u));

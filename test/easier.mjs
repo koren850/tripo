@@ -178,8 +178,9 @@ await B.has('#days [data-day="2027-06-10"][aria-current]');
 ok("a day that somebody chose stays", (await pressed(B)) === "2027-06-10");
 
 // a link to a place, and a day without plans
-await B.p.goto(`${B.p.url().split("#")[0]}#place/p7`);
-await B.p.reload();
+const link = `${B.p.url().split("#")[0]}#place/p7`;
+await B.p.goto("about:blank"); // (a new page, as from a message: not a step in the open one)
+await B.p.goto(link);
 ok("a link to a place opens that place", await B.says(".dtitle", "Lookout 7"));
 await B.ctx.close();
 const C = await at("2027-06-07T08:00:00Z", "owner", 1);

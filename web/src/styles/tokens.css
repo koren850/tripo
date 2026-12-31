@@ -1,16 +1,17 @@
-/* Design tokens: colours, type, spacing, radii, shadows and motion, light and dark. Teal is the main colour and yellow the
-   accent (always a fill under near-black, never text on white). Red belongs to the logo. Danger, warnings and success
+/* Design tokens: colours, type, spacing, radii, shadows and motion, light and dark. Teal is the main colour, for the one
+   thing to do on a screen and for links; what is chosen is near-black (--ink); yellow is the accent (always a fill under
+   near-black, never text on white). The greys are for what can be pressed. Red belongs to the logo. Danger, warnings and success
    always come with a word or an icon, because their hues alone are too close for some people. Text colours reach WCAG AA
    (4.5:1) on paper, panel, soft and on their own tints; edges of controls 3:1. The Worker's own pages: worker/look.ts. */
 :root {
   /* paper, surfaces and text */
   --bg: #ffffff;
   --panel: #ffffff;
-  --soft: #eef7f7;
-  --tint: #e2f2f2;
+  --soft: #f2f5f5;
+  --tint: #e4ecec;
   --ink: #0d0d0d;
   --muted: #475659;
-  --line: #d3e1e2;
+  --line: #dfe6e6;
   --control: #6b8184;
   /* --accent: the main colour (teal), for actions, links and selection. --yellow: the accent of the brand */
   --accent: #0c6b74;
@@ -33,7 +34,7 @@
   --base: #0d0d0d;
   --base-ink: #ffd500;
   --base-ring: #ffffff;
-  --ground: #f8f4f0; /* the map's own ground (GROUND in map/source.ts) */
+  --ground: #f4f5f3; /* the map's own ground (GROUND in map/source.ts) */
   --c-stay: #0d0d0d;
   --done: #6b7280;
   /* what lies over the small dots of the categories: some white, so that also brown and purple show on the dark panel */
@@ -46,12 +47,14 @@
   --t-16: 1rem;
   --t-20: 1.25rem;
   --t-24: 1.5rem;
+  --t-30: 1.875rem;
   /* spacing, radii */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
   --s-5: 24px;
+  --between-rows: 2px; /* in the list of places (ui/list/Cards.tsx reads it) */
   --r-1: 8px;
   --r-2: 14px;
   --r-3: 20px;
@@ -99,7 +102,7 @@
     --base: #ffd500;
     --base-ink: #0d0d0d;
     --base-ring: #0d0d0d;
-    --ground: #2c3a52;
+    --ground: #1d2d32;
     --c-stay: #eef5f5;
     --dot-lift: rgba(255, 255, 255, 0.25);
     --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
@@ -129,7 +132,7 @@
   --base: #ffd500;
   --base-ink: #0d0d0d;
   --base-ring: #0d0d0d;
-  --ground: #2c3a52;
+  --ground: #1d2d32;
   --c-stay: #eef5f5;
   --dot-lift: rgba(255, 255, 255, 0.25);
   --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);

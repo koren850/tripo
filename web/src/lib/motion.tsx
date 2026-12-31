@@ -2,13 +2,15 @@
 // here, as a copy that nobody can press or hear. Only opacity and position are moved, and nothing waits for it. For who
 // asked the device for less motion, nothing moves.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { still } from "./layout";
+import { isWide, still } from "./layout";
 
 // The same times and curve in the styles: styles/tokens.css (--leave, --state, --move, --ease).
 const LEAVE_MS = 100;
 export const STATE_MS = 160;
 export const MOVE_MS = 240;
 export const EASE = "cubic-bezier(0.2, 0.85, 0.25, 1)";
+/** Nearly nothing. (Not 0: what doesn't show can't get the focus.) */
+const SEEN = 0.01;
 
 /** Leaves a picture of this element where it stands, which fades away. within: the class of what it stands in, for one whose
  *  styles depend on that. at: where it stood, when what is around it may have changed already. Answers with the picture and its fading, for who wants to do more with them. */
@@ -57,8 +59,21 @@ export function makeRoom(el: HTMLElement, comes: boolean) {
 }
 /** Something that is ready now shows softly. */
 export const fadeIn = (el: Element) => {
-  if (!still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-out" });
+  if (!still()) el.animate([{ opacity: SEEN }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-out" });
 };
+/** The mark of what is chosen moves from the one before to this one: both are drawn by the styles, as this pseudo-element.
+ *  was: where the one before stands. */
+export function slideFrom(was: Element | null, el: Element | null, pseudoElement: "::before" | "::after") {
+  if (still() || !was || !el || was === el) return;
+  const [a, b] = [was.getBoundingClientRect(), el.getBoundingClientRect()];
+  if (!a.width || !b.width) return;
+  const x = a.left + a.width / 2 - (b.left + b.width / 2);
+  el.animate([{ transform: `translateX(${x}px) scaleX(${a.width / b.width})` }, { transform: "none" }], {
+    duration: MOVE_MS,
+    easing: EASE,
+    pseudoElement,
+  });
+}
 /** The first child of something that fades when it is taken away. (First: the others are still there then.) */
 export function FadesAway({ of }: { of: RefObject<HTMLElement | null> }) {
   // React sets the parent's ref after a child's layout effects, and takes it away before their end: so it is noted between.
@@ -75,10 +90,53 @@ export function FadesAway({ of }: { of: RefObject<HTMLElement | null> }) {
   return null;
 }
 
+/* ---------- beside the map, with a mouse ---------- */
+/** There a photo grows out of its small one. A phone hasn't that: it is slower, and a finger is quicker. */
+const hasRoom = () => isWide() && matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/** Where the small photo stood that was pressed, until the next screen is there. */
+let from: DOMRect | null = null;
+/** A press on this small photo opens its place: the large one there grows out of it. */
+export function growFrom(photo: Element | null) {
+  from = photo?.getBoundingClientRect() ?? null;
+}
+/** The large photo begins as the small one, a square of its middle, and opens to its own size. */
+function grow(gallery: HTMLElement, small: DOMRect) {
+  const { left, top, width, height } = gallery.getBoundingClientRect();
+  if (!height || !small.height) return false;
+  const scale = small.height / height;
+  const side = Math.max(0, (width - small.width / scale) / 2);
+  const x = small.left - left - side * scale;
+  gallery.animate(
+    [
+      {
+        transformOrigin: "0 0",
+        transform: `translate(${x}px, ${small.top - top}px) scale(${scale})`,
+        clipPath: `inset(0 ${side}px round ${10 / scale}px)`,
+        zIndex: 4,
+      },
+      { transformOrigin: "0 0", transform: "none", clipPath: "inset(0 0 round 0px)", zIndex: 4 },
+    ],
+    { duration: 380, easing: EASE },
+  );
+  return true;
+}
+
 /** Another screen is shown in these elements: it comes softly. It is there at once, for a finger and for the focus (which
  *  goes only to what shows, so it doesn't start from nothing). */
 export function comeIn(...elements: (HTMLElement | null)[]) {
+  const photo = from;
+  from = null;
   if (still()) return;
+  if (hasRoom()) {
+    const [head, body] = elements;
+    head?.animate([{ opacity: SEEN }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-out" });
+    if (!body) return;
+    const gallery = body.querySelector<HTMLElement>(".gallery");
+    const grown = photo && gallery && grow(gallery, photo) ? gallery : null;
+    for (const part of body.children) if (!grown || !part.contains(grown)) fadeIn(part);
+    return;
+  }
   for (const el of elements)
     el?.animate(
       [

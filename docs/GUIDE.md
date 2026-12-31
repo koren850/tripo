@@ -69,7 +69,8 @@ It then opens like an app.
 - Tap a pin or a card to open a place. A dot is a place too: zoom in and it becomes a pin.
 - One finger is enough on the map: pull the panel down, and **Zoom in** and **Zoom out** stand at the right.
 - **On a phone,** the list is a panel at the bottom. Drag it up for more list, down for more map. On a tablet or computer
-  it stands beside the map.
+  it stands beside the map, and a place shows its photo first. On a large screen everything is larger, and the button to
+  add a place says **Add a place**.
 - **Nearest**, **Top rated** and **Most wanted** change the order. Distances start where you stay.
 - The round button above **+** shows where you are now, and distances then start there. Only your phone knows that. Press
   it again to turn it off.

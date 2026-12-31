@@ -62,14 +62,15 @@
 /* the name, one line about it, and what kind of place it is */
 .dtitle {
   font-family: var(--f-display);
-  font-size: var(--t-24);
-  line-height: 1.15;
+  font-size: var(--t-30);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
   margin: var(--s-3) 0 var(--s-2);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .dtitle.long {
-  font-size: var(--t-20);
+  font-size: var(--t-24);
 }
 .dshort {
   display: -webkit-box;
@@ -316,6 +317,13 @@ button.planned span {
 .planday {
   margin: var(--s-3) 0;
 }
+/* two buttons with nothing between them stand beside each other */
+.planday:has(+ .row.under):not(:has(.dayrow)),
+.planday:not(:has(.dayrow)) + .row.under {
+  display: inline-block;
+  margin-block: var(--s-3) 0;
+  margin-inline-end: var(--s-1);
+}
 .planday .dayrow {
   margin: var(--s-2) 0 0;
 }
@@ -370,8 +378,8 @@ button.planned span {
   min-height: 46px;
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-2);
-  border: 1px solid var(--control);
-  background: var(--panel);
+  border: 0;
+  background: var(--soft);
   font: inherit;
   font-size: var(--t-14);
   font-weight: 600;
@@ -389,19 +397,20 @@ button.planned span {
 .act.on {
   background: var(--tint);
   color: var(--accent);
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .act.primary {
   background: var(--accent);
   color: var(--accent-ink);
-  border-color: var(--accent);
+}
+/* the other buttons of a place stand back as well: Directions is the one that leads */
+:is(.planday, .row.under, .lastrow, .sheethead) .btn:not(.primary, .danger, .on) {
+  border-color: transparent;
+  background: var(--soft);
 }
 /* under a mouse, and pressed */
 @media (hover: hover) {
   .act:hover {
-    border-color: var(--accent);
-    background: var(--soft);
+    background: var(--tint);
   }
   .act.on:hover {
     background: var(--tint);
@@ -425,10 +434,9 @@ button.planned span {
 }
 .block :is(h3, h4) {
   margin: 0 0 var(--s-1);
-  font-size: var(--t-12);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
+  font-family: var(--f-display);
+  font-size: var(--t-16);
+  line-height: 1.3;
 }
 .block p {
   margin: 0;
@@ -566,10 +574,8 @@ button.planned span {
   box-sizing: border-box;
 }
 .brief h3 {
-  font-size: var(--t-12);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-family: var(--f-display);
+  font-size: var(--t-16);
   margin: var(--s-4) 0 var(--s-2);
 }
 .brief p {
@@ -830,6 +836,21 @@ html[dir="rtl"] .gnav.before svg {
 }
 .photos {
   margin: var(--s-3) 0 0;
+}
+/* from edge to edge, where the screen is high enough for the whole photo */
+@media (min-height: 640px) {
+  .photos {
+    margin-inline: calc(-1 * var(--s-4));
+  }
+  .photos .gallery {
+    max-width: none;
+  }
+  .photos .gstrip {
+    border-radius: 0;
+  }
+  .photos .credit {
+    margin-inline: var(--s-4);
+  }
 }
 .credit {
   margin-top: var(--s-1);

@@ -1,0 +1,446 @@
+/* A computer: larger on a large screen, and what a mouse does to things. A phone has nothing of this, so it comes last, and
+   only inside these conditions: a large window for the sizes (a tablet on its side is one too), a mouse for the rest. */
+
+/* ---------- sizes ---------- */
+/* Beside the map the photos of the list are large enough to choose by. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  :root {
+    --thumb: 92px;
+  }
+  .card {
+    grid-template-columns: var(--thumb) minmax(0, 1fr);
+    gap: var(--s-4);
+  }
+  .card h3 {
+    font-size: 1.125rem;
+  }
+  .card :is(.pic, .thumb) {
+    width: var(--thumb);
+    height: var(--thumb);
+  }
+  .card .thumb {
+    border-radius: var(--r-2);
+  }
+  .card .thumb .ci svg {
+    width: 32px;
+    height: 32px;
+  }
+}
+/* A large window gets larger letters, a wider panel and larger buttons, in three steps. The letters are a share of the size
+   that the person has set in the browser. (The panel's widths: panelWidth in lib/layout.ts.) */
+@media (min-width: 1600px) and (min-height: 760px) {
+  :root {
+    --hit: 48px;
+    --thumb: 100px;
+    --panel-gap: 16px;
+    --panel-w: 460px;
+    --s-1: 4px;
+    --s-2: 9px;
+    --s-3: 14px;
+    --s-4: 18px;
+    --s-5: 28px;
+    --r-1: 10px;
+    --r-2: 16px;
+    --r-3: 24px;
+  }
+  html {
+    font-size: 106.25%;
+  }
+  .top {
+    padding: 16px 16px 0;
+  }
+  :is(.sbtn, .iconbtn, .menubtn) {
+    width: var(--hit);
+    height: var(--hit);
+  }
+  .sbox {
+    height: var(--hit);
+  }
+  .bar .chip {
+    min-height: calc(var(--hit) - 2px);
+    padding-inline: 15px;
+  }
+  :is(.sbtn, .iconbtn) svg {
+    width: 22px;
+    height: 22px;
+  }
+  .btn,
+  .seg button,
+  .sortrow button,
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"]), select) {
+    min-height: var(--hit);
+  }
+  .sheet,
+  .trip-page #root:empty::before {
+    top: calc(var(--hit) + 28px);
+    bottom: 16px;
+  }
+  #app:has(.top.away) .sheet {
+    top: 16px;
+  }
+  /* (it reaches to the edges of the panel: 16px in detail.css) */
+  .actbar {
+    margin-inline: calc(-1 * var(--s-4));
+    padding-inline: var(--s-4);
+  }
+  .actbar .act {
+    min-height: 68px;
+  }
+  .sheethead #listTitle {
+    font-size: var(--t-30);
+  }
+  .dtitle:not(.long) {
+    font-size: 2.25rem;
+  }
+  .act svg {
+    width: 22px;
+    height: 22px;
+  }
+  .dayrow .chiprow {
+    margin-inline-end: calc(-1 * var(--s-4));
+  }
+  .dayrow .chip {
+    min-width: 56px;
+    min-height: 58px;
+  }
+  .fab {
+    right: 20px;
+  }
+  .zoompair {
+    right: 20px;
+    width: var(--hit);
+    bottom: calc(24px + var(--hit) + 10px);
+  }
+  #app:has(.fab .add) .zoompair {
+    bottom: calc(24px + 2 * var(--hit) + 20px);
+  }
+  .zoompair button {
+    height: var(--hit);
+  }
+  .homepage.wide > * {
+    max-width: 78rem;
+  }
+}
+@media (min-width: 1900px) and (min-height: 860px) {
+  :root {
+    --thumb: 112px;
+    --panel-w: 510px;
+  }
+  html {
+    font-size: 112.5%;
+  }
+}
+@media (min-width: 2300px) and (min-height: 1000px) {
+  :root {
+    --hit: 54px;
+    --thumb: 128px;
+    --panel-gap: 20px;
+    --panel-w: 600px;
+    --s-2: 10px;
+    --s-3: 16px;
+    --s-4: 22px;
+    --s-5: 34px;
+  }
+  html {
+    font-size: 121.875%;
+  }
+  .top {
+    padding: 20px 20px 0;
+  }
+  .sheet,
+  .trip-page #root:empty::before {
+    top: calc(var(--hit) + 36px);
+    bottom: 20px;
+  }
+  #app:has(.top.away) .sheet {
+    top: 20px;
+  }
+  .dayrow .chip {
+    min-width: 66px;
+    min-height: 66px;
+  }
+}
+
+/* ---------- the search, and adding a place, say what they are ---------- */
+.sbtn :is(.say, kbd),
+.iconbtn .say {
+  display: none;
+}
+/* the search is as wide as the panel under it, together with the filters; the categories begin where the map does */
+@media (min-width: 1440px) and (min-height: 700px) {
+  #sOpen:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    width: calc(var(--panel-w) - var(--hit, 44px) - var(--s-2));
+    padding-inline: var(--s-3);
+    color: var(--muted);
+    text-align: start;
+    cursor: text;
+  }
+  .top.searching #sOpen {
+    display: none;
+  }
+  #sOpen .say {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #sOpen kbd {
+    display: grid;
+    place-items: center;
+    min-width: 1.7em;
+    height: 1.7em;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--soft);
+    font: 600 var(--t-12) / 1 var(--f-body);
+  }
+  .fab {
+    align-items: flex-end;
+  }
+  /* (on the right in every language) */
+  html[dir="rtl"] .fab {
+    align-items: flex-start;
+  }
+  .iconbtn.add:not(.overlist) {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    width: auto;
+    padding-inline: var(--s-3) var(--s-4);
+    font-weight: 600;
+  }
+  .iconbtn.add .say {
+    display: block;
+  }
+}
+
+/* ---------- surfaces ---------- */
+@media (min-width: 744px) and (hover: hover) and (pointer: fine) {
+  /* shadows of two layers: a close one that draws the edge, and a wide soft one */
+  :root {
+    --shadow-low: 0 1px 2px rgba(11, 40, 44, 0.1), 0 4px 14px -4px rgba(11, 40, 44, 0.18);
+    --shadow: 0 2px 6px rgba(11, 40, 44, 0.08), 0 18px 48px -12px rgba(11, 40, 44, 0.3);
+    --lift: 0 2px 4px rgba(11, 40, 44, 0.06), 0 14px 28px -10px rgba(11, 40, 44, 0.28);
+    --glide: 220ms;
+    --hot: #0a5a62; /* the main colour under the mouse */
+    --edge: color-mix(in srgb, var(--accent) 45%, var(--line));
+  }
+  /* (as in tokens.css: the phone's setting, and a forced theme) */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
+      --lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 28px -10px rgba(0, 0, 0, 0.7);
+      --hot: #7ad6de;
+    }
+  }
+  :root[data-theme="dark"] {
+    --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+    --shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
+    --lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 28px -10px rgba(0, 0, 0, 0.7);
+    --hot: #7ad6de;
+  }
+  :is(.sheet, .homepage) .scroll,
+  .scroll,
+  .homepage {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
+  }
+
+  /* ---------- under the mouse ---------- */
+  /* What can be pressed takes a little ground, and nothing else: it doesn't move, and nothing around it does. */
+  :is(
+    .btn,
+    .act,
+    .chip,
+    .sbtn,
+    .iconbtn,
+    .menubtn,
+    .chipmore,
+    .offbtn,
+    .further,
+    .daystay,
+    .meetrow,
+    .tag,
+    .zoompair button,
+    .seg button,
+    .sortrow button,
+    .linkbtn,
+    .addphoto,
+    .editbtn,
+    .tmore,
+    .card
+  ) {
+    transition:
+      scale var(--press),
+      background-color var(--state),
+      border-color var(--state),
+      box-shadow var(--state),
+      color var(--state);
+  }
+  .btn:where(:hover:not(:disabled, [aria-disabled="true"], :active)) {
+    background: var(--soft);
+  }
+  .act:hover:not(:active),
+  :is(.planday, .row.under, .lastrow, .sheethead) .btn:not(.primary, .danger, .on):hover:not(:active) {
+    background: var(--tint);
+  }
+  :is(.btn.primary, .act.primary, .iconbtn.add):hover:not(:disabled, [aria-disabled="true"], :active) {
+    border-color: var(--hot);
+    background: var(--hot);
+    box-shadow: none;
+    filter: none;
+  }
+  .iconbtn.add:hover:not(:active) {
+    box-shadow: var(--shadow-low);
+  }
+  /* the categories: each in its own colour */
+  .chip:hover:not([aria-pressed="true"], .pill, :active) {
+    background: color-mix(in srgb, var(--cc, var(--ink)) 9%, var(--panel));
+  }
+  .bar .chip:hover:not([aria-pressed="true"], :active) {
+    background: none;
+  }
+  .bar .chip:hover:not([aria-pressed="true"])::before {
+    background: color-mix(in srgb, var(--cc, var(--ink)) 9%, transparent);
+  }
+  :is(.chip[aria-pressed="true"], .chip.pill, .fbtn.on):hover:not(:active) {
+    filter: none;
+  }
+  .dayrow .chip:hover:not([aria-pressed="true"], :active) {
+    background: var(--soft);
+  }
+  .sortrow button:hover {
+    color: var(--ink);
+  }
+  .seg button:hover:not([aria-checked="true"], [aria-pressed="true"], :active) {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--ink);
+  }
+  :is(.menubtn, .chipmore, .tmore):hover:not(:active) {
+    background: var(--soft);
+  }
+  #sOpen:hover:not(:active) {
+    background: var(--panel);
+    box-shadow: var(--lift);
+  }
+  :is(.daystay, .meetrow):hover {
+    background: var(--tint);
+  }
+  .tag:hover:not(:active) {
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .addphoto:hover {
+    border-color: var(--accent);
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .linkbtn:hover {
+    color: var(--ink);
+  }
+  .back,
+  .back svg {
+    transition:
+      color var(--state),
+      translate var(--glide) var(--ease);
+  }
+  .back:hover {
+    color: var(--ink);
+  }
+  .back:hover svg {
+    translate: -3px;
+  }
+  html[dir="rtl"] .back:hover svg {
+    translate: 3px;
+  }
+  .tripmenu .menu :is(button, a) {
+    transition: background-color var(--state);
+  }
+
+  /* fields: the ring grows softly */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) {
+    transition:
+      border-color var(--state),
+      box-shadow var(--state),
+      background-color var(--state);
+  }
+  :is(.form, .step, .dest, .notebox, .cform) :is(input:not([type="checkbox"], [type="radio"]), textarea, select):hover {
+    border-color: var(--accent);
+  }
+  .form .catpick input:hover:not(:checked) {
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 9%, transparent);
+  }
+
+  /* trips and the admin's pages */
+  .tcard > a {
+    transition: box-shadow var(--glide);
+  }
+  .tcard > a:hover {
+    box-shadow: var(--lift);
+    transform: none;
+  }
+  .style {
+    transition: box-shadow var(--glide);
+  }
+  .style:hover:not(.on) {
+    box-shadow:
+      0 0 0 1px var(--edge),
+      var(--lift);
+  }
+  .tlines.panel .tline {
+    transition: background-color var(--state);
+  }
+  .tline > a b {
+    transition: color var(--state);
+  }
+  .tline > a:hover b {
+    color: var(--accent);
+  }
+
+  /* what opens over the page grows out of where it was asked for */
+  .tripmenu .menu {
+    transform-origin: top right;
+    animation: grows var(--glide) var(--ease);
+  }
+  html[dir="rtl"] .tripmenu .menu {
+    transform-origin: top left;
+  }
+  .pdialog[open] {
+    animation: grows var(--glide) var(--ease);
+  }
+  @keyframes grows {
+    from {
+      opacity: 0;
+      scale: 0.96;
+      translate: 0 -4px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .back:hover svg {
+    translate: none !important;
+  }
+}
+
+/* The page of the trips has more room around it. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .homebar {
+    padding-block: var(--s-4);
+  }
+  .homepage > .step {
+    margin-top: 5vh;
+  }
+}
+/* The photo of an open place comes first beside the map (DetailView.tsx), close under the heading. */
+@media (min-width: 744px) {
+  .scroll > .photos:first-child {
+    margin-top: 0;
+  }
+}

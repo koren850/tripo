@@ -84,6 +84,7 @@ one is at the top of its file.
 | `slow` | What goes wrong only on a slow phone or with quick fingers, made slow on purpose: Back twice, Back with the search, the filters or the menu open, a screen still loading, a better position while the map moves, two messages at once. |
 | `requests` | The free-plan request budget per phone. |
 | `crowd` | 1,000 places in one city: which keep a pin and which are dots, what a tap opens, the stay and the open place always in sight, drawing time. |
+| `desktop` | A large screen with a mouse: the sizes in their steps with nothing over anything else, the search and “Add a place” with their words, a place's photo first and growing out of its small one, what is under the mouse, and none of the movement with less motion or on a phone. |
 | `keyboard` | The drawer's handle, the focus when a screen opens and closes, Escape, choosing a point, less motion, the rows of the settings, and a wide road trip on a saved map with no connection. |
 | `search-keyboard` | Search on small phones: the first result lies above the keyboard, and Cancel, Enter and an opened place put the drawer where it belongs. |
 | `frame` | The list “Not saved” (what it says, the Tab key, Escape), the page that covers a trip when you are signed out, the row of categories with a mouse and with the Tab key, and the wheel in a narrow window. |

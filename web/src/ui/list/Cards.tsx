@@ -10,8 +10,8 @@ import type { Row } from "../../lib/visible";
 const SIZE = 16;
 /** So many portions at a time while the phone has nothing else to do. */
 const AHEAD = 2;
-/** Between two cards, in pixels (--s-2, the gap of .list). */
-const BETWEEN = 8;
+/** Between two cards, in pixels: the gap of .list (styles/tokens.css). */
+const between = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--between-rows"));
 /** The height of a card before one has been measured. */
 const CARD = 98;
 
@@ -45,6 +45,7 @@ export function Cards({
   card: (row: Row) => ReactNode;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const [BETWEEN] = useState(between);
   const first = (): { asked: string; drawn: Set<number> } => {
     const before = left.get(name);
     const drawn = new Set(before?.asked === asked ? before.near : [0]);

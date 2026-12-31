@@ -31,11 +31,20 @@ export const visFor = (snap: number, sheetH: number, closed: number) => {
 };
 
 /* ---------- the panel ---------- */
+/** The gap beside the panel and its width, in pixels: --panel-gap and --panel-w in styles/tokens.css, and for a large window
+ *  in styles/desktop.css. */
+function panelWidth() {
+  if (innerWidth >= 2300 && innerHeight >= 1000) return [20, 600];
+  if (innerWidth >= 1900 && innerHeight >= 860) return [16, 510];
+  if (innerWidth >= 1600 && innerHeight >= 760) return [16, 460];
+  return [12, Math.min(410, Math.max(340, innerWidth * 0.42))];
+}
 /** Where the panel ends, in pixels from the left: measured, because its place depends on the phone's rounded corners. Before
- *  it is in the page: --panel-gap + --panel-w of styles/tokens.css. */
+ *  it is in the page: what the styles say. */
 export function panelEnd() {
   const panel = typeof document === "undefined" ? null : document.getElementById("sheet");
-  return panel?.getBoundingClientRect().right || 12 + Math.min(410, Math.max(340, innerWidth * 0.42));
+  const [gap, width] = panelWidth();
+  return panel?.getBoundingClientRect().right || gap + width;
 }
 
 /** What lies over the edges of the map, in pixels: the chips, the buttons, and the list (the drawer half open, whatever it

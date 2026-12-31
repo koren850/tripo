@@ -18,13 +18,14 @@ export type MapSource = {
 };
 
 /** Behind the map while it loads, and wherever there is none (map.css has the same two in #map). */
-export const GROUND = { light: "#f8f4f0", dark: "#2c3a52" };
+export const GROUND = { light: "#f4f5f3", dark: "#1d2d32" };
 type Layer = LayerSpecification & { layout?: Record<string, unknown>; paint?: Record<string, unknown> };
 type Change = { paint?: Record<string, unknown>; layout?: Record<string, unknown>; minzoom?: number };
 
-/* The dark map: Fiord's blue, a little deeper, with roads that stand out from the ground and labels that can be read
-   (Fiord's own are small, thin and close to the ground colour; test/unit/map.test.mjs checks the contrast). */
-const HALO = "#1b2536";
+/* Both maps are quiet: pale land, soft water, roads without colours, so that the pins are the only strong colour on them.
+   Fiord (the dark one) gets other colours, layer by layer; its labels are also small and thin, and get larger. Labels can be
+   read on the ground (test/unit/map.test.mjs). */
+const HALO = "#142227";
 const text = (color: string, size: unknown, width = 1.4): Change => ({
   paint: {
     "text-color": color,
@@ -37,41 +38,97 @@ const text = (color: string, size: unknown, width = 1.4): Change => ({
 });
 const DARK: Record<string, Change> = {
   background: { paint: { "background-color": GROUND.dark } },
-  water: { paint: { "fill-color": "#18263e" } },
-  waterway: { paint: { "line-color": "#18263e", "line-opacity": 1 } },
-  landuse_residential: { paint: { "fill-color": "#34435d", "fill-opacity": 0.6 } },
-  landcover_wood: { paint: { "fill-color": "#28423f", "fill-opacity": 0.7 } },
-  park: { paint: { "fill-color": "#2d4c46", "fill-opacity": 0.7 } },
-  park_outline: { paint: { "line-color": "#3d625a" } },
-  building: { paint: { "fill-color": "#3a4965", "fill-opacity": 0.9 } },
+  water: { paint: { "fill-color": "#0f1e25" } },
+  waterway: { paint: { "line-color": "#0f1e25", "line-opacity": 1 } },
+  landuse_residential: { paint: { "fill-color": "#22343a", "fill-opacity": 0.6 } },
+  landcover_wood: { paint: { "fill-color": "#203d36", "fill-opacity": 0.7 } },
+  park: { paint: { "fill-color": "#234239", "fill-opacity": 0.7 } },
+  park_outline: { paint: { "line-color": "#2f5247" } },
+  building: { paint: { "fill-color": "#283b41", "fill-opacity": 0.9 } },
   road_area_pier: { paint: { "fill-color": GROUND.dark } },
   road_pier: { paint: { "line-color": GROUND.dark } },
-  highway_path: { paint: { "line-color": "#6d7fa3" } },
-  highway_minor: { paint: { "line-color": "#506083", "line-opacity": 1 } },
-  highway_major_casing: { paint: { "line-color": "#222e44" } },
-  highway_major_inner: { paint: { "line-color": "#6b7da2" } },
-  highway_major_subtle: { paint: { "line-color": "#5c6d90", "line-opacity": 1 } },
-  highway_motorway_casing: { paint: { "line-color": "#222e44" } },
-  highway_motorway_inner: { paint: { "line-color": "#8494b8" } },
-  highway_motorway_subtle: { paint: { "line-color": "#6b7da2" } },
-  tunnel_motorway_casing: { paint: { "line-color": "#222e44" } },
-  tunnel_motorway_inner: { paint: { "line-color": "#55658a" } },
-  railway: { paint: { "line-color": "#1f2a3e" } },
-  railway_dashline: { paint: { "line-color": "#6b7894" } },
-  water_name: text("#9cc0ee", 12),
-  highway_name_other: text("#d3dcec", ["interpolate", ["linear"], ["zoom"], 13, 11, 17, 14], 1.6),
-  highway_ref: text("#d3e2ff", 11),
-  place_other: text("#c3d0e6", 12),
-  place_suburb: text("#c3d0e6", 12.5),
-  place_village: text("#dbe4f2", 12.5),
-  place_town: text("#e8eef8", 14),
+  highway_path: { paint: { "line-color": "#4c6167" } },
+  highway_minor: { paint: { "line-color": "#374b51", "line-opacity": 1 } },
+  highway_major_casing: { paint: { "line-color": "#17262b" } },
+  highway_major_inner: { paint: { "line-color": "#4a6067" } },
+  highway_major_subtle: { paint: { "line-color": "#40555b", "line-opacity": 1 } },
+  highway_motorway_casing: { paint: { "line-color": "#17262b" } },
+  highway_motorway_inner: { paint: { "line-color": "#5b7279" } },
+  highway_motorway_subtle: { paint: { "line-color": "#4a6067" } },
+  tunnel_motorway_casing: { paint: { "line-color": "#17262b" } },
+  tunnel_motorway_inner: { paint: { "line-color": "#3d5259" } },
+  railway: { paint: { "line-color": "#17262b" } },
+  railway_dashline: { paint: { "line-color": "#4a5d63" } },
+  water_name: text("#83b4c0", 12),
+  highway_name_other: text("#b4c4c7", ["interpolate", ["linear"], ["zoom"], 13, 11, 17, 14], 1.6),
+  highway_ref: text("#b4c4c7", 11),
+  place_other: text("#a9bbbe", 12),
+  place_suburb: text("#a9bbbe", 12.5),
+  place_village: text("#c9d6d8", 12.5),
+  place_town: text("#dde7e8", 14),
   place_city: text("#ffffff", 15),
   place_city_large: text("#ffffff", 17),
-  place_state: text("#b4c1d8", 12),
-  place_country_other: text("#dbe4f2", 11),
-  place_country_minor: text("#dbe4f2", 12),
+  place_state: text("#a9bbbe", 12),
+  place_country_other: text("#c9d6d8", 11),
+  place_country_minor: text("#c9d6d8", 12),
   place_country_major: text("#ffffff", 13),
 };
+
+/** The light map: what each kind of layer of Liberty looks like, by its name. The first that fits. Areas and lines: a colour. */
+const LIGHT_AREAS: [RegExp, string][] = [
+  [/^water/, "#c3dde2"],
+  [/park|wood|grass|cemetery|pitch|track/, "#dbe8d6"],
+  [/sand/, "#f3eedd"],
+  [/ice/, "#ffffff"],
+  [/^building/, "#e9ebe8"],
+  [/./, GROUND.light],
+];
+const LIGHT_LINES: [RegExp, string][] = [
+  [/^waterway/, "#c3dde2"],
+  [/^park/, "#cfdfc9"],
+  [/^boundary/, "#b9c2c1"],
+  [/rail/, "#d3d7d5"],
+  [/(motorway|trunk).*casing/, "#d2d2c6"],
+  [/casing/, "#dfe2df"],
+  [/motorway|trunk/, "#fffcf0"],
+  [/./, "#ffffff"],
+];
+const LIGHT_LABELS: [RegExp, string][] = [
+  [/^water/, "#2f6672"],
+  [/city|town|state|country/, "#2b3739"],
+  [/^(highway|road)/, "#66716f"],
+  [/./, "#56625f"],
+];
+/** Shops and stops only from close up, and pale: the places of the trip are what one looks for. */
+const POI_ZOOM = 15.5;
+const pick = (from: [RegExp, string][], id: string) => from.find(([name]) => name.test(id))![1];
+function lightLayer(layer: Layer) {
+  const { id } = layer;
+  const set = (paint: Record<string, unknown>) => (layer.paint = { ...layer.paint, ...paint });
+  if (layer.type === "background") set({ "background-color": GROUND.light });
+  if (layer.type === "fill") {
+    set({ "fill-color": pick(LIGHT_AREAS, id), "fill-opacity": 1 });
+    delete layer.paint!["fill-outline-color"];
+    // (houses come softly, or a whole city is grey)
+    if (id === "building") set({ "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15.5, 1] });
+  }
+  if (layer.type === "line") set({ "line-color": pick(LIGHT_LINES, id) });
+  if (layer.type !== "symbol" || /arrow|shield/.test(id)) return;
+  const water = /^water/.test(id);
+  set({
+    "text-color": pick(LIGHT_LABELS, id),
+    "text-halo-color": water ? "#d5e7eb" : "#ffffff",
+    "text-halo-width": 1.3,
+    "text-halo-blur": 0,
+  });
+  // (each pond of a park has a name)
+  if (water) layer.layout = { ...layer.layout, "text-size": 12, "text-letter-spacing": 0.05 };
+  if (!id.startsWith("poi")) return;
+  layer.minzoom = Math.max(layer.minzoom ?? 0, POI_ZOOM);
+  set({ "icon-opacity": 0.6 });
+}
+/** Not drawn: patterns, sleepers of the rails, and the numbers of the roads. */
+const LOUD = /pattern|wetland|hatching|shield/;
 
 /* What the stock styles lack for a nature trip: paths you can see, and peaks with their heights. There are no contour
    lines and no hill shading, because these tiles carry no elevation: the setting's name says so. */
@@ -119,7 +176,7 @@ const nameIn = (lang: string) => ["coalesce", ["get", nameKey(lang)], ["get", "n
 /** What of the stock styles isn't drawn: the world's relief picture (only below zoom 7), and 3D buildings: this map never
  *  tilts, and drawing every house in 3D costs a phone a lot for nothing. */
 const isDrawn = (layer: LayerSpecification) =>
-  !("source" in layer && layer.source === "ne2_shaded") && layer.type !== "fill-extrusion";
+  !("source" in layer && layer.source === "ne2_shaded") && layer.type !== "fill-extrusion" && !LOUD.test(layer.id);
 
 /** Our changes to one layer of a stock style. name: how names are written. */
 function changeLayer(layer: Layer, dark: boolean, name: unknown) {
@@ -131,10 +188,10 @@ function changeLayer(layer: Layer, dark: boolean, name: unknown) {
     layer.filter = JSON.parse(
       JSON.stringify(layer.filter).replaceAll('["get","ref_length"]', '["coalesce",["get","ref_length"],99]'),
     );
-  if (!dark) return;
-  const change = DARK[layer.id];
+  const change = dark ? DARK[layer.id] : undefined;
   if (change?.paint) layer.paint = { ...layer.paint, ...change.paint };
   if (change?.layout) layer.layout = { ...layer.layout, ...change.layout };
+  if (!dark) lightLayer(layer);
   if (layer.layout?.["text-transform"]) delete layer.layout["text-transform"]; // capitals are harder to read
 }
 

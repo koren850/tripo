@@ -129,8 +129,8 @@ ok(
 await K.click('#subchips [data-sub="asian"]');
 ok("Asian shows only Asian places", await lists(["t-ramen"], ["t-duck"]));
 ok(
-  "the list title says Food · Asian, and so do the cards",
-  /Food · Asian/.test(await title()) && /Asian/.test(await K.text('[data-id="t-ramen"]')),
+  "the list title says Food · Asian; the cards don't repeat it",
+  /Food · Asian/.test(await title()) && !/Asian/.test(await K.text('[data-id="t-ramen"] .meta.what')),
   await title(),
 );
 // quick filters
@@ -273,7 +273,7 @@ const missing = await K.p.evaluate(() =>
     .filter((v) => !getComputedStyle(document.documentElement).getPropertyValue(v).trim()),
 );
 ok("every category has a colour", !missing.length, missing.join());
-await K.p.addStyleTag({ content: "*{transition:none!important}" }); // measure the colours a chip ends at
+await K.p.addStyleTag({ content: "*,*::before{transition:none!important}" }); // measure the colours a chip ends at
 await cat(/Музеи/);
 if (!(await K.count("#fpanel"))) await K.click("#fOpen");
 await filter(/Вегетариан/);
@@ -298,7 +298,11 @@ for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
       };
       return [...document.querySelectorAll('.chip[aria-pressed="true"]')].map((el) => {
         const s = getComputedStyle(el);
-        return { text: el.textContent.trim().slice(0, 20), ratio: +ratio(s.backgroundColor, s.color).toFixed(1) };
+        const mark = getComputedStyle(el, "::before"); // the ground of a chip in the bar and of a day
+        const ground = mark.content === "none" ? s.backgroundColor : mark.backgroundColor;
+        // (without any ground, its text would be measured against black)
+        const solid = !/^rgba\(.*, 0\)$/.test(ground);
+        return { text: el.textContent.trim().slice(0, 20), ratio: solid ? +ratio(ground, s.color).toFixed(1) : 0 };
       });
     });
   const chips = await read();
