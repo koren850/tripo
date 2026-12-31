@@ -13,7 +13,7 @@ import { siteLog } from "./log.ts";
 import { FRESH_MS } from "./overview.ts";
 
 const ROWS = 50; // in one answer
-const MOST = 5 * AT_ONCE; // trips asked for one page of what happened
+const MOST = 9 * AT_ONCE; // trips asked for one page of what happened: one request may make 1,000 calls to other objects
 const LONG_MS = 8000; // after this long no further ones are asked
 const IN_TRIPS = ["owner set trip active", "owner set trip archived"]; // the trip's own history says these too, and who it was
 const CURSOR = /^(\d{1,15})\.(\d{1,15})\.([\w-]*)$/;

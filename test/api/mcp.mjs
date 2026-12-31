@@ -11,6 +11,7 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 import { BRAND } from "../../lib/brand.ts";
 import { connector, listAll } from "../../scripts/lib/connector.mjs";
+import { LIMITS } from "../../lib/limits.ts";
 
 const inside = !process.env.BASE; // the test can look into the database and change the actor
 const KEYS = ["Save", "Cancel", "{n} place|{n} places"];
@@ -463,7 +464,7 @@ test("photos: main, gallery, limits", only, async () => {
   nothing();
   // the photo fits, but the change to its place doesn't: the photo goes again, with its history row and its bytes
   const counted = getMeta(db, "bytes");
-  const nearly = 250 * 1024 * 1024 - JPEG.length - 150;
+  const nearly = LIMITS.tripBytes - JPEG.length - 150;
   setMeta(db, "bytes", nearly);
   await refused(call("set_place_photo", { id: "cafe", url: u("a.jpg"), credit }), /quota/);
   assert.equal(Number(getMeta(db, "bytes")), nearly);
@@ -471,7 +472,7 @@ test("photos: main, gallery, limits", only, async () => {
   nothing();
   // no space left
   const bytes = getMeta(db, "bytes");
-  setMeta(db, "bytes", 250 * 1024 * 1024 - 100);
+  setMeta(db, "bytes", LIMITS.tripBytes - 100);
   await refused(call("set_place_photo", { id: "cafe", url: u("a.jpg"), credit }), /quota/);
   await refused(call("update_place", { id: "cafe", fields: { about: "x".repeat(500) } }), /quota/);
   setMeta(db, "bytes", bytes);

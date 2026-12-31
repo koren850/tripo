@@ -471,7 +471,7 @@ Names come only straight from the trips, each time the host asks (`worker/trip/l
 - **the page about one trip:** its people;
 - **what happened:** the newest rows of the history of all trips, and the host's own log, in one list. The trips used last
   are asked first, 100 at once, and further ones for as long as they may have something newer than the oldest row
-  found: at most 500 of them, and for about eight seconds. (When a trip was used last is known from its numbers, so on
+  found: at most 900 of them, and for about eight seconds. (When a trip was used last is known from its numbers, so on
   a site with more than 100 trips what happened in the last three minutes can be missing.) Who did what to what, and
   when. What a change was, and which device it came from, is only in the trip's own history;
 - **a search for a person:** those with that name, in all trips.
