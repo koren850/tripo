@@ -64,5 +64,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/koren850/tripo.git"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "^8.23.4"
+    }
   }
 }
