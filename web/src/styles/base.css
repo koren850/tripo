@@ -233,7 +233,8 @@ a {
 .sheethead h2 {
   margin: 0;
   font-family: var(--f-display);
-  font-size: var(--t-20);
+  font-size: var(--t-24);
+  letter-spacing: -0.02em;
   flex: 1;
   min-width: 0;
   line-height: 1.2;

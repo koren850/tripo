@@ -5,7 +5,7 @@ import { growFrom } from "../../lib/motion";
 import { picksName } from "../../lib/picks";
 import { matchedTags, type Query } from "../../lib/search";
 import { hoursNow, isOpenNow, useNow } from "../../lib/now";
-import { hasPos, isStay, subName, walkingDistance, distanceText, type Place } from "../../lib/places";
+import { hasPos, isStay, walkingDistance, distanceText, type Place } from "../../lib/places";
 import { field, tn, useT } from "../../i18n";
 import { CatDot, Photo } from "../bits";
 import { Icon } from "../icons";
@@ -50,7 +50,6 @@ export const Card = memo(function Card({
   const time = inDay && p.time;
   const tags = matchedTags(p, q);
   const line = bookMode && !p.booked && p.bookHow ? field(p, "bookHow") : field(p, "short") || field(p, "about");
-  const sub = subName(p.cat, p.sub); // ("" also for one that the trip no longer has)
   const hearts = wants > 0 && (
     <span
       className={`wants${mine ? " mine" : ""}`}
@@ -95,7 +94,7 @@ export const Card = memo(function Card({
         {line && <div className={bookMode && !p.booked ? "short two" : "short"}>{line}</div>}
         <div className="metaline">
           <div className="meta what">
-            {/* the distance first: a long category must not push it out. The sub-category shows when there is room for all of it */}
+            {/* the distance first: a long category must not push it out. (Which kind of it: on the page of the place.) */}
             <span className="howfar">
               {w && (
                 <span className="far">
@@ -109,7 +108,6 @@ export const Card = memo(function Card({
               )}
               <CatDot c={p.cat} />
             </span>
-            {sub && <span className="dotted">{sub}</span>}
           </div>
           {wide && comments}
           {wide && hearts}

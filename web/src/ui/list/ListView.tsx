@@ -1,13 +1,14 @@
 // The list: its heading, meeting points, filters, the days of the plan, the order, the cards, and the done places folded at its end. While
 // something is searched for, only the heading, the results and their order.
 import { Tripo } from "../Tripo";
-import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { HERE } from "../../data/here";
 import { useApp, prefs, filterCount, NO_FILTERS, type Sort } from "../../data/store";
 import { pull, refresh } from "../../data/sync";
 import { inParts, useIsOver, useOrders, useSort, useVisible, type Row } from "../../lib/visible";
 import { isDate, shortDay } from "../../lib/days";
 import { focusNext } from "../../lib/focus";
+import { slideFrom } from "../../lib/motion";
 import { isUnseen } from "../../lib/news";
 import { useOnTheWay } from "../../lib/now";
 import { useWide } from "../../lib/layout";
@@ -178,6 +179,13 @@ function SortLine() {
   const choose = orders.length > 1 && byChoice;
   // (With one order there is nothing to choose. Which one it is, is said all the same.)
   const only = byChoice && orders.length === 1 && sort !== "near" && orders[0][2];
+  // The line under the chosen one moves there.
+  const chosen = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const now = document.querySelector<HTMLElement>('.sortrow [aria-checked="true"]');
+    if (chosen.current?.isConnected) slideFrom(chosen.current, now, "::after");
+    chosen.current = now;
+  }, [sort, choose]);
   const arrows = (e: KeyboardEvent<HTMLElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;

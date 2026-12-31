@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useApp } from "../../data/store";
 import { dayTile, isOutside, longDay, planDays, shortDay, stayOn } from "../../lib/days";
 import { still } from "../../lib/layout";
+import { slideFrom } from "../../lib/motion";
 import { useIsOver } from "../../lib/visible";
 import { isStay, stayLabel } from "../../lib/places";
 import { useMayEdit, useMyId, useRoster } from "../../lib/roster";
@@ -31,11 +32,15 @@ function Days({ days, planned, today }: { days: string[]; planned: Set<string | 
   const trip = useApp((s) => s.trip);
   // The open day stands in the middle, and as long as there is none, today. Only at first: "All days" leaves the row where it is.
   const first = useRef(true);
+  const before = useRef(day);
   useLayoutEffect(() => {
     const row = document.getElementById("days");
     const tile = row?.querySelector(`[data-day="${day || (first.current ? today : "")}"]`);
     const behavior = first.current || still() ? "auto" : "smooth";
     first.current = false;
+    const chosen = row?.querySelector(`[data-day="${day}"]`) ?? null;
+    slideFrom(row?.querySelector(`[data-day="${before.current}"]`) ?? null, chosen, "::before");
+    before.current = day;
     if (!row || !tile) return;
     const box = row.getBoundingClientRect();
     const at = tile.getBoundingClientRect();

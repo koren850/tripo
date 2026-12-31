@@ -159,8 +159,8 @@ ok(
   boxes.every((b) => b.height === 44) && new Set(boxes.slice(4).map((b) => b.right)).size === 1,
   JSON.stringify(boxes.map((b) => [b.width, b.height, b.right])),
 );
-const [search, chip] = [boxes[0], await box("#chips .chip")];
-ok("the chips are in line with the search", search.top === chip.top && search.bottom === chip.bottom);
+const [search, bar] = [boxes[0], await box(".bar .chiprow")];
+ok("the chips are in line with the search", search.top === bar.top && search.bottom === bar.bottom);
 const untitled = () =>
   d.p.evaluate(() =>
     [...document.querySelectorAll("button[aria-label]:not([aria-hidden])")]
@@ -282,6 +282,8 @@ ok(
 );
 await d.ctx.setOffline(false);
 await d.p.setViewportSize({ width: 1280, height: 800 });
+// (the panel has a button of its own, in the row of the title: the one beside the handle goes, and the focus with it)
+await d.has(".sheethead #notSaved");
 await d.p.focus("#notSaved");
 await d.p.keyboard.press("Enter");
 ok("its list opens over everything", await d.has("dialog[open] #notSavedList"));

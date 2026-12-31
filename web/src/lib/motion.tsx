@@ -9,6 +9,8 @@ const LEAVE_MS = 100;
 export const STATE_MS = 160;
 export const MOVE_MS = 240;
 export const EASE = "cubic-bezier(0.2, 0.85, 0.25, 1)";
+/** Nearly nothing. (Not 0: what doesn't show can't get the focus.) */
+const SEEN = 0.01;
 
 /** Leaves a picture of this element where it stands, which fades away. within: the class of what it stands in, for one whose
  *  styles depend on that. at: where it stood, when what is around it may have changed already. Answers with the picture and its fading, for who wants to do more with them. */
@@ -57,8 +59,21 @@ export function makeRoom(el: HTMLElement, comes: boolean) {
 }
 /** Something that is ready now shows softly. */
 export const fadeIn = (el: Element) => {
-  if (!still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-out" });
+  if (!still()) el.animate([{ opacity: SEEN }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-out" });
 };
+/** The mark of what is chosen moves from the one before to this one: both are drawn by the styles, as this pseudo-element.
+ *  was: where the one before stands. */
+export function slideFrom(was: Element | null, el: Element | null, pseudoElement: "::before" | "::after") {
+  if (still() || !was || !el || was === el) return;
+  const [a, b] = [was.getBoundingClientRect(), el.getBoundingClientRect()];
+  if (!a.width || !b.width) return;
+  const x = a.left + a.width / 2 - (b.left + b.width / 2);
+  el.animate([{ transform: `translateX(${x}px) scaleX(${a.width / b.width})` }, { transform: "none" }], {
+    duration: MOVE_MS,
+    easing: EASE,
+    pseudoElement,
+  });
+}
 /** The first child of something that fades when it is taken away. (First: the others are still there then.) */
 export function FadesAway({ of }: { of: RefObject<HTMLElement | null> }) {
   // React sets the parent's ref after a child's layout effects, and takes it away before their end: so it is noted between.
@@ -76,36 +91,8 @@ export function FadesAway({ of }: { of: RefObject<HTMLElement | null> }) {
 }
 
 /* ---------- beside the map, with a mouse ---------- */
-/** There a screen comes part by part, and a photo grows out of its small one. A phone has neither: it is slower, and a finger
- *  is quicker than that. */
+/** There a photo grows out of its small one. A phone hasn't that: it is slower, and a finger is quicker. */
 const hasRoom = () => isWide() && matchMedia("(hover: hover) and (pointer: fine)").matches;
-/** Nearly nothing. (Not 0: what doesn't show can't get the focus.) */
-const SEEN = 0.01;
-const TURN_MS = 280;
-/** How much later each part begins, and after how many all others come with the last. */
-const AFTER_MS = 18;
-const TURNS = 10;
-
-/** The parts of this element that are on the screen come one after another; a list in it counts by its cards. but: one that
- *  comes in its own way. All of it is there at once, and can be pressed. */
-export function comeInTurn(box: HTMLElement, but: Element | null = null) {
-  if (still() || !hasRoom()) return;
-  const parts = [...box.children].flatMap((part) => (part.matches(".list") ? [...part.children] : [part]));
-  let turn = 0;
-  for (const part of parts) {
-    if (but && part.contains(but)) continue;
-    const { top, bottom, height } = part.getBoundingClientRect();
-    if (!height || bottom < 0 || part.hasAttribute("data-gap")) continue;
-    if (top > innerHeight) break;
-    part.animate(
-      [
-        { opacity: SEEN, transform: "translateY(14px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: TURN_MS, delay: Math.min(turn++, TURNS) * AFTER_MS, easing: EASE, fill: "backwards" },
-    );
-  }
-}
 
 /** Where the small photo stood that was pressed, until the next screen is there. */
 let from: DOMRect | null = null;
@@ -128,7 +115,7 @@ function grow(gallery: HTMLElement, small: DOMRect) {
         clipPath: `inset(0 ${side}px round ${10 / scale}px)`,
         zIndex: 4,
       },
-      { transformOrigin: "0 0", transform: "none", clipPath: "inset(0 0 round 16px)", zIndex: 4 },
+      { transformOrigin: "0 0", transform: "none", clipPath: "inset(0 0 round 0px)", zIndex: 4 },
     ],
     { duration: 380, easing: EASE },
   );
@@ -146,8 +133,8 @@ export function comeIn(...elements: (HTMLElement | null)[]) {
     head?.animate([{ opacity: SEEN }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-out" });
     if (!body) return;
     const gallery = body.querySelector<HTMLElement>(".gallery");
-    const grows = !!photo && !!gallery && grow(gallery, photo);
-    comeInTurn(body, grows ? gallery : null);
+    const grown = photo && gallery && grow(gallery, photo) ? gallery : null;
+    for (const part of body.children) if (!grown || !part.contains(grown)) fadeIn(part);
     return;
   }
   for (const el of elements)

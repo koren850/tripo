@@ -258,8 +258,8 @@ const colours = async (path) => {
   });
 };
 for (const [scheme, map, panel] of [
-  ["light", "rgb(248, 244, 240)", "rgb(255, 255, 255)"],
-  ["dark", "rgb(44, 58, 82)", "rgb(21, 38, 42)"],
+  ["light", "rgb(244, 245, 243)", "rgb(255, 255, 255)"],
+  ["dark", "rgb(29, 45, 50)", "rgb(21, 38, 42)"],
 ]) {
   await W.p.emulateMedia({ colorScheme: /** @type {any} */ (scheme) });
   await W.p.setViewportSize(SMALL_SCREEN.viewport);

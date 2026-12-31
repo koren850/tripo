@@ -5,18 +5,21 @@
 /* Beside the map the photos of the list are large enough to choose by. */
 @media (min-width: 1100px) and (min-height: 700px) {
   :root {
-    --thumb: 84px;
+    --thumb: 92px;
   }
   .card {
     grid-template-columns: var(--thumb) minmax(0, 1fr);
     gap: var(--s-4);
+  }
+  .card h3 {
+    font-size: 1.125rem;
   }
   .card :is(.pic, .thumb) {
     width: var(--thumb);
     height: var(--thumb);
   }
   .card .thumb {
-    border-radius: 10px;
+    border-radius: var(--r-2);
   }
   .card .thumb .ci svg {
     width: 32px;
@@ -28,7 +31,7 @@
 @media (min-width: 1600px) and (min-height: 760px) {
   :root {
     --hit: 48px;
-    --thumb: 92px;
+    --thumb: 100px;
     --panel-gap: 16px;
     --panel-w: 460px;
     --s-1: 4px;
@@ -50,11 +53,11 @@
     width: var(--hit);
     height: var(--hit);
   }
-  .sbox,
-  .bar .chip {
+  .sbox {
     height: var(--hit);
   }
   .bar .chip {
+    min-height: calc(var(--hit) - 2px);
     padding-inline: 15px;
   }
   :is(.sbtn, .iconbtn) svg {
@@ -82,6 +85,12 @@
   }
   .actbar .act {
     min-height: 68px;
+  }
+  .sheethead #listTitle {
+    font-size: var(--t-30);
+  }
+  .dtitle:not(.long) {
+    font-size: 2.25rem;
   }
   .act svg {
     width: 22px;
@@ -114,7 +123,7 @@
 }
 @media (min-width: 1900px) and (min-height: 860px) {
   :root {
-    --thumb: 100px;
+    --thumb: 112px;
     --panel-w: 510px;
   }
   html {
@@ -124,7 +133,7 @@
 @media (min-width: 2300px) and (min-height: 1000px) {
   :root {
     --hit: 54px;
-    --thumb: 116px;
+    --thumb: 128px;
     --panel-gap: 20px;
     --panel-w: 600px;
     --s-2: 10px;
@@ -217,7 +226,6 @@
     --shadow-low: 0 1px 2px rgba(11, 40, 44, 0.1), 0 4px 14px -4px rgba(11, 40, 44, 0.18);
     --shadow: 0 2px 6px rgba(11, 40, 44, 0.08), 0 18px 48px -12px rgba(11, 40, 44, 0.3);
     --lift: 0 2px 4px rgba(11, 40, 44, 0.06), 0 14px 28px -10px rgba(11, 40, 44, 0.28);
-    --glow: 0 8px 20px -8px var(--accent);
     --glide: 220ms;
     --hot: #0a5a62; /* the main colour under the mouse */
     --edge: color-mix(in srgb, var(--accent) 45%, var(--line));
@@ -245,8 +253,7 @@
   }
 
   /* ---------- under the mouse ---------- */
-  /* What can be pressed answers softly: it takes a little colour, and what stands on its own also rises. Coming is slower
-     than being pressed (base.css), and nothing around it moves. */
+  /* What can be pressed takes a little ground, and nothing else: it doesn't move, and nothing around it does. */
   :is(
     .btn,
     .act,
@@ -266,81 +273,66 @@
     .linkbtn,
     .addphoto,
     .editbtn,
-    .tmore
+    .tmore,
+    .card
   ) {
     transition:
       scale var(--press),
-      translate var(--glide) var(--ease),
       background-color var(--state),
       border-color var(--state),
-      box-shadow var(--glide),
+      box-shadow var(--state),
       color var(--state);
   }
-  .btn:where(:hover:not(:disabled, [aria-disabled="true"], :active)),
-  .act:hover:not(:active) {
-    border-color: var(--edge);
+  .btn:where(:hover:not(:disabled, [aria-disabled="true"], :active)) {
     background: var(--soft);
-    box-shadow: var(--shadow-low);
-    translate: 0 -1px;
   }
-  .act.on:hover:not(:active) {
+  .act:hover:not(:active),
+  :is(.planday, .row.under, .lastrow, .sheethead) .btn:not(.primary, .danger, .on):hover:not(:active) {
     background: var(--tint);
-    box-shadow:
-      inset 0 0 0 1px var(--accent),
-      var(--shadow-low);
   }
   :is(.btn.primary, .act.primary, .iconbtn.add):hover:not(:disabled, [aria-disabled="true"], :active) {
     border-color: var(--hot);
     background: var(--hot);
-    box-shadow: var(--glow);
+    box-shadow: none;
     filter: none;
-    translate: 0 -1px;
+  }
+  .iconbtn.add:hover:not(:active) {
+    box-shadow: var(--shadow-low);
   }
   /* the categories: each in its own colour */
   .chip:hover:not([aria-pressed="true"], .pill, :active) {
-    background: color-mix(in srgb, var(--cc, var(--accent)) 13%, var(--panel));
+    background: color-mix(in srgb, var(--cc, var(--ink)) 9%, var(--panel));
   }
-  .bar .chip:hover {
-    box-shadow: var(--shadow-low);
-    translate: 0 -1px;
+  .bar .chip:hover:not([aria-pressed="true"], :active) {
+    background: none;
   }
-  .chip i {
-    transition: scale var(--glide) var(--ease);
-  }
-  .chip:hover i {
-    scale: 1.35;
+  .bar .chip:hover:not([aria-pressed="true"])::before {
+    background: color-mix(in srgb, var(--cc, var(--ink)) 9%, transparent);
   }
   :is(.chip[aria-pressed="true"], .chip.pill, .fbtn.on):hover:not(:active) {
     filter: none;
-    box-shadow: 0 6px 16px -6px var(--cc, var(--ink));
   }
   .dayrow .chip:hover:not([aria-pressed="true"], :active) {
-    background: var(--tint);
+    background: var(--soft);
+  }
+  .sortrow button:hover {
     color: var(--ink);
   }
-  :is(.sortrow button, .seg button):hover:not([aria-checked="true"], [aria-pressed="true"], :active) {
+  .seg button:hover:not([aria-checked="true"], [aria-pressed="true"], :active) {
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     color: var(--ink);
   }
   :is(.menubtn, .chipmore, .tmore):hover:not(:active) {
-    background: var(--tint);
-    color: var(--accent);
-  }
-  :is(.sbtn, .iconbtn:not(.add), .offbtn, .further):hover {
-    border-color: var(--edge);
+    background: var(--soft);
   }
   #sOpen:hover:not(:active) {
     background: var(--panel);
     box-shadow: var(--lift);
   }
-  .daystay:hover {
+  :is(.daystay, .meetrow):hover {
     background: var(--tint);
   }
-  .meetrow:hover {
-    background: color-mix(in srgb, var(--yellow) 24%, var(--panel));
-  }
   .tag:hover:not(:active) {
-    border-color: var(--edge);
     background: var(--soft);
     color: var(--ink);
   }
@@ -352,14 +344,11 @@
   .linkbtn:hover {
     color: var(--ink);
   }
-  /* the icons move the way that the press leads */
-  :is(.back, .iconbtn.add, .menubtn, .tripmenu .menu, .editbtn) svg {
+  .back,
+  .back svg {
     transition:
-      translate var(--glide) var(--ease),
-      rotate var(--glide) var(--ease);
-  }
-  .back {
-    transition: color var(--state);
+      color var(--state),
+      translate var(--glide) var(--ease);
   }
   .back:hover {
     color: var(--ink);
@@ -370,70 +359,8 @@
   html[dir="rtl"] .back:hover svg {
     translate: 3px;
   }
-  .iconbtn.add:hover svg {
-    rotate: 90deg;
-  }
   .tripmenu .menu :is(button, a) {
     transition: background-color var(--state);
-  }
-  .tripmenu .menu :is(button, a):hover svg {
-    translate: 2px;
-  }
-  html[dir="rtl"] .tripmenu .menu :is(button, a):hover svg {
-    translate: -2px;
-  }
-
-  /* the cards of places: the photo comes closer, the card rises */
-  .card {
-    transition:
-      scale var(--press),
-      translate var(--glide) var(--ease),
-      background-color var(--state),
-      border-color var(--state),
-      box-shadow var(--glide);
-  }
-  .card .thumb.ph {
-    overflow: hidden;
-  }
-  .card img.thumb {
-    clip-path: inset(0 round 10px);
-    transition: scale 400ms var(--ease);
-  }
-  .card:hover,
-  .card.pointed {
-    border-color: var(--edge);
-    box-shadow: var(--lift);
-    translate: 0 -2px;
-  }
-  .card:hover img.thumb,
-  .card.pointed img.thumb {
-    scale: 1.05;
-  }
-  .card h3 {
-    transition: color var(--state);
-  }
-  .card:hover h3 {
-    color: var(--accent);
-  }
-
-  /* the photos of an open place */
-  .gpic {
-    overflow: hidden;
-  }
-  .gpic img {
-    transition: scale 600ms var(--ease);
-  }
-  .gpic:hover img {
-    scale: 1.03;
-  }
-  :is(.gnav, .gadd) {
-    transition:
-      background-color var(--state),
-      opacity var(--state),
-      scale var(--glide) var(--ease);
-  }
-  :is(.gnav, .gadd):hover:not([aria-disabled="true"]) {
-    scale: 1.08;
   }
 
   /* fields: the ring grows softly */
@@ -453,30 +380,14 @@
 
   /* trips and the admin's pages */
   .tcard > a {
-    transition:
-      box-shadow var(--glide),
-      transform var(--glide) var(--ease);
+    transition: box-shadow var(--glide);
   }
   .tcard > a:hover {
     box-shadow: var(--lift);
-    transform: translateY(-4px);
-  }
-  .tcard .scene {
-    transition: scale 600ms var(--ease);
-  }
-  .tcard > a:hover .scene {
-    scale: 1.04;
-  }
-  .tcard .tbody {
-    background: var(--panel); /* (over the picture that comes closer) */
+    transform: none;
   }
   .style {
-    transition:
-      box-shadow var(--glide),
-      translate var(--glide) var(--ease);
-  }
-  .style:hover {
-    translate: 0 -2px;
+    transition: box-shadow var(--glide);
   }
   .style:hover:not(.on) {
     box-shadow:
@@ -513,25 +424,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.btn, .act, .chip, .card, .iconbtn, .style, .card img, .gpic img, .scene, svg, .gnav, .gadd, .chip i):hover,
-  :is(.card, .tcard > a):hover :is(img, .scene),
-  :is(.back, .iconbtn, .menu button, .menu a, .chip):hover :is(svg, i),
-  .card.pointed,
-  .card.pointed img {
-    scale: none !important;
+  .back:hover svg {
     translate: none !important;
-    rotate: none !important;
   }
 }
 
-/* The page of the trips: a little colour behind it, on a screen that is mostly page. (Not where a bar with the page's plain
-   ground stands on it.) */
+/* The page of the trips has more room around it. */
 @media (min-width: 1100px) and (min-height: 700px) {
-  .homepage:not(:has(.adminnav, .stickygo)) {
-    background:
-      radial-gradient(70rem 32rem at 50% -14rem, var(--tint), transparent) no-repeat,
-      var(--bg);
-  }
   .homebar {
     padding-block: var(--s-4);
   }

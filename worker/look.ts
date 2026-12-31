@@ -14,7 +14,7 @@ export const head = (
   [
     `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>`,
     `<meta name="robots" content="noindex,nofollow">`,
-    `<meta name="theme-color" content="#e2f2f2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1517" media="(prefers-color-scheme: dark)">`,
+    `<meta name="theme-color" content="#e4ecec" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1517" media="(prefers-color-scheme: dark)">`,
     `<meta property="og:type" content="website"><meta property="og:site_name" content="${BRAND.name}">`,
     `<meta property="og:title" content="${preview.title}"><meta property="og:description" content="${preview.text}">`,
     `<meta property="og:image" content="${new URL(req.url).origin}/social.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">`,
@@ -28,7 +28,7 @@ export const LOGO = `<svg class="logo" viewBox="0 0 1130 310" role="img" aria-la
 /** The few of the app's colours that these pages use: name, light, dark. Behind each: what it is called in
  *  web/src/styles/tokens.css (test/unit/headers.test.mjs compares them). */
 const COLOURS = [
-  ["bg", "#e2f2f2", "#0b1517"], // --tint, in the dark --bg
+  ["bg", "#e4ecec", "#0b1517"], // --tint, in the dark --bg
   ["panel", "#ffffff", "#15262a"], // --panel
   ["ink", "#0d0d0d", "#eef5f5"], // --ink
   ["muted", "#475659", "#a3b5b8"], // --muted

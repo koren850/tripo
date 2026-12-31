@@ -74,8 +74,8 @@ function useCategoryChips({ all, some, withoutHidden }: Filtered) {
         label: t("All"),
         any: true,
         count: withoutHidden.length,
-        color: "var(--accent)",
-        ink: "var(--accent-ink)",
+        color: "var(--ink)",
+        ink: "var(--bg)",
       },
       {
         key: "must",

@@ -59,13 +59,43 @@ await E.ctx.close();
 /* ---------- under the mouse ---------- */
 const styleOf = (selector, name) =>
   p.evaluate(([s, n]) => getComputedStyle(document.querySelector(s))[n], [selector, name]);
+const nothing = "rgba(0, 0, 0, 0)";
+const ground = await styleOf("#scroll .card", "backgroundColor");
 await p.hover("#scroll .card");
 ok(
-  "a card under the mouse rises",
-  await until(async () => (await styleOf("#scroll .card", "translate")) === "0px -2px"),
+  "a place under the mouse shows its ground",
+  ground === nothing && (await until(async () => (await styleOf("#scroll .card", "backgroundColor")) !== nothing)),
+  ground,
+);
+ok(
+  "and stays where it is",
+  (await styleOf("#scroll .card", "translate")) === "none" && (await styleOf("#scroll .card", "transform")) === "none",
 );
 await p.mouse.move(1500, 1290);
-ok("and lies down again", await until(async () => (await styleOf("#scroll .card", "translate")) === "none"));
+ok(
+  "away from it, it is as before",
+  await until(async () => (await styleOf("#scroll .card", "backgroundColor")) === nothing),
+);
+
+/* ---------- the mark of what is chosen ---------- */
+/** Which pseudo-elements move right after this press. */
+const marks = (d, press) =>
+  d.p.evaluate((s) => {
+    /** @type {any} */ (document.querySelector(s)).click();
+    return new Promise((yes) =>
+      requestAnimationFrame(() =>
+        yes(
+          document
+            .getAnimations()
+            .map((a) => /** @type {any} */ (a.effect)?.pseudoElement)
+            .filter(Boolean),
+        ),
+      ),
+    );
+  }, press);
+if (await D.count("#days [data-day]:not([aria-pressed='true'])"))
+  ok("the mark moves to another day", (await marks(D, "#days [aria-pressed='false']")).includes("::before"));
+await D.p.evaluate(() => /** @type {any} */ (document.querySelector('#days [data-day=""]'))?.click());
 
 /* ---------- a place ---------- */
 /** What moves right after this press. */
@@ -89,8 +119,8 @@ const WITH_PHOTO = "#scroll .card:has(img.thumb)";
 ok("the photos of the list are there", await D.until((s) => !!document.querySelector(s), WITH_PHOTO));
 const first = await moves(D, WITH_PHOTO);
 ok(
-  "the photo grows out of its small one, and the rest follows",
-  first.includes("gallery") && first.includes("dtitle"),
+  "the photo grows out of its small one, and nothing else moves",
+  first.includes("gallery") && !first.includes("dtitle"),
   first.join(),
 );
 const photoFirst = (d) =>
@@ -104,7 +134,7 @@ ok(
   await D.until(() => !document.querySelector("#scroll")?.getAnimations({ subtree: true }).length),
 );
 const back = await moves(D, ".sheethead .back");
-ok("back: the cards come one after another", back.length > 5, String(back.length));
+ok("back: the list is there, and nothing in it moves", !back.length, back.join());
 
 /* ---------- and nobody else has it ---------- */
 const R = await open(t, "anna", { ...at(1440, 800), reducedMotion: "reduce" });
@@ -114,13 +144,6 @@ ok(
   "nothing moves for who asked for less motion",
   !calm.some((name) => /gallery|dtitle|actbar/.test(name)),
   calm.join(),
-);
-await R.p.evaluate(() => /** @type {any} */ (document.querySelector(".sheethead .back")).click());
-await R.p.hover("#scroll .card");
-await sleep(300);
-ok(
-  "nor under the mouse",
-  await R.p.evaluate(() => getComputedStyle(document.querySelector("#scroll .card")).translate === "none"),
 );
 const S = await open(t, "ben", { viewport: { width: 390, height: 844 } });
 ok(
