@@ -18,14 +18,16 @@ export type MapSource = {
 };
 
 /** Behind the map while it loads, and wherever there is none (map.css has the same two in #map). */
-export const GROUND = { light: "#f4f5f3", dark: "#1d2d32" };
+export const GROUND = { light: "#f4f5f3", dark: "#24292b" };
 type Layer = LayerSpecification & { layout?: Record<string, unknown>; paint?: Record<string, unknown> };
 type Change = { paint?: Record<string, unknown>; layout?: Record<string, unknown>; minzoom?: number };
 
-/* Both maps are quiet: pale land, soft water, roads without colours, so that the pins are the only strong colour on them.
+/* Both maps are quiet, so that the pins are the strongest thing on them: water is blue, parks are green, and the rest is grey.
+   At night the ground is a neutral dark grey, and streets are lighter than it, the larger the lighter.
    Fiord (the dark one) gets other colours, layer by layer; its labels are also small and thin, and get larger. Labels can be
-   read on the ground (test/unit/map.test.mjs). */
-const HALO = "#142227";
+   read on the ground, on water and on parks, and these can be told apart (test/unit/map.test.mjs). */
+const HALO = "#15171a";
+const NIGHT = { water: "#1d486b", stream: "#2d6491", wood: "#234632", grass: "#294c37", casing: "#191d1f" };
 const text = (color: string, size: unknown, width = 1.4): Change => ({
   paint: {
     "text-color": color,
@@ -38,41 +40,76 @@ const text = (color: string, size: unknown, width = 1.4): Change => ({
 });
 const DARK: Record<string, Change> = {
   background: { paint: { "background-color": GROUND.dark } },
-  water: { paint: { "fill-color": "#0f1e25" } },
-  waterway: { paint: { "line-color": "#0f1e25", "line-opacity": 1 } },
-  landuse_residential: { paint: { "fill-color": "#22343a", "fill-opacity": 0.6 } },
-  landcover_wood: { paint: { "fill-color": "#203d36", "fill-opacity": 0.7 } },
-  park: { paint: { "fill-color": "#234239", "fill-opacity": 0.7 } },
-  park_outline: { paint: { "line-color": "#2f5247" } },
-  building: { paint: { "fill-color": "#283b41", "fill-opacity": 0.9 } },
+  water: { paint: { "fill-color": NIGHT.water } },
+  waterway: { paint: { "line-color": NIGHT.stream, "line-opacity": 1 } },
+  landuse_residential: { paint: { "fill-color": "#293033", "fill-opacity": 0.6 } },
+  landcover_wood: { paint: { "fill-color": NIGHT.wood, "fill-opacity": 1 } },
+  park: { paint: { "fill-color": NIGHT.wood, "fill-opacity": 0.5 } },
+  park_outline: { paint: { "line-color": "#3d6b4e" } },
+  building: { paint: { "fill-color": "#31383b", "fill-opacity": 0.9 } },
+  "aeroway-area": { paint: { "fill-color": "#31383b" } },
+  "aeroway-taxiway": { paint: { "line-color": "#454b52" } },
+  "aeroway-runway-casing": { paint: { "line-color": NIGHT.casing } },
+  "aeroway-runway": { paint: { "line-color": "#5a6169" } },
   road_area_pier: { paint: { "fill-color": GROUND.dark } },
   road_pier: { paint: { "line-color": GROUND.dark } },
-  highway_path: { paint: { "line-color": "#4c6167" } },
-  highway_minor: { paint: { "line-color": "#374b51", "line-opacity": 1 } },
-  highway_major_casing: { paint: { "line-color": "#17262b" } },
-  highway_major_inner: { paint: { "line-color": "#4a6067" } },
-  highway_major_subtle: { paint: { "line-color": "#40555b", "line-opacity": 1 } },
-  highway_motorway_casing: { paint: { "line-color": "#17262b" } },
-  highway_motorway_inner: { paint: { "line-color": "#5b7279" } },
-  highway_motorway_subtle: { paint: { "line-color": "#4a6067" } },
-  tunnel_motorway_casing: { paint: { "line-color": "#17262b" } },
-  tunnel_motorway_inner: { paint: { "line-color": "#3d5259" } },
-  railway: { paint: { "line-color": "#17262b" } },
-  railway_dashline: { paint: { "line-color": "#4a5d63" } },
-  water_name: text("#83b4c0", 12),
-  highway_name_other: text("#b4c4c7", ["interpolate", ["linear"], ["zoom"], 13, 11, 17, 14], 1.6),
-  highway_ref: text("#b4c4c7", 11),
-  place_other: text("#a9bbbe", 12),
-  place_suburb: text("#a9bbbe", 12.5),
-  place_village: text("#c9d6d8", 12.5),
-  place_town: text("#dde7e8", 14),
+  highway_path: { paint: { "line-color": "#69727a" } },
+  highway_minor: { paint: { "line-color": "#4d545c", "line-opacity": 1 } },
+  highway_major_casing: { paint: { "line-color": NIGHT.casing } },
+  highway_major_inner: { paint: { "line-color": "#6e7780" } },
+  highway_major_subtle: { paint: { "line-color": "#59616a", "line-opacity": 1 } },
+  highway_motorway_casing: { paint: { "line-color": NIGHT.casing } },
+  highway_motorway_inner: { paint: { "line-color": "#87919a" } },
+  highway_motorway_subtle: { paint: { "line-color": "#6e7780" } },
+  tunnel_motorway_casing: { paint: { "line-color": NIGHT.casing } },
+  tunnel_motorway_inner: { paint: { "line-color": "#4d545c" } },
+  railway: { paint: { "line-color": NIGHT.casing } },
+  railway_dashline: { paint: { "line-color": "#565d65" } },
+  railway_service: { paint: { "line-color": NIGHT.casing } },
+  railway_service_dashline: { paint: { "line-color": "#454b52" } },
+  railway_transit: { paint: { "line-color": NIGHT.casing } },
+  railway_transit_dashline: { paint: { "line-color": "#565d65" } },
+  water_name: text("#a8d3f5", 12.5),
+  highway_name_other: text("#d5dade", ["interpolate", ["linear"], ["zoom"], 13, 11, 17, 14], 1.6),
+  highway_ref: text("#d5dade", 11),
+  place_other: text("#c6cdd2", 12),
+  place_suburb: text("#c6cdd2", 12.5),
+  place_village: text("#dde2e5", 12.5),
+  place_town: text("#eceff1", 14),
   place_city: text("#ffffff", 15),
   place_city_large: text("#ffffff", 17),
-  place_state: text("#a9bbbe", 12),
-  place_country_other: text("#c9d6d8", 11),
-  place_country_minor: text("#c9d6d8", 12),
+  place_state: text("#c6cdd2", 12),
+  place_country_other: text("#dde2e5", 11),
+  place_country_minor: text("#dde2e5", 12),
   place_country_major: text("#ffffff", 13),
 };
+/** What Fiord doesn't draw at all: the parks and lawns of a town, cemeteries and sports grounds. */
+const nightGreen = (from: "landcover" | "landuse", classes: string[]) =>
+  ({
+    id: `tm-green-${from}`,
+    type: "fill",
+    source: "openmaptiles",
+    "source-layer": from,
+    filter: ["match", ["get", "class"], classes, true, false],
+    paint: { "fill-color": NIGHT.grass, "fill-antialias": false },
+  }) as Layer;
+const only = (layer: Layer, rule: unknown[]) =>
+  ({ ...layer, filter: "filter" in layer && layer.filter ? ["all", layer.filter, rule] : rule }) as Layer;
+/** Water lies on top of the green, or a river through a nature reserve is green: Fiord has it the other way round. It also
+ *  draws streams that run in pipes under the streets, and an old town that is protected as if it were a park. */
+function nightAreas(layers: Layer[]): Layer[] {
+  const isWater = (l: Layer) => l.id === "water" || l.id === "waterway";
+  const water = layers
+    .filter(isWater)
+    .reverse() // (the thin line of a river, which is lighter, goes under its surface)
+    .map((l) => only(l, ["!=", ["get", "brunnel"], "tunnel"]));
+  const land = layers
+    .filter((l) => !isWater(l))
+    .map((l) => (/^park/.test(l.id) ? only(l, ["!=", ["get", "class"], "historic"]) : l));
+  const at = land.findIndex((l) => l.id === "park_outline") + 1;
+  const green = [nightGreen("landcover", ["grass"]), nightGreen("landuse", ["cemetery", "pitch", "track"])];
+  return [...land.slice(0, at), ...green, ...water, ...land.slice(at)];
+}
 
 /** The light map: what each kind of layer of Liberty looks like, by its name. The first that fits. Areas and lines: a colour. */
 const LIGHT_AREAS: [RegExp, string][] = [
@@ -211,6 +248,7 @@ function style(dark: boolean, topo: boolean, lang = "en"): StyleSpecification {
   };
   made.layers = made.layers.filter(isDrawn);
   for (const layer of made.layers as Layer[]) changeLayer(layer, dark, name);
+  if (dark) made.layers = nightAreas(made.layers as Layer[]);
   if (topo) made.layers.push(...outdoors(dark, name));
   return made;
 }
