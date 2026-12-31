@@ -53,6 +53,7 @@ const SECONDS = {
   edit: 11,
   pinch: 30,
   motion: 30,
+  desktop: 15,
   admin: 9,
   e2e: 9,
   languages: 45,

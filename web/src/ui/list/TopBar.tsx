@@ -257,6 +257,9 @@ export function TopBar() {
       <div className="bar">
         <button className="sbtn" id="sOpen" {...named(t("Search places"))} aria-keyshortcuts="/" onClick={openSearch}>
           <Icon n="search" sw={2.2} />
+          {/* (these two show on a large screen: styles/desktop.css) */}
+          <span className="say">{t("Search places")}</span>
+          <kbd aria-hidden="true">/</kbd>
         </button>
         <button
           className={`sbtn fbtn${filtersOn ? " on" : ""}`}

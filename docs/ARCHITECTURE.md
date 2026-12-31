@@ -101,10 +101,11 @@ In short; what else was possible, and what each choice costs, is in [DECISIONS.m
 | what is sent live | `worker/routes/live.ts`, `broadcast` in `worker/trip/live-sockets.ts`, `connect` in `web/src/data/live.ts` |
 | edits without a connection | `web/src/data/outbox.ts` and `web/src/data/outbox/`, `web/src/data/send.ts`; [how it works](APP.md#from-an-edit-to-the-server) |
 | the list, its order and filters | `web/src/ui/list/`, `web/src/lib/visible.ts`; the days of the plan: `web/src/lib/days.ts`; what is open now: `web/src/lib/now.ts` |
-| how things move | the times and the curve in `web/src/styles/tokens.css`; `web/src/lib/motion.tsx` (what closes fades as a copy of itself, what makes room), `web/src/map/glide.ts` (the map goes to a place, or jumps on a slow phone) |
+| how things move | the times and the curve in `web/src/styles/tokens.css`; `web/src/lib/motion.tsx` (what closes fades as a copy of itself, what makes room, and beside the map screens that come part by part), `web/src/map/glide.ts` (the map goes to a place, or jumps on a slow phone) |
 | the pins | `web/src/map/usePins.ts` (which and in what order), `web/src/map/pinLayer.ts` (drawing them), `web/src/map/declutter.ts` (close together; places that were searched for keep their full pin), `web/src/map/sprites.ts` (their looks) |
 | the look of the map, or its service | `web/src/map/source.ts`, `web/src/map/provider.ts`, `lib/geo.ts` |
 | colours, spacing, fonts | `web/src/styles/` |
+| larger sizes on a large screen, and what is under a mouse | `web/src/styles/desktop.css`; the panel's widths there are also in `web/src/lib/layout.ts` |
 | a text, a language | `t("…")` where it stands; `translations/` |
 | the home page, making a trip | `web/src/ui/home/` |
 | what strangers and search engines read at `/` | the words `lib/home.ts`; the page `worker/home-page.ts`, `web/src/ui/home/Intro.tsx` |

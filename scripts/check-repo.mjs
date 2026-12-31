@@ -205,6 +205,7 @@ const IMAGES = new Set([
   "docs/shots/join-phone.webp 54e45d6091f2059b60f9d85bea3a6b316d3d2343",
   "docs/shots/list-phone.webp fcdb77c54660442254eab6d77ae413a5469489d1",
   "docs/shots/map-laptop.webp d5d1f43c24dd41c3514942b6abe712e89f4861ce",
+  "docs/shots/map-laptop.webp 7467d9ed320f86bbce7ddcf8c900c7421de2bf48",
   "docs/shots/map-phone-dark.webp 093dbc1ba0c68769e37b5958c3ff20c9ae82b0a2",
   "docs/shots/map-phone.webp 325ee3f1e9f844b301ed517fd2d949f60979792c",
   "docs/shots/place-phone.webp 159e6bbea3153c795f6f5aa3b4f6590db66a21a5",

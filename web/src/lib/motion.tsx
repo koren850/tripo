@@ -2,7 +2,7 @@
 // here, as a copy that nobody can press or hear. Only opacity and position are moved, and nothing waits for it. For who
 // asked the device for less motion, nothing moves.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { still } from "./layout";
+import { isWide, still } from "./layout";
 
 // The same times and curve in the styles: styles/tokens.css (--leave, --state, --move, --ease).
 const LEAVE_MS = 100;
@@ -75,10 +75,81 @@ export function FadesAway({ of }: { of: RefObject<HTMLElement | null> }) {
   return null;
 }
 
+/* ---------- beside the map, with a mouse ---------- */
+/** There a screen comes part by part, and a photo grows out of its small one. A phone has neither: it is slower, and a finger
+ *  is quicker than that. */
+const hasRoom = () => isWide() && matchMedia("(hover: hover) and (pointer: fine)").matches;
+/** Nearly nothing. (Not 0: what doesn't show can't get the focus.) */
+const SEEN = 0.01;
+const TURN_MS = 280;
+/** How much later each part begins, and after how many all others come with the last. */
+const AFTER_MS = 18;
+const TURNS = 10;
+
+/** The parts of this element that are on the screen come one after another; a list in it counts by its cards. but: one that
+ *  comes in its own way. All of it is there at once, and can be pressed. */
+export function comeInTurn(box: HTMLElement, but: Element | null = null) {
+  if (still() || !hasRoom()) return;
+  const parts = [...box.children].flatMap((part) => (part.matches(".list") ? [...part.children] : [part]));
+  let turn = 0;
+  for (const part of parts) {
+    if (but && part.contains(but)) continue;
+    const { top, bottom, height } = part.getBoundingClientRect();
+    if (!height || bottom < 0 || part.hasAttribute("data-gap")) continue;
+    if (top > innerHeight) break;
+    part.animate(
+      [
+        { opacity: SEEN, transform: "translateY(14px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: TURN_MS, delay: Math.min(turn++, TURNS) * AFTER_MS, easing: EASE, fill: "backwards" },
+    );
+  }
+}
+
+/** Where the small photo stood that was pressed, until the next screen is there. */
+let from: DOMRect | null = null;
+/** A press on this small photo opens its place: the large one there grows out of it. */
+export function growFrom(photo: Element | null) {
+  from = photo?.getBoundingClientRect() ?? null;
+}
+/** The large photo begins as the small one, a square of its middle, and opens to its own size. */
+function grow(gallery: HTMLElement, small: DOMRect) {
+  const { left, top, width, height } = gallery.getBoundingClientRect();
+  if (!height || !small.height) return false;
+  const scale = small.height / height;
+  const side = Math.max(0, (width - small.width / scale) / 2);
+  const x = small.left - left - side * scale;
+  gallery.animate(
+    [
+      {
+        transformOrigin: "0 0",
+        transform: `translate(${x}px, ${small.top - top}px) scale(${scale})`,
+        clipPath: `inset(0 ${side}px round ${10 / scale}px)`,
+        zIndex: 4,
+      },
+      { transformOrigin: "0 0", transform: "none", clipPath: "inset(0 0 round 16px)", zIndex: 4 },
+    ],
+    { duration: 380, easing: EASE },
+  );
+  return true;
+}
+
 /** Another screen is shown in these elements: it comes softly. It is there at once, for a finger and for the focus (which
  *  goes only to what shows, so it doesn't start from nothing). */
 export function comeIn(...elements: (HTMLElement | null)[]) {
+  const photo = from;
+  from = null;
   if (still()) return;
+  if (hasRoom()) {
+    const [head, body] = elements;
+    head?.animate([{ opacity: SEEN }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-out" });
+    if (!body) return;
+    const gallery = body.querySelector<HTMLElement>(".gallery");
+    const grows = !!photo && !!gallery && grow(gallery, photo);
+    comeInTurn(body, grows ? gallery : null);
+    return;
+  }
   for (const el of elements)
     el?.animate(
       [

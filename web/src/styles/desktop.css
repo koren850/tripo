@@ -1,0 +1,547 @@
+/* A computer: larger on a large screen, and what a mouse does to things. A phone has nothing of this, so it comes last, and
+   only inside these conditions: a large window for the sizes (a tablet on its side is one too), a mouse for the rest. */
+
+/* ---------- sizes ---------- */
+/* Beside the map the photos of the list are large enough to choose by. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  :root {
+    --thumb: 84px;
+  }
+  .card {
+    grid-template-columns: var(--thumb) minmax(0, 1fr);
+    gap: var(--s-4);
+  }
+  .card :is(.pic, .thumb) {
+    width: var(--thumb);
+    height: var(--thumb);
+  }
+  .card .thumb {
+    border-radius: 10px;
+  }
+  .card .thumb .ci svg {
+    width: 32px;
+    height: 32px;
+  }
+}
+/* A large window gets larger letters, a wider panel and larger buttons, in three steps. The letters are a share of the size
+   that the person has set in the browser. (The panel's widths: panelWidth in lib/layout.ts.) */
+@media (min-width: 1600px) and (min-height: 760px) {
+  :root {
+    --hit: 48px;
+    --thumb: 92px;
+    --panel-gap: 16px;
+    --panel-w: 460px;
+    --s-1: 4px;
+    --s-2: 9px;
+    --s-3: 14px;
+    --s-4: 18px;
+    --s-5: 28px;
+    --r-1: 10px;
+    --r-2: 16px;
+    --r-3: 24px;
+  }
+  html {
+    font-size: 106.25%;
+  }
+  .top {
+    padding: 16px 16px 0;
+  }
+  :is(.sbtn, .iconbtn, .menubtn) {
+    width: var(--hit);
+    height: var(--hit);
+  }
+  .sbox,
+  .bar .chip {
+    height: var(--hit);
+  }
+  .bar .chip {
+    padding-inline: 15px;
+  }
+  :is(.sbtn, .iconbtn) svg {
+    width: 22px;
+    height: 22px;
+  }
+  .btn,
+  .seg button,
+  .sortrow button,
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"]), select) {
+    min-height: var(--hit);
+  }
+  .sheet,
+  .trip-page #root:empty::before {
+    top: calc(var(--hit) + 28px);
+    bottom: 16px;
+  }
+  #app:has(.top.away) .sheet {
+    top: 16px;
+  }
+  /* (it reaches to the edges of the panel: 16px in detail.css) */
+  .actbar {
+    margin-inline: calc(-1 * var(--s-4));
+    padding-inline: var(--s-4);
+  }
+  .actbar .act {
+    min-height: 68px;
+  }
+  .act svg {
+    width: 22px;
+    height: 22px;
+  }
+  .dayrow .chiprow {
+    margin-inline-end: calc(-1 * var(--s-4));
+  }
+  .dayrow .chip {
+    min-width: 56px;
+    min-height: 58px;
+  }
+  .fab {
+    right: 20px;
+  }
+  .zoompair {
+    right: 20px;
+    width: var(--hit);
+    bottom: calc(24px + var(--hit) + 10px);
+  }
+  #app:has(.fab .add) .zoompair {
+    bottom: calc(24px + 2 * var(--hit) + 20px);
+  }
+  .zoompair button {
+    height: var(--hit);
+  }
+  .homepage.wide > * {
+    max-width: 78rem;
+  }
+}
+@media (min-width: 1900px) and (min-height: 860px) {
+  :root {
+    --thumb: 100px;
+    --panel-w: 510px;
+  }
+  html {
+    font-size: 112.5%;
+  }
+}
+@media (min-width: 2300px) and (min-height: 1000px) {
+  :root {
+    --hit: 54px;
+    --thumb: 116px;
+    --panel-gap: 20px;
+    --panel-w: 600px;
+    --s-2: 10px;
+    --s-3: 16px;
+    --s-4: 22px;
+    --s-5: 34px;
+  }
+  html {
+    font-size: 121.875%;
+  }
+  .top {
+    padding: 20px 20px 0;
+  }
+  .sheet,
+  .trip-page #root:empty::before {
+    top: calc(var(--hit) + 36px);
+    bottom: 20px;
+  }
+  #app:has(.top.away) .sheet {
+    top: 20px;
+  }
+  .dayrow .chip {
+    min-width: 66px;
+    min-height: 66px;
+  }
+}
+
+/* ---------- the search, and adding a place, say what they are ---------- */
+.sbtn :is(.say, kbd),
+.iconbtn .say {
+  display: none;
+}
+/* the search is as wide as the panel under it, together with the filters; the categories begin where the map does */
+@media (min-width: 1440px) and (min-height: 700px) {
+  #sOpen:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    width: calc(var(--panel-w) - var(--hit, 44px) - var(--s-2));
+    padding-inline: var(--s-3);
+    color: var(--muted);
+    text-align: start;
+    cursor: text;
+  }
+  .top.searching #sOpen {
+    display: none;
+  }
+  #sOpen .say {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #sOpen kbd {
+    display: grid;
+    place-items: center;
+    min-width: 1.7em;
+    height: 1.7em;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--soft);
+    font: 600 var(--t-12) / 1 var(--f-body);
+  }
+  .fab {
+    align-items: flex-end;
+  }
+  /* (on the right in every language) */
+  html[dir="rtl"] .fab {
+    align-items: flex-start;
+  }
+  .iconbtn.add:not(.overlist) {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    width: auto;
+    padding-inline: var(--s-3) var(--s-4);
+    font-weight: 600;
+  }
+  .iconbtn.add .say {
+    display: block;
+  }
+}
+
+/* ---------- surfaces ---------- */
+@media (min-width: 744px) and (hover: hover) and (pointer: fine) {
+  /* shadows of two layers: a close one that draws the edge, and a wide soft one */
+  :root {
+    --shadow-low: 0 1px 2px rgba(11, 40, 44, 0.1), 0 4px 14px -4px rgba(11, 40, 44, 0.18);
+    --shadow: 0 2px 6px rgba(11, 40, 44, 0.08), 0 18px 48px -12px rgba(11, 40, 44, 0.3);
+    --lift: 0 2px 4px rgba(11, 40, 44, 0.06), 0 14px 28px -10px rgba(11, 40, 44, 0.28);
+    --glow: 0 8px 20px -8px var(--accent);
+    --glide: 220ms;
+    --hot: #0a5a62; /* the main colour under the mouse */
+    --edge: color-mix(in srgb, var(--accent) 45%, var(--line));
+  }
+  /* (as in tokens.css: the phone's setting, and a forced theme) */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
+      --lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 28px -10px rgba(0, 0, 0, 0.7);
+      --hot: #7ad6de;
+    }
+  }
+  :root[data-theme="dark"] {
+    --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+    --shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
+    --lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 28px -10px rgba(0, 0, 0, 0.7);
+    --hot: #7ad6de;
+  }
+  :is(.sheet, .homepage) .scroll,
+  .scroll,
+  .homepage {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
+  }
+
+  /* ---------- under the mouse ---------- */
+  /* What can be pressed answers softly: it takes a little colour, and what stands on its own also rises. Coming is slower
+     than being pressed (base.css), and nothing around it moves. */
+  :is(
+    .btn,
+    .act,
+    .chip,
+    .sbtn,
+    .iconbtn,
+    .menubtn,
+    .chipmore,
+    .offbtn,
+    .further,
+    .daystay,
+    .meetrow,
+    .tag,
+    .zoompair button,
+    .seg button,
+    .sortrow button,
+    .linkbtn,
+    .addphoto,
+    .editbtn,
+    .tmore
+  ) {
+    transition:
+      scale var(--press),
+      translate var(--glide) var(--ease),
+      background-color var(--state),
+      border-color var(--state),
+      box-shadow var(--glide),
+      color var(--state);
+  }
+  .btn:where(:hover:not(:disabled, [aria-disabled="true"], :active)),
+  .act:hover:not(:active) {
+    border-color: var(--edge);
+    background: var(--soft);
+    box-shadow: var(--shadow-low);
+    translate: 0 -1px;
+  }
+  .act.on:hover:not(:active) {
+    background: var(--tint);
+    box-shadow:
+      inset 0 0 0 1px var(--accent),
+      var(--shadow-low);
+  }
+  :is(.btn.primary, .act.primary, .iconbtn.add):hover:not(:disabled, [aria-disabled="true"], :active) {
+    border-color: var(--hot);
+    background: var(--hot);
+    box-shadow: var(--glow);
+    filter: none;
+    translate: 0 -1px;
+  }
+  /* the categories: each in its own colour */
+  .chip:hover:not([aria-pressed="true"], .pill, :active) {
+    background: color-mix(in srgb, var(--cc, var(--accent)) 13%, var(--panel));
+  }
+  .bar .chip:hover {
+    box-shadow: var(--shadow-low);
+    translate: 0 -1px;
+  }
+  .chip i {
+    transition: scale var(--glide) var(--ease);
+  }
+  .chip:hover i {
+    scale: 1.35;
+  }
+  :is(.chip[aria-pressed="true"], .chip.pill, .fbtn.on):hover:not(:active) {
+    filter: none;
+    box-shadow: 0 6px 16px -6px var(--cc, var(--ink));
+  }
+  .dayrow .chip:hover:not([aria-pressed="true"], :active) {
+    background: var(--tint);
+    color: var(--ink);
+  }
+  :is(.sortrow button, .seg button):hover:not([aria-checked="true"], [aria-pressed="true"], :active) {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--ink);
+  }
+  :is(.menubtn, .chipmore, .tmore):hover:not(:active) {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  :is(.sbtn, .iconbtn:not(.add), .offbtn, .further):hover {
+    border-color: var(--edge);
+  }
+  #sOpen:hover:not(:active) {
+    background: var(--panel);
+    box-shadow: var(--lift);
+  }
+  .daystay:hover {
+    background: var(--tint);
+  }
+  .meetrow:hover {
+    background: color-mix(in srgb, var(--yellow) 24%, var(--panel));
+  }
+  .tag:hover:not(:active) {
+    border-color: var(--edge);
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .addphoto:hover {
+    border-color: var(--accent);
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .linkbtn:hover {
+    color: var(--ink);
+  }
+  /* the icons move the way that the press leads */
+  :is(.back, .iconbtn.add, .menubtn, .tripmenu .menu, .editbtn) svg {
+    transition:
+      translate var(--glide) var(--ease),
+      rotate var(--glide) var(--ease);
+  }
+  .back {
+    transition: color var(--state);
+  }
+  .back:hover {
+    color: var(--ink);
+  }
+  .back:hover svg {
+    translate: -3px;
+  }
+  html[dir="rtl"] .back:hover svg {
+    translate: 3px;
+  }
+  .iconbtn.add:hover svg {
+    rotate: 90deg;
+  }
+  .tripmenu .menu :is(button, a) {
+    transition: background-color var(--state);
+  }
+  .tripmenu .menu :is(button, a):hover svg {
+    translate: 2px;
+  }
+  html[dir="rtl"] .tripmenu .menu :is(button, a):hover svg {
+    translate: -2px;
+  }
+
+  /* the cards of places: the photo comes closer, the card rises */
+  .card {
+    transition:
+      scale var(--press),
+      translate var(--glide) var(--ease),
+      background-color var(--state),
+      border-color var(--state),
+      box-shadow var(--glide);
+  }
+  .card .thumb.ph {
+    overflow: hidden;
+  }
+  .card img.thumb {
+    clip-path: inset(0 round 10px);
+    transition: scale 400ms var(--ease);
+  }
+  .card:hover,
+  .card.pointed {
+    border-color: var(--edge);
+    box-shadow: var(--lift);
+    translate: 0 -2px;
+  }
+  .card:hover img.thumb,
+  .card.pointed img.thumb {
+    scale: 1.05;
+  }
+  .card h3 {
+    transition: color var(--state);
+  }
+  .card:hover h3 {
+    color: var(--accent);
+  }
+
+  /* the photos of an open place */
+  .gpic {
+    overflow: hidden;
+  }
+  .gpic img {
+    transition: scale 600ms var(--ease);
+  }
+  .gpic:hover img {
+    scale: 1.03;
+  }
+  :is(.gnav, .gadd) {
+    transition:
+      background-color var(--state),
+      opacity var(--state),
+      scale var(--glide) var(--ease);
+  }
+  :is(.gnav, .gadd):hover:not([aria-disabled="true"]) {
+    scale: 1.08;
+  }
+
+  /* fields: the ring grows softly */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) {
+    transition:
+      border-color var(--state),
+      box-shadow var(--state),
+      background-color var(--state);
+  }
+  :is(.form, .step, .dest, .notebox, .cform) :is(input:not([type="checkbox"], [type="radio"]), textarea, select):hover {
+    border-color: var(--accent);
+  }
+  .form .catpick input:hover:not(:checked) {
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 9%, transparent);
+  }
+
+  /* trips and the admin's pages */
+  .tcard > a {
+    transition:
+      box-shadow var(--glide),
+      transform var(--glide) var(--ease);
+  }
+  .tcard > a:hover {
+    box-shadow: var(--lift);
+    transform: translateY(-4px);
+  }
+  .tcard .scene {
+    transition: scale 600ms var(--ease);
+  }
+  .tcard > a:hover .scene {
+    scale: 1.04;
+  }
+  .tcard .tbody {
+    background: var(--panel); /* (over the picture that comes closer) */
+  }
+  .style {
+    transition:
+      box-shadow var(--glide),
+      translate var(--glide) var(--ease);
+  }
+  .style:hover {
+    translate: 0 -2px;
+  }
+  .style:hover:not(.on) {
+    box-shadow:
+      0 0 0 1px var(--edge),
+      var(--lift);
+  }
+  .tlines.panel .tline {
+    transition: background-color var(--state);
+  }
+  .tline > a b {
+    transition: color var(--state);
+  }
+  .tline > a:hover b {
+    color: var(--accent);
+  }
+
+  /* what opens over the page grows out of where it was asked for */
+  .tripmenu .menu {
+    transform-origin: top right;
+    animation: grows var(--glide) var(--ease);
+  }
+  html[dir="rtl"] .tripmenu .menu {
+    transform-origin: top left;
+  }
+  .pdialog[open] {
+    animation: grows var(--glide) var(--ease);
+  }
+  @keyframes grows {
+    from {
+      opacity: 0;
+      scale: 0.96;
+      translate: 0 -4px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn, .act, .chip, .card, .iconbtn, .style, .card img, .gpic img, .scene, svg, .gnav, .gadd, .chip i):hover,
+  :is(.card, .tcard > a):hover :is(img, .scene),
+  :is(.back, .iconbtn, .menu button, .menu a, .chip):hover :is(svg, i),
+  .card.pointed,
+  .card.pointed img {
+    scale: none !important;
+    translate: none !important;
+    rotate: none !important;
+  }
+}
+
+/* The page of the trips: a little colour behind it, on a screen that is mostly page. (Not where a bar with the page's plain
+   ground stands on it.) */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .homepage:not(:has(.adminnav, .stickygo)) {
+    background:
+      radial-gradient(70rem 32rem at 50% -14rem, var(--tint), transparent) no-repeat,
+      var(--bg);
+  }
+  .homebar {
+    padding-block: var(--s-4);
+  }
+  .homepage > .step {
+    margin-top: 5vh;
+  }
+}
+/* The photo of an open place comes first beside the map (DetailView.tsx), close under the heading. */
+@media (min-width: 744px) {
+  .scroll > .photos:first-child {
+    margin-top: 0;
+  }
+}

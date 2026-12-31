@@ -4,14 +4,15 @@
 // at once, where they were.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cardToFocus } from "../../lib/focus";
+import { comeInTurn } from "../../lib/motion";
 import type { Row } from "../../lib/visible";
 
 /** Cards in a portion: on a phone about two screens. */
 const SIZE = 16;
 /** So many portions at a time while the phone has nothing else to do. */
 const AHEAD = 2;
-/** Between two cards, in pixels (--s-2, the gap of .list). */
-const BETWEEN = 8;
+/** Between two cards, in pixels: --s-2, the gap of .list, which a large screen has larger (styles/desktop.css). */
+const between = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--s-2")) || 8;
 /** The height of a card before one has been measured. */
 const CARD = 98;
 
@@ -45,6 +46,7 @@ export function Cards({
   card: (row: Row) => ReactNode;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const [BETWEEN] = useState(between);
   const first = (): { asked: string; drawn: Set<number> } => {
     const before = left.get(name);
     const drawn = new Set(before?.asked === asked ? before.near : [0]);
@@ -111,6 +113,13 @@ export function Cards({
   lookNow.current = look;
   const whole = drawn.size >= count;
   useLayoutEffect(() => lookNow.current(), [now, rows]);
+  // Another question: the cards of the new list come one after another. (Not at each letter that is typed.)
+  const shown = useRef(asked);
+  useLayoutEffect(() => {
+    if (shown.current === asked) return;
+    shown.current = asked;
+    if (list.current && !document.activeElement?.matches("input")) comeInTurn(list.current);
+  }, [asked]);
   useEffect(() => {
     let frame = 0;
     const soon = () => {

@@ -61,6 +61,8 @@ export function Fab() {
           onClick={() => useApp.getState().openForm(null)}
         >
           <Icon n="plus" />
+          {/* (on a large screen: styles/desktop.css) */}
+          <span className="say">{t("Add a place")}</span>
         </button>
       )}
     </div>

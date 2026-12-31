@@ -35,7 +35,7 @@ import { Actions, WhoWants, WhoWas, Wish } from "./Actions";
 import { BookingInDoubt } from "./BookingInDoubt";
 import { BackBtn } from "./BackBtn";
 import { Comments } from "./Comments";
-import { Gallery } from "./Gallery";
+import { Gallery, hasPhoto } from "./Gallery";
 import { ClosedThatDay, PlanDay } from "./PlanDay";
 import { Names } from "./Names";
 import { Notes } from "./Notes";
@@ -118,6 +118,7 @@ export function DetailBody() {
   useRoster();
   // The distance line names where it starts ("5 min walk from our Airbnb", or "from you").
   const from = useFrom();
+  const wide = useWide();
   if (!p)
     return (
       <div className="empty">
@@ -132,8 +133,12 @@ export function DetailBody() {
   const suits = group ? namesOf(forWho(p)) : [];
   const day = isDate(p.day) ? p.day : "";
   const planned = [day && longDay(day), p.time].filter(Boolean).join(", ");
+  const gallery = <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />;
+  // Beside the map there is room for the photo first. In the drawer of a phone what to do with the place comes before it.
+  const photoFirst = wide && hasPhoto(p);
   return (
     <>
+      {photoFirst && gallery}
       <h2 className={`dtitle${name.length > 60 ? " long" : ""}`}>{name}</h2>
       {field(p, "short") && <p className="dshort">{field(p, "short")}</p>}
       <div className="meta what">
@@ -181,7 +186,7 @@ export function DetailBody() {
           )}
         </div>
       )}
-      <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
+      {!photoFirst && gallery}
       <Address p={p} />
       {group && canEdit && (
         <div className="row under">

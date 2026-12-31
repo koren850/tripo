@@ -1,6 +1,7 @@
 // One place in the list: its photo, name, one line about it, where and how far, and at most one status.
-import { memo } from "react";
+import { memo, type MouseEvent } from "react";
 import { useApp } from "../../data/store";
+import { growFrom } from "../../lib/motion";
 import { picksName } from "../../lib/picks";
 import { matchedTags, type Query } from "../../lib/search";
 import { hoursNow, isOpenNow, useNow } from "../../lib/now";
@@ -68,8 +69,12 @@ export const Card = memo(function Card({
       <Icon n="comment" size={14} /> {said}
     </span>
   );
+  const open = (e: MouseEvent<HTMLElement>) => {
+    growFrom(e.currentTarget.querySelector("img.thumb"));
+    useApp.getState().openDetail(id);
+  };
   return (
-    <button className={`card${p.done ? " done" : ""}`} data-id={id} onClick={() => useApp.getState().openDetail(id)}>
+    <button className={`card${p.done ? " done" : ""}`} data-id={id} onClick={open}>
       <span className="pic">
         <Photo p={p} cls="thumb" small />
         {p.must && (
