@@ -43,9 +43,8 @@ function panelWidth() {
  *  it is in the page: what the styles say. */
 export function panelEnd() {
   const panel = typeof document === "undefined" ? null : document.getElementById("sheet");
-  if (panel) return panel.getBoundingClientRect().right;
   const [gap, width] = panelWidth();
-  return gap + width;
+  return panel?.getBoundingClientRect().right || gap + width;
 }
 
 /** What lies over the edges of the map, in pixels: the chips, the buttons, and the list (the drawer half open, whatever it
