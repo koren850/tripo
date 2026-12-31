@@ -2,7 +2,8 @@
 // own object knows (worker/trip/numbers.ts); the Registry keeps its last answer, so that the overview of hundreds of trips
 // is one request, and a trip that can't be reached is still shown as it was. AT_ONCE trips are asked in one request; the page
 // asks again while others wait.
-//   GET api/host/overview   {trips: {<id>: Numbers and `at`, `failed`}, waiting, passkeys, devices}
+//   GET api/host/overview?since   {trips: {<id>: Numbers and `at`, `failed`}, waiting, now, passkeys, devices}: all trips, or
+//                                 those that were asked since that moment (`now` of the answer before)
 //   GET api/trips/:id       {trip, addresses, numbers, people}
 import type { DB } from "../../lib/schema.ts";
 import type { HostRoutes } from "./handle.ts";
@@ -14,7 +15,7 @@ import { lookOf } from "../trip/numbers.ts";
 import { AT_ONCE, soon } from "./ask.ts";
 import { HOST_ACCOUNT } from "./passkeys.ts";
 
-const FRESH_MS = 3 * 60_000; // a trip's numbers are used this long before it is asked again
+export const FRESH_MS = 3 * 60_000; // a trip's numbers are used this long before it is asked again
 
 /** How all trips look, as far as they have told it, by id. */
 export const looks = (db: DB) =>
@@ -30,16 +31,18 @@ export const askAgain = (db: DB, id: string) =>
 
 /** For the host, with a checked passkey. */
 export const routes: HostRoutes = {
-  "GET api/host/overview": async (_req, { registry, db, now, currentSession }) => {
+  "GET api/host/overview": async (req, { registry, db, now, currentSession }) => {
     const waiting = await refreshNumbers(registry, now);
     if (!currentSession()?.passkey_at) return refuse("unauthorized"); // signed out while the trips answered
-    const rows = db.all("SELECT id, numbers, numbers_at FROM trips WHERE numbers_at IS NOT NULL");
+    const since = Number(new URL(req.url).searchParams.get("since")) || 0;
+    const rows = db.all("SELECT id, numbers, numbers_at FROM trips WHERE numbers_at >= ?", since);
     const count = (sql: string) => Number((db.all(sql)[0] as any).n);
     return answer({
       trips: Object.fromEntries(
         rows.map((row) => [row.id, { ...JSON.parse(String(row.numbers)), at: row.numbers_at }]),
       ),
       waiting,
+      now,
       passkeys: passkeysOf(db, HOST_ACCOUNT.id).length,
       devices: count("SELECT COUNT(*) n FROM sessions WHERE revoked_at IS NULL AND enroll = 0"),
     });

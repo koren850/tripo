@@ -7,7 +7,7 @@ import type { Doc } from "./copy";
 import { signedOut, tripDeleted } from "./end";
 import { api, local } from "./here";
 import { memory } from "./memory";
-import { publishSoon } from "./publish";
+import { publishLive } from "./publish";
 import { flush } from "./send";
 import { useApp } from "./store";
 import { apply, persist, refresh, stale, whoAmI } from "./sync";
@@ -145,6 +145,7 @@ const HANDLERS: { [T in LiveMessage["type"]]: (message: Of<T>) => void } = {
   status: onStatus,
   epoch: onEpoch,
   people: onPeople,
+  joined: onJoined,
   doc: onDoc,
   signedout: () => {
     signedOut();
@@ -217,6 +218,14 @@ function onPeople() {
   useApp.setState((s) => ({ peopleTick: s.peopleTick + 1 }));
   refresh();
 }
+/** Someone new came in: from now on what they mark shows with their name, without asking the server. */
+function onJoined({ person }: Of<"joined">) {
+  const { roster } = useApp.getState();
+  if (!roster.length || roster.some((p) => p.id === person.id)) return; // (without a roster the first catch-up brings it)
+  useApp.setState({ roster: [...roster, person] });
+  persist();
+  publishLive();
+}
 /** A document was changed, by anyone. */
 function onDoc(message: Of<"doc">) {
   if (!memory.epoch) {
@@ -231,7 +240,7 @@ function onDoc(message: Of<"doc">) {
   else if (seq > memory.seq) refresh(); // gap: fetch what we missed (seq advances when that completes)
   if (!fresh) return;
   persist();
-  publishSoon();
+  publishLive();
   useApp.setState({ lastSync: Date.now() });
   useApp.getState().onRemote({ ...message, data: data as Place | null });
   meetStrangers(doc);
@@ -245,12 +254,14 @@ function peopleNamedIn({ col, id, data }: Doc): string[] {
   return [];
 }
 const met = new Set<string>(); // strangers whose names were asked for already
-/** People named in a document that this phone hasn't heard of yet (they joined just now): their names come with a catch-up. */
+/** Every phone finds a stranger at the same moment, so in a large group they don't all ask at once: the wait, for each person. */
+const SPREAD = 20;
+/** People named in a document that this phone hasn't heard of (it was away when they joined): their names come with a catch-up. */
 function meetStrangers(doc: Doc) {
   if (doc.deleted) return;
   const known = new Set(useApp.getState().roster.map((p) => p.id));
   const strangers = peopleNamedIn(doc).filter((id) => !known.has(id) && !met.has(id));
   if (!strangers.length) return;
   for (const id of strangers) met.add(id);
-  refresh();
+  window.setTimeout(refresh, Math.random() * SPREAD * known.size);
 }

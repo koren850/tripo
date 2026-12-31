@@ -11,7 +11,8 @@ export type Fixed = Round & { at: L.LatLng; dy: number; label?: number; far?: Ro
 /** far: the same when zoomed out (FAR_BELOW), where it is drawn smaller. */
 type Round = { r: number; labelY?: number };
 
-/** The pins and the fixed things are replaced as a whole, never changed: pinLayer.ts compares the lists themselves. */
+/** The pins and the fixed things are replaced as a whole when anything about how they are drawn changes: pinLayer.ts compares
+ *  the lists themselves. */
 export type MapParts = {
   map: L.Map; // there from the first effect on (useLeafletMap.ts), like pinLayer
   pinLayer: PinLayer;

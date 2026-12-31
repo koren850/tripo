@@ -128,7 +128,7 @@ Someone marks a place as done. The app sends `PATCH /t/<id>/api/doc/places/<plac
 4. `write()` in `worker/trip/store.ts` checks and saves the change, with a row in the history.
 5. The handler sends the change to all other open phones (`broadcast`), and answers.
 6. On another phone `onDoc` (`web/src/data/live.ts`) puts the document among the others, saves the phone's copy and has
-   the screens drawn again (`publishSoon`).
+   the screens drawn again (`publishLive`: a few times a second at most, however many changes come).
 
 What happens on the first phone before the request, also without a connection: [from an edit to the
 server](APP.md#from-an-edit-to-the-server).

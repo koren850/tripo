@@ -37,7 +37,7 @@ export function Fab() {
   const [asked, setAsked] = useState(false); // (not when it goes on by itself since the last time)
   const said = { off: "", wait: t("Finding you…"), on: t("Nearest to you first") }[loc];
   return (
-    <div className="fab">
+    <div className="fab" id="fab">
       <button
         className={`iconbtn loc ${loc}`}
         id="locBtn"

@@ -1,6 +1,7 @@
 // Stays: where each person sleeps (category "stay"), and the trip's days in words. Everyone's own stay is their home on the
 // map, and with dates it moves with them.
 import { t, tk, names, locale } from "../i18n";
+import { dateFormat } from "./dateFormat";
 import { STAY_TYPES } from "../../../lib/shared.ts";
 import { own } from "./own";
 import type { Place } from "./places";
@@ -37,7 +38,9 @@ export const niceDate = (day?: string) => {
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || "");
   if (!parts) return day || "";
   const [, year, month, date] = parts.map(Number);
-  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long" }).format(new Date(year, month - 1, date));
+  return dateFormat(locale(), { day: "numeric", month: "long", timeZone: "UTC" }).format(
+    Date.UTC(year, month - 1, date),
+  );
 };
 /** A stay's dates in words: "30 November – 2 December". */
 export const stayDates = (p: Place) => {
@@ -47,9 +50,7 @@ export const stayDates = (p: Place) => {
 /** When a place is planned, short: "Mon, 12 April, 20:30". "": it isn't. */
 export const plannedFor = (p: Pick<Place, "day" | "time">) => {
   const format = { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" } as const;
-  const day = DAY.test(p.day || "")
-    ? new Intl.DateTimeFormat(locale(), format).format(new Date(`${p.day}T00:00:00Z`))
-    : "";
+  const day = DAY.test(p.day || "") ? dateFormat(locale(), format).format(new Date(`${p.day}T00:00:00Z`)) : "";
   return [day, p.time].filter(Boolean).join(", ");
 };
 

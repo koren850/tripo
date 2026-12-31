@@ -77,8 +77,8 @@ export const PLACE_FIELDS: Record<string, FieldSpec> = {
   why: text(1000, "one sentence: why it fits this group"),
   whyFrom: text(500, "where it was found"),
   tags: list(text(40), 40, "keywords, for the search and the quick filters"),
-  for: list(PERSON, 60, "who it suits best"),
-  guests: list(PERSON, 60, "of a stay: who sleeps there"),
+  for: list(PERSON, 200, "who it suits best"),
+  guests: list(PERSON, 200, "of a stay: who sleeps there"),
   veg: oneOf(
     ["great", "ok", "limited", "no"],
     "how good it is for vegetarians (great: mostly vegetarian; ok: real mains)",

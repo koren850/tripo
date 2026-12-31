@@ -55,7 +55,7 @@ await p.addInitScript(() => {
 await cdp.send("Performance.enable", { timeDomain: "threadTicks" });
 const metrics = async () =>
   Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
-const ms = (s) => Math.round(s * 1000 * SLOW);
+const ms = (s) => Math.round(s * 1000);
 /** What the main thread does during fn. */
 async function work(name, fn, per = 1) {
   await p.evaluate(() => {

@@ -20,14 +20,17 @@ import {
   renewAssistant,
   restorePerson,
 } from "../trip/people.ts";
-import { signOutPerson } from "../trip/sessions.ts";
+import { introduce, signOutPerson } from "../trip/sessions.ts";
 
 /** Who changes whom, and when: what most functions of worker/trip/ take. */
 const about = (ctx: Ctx) => ({ by: ctx.actor, now: ctx.now, id: ctx.params.id });
 
 /** Add a person with an invitation, or an assistant with a connector token. */
-const add: Parameters<typeof ownerRoute>[0]["change"] = ({ db, actor: by, now }, { body, token, hash, req }) =>
-  db.tx(() => {
+const add: Parameters<typeof ownerRoute>[0]["change"] = (
+  { db, actor: by, now, broadcast },
+  { body, token, hash, req },
+) => {
+  const added = db.tx(() => {
     const isAssistant = body.role === "assistant";
     const wrongDays = isAssistant ? null : badDays(body.days); // before anyone is added
     if (wrongDays) return wrongDays;
@@ -47,6 +50,9 @@ const add: Parameters<typeof ownerRoute>[0]["change"] = ({ db, actor: by, now },
     const invite = makeInvite(db, { by, now, tokenHash: hash, person: id, days: body.days });
     return "error" in invite ? invite : { person, join: joinUrl(req, token), expires_at: invite.expires_at };
   });
+  if ("join" in added) introduce(broadcast, added.person);
+  return added;
+};
 
 export const routes: Routes = {
   "GET people": (_req: Request, { db, actor, now }: Ctx) => answer(listPeople(db, actor.role === "owner", now)),

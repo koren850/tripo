@@ -4,7 +4,7 @@ import type { Failure } from "./types.ts";
 
 /** Every size, number and time that is limited, for the Worker, the app and the scripts. */
 export const LIMITS = {
-  tripBytes: 250 * 1024 * 1024, // photos, history and documents together (507 quota)
+  tripBytes: 750 * 1024 * 1024, // photos, history and documents together (507 quota). Cloudflare: 1 GB in one object on the free plan
   versions: [10, 3], // of each document, the newest that stay when a full trip drops old ones: at first, and at least
   docChars: 200_000, // one document as JSON, in characters (413)
   requestBytes: 250_000, // one doc request body (413)
