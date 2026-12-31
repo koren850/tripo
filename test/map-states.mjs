@@ -524,7 +524,7 @@ const ground = () =>
   );
 ok(
   "a map that lost its context is drawn the way the phone looks by now",
-  await until(async () => (await ground()) === "#1d2d32", 5000),
+  await until(async () => (await ground()) === "#24292b", 5000),
   String(await ground()),
 );
 await W.ctx.close();

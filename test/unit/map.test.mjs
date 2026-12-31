@@ -141,6 +141,33 @@ test("dark: every label can be read on the ground", () => {
     assert.ok(contrast(l.paint["text-color"], l.paint["text-halo-color"]) >= 4.5, `${l.id} on its halo`);
   }
 });
+test("dark: water is blue, parks are green, the ground is grey, and streets stand out", () => {
+  const { layers } = SOURCE.style(true, false, "en");
+  const at = (id) => layers.findIndex((l) => l.id === id);
+  const color = (id) => layers[at(id)].paint["fill-color"] ?? layers[at(id)].paint["line-color"];
+  const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(GROUND.dark);
+  assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 8, "the ground has no colour");
+  const greens = ["landcover_wood", "tm-green-landcover", "tm-green-landuse"];
+  for (const id of ["water", "waterway"]) {
+    const c = rgb(color(id));
+    assert.ok(c[2] >= c[1] + 30 && c[1] > c[0], `${id}: ${c}`);
+  }
+  for (const id of greens) {
+    const c = rgb(color(id));
+    assert.ok(c[1] >= c[0] + 30 && c[1] >= c[2] + 15, `${id}: ${c}`);
+  }
+  // a river through a reserve stays blue
+  for (const id of ["park", ...greens]) assert.ok(at(id) >= 0 && at(id) < at("water"), id);
+  // the larger a street, the lighter
+  const streets = ["highway_minor", "highway_major_inner", "highway_motorway_inner"].map((id) =>
+    contrast(color(id), GROUND.dark),
+  );
+  assert.ok(streets[0] >= 1.9 && streets[1] > streets[0] + 1 && streets[2] > streets[1] + 1, String(streets));
+  for (const l of layers.filter((l) => l.type === "symbol" && l.id !== "place_continent"))
+    for (const id of ["water", ...greens])
+      assert.ok(contrast(l.paint["text-color"], color(id)) >= 4.5, `${l.id} on ${id}`);
+});
 test("light: the map is quiet, and every label can be read on the ground", () => {
   const { layers } = SOURCE.style(false, true, "en");
   assert.equal(layers.find((l) => l.id === "background").paint["background-color"], GROUND.light);
