@@ -102,7 +102,7 @@
     --base: #ffd500;
     --base-ink: #0d0d0d;
     --base-ring: #0d0d0d;
-    --ground: #1d2d32;
+    --ground: #24292b;
     --c-stay: #eef5f5;
     --dot-lift: rgba(255, 255, 255, 0.25);
     --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
@@ -132,7 +132,7 @@
   --base: #ffd500;
   --base-ink: #0d0d0d;
   --base-ring: #0d0d0d;
-  --ground: #1d2d32;
+  --ground: #24292b;
   --c-stay: #eef5f5;
   --dot-lift: rgba(255, 255, 255, 0.25);
   --shadow-low: 0 1px 8px rgba(0, 0, 0, 0.4);
