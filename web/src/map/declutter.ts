@@ -18,10 +18,10 @@ export const dotRadius = (size: number) => (size > 24 ? 6 : 4.75);
 /** From a finger's middle to the edge of what it may still hit: every pin and dot can be hit within 44 px. */
 export const REACH = 22;
 
-/** In radians: turning by this much each time spreads any number of dots evenly around one spot. */
+/** In radians: turning by this much each time spreads any number of pins evenly around one spot. */
 const GOLDEN_ANGLE = 2.39996;
-/** Out of a round thing that covers it, to its edge: nothing disappears under a pin or a house. i: which mark it is, so that
- *  several at one address go to different sides. */
+/** A pin out of a round thing that covers it, to its edge. i: which mark it is, so that several at one address go to
+ *  different sides. */
 function pushOut(m: Mark, c: { x: number; y: number; r: number }, i: number) {
   const dx = m.x - c.x;
   const dy = m.y - c.y;
@@ -46,37 +46,111 @@ function gapTo(t: Taken, x: number, y: number) {
   return Math.hypot(x - Math.max(t.x0, Math.min(x, t.x1)), y - Math.max(t.y0, Math.min(y, t.y1)));
 }
 
-/** The squares of the grid, in pixels: wider than two pins that touch, so only neighbours have to be compared. */
-const CELL = 36;
-/** The full pins, by where they are: 1,000 places take about a millisecond. */
-function pinGrid() {
+/** The squares of the grids, in pixels: wider than two pins, or two dots, that touch, so only neighbours have to be compared. */
+const PIN_CELL = 36;
+const DOT_CELL = 14;
+/** Pins or dots, by where they are: 1,000 places take a few milliseconds. */
+function markGrid(cell: number) {
   const cells = new Map<number, Mark[]>();
-  const cellOf = (n: number) => Math.floor(n / CELL);
-  const key = (cx: number, cy: number) => cx * 4_194_304 + cy; // (the whole world at zoom 19 is 2^22 cells)
+  const cellOf = (n: number) => Math.floor(n / cell);
+  const key = (cx: number, cy: number) => cx * 16_777_216 + cy; // (the whole world at zoom 19 is 2^27 pixels: fewer than 2^24 cells)
   return {
-    add(pin: Mark) {
-      const k = key(cellOf(pin.x), cellOf(pin.y));
+    add(mark: Mark) {
+      const k = key(cellOf(mark.x), cellOf(mark.y));
       const there = cells.get(k);
-      if (there) there.push(pin);
-      else cells.set(k, [pin]);
+      if (there) there.push(mark);
+      else cells.set(k, [mark]);
     },
-    /** Those around a point. */
-    *near(x: number, y: number) {
-      for (let cx = cellOf(x) - 1; cx <= cellOf(x) + 1; cx++)
-        for (let cy = cellOf(y) - 1; cy <= cellOf(y) + 1; cy++) yield* cells.get(key(cx, cy)) ?? [];
+    /** Whether this is so for one of those around a point. */
+    some(x: number, y: number, is: (mark: Mark) => boolean) {
+      const [x0, y0] = [cellOf(x), cellOf(y)];
+      for (let cx = x0 - 1; cx <= x0 + 1; cx++)
+        for (let cy = y0 - 1; cy <= y0 + 1; cy++) if (cells.get(key(cx, cy))?.some(is)) return true;
+      return false;
     },
   };
+}
+
+type Round = { x: number; y: number; r: number };
+/** Between a dot and what it was moved away from, in pixels: they are seen, and hit, as two. */
+const GAP = 3;
+/** Around what covers a dot, the spots to try for it: so many to a circle, and so many circles. */
+const TURNS = 24;
+const CIRCLES = 2;
+/** The tip of a pin, which reaches out of the round head below it. Of the head's radius: how far down, and how thick. */
+const TIP = { down: 1.1, r: 0.25 };
+const far = (a: Round, b: Round, gap: number) => Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r + gap;
+/** Whether a dot is clear of a pin, of its head and of its tip. */
+const clearOfPin = (dot: Round, { x, y, r }: Round, gap: number) =>
+  far(dot, { x, y, r }, gap) && far(dot, { x, y: y + r * TIP.down, r: r * TIP.r }, gap);
+
+/** Moves the dots that can't be told from something else to where they can: beside the pin or house that covers them, or
+ *  beside the other dot on the same spot. Each goes to the free place nearest to its own, so several at one address stand
+ *  around their pin. A crowd of dots that only touch stays as it is: zooming in parts those. */
+function partDots(dots: Mark[], pins: ReturnType<typeof markGrid>, taken: Taken[]) {
+  const rounds = taken.filter((t) => "r" in t);
+  const names = taken.filter((t) => !("r" in t));
+  const placed = markGrid(DOT_CELL);
+  /** Pins, houses and dots with no room left around them: in a crowd nothing more is looked for there. */
+  const full = new Set<Round>();
+  /** What covers a dot, if anything does: a house (they lie on top), else a pin, else another dot. */
+  const covers = (dot: Mark): Round | undefined => {
+    let by: Round | undefined = rounds.find((t) => !far(dot, t, 0));
+    const isIt = (other: Mark, covered: boolean) => {
+      if (covered) by = other;
+      return covered;
+    };
+    if (!by) pins.some(dot.x, dot.y, (pin) => isIt(pin, !clearOfPin(dot, pin, 0)));
+    if (!by) placed.some(dot.x, dot.y, (other) => isIt(other, Math.hypot(other.x - dot.x, other.y - dot.y) < dot.r));
+    return by;
+  };
+  const free = (dot: Round) =>
+    !pins.some(dot.x, dot.y, (pin) => !clearOfPin(dot, pin, 1)) &&
+    rounds.every((t) => far(dot, t, 1)) &&
+    names.every((t) => gapTo(t, dot.x, dot.y) >= dot.r);
+  const alone = (dot: Round) => !placed.some(dot.x, dot.y, (other) => !far(dot, other, 1));
+  const move = (dot: Mark, by: Round) => {
+    const dx = dot.x - by.x;
+    const dy = dot.y - by.y;
+    const start = Math.hypot(dx, dy) < 0.5 ? 0 : Math.atan2(dy, dx);
+    let second: Round | undefined; // free of pins and houses, but on another dot
+    const circles = full.has(by) ? 1 : CIRCLES;
+    for (let circle = 0; circle < circles; circle++) {
+      const r = by.r + dot.r + GAP + circle * (2 * dot.r + GAP);
+      for (let n = 0; n < TURNS; n++) {
+        const turn = (n % 2 ? -1 : 1) * Math.ceil(n / 2); // to one side, to the other, and further each time
+        const angle = start + (turn * 2 * Math.PI) / TURNS;
+        const spot = { x: by.x + Math.cos(angle) * r, y: by.y + Math.sin(angle) * r, r: dot.r };
+        if (!free(spot)) continue;
+        if (full.has(by) || alone(spot)) return spot;
+        second ??= spot;
+      }
+    }
+    full.add(by);
+    return second;
+  };
+  const covered = dots.filter((dot) => {
+    if (covers(dot)) return true;
+    placed.add(dot);
+    return false;
+  });
+  for (const dot of covered) {
+    const by = covers(dot);
+    const to = by && move(dot, by);
+    if (to) {
+      dot.x = to.x;
+      dot.y = to.y;
+    }
+    placed.add(dot);
+  }
 }
 
 /** Pins and dots for these places. The order of `spots` is their importance, the most important first; the answer has the
  *  same order. sought: these few are what the person looks for, so a stay or a meeting point beside one doesn't make it a
  *  dot: its pin comes out from under them. */
 export function arrange(spots: Spot[], taken: Taken[] = [], sought = false): Mark[] {
-  const pins = pinGrid();
-  const onAPin = (m: Mark) => {
-    for (const pin of pins.near(m.x, m.y)) if (Math.hypot(pin.x - m.x, pin.y - m.y) < (pin.r + m.r) * AIR) return true;
-    return false;
-  };
+  const pins = markGrid(PIN_CELL);
+  const onAPin = (m: Mark) => pins.some(m.x, m.y, (pin) => Math.hypot(pin.x - m.x, pin.y - m.y) < (pin.r + m.r) * AIR);
   const onSomethingFixed = (m: Mark) =>
     taken.some((t) => {
       const air = "r" in t ? (t.r + m.r) * (AIR - 1) : m.r * (AIR - 1);
@@ -95,11 +169,11 @@ export function arrange(spots: Spot[], taken: Taken[] = [], sought = false): Mar
     pins.add(pin);
     return pin;
   });
-  marks.forEach((m, i) => {
-    if (!m.dot) return;
-    for (const pin of pins.near(m.x, m.y)) pushOut(m, pin, i);
-    outFromUnder(m, i); // last: houses lie on top of the pins
-  });
+  partDots(
+    marks.filter((m) => m.dot),
+    pins,
+    taken,
+  );
   return marks;
 }
 
