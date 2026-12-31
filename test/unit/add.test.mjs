@@ -416,3 +416,33 @@ test("the search service: the same question once, never two in a second, and a r
   assert.equal(asked.length, 3, "nothing is asked while it rests");
   assert.equal((await search("Mar")).length, 1, "known answers still come");
 });
+
+test("a file made to keep the reader busy is read as fast as any other", () => {
+  const n = 200_000;
+  const files = {
+    comments: `<kml>${"<!--".repeat(n)}`,
+    cdata: `<kml>${"<![CDATA[".repeat(n)}`,
+    questions: `<kml>${"<?x".repeat(n)}`,
+    declarations: `<kml>${"<!a".repeat(n)}`,
+    "a long name": `<kml><${"a".repeat(n)}`,
+    "a long attribute": `<kml><a ${"b".repeat(n)}></a></kml>`,
+    scripts: `name,address,about\nA,B,"${"<script>".repeat(n)}"`,
+    brackets: `name,address,about\nA,B,"<b${"<".repeat(n)}"`,
+  };
+  for (const [name, text] of Object.entries(files)) {
+    const start = performance.now();
+    try {
+      read(text);
+    } catch (e) {
+      assert.equal(e.constructor.name, "ImportError", name);
+    }
+    const ms = performance.now() - start;
+    assert.ok(ms < 2000, `${name}: ${Math.round(ms)} ms`);
+  }
+});
+test("of a KMZ only the map that is read is unpacked", () => {
+  const other = file(`<kml>${" ".repeat(1000)}</kml>`);
+  const want = readPlaces(file(KML));
+  assert.deepEqual(readPlaces(zipSync({ "a.kml": other, "doc.kml": file(KML), "b.kml": other })), want);
+  assert.deepEqual(readPlaces(zipSync({ "maps/first.kml": file(KML), "z.kml": other })), want);
+});

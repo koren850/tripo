@@ -48,7 +48,7 @@ ok("everything to press is at least 44 px high", (await small()) === "", await s
 /** How far each label under "More details" is from the field before it, where that is less than it should be. */
 const tight = () =>
   p.evaluate(() => {
-    const fields = [...(document.querySelector(".morefields")?.children || [])].map((x) => x.getBoundingClientRect());
+    const fields = [...document.querySelectorAll(".morefields > :not(.sr)")].map((x) => x.getBoundingClientRect());
     return fields.flatMap((x, i) => (i && x.top - fields[i - 1].bottom < 15.5 ? [x.top - fields[i - 1].bottom] : []));
   });
 ok("under More details each label is well apart from the field before it", !(await tight()).length, `${await tight()}`);

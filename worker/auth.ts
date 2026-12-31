@@ -7,7 +7,6 @@ import {
   type Ctx,
   type DB,
   type Failure,
-  LIMITS,
   actingRole,
   cookieName,
   fail,
@@ -18,12 +17,15 @@ import { type Challenge, checkAnswer } from "./passkeys.ts";
 import { TOUCH_MS, bearerOf, clearCookie, newToken, readCookie, setCookie, sha256, tokenInPath } from "./tokens.ts";
 import { assistantLastUsed, importOwner, isHost, personOf, setAssistantLastUsed } from "./trip/people.ts";
 import {
+  type SignedIn,
   HOST_VISIT_MS,
   announce,
   deviceName,
   devicesOf,
   endSessions,
+  idleDaysOf,
   isFull,
+  leaveVisits,
   logFull,
   openSession,
   sessionOf,
@@ -107,7 +109,11 @@ async function personOnDevice(db: DB, req: Request, { tripId, now }: { tripId: s
  * This device's session here, if it works. One left unused longer than the trip allows (config.idleDays; 0 or absent:
  * no limit) ends now, and so does the host's after HOST_VISIT_MS.
  */
-export async function deviceSession(db: DB, req: Request, { tripId, now }: { tripId: string; now: number }) {
+export async function deviceSession(
+  db: DB,
+  req: Request,
+  { tripId, now }: { tripId: string; now: number },
+): Promise<SignedIn | null> {
   const token = parseToken(readCookie(req, cookieName(tripId)));
   if (token?.tripId !== tripId) return null;
   const hash = await sha256(token.secret);
@@ -117,18 +123,15 @@ export async function deviceSession(db: DB, req: Request, { tripId, now }: { tri
   const { session, person } = signedIn;
   const idleDays = idleDaysOf(db);
   const isIdle = idleDays > 0 && (session.last_seen ?? session.created_at) < now - idleDays * DAY_MS;
-  if (isIdle || (isHost(person) && session.created_at < now - HOST_VISIT_MS)) {
+  if (isHost(person) && (isIdle || session.created_at < now - HOST_VISIT_MS)) {
+    const { back } = db.tx(() => leaveVisits(db, now, { sessionId: session.id }));
+    return back.length ? deviceSession(db, req, { tripId, now }) : null; // (one of the trip's people is signed in again)
+  }
+  if (isIdle) {
     endSessions(db, person.id, now, { sessionId: session.id });
     return null;
   }
   return signedIn;
-}
-/** After how many days without use this trip signs a device out. 0: never. */
-function idleDaysOf(db: DB) {
-  const row = db.all(
-    "SELECT json_extract(data, '$.idleDays') days FROM docs WHERE col = 'trip' AND id = 'config' AND deleted = 0",
-  )[0] as any;
-  return row?.days ?? LIMITS.idleDays;
 }
 
 /** The Set-Cookie that keeps a used device signed in (a cookie lasts a year from its last renewal), or null. */

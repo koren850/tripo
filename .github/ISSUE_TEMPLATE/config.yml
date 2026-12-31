@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/koren850/tripo/security/advisories/new
+    about: Please report it here, not in an issue. Only the maintainer sees it.
+  - name: Something does not work while setting up or using a site
+    url: https://github.com/koren850/tripo/blob/main/docs/NEW-TRIP.md#when-something-goes-wrong
+    about: What you see, and what to do. Often the answer is here already.

@@ -18,7 +18,7 @@ import {
 } from "../../lib/roster";
 import { beenName, pickName } from "../../lib/picks";
 import { sharePlace } from "../../lib/placelink";
-import { useT } from "../../i18n";
+import { t, useT } from "../../i18n";
 import { Icon } from "../icons";
 import { Names } from "./Names";
 import { raiseDrawer } from "./raise";
@@ -36,6 +36,21 @@ const pop = ({ currentTarget }: MouseEvent, on: boolean) => {
       easing: "ease-out",
     });
 };
+
+/** Whether the group has been here. A place that is still in the plan leaves the day's list with it, so that says so, and
+ *  can be taken back: the button stands beside "Want to go". */
+function markBeen(id: string, p: Place, name: string) {
+  const text = t("“{name}” is marked as been there, for everyone.", { name });
+  const saved = db.patchPlace(id, { done: !p.done });
+  const { today, undo } = useApp.getState();
+  if (undo?.text === text) useApp.setState({ undo: null }); // (the button itself took it back)
+  if (!saved || p.done || !p.day || !today || p.day < today) return;
+  const run = () => {
+    useApp.setState({ undo: null });
+    db.patchPlace(id, { done: false });
+  };
+  useApp.setState({ undo: { text, byKey: false, inPlace: true, run } });
+}
 
 /** So many frames are waited for the form, whose file may have to come first: 10 seconds on most screens. */
 const FRAMES = 600;
@@ -114,7 +129,7 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
           aria-pressed={!!p.done}
           onClick={(e) => {
             pop(e, !p.done);
-            db.patchPlace(id, { done: !p.done });
+            markBeen(id, p, name);
           }}
         >
           <Icon n="check" />
@@ -141,6 +156,7 @@ export function Actions({ id, p, name }: { id: string; p: Place; name: string })
 /** The star: recommended to the whole group, one for everybody. In a group: by whom. */
 export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" }) {
   const t = useT();
+  const group = useGroup();
   useRoster();
   const who = cls === "btn" && p.must ? nameOf(p.mustBy) : "";
   return (
@@ -155,7 +171,7 @@ export function Wish({ id, p, cls }: { id: string; p: Place; cls: "act" | "btn" 
         }}
       >
         <Icon n="star" size={cls === "btn" ? 18 : undefined} />
-        <span>{pickName()}</span>
+        <span>{p.must && group ? t("Recommended") : pickName()}</span>
       </button>
       {who && (
         <span className="small" id="mustBy">

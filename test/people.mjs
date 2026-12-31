@@ -201,6 +201,12 @@ ok(
   (await vera.innerText()).slice(0, 160).replace(/\n/g, " "),
 );
 await vera.locator(".devs button").first().click();
+await until(async () => (await vera.locator(".rollbox").count()) === 1);
+ok(
+  "signing a phone out is asked first, by name",
+  /Sign Vera out on iPhone/.test(await vera.locator(".rollbox").innerText()),
+);
+await vera.locator(".rollbox button.danger").click();
 ok("a signed-out phone is cut off at once", await isOut(V, 15_000));
 ok("a signed-out phone is cut off on the server too", (await asVera("GET", "docs")).status() === 401);
 ok("the trip is gone from a signed-out phone", await V.until(() => !document.querySelector("#scroll .card")));

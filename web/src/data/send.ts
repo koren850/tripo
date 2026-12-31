@@ -303,8 +303,26 @@ const waitsForPasskey = () => {
  *  them after it. */
 const held = () => waitsForPasskey() || useApp.getState().importing;
 
+/** A long queue is drawn anew only so often while it is sent (each time all of it is read), in ms. */
+const REDRAW_MS = 250;
+const LONG = 20;
 /** Sends one after the other until nothing is left or something has to wait. Answers whether to try again soon. */
 async function sendWaiting(): Promise<boolean> {
+  let drawn = 0;
+  let isBehind = false;
+  try {
+    return await sendEach(async () => {
+      isBehind = memory.waiting.length > LONG && Date.now() - drawn < REDRAW_MS;
+      if (isBehind) return;
+      await boxChanged();
+      drawn = Date.now();
+    });
+  } finally {
+    if (isBehind) await boxChanged();
+  }
+}
+/** changed: called after each edit that has left the queue. */
+async function sendEach(changed: () => Promise<void>): Promise<boolean> {
   while (!memory.over && !held()) {
     const op = await box.claim();
     if (!op) return false;
@@ -312,7 +330,7 @@ async function sendWaiting(): Promise<boolean> {
     if (memory.over) return false; // signed out during these waits: it stays for the next sign-in
     if (op.who && op.who !== useApp.getState().meId) await refuse(op, { status: 0, error: "other_person" });
     else if ((await send(op)) === "later") return true;
-    await boxChanged();
+    await changed();
   }
   return false;
 }

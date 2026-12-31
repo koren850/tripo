@@ -179,6 +179,7 @@ ok(
 await S.p.goto(`${BASE}/#`);
 await S.p.reload();
 await S.has(".getin #incode");
+await S.until(() => document.activeElement?.matches(".homepage"));
 await S.p.keyboard.press("End");
 ok(
   "the keys scroll the page at once, before anything in it was pressed",
@@ -373,7 +374,10 @@ await H.clickText(".adminseg button", /^Deleted/);
 ok("the deleted trips are one press away", await H.gone(`.adminpart ${card(one.id)}`));
 await H.clickText(".adminseg button", /^All/);
 await H.p.fill("#findTrip", "no trip is called this");
-ok("a search among the trips that finds nothing says so", await H.says(".adminpart [role=status]", "No trip fits"));
+ok(
+  "a search among the trips that finds nothing says so",
+  await H.says(".adminpart [role=status]", "No trip has this name"),
+);
 await H.p.fill("#findTrip", J.slug);
 ok("a trip is found by its address", await H.says(".adminpart [role=status]", "Found: 1"));
 await H.click(`${card(J.id)} > a`);
@@ -403,6 +407,26 @@ ok(
 );
 await H.click(".step .back");
 ok("and Back at the top leads to where one came from", await H.has(".adminnav"));
+// later somebody makes them an ordinary member there: the admin's tools stay
+{
+  const { id } = must(await J.api(J.owner, "GET", "people")).find((p) => p.name === "Hana");
+  must(await J.api(J.owner, "PATCH", `people/${id}`, { role: "member" }));
+  await H.p.goto(`${BASE}/#host/trip/${J.id}`);
+  await H.p.reload(); // (the list of the trips says what one is in each)
+  await H.has("#tripPeople .whoopen");
+  if (process.env.SHOTS) await H.p.screenshot({ path: `${process.env.SHOTS}/member-1-admin.png`, fullPage: true });
+  await H.p.locator("#tripPeople .whoopen", { hasText: "Olga" }).click();
+  ok("an admin who is a member there still opens people as the admin", await H.says("#visitOver", "Go on as Hana"));
+  await H.live();
+  ok("…and can do what an owner can", (await H.has("#invitePerson")) && path(H) === `/${J.slug}/`);
+  if (process.env.SHOTS) await H.p.screenshot({ path: `${process.env.SHOTS}/member-2-people.png` });
+  await H.click("#visitOver");
+  ok("one press, and they go on as themselves", await H.gone("#visitOver"));
+  ok(
+    "a member again, on the same device",
+    (await H.has("#menuBtn")) && (await H.gone("#invitePerson")) && !(await H.count(".signedout")),
+  );
+}
 await H.p.goto(`${BASE}/#host/trip/no-such-trip`);
 ok("a trip that isn't there is said to be gone", await H.says("h1", "There is no such trip"));
 // a trip without an owner, looked after on the admin's page about it
@@ -1322,6 +1346,28 @@ ok(
   "Escape closes the menu, and the focus goes back",
   (await H.gone(".pdialog")) && (await H.until(() => document.activeElement?.className === "tmore")),
 );
+/* ---------- a copy of every trip ---------- */
+await H.p.goto(`${BASE}/#host/trips`);
+await H.has("#saveAllBtn");
+const copies = [];
+H.p.on("download", (one) => copies.push(one.suggestedFilename()));
+const there = await H.count(".tlines li");
+await H.click("#saveAllBtn");
+await H.clickText("#saveAll .rollbox button", /Save them/);
+ok(
+  "the admin saves all trips at once",
+  await H.until(() => /\d trips? saved/.test(document.querySelector("#saveAll").textContent), null, 120_000),
+  await H.text("#saveAll"),
+);
+ok(
+  "a file for each",
+  await until(async () => {
+    const n = Number((await H.text("#saveAll")).match(/(\d+) trips? saved/)?.[1]); // (the list shows the first 50)
+    return n >= there && copies.length === n && copies.every((name) => /\.zip$/.test(name));
+  }),
+  copies.join(),
+);
+ok("and when it was is remembered", await H.says("#saveAll", "Last saved on this device"));
 /* ---------- the host signs out ---------- */
 // What they only looked at goes from this device: its copy, and what it noted.
 const visits = () =>

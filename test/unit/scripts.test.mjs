@@ -104,7 +104,7 @@ appendFileSync(process.env.LOG, JSON.stringify({ a, account: process.env.CLOUDFL
 const state = process.env.LOG + ".state", there = existsSync(state) ? readFileSync(state, "utf8") : "";
 if (a[0] === "login") writeFileSync(state, "in");
 if (a[0] === "whoami") { if (how === "stranger" && !there) process.exit(1); console.log(JSON.stringify({ loggedIn: true, accounts: [{ id: "a1", name: "Anna's own" }, { id: "b2", name: "A client" }].slice(0, how === "two" ? 2 : 1) })); }
-if (a[0] === "secret") { if (there === "lost") { console.error("fetch failed"); process.exit(1); } if (how === "again" || there === "sent") console.log('[{ "name": "SETUP_SECRET", "type": "secret_text" }]'); else { console.error(how === "down" ? "fetch failed" : 'Worker "tripopotamus" not found.'); process.exit(1); } }
+if (a[0] === "secret") { if (there === "lost") { console.error("fetch failed"); process.exit(1); } if (how === "stranger's") console.log("[]"); else if (how === "again" || there === "sent") console.log('[{ "name": "SETUP_SECRET", "type": "secret_text" }]'); else { console.error(how === "down" ? "fetch failed" : 'Worker "tripopotamus" not found.'); process.exit(1); } }
 if (a[0] === "deploy" && how === "refused") process.exit(1);
 if (a[0] === "deploy" && how === "lost") { writeFileSync(state, "lost"); process.exit(1); }
 if (a[0] === "deploy" && how === "halfway") { writeFileSync(state, "sent"); process.exit(1); } // uploaded, then no subdomain
@@ -147,6 +147,22 @@ test("npm run setup never replaces the secret of a site that is there, nor when 
     const r = setup(how);
     assert.equal(r.status, 1, how);
     assert.ok(!r.calls.some((c) => c.a[0] === "deploy"), how);
+  }
+});
+test("npm run setup asks before it replaces a Worker of this name that has no setup secret", () => {
+  for (const [input, sends] of [
+    ["", false],
+    ["no\n", false],
+    ["maybe\nyes\n", true],
+  ]) {
+    const r = setup("stranger's", { input });
+    assert.match(r.stdout, /already has a Worker named "tripopotamus"/);
+    assert.equal(
+      r.calls.some((c) => c.a[0] === "deploy"),
+      sends,
+      JSON.stringify(input),
+    );
+    assert.equal(r.status, sends ? 0 : 1, r.stderr);
   }
 });
 test("npm run setup: a site that was sent but not finished never leaves its secret unseen", () => {
@@ -472,6 +488,68 @@ test("npm run update: a copy made before its version was released gets everythin
       assert.ok(existsSync(join(dir, "new.txt")));
     }
   }
+});
+test("npm run update: the number of the newest release says nothing alone: a copy from before it gets the rest", () => {
+  const same = join(temp, "same-number");
+  mkdirSync(same);
+  git(same, "init", "-qb", "main");
+  put(same, { "package.json": pkg("2.0.0"), "app.txt": LINES });
+  commit(same, "work");
+  const early = git(same, "rev-parse", "HEAD");
+  put(same, { "app.txt": LINES.replace("one", "ONE") });
+  commit(same, "the last work on 2.0.0");
+  git(same, "tag", "v2.0.0");
+  for (const history of [true, false])
+    for (const start of [early, "v2.0.0"]) {
+      const dir = join(temp, `same-${history}-${start.slice(0, 6)}`);
+      git(temp, "clone", "-q", same, dir);
+      git(dir, "reset", "-q", "--hard", start);
+      git(dir, "tag", "-d", "v2.0.0");
+      if (!history) {
+        rmSync(join(dir, ".git"), { recursive: true });
+        git(dir, "init", "-qb", "main");
+        commit(dir, "Initial commit");
+      }
+      const run = () =>
+        spawnSync(process.execPath, [script("update.mjs")], {
+          encoding: "utf8",
+          env: { ...env, UPDATE_DIR: dir, UPSTREAM: same },
+        });
+      const r = run();
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, start === early ? /Updated to v2\.0\.0, which is newer/ : /That is the newest/);
+      assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE"));
+      assert.match(run().stdout, /That is the newest/, "and the second time there is nothing more");
+    }
+});
+test("npm run update: the Deploy button's copy, with the site's own name in its first commit", () => {
+  const project = join(temp, "button");
+  mkdirSync(project);
+  git(project, "init", "-qb", "main");
+  const config = (name, more = "") => `{\n  "name": "${name}",\n  "a": 1,\n  "b": 2,\n  "c": 3${more}\n}\n`;
+  put(project, { "package.json": pkg("2.0.0"), "app.txt": LINES, "wrangler.jsonc": config("tripopotamus") });
+  commit(project, "work");
+  put(project, { "wrangler.jsonc": config("tripopotamus", ',\n  "d": 4') });
+  commit(project, "a setting");
+  put(project, { "package.json": pkg("2.0.1"), "app.txt": LINES.replace("one", "ONE") });
+  commit(project, "2.0.1");
+  git(project, "tag", "v2.0.1");
+  const dir = join(temp, "from-button");
+  mkdirSync(dir);
+  git(dir, "init", "-qb", "main");
+  put(dir, { "package.json": pkg("2.0.0"), "app.txt": LINES, "wrangler.jsonc": config("our-trips") });
+  commit(dir, "Initial commit");
+  const r = spawnSync(process.execPath, [script("update.mjs")], {
+    encoding: "utf8",
+    env: { ...env, UPDATE_DIR: dir, UPSTREAM: project },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(text(dir, "app.txt"), LINES.replace("one", "ONE"));
+  assert.equal(
+    text(dir, "wrangler.jsonc"),
+    config("our-trips", ',\n  "d": 4'),
+    "its name stays, the new setting comes",
+  );
 });
 test("npm run update saves the name that npm run setup wrote, and nothing else that is not in git", () => {
   const dir = copy("site-name", { history: true });

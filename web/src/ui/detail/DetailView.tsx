@@ -1,5 +1,6 @@
 // A place's page (a stay has its own body). First what it is, whether it is open and what to do with it; then the rest.
 import { useEffect, useState } from "react";
+import { isBookingInDoubt } from "../../../../lib/booking.ts";
 import { Tripo } from "../Tripo";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
@@ -31,6 +32,7 @@ import { needsCheck } from "../list/status";
 import { listTitle } from "../list/title";
 import { WhatIMay } from "../people/Rights";
 import { Actions, WhoWants, WhoWas, Wish } from "./Actions";
+import { BookingInDoubt } from "./BookingInDoubt";
 import { BackBtn } from "./BackBtn";
 import { Comments } from "./Comments";
 import { Gallery } from "./Gallery";
@@ -157,6 +159,7 @@ export function DetailBody() {
       <WhoWas p={p} />
       <WhoWants id={id} />
       {!canEdit && <WhatIMay />}
+      {isBookingInDoubt(p) && <BookingInDoubt id={id} p={p} canEdit={canEdit} />}
       {canEdit && !p.done && <PlanDay key={`plan ${id}`} id={id} p={p} />}
       {(needsCheck(p) || p.status === "closed") && (
         <div className="note">
@@ -179,6 +182,7 @@ export function DetailBody() {
         </div>
       )}
       <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
+      <Address p={p} />
       {group && canEdit && (
         <div className="row under">
           <Wish id={id} p={p} cls="btn" />
@@ -219,7 +223,11 @@ export function DetailBody() {
           )}
         </TextBlock>
       )}
-      <Address p={p}>{typeof p.rating !== "number" && <ReviewsLink p={p} />}</Address>
+      {typeof p.rating !== "number" && (
+        <div className="block">
+          <ReviewsLink p={p} />
+        </div>
+      )}
       <Links p={p} />
       <Keywords p={p} />
       <Sources p={p} />
@@ -246,6 +254,7 @@ function Booking({ id, p, canEdit }: { id: string; p: Place; canEdit: boolean })
   const t = useT();
   const bookUrl = safeUrl(p.bookUrl);
   const isAsked = p.booked || (p.book && !p.done);
+  if (isBookingInDoubt(p)) return null; // (then BookingInDoubt.tsx, further up)
   if (!isAsked && (p.book || (!bookUrl && !field(p, "bookHow")))) return null;
   return (
     <div className={`bookbox${p.booked ? " ok" : ""}`}>

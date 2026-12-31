@@ -30,10 +30,10 @@ export function ReviewsLink({ p }: { p: Place }) {
   );
 }
 
-/** The address. children: what else belongs to it, also without one. */
-export function Address({ p, children }: { p: Place; children?: ReactNode }) {
+/** The address, to read out to a driver or to copy. */
+export function Address({ p }: { p: Place }) {
   const t = useT();
-  if (!p.address) return children ? <div className="block">{children}</div> : null;
+  if (!p.address) return null;
   return (
     <div className="block">
       <h3>{t("Address")}</h3>
@@ -55,7 +55,6 @@ export function Address({ p, children }: { p: Place; children?: ReactNode }) {
           <Icon n="copy" size={16} />
         </button>
       </div>
-      {children}
     </div>
   );
 }

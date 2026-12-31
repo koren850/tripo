@@ -87,8 +87,10 @@ function remove(one: Comment, said: string, back: string) {
       byKey,
       inPlace: true,
       run: () => {
+        const show = byKeyboard();
         useApp.setState({ undo: null });
         if (db.commentAgain(one)) useApp.getState().toast(back);
+        if (show) document.getElementById("commentText")?.focus(); // (the button that had the focus is gone)
       },
     },
   });
@@ -130,17 +132,20 @@ export function Comments({ id }: { id: string }) {
           ))}
         </ul>
       )}
-      {mayWrite && <Write id={id} isFirst={!list.length} />}
+      {mayWrite && <Write id={id} />}
     </section>
   );
 }
 
 /** The field. What is typed stays on this phone until it is sent. */
-function Write({ id, isFirst }: { id: string; isFirst: boolean }) {
+function Write({ id }: { id: string }) {
   const t = useT();
   const key = `comment.${id}`;
   const [text, setText] = useState(() => local.get(key) || "");
+  const [isSent, setSent] = useState(false); // the last one, until the next is begun
+  const field = useRef<HTMLTextAreaElement>(null);
   const change = (typed: string) => {
+    setSent(false);
     setText(typed);
     local.set(key, typed);
   };
@@ -149,14 +154,19 @@ function Write({ id, isFirst }: { id: string; isFirst: boolean }) {
   const send = (e: FormEvent | KeyboardEvent) => {
     e.preventDefault();
     const said = text.trim();
-    if (said && db.comment(id, said)) change("");
+    if (!said || !db.comment(id, said)) return;
+    const byKey = byKeyboard();
+    change("");
+    setSent(true);
+    if (byKey) field.current?.focus(); // (the button is off now; for a finger the keyboard would come up again)
   };
   return (
     <form className="form saysform" onSubmit={send}>
       <textarea
         id="commentText"
+        ref={field}
         aria-label={t("Write a comment")}
-        placeholder={isFirst ? t("Say something about this place…") : t("Write a comment…")}
+        placeholder={t("Write a comment…")}
         dir={textDir(text)}
         rows={text ? Math.min(6, Math.max(2, text.split("\n").length)) : 1}
         maxLength={LIMITS.comment}
@@ -172,6 +182,9 @@ function Write({ id, isFirst }: { id: string; isFirst: boolean }) {
       <button type="submit" className="btn primary" id="commentSend" disabled={!text.trim()}>
         {t("Send")}
       </button>
+      <span className="sr" role="status">
+        {isSent && t("Comment sent")}
+      </span>
     </form>
   );
 }

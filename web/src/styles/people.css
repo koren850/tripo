@@ -188,6 +188,12 @@
 .thisdevice > :is(h3, p.small) {
   grid-column: 1;
 }
+/* with letters twice as large: one below the other */
+@media (max-width: 19em) {
+  .thisdevice > :is(h3, p.small) {
+    grid-column: 1 / -1;
+  }
+}
 .thisdevice > .btn {
   grid-column: 2;
   max-width: 11rem;

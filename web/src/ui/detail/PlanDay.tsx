@@ -1,5 +1,6 @@
 // Planning from a place's page: its day of the trip, one press away, and then its time. (A day outside the trip is in the form.)
 import { useMemo, useState } from "react";
+import { isBookingInDoubt } from "../../../../lib/booking.ts";
 import { useApp } from "../../data/store";
 import { db } from "../../data/sync";
 import { allDays, dayTile, isDate, longDay } from "../../lib/days";
@@ -32,7 +33,9 @@ export function PlanDay({ id, p }: { id: string; p: Place }) {
   const choose = (chosen: string) => {
     if (chosen === day) return; // (it stands already; the button under the days takes it out)
     if (!db.patchPlace(id, { day: chosen })) return;
-    toast(t("Planned for {day}", { day: longDay(chosen) }));
+    const planned = t("Planned for {day}", { day: longDay(chosen) });
+    const moved = useApp.getState().places.get(id);
+    toast(moved && isBookingInDoubt(moved) ? `${planned}. ${t("Check the booking")}` : planned);
   };
   const takeOut = () => {
     if (!db.patchPlace(id, { day: null, time: null })) return;

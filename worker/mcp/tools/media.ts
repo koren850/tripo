@@ -19,6 +19,7 @@ const TOO_LARGE = "image is larger than 1.8 MB; find a smaller version (≤1600 
 const NO_PHOTO = "no photo there (it must be a public https address that leads to a JPEG, PNG or WebP image)";
 const HOPS = 3; // times an address may lead to another one
 const WAIT_MS = 20_000;
+const SMALL_WAIT_MS = 8000;
 /** What this server calls itself when it asks for a photo. */
 const AGENT = `${BRAND.slug}/2.0 (private trip planner)`;
 
@@ -80,8 +81,12 @@ async function capped(res: Response, max: number, message: string) {
   return joinBytes(chunks, size);
 }
 /** Download an image. Every address on the way is checked, not only the first. Throws with a message for the model. */
-async function download(from: URL, isAllowed: (url: URL) => boolean) {
-  const signal = AbortSignal.timeout(WAIT_MS);
+async function download(
+  from: URL,
+  isAllowed: (url: URL) => boolean,
+  { max = LIMITS.photoBytes, wait = WAIT_MS }: { max?: number; wait?: number } = {},
+) {
+  const signal = AbortSignal.timeout(wait);
   for (let url = from, hop = 0; ; hop++) {
     const res = await fetch(url.href, {
       headers: { "User-Agent": AGENT, Accept: "image/*" },
@@ -98,11 +103,29 @@ async function download(from: URL, isAllowed: (url: URL) => boolean) {
       url = next;
       continue;
     }
-    const bytes = await capped(res, LIMITS.photoBytes, TOO_LARGE);
+    const bytes = await capped(res, max, TOO_LARGE);
     const type = imageType(bytes);
     if (!type) throw new Error(NO_PHOTO);
     return { bytes, type };
   }
+}
+
+/** The small version for the list, 250 pixels wide as Commons makes it (the app makes its own of 256): without one, every
+ *  phone would show and keep the whole photo in its place. null: it can't be had now, or the photo isn't from Commons. */
+async function smallOf(photo: URL, isAllowed: (url: URL) => boolean) {
+  const [, thumb, at, name] =
+    /^\/wikipedia\/commons\/(thumb\/)?([0-9a-f]\/[0-9a-f]{2}\/([^/]+))/.exec(photo.pathname) || [];
+  if (!name || !isCommonsUrl(photo)) return null;
+  const from = new URL(photo);
+  // (the last part of a thumbnail's address is "1280px-<name>", for some kinds of files with more around the name)
+  const last = thumb
+    ? photo.pathname
+        .split("/")
+        .pop()!
+        .replace(/\d+px-/, "250px-")
+    : `250px-${name}`;
+  from.pathname = `/wikipedia/commons/thumb/${at}/${last}`;
+  return download(from, isAllowed, { max: LIMITS.thumbBytes, wait: SMALL_WAIT_MS }).catch(() => null);
 }
 
 const SIGNS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " " };
@@ -181,6 +204,7 @@ async function find(asked: string, credit: any, hosts: string[]) {
   };
 }
 
+type Image = { bytes: Uint8Array; type: string };
 /** Thrown inside addPhoto's transaction, so that what it did so far is undone. */
 class Refused extends Error {
   failure: Failure;
@@ -219,14 +243,20 @@ function addPhoto(
     place,
     add,
     photo,
+    small,
     url,
     credit,
-  }: { place: any; add: boolean | undefined; photo: { bytes: Uint8Array; type: string }; url: string; credit: object },
+  }: { place: any; add: boolean | undefined; photo: Image; small: Image | null; url: string; credit: object },
 ) {
   try {
     return inBudget(db, () => {
       const changes = { source: [null, url.slice(0, 200)] };
-      const photoId = savePhoto(db, { actor, now, files: [photo], changes });
+      const photoId = savePhoto(db, {
+        actor,
+        now,
+        files: [photo, ...(small ? [{ ...small, isSmall: true }] : [])],
+        changes,
+      });
       const asset = `asset:${photoId}`;
       const shown = [asset, ...(add ? [place.img] : []), ...(place.imgs || [])];
       const credits = { ...creditsOf(place, shown), [photoId]: credit };
@@ -269,10 +299,11 @@ export const media: Record<string, Tool> = {
       const wantsAdd = args.add === true;
       const refused = placeForPhoto(ctx, id, wantsAdd).why;
       if (refused) return errorAnswer(refused);
-      let photo, credit;
+      let photo, small, credit;
       try {
         const found = await find(url, args.credit, hostsFrom(ctx.env?.PHOTO_HOSTS));
         photo = await download(found.from, found.isAllowed);
+        small = await smallOf(found.from, found.isAllowed);
         credit = found.credit;
       } catch (e: any) {
         return errorAnswer(`Couldn't add the photo: ${e.message}`);
@@ -280,7 +311,7 @@ export const media: Record<string, Tool> = {
       const { why, add, place } = placeForPhoto(ctx, id, wantsAdd);
       if (why) return errorAnswer(why);
       // from here to the end nothing waits, so no other request comes in between
-      const written = addPhoto(ctx, id, { place, add, photo, url, credit });
+      const written = addPhoto(ctx, id, { place, add, photo, small, url, credit });
       if ("error" in written) {
         const hint = written.error === "quota" ? ": the trip's space is full" : "";
         return errorAnswer(`Couldn't add the photo: ${problem(written)}${hint}`);

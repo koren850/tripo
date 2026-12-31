@@ -1,5 +1,5 @@
-// Plus and minus above the location button, for a mouse without a wheel to zoom with. Fingers pinch, so map.css shows them
-// only where there is a mouse or a trackpad.
+// Plus and minus above the location button, for a mouse without a wheel to zoom with, and for who can't pinch with two
+// fingers. On a phone map.css shows them only while the drawer is down, so that they never crowd the little map above it.
 import { useT } from "../i18n";
 import { letGo } from "../lib/locate";
 import { Icon, named } from "../ui/icons";

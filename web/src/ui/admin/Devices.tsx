@@ -7,6 +7,7 @@ import { t as tt, tn, useT } from "../../i18n";
 import { deviceName } from "../activity/words";
 import { useOnline } from "../bits";
 import { ago } from "../people";
+import { ConfirmBox, withNames } from "../people/ui";
 import { Trouble, useAskBeforeLeaving, useFields, useSave } from "./save";
 
 /** Every signed-in device, online ones first, with a sign-out button. */
@@ -32,6 +33,7 @@ export function Devices() {
     load();
   }, [load, tick]);
   useOnline(load);
+  const [asking, ask] = useState<string | null>(null); // the device it is asked about
   const [leaving, setLeaving] = useState<string | null>(null); // the device that is being signed out
   if (failed)
     return (
@@ -101,12 +103,31 @@ export function Devices() {
                   device: deviceName(device.device),
                 })}
                 disabled={leaving === device.id}
-                onClick={() => signOut(person, device.id, deviceName(device.device))}
+                id={`out-${device.id}`}
+                onClick={() => ask(device.id)}
               >
                 {t("Sign out")}
               </button>
             ) : (
               <span className="small">{t("this device")}</span>
+            )}
+            {asking === device.id && (
+              <ConfirmBox
+                danger
+                yes={t("Sign out")}
+                busy={leaving === device.id}
+                from={`out-${device.id}`}
+                onYes={() => {
+                  ask(null);
+                  signOut(person, device.id, deviceName(device.device));
+                }}
+                onNo={() => ask(null)}
+              >
+                {withNames(t("Sign {name} out on {device}? They need a new invitation or a code to come back there."), {
+                  name: person.name,
+                  device: deviceName(device.device),
+                })}
+              </ConfirmBox>
             )}
           </li>
         ))}

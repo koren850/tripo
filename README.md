@@ -33,7 +33,7 @@ It works for one person or forty, for a city weekend, a hike, a road trip, a bea
 
 - **Everyone sees the same map.** Someone adds a place or ticks it off, and the others see it at once.
 - **It works without signal.** Your phone keeps the places and photos, and you can save the map too: one area, up to about
-  70 km across.
+  70 km across (less in the far north: about 50).
 - **Friends need no app store and no account.** They open a link and press **Join the trip**.
 - **Mistakes can be undone.** Changes are kept in a history, and older versions can be brought back.
 - **It speaks fifteen languages,** and each person chooses their own. All but English are
@@ -71,6 +71,9 @@ One site can hold many trips. Only the people you invite to a trip, and you as t
 </p>
 <p align="center"><sub>Ben says that they have been to a place. Mia's phone shows it without a touch.</sub></p>
 
+**Would a shared Google map do?** Often, yes: for a list of pins that all of you can edit, it is enough and there is nothing to
+set up. This is for when you also want the days and times, who wants to go where, what is done, and all of it without signal.
+
 ## Set it up
 It takes about a quarter of an hour, costs nothing, and needs no card. You need:
 - a free [Cloudflare account](https://dash.cloudflare.com/sign-up) and a free [GitHub account](https://github.com/signup),
@@ -86,7 +89,8 @@ Just curious? [Look at it on your computer first](#look-at-it-first-on-your-comp
    copy can be private.
 2. **Choose a name.** It becomes part of your address. Choose it well: changing it later means that everyone has to sign in again.
 3. **For `SETUP_SECRET`,** paste a new password of 20 characters or more, and save it in your password manager.
-4. Press *Create and deploy*, and wait some minutes.
+4. Press *Create and deploy*, and wait some minutes. No address, or a red *Failed*?
+   [What to do](docs/NEW-TRIP.md#at-cloudflare).
 
 **You should see:** your address, like `https://<name>.<you>.workers.dev`. (`<you>` is the name of your Cloudflare account's
 own part of workers.dev.)
@@ -105,7 +109,7 @@ and the setup secret. The secret is shown only once: save it in your password ma
 </details>
 
 ### 2. Make your key and your first trip
-1. Open your address **with `/setup` at the end.** Paste the secret from step 1 and press **Continue**.
+1. Open your address **with `/setup` at the end.** (A new one can need a few minutes.) Paste the secret from step 1 and press **Continue**.
 2. Press **Create your passkey**. Your device asks for your fingerprint, face or PIN. From now on that is how you sign in,
    instead of a password.
 3. Press **Make your first trip**, and say where, when, and what kind of trip.
@@ -189,12 +193,27 @@ numbers.
 **Which phones?** iPhones from iOS 16.4, and phones and computers with a Chrome, Edge or Firefox from 2022 or newer. To set up a
 site you need a newer one. [Exact versions](docs/GUIDE.md#phones-and-browsers).
 
-**Backups and updates?** Now and then save a copy with **Settings** → **Export**. Your site does not update itself, and
+**Does it send notifications?** No. What is new waits in the app: a yellow number on **⋯**, and **What’s new** behind it.
+
+**Backups and updates?** Now and then save a copy: one trip with **Settings** → **Export**, or all of them with **Save a copy of
+every trip…** under **Admin** → **Trips**. The version you have is in the file `package.json` of your copy. Your site does not update itself, and
 updating needs git and Node.js on a computer: [how to update](docs/OPERATIONS.md#updates).
 
 ### What it is not
 Not a route planner with directions (a button opens the place in your maps app), not a booking or budget app, and not a
-public website where strangers sign up.
+public website where strangers sign up. It runs on Cloudflare only: not on a server of your own, and not in Docker
+([why](docs/DECISIONS.md)).
+
+## For developers
+One Cloudflare Worker serves the app (React, TypeScript, Leaflet and MapLibre), the API, the live connection and the connector for
+Claude. Each trip is a SQLite database of its own, in a Durable Object. Phones keep a full copy, put edits in a queue, and
+the server merges them field by field, so two people can change one place without a signal. The rules for data and rights
+stand once, in `lib/`, and app and server share them. Unit tests, tests of every route as every role, and tests of the app
+in a real browser run without touching anything real.
+
+Nearly all of the code was written with Claude, Anthropic's AI model, and the commits say so. What to build, the choices and
+the last word are a person's. [Why it is built this way](docs/DECISIONS.md) ·
+[how it fits together](docs/ARCHITECTURE.md) · [how to change it](CONTRIBUTING.md)
 
 ## More
 | I want to… | |

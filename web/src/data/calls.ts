@@ -102,9 +102,10 @@ let secTop = 0; // the newest row there is
 /** Refused sign-ins since the owner last looked (the badge on the admin button). */
 export async function checkSecurity() {
   try {
-    const rows = await fetchActivity({ kind: "access", limit: 50 });
-    secTop = Math.max(secTop, rows[0]?.id || 0);
+    // Only what is new: to find 50 rows about sign-ins, the server would read much of a long history.
     const seen = secSeen();
+    const rows = await fetchActivity(seen ? { kind: "access", limit: 50, after: seen } : { kind: "access", limit: 1 });
+    secTop = Math.max(secTop, rows[0]?.id || 0);
     useApp.setState({ secUnseen: seen ? rows.filter((e) => e.action === "blocked" && e.id > seen).length : 0 });
     if (!seen && secTop) local.set("secSeen", String(secTop)); // first time: start from now
   } catch {}

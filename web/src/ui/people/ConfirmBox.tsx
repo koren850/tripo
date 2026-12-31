@@ -43,6 +43,12 @@ export function ConfirmBox({
       className="rollbox"
       role="group"
       ref={box}
+      onKeyDown={(e) => {
+        // Escape only takes back the question. (From a field it leaves the field first, as everywhere.)
+        if (e.key !== "Escape" || busy || (e.target as Element).matches("input, textarea, select")) return;
+        e.preventDefault();
+        onNo();
+      }}
       {...(children ? { "aria-labelledby": question } : { "aria-label": label })}
     >
       {/* A form, so that Enter in a text field says yes. */}

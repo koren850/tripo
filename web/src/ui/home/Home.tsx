@@ -125,11 +125,11 @@ export default function Home() {
     }
   };
 
-  const [opening, setOpening] = useState<string | null>(null); // the trip that the host opens without being in it
+  const [opening, setOpening] = useState<string | null>(null); // the trip that the host opens as the admin
   const openAsHost = (trip: HomeItem, at = "") => {
     if (opening) return;
     setOpening(trip.id);
-    visit(trip.id).then(
+    visit(trip.id, !trip.elsewhere).then(
       (opened) => location.assign(`/${opened.slug}/${at}`),
       (e) => {
         setOpening(null);
@@ -272,11 +272,8 @@ function Page({
         )}
       </header>
       <main className={look}>{children}</main>
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {/* always there, so that a new message is read out */}
+      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
     </div>
   );
 }

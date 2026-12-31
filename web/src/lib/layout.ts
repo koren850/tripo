@@ -54,7 +54,7 @@ const onResize = (f: () => void) => {
 };
 /** isWide() for a component, drawn again when it changes. */
 export const useWide = () => useSyncExternalStore(onResize, isWide);
-/** The same for isLow(). */
+/** isLow() for a component, drawn again when it changes. */
 export const useLow = () => useSyncExternalStore(onResize, isLow);
 
 let width = 0;

@@ -54,7 +54,7 @@ function marksFor(map: L.Map, parts: MapParts) {
   };
 }
 
-/** Makes the canvas fit the map. Reallocating it is expensive (≈20 MB at 3x): only when its size really changes. */
+/** Makes the canvas fit the map. Reallocating it is expensive (about 10 MB on a phone at 2x): only when its size really changes. */
 function fitCanvas(canvas: HTMLCanvasElement, size: L.Point, ratio: number) {
   const width = Math.round(ratio * size.x);
   const height = Math.round(ratio * size.y);

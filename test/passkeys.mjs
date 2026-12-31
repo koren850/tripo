@@ -216,8 +216,8 @@ ok(
 
 await A2.click('.people [id^="passkey-"]');
 ok(
-  "removing a passkey says that devices stay signed in, and where to sign them out",
-  await A2.says(".people .rollbox", "Your devices stay signed in"),
+  "removing a passkey says that other devices can only look, and where to sign them out",
+  await A2.says(".people .rollbox", "Your other devices stay signed in, but can only look"),
   await A2.text(".people .rollbox"),
 );
 await A2.clickText(".people .rollbox button", /^Keep$/);

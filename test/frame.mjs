@@ -1,5 +1,5 @@
 // The frame around the screens: the list "Not saved", the page that covers a trip, the row of categories
-// with a mouse and the Tab key, and the wheel in a narrow window.   test/local.sh frame
+// with a mouse and the keys, and the wheel in a narrow window.   test/local.sh frame
 import { done, ok, open, sampleTrip, sleep, until } from "./helpers.mjs";
 
 const t = await sampleTrip();
@@ -16,9 +16,9 @@ ok("the wheel turns the row sideways", await d.has(".chipmore.before"));
 await d.p.click(".chipmore.before");
 ok("the arrow goes back to its start", (await d.gone(".chipmore.before")) && (await scrolled()) < 5);
 
-// The same row with the Tab key
+// The same row with the keys
 /** The chips that the end of the row or an arrow covers more than a hair of, each while it has the focus. */
-const covered = async () => {
+const covered = async (dir) => {
   await d.p.evaluate(() => {
     document.querySelector("#chips").scrollLeft = 0;
     /** @type {any} */ (document.querySelector("#handle, #sOpen")).focus();
@@ -41,7 +41,7 @@ const covered = async () => {
       return free ? "" : chip.textContent;
     });
     if (hidden) bad.push(hidden);
-    await d.p.keyboard.press("Tab");
+    await d.p.keyboard.press(dir === "rtl" ? "ArrowLeft" : "ArrowRight");
   }
   return bad;
 };
@@ -58,8 +58,8 @@ for (const [width, dir] of /** @type {[number, string][]} */ ([
     document.documentElement.dir = x;
   }, dir);
   await sleep(200);
-  const bad = await covered();
-  ok(`${width} ${dir}: with the Tab key every category shows whole`, !bad.length, bad.join(", "));
+  const bad = await covered(dir);
+  ok(`${width} ${dir}: with the arrow keys every category shows whole`, !bad.length, bad.join(", "));
 }
 await d.p.evaluate(() => {
   document.documentElement.dir = "ltr";

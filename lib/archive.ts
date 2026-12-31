@@ -49,7 +49,7 @@ export type ArchivedRow = {
   version: number | null;
   data: Doc | null;
 };
-/** What the archive says about itself: trip.json. */
+/** What the archive says about itself: manifest.json. */
 export type Manifest = {
   format: "tripmap";
   version: 1;

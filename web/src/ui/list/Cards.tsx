@@ -138,7 +138,13 @@ export function Cards({
   const parts: ReactNode[] = [];
   for (let i = 0; i < count; i++) {
     if (drawn.has(i)) {
-      parts.push(...rows.slice(i * SIZE, (i + 1) * SIZE).map(card));
+      parts.push(
+        ...rows.slice(i * SIZE, (i + 1) * SIZE).map((row, j) => (
+          <div key={row[0]} role="listitem" aria-setsize={rows.length} aria-posinset={i * SIZE + j + 1}>
+            {card(row)}
+          </div>
+        )),
+      );
       continue;
     }
     const from = i;
@@ -147,7 +153,7 @@ export function Cards({
     parts.push(<div key={`gap ${from}`} data-gap="" style={{ height: height - BETWEEN }} />);
   }
   return (
-    <div className="list" id={id} ref={list}>
+    <div className="list" id={id} ref={list} role="list">
       {parts}
     </div>
   );

@@ -78,7 +78,6 @@ export function CopyTrip({ trip, onHome }: { trip: HomeTrip; onHome: () => void 
           <input value={title} maxLength={60} required onChange={(e) => setTitle(e.target.value)} />
         </label>
         <DateFields {...days} onChange={setDays} />
-        <Wrong text={wrong ? t("The last day is before the first.") : null} />
         {busy && <PhotoProgress photos={photos} />}
         <Wrong text={problem} />
         <button className="btn primary big" disabled={busy || wrong || !title.trim()}>

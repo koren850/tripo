@@ -110,7 +110,8 @@ Someone who left is not shown, and a list that is sent never removes them.
   text](CONTRACTS.md#two-people-change-the-same-text) has changed since, the write is refused.
 - `upsert_places` saves or refuses each place on its own, and always says what happened to each. Without an `id`, one is
   made from the name (in other alphabets from the name and the spot), the same each time. So a call that is sent again
-  adds nothing twice.
+  adds nothing twice. Each place counts as a change of its own towards [what an assistant may do in a
+  day](CONTRACTS.md#limits).
 - A filter with a value that can't be right is refused, never ignored: otherwise the assistant would think it had seen
   everything. An argument the tool doesn't know is ignored, and the answer says so.
 - `update_trip_brief {append}` keeps every translation. A language that `tr` leaves out gets the added line in English.
@@ -122,7 +123,7 @@ Commons is asked for author and licence, for another host the caller must send t
 
 ## Adding a tool
 1. Write it in a file of `worker/mcp/tools/`: `kind`, `description`, `inputSchema` and `run`. The type is `Tool` in
-   `worker/mcp/common.ts`.
+   `worker/mcp/common.ts`. A new file has to be added to `TOOLS` in `worker/mcp/server.ts`.
 2. Write documents with `writeAndTell()` from `common.ts`, never directly: then the store decides whether the assistant
    may, and phones hear of it. `writeAnswer()` makes the answer, also when the write was refused.
 3. After a wait (a download), call `stillHere`: the owner may have removed the assistant meanwhile.

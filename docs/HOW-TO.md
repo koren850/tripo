@@ -125,7 +125,7 @@ them).
 - **Outdoors** shows paths and peaks more clearly. There are no contour lines and no marked routes.
 
 ## Trip info (flights, bookings, to-dos)
-In the app: **⋯** → **Trip info** → **Edit**. By connector: `get_trip_brief`, then
+In the app: **⋯** → **Trip info** → **Edit**. A line that begins with `[ ]` is a to-do, and shows a box to tick; `[x]` is done. By connector: `get_trip_brief`, then
 `update_trip_brief {append}` for one more line, or `{text}` with the whole new text (`**bold**`, `## heading`, `- list`,
 `[link](https://…)`). Translations: `{tr: {pt: {text}}}`. Replacing the English text without `tr` drops its old
 translations; `append` keeps them (the added line comes in English where `tr` doesn't bring it).
@@ -161,6 +161,8 @@ translate the texts there, or let Claude do it. Each person then chooses theirs 
 | The built-in (city) categories, or a template | `CATEGORIES` in `lib/categories.ts`; `PRESETS` in `lib/presets.ts`; drawings in `web/src/lib/places.ts`, their names in `ICON_NAMES` | don't rename a key places use |
 | A new setting | `checkTripConfig` in `lib/trip-config.ts` and the comment above it, `readCfg` in `web/src/lib/trip.ts`, `update_trip_config` in `worker/mcp/`, the table above and the one in [CONTRACTS.md](CONTRACTS.md#settings) | the app ignores settings `readCfg` doesn't know |
 | A new field of a place | `PLACE_FIELDS` in `lib/place-fields.ts`, the form (`web/src/ui/add/`), the assistant's instructions (`worker/mcp/instructions.ts`) | [CONTRACTS.md](CONTRACTS.md#fields-of-a-place) |
+| A new type for a trip's own fields | `FIELD_TYPES` in `lib/trip-config.ts`: the comment there lists every place | nothing fails when one is forgotten: try it in the form, the card, a filter and the connector |
+| How long an invitation works | `LIMITS.inviteDays` in `lib/limits.ts`, and the choices in `web/src/ui/people/ui.tsx` | the guides say "7 days" in several places; an owner's own is `OWNER_MS` |
 | A route | a file in `worker/routes/` | [API.md](API.md#adding-a-route), and a test in `test/api/` |
 | Who may change what | `writeRefusal` in `lib/permissions.ts` | `test/api/roles.mjs`, and the tables in [CONTRACTS.md](CONTRACTS.md#roles) and [SECURITY.md](SECURITY.md#who-can-get-in) |
 | What the host can do | `worker/host/` | [API.md](API.md#routes-of-the-site) |

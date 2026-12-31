@@ -16,6 +16,8 @@ export type Numbers = Pick<HomeItem, "city" | "start" | "end" | "color" | "prese
   changed_at: number | null;
   changes: number;
   refused: number;
+  outside?: number; // people who can't get in, and places deleted lately by someone who deleted many (as with `here`)
+  deleted?: number;
   places: number;
   photos: number;
   bytes: number;

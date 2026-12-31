@@ -77,7 +77,14 @@ function releasesOf(upstream) {
     .sort((a, b) => order(a) - order(b));
 }
 
-/** The release to go to. Ends the script when there is nothing to do. wanted: the one asked for, if any. */
+/** Say that there is nothing to do, and end the script. */
+function stay(from, to, wanted) {
+  console.log(`You have ${from}. ${wanted ? `${to} is not newer.` : "That is the newest."}`);
+  process.exit(0);
+}
+
+/** The release to go to. Ends the script when there is nothing to do. wanted: the one asked for, if any. One with the
+ *  same number as the copy's can still be newer: see hasAll(). */
 function chooseRelease(releases, from, wanted) {
   const to = wanted || releases.at(-1);
   if (!to) {
@@ -87,10 +94,7 @@ function chooseRelease(releases, from, wanted) {
     process.exit(0);
   }
   if (!releases.includes(to)) stop(`There is no release ${to}.`);
-  if (order(to) <= order(from)) {
-    console.log(`You have ${from}. ${wanted ? `${to} is not newer.` : "That is the newest."}`);
-    process.exit(0);
-  }
+  if (order(to) < order(from)) stay(from, to, wanted);
   return to;
 }
 
@@ -105,22 +109,48 @@ function fetchReleases(upstream, tags) {
 /** Whether git knows a commit that the copy and the release both come from. */
 const sharesHistory = (to) => tryGit("merge-base", "HEAD", releaseRef(to)).status === 0;
 
+/** The commit a copy began with. */
+const firstCommit = () => git("rev-list", "--max-parents=0", "HEAD").split("\n").at(-1);
+
+/** The files of a commit, but for wrangler.jsonc: the Deploy button writes the site's name into it before the first commit. */
+const filesOf = (commit) =>
+  git("ls-tree", commit)
+    .split("\n")
+    .filter((line) => !line.endsWith("\twrangler.jsonc"))
+    .join("\n");
+/** wrangler.jsonc in a commit, whatever the site is called there. */
+const configOf = (commit) =>
+  tryGit("show", `${commit}:wrangler.jsonc`).stdout.replace(/"name"\s*:\s*"[^"]*"/, '"name": ""');
+
 /** What a copy without the project's history was made from: the commit of the project with the same files as the copy's first
  *  one. It can be older than the release that its version names. Else that release; null: there is none. */
 function originOf(from, to, releases) {
-  const first = git("rev-list", "--max-parents=0", "HEAD").split("\n").at(-1);
-  const files = git("rev-parse", `${first}^{tree}`);
-  const same = git("log", "--format=%H %T", releaseRef(to))
+  const first = firstCommit();
+  const files = filesOf(first);
+  const same = git("log", "--format=%H", releaseRef(to))
     .split("\n")
-    .find((line) => line.endsWith(` ${files}`));
-  if (same) return same.split(" ")[0];
+    .filter((commit) => filesOf(commit) === files);
+  // Several differ only in wrangler.jsonc: the one with the same settings, else the oldest, so that no change is left out.
+  if (same.length) return same.find((commit) => configOf(commit) === configOf(first)) || same.at(-1);
   return releases.includes(from) ? releaseRef(from) : null;
 }
 
+/** Whether a copy whose version is the release's number has everything of it. It may not: between two releases the project's
+ *  version stays the same, so a copy made before the release says the same number. origin: as for bringIn(). */
+function hasAll(origin, to) {
+  const has = (commit) => tryGit("merge-base", "--is-ancestor", releaseRef(to), commit).status === 0;
+  if (!origin) return has("HEAD");
+  const versionAtFirst = tryGit("show", `${firstCommit()}:package.json`).stdout.match(/"version"\s*:\s*"([^"]*)"/)?.[1];
+  const wasUpdated = `v${versionAtFirst}` !== to || !!git("log", "--format=%H", `--grep=^${UPDATE_TO}${to}$`);
+  return wasUpdated || has(origin);
+}
+
+/** How the commit of an update is called, with the release behind it. */
+const UPDATE_TO = "Update to ";
 /** Put the release into the copy, as one commit. origin: what the copy was made from; null: it has the project's history.
  *  Gives git's answer to the step that decides. */
 function bringIn(origin, to) {
-  const message = `Update to ${to}`;
+  const message = UPDATE_TO + to;
   if (!origin) return tryGit("merge", "--no-edit", "-m", message, releaseRef(to));
 
   // No history in common: put what changed between the two releases on top. diff-tree, as `git diff` writes it the way
@@ -172,6 +202,7 @@ function main() {
   const origin = sharesHistory(to) ? null : originOf(from, to, releases);
   if (!origin && !sharesHistory(to))
     stop(`Your copy says it is ${from}, which is not a release, so what changed since can't be told.`);
+  if (from === to && hasAll(origin, to)) stay(from, to, wanted);
 
   signAsThisScript();
   if (onlyNameChanged()) {
@@ -183,7 +214,8 @@ function main() {
   const result = bringIn(origin, to);
   if (result.status !== 0) stopAfterFailure(result, { to, before, keep });
 
-  console.log(`Updated from ${from} to ${to}. What changed: ${repository.url.replace(/^git\+|\.git$/g, "")}/releases
+  const span = from === to ? `to ${to}, which is newer than your copy was` : `from ${from} to ${to}`;
+  console.log(`Updated ${span}. What changed: ${repository.url.replace(/^git\+|\.git$/g, "")}/releases
 Next:
   npm ci
   npm run deploy        or, when Cloudflare builds your site from GitHub: git push

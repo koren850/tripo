@@ -2,7 +2,7 @@
 // in it, not from its name. Nothing is sent anywhere and nothing is saved here: the import screen (ui/add/Import.tsx) shows
 // the result first. Only points become places; lines and areas are counted, so that the screen can say what is left out.
 import { unzipSync } from "fflate";
-import { isLink, pinFromLink } from "../../../lib/maplink.ts";
+import { isGoogleMaps, isLink, pinFromLink } from "../../../lib/maplink.ts";
 import { allBelow, child, decode, hasBelow, readXml, textOf, type Tag } from "./xml";
 
 /** One place as a file describes it. */
@@ -34,14 +34,15 @@ export const MAX_PLACES = 500;
 export const MAX_BYTES = 10_000_000;
 
 /* ---------- texts ---------- */
-/** Descriptions are often HTML. Only their words are kept. */
+/** Descriptions are often HTML. Only their words are kept. (Each pattern takes a time that grows with the text and no
+ *  faster, whatever is in it: what is never closed goes on to the end.) */
 const withoutHtml = (text: string) => {
   if (!/<[a-z!/]/i.test(text)) return text;
   return decode(
     text
-      .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "")
+      .replace(/<(script|style)\b[\s\S]*?(<\/\1>|$)/gi, "")
       .replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, "\n")
-      .replace(/<[^>]*>/g, ""),
+      .replace(/<[^<>]*>/g, ""),
   );
 };
 /** Words with single spaces, and at most one empty line between them. */
@@ -113,8 +114,6 @@ function spotIn(text: string) {
   const pair = /^\(?\s*(-?\d{1,3}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/.exec(text);
   return pair ? spot(Number(pair[1]), Number(pair[2])) : null;
 }
-const isGoogleMaps = (url: string) =>
-  /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.|(www\.)?google\.[a-z.]+\/maps)/i.test(url);
 
 /** A place from what a file says about it. at: its position, when the format has one of its own. null: it has no name,
  *  address or position. */
@@ -318,20 +317,26 @@ function csv(text: string): Parsed {
 }
 
 /* ---------- any file ---------- */
+const MAX_UNZIPPED = MAX_BYTES * 5;
 /** Zip files begin with "PK". */
 const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 /** The KML inside a KMZ (a zip file). */
 function unzipped(bytes: Uint8Array): Uint8Array {
-  let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes, { filter: (f) => /\.kml$/i.test(f.name) && f.originalSize <= MAX_BYTES * 5 });
+    const names: string[] = [];
+    unzipSync(bytes, {
+      filter: (f) => {
+        if (/\.kml$/i.test(f.name) && f.originalSize <= MAX_UNZIPPED) names.push(f.name);
+        return false;
+      },
+    });
+    const name = names.find((n) => /^doc\.kml$/i.test(n)) || names[0];
+    // Only the one that is read is unpacked: many big ones would fill a phone's memory.
+    if (name) return unzipSync(bytes, { filter: (f) => f.name === name && f.originalSize <= MAX_UNZIPPED })[name];
   } catch {
     throw new ImportError("broken");
   }
-  const names = Object.keys(files);
-  const name = names.find((n) => /^doc\.kml$/i.test(n)) || names[0];
-  if (!name) throw new ImportError("unknown");
-  return files[name];
+  throw new ImportError("unknown");
 }
 /** What the text is follows from how it begins: { or [ is GeoJSON, < is KML or GPX, anything else a table. */
 function parsed(text: string): Parsed {

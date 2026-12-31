@@ -3,6 +3,7 @@
 import type { DB } from "../../lib/schema.ts";
 import type { HostRoutes } from "./handle.ts";
 import { answer, refuse } from "../http.ts";
+import { saysIn } from "../words.ts";
 
 const ROWS = 50; // in one answer
 /** The actions about who can manage the site. All others are about trips. */
@@ -55,8 +56,10 @@ export function siteLog(
   if (belowId) only("id < ?", belowId);
   if (before) only("(at < ? OR (at = ? AND id < ?))", before.at, before.at, before.id);
   if (trip) only("trip_id = ?", trip);
-  // instr, not LIKE: Cloudflare allows only 50 bytes in a pattern. lower() knows only a to z, so the text as typed counts too
-  if (q) only("(instr(detail, ?) OR instr(lower(detail), ?))", q, q.toLowerCase());
+  if (q) {
+    const says = saysIn(["detail"], q);
+    only(says.sql, ...says.values);
+  }
   return db.all(
     `SELECT id, at, action, detail, trip_id FROM log ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
      ORDER BY id DESC LIMIT ?`,

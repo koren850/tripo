@@ -1,6 +1,7 @@
 // From the documents in memory to the screens: publish() lays the waiting edits over what the server has said and puts the
 // result into the store (store.ts). Structurally shared: a place that didn't change keeps its object, so nothing that
 // shows it renders again.
+import { noteBooking } from "../../../lib/booking.ts";
 import { applyPatch, type Patch } from "../../../lib/merge.ts";
 import { parseCommentId } from "../../../lib/schema.ts";
 import { dictChanged, dictSource, EN, isLang, lang, markPage, type LangInfo } from "../i18n";
@@ -19,7 +20,7 @@ import {
 import { planDays } from "../lib/days";
 import { mayEdit } from "../lib/roster";
 import { when } from "../ui/home/when";
-import { readCfg, setTrip, TRIP, tripTitle, type TripCfg } from "../lib/trip";
+import { readCfg, setTrip, TRIP, type TripCfg } from "../lib/trip";
 import type { Data } from "./copy";
 import { HERE, remember } from "./here";
 import { docOf, memory, same } from "./memory";
@@ -140,7 +141,10 @@ function applyToPlaces(op: Op, places: Map<string, Place>) {
   else if (op.kind !== "patch") places.set(op.id, op.body as Place);
   else {
     const place = places.get(op.id);
-    if (place) places.set(op.id, applyPatch(place, op.body as Patch));
+    if (!place) return;
+    const next = { ...applyPatch(place, op.body as Patch) };
+    noteBooking(place, op.body!, next); // (as the server will)
+    places.set(op.id, next);
   }
 }
 
@@ -182,12 +186,10 @@ function keepUnchanged(places: Map<string, Place>, shown: Map<string, Place>): b
 function publishSettings(settings: Data | null, shown: TripCfg) {
   const trip = readCfg(settings);
   if (same(trip, shown)) {
-    document.title = tripTitle(); // (the language may have changed)
     return {};
   }
   setTrip(trip);
   setCategories(trip);
-  document.title = tripTitle();
   remember(HERE.id, HERE.slug, trip.title); // the trip's name in this phone's list of trips
   document
     .querySelector('meta[name="apple-mobile-web-app-title"]')
@@ -286,7 +288,7 @@ export function publish() {
 }
 
 let nextFrame = 0;
-/** The same with the next frame: once, however many changes come before it. */
+/** Calls publish() with the next frame: once, however many changes come before it. */
 export function publishSoon() {
   if (nextFrame || !memory.copyRead) return;
   nextFrame = requestAnimationFrame(() => {

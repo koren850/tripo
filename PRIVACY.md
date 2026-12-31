@@ -24,6 +24,9 @@ host did, such as letting an owner back in, with that person's name. When a trip
 when you add a place, saves that spot, and **Meet here** shows a pin to everyone on the trip for the hours you choose.
 Then it is no longer shown; within a day it is wiped, and it is never kept in the history.
 
+A photo often holds the spot where it was taken. The app makes a smaller copy on your device before it sends it, without
+that. Photos that come another way, such as through an assistant or in an imported trip, are kept as they are.
+
 ## Outside services
 | Service | When | What it sees |
 |---|---|---|
@@ -50,8 +53,10 @@ next time it connects.
 
 ## Having something removed
 Ask an owner of the trip. When a person is removed, their access and devices go at once. What they added stays, with
-their name. An owner can delete places, but the history keeps older versions: only deleting the whole trip erases
-everything, 30 days later. Only the host can do that. By its own documentation, Cloudflare can restore such a database to any
+their name. An owner can delete places, but the history keeps older versions, until an owner presses **Make room…** under
+**Settings** → **Stats and storage**. That erases deleted places, older versions, and the photos only they showed. The list of who
+changed what stays, with short pieces of the text. Only deleting the whole trip erases everything, 30 days later, and only
+the host can do that. By its own documentation, Cloudflare can restore such a database to any
 moment of [the past 30 days](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), so what was removed can
 exist there for that long.
 

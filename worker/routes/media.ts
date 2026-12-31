@@ -4,7 +4,8 @@
 //        keeps it (the trip's own cache, which signing out removes), never the browser: that copy would outlive the sign-in.
 //   POST pack {ids: […]}      many photos in one answer: a phone takes a whole trip offline in tens of requests, not thousands.
 //        The format is pack() in lib/archive.ts (the app reads it with unpack()): a list [{id, type, n}], then the bytes.
-//        {id, missing: true, n: 0}: the trip doesn't have it. Ids that are not in the list didn't fit: ask again.
+//        {id, missing: true, n: 0}: the trip doesn't have it. whole: true: asked for the small version, but there is none, so
+//        this is the photo itself. Ids that are not in the list didn't fit: ask again.
 //   GET  media                → {media: [{id, size}]}: the photos the places show, in the order to fetch them
 //   POST resolve-link {url}   → {url}: where a short Google Maps link leads (it has no pin in it)
 import { imageType, pack } from "../../lib/archive.ts";
@@ -92,7 +93,8 @@ async function packed(req: Request, ctx: Ctx) {
       continue;
     }
     if (size && size + photo.size > PACK.bytes) break;
-    items.push({ head: { id, type: photo.type }, bytes: new Uint8Array(bytesOf(db, photo.id)) });
+    const head = { id, type: photo.type, ...(photo.id === id ? {} : { whole: true }) };
+    items.push({ head, bytes: new Uint8Array(bytesOf(db, photo.id)) });
     size += photo.size;
   }
   return new Response(pack(items), {

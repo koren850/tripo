@@ -168,6 +168,12 @@ html[dir="rtl"] :is(.card :is(h3, .short), .dtitle, .dshort, :is(.block, .bookbo
   padding: var(--s-2) 16px;
   background: var(--panel);
 }
+/* zoomed in so far that it would cover much of the page: there it scrolls along */
+@media (max-height: 400px), (max-width: 19em) {
+  .actbar {
+    position: static;
+  }
+}
 /* All as wide as each other. One with a long word gets the room it needs, and where that isn't there, a second row. */
 .actbar .act {
   flex: 1 1 20%;
@@ -576,6 +582,29 @@ button.planned span {
 }
 .brief li {
   margin: var(--s-1) 0;
+}
+.brief .todo {
+  margin-inline-start: calc(-1 * var(--s-4));
+  list-style: none;
+}
+.brief .todo label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: var(--s-2) 0;
+  box-sizing: border-box;
+}
+.brief .todo input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.brief .todo :checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 .brief a {
   color: var(--link);

@@ -8,6 +8,7 @@ import {
   BASE_VERSION,
   MANY,
   MAX_CHARS,
+  TOO_MANY,
   announce,
   answer,
   answerWithTripData,
@@ -55,8 +56,8 @@ type Saved =
   | { id: string; written: any; before?: any; message?: undefined }
   | { message: string; id?: undefined; written?: undefined; before?: undefined };
 
-/** Add a place. @param wanted the id asked for, if any */
-function create(ctx: McpCtx, wanted: unknown, place: any): Saved {
+/** Add a place. @param wanted the id asked for, if any. @param last the highest order any place has, where it is known */
+function create(ctx: McpCtx, wanted: unknown, place: any, last = lastOrder(ctx.db)): Saved {
   const isGiven = wanted !== undefined && wanted !== null;
   if (isGiven && !ID.test(String(wanted))) return { message: "id must be a short lowercase slug (a-z, 0-9, dashes)" };
   if (!isObject(place)) return { message: "place must be an object" };
@@ -65,7 +66,7 @@ function create(ctx: McpCtx, wanted: unknown, place: any): Saved {
   const id = isGiven ? String(wanted) : idFrom(place);
   const { body, message } = sent(ctx, id, place);
   if (message) return { message };
-  const defaults = { must: false, done: false, by: "assistant", order: lastOrder(ctx.db) + 1 };
+  const defaults = { must: false, done: false, by: "assistant", order: last + 1 };
   const written = writeAndTell(ctx, { col: "places", id, mode: "create", body: { ...defaults, ...body } }) as any;
   if (!written.error) return { id, written };
   if (written.error === "exists") {
@@ -76,7 +77,7 @@ function create(ctx: McpCtx, wanted: unknown, place: any): Saved {
     return { message: `A place called "${id}" was deleted from this trip; use another id (${problem(written)})` };
   return { message: problem(written) };
 }
-/** The highest order any place has. */
+/** The highest order any place has. It reads every place: once for a whole call. */
 function lastOrder(db: DB) {
   const sql = "SELECT MAX(CAST(json_extract(data, '$.order') AS REAL)) AS last FROM docs WHERE col = 'places'";
   return Number(db.all(sql)[0]?.last) || 0;
@@ -98,11 +99,12 @@ function update(ctx: McpCtx, id: string, fields: any, base: { baseVersion?: numb
 }
 
 /** One item of upsert_places: what its answer says of it, and which number of the answer it counts in.
- *  @param seen the ids of the items before it */
+ *  @param seen the ids of the items before it. @param last the highest order any place has */
 function upsert(
   ctx: McpCtx,
   item: any,
   seen: Set<string>,
+  last: number,
 ): { counts: "created" | "updated" | "unchanged" | "failed"; ok: boolean; id?: string; [more: string]: any } {
   const wrong = (id: string | null, error: string) => ({
     counts: "failed" as const,
@@ -116,7 +118,7 @@ function upsert(
   if (id !== null && seen.has(id)) return wrong(id, "this id is in the list twice; only the first was used");
   const isKnown = id !== null && !!read(ctx.db, "places", id);
   const notNull = () => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null));
-  const saved = isKnown ? update(ctx, id, fields, baseVersionOf({ base_version })) : create(ctx, id, notNull());
+  const saved = isKnown ? update(ctx, id, fields, baseVersionOf({ base_version })) : create(ctx, id, notNull(), last);
   if (saved.message !== undefined) return wrong(id, saved.message);
   seen.add(saved.id);
   const { ok, ...what } = describeWrite(ctx, saved.id, saved.written, { before: saved.before, max: 80 });
@@ -213,11 +215,15 @@ export const writing: Record<string, Tool> = {
     run({ places }, ctx) {
       if (!Array.isArray(places) || !places.length || places.length > MANY)
         return errorAnswer(`places: a list of 1 to ${MANY}`);
+      // Each place is a change like any other. (The call itself is counted already: that was the first.)
+      if (places.length > 1 && ctx.countAndCheck?.(places.length - 1)) return errorAnswer(TOO_MANY);
       const seen = new Set<string>();
+      let last = lastOrder(ctx.db);
       const count = { created: 0, updated: 0, unchanged: 0, failed: 0 };
       const results = places.map((place, i) => {
-        const { counts, ...result } = upsert(ctx, place, seen);
+        const { counts, ...result } = upsert(ctx, place, seen, last);
         count[counts]++;
+        if (counts === "created") last = Math.max(last + 1, Number(place.order) || 0);
         return { item: i + 1, ...result };
       });
       const { rows, short } = withinLimit(results);

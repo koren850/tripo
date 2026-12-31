@@ -111,10 +111,11 @@ export function inParts(
   };
 }
 
-/** unknown: how many places "Open now" leaves out because nobody knows their hours. */
-type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery>; unknown: number };
+/** unknown: how many places "Open now" leaves out because nobody knows their hours. others: how many would show
+ *  without the open day. */
+type Visible = { rows: Row[]; query: ReturnType<typeof parseQuery>; unknown: number; others: number };
 /** Filled in by App; read it with useVisible. */
-export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery(""), unknown: 0 });
+export const VisibleContext = createContext<Visible>({ rows: [], query: parseQuery(""), unknown: 0, others: 0 });
 /** The visible places, computed once in App and shared (map, list header and list). */
 export const useVisible = () => useContext(VisibleContext);
 
@@ -155,11 +156,16 @@ export function useComputeVisible(): Visible {
     const distances = new Map<string, number>();
     const rows: Row[] = [];
     let unknown = 0;
+    let others = 0;
     for (const [id, p] of places) {
       if (isStay(p) && !searching) continue; // (the list is of where to go; a search finds also where one sleeps)
       if (hideDone && p.done) continue;
       if (hideClaude && byAssistant(p) && cat !== "claude") continue;
-      if (!passesOthers(p, filters, searching)) continue;
+      if (!passesOthers(p, filters, searching)) {
+        const onlyDay = !!filters.day && inCategory(p, cat, sub) && passesFilters(p, { ...filters, day: "" });
+        if (onlyDay) others++;
+        continue;
+      }
       if (searching) {
         // (a search looks in all categories)
         const points = score(p, query);
@@ -182,7 +188,7 @@ export function useComputeVisible(): Visible {
       return over ? 0 : yesLast(a[1].done, b[1].done);
     };
     rows.sort((a, b) => points(b) - points(a) || first(a, b) || order(a, b));
-    return { rows, query, unknown };
+    return { rows, query, unknown, others };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     places,

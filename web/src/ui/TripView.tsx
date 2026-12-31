@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "../data/store";
 import { db, saySaved } from "../data/sync";
+import { safeUrl } from "../lib/links";
 import { BackBtn } from "./detail/BackBtn";
 import { Linked } from "./detail/Words";
 import { useBackStep } from "../lib/nav";
@@ -36,8 +37,17 @@ export const TripHead = () => {
   );
 };
 
-/** Tiny safe formatter for the brief: ## headings, - lists, **bold**, [text](https://…) and bare addresses and phone numbers. Builds React nodes, never HTML. */
-function Brief({ text }: { text: string }) {
+/** "[ ] Buy tickets", also in a list: [what stands before the box, what is in it, the words]. */
+const TODO = /^(\s*(?:[-•]\s+)?)\[([ xX]?)\]\s+(.*)$/;
+/** The text with the box of this line ticked, or empty again. */
+function ticked(text: string, at: number) {
+  const lines = text.split("\n");
+  lines[at] = lines[at].replace(TODO, (_, start, box, words) => `${start}[${box.trim() ? " " : "x"}] ${words}`);
+  return lines.join("\n");
+}
+/** Tiny safe formatter for the brief: ## headings, - lists, [ ] boxes to tick, **bold**, [text](https://…) and bare addresses
+ *  and phone numbers. Builds React nodes, never HTML. onTick: with the number of the line; without it nobody can tick. */
+function Brief({ text, onTick }: { text: string; onTick?: (line: number) => void }) {
   const blocks: ReactNode[] = [];
   let items: ReactNode[] = []; // of the list that is open
   const endList = () => {
@@ -46,8 +56,20 @@ function Brief({ text }: { text: string }) {
       items = [];
     }
   };
-  for (const raw of text.split("\n")) {
+  for (const [at, raw] of text.split("\n").entries()) {
     const line = raw.trim();
+    const todo = TODO.exec(line);
+    if (todo) {
+      items.push(
+        <li key={items.length} className="todo">
+          <label>
+            <input type="checkbox" checked={!!todo[2].trim()} disabled={!onTick} onChange={() => onTick?.(at)} />
+            <span>{inline(todo[3])}</span>
+          </label>
+        </li>,
+      );
+      continue;
+    }
     const isItem = /^[-•]\s+/.test(line);
     if (!isItem) endList();
     if (!line) continue;
@@ -66,7 +88,9 @@ function inline(line: string): ReactNode[] {
   for (const match of line.matchAll(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\)|\()+)\)|\*\*([^*]+)\*\*/g)) {
     const [all, label, url, bold] = match;
     if (match.index > last) parts.push(plain(line.slice(last, match.index)));
-    if (label)
+    // (the same rule as in a place: one that hides where it leads stays text)
+    if (label && !safeUrl(url)) parts.push(plain(all));
+    else if (label)
       parts.push(
         <a key={parts.length} href={url} target="_blank" rel="noopener noreferrer">
           {label}
@@ -125,7 +149,7 @@ function BriefEditor({
           onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
         />
         <span className="small" id="bt-how">
-          {t("## makes a heading, - a list, **bold**")}
+          {t("## makes a heading, - a list, [ ] a box to tick, **bold**")}
         </span>
       </div>
       <div className="formbar">
@@ -177,13 +201,14 @@ export function TripBody() {
     );
   const text = field(brief as Record<string, unknown> | null, "text");
   const edit = () => setEditing({ was: text, draft: text, lang: textLang() });
+  const tick = (line: number) => db.setBrief(ticked(text, line), textLang() === "en" ? null : textLang(), text);
   if (!loaded) return <p className="small">{t("Loading…")}</p>;
   return (
     <>
       {assistant && <p className="small">{t("An assistant reads this too, so keep it up to date.")}</p>}
       <div className="brief" id="briefView">
         {text ? (
-          <Brief text={text} />
+          <Brief text={text} onTick={canEdit ? tick : undefined} />
         ) : (
           <p>
             {t("Nothing here yet.")}

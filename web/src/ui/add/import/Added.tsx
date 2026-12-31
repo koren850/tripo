@@ -14,18 +14,18 @@ export function Added({ batch, n, owner, onMore }: { batch: string; n: number; o
   const left = useMemo(() => imports(all).find((b) => b.batch === batch)?.ids || [], [all, batch]);
   const [undone, setUndone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const waiting = useApp((s) => s.pending);
+  const words = () => {
+    if (!navigator.onLine) return t("They are on this device. Everyone else gets them when you’re back online.");
+    if (!waiting) return t("Everyone on the trip sees them now.");
+    return t("They are being sent, and everyone on the trip sees them bit by bit. {n} to go.", { n: waiting });
+  };
   return (
     <>
       <h3 id="i-done" role="status" tabIndex={-1} ref={heading}>
         {undone ? t("The import is taken back.") : tn(n, "{n} place added", "{n} places added")}
       </h3>
-      {!undone && (
-        <p>
-          {navigator.onLine
-            ? t("Everyone on the trip sees them now or in a moment.")
-            : t("They are on this device. Everyone else gets them when you’re back online.")}
-        </p>
-      )}
+      {!undone && <p>{words()}</p>}
       <div className="row">
         {!undone && (
           <button

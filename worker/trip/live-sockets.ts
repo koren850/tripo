@@ -6,6 +6,9 @@ import { type Actor, type Client, type Ctx, type DB, type LiveMessage, actingRol
 /** The apps that show people now: only those need to hear of them. */
 const showsPeople = (client: Client) => client.people;
 
+/** The most sockets one device may have open: a tab each. The oldest is closed for one more. */
+export const MAX_SOCKETS = 20;
+
 /** The sockets of one trip. */
 export class LiveSockets {
   state: DurableObjectState;
@@ -22,6 +25,10 @@ export class LiveSockets {
    * @param watches whether it shows people
    */
   accept(actor: Actor, hello: Parameters<Ctx["accept"]>[0], watches: boolean) {
+    const theirs = this.state
+      .getWebSockets()
+      .filter((ws) => ws.readyState === WebSocket.OPEN && ws.deserializeAttachment()?.sessionId === actor.sessionId);
+    for (const ws of theirs.slice(0, Math.max(0, theirs.length + 1 - MAX_SOCKETS))) ws.close(1008, "too many");
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ personId: actor.id, role: actor.role, sessionId: actor.sessionId, people: watches });
@@ -55,6 +62,13 @@ export class LiveSockets {
   /** The same, when there are any. */
   kickEnded(sids: string[]) {
     if (sids.length) this.kick(sids);
+  }
+  /** Close the sockets of these sessions, which go on as somebody else: the app connects again and hears who. */
+  reconnect(sids: string[]) {
+    if (!sids.length) return;
+    for (const ws of this.state.getWebSockets())
+      if (sids.includes(ws.deserializeAttachment()?.sessionId)) ws.close(1012, "reconnect");
+    this.presence();
   }
   /**
    * Close all of them.
@@ -93,7 +107,10 @@ export class LiveSockets {
   /** An app said something. It may only say that it starts or stops showing people. */
   said(ws: WebSocket, msg: unknown) {
     if (msg !== "people:on" && msg !== "people:off") return ws.close(1008, "unexpected message");
-    ws.serializeAttachment({ ...ws.deserializeAttachment(), people: msg === "people:on" });
+    const people = msg === "people:on";
+    const opened = ws.deserializeAttachment();
+    if (!!opened?.people === people) return; // said twice: nothing is new
+    ws.serializeAttachment({ ...opened, people });
     this.presence();
   }
 }

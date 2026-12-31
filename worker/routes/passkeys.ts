@@ -2,9 +2,10 @@
 //   POST   passkeys/options {purpose: "create" | "confirm"}   → what navigator.credentials needs, as JSON
 //   POST   passkeys {response, label?}                        keep the new passkey
 //   POST   passkeys/confirm {response}                        this session has checked the passkey: owner's rights, and "fresh"
-//   GET    passkeys · DELETE passkeys/:id                     your own; never the last one
+//   GET    passkeys · DELETE passkeys/:id                     your own; never the last one. After removing one, your other devices
+//                                                             check a passkey again before they have an owner's rights
 import { type Ctx, type Routes, fail } from "../../lib/schema.ts";
-import { answer, readBody, refuse } from "../http.ts";
+import { answer, clock, readBody, refuse } from "../http.ts";
 import {
   MAX_PASSKEYS,
   checkAnswer,
@@ -57,11 +58,12 @@ export const routes: Routes = {
     );
   },
   "POST passkeys": async (req, ctx) => {
+    const time = clock(ctx.now);
     const body = await readAnswer(req);
-    const { db, now, actor } = ctx;
+    const { db, actor, now } = ctx;
     const asking = signedInNow(ctx);
     // Before the challenge is used up: after "passkey_needed" the app asks for the passkey and sends the same answer again.
-    if (!asking || !whyCreatePasskey(asking.person, asking.session, now)) return answer(refusal(asking));
+    if (!asking || !whyCreatePasskey(asking.person, asking.session, time())) return answer(refusal(asking));
     const challenge =
       body &&
       actor.sessionId &&
@@ -72,7 +74,7 @@ export const routes: Routes = {
     // The check took a moment, so whether this session may do it is looked at again, together with the change.
     const saved = db.tx(() => {
       const signedIn = signedInNow(ctx);
-      const why = signedIn && whyCreatePasskey(signedIn.person, signedIn.session, now);
+      const why = signedIn && whyCreatePasskey(signedIn.person, signedIn.session, time());
       if (!why) return refusal(signedIn);
       const { person } = signedIn;
       if (why === "add" && passkeysOf(db, person.id).length >= MAX_PASSKEYS)
@@ -117,6 +119,8 @@ export const routes: Routes = {
     if (existing.length < 2) return refuse("invalid_argument", "an owner's last passkey can't be removed");
     db.tx(() => {
       db.run("DELETE FROM passkeys WHERE id = ?", params.id);
+      // Whoever has the device of that passkey may be signed in there still: there it can only look from now on.
+      db.run("UPDATE sessions SET passkey_at = NULL WHERE person_id = ? AND id != ?", actor.id, actor.sessionId!);
       logAccess(db, { now, by: actor, action: "passkey", person: actor, changes: { removed: [null, true] } });
     });
     announce(ctx);

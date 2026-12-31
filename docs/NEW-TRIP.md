@@ -17,6 +17,9 @@ and a GitHub account, and no command line. (Only [updating](OPERATIONS.md#update
 - *SETUP_SECRET:* a password of 20 characters or more from your password manager. Keep it there.
 - Your copy of the code lands in your GitHub account. Cloudflare builds the site from it, now and after every change to
   it.
+- *A new Cloudflare account?* Open *Workers & Pages* in the [dashboard](https://dash.cloudflare.com) once before you press the button: that
+  gives your account its own part of workers.dev, the middle of your address.
+- Something else than an address at the end? [At Cloudflare](#at-cloudflare).
 
 **B. From your computer.** You need a Cloudflare account, [Node.js](https://nodejs.org) 22.19 or newer, and git.
 ```sh
@@ -114,6 +117,17 @@ The list of first steps in the app leads you through it. Each is a section with 
 | In the demo, Safari doesn't stay signed in | It doesn't keep the sign-in on a local address: use Chrome, Edge or Firefox |
 | `npm run setup` stopped halfway | Do what it says at the end. If it shows a setup secret, save it, then `npm run deploy` finishes the job |
 | `npm run setup` says the site is there already, but you never saw its secret | Choose a new one of 20 characters or more with `npx wrangler secret put SETUP_SECRET`, then `npm run deploy` |
+
+### At Cloudflare
+After the button. The words are Cloudflare's, and may change.
+| What you see | What to do |
+|---|---|
+| Your GitHub account is not in the list, or can't be connected | On GitHub, under [*Settings* → *Applications*](https://github.com/settings/installations), see whether *Cloudflare Workers and Pages* is there and may use your repositories. Then press the button again |
+| A repository of this name exists already | An earlier try made it. Delete it on GitHub, or choose another name |
+| The build says *Failed* | *Workers & Pages* → your site → *Deployments* → *View build history* → the build. Its last lines say why. Often it was only the network: **⋯** beside the build → *Retry build* |
+| It is built, but there is no address | *Workers & Pages* → your site → *Settings* → *Domains & Routes*: turn *workers.dev* on. If your account has no part of workers.dev yet, it asks for a name |
+| `/setup` says "Setup is closed" | The secret was left out or is too short. [Set one](#a-new-setup-secret) |
+| Nothing of this helps | Take [the other way](#1-put-the-site-online-once), from your computer. It says at each step what is wrong |
 
 ### Getting in
 | What you see | What to do |

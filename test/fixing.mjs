@@ -44,7 +44,15 @@ ok(
 await shot(O, "1-settings");
 await O.click("#at-history");
 await O.click("#undoMany");
-ok("undoing many changes asks whose and since when first", (await O.has("#undoWho")) && (await O.has("#undoGo")));
+ok("undoing many changes asks whose and since when first", (await O.has("#undoWho")) && (await O.has("#undoHours")));
+await shot(O, "2-undo-choose");
+ok(
+  "nobody is chosen yet, so nothing can be undone by accident",
+  !(await O.count("#undoGo")) && (await O.p.locator("#undoWho option:checked").innerText()) === "Choose a person…",
+);
+await O.p.selectOption("#undoWho", "");
+ok("everyone's changes come with a warning", await O.says("#undoBox", "what everybody did, also what was meant"));
+await shot(O, "2-undo-everyone");
 await O.p.selectOption("#undoWho", ben.id);
 ok(
   "it says what would happen, before anything does",

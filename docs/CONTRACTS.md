@@ -149,6 +149,7 @@ The table is `PLACE_FIELDS` in `lib/place-fields.ts`. The checks and the connect
 | `day` | date | The day it is planned for |
 | `time` | time | The time it is planned for |
 | `bookedAt` | whole number, 0 to 100,000,000,000,000 | When it was booked (ms) |
+| `bookedFor` | text, 40 | The day, and the time, that the booking is for. [Noted by the store](#a-booked-place-that-moves) |
 | `bookRef` | text, 100 | The booking's reference |
 | `order` | number, -1,000,000,000,000,000 to 1,000,000,000,000,000 | When it was added (ms). Decides which stay comes first when nothing else does |
 | `srcLang` | language code | The language its texts are written in. Without it: English |
@@ -161,6 +162,11 @@ The table is `PLACE_FIELDS` in `lib/place-fields.ts`. The checks and the connect
 ```
 A day that is left out is unknown. An empty list is closed. An end before its start is after midnight. `"24:00"` is
 allowed as an end.
+
+### A booked place that moves
+The store notes in `bookedFor` which day and time a place was planned for when `booked`
+was switched on, and keeps that when the place moves. If the two differ, the app asks whether the booking is still right, and
+the place says *Check the booking* instead of *Booked*. Sending `booked: true` again answers yes. The rules are in `lib/booking.ts`.
 
 ## Settings
 The document `trip/config`. `checkTripConfig` in `lib/trip-config.ts` checks every value, and its error says what is allowed.
@@ -407,6 +413,7 @@ Otherwise the answer is 403 `passkey_needed`; the app then asks for the passkey 
 | adding or removing a passkey | |
 | signing everyone out | |
 | making room | |
+| archiving the trip, or making it active again | |
 | starting an export | |
 | making a token for the import script | |
 
@@ -436,6 +443,11 @@ The host isn't in the trips of the site, but can get into each of them. There ar
   host's log. What the host then changes stands in the history, by `host`; the app calls that *The site's admin*.
 - **Joining** (`POST /api/trips/:id/join-link`) adds one more owner with an invitation, like any other. Everybody sees the
   name in the list of people, the history says that the host gave access, and nobody loses theirs.
+
+A host who is in the trip as somebody other than an owner keeps the host's tools: the visit with `{manage: true}` turns
+the session of that device into a visit, and remembers whose it was (`was` in `me`). It is that person's again, with the
+rights they have by then, when the host presses *Go on as …* (`DELETE me/visit`), or when the visit ends in another way.
+If an owner signed that person out or removed them meanwhile, the device is signed out.
 
 A visit has the host's own passkey check, so "asked for again" works as for an owner: the app shows the passkey to the
 site, then visits once more. It ends `HOST_VISIT_MS` after it was last opened, and in every trip and on every device when
@@ -555,18 +567,20 @@ In `lib/limits.ts` unless another file is named.
 | `GROUP_USES` (`worker/trip/invites.ts`) | 1 to 60, normally 20 | People who can join with one group link |
 | `TRASH_DAYS` (`worker/trip/object.ts`) | 30 days | How long a deleted trip can be brought back |
 | `HOURS` (`worker/routes/meet.ts`) | 1 to 12, normally 3 | Hours a pin stays |
-| `RATES.device` (`worker/trip/rates.ts`) | 300 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
-| `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant |
+| `RATES.device` (`worker/trip/rates.ts`) | 600 a minute, 5,000 a day | Changes from one device: every request of the trip's API that is not a GET or `POST pack` |
+| `RATES.assistant` (the same) | 600 a minute, 5,000 a day | Tool calls of one assistant. `upsert_places` counts each place it is sent |
 | `NEW_TRIPS` (`worker/mcp/tools/create.ts`) | 30 a day | Trips that one assistant of the site may make |
 | `MAX_ASSISTANTS` (`worker/host/assistants.ts`) | 5 | Assistants of the site |
 | `RATES.search` (the same) | 60 a minute, 1,000 a day | Requests for the history with `q`, `who` or `kind`, because each may read all of it |
+| `RATES.read` (the same) | 600 a minute, 20,000 a day | What one device asks for: every GET of the trip's API, but for single photos |
 | `TRIES.setup` (`worker/host/sign-in.ts`) | 10 in 15 minutes | Wrong setup secrets from one internet address |
 | `TRIES.code` (the same) | 10 in 10 minutes | Wrong "add a phone" codes |
-| `TRIES.passkey` (the same) | 30 in 10 minutes | Requests for signing in with a passkey. One sign-in makes two (options and answer), so this is 15 sign-ins that fail or are given up |
+| `TRIES.passkey` (the same) | 60 in 10 minutes | Requests for signing in with a passkey. One sign-in makes two (options and answer), so this is 30 sign-ins that fail or are given up |
 
 - Over a rate the answer is 429 `rate_limited`. The app keeps the edit and sends it later. The rates protect the free
   plan's daily limits, which all trips of a site share.
-- `TRIES` are counted per internet address, as a hash; for IPv6 per network. A right answer resets the count.
+- `TRIES` are counted per internet address, as a hash; for IPv6 per network. A right answer is taken back from the
+  count; the wrong ones before it stay.
 
 **A full trip.** `bytes` counts what a trip holds. When a write would go over the limit, the oldest versions in the
 history first lose their snapshots (`inBudget` in `worker/trip/db.ts`): of each document the newest 10 stay, or 3 when
@@ -622,6 +636,7 @@ All are stored as text.
 | `was:<col>/<id>` | JSON: a row of `docs` | A document that a running import replaced, such as the settings. Goes with `finish` or `cancel` |
 | `import_token` | JSON: `{hash, person, until, used?}` | The script's token. Goes when an owner cancels the import, or signs everyone out; otherwise in the daily clean-up after `until` |
 | `exporting` | JSON: `{session, until}` | Which session may fetch the rest of an export without a new passkey check. Goes in the daily clean-up after `until` |
+| `rate:<kind> day <who>` | JSON: `{n, until}` | How often a device or assistant asked today, noted once every 100. Goes in the daily clean-up after `until` |
 | `used:<person id>` | time | When an assistant's address was used last, noted at most every 15 minutes. Goes when the assistant gets a new address or is removed |
 
 ### The history

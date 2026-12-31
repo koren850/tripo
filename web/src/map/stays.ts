@@ -14,21 +14,21 @@ export type Stays = { drawn: Map<string, Drawn>; sameSpot: (id: string) => strin
 /** Before any is drawn. */
 export const noStays = (): Stays => ({ drawn: new Map(), sameSpot: () => [] });
 
-/** Puts one house on the map. sleepers: the names under a house that isn't the viewer's. */
+/** Puts one house on the map. words: those under it (wordsUnder). */
 function addHouse(
   parts: MapParts,
   stays: Stays,
   id: string,
   stay: Place,
   house: { mine: boolean; label: string },
-  sleepers: string,
+  words: string,
 ) {
   const { map } = parts;
   const { mine, label } = house;
   const icon = mine
     ? L.divIcon({
         className: "",
-        html: `<div class="home mine">${catSvg("stay")}</div>${MORE_BADGE}`,
+        html: `<div class="home mine">${catSvg("stay")}<span class="stayl"></span></div>${MORE_BADGE}`,
         iconSize: [42, 42],
         iconAnchor: [21, 21],
       })
@@ -61,17 +61,19 @@ function addHouse(
   opens(marker, () => openDetail(id), onTap);
   const el = marker.getElement();
   const names = el?.querySelector(".stayl");
-  if (names) names.textContent = sleepers;
+  if (names) names.textContent = words;
   el?.setAttribute("aria-label", label); // (else only the names under the house would be read)
   return marker;
 }
 
-/** The words under a house that isn't the viewer's: who sleeps there, else a short name. */
-const wordsUnder = (stay: Place) => namesOf(stay.guests).join(" & ") || field(stay, "short") || t("Stay");
+/** The words under a house: what the viewer calls their own ("Our hotel"), and under another who sleeps there, else a short
+ *  name. */
+const wordsUnder = (stay: Place, mine: boolean, me: string | null) =>
+  mine ? stayLabel(stay, me) : namesOf(stay.guests).join(" & ") || field(stay, "short") || t("Stay");
 /** What a screen reader says for a house. It starts with the words on the map, so that both can be asked for by them. */
 function nameOfHouse(stay: Place, mine: boolean, me: string | null) {
   if (mine) return stayLabel(stay, me);
-  const words = wordsUnder(stay);
+  const words = wordsUnder(stay, mine, me);
   const kind = namesOf(stay.guests).length ? stayKind(stay) : field(stay, "name");
   return kind && kind !== words ? `${words}: ${kind}` : words;
 }
@@ -87,8 +89,7 @@ export function staysNear(spots: Thing[], places: Map<string, Place>, homeId: st
   return [...places].flatMap(([id, stay]) => {
     if (!isStay(stay) || !hasPos(stay) || !near(stay)) return [];
     const { lat, lng } = stay;
-    if (id === homeId) return [{ lat, lng, left: HOUSE, right: HOUSE, up: 0, down: HOUSE }];
-    const half = Math.max(HOUSE, labelWidth(wordsUnder(stay)) / 2);
+    const half = Math.max(HOUSE, labelWidth(wordsUnder(stay, id === homeId, useApp.getState().meId)) / 2);
     return [{ lat, lng, left: half, right: half, up: 0, down: WORDS }];
   });
 }
@@ -109,13 +110,13 @@ export function drawStays(
     there.add(id);
     const mine = id === homeId;
     const label = nameOfHouse(stay, mine, me);
-    const sleepers = wordsUnder(stay);
-    const key = `${mine}|${label}|${sleepers}`;
+    const words = wordsUnder(stay, mine, me);
+    const key = `${mine}|${label}|${words}`;
     let house = stays.drawn.get(id);
     if (house && house.key === key) house.marker.setLatLng([stay.lat, stay.lng]);
     else {
       house?.marker.remove();
-      house = { marker: addHouse(parts, stays, id, stay, { mine, label }, sleepers), key };
+      house = { marker: addHouse(parts, stays, id, stay, { mine, label }, words), key };
       stays.drawn.set(id, house);
     }
     const { marker } = house;
@@ -123,8 +124,8 @@ export function drawStays(
     const at = marker.getLatLng();
     fixed.push(
       mine
-        ? { at, r: 24, dy: 0, far: { r: 18 } }
-        : { at, r: 19, dy: 0, label: labelWidth(sleepers), labelY: 22, far: { r: 15, labelY: 18 } },
+        ? { at, r: 24, dy: 0, label: labelWidth(words), labelY: 25, far: { r: 18, labelY: 19 } }
+        : { at, r: 19, dy: 0, label: labelWidth(words), labelY: 22, far: { r: 15, labelY: 18 } },
     );
   }
   for (const [id, { marker }] of stays.drawn)

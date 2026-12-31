@@ -65,7 +65,10 @@ function Lines({ of: { changed, deleted, added, stay, stays } }: { of: ManyUndon
   );
 }
 
-/** people: whose changes can be chosen. who: chosen at first, "" for everyone. */
+const EVERYONE = "";
+const NOBODY_YET = "?"; // (not an id)
+/** people: whose changes can be chosen. who: chosen at first, "" for nobody yet: everyone's is never the start, because
+ *  that is also what was meant. */
 export function UndoMany({
   people,
   who: first,
@@ -79,7 +82,7 @@ export function UndoMany({
 }) {
   const t = useT();
   const me = useApp((s) => s.meId) || "";
-  const [who, setWho] = useState(first);
+  const [who, setWho] = useState(first || NOBODY_YET);
   const [hours, setHours] = useState(first ? 3 * DAY : DAY);
   const [plan, setPlan] = useState<ManyUndone | null>(null);
   const [done, setDone] = useState<ManyUndone | null>(null);
@@ -92,6 +95,7 @@ export function UndoMany({
     if (done) return;
     const mine = ++question.current;
     setPlan(null);
+    if (who === NOBODY_YET) return;
     run(() => undoMany.look(who, hours)).then((answer) => {
       if (mine === question.current) setPlan(answer);
     });
@@ -128,8 +132,11 @@ export function UndoMany({
               id="undoWho"
               label={t("Changed by")}
               value={who}
-
-              options={[["", t("Everyone")], ...people.map((p): [string, string] => [p.id, p.name])]}
+              options={[
+                ...(who === NOBODY_YET ? [[NOBODY_YET, t("Choose a person…")] as [string, string]] : []),
+                ...people.map((p): [string, string] => [p.id, p.name]),
+                [EVERYONE, t("Everyone")],
+              ]}
               onChange={setWho}
             />
             <Pick
@@ -141,9 +148,21 @@ export function UndoMany({
             />
           </div>
           <div role="status">
-            {!plan && !problem && <p>{t("Loading…")}</p>}
+            {who !== NOBODY_YET && !plan && !problem && <p>{t("Loading…")}</p>}
             {plan && <Lines of={plan} />}
-            {plan && !n && <p>{t("There is nothing to undo.")}</p>}
+            {plan && who === EVERYONE && n > 0 && (
+              <p>
+                <b>{t("This undoes what everybody did, also what was meant.")}</b>
+              </p>
+            )}
+            {plan && !n && (
+              <p>
+                {t("There is nothing to undo.")}{" "}
+                {t(
+                  "What was added and deleted again in this time isn’t counted: bring it back from its line in the history.",
+                )}
+              </p>
+            )}
           </div>
         </>
       )}

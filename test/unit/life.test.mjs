@@ -409,6 +409,9 @@ test("the host's log: by kind, by trip, searched, and page after page without a 
   assert.equal((await get("q=m%C3%A1laga")).length, 0 + (await get("q=laga")).length);
   assert.equal((await get("q=M%C3%A1laga")).length, 1);
   assert.equal((await get("q=100%25")).length, 0);
+  await site.make("request-2", { name: "Кафе Élan" });
+  for (const q of ["кафе", "КАФЕ", "élan"])
+    assert.equal((await get(`q=${encodeURIComponent(q)}`)).length, 1, `${q}: whatever the capitals`);
   const first = await site.host("GET", "/api/host/log");
   assert.deepEqual([first.log.length, first.more], [50, true]);
   const rest = await site.host("GET", `/api/host/log?before=${first.log[49].id}`);
@@ -458,6 +461,9 @@ test("what happens in all trips and the host's log are one list, page after page
   assert.ok((await all("kind=trips")).every((row) => row.col && !("changes" in row)));
   assert.ok((await all(`trip=${id}`)).every((row) => row.trip_id === id));
   assert.equal((await all("kind=trips&q=caf")).length, 80);
+  assert.equal((await all(`kind=trips&q=${encodeURIComponent("CAFÉ")}`)).length, 80, "whatever the capitals");
+  const named = await all("kind=trips&q=lisb");
+  assert.equal(named.length, count(id), "a search for a trip's name finds what happened in it");
   for (const wrong of ["kind=other", "before=5000"])
     assert.equal((await site.host("GET", `/api/host/activity?${wrong}`)).status, 400, wrong);
   const quiet = console.error;

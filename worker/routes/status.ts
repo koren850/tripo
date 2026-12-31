@@ -2,14 +2,16 @@
 // passkey. Deleting is the host's alone (worker/host/trips.ts), who can also do this. The trip is the truth and is
 // changed first; the Registry's copy, if it doesn't hear of it, is put right by the daily report.
 import { type Ctx, type Routes, fail } from "../../lib/schema.ts";
-import { answer, readBody, refuse } from "../http.ts";
+import { answer, clock, readBody, refuse } from "../http.ts";
 import { getMeta, setMeta } from "../trip/db.ts";
 import { ownerCheck } from "../trip/people.ts";
 import { logStatus } from "../trip/store.ts";
 
-async function post(req: Request, { db, actor, now, params, registry, broadcast }: Ctx) {
+async function post(req: Request, ctx: Ctx) {
+  const time = clock(ctx.now);
+  const { db, actor, now, params, registry, broadcast } = ctx;
   const status = (await readBody(req))?.status;
-  const refused = ownerCheck(db, actor, now, { fresh: true });
+  const refused = ownerCheck(db, actor, time(), { fresh: true });
   if (refused) return answer(refused);
   if (status !== "active" && status !== "archived") return refuse("invalid_argument", "status: active or archived");
   const was = getMeta(db, "status");

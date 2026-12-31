@@ -463,6 +463,7 @@ summary::-webkit-details-marker {
   display: none;
 }
 summary::after,
+#meetFold::after,
 #doneFold::after {
   content: "";
   display: inline-block;
@@ -475,7 +476,7 @@ summary::after,
   transform: rotate(45deg);
 }
 [open] > summary::after,
-#doneFold[aria-expanded="true"]::after {
+:is(#meetFold, #doneFold)[aria-expanded="true"]::after {
   margin-bottom: -3px;
   transform: rotate(-135deg);
 }

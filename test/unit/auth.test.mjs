@@ -538,7 +538,10 @@ test("a used, expired, revoked or unknown link, and a trip that doesn't exist, g
   );
   assert.match(first, /^404 .*doesn’t work any more.*Show a code/s);
   assert.match(first, /⋯ → People → Show a code/);
-  assert.match(first, /<a class="go" href="\/#join">Enter a code<\/a>.*<a class="all" href="\/">Your trips<\/a>/); // the way on for a phone that is in a trip already
+  assert.match(
+    first,
+    /<a class="go" href="\/#join">Enter a code<\/a>.*<a class="all" href="\/">To the front page<\/a>/,
+  ); // which has their trips, if they are in any
   for (const x of others) assert.equal(x, first);
 });
 
@@ -1261,7 +1264,18 @@ test("several passkeys, never without the last one", async () => {
   );
   const listed = await o.api("GET", "passkeys");
   assert.deepEqual(Object.keys(listed[0]), ["id", "label", "created_at", "last_used"]);
+  const session = s.db.all("SELECT * FROM sessions WHERE passkey_at IS NOT NULL")[0];
+  s.db.run(
+    "INSERT INTO sessions (id, token_hash, person_id, device, created_at, last_seen, passkey_at, enroll) VALUES ('lost', 'lost', ?, 'x', ?, ?, ?, 0)",
+    session.person_id,
+    s.now,
+    s.now,
+    s.now,
+  );
   assert.equal((await o.api("DELETE", `passkeys/${a.id}`)).status, 200);
+  const other = s.db.all("SELECT passkey_at, revoked_at FROM sessions WHERE id = 'lost'")[0];
+  assert.deepEqual({ ...other }, { passkey_at: null, revoked_at: null }, "there they can only look until a new check");
+  assert.equal((await o.api("GET", "passkeys")).length, 1, "the device that asked keeps an owner's rights");
   assert.equal((await o.confirm(b)).status, 200);
   assert.equal((await o.confirm(a)).status, 403);
 });

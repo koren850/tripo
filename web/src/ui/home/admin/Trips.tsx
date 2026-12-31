@@ -9,6 +9,7 @@ import { findTrips, stateOf, type Order, type State } from "./find";
 import { FoundPeople } from "./FoundPeople";
 import { Failed, TripLines } from "./parts";
 import type { AdminProps } from "./props";
+import { SaveAll } from "./SaveAll";
 
 const STATES: Record<State, string> = {
   all: tk("All"),
@@ -102,7 +103,7 @@ export function TripsPart({ trips, listed, problem, overview, numbersOf, onMore,
       )}
       {query.trim() && (
         <p className="small" role="status">
-          {found.length ? t("Found: {n}", { n: count(found.length) }) : t("No trip fits this search.")}
+          {found.length ? t("Found: {n}", { n: count(found.length) }) : t("No trip has this name.")}
         </p>
       )}
       {!trips.length && !problem && <p className="allwell">{listed ? t("There is no trip yet.") : t("Loading…")}</p>}
@@ -113,6 +114,7 @@ export function TripsPart({ trips, listed, problem, overview, numbersOf, onMore,
         </button>
       )}
       {query.trim() && <FoundPeople query={query.trim()} trips={trips} opening={opening} onOpen={onOpen} />}
+      {!query.trim() && listed && <SaveAll trips={trips} />}
     </section>
   );
 }

@@ -67,7 +67,7 @@ export function LogPart({ trips, opening, onOpen }: AdminProps) {
           className="asearch"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          placeholder={t("Person or place…")}
+          placeholder={t("Trip, person or place…")}
           aria-label={t("Search the log")}
         />
       </div>

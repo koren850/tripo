@@ -72,6 +72,11 @@ export function PasskeyCard({
           <p>{t("You’re an owner of this trip. On this device you can only look, until you check your passkey.")}</p>
           <p className="small">
             {t(
+              "Did you make it on another device? Then choose the way your browser offers for a phone or tablet nearby, and use that one.",
+            )}
+          </p>
+          <p className="small">
+            {t(
               "No passkey any more? Ask another owner for a new invitation, or whoever runs this site: they can always let you back in.",
             )}
           </p>
@@ -212,7 +217,9 @@ export function Passkeys({ keys, host, onRemoved }: { keys: KeyApi; host?: boole
                 )}{" "}
                 {host
                   ? t("Your other devices are signed out as admin.")
-                  : t("Your devices stay signed in. To sign one out, open your own name in the list of people.")}
+                  : t(
+                      "Your other devices stay signed in, but can only look until you check a passkey there. To sign one out, open your own name in the list of people.",
+                    )}
               </ConfirmBox>
             )}
           </li>

@@ -53,6 +53,13 @@ test("what needs the admin, the most pressing first", () => {
     "over over",
   ]);
   assert.deepEqual(
+    kinds([trip("a"), trip("b")], {
+      a: { ...fine, outside: 2, bytes: 3e9, limit: 1e10 },
+      b: { ...fine, deleted: 7, bytes: 2e9, limit: 1e10 },
+    }),
+    ["deleted b", "storage", "outside a"],
+  );
+  assert.deepEqual(
     kinds([trip("a")], { a: { ...fine, owners: 0, waiting: true } }),
     [],
     "its invitation is on the way",

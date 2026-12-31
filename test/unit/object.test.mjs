@@ -5,7 +5,9 @@ import { memoryStorage } from "./workers-stub.mjs";
 
 const { Trip, TRASH_DAYS } = await import("../../worker/trip/object.ts");
 const { setMeta, getMeta } = await import("../../worker/trip/db.ts");
-const { HOST_VISIT_MS, signOutEveryone } = await import("../../worker/trip/sessions.ts");
+const { HOST_VISIT_MS, openHostVisit, openSession, sessionOf, signOutEveryone, visitorWas } =
+  await import("../../worker/trip/sessions.ts");
+const { personOf } = await import("../../worker/trip/people.ts");
 const DAY = 86_400_000;
 
 /** sockets: the open live connections. */
@@ -167,7 +169,113 @@ test("what one device or connector may do in a minute and in a day", async () =>
     for (let at = M; at < 23 * 60 * M; at += M) done += until(kind, "a", at);
     assert.equal(done, day);
     assert.equal(until(kind, "a", DAY + M), minute, "the next day");
+    assert.deepEqual(
+      [rates.isOver(kind, "c", 0, minute), rates.isOver(kind, "c", 0), rates.isOver(kind, "d", 0, minute + 1)],
+      [false, true, true],
+      "several at once",
+    );
   }
+});
+
+test("a day's count goes on after the object slept, and is cleared away when the day is over", async () => {
+  const { RATES, Rates } = await import("../../worker/trip/rates.ts");
+  const { db } = await made();
+  const saved = () => db.all("SELECT k FROM meta WHERE k LIKE 'rate:%'").length;
+  const { minute, day } = RATES.device;
+  let done = 0;
+  // asks for a minute, then waits until the object sleeps: each time there is a new one
+  for (let at = 0; at < DAY - 60_000 && done <= day; at += 60_000) {
+    const rates = new Rates(db);
+    let n = 0;
+    while (n < minute && !rates.isOver("device", "a", at)) n++;
+    if (!n) break;
+    done += n;
+  }
+  assert.ok(done >= day && done < day + 100 * Math.ceil(day / minute), `about ${day} a day, and not more: ${done}`);
+  assert.equal(new Rates(db).isOver("device", "b", 0), false, "each has its own");
+  assert.equal(saved(), 1, "a few changes write nothing");
+  assert.equal(new Rates(db).isOver("device", "a", DAY + 1), false, "the next day");
+  Rates.purge(db, DAY + 1);
+  assert.equal(saved(), 0);
+});
+
+test("a device left unused for longer than the trip allows is signed out, also one whose app stays open", async () => {
+  const heard = [];
+  const sockets = [];
+  const { o, db } = await made(sockets);
+  const now = Date.now();
+  for (const [id, seen] of [
+    ["used", now - 2 * DAY],
+    ["left", now - 40 * DAY],
+  ]) {
+    db.run("INSERT INTO people (id, name, role, created_at) VALUES (?, ?, 'member', 1)", `p-${id}`, `P ${id}`);
+    db.run(
+      "INSERT INTO sessions (id, token_hash, person_id, device, created_at, last_seen) VALUES (?, ?, ?, 'x', 1, ?)",
+      id,
+      id,
+      `p-${id}`,
+      seen,
+    );
+    sockets.push({
+      deserializeAttachment: () => ({ sessionId: id }),
+      send: (text) => heard.push([id, JSON.parse(text).type]),
+      close: () => {},
+    });
+  }
+  await o.alarm();
+  assert.deepEqual(heard, [], "a trip without a limit signs nobody out");
+  db.run("UPDATE docs SET data = json_set(data, '$.idleDays', 30) WHERE col = 'trip' AND id = 'config'");
+  await o.alarm();
+  assert.deepEqual(heard, [["left", "signedout"]]);
+  assert.deepEqual([!!sessionOf(db, "used"), !!sessionOf(db, "left")], [true, false]);
+});
+
+test("the live connection: a device has so many at most, and saying the same twice changes nothing", async () => {
+  const { LiveSockets, MAX_SOCKETS } = await import("../../worker/trip/live-sockets.ts");
+  const sent = [];
+  const socket = () => {
+    let attached = { sessionId: "s", people: false };
+    return {
+      readyState: 1,
+      deserializeAttachment: () => attached,
+      serializeAttachment: (a) => {
+        attached = a;
+      },
+      send: (text) => sent.push(text),
+      close(code) {
+        this.closed = code;
+      },
+    };
+  };
+  const { db } = await made();
+  const open = Array.from({ length: MAX_SOCKETS }, socket);
+  const live = new LiveSockets(
+    { setWebSocketAutoResponse() {}, getWebSockets: () => open, acceptWebSocket: (ws) => open.push(ws) },
+    db,
+  );
+  live.said(open[0], "people:on");
+  assert.equal(sent.length, 1);
+  for (let i = 0; i < 5; i++) live.said(open[0], "people:on");
+  assert.equal(sent.length, 1);
+  live.said(open[0], "people:off");
+  globalThis.WebSocketPair = class {
+    0 = {};
+    1 = socket();
+  };
+  const { Response: Real } = globalThis;
+  globalThis.Response = class extends Real {
+    constructor(body, { status }) {
+      super(body, { status: status === 101 ? 200 : status });
+    }
+  };
+  try {
+    live.accept({ id: "a", sessionId: "s" }, {}, false);
+    live.accept({ id: "b", sessionId: "other" }, {}, false);
+  } finally {
+    globalThis.Response = Real;
+  }
+  assert.deepEqual(open.map((ws) => ws.closed).filter(Boolean), [1008]);
+  assert.equal(open[0].closed, 1008, "the oldest one goes");
 });
 
 test("the host's visit ends after its hours, also for an app that stays open and asks nothing", async () => {
@@ -189,6 +297,29 @@ test("the host's visit ends after its hours, also for an app that stays open and
   change();
   assert.deepEqual([heard, sockets.length], [["doc", "signedout"], 0]);
   assert.equal(db.all("SELECT 1 FROM sessions WHERE person_id = 'host' AND revoked_at IS NULL").length, 0);
+});
+
+test("a visit on the device of one of the trip's people ends by itself, and the device is theirs again", async () => {
+  const { o, db } = await made();
+  const now = Date.now();
+  db.run("INSERT INTO people (id, name, role, created_at) VALUES ('mia', 'Mia', 'member', 1)");
+  const device = { hash: "m", device: "Phone", here: null, now };
+  openSession(db, { ...device, person: personOf(db, "mia") });
+  const [{ id }] = db.all("SELECT id FROM sessions WHERE person_id = 'mia'");
+  const visit = () =>
+    openHostVisit(db, { ...device, here: sessionOf(db, id), hash: "v", passkeyAt: now, manage: true });
+  assert.deepEqual(visit(), { as: "host", isNew: true, inPlace: true });
+  assert.equal(sessionOf(db, id).person.id, "host");
+  assert.equal(visitorWas(db, id).name, "Mia");
+  db.run("UPDATE sessions SET created_at = created_at - ?", HOST_VISIT_MS + 1);
+  o.broadcast({ type: "doc", col: "places", id: "p", doc: {} });
+  const { person, session } = sessionOf(db, id);
+  assert.deepEqual([person.id, session.passkey_at], ["mia", null], "with nothing left of the host's rights");
+  // removed from the trip meanwhile: nobody
+  visit();
+  db.run("UPDATE people SET revoked_at = 1 WHERE id = 'mia'");
+  o.endHostVisits();
+  assert.equal(sessionOf(db, id), null);
 });
 
 test("signing everyone out ends the host's visit too, and tells nobody that there was one", async () => {

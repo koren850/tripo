@@ -210,6 +210,11 @@ for (const zoom of [13, 16]) {
     m.setView(m.unproject(m.project([38.7118, -9.13], z).add([0, 192]), z), z, { animate: false });
   }, zoom);
   await sleep(300);
+  // (a slow computer draws the house of the new size later)
+  await A.until((small) => {
+    const { width } = document.querySelector(".home.mine").getBoundingClientRect();
+    return small ? width <= 30 : width >= 42;
+  }, zoom < 15);
   const here = await map();
   const { house, mark, size } = await p.evaluate(() => {
     const r = document.querySelector(".home.mine").getBoundingClientRect();

@@ -81,7 +81,7 @@ function LanguageList({
                   type="button"
                   className="btn small-btn"
                   data-lang={code}
-                  aria-label={t("Add {name}", { name: ownName(code) })}
+                  aria-label={`${t("Add")}: ${ownName(code)}`}
                   disabled={busy}
                   onClick={() => {
                     last.current = code;

@@ -31,7 +31,7 @@ function cookieTrips(req: Request) {
  */
 export async function cardOf(req: Request, env: Env, id: string, slug?: string | null) {
   const cookies = req.headers.get("Cookie") || "";
-  const card: Card | null = await (tripObject(env, id) as any).card(cookies);
+  const card: Card | null = await tripObject(env, id).card(cookies);
   if (!card) return null;
   const { renew, ...rest } = card;
   const cookie = renew ? renewCookie(req, id) : null;

@@ -37,6 +37,6 @@ export const useMayDelete = (p?: Place) =>
   useApp((s) => s.status !== "archived" && (s.role === "owner" || (mayEdit(s.role) && !!s.meId && p?.by === s.meId)));
 /** Also a member: mark a place done, and write its notes. */
 export const mayNote = (role: string) => mayEdit(role) || role === "member";
-/** The same for whoever is here now. In an archived trip nobody changes anything, so it shows no buttons for it. */
+/** mayEdit() and mayNote(), for the person who uses the app. In an archived trip nobody changes anything, so it shows no buttons for it. */
 export const useMayEdit = () => useApp((s) => s.status !== "archived" && mayEdit(s.role));
 export const useMayNote = () => useApp((s) => s.status !== "archived" && mayNote(s.role));

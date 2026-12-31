@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { parseCommentId } from "../../../../lib/schema.ts";
 import { isRtl } from "../../../../lib/shared.ts";
+import { aroundChange } from "../../../../lib/util.ts";
 import { ASSISTANT_COLOR, personColor, photosSaid } from "../../lib/places";
 import { own } from "../../lib/own";
 import { mayEdit } from "../../lib/roster";
@@ -54,16 +55,19 @@ export function subjectOf(entry: Entry, nameNow: Authors["nameNow"]) {
   return wordFor(entry) || entry.name || entry.doc_id;
 }
 
+const MOST = 140; // letters of a value
+/** The trip info without the marks of its headings and bold words, which are for its editor. */
+const plain = (key: string, text: string) => (key === "text" ? text.replace(/^## |\*\*/gm, "") : text);
 /** A value before or after a change, cut short when it is long. */
 function shortValue(value: unknown) {
   if (value === null || value === undefined || value === "") return <i>{tt("empty")}</i>;
   if (value === true) return tt("yes");
   if (value === false) return tt("no");
   const text = String(value);
-  return text.length > 140 ? text.slice(0, 140) + "…" : text;
+  return text.length > MOST ? text.slice(0, MOST) + "…" : text;
 }
 
-/** The same, with names in place of ids for the fields that hold people. */
+/** shortValue(), but with names in place of ids for the fields that hold people. */
 function valueOf(key: string, value: unknown, nameNow: Authors["nameNow"]) {
   const holdsPeople = (key === "for" || key === "guests") && Array.isArray(value);
   if (!holdsPeople) return shortValue(value);
@@ -102,13 +106,15 @@ function changeOf(
   { nameNow, cats }: { nameNow: Authors["nameNow"]; cats: (string | undefined)[] },
 ) {
   if (key === "tr" || key === "credits") return tt("updated"); // too long to show
-  if (["lat", "lng", "confidence", "sources", "bookedAt"].includes(key)) return tt("updated"); // (what says nothing to anyone)
+  if (["lat", "lng", "confidence", "sources", "bookedAt", "bookedFor"].includes(key)) return tt("updated"); // (what says nothing to anyone)
   if (key === "img" || key === "imgs") return photosSaid(was, is);
   const holdsPeople = key === "for" || key === "guests"; // (their ids become names in valueOf)
   const inWords = (value: unknown, cat?: string) => wordOf(key, value, cat) ?? readable(value);
   const [before, after] = holdsPeople ? [was, is] : [inWords(was, cats[0]), inWords(is, cats[1])];
   if (!holdsPeople && (isMany(before) || isMany(after))) return updated(key, after);
-  return <FromTo before={valueOf(key, before, nameNow)} after={valueOf(key, after, nameNow)} />;
+  const texts = typeof before === "string" && typeof after === "string";
+  const [from, to] = texts ? aroundChange(plain(key, before), plain(key, after), MOST) : [before, after];
+  return <FromTo before={valueOf(key, from, nameNow)} after={valueOf(key, to, nameNow)} />;
 }
 
 const Note = ({ children }: { children: ReactNode }) => <p className="small anote">{children}</p>;

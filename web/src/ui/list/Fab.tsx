@@ -1,5 +1,6 @@
 // The two buttons that float on the map: where am I, and add a place. Under a full drawer they are gone, and the list has a +
 // of its own in the same corner. Everything else is in the menu (TripMenu.tsx).
+import { useState } from "react";
 import { useApp } from "../../data/store";
 import { useT } from "../../i18n";
 import { locateTap, useLoc } from "../../lib/locate";
@@ -33,17 +34,25 @@ export function Fab() {
   const t = useT();
   const canEdit = useMayEdit();
   const loc = useLoc((s) => s.mode);
+  const [asked, setAsked] = useState(false); // (not when it goes on by itself since the last time)
+  const said = { off: "", wait: t("Finding you…"), on: t("Nearest to you first") }[loc];
   return (
     <div className="fab">
       <button
         className={`iconbtn loc ${loc}`}
         id="locBtn"
-        aria-pressed={loc !== "off"}
+        aria-pressed={loc === "on"}
         {...named(loc === "off" ? t("Show where I am now") : t("Centre on me · tap again to turn off"))}
-        onClick={locateTap}
+        onClick={() => {
+          setAsked(true);
+          locateTap();
+        }}
       >
         <Icon n="locate" />
       </button>
+      <span className="sr" role="status">
+        {asked && said}
+      </span>
       {canEdit && (
         <button
           className="iconbtn add"

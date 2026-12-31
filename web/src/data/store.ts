@@ -56,7 +56,7 @@ type Heights = Partial<Record<Layer, number>>;
 type State = {
   // data (written by the sync engine: publish.ts, sync.ts, send.ts, live.ts)
   places: Map<string, Place>;
-  brief: { text?: string } | null;
+  brief: { text?: string; updatedAt?: number; updatedBy?: string } | null;
   trip: TripCfg; // trip settings (doc trip/config)
   marks: Map<string, string[]>; // who wants to go: place id → person ids
   comments: Map<string, Comment[]>; // what people say about a place: place id → the oldest first
@@ -68,6 +68,7 @@ type State = {
   meId: string | null; // …and their id
   role: string; // owner | editor | member | viewer; "": not known yet
   passkey: "create" | "confirm" | null; // what an owner has to do before they can act as one
+  was: string | null; // the admin manages the trip on this device: whose it is otherwise. null: nobody's, or they don't
   status: "active" | "archived";
   importing: boolean; // a file or copy is being brought in, or that stopped half-way: the server refuses edits
   meets: Meet[]; // "meet here" pins (expired ones are hidden where shown)
@@ -113,6 +114,7 @@ type State = {
   hideDone: boolean;
   hideClaude: boolean;
   hintOff: boolean;
+  meetsOpen: boolean; // several meeting points stand in the list one by one, not in one line
   doneOpen: boolean; // the list shows the done places at its end
   rightsOff: string; // what one may do was read, as this role (ui/people/Rights.tsx)
   startOff: boolean; // the first steps of a new trip were closed (ui/home/Checklist.tsx)
@@ -290,6 +292,7 @@ export const useApp = create<State>((set, get) => {
     meId: null,
     role: "",
     passkey: null,
+    was: null,
     status: "active",
     importing: false,
     meets: [],
@@ -337,6 +340,7 @@ export const useApp = create<State>((set, get) => {
     hintOff: false,
     rightsOff: "",
     startOff: false,
+    meetsOpen: false,
     doneOpen: false,
     snap: SNAP.half,
     picking: null,
@@ -482,11 +486,12 @@ export const useApp = create<State>((set, get) => {
       const text = Object.hasOwn(CHANGED, m.action)
         ? CHANGED[m.action]
         : whatChanged(get().places.get(m.id), m.data, get().lang);
+      const isOpen = m.action === "delete" && get().sel === m.id; // (the page closes: say why)
       get().toast(
-        burst.n > 1
+        burst.n > 1 && !isOpen
           ? tn(burst.n, "{who} made {n} change", "{who} made {n} changes", { who: m.by })
           : t(text, { who: m.by, name }),
-        true,
+        !isOpen,
       );
       if (m.action !== "delete" || get().sel !== m.id || get().view === "form") return;
       if (get().noteTyped)

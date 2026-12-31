@@ -34,6 +34,19 @@ export function pinFromLink(text: string): { lat: number; lng: number } | null {
   return null;
 }
 
+/** Whether a link leads to Google Maps itself, not only to something that looks like it. */
+export function isGoogleMaps(link: string): boolean {
+  try {
+    const { protocol, hostname, pathname } = new URL(link);
+    if (!/^https?:$/.test(protocol)) return false;
+    if (hostname === "maps.app.goo.gl" || /^maps\.google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(hostname)) return true;
+    const isGoogle = hostname === "goo.gl" || /^(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(hostname);
+    return isGoogle && /^\/maps(\/|$)/.test(pathname);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the pasted text is a link (so a missing pin is worth saying). */
 export const isLink = (text: string): boolean =>
   /https?:\/\/|goo\.gl\/|maps\.google\.|google\.[a-z.]+\/maps/i.test(String(text));

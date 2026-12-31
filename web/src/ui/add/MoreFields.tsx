@@ -6,6 +6,7 @@ import type { TripField } from "../../../../lib/shared.ts";
 import { lang, locale, names, textDir, useT } from "../../i18n";
 import { SUBS, fieldLabel, fieldsFor, optionLabel, subName } from "../../lib/places";
 import { TRIP, tripCity } from "../../lib/trip";
+import { useSettled } from "../../lib/useSettled";
 import { Icon } from "../icons";
 import { isDate, isOutside, shortDay } from "../../lib/days";
 import { readHours } from "../../lib/hours";
@@ -77,10 +78,13 @@ export function PlanFields({ form: { values, onField, problem, clearProblem, sta
         />
       )}
       {!slip && hint && (
-        <p className="closedday" id="f-dayhint" role="status">
+        <p className="closedday" id="f-dayhint">
           {hint}
         </p>
       )}
+      <p className="sr" role="status">
+        {useSettled(slip ? "" : hint)}
+      </p>
     </>
   );
 }

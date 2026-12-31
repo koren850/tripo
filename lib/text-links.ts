@@ -38,7 +38,7 @@ function trimmed(url: string) {
   return url.slice(0, end);
 }
 /** Whether it leads where it seems to: "https://bank.example@other.example" doesn't. */
-function isHonest(url: string) {
+export function isHonest(url: string) {
   try {
     const { hostname, username, password } = new URL(url);
     return !!hostname && !username && !password;

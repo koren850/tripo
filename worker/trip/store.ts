@@ -27,8 +27,10 @@ import {
   placeContext,
   writeRefusal,
 } from "../../lib/schema.ts";
+import { noteBooking } from "../../lib/booking.ts";
 import { applyPatch } from "../../lib/merge.ts";
-import { DAY_MS } from "../../lib/util.ts";
+import { DAY_MS, aroundChange } from "../../lib/util.ts";
+import { saysIn } from "../words.ts";
 import { addBytes, byteLength, getMeta, inBudget, lockedBecause, setMeta } from "./db.ts";
 
 /** What write() answers. replayed: it was done before, and nothing was changed now. */
@@ -78,7 +80,9 @@ function diff(prev: Doc | null, next: Doc | null) {
     const before = prev?.[field];
     const after = next?.[field];
     if (SERVER_FIELDS.includes(field) || JSON.stringify(before) === JSON.stringify(after)) continue;
-    out[field] = [shown(field, before), shown(field, after)];
+    const texts = typeof before === "string" && typeof after === "string";
+    const [was, is] = texts ? aroundChange(before, after, SHOWN) : [before, after]; // (else the change may be in what is cut)
+    out[field] = [shown(field, was), shown(field, is)];
   }
   return out;
 }
@@ -246,6 +250,7 @@ function nextDoc({ actor, col, id, mode, sent, prev, now }: Pending & { now: num
     next.assistant = prev.assistant;
   if (col === "comments") next.at = prev?.at ?? Math.min(sent!.at ?? now, now); // (written offline: when it was written)
   if (col === "places") noteWho(actor, prev, next);
+  if (col === "places" && mode !== "restore") noteBooking(prev, sent!, next);
   if (col !== "marks" && col !== "comments" && col !== "meet")
     Object.assign(next, { updatedAt: now, updatedBy: actor.name });
   return next;
@@ -394,15 +399,6 @@ export function restore(
   return "error" in written ? written : { ...written, col, id };
 }
 
-/** What to look for in a text that went through SQLite's lower(), which only changes A to Z: "кафе" is also "Кафе" and
- *  "КАФЕ". */
-function spellings(words: string) {
-  const small = words.toLowerCase();
-  const start = (text: string, pattern: RegExp) => text.replace(pattern, (letter: string) => letter.toUpperCase());
-  const all = [words, small, start(small, /^\p{L}/u), start(small, /(?<![\p{L}\p{M}])\p{L}/gu), words.toUpperCase()];
-  return [...new Set(all.map((text) => text.replace(/[A-Z]+/g, (letters: string) => letters.toLowerCase())))];
-}
-
 /** The kinds of rows activity() can be asked for, and the condition for each. "access" is for owners only. */
 export const HISTORY_KINDS: Record<NonNullable<ActivityQuery["kind"]>, string> = {
   places: "col = 'places'",
@@ -411,7 +407,8 @@ export const HISTORY_KINDS: Record<NonNullable<ActivityQuery["kind"]>, string> =
   access: "col = 'people'",
 };
 /**
- * The history, newest first. who: a person's id or name. before: a row's id, for the next page. Rows about people and
+ * The history, newest first. who: a person's id or name. before: a row's id, for the next page; after: only
+ * the rows since that one. Rows about people and
  * their sign-ins are the owner's alone: they come only with withAccess, which the caller sets for an owner.
  */
 export function activity(
@@ -421,6 +418,7 @@ export function activity(
     who,
     doc,
     before,
+    after,
     withImports = false,
     kind,
     q,
@@ -439,11 +437,12 @@ export function activity(
   if (who) and("(who_id = ? OR who = ?)", who, who);
   if (doc) and("doc_id = ?", doc);
   if (Number.isSafeInteger(Number(before)) && Number(before) > 0) and("id < ?", Number(before));
+  if (Number.isSafeInteger(Number(after)) && Number(after) > 0) and("id > ?", Number(after));
   const words = typeof q === "string" ? q.trim().slice(0, 100) : "";
-  // instr, not LIKE: Cloudflare allows 50 bytes in a LIKE pattern
-  const spelled = spellings(words);
-  const has = (column: string) => spelled.map(() => `instr(lower(${column}), ?) > 0`).join(" OR ");
-  if (words) and(`(${has("name")} OR ${has("who")} OR ${has("doc_id")})`, ...spelled, ...spelled, ...spelled);
+  if (words) {
+    const { sql, values } = saysIn(["name", "who", "doc_id"], words);
+    and(sql, ...values);
+  }
   const rows = db.all(
     `SELECT id, at, who_id, who, action, col, doc_id, name, changes, version, data IS NOT NULL AS restorable
        FROM activity ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC LIMIT ?`,

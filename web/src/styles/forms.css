@@ -449,6 +449,9 @@ div.progress {
 }
 
 /* The bar with Save: the whole width of the panel, at its bottom while the form is scrolled */
+.formbar .twinagain {
+  flex: 1 0 100%;
+}
 .formbar {
   position: sticky;
   z-index: 2;

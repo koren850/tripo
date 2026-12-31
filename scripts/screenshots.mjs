@@ -3,6 +3,7 @@
 // the site's home page (static/shot-*.webp), in one go. They show the real app with the invented trips of scripts/demo,
 // never a real trip. The map in them is the real one, so this needs the internet, and once: npx playwright install chromium
 //   npm run screenshots                            all of them
+//   HOUR=8 npm run screenshots -- --only=day-phone     a plan in the morning; the others show an early afternoon
 //   npm run screenshots -- --only=live,map-phone   only these   ·   --to=<folder>   somewhere else   ·   SKIP_BUILD=1   use dist/ as it is
 // Afterwards: look at every one, then put the lines this prints into the list in scripts/check-repo.mjs.
 //

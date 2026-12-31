@@ -1,7 +1,8 @@
 // The live connection: a WebSocket on which the server tells of every change as it happens (docs/API.md lists the
 // messages). connect() opens it and keeps opening a new one. What may have been missed in between comes with a catch-up
 // (refresh in sync.ts).
-import { personOf } from "../../../lib/schema.ts";
+import { type LiveMessage, personOf } from "../../../lib/schema.ts";
+import type { Place } from "../lib/places";
 import type { Doc } from "./copy";
 import { signedOut, tripDeleted } from "./end";
 import { api, local } from "./here";
@@ -137,7 +138,8 @@ export function disconnect() {
 }
 
 /* ---------- messages: one function for each type ---------- */
-const HANDLERS: Record<string, (message: any) => void> = {
+type Of<T extends LiveMessage["type"]> = Extract<LiveMessage, { type: T }>;
+const HANDLERS: { [T in LiveMessage["type"]]: (message: Of<T>) => void } = {
   hello: onHello,
   presence: onPresence,
   status: onStatus,
@@ -163,11 +165,12 @@ function onMessage(text: string) {
   } catch {
     return;
   }
-  if (Object.hasOwn(HANDLERS, message.type)) HANDLERS[message.type](message);
+  const { type } = message as LiveMessage;
+  if (Object.hasOwn(HANDLERS, type)) (HANDLERS[type] as (message: LiveMessage) => void)(message);
 }
 
 /** The first message: who is signed in here, and how far the trip is. */
-function onHello(hello: any) {
+function onHello(hello: Of<"hello">) {
   clearTimeout(timers.hello);
   if (!memory.over) local.set("session", hello.sid); // for the other tabs: who is signed in here now (signedOut)
   const compare = () => compareWith(hello);
@@ -176,7 +179,7 @@ function onHello(hello: any) {
   else compare();
 }
 /** Compare the server's "hello" with what is here, and catch up when something is missing. */
-function compareWith(hello: any) {
+function compareWith(hello: Of<"hello">) {
   if (memory.over) return;
   if (hello.epoch !== memory.epoch) memory.epoch = "";
   // hello doesn't say what an owner still has to do. So another person or role than the one known here is asked
@@ -193,12 +196,12 @@ function compareWith(hello: any) {
 }
 
 /** Who is connected now. */
-function onPresence(message: any) {
+function onPresence(message: Of<"presence">) {
   if (!showsPeople(useApp.getState().view)) return;
   useApp.setState({ online: message.online, onlineDevices: message.devices || [] });
 }
 /** The trip was archived or opened again, or an import has begun. */
-function onStatus(message: any) {
+function onStatus(message: Of<"status">) {
   useApp.setState({
     status: message.status === "archived" ? "archived" : "active",
     ...(message.importing ? { importing: true } : {}),
@@ -215,7 +218,7 @@ function onPeople() {
   refresh();
 }
 /** A document was changed, by anyone. */
-function onDoc(message: any) {
+function onDoc(message: Of<"doc">) {
   if (!memory.epoch) {
     refresh();
     return;
@@ -230,7 +233,7 @@ function onDoc(message: any) {
   persist();
   publishSoon();
   useApp.setState({ lastSync: Date.now() });
-  useApp.getState().onRemote(message);
+  useApp.getState().onRemote({ ...message, data: data as Place | null });
   meetStrangers(doc);
 }
 

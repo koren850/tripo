@@ -3,6 +3,8 @@
 // (worker/host/overview.ts); nobody else can.
 import { type DB, LIMITS } from "../../lib/schema.ts";
 import { DAY_MS } from "../../lib/util.ts";
+import { HOST } from "./access-log.ts";
+import { attentionOf } from "./attention.ts";
 import { getMeta } from "./db.ts";
 import { read } from "./store.ts";
 
@@ -37,6 +39,7 @@ export function numbersOf(db: DB, now: number) {
      WHERE col = 'places' AND deleted = 0 AND COALESCE(json_extract(data, '$.cat'), '') != 'stay'`,
   );
   const photos = one("SELECT COUNT(*) n FROM blobs WHERE id NOT LIKE '%-s'"); // (…-s: the small copy of one)
+  const { outside, deleted } = attentionOf(db, { ...HOST, role: "owner" }, now);
   return {
     ...lookOf(read(db, "trip", "config")?.data || {}),
     people: Number(people.people),
@@ -49,6 +52,8 @@ export function numbersOf(db: DB, now: number) {
     changed_at: Number(changed?.at) || null,
     changes: Number(changes.week), // in the last seven days, as are the refused devices
     refused: Number(changes.refused),
+    outside: outside.length, // people without a device or an invitation: they can't get in
+    deleted: deleted.reduce((n, by) => n + by.n, 0), // places that somebody deleted, many of them, in the last days
     places: Number(places.n),
     photos: Number(photos.n),
     bytes: Number(getMeta(db, "bytes") || 0),

@@ -1,6 +1,6 @@
 // "New trip" in four short steps: where, when, what kind, and a name. Each step is a place in the browser's history, so
 // the phone's back button goes one step back, and what was typed survives a reload. Ends in Build.tsx.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { PRESETS, presetConfig } from "../../../../lib/presets.ts";
 import type { Found } from "../../lib/geocode";
 import { lang, locale, tn, useT } from "../../i18n";
@@ -86,7 +86,7 @@ function endAfterMove(start: string, end: string, to: string) {
   return start ? dayAfter(to, Math.max(0, daysBetween(start, end))) : to;
 }
 
-/** The first and last day. */
+/** The first and last day, with what is wrong with them. */
 export function DateFields({
   start,
   end,
@@ -97,29 +97,36 @@ export function DateFields({
   onChange: (d: { start: string; end: string }) => void;
 }) {
   const t = useT();
+  const problem = useId();
+  const wrong = !!start && !!end && end < start;
   return (
-    <div className="datepair">
-      <label>
-        {t("First day")}
-        <input
-          type="date"
-          value={start}
-          onChange={(e) => {
-            const to = e.target.value;
-            onChange({ start: to, end: endAfterMove(start, end, to) });
-          }}
-        />
-      </label>
-      <label>
-        {t("Last day")}
-        <input
-          type="date"
-          value={end}
-          min={start || undefined}
-          onChange={(e) => onChange({ start, end: e.target.value })}
-        />
-      </label>
-    </div>
+    <>
+      <div className="datepair">
+        <label>
+          {t("First day")}
+          <input
+            type="date"
+            value={start}
+            onChange={(e) => {
+              const to = e.target.value;
+              onChange({ start: to, end: endAfterMove(start, end, to) });
+            }}
+          />
+        </label>
+        <label>
+          {t("Last day")}
+          <input
+            type="date"
+            value={end}
+            min={start || undefined}
+            aria-invalid={wrong || undefined}
+            aria-describedby={wrong ? problem : undefined}
+            onChange={(e) => onChange({ start, end: e.target.value })}
+          />
+        </label>
+      </div>
+      <Wrong id={problem} text={wrong ? t("The last day is before the first.") : null} />
+    </>
   );
 }
 
@@ -256,7 +263,6 @@ function WhenStep({ draft, set, next, onBack }: StepProps) {
         }}
       >
         <DateFields start={start} end={end} onChange={set} />
-        <Wrong text={wrong ? t("The last day is before the first.") : null} />
         <p className="small" role="status">
           {!wrong && note()}
         </p>

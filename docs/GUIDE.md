@@ -12,8 +12,8 @@ as they are in the English app. **⋯** is the round button at the top of the li
 | **Offline:** | [Take the trip with you](#take-the-trip-with-you) |
 | **Your devices:** | [Another phone or computer](#another-phone-or-computer) · [Sign out](#sign-out) |
 | **If you can edit:** | [A place](#add-a-place) · [Day, booking, photos](#the-day-a-booking-photos) · [Where you sleep](#where-you-sleep) · [Many places from a file](#many-places-from-a-file) · [Trip info](#flights-bookings-to-dos) |
-| **For owners:** | [Invite one person](#invite-one-person) · [Invite a group](#invite-a-group) · [Who may do what](#who-may-do-what) · [Bring something back](#bring-something-back) · [When something goes wrong](#when-something-goes-wrong) · [Connect Claude](#connect-claude) · [Settings](#make-it-fit) · [Keep a copy](#keep-a-copy) |
-| **For the host:** | [Sign in](#sign-in-as-the-host) · [Make a trip](#make-a-trip) · [Archive, delete, help an owner](#archive-delete-help-an-owner) |
+| **For owners:** | [Invite one person](#invite-one-person) · [Invite a group](#invite-a-group) · [Who may do what](#who-may-do-what) · [Bring something back](#bring-something-back) · [When something goes wrong](#when-something-goes-wrong) · [When the trip is over](#when-the-trip-is-over) · [Connect Claude](#connect-claude) · [Settings](#make-it-fit) · [Keep a copy](#keep-a-copy) |
+| **For the host:** | [Sign in](#sign-in-as-the-host) · [Make a trip](#make-a-trip) · [with Claude](#make-a-trip-with-claude) · [Open any trip, or join it](#open-any-trip-or-join-it) · [The Admin pages](#the-admin-pages) · [Archive, delete, help an owner](#archive-delete-help-an-owner) |
 | **Good to know:** | [Four examples](#four-examples) · [Phones and browsers](#phones-and-browsers) |
 
 Something is wrong? [What you see, and what to do](NEW-TRIP.md#when-something-goes-wrong).
@@ -53,7 +53,7 @@ A link for one person works once. Is it used up or too old? Ask the owner of the
 this browser doesn't keep the sign-in, allow cookies or open the link in another browser: it still works.
 
 <p align="center">
-  <img src="shots/join-phone.webp" width="240" alt="A page that says: You’re invited, Leo. Lisbon with friends. This signs in this device, the link works once. Below it the button Join the trip">
+  <img src="shots/join-phone.webp" width="240" alt="A page that says: Leo, Anna invited you. Lisbon with friends. This signs in this device, the link works once. Below it the button Join the trip">
 </p>
 <p align="center"><sub>What a friend sees when the link opens</sub></p>
 
@@ -67,6 +67,7 @@ It then opens like an app.
 
 ### The map and the list
 - Tap a pin or a card to open a place. A dot is a place too: zoom in and it becomes a pin.
+- One finger is enough on the map: pull the panel down, and **Zoom in** and **Zoom out** stand at the right.
 - **On a phone,** the list is a panel at the bottom. Drag it up for more list, down for more map. On a tablet or computer
   it stands beside the map.
 - **Nearest**, **Top rated** and **Most wanted** change the order. Distances start where you stay.
@@ -96,7 +97,7 @@ It then opens like an app.
   **Clear filters** shows everything again.
 - **A day:** the days of the trip stand above the list, those without plans only outlined. (On a trip of more than two
   weeks, or without dates, only the days with plans. As long as nothing is planned, only who can edit sees them.) Press one, and the list and the map show only what is planned for it,
-  by time, after the place where you sleep that night. **All** shows everything again. A search
+  by time, after the place where you sleep that night. **All days** shows everything again. A search
   looks at all days. During the trip the app opens on today when something is planned: what comes next is on top, and what
   is done waits under **Been there** at the end. [Giving a place a day](#the-day-a-booking-photos).
 
@@ -112,7 +113,8 @@ It then opens like an app.
 
 ### Read a place
 - **Directions** opens your maps app. **Reviews on Google Maps** stands with the rating or the address.
-- **Share** sends a link to this place. It opens only for people on the trip.
+- **Share** sends the name, the address and where it is on Google Maps, for anybody, and a link to it on your map, which opens
+  only for people on the trip.
 - Tap the photo to see it large, and swipe for more.
 
 <p align="center">
@@ -147,7 +149,8 @@ alone on the trip? Then there is only the star, and it is called **My pick**.)
 
 ### Tick it off
 Press **We’ve been here** on the place. Everyone sees it at once, with your name, and it moves to the end of the list, under
-**Been there**. Press the button again to undo it.
+**Been there**. Press the button again to undo it. Was the place planned for a later day? Then a line with **Undo** says what you
+did, in case you meant something else.
 
 <p align="center">
   <picture>
@@ -254,6 +257,8 @@ the booking reference and links always are.
   closed, if the map understood it. From then on it warns you when a plan falls on a closed day or outside the hours.
 - **Day** and **Time** show on its card, and put it in the [plan of that day](#find-something).
 - **Book ahead** puts it among the things to book; **Booked** and **Booking reference** say that it is done.
+  Does a booked place move to another day or time later, the app asks: **Yes, it’s right** or **No, not booked any more**.
+  Until somebody answers, its card says "Check the booking".
 - **Upload photo** for the main photo, **Add photos** for more. They are made smaller on your phone. Quicker for one
   photo: **Add a photo** on the place itself, or the **+** on its photos. Photos need a connection.
 
@@ -279,6 +284,7 @@ An owner can take the whole import back: **Undo the import**, or later on the sa
 
 ### Flights, bookings, to-dos
 **⋯** → **Trip info** → **Edit**. One text for the whole group. Leave out passport numbers and door codes.
+A line that begins with `[ ]` is a to-do with a box. Whoever can edit ticks it off right there, without opening the text.
 
 ## For owners
 
@@ -321,7 +327,7 @@ link**. Everyone who has the link can join, so press **Turn it off** when all ar
   they deleted themselves under **⋯** → **History**.
 
 - **Many things at once,** because someone deleted half the list or an assistant went too far: **⋯** → **Settings** →
-  **History** → **Undo many changes…**. Choose who, and since when. It says what would happen before you press **Undo all of
+  **History** → **Undo many changes…**. Choose a person, or **Everyone**, and since when. It says what would happen before you press **Undo all of
   this**, and **Take it back** undoes that too. What somebody else has changed since stays as it is.
 
 Nothing is lost by it: restoring is a change of its own.
@@ -343,7 +349,7 @@ right screen.
 |---|---|
 | Someone lost their phone | **People** → their row → **Sign out** beside the old phone, then **New invitation…** |
 | Someone can't get in | **People** → their row → **New invitation…** |
-| "Too many devices" | **People** → their row: sign out an old one, or allow more under **Devices allowed** |
+| "You’re signed in on as many devices as allowed" | **People** → their row: sign out an old one, or allow more under **Devices allowed** |
 | A link is in the wrong hands | **People**: **Turn it off** for the group link, or **Sign everyone out…** for all phones and links |
 | Places are gone or wrong | [Bring something back](#bring-something-back) |
 | An assistant does what it shouldn't | **People** → **Remove…** beside it, then **Undo many changes…** for what it did |
@@ -389,7 +395,7 @@ assistants may also do**. Check opening hours yourself: an assistant can be wron
 
 ### Keep a copy
 **⋯** → **Settings** → **Export** → **Export the whole trip** saves one file with places, photos, names and history. It can be
-brought into any Tripopotamus site. Keep it as private as the trip.
+brought into any Tripopotamus site: make a new trip there and choose **Import a trip**. Keep it as private as the trip.
 
 ## For the host
 The host runs the site and makes its trips. More: [OPERATIONS.md](OPERATIONS.md#the-host).
@@ -441,15 +447,20 @@ people don't see you there. What you change stands in its history, as *The site'
 **Going along?** Press **Join the trip** on top of its list, type your name, and create a passkey for this
 trip. Then you are one of its owners. Everybody sees you among the people, and you can say where you want to go. Nobody loses anything.
 
+**In a trip where you are not an owner,** because somebody added you as an ordinary member, you still have the admin's
+tools: open its people, history or settings from the Admin pages. *Go on as* with your name, on top, makes you a member
+again on that phone.
+
 ### The Admin pages
 **Admin**, at the top of the page with all trips, is where you look after the site. It has four parts:
 - **Overview:** the site in numbers, and what needs your attention: a trip that nobody can manage, one that is almost
-  full, a phone that was refused, or that you have only one passkey. Each comes with a button that leads to it.
+  full, many deleted places, space that runs out for the whole site, a phone that was refused, or that you have only one passkey. Each comes with a button that leads to it.
 - **Trips:** all of them, also archived ones; the deleted ones are under **Deleted**, and a search finds them too. Search by
   trip, city, address, or a person's name: press them, and their row opens in their trip. There you change what they
-  may do, sign out a phone or make a new invitation. The order is by last use, name, size or dates.
+  may do, sign out a phone or make a new invitation. The order is by last use, name, size or dates. At the end, **Save a
+  copy of every trip…** saves one file for each: do that now and then, because the site keeps no backup by itself.
 - **Log:** what people do in all trips and what was done as the admin, in one list. **In the trips** and **Access** show
-  only a part of it, and you can search for a person or a place. A trip's name leads to its history, where you can undo.
+  only a part of it, and you can search for a trip, a person or a place. A trip's name leads to its history, where you can undo.
 - **Access:** Claude, your passkeys, and every device where you are signed in as the admin. A device you don't know? **Sign
   out**, right there.
 
@@ -490,7 +501,7 @@ draw your route: **take a real hiking map as well.**
 <p align="center"><sub>An invented hike: one hut for each night · one trail · the page with all your trips</sub></p>
 
 **A road trip.** Template *Road trip*. Distances are driving times, and there are categories for stops, scenic drives,
-fuel and charging. Add every place you sleep with its dates. The offline map covers one area of about 70 by 70 km at
+fuel and charging. Add every place you sleep with its dates. The offline map covers one area of about 70 by 70 km (in the far north 50 by 50) at
 most, so for a long route choose the part where you expect no signal.
 
 **Twenty friends for a birthday week.** Make one link for the group chat, with an end date. Everyone types a name and

@@ -9,6 +9,7 @@ import type { Routes, TripStatus } from "../../lib/schema.ts";
 import { refuse } from "../http.ts";
 import { getMeta } from "../trip/db.ts";
 import { langOf } from "../trip/people.ts";
+import { meOf } from "../trip/sessions.ts";
 
 export const routes: Routes = {
   "GET live": (req, { db, actor, accept }) => {
@@ -20,7 +21,7 @@ export const routes: Routes = {
       seq: Number(getMeta(db, "seq")),
       status: getMeta(db, "status") as TripStatus,
       ...(getMeta(db, "importing") ? { importing: true } : {}),
-      me: { id: actor.id, name: actor.name, role: actor.role },
+      me: meOf(db, actor),
       sid: actor.sessionId,
       lang: langOf(db, actor.id),
     };

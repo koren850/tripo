@@ -12,6 +12,11 @@ import { askAgain, looks } from "./overview.ts";
 import { lookOf } from "../trip/numbers.ts";
 import { newToken, randomText, sha256 } from "../tokens.ts";
 
+/** What a trip answers when it was made, or gives a new first invitation. */
+type Made = Failure | { ok: true; expires_at: number };
+
+const isFailure = (made: Made): made is Failure => "error" in made;
+
 /** For the host, with a checked passkey. */
 export const routes: HostRoutes = {
   "GET api/trips": (_req, { registry }) => {
@@ -101,18 +106,18 @@ export async function makeTrip(
     tripObject(registry.vars, id).create({ config: { ...config, title }, owner, lang, tokenHash: hash, start });
   // An answer that got lost doesn't say whether the trip was made: ask once more. When that fails too the trip stays
   // listed, so that this request repeated, or the host, finds it.
-  let made = await create().catch(create);
-  const isNew = !("error" in made);
+  let made: Made = await create().catch(create);
+  const isNew = !isFailure(made);
   if (isNew) registry.setLook(id, lookOf(config));
-  if ("error" in made && made.error !== "exists") {
+  if (isFailure(made) && made.error !== "exists") {
     registry.forget(id, before); // nothing was made
     return made;
   }
-  if ("error" in made)
+  if (isFailure(made))
     made = await tripObject(registry.vars, id).firstLink({ tokenHash: hash }); // it was made before: a new invitation
   else if (start) registry.log(now, "assistant made a trip", `${title}: ${start.assistant.name}`, id);
   else registry.log(now, "trip created", title, id);
-  if ("error" in made) {
+  if (isFailure(made)) {
     if (!wasListed && made.error === "trip_deleted") registry.forget(id, before); // in the trash or being erased: not back on the list
     return made;
   }

@@ -1,0 +1,40 @@
+name: Something is wrong
+description: A fault, or something that confused you
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. **Issues are public:** please leave out links to a real trip, invitations, names, and pictures that show them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what did you expect, and what happened?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      placeholder: iPhone with iOS 18, Safari, opened from the home screen
+    validations:
+      required: true
+  - type: dropdown
+    id: demo
+    attributes:
+      label: Does it also happen in the demo (npm run demo)?
+      options:
+        - I did not try
+        - "Yes"
+        - "No"
+  - type: input
+    id: version
+    attributes:
+      label: Version, if you run the site
+      description: '"version" in the file package.json of your copy'
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no link to a real trip, no invitation and no name of a real person in this
+          required: true

@@ -93,6 +93,8 @@ stay away completely; with it they may read that one page, and never an invitati
 ## Backups
 Cloudflare keeps the data safe, but not from mistakes, or from an account that gets lost.
 - **One change:** the history, "Put it back to how it was on" a day.
+- **All trips at once:** **Admin** → **Trips** → **Save a copy of every trip…** saves one file each. Do it now and then, and before an
+  update. The page says when you last did, on this device.
 - **A whole trip:** **Settings** → **Export** saves one file with places, photos, people's names and the history. It holds no
   invitations, passkeys or sign-ins. Bring it into any site with **Import a trip**. **The file is as private as the
   trip.**
@@ -110,7 +112,7 @@ which asks for the passkey. It removes for good: deleted places, all older versi
 is on the map stays, and so does the list of who changed what. Export the trip first if you may want something back.
 
 ## Updates
-Your copy does not update itself. This needs git and Node.js on a computer. It keeps your own changes. It goes from release
+Your copy does not update itself. This needs git and Node.js on a computer. It keeps your own changes, and the name of your site. It goes from release
 to release: as long as this project has none, `npm run update` says so and changes nothing. (Your trip comes from the first
 version of the app? [MIGRATE](MIGRATE.md).)
 
@@ -131,7 +133,8 @@ npm run update
 npm ci
 git push
 ```
-Cloudflare then builds the new version by itself. GitHub may offer you newer libraries once a month, as a *pull request* by
+`git push` may ask you to sign in to GitHub: with [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager) or
+[GitHub Desktop](https://desktop.github.com) that is a window in your browser, not a password. Cloudflare then builds the new version by itself. GitHub may offer you newer libraries once a month, as a *pull request* by
 Dependabot. You can close it: every release brings its own. To stop them, delete `.github/dependabot.yml` in your copy.
 
 If you and the new version changed the same lines, `npm run update` changes nothing and says where.
@@ -142,6 +145,25 @@ of the new version in turns. Who opens the site for the first time just then may
 some seconds: the page loads itself again. Phones that have the app already notice nothing. There is no going back to an
 older version after a change of the tables, so export what matters first. The release notes say when that is.
 
+## On a computer that isn't only yours
+`npm run setup` and `npx wrangler` sign that computer in to Cloudflare, with more rights than this site needs: Cloudflare's own
+page lists them. Whoever uses your account on that computer can then change your site. `npx wrangler logout` ends it. The site
+goes on, and the next update asks you to sign in again.
+
+## Closing your site
+There is no company to tell. In this order:
+1. **Tell the others,** and let everyone who wants a copy have one: an owner can [export](#backups) a trip.
+2. **Save a copy of every trip…** for yourself, and open one of the files to see that it is whole.
+3. **Delete the site.** This can't be undone, and every trip goes with it: `npx wrangler delete` in the folder of your copy, or
+   in the [Cloudflare dashboard](https://dash.cloudflare.com) → *Workers & Pages* → your site → *Settings* → *Delete*.
+4. **You used the button?** Your GitHub account also has a copy of the code. It holds no trips. Delete it there if you like.
+
+Phones keep their copy of a trip until the app is removed from them, or its website data deleted. The address is free again
+in your account only: nobody else gets it.
+
+**Somebody else is to run it?** They [set up a site](NEW-TRIP.md) of their own, and bring each file in with **Import a trip**. The
+address is a new one, so everybody needs a new invitation. Then close yours.
+
 ## Free-plan limits
 For the whole Cloudflare account, per day until 00:00 UTC (as of December 2026:
 [Workers](https://developers.cloudflare.com/workers/platform/limits/), [Durable
@@ -151,8 +173,8 @@ Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)):
 |---|---|
 | 100,000 Worker requests, 100,000 object requests | Opening a trip: a few. A new phone also fetches the photos, many in one request. Pages and code files cost nothing |
 | 13,000 GB-s of object time | An object counts while it works, and sleeps while phones are only connected |
-| 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: not several of them in one day |
-| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under **Settings** → **Stats and storage**. More: [a full trip](#a-trip-that-is-full) |
+| 5 million rows read, 100,000 rows written | A change writes a few rows. Importing a big trip writes thousands: one with 1,000 places and its history about 8,500, a twelfth of the day |
+| 5 GB stored, in all | Photos. 250 MB per trip at most, shown under **Settings** → **Stats and storage**. So about 20 trips full of photos, or hundreds of usual ones. **Admin** says when four fifths are used. More: [a full trip](#a-trip-that-is-full) |
 
 So that one phone or assistant can't use up a day for everyone, each may only do so much in a minute and in a day
 (`RATES`): [all limits of the app](CONTRACTS.md#limits).

@@ -47,6 +47,7 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
       <Actions id={id} p={p} name={name} />
       {!canEdit && <WhatIMay />}
       <Gallery key={id} id={id} p={p} name={name} canAdd={canEdit} />
+      <Address p={p} />
       <div className="staybox">
         {name !== label && (
           <p>
@@ -82,7 +83,6 @@ export function StayBody({ id, p }: { id: string; p: Place }) {
         </div>
       )}
       {field(p, "tips") && <TextBlock title={t("Good to know")} text={field(p, "tips")} />}
-      <Address p={p} />
       <Links p={p} />
       <Notes key={`notes ${id}`} id={id} p={p} />
       <Comments key={`comments ${id}`} id={id} />

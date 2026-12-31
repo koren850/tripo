@@ -104,6 +104,11 @@ export const noteVisit = (id: string, visiting: boolean) => {
     localStorage.setItem(CARD(id), JSON.stringify({ ...saved(id), visiting }));
   } catch {}
 };
+/** Remembers what this device noted of a trip. The answer puts it back, for a visit that leaves nothing here. */
+export function noteOf(id: string) {
+  const was = localStorage.getItem(CARD(id));
+  return () => (was === null ? localStorage.removeItem(CARD(id)) : localStorage.setItem(CARD(id), was));
+}
 /** What is known here without asking anyone. */
 export const tripsHere = (): HomeTrip[] =>
   Object.entries(known()).flatMap(([id, k]) => {

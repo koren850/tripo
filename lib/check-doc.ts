@@ -122,7 +122,7 @@ function cleanConfig(body: Doc, mode: Mode): Checked {
 /** A text cut in the middle of an emoji holds half a character, and an address made from it throws: "\ufffd"
  *  instead. */
 export const wholeText = (s: string): string => s.replace(/\p{Surrogate}/gu, "\ufffd");
-/** The same for every text (and key) in a document. */
+/** wholeText() for every text and key in a document. */
 function wholeTexts(value: any): any {
   if (typeof value === "string") return wholeText(value);
   if (Array.isArray(value)) return value.map(wholeTexts);

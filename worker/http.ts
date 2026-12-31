@@ -151,6 +151,13 @@ export function callerNow({ db, actor }: Pick<Ctx, "db" | "actor">) {
   };
 }
 
+/** The time now, for a request that came at `now`: its body may take long, and a passkey check must still be recent after
+ *  it. */
+export const clock = (now: number) => {
+  const began = Date.now();
+  return () => now + Date.now() - began;
+};
+
 /**
  * The route of an owner's change: read the body, check the owner (fresh: with a recent passkey check), change, tell the
  * others. `change` gets a new token with its hash, for what needs one, and returns the answer (with `sids`, the
@@ -165,11 +172,12 @@ export const ownerRoute =
     change: (ctx: Ctx, o: { body: any; token: string; hash: string; req: Request }) => any;
   }): Handler =>
   async (req, ctx) => {
+    const time = clock(ctx.now);
     const body = await readBody(req);
     const { token, hash } = await newToken(ctx.params.tripId);
     if (!body) return refuse("invalid_argument", "send an object");
     const needsFresh = typeof fresh === "function" ? fresh(ctx, body) : fresh;
-    const refused = ownerCheck(ctx.db, ctx.actor, ctx.now, { fresh: needsFresh });
+    const refused = ownerCheck(ctx.db, ctx.actor, time(), { fresh: needsFresh });
     if (refused) return answer(refused);
     const result = change(ctx, { body, token, hash, req });
     if ("error" in result) return answer(result);

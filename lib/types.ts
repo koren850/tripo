@@ -23,7 +23,7 @@ export type Failure = {
   current?: { data: Doc | null; version: number; seq: number };
 };
 
-/* ---------- the store (worker/trip/{db,store}.js) ---------- */
+/* ---------- the store (worker/trip/{db,store}.ts) ---------- */
 /** The database of one object: synchronous. tx runs fn in a transaction, all or nothing. */
 export type DB = {
   all<Row = Record<string, unknown>>(sql: string, ...args: unknown[]): Row[];
@@ -57,6 +57,7 @@ export type ActivityQuery = {
   who?: string;
   doc?: string;
   before?: number;
+  after?: number;
   withImports?: boolean;
   kind?: "access" | "deleted" | "places" | "settings";
   q?: string;
